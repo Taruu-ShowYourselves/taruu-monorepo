@@ -7,8 +7,16 @@ import { useLiveTallies } from '@/hooks/useLiveTallies';
 import { useAuth } from '@/providers/AuthProvider';
 import { getStoredMunicipality, LOCALITY_EVENT } from '@/lib/locality';
 import { orderFeed, withPrompts, type WithPrompts } from '@/lib/feed/order';
-import type { FeedTopicItem } from '../feedData';
+import {
+  filterFeed,
+  isFiltering,
+  NO_FILTER,
+  scopeFacets,
+  type FeedFilter,
+} from '@/lib/feed/search';
+import { feedSearchText, type FeedTopicItem } from '../feedData';
 import { FeedCard } from './FeedCard';
+import { FeedSearch } from './FeedSearch';
 import { SuggestCard } from './SuggestCard';
 import { EndCard } from './EndCard';
 import styles from './Feed.module.css';
@@ -27,6 +35,9 @@ interface FeedReaderCopy {
   emptyTitleRed: string;
   emptyText: string;
   emptyCta: string;
+  noMatchTitle: string;
+  noMatchText: string;
+  noMatchCta: string;
   allVotesLink: string;
   /** Direction-semantic CTA glyph: mirrored between RTL and LTR. */
   arrow: string;
@@ -42,6 +53,10 @@ const COPY: Record<Locale, FeedReaderCopy> = {
     emptyText:
       'ברגע שייפתח נושא ברשות שלכם או על שולחן הכנסת, הוא יופיע כאן ראשון. בינתיים אפשר לעלות נושא משלכם.',
     emptyCta: 'העלו נושא',
+    noMatchTitle: 'אין נושא פתוח שעונה לחיפוש.',
+    noMatchText:
+      'נסו מילה אחרת, או פתחו את המהדורה חזרה לכל הארץ. אם הנושא שחיפשתם לא על השולחן - אפשר להעלות אותו.',
+    noMatchCta: 'חזרה למהדורה המלאה',
     allVotesLink: 'לכל ההצבעות ←',
     arrow: '←',
   },
@@ -54,6 +69,10 @@ const COPY: Record<Locale, FeedReaderCopy> = {
     emptyText:
       "The moment a topic opens in your municipality or on the Knesset's table, it will appear here first. In the meantime, you can raise one of your own.",
     emptyCta: 'Raise a topic',
+    noMatchTitle: 'No open topic answers that search.',
+    noMatchText:
+      'Try another word, or open the edition back up to the whole country. If the topic you looked for is not on the table, you can put it there.',
+    noMatchCta: 'Back to the full edition',
     allVotesLink: 'All votes →',
     arrow: '→',
   },
@@ -103,11 +122,14 @@ function withLiveTallies(
 /**
  * FeedReader - the reader's edition as a vertical stack of full-screen cards.
  *
- * Scrolling is the whole interface: each topic occupies three snap stops -
- * the front (headline + where the count stands), the background (why it is on
- * the table, with its evidence), and the ballot. The card itself stays pinned
- * while those three scroll past it, so one topic reads as one deepening page
- * rather than three disconnected screens.
+ * One scroll is one topic. Each card owns a single snap stop and pages its
+ * own decks - the front (headline + where the count stands), the background
+ * (why it is on the table, with its evidence) and the ballot - on a tap, so a
+ * reader scanning the edition never pays three flicks per topic to pass it.
+ *
+ * The masthead carries the reader's question: free text plus a desk chip
+ * narrow the same stream in place, because a reader who arrives with an issue
+ * or a city in mind should not have to scroll the country to find it.
  *
  * `data-lenis-prevent` hands this container's wheel/touch back to the browser:
  * the site-wide smooth-scroll would otherwise fight CSS scroll snapping.
@@ -118,6 +140,8 @@ export function FeedReader({ items, locale }: FeedReaderProps) {
   const { isAuthenticated, isLoading } = useAuth();
 
   const [home, setHome] = useState<string | null>(null);
+  /** The reader's question of the edition - city and/or free text. */
+  const [filter, setFilter] = useState<FeedFilter>(NO_FILTER);
   const [position, setPosition] = useState({ index: 0, stage: 0 });
   /** voteId → the option id the server has on record for this reader. */
   const [recorded, setRecorded] = useState<Map<string, string>>(new Map());
@@ -144,12 +168,42 @@ export function FeedReader({ items, locale }: FeedReaderProps) {
     return moved ? next : items;
   }, [items, tallies]);
 
-  const cards: WithPrompts<FeedTopicItem>[] = useMemo(
-    () => withPrompts(orderFeed(liveItems, home)),
-    [liveItems, home]
+  // Card text never moves with a tally, so the haystack is built once per
+  // edition rather than on every Realtime update or keystroke.
+  const searchTextById = useMemo(
+    () => new Map(items.map((item) => [item.id, feedSearchText(item)])),
+    [items]
   );
 
-  const topicCount = liveItems.length;
+  // Desk counts are counts *under the current search*: a chip reading 0 would
+  // be a dead end, so the query narrows the facets before the desk does.
+  const matchingQuery = useMemo(
+    () =>
+      filterFeed(
+        liveItems,
+        { query: filter.query, scope: null },
+        (item) => searchTextById.get(item.id) ?? ''
+      ),
+    [liveItems, filter.query, searchTextById]
+  );
+
+  const facets = useMemo(() => scopeFacets(matchingQuery), [matchingQuery]);
+
+  const visibleItems = useMemo(
+    () =>
+      filter.scope === null
+        ? matchingQuery
+        : matchingQuery.filter((item) => item.scope === filter.scope),
+    [matchingQuery, filter.scope]
+  );
+
+  const cards: WithPrompts<FeedTopicItem>[] = useMemo(
+    () => withPrompts(orderFeed(visibleItems, home)),
+    [visibleItems, home]
+  );
+
+  const topicCount = visibleItems.length;
+  const filtering = isFiltering(filter);
 
   // Ballots already on record: the ballot deck must show what the server
   // holds, never an empty form the reader could believe is still open to them.
@@ -217,6 +271,13 @@ export function FeedReader({ items, locale }: FeedReaderProps) {
     else stream.scrollTo({ top: 0, behavior: 'auto' });
   }, [home]);
 
+  // A narrowed edition is a different stream: open it at its own first topic
+  // rather than wherever the previous one happened to be scrolled.
+  useEffect(() => {
+    rootRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    setPosition({ index: 0, stage: 0 });
+  }, [filter]);
+
   // Once the reader takes over, stop re-seating them on the return anchor.
   useEffect(() => {
     const stream = rootRef.current;
@@ -253,11 +314,24 @@ export function FeedReader({ items, locale }: FeedReaderProps) {
           {t.wordmark}
         </Link>
 
-        <span className={styles.barCount}>
-          {topicCount === 0
-            ? '00'
-            : `${String(Math.max(activeTopicNo, 1)).padStart(2, '0')} / ${String(topicCount).padStart(2, '0')}`}
-        </span>
+        {/* Where the reader is, and how they narrow it - one group, at the
+            masthead's inline end. */}
+        <div className={styles.barTools}>
+          <span className={styles.barCount}>
+            {topicCount === 0
+              ? '00'
+              : `${String(Math.max(activeTopicNo, 1)).padStart(2, '0')} / ${String(topicCount).padStart(2, '0')}`}
+          </span>
+
+          <FeedSearch
+            locale={locale}
+            filter={filter}
+            onFilterChange={setFilter}
+            facets={facets}
+            resultCount={topicCount}
+            home={home}
+          />
+        </div>
 
         {/* Inside the bar: the rail rides its bottom rule, and `.bar` is the
             positioned ancestor it measures against. */}
@@ -280,7 +354,11 @@ export function FeedReader({ items, locale }: FeedReaderProps) {
       </header>
 
       {topicCount === 0 ? (
-        <EmptyEdition locale={locale} />
+        filtering ? (
+          <NoMatch locale={locale} onClear={() => setFilter(NO_FILTER)} />
+        ) : (
+          <EmptyEdition locale={locale} />
+        )
       ) : (
         <div className={styles.stream} ref={rootRef} data-lenis-prevent tabIndex={-1}>
           {cards.map((card, index) => {
@@ -327,6 +405,24 @@ export function FeedReader({ items, locale }: FeedReaderProps) {
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The question came back empty - the way out is one button. */
+function NoMatch({ locale, onClear }: { locale: Locale; onClear: () => void }) {
+  const t = COPY[locale];
+  return (
+    <div className={styles.noMatch}>
+      <span className={styles.kicker}>
+        <span aria-hidden className={styles.kickerTick} />
+        {t.emptyKicker}
+      </span>
+      <h2 className={styles.noMatchTitle}>{t.noMatchTitle}</h2>
+      <p className={styles.noMatchText}>{t.noMatchText}</p>
+      <NewsButton variant="red" size="lg" onClick={onClear}>
+        {t.noMatchCta}
+      </NewsButton>
     </div>
   );
 }

@@ -143,3 +143,33 @@ export function buildFeedItems(
     };
   });
 }
+
+/**
+ * Everything on a card a reader might search by, as one string.
+ *
+ * Kept next to the assembly rather than in `lib/feed/search` on purpose: the
+ * search module decides what *matches*, this decides what a card *prints*.
+ * Options are included - "תחבורה ציבורית" is often only in the ballot text -
+ * and so is the scope, so a town name typed into the box works even before
+ * the reader finds the desk chip.
+ */
+export function feedSearchText(item: FeedTopicItem): string {
+  const { topic, ranking, document: doc, agenda } = item;
+
+  return [
+    item.scope,
+    topic.title,
+    topic.titleParts?.headline ?? null,
+    topic.titleParts?.kicker ?? null,
+    topic.titleParts?.qualifier ?? null,
+    topic.description,
+    ranking?.headline ?? null,
+    ranking?.rationale ?? null,
+    doc?.summary ?? null,
+    doc?.docGroup ?? null,
+    agenda?.itemType ?? null,
+    ...topic.options.map((option) => option.text),
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
