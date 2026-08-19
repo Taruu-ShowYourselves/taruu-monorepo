@@ -2,18 +2,24 @@
  * Phone OTP service (Cloudflare-native).
  *
  * Replaces the Twilio Verify managed product: codes are generated, hashed, and
- * verified in-app, with state in Workers KV (see store.ts) and delivery via a
- * pluggable SMS gateway (see sender.ts). Exposes the same contract the phone
- * routes already depend on, so `/api/user/phone/*` is unchanged:
+ * verified in-app, with state in Workers KV (see store.ts) and delivery over a
+ * registry of channels (see channels/). Exposes the contract the phone routes
+ * depend on, so `/api/user/phone/*` keeps its shape:
  *   sendVerificationCode · checkVerificationCode · cancelVerification
- *   isSmsServiceConfigured · getCodeExpirySeconds
+ *   hasConfiguredChannel · getCodeExpirySeconds
+ *
+ * The one addition is the delivery channel, carried through both calls. It is
+ * stored with the code rather than re-read from the environment at check time,
+ * so a code delivered by email can never be promoted to a verified phone by a
+ * later config change.
  */
 
 import type { PHONE_ERROR_MESSAGES } from '@sync/shared';
 import { getOtpStore } from './store';
-import { getSmsSender, isSmsServiceConfigured as senderConfigured } from './sender';
+import { CODE_TTL_SECONDS } from './expiry';
+import { deliverCode, channelById } from './channels/registry';
+import type { DeliveryOutcome, DeliveryTarget } from './channels/types';
 
-const CODE_TTL_SECONDS = 600; // 10 minutes
 const MAX_ATTEMPTS = 5;
 
 export type VerificationStatus = 'pending' | 'approved' | 'canceled' | 'expired';
@@ -21,6 +27,8 @@ export type VerificationStatus = 'pending' | 'approved' | 'canceled' | 'expired'
 export interface SendVerificationResult {
   success: boolean;
   status?: VerificationStatus;
+  /** How the code was delivered, for the route's response and its DB write. */
+  delivery?: DeliveryOutcome;
   error?: keyof typeof PHONE_ERROR_MESSAGES;
   errorMessage?: string;
 }
@@ -29,6 +37,12 @@ export interface CheckVerificationResult {
   success: boolean;
   verified: boolean;
   status?: VerificationStatus;
+  /**
+   * True only when the code travelled over a channel that evidences control of
+   * the number. False for email-delivered codes: the phone is then *claimed*,
+   * and `users.phone_verified` must stay false.
+   */
+  phoneOwnershipProven?: boolean;
   error?: keyof typeof PHONE_ERROR_MESSAGES;
   errorMessage?: string;
 }
@@ -57,37 +71,42 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 /**
- * Issue a code and deliver it. Stores only the hash; the plaintext lives only
- * in the SMS. E.164 phone expected (routes normalise before calling).
+ * Issue a code and deliver it over the first channel that accepts it. Stores
+ * only the hash; the plaintext lives only in the message. E.164 phone expected
+ * (routes normalise before calling).
  */
-export async function sendVerificationCode(phone: string): Promise<SendVerificationResult> {
-  const sender = getSmsSender();
-  if (!sender) {
-    console.error('SMS sender is not configured');
-    return { success: false, error: 'SMS_SEND_FAILED', errorMessage: 'SMS service is not configured' };
-  }
-
+export async function sendVerificationCode(
+  target: DeliveryTarget
+): Promise<SendVerificationResult> {
   const code = generateCode();
   const store = await getOtpStore();
-  await store.set(
-    phone,
-    { codeHash: await sha256Hex(code), attempts: 0, createdAt: Date.now() },
-    CODE_TTL_SECONDS
-  );
 
+  let delivery: DeliveryOutcome;
   try {
-    await sender.send(phone, `קוד האימות שלך לתַּרְאוּ: ${code}`);
-    return { success: true, status: 'pending' };
+    delivery = await deliverCode(target, code);
   } catch (error: unknown) {
-    // Delivery failed - drop the stored code so a retry issues a fresh one.
-    await store.delete(phone);
-    console.error('Error sending verification SMS:', error);
+    console.error('Error delivering verification code:', error);
     return {
       success: false,
       error: 'SMS_SEND_FAILED',
       errorMessage: error instanceof Error ? error.message : 'Unknown error',
     };
   }
+
+  // Written only after a channel accepted it: a stored hash with no message in
+  // flight would strand the user on a code they never received.
+  await store.set(
+    target.phone,
+    {
+      codeHash: await sha256Hex(code),
+      attempts: 0,
+      createdAt: Date.now(),
+      channelId: delivery.channelId,
+    },
+    CODE_TTL_SECONDS
+  );
+
+  return { success: true, status: 'pending', delivery };
 }
 
 /**
@@ -125,7 +144,15 @@ export async function checkVerificationCode(
   const matches = safeEqual(record.codeHash, await sha256Hex(code));
   if (matches) {
     await store.delete(phone);
-    return { success: true, verified: true, status: 'approved' };
+    // Unknown channel id (record written by an older deploy) is treated as not
+    // proving ownership - the conservative reading.
+    const channel = channelById(record.channelId);
+    return {
+      success: true,
+      verified: true,
+      status: 'approved',
+      phoneOwnershipProven: channel?.provesPhoneOwnership ?? false,
+    };
   }
 
   // Wrong code - increment attempts, preserving the remaining TTL window.
@@ -151,14 +178,4 @@ export async function cancelVerification(phone: string): Promise<void> {
   } catch (error) {
     console.error('Error canceling verification:', error);
   }
-}
-
-/** True when SMS delivery is configured (otherwise routes 503 → client soft-pass). */
-export function isSmsServiceConfigured(): boolean {
-  return senderConfigured();
-}
-
-/** Code lifetime in seconds. */
-export function getCodeExpirySeconds(): number {
-  return CODE_TTL_SECONDS;
 }

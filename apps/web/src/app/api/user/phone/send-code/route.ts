@@ -1,8 +1,10 @@
 /**
  * POST /api/user/phone/send-code
  *
- * Send a verification SMS to the user's phone number.
- * Uses Twilio Verify API for secure code generation and delivery.
+ * Issue a one-time code and deliver it over the first configured channel
+ * (see services/otp/channels). Codes are generated and hashed in-app; the
+ * channel is only a wire, and which one carried it is recorded, because an
+ * email-delivered code proves the account rather than the handset.
  *
  * Rate limits:
  * - 3 requests per phone per hour
@@ -14,7 +16,7 @@ import { z } from 'zod';
 import { getSessionFromRequest } from '@/services/auth/session';
 import { getUserByGoogleId } from '@/lib/supabase/db';
 import { supabaseAdmin } from '@/lib/supabase/server';
-import { sendVerificationCode, getCodeExpirySeconds, isSmsServiceConfigured } from '@/services/sms/otp';
+import { sendVerificationCode, getCodeExpirySeconds, hasConfiguredChannel } from '@/services/otp';
 import { PHONE_ERROR_MESSAGES, PHONE_SUCCESS_MESSAGES } from '@sync/shared';
 
 // Phone validation regex for Israeli numbers
@@ -62,20 +64,26 @@ interface PhoneVerificationRow {
   send_attempts: number;
   last_attempt_at: string | null;
   last_send_at: string | null;
+  /** Adapter that delivered the last code (see services/otp/channels). */
+  channel: string | null;
+  /** True only when that channel evidences control of the number itself. */
+  phone_ownership_proven: boolean;
   created_at: string;
   updated_at: string;
 }
 
 export async function POST(request: NextRequest) {
   try {
-    // Check if SMS service is configured
-    if (!isSmsServiceConfigured()) {
-      console.error('Twilio SMS service is not configured');
+    // No channel at all means no code can reach anyone. In practice the email
+    // channel is configured wherever transactional mail is, so this is a real
+    // misconfiguration rather than the ordinary no-SMS case.
+    if (!hasConfiguredChannel()) {
+      console.error('No OTP delivery channel is configured');
       return NextResponse.json(
         {
           success: false,
           error: 'SMS_SEND_FAILED',
-          message: 'SMS service is not available',
+          message: PHONE_ERROR_MESSAGES.SMS_SEND_FAILED,
         },
         { status: 503 }
       );
@@ -161,8 +169,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Send verification SMS via Twilio
-    const result = await sendVerificationCode(phone);
+    // Deliver over the first channel that accepts it. The account email is
+    // offered as a target so the registry can fall back to it.
+    const result = await sendVerificationCode({ phone, email: user.email });
 
     if (!result.success) {
       const errorCode = result.error || 'SMS_SEND_FAILED';
@@ -190,9 +199,11 @@ export async function POST(request: NextRequest) {
           phone: phone,
           send_attempts: newSendAttempts,
           last_send_at: now,
+          channel: result.delivery?.channelId ?? null,
           attempts: 0,
           verified: false,
           verified_at: null,
+          phone_ownership_proven: false,
         } as any);
 
       if (insertError?.code === '23505') { // Unique violation - record exists
@@ -203,9 +214,11 @@ export async function POST(request: NextRequest) {
             phone: phone,
             send_attempts: newSendAttempts,
             last_send_at: now,
+            channel: result.delivery?.channelId ?? null,
             attempts: 0,
             verified: false,
             verified_at: null,
+            phone_ownership_proven: false,
           } as any)
           .eq('user_id' as never, user.id as never);
       } else if (insertError) {
@@ -213,14 +226,19 @@ export async function POST(request: NextRequest) {
       }
     } catch (dbError) {
       console.error('Error recording phone verification send:', dbError);
-      // Continue anyway - SMS was already sent
+      // Continue anyway - the code was already delivered
     }
 
-    // Return success response
+    // Return success response. `channel` and `sentTo` let the client tell the
+    // user where to look; `provesPhoneOwnership` lets it say plainly when the
+    // number is being recorded rather than verified.
     return NextResponse.json({
       success: true,
       message: PHONE_SUCCESS_MESSAGES.CODE_SENT,
       expiresIn: getCodeExpirySeconds(),
+      channel: result.delivery?.kind ?? null,
+      sentTo: result.delivery?.sentTo ?? null,
+      provesPhoneOwnership: result.delivery?.provesPhoneOwnership ?? false,
     });
   } catch (error: unknown) {
     console.error('Error in send-code endpoint:', error);

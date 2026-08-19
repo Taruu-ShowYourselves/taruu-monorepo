@@ -48,11 +48,15 @@ export function voterGate(
 }
 
 /**
- * True when the user's phone (identity factor) has been verified. The
- * `UserProfile` type does not carry a dedicated flag, so we treat the presence
- * of a stored phone number as the signal (the verify endpoint only persists
- * `phone` after a successful OTP check).
+ * True when a phone number is on file for the user.
+ *
+ * Deliberately not named `phoneVerified`: since OTP delivery became
+ * multi-channel, `users.phone` is written whenever a code is accepted, while
+ * `users.phone_verified` is set only when the code travelled over a
+ * handset-grade channel. A stored number is therefore a *claim*, and the
+ * verification grade lives server-side (`phone_verifications.phone_ownership_proven`,
+ * surfaced by `GET /api/user/phone/status`) rather than being inferable here.
  */
-export function phoneVerified(user: (Pick<UserProfile, 'phone'> & MaybeUser) | null | undefined): boolean {
+export function phoneRecorded(user: (Pick<UserProfile, 'phone'> & MaybeUser) | null | undefined): boolean {
   return Boolean(user?.phone);
 }

@@ -10,6 +10,8 @@
  * Codes are never stored in plaintext - only a SHA-256 hash (see otp.ts).
  */
 
+import type { OtpChannelId } from './channels/types';
+
 /** Minimal KV surface we use - avoids @cloudflare/workers-types (clashes with the Next DOM lib). */
 interface KvLike {
   get(key: string): Promise<string | null>;
@@ -24,6 +26,12 @@ export interface OtpRecord {
   attempts: number;
   /** Epoch ms the code was issued (for remaining-TTL math on re-write). */
   createdAt: number;
+  /**
+   * Which channel delivered this code. Stored rather than re-derived, so the
+   * grade of the proof is fixed at issue time: a code mailed to the account
+   * inbox cannot become a verified phone because SMS was configured later.
+   */
+  channelId: OtpChannelId;
 }
 
 export interface OtpStore {

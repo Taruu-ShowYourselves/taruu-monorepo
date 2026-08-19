@@ -276,6 +276,11 @@ const primaryColor = colors.primary[600]; // '#2563EB'
 - `POST /api/votes/[id]/participate` - Cast vote (₪1)
 - `POST /api/votes/[id]/verify-location` - GPS verification
 
+### Phone verification (multi-channel OTP)
+- `POST /api/user/phone/send-code` - issue a code, deliver over the first configured channel
+- `POST /api/user/phone/verify` - check the code; `users.phone_verified` is set **only** when the delivering channel proves handset ownership (SMS/WhatsApp). An email-delivered code records the number as claimed.
+- `GET /api/user/phone/status` - current verification status
+
 ### Identity Documents (issue #32 — on-device scan, fields-only storage)
 - `POST /api/verification/document` - Submit fields extracted on-device (never images)
 - `GET /api/verification/document` - Current document verification status
@@ -348,6 +353,27 @@ GREENINVOICE_WEBHOOK_SECRET=
 
 # Resend
 RESEND_API_KEY=
+
+# Phone OTP delivery. Codes are generated/hashed/verified in-app (Workers KV,
+# binding OTP_KV); these only configure the transport. Delivery walks a channel
+# registry in preference order - see apps/web/src/services/otp/channels/.
+#   twilio    Programmable SMS   - proves phone ownership; PRIMARY
+#   sms019    019 Mobile (Israeli carrier) - proves ownership; ~30x cheaper
+#             per message to Israeli numbers, built and tested, not primary
+#   http-sms  Generic JSON gateway - proves phone ownership
+#   email     Resend to the account address - does NOT prove phone ownership
+#   dev       Logs the code; non-production only
+OTP_CHANNELS=twilio,sms019,http-sms,email,dev
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_MESSAGING_SERVICE_SID=   # or TWILIO_FROM
+TWILIO_FROM=
+SMS019_USERNAME=
+SMS019_TOKEN=
+SMS019_SENDER=
+SMS_API_URL=
+SMS_API_KEY=
+SMS_FROM=
 
 # App
 NEXT_PUBLIC_APP_URL=https://taruu.co.il
