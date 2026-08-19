@@ -19,7 +19,7 @@ import {
 import styles from './LocalityDesk.module.css';
 
 /**
- * The locality desk - where the reader says which edition they are reading.
+ * The locality desk - where the reader says which town's board they want.
  *
  * This was a modal that met people at the door, then a centered stack of
  * form controls. Both were the wrong shape. It is now an editorial column
@@ -74,31 +74,31 @@ interface LocalityDeskCopy {
 const COPY: Record<Locale, LocalityDeskCopy> = {
   he: {
     kicker: 'מקומי קודם · LOCAL FIRST',
-    askHeadline: 'איזו מהדורה נפתח לכם?',
+    askHeadline: 'איזה לוח נפתח לכם?',
     askLede:
-      'תַּרְאוּ נכתבת יישוב-יישוב: כל נושא, כל הצבעה וכל שקל שייכים לרשות אחת. בחרו את שלכם - וזו המהדורה שתקבלו.',
-    settledKicker: 'המהדורה שלכם · YOUR EDITION',
-    settledLede: 'המהדורה של',
+      'תַּרְאוּ עובדת יישוב-יישוב: כל נושא, כל הצבעה וכל שקל שייכים לרשות אחת. בחרו את שלכם - וזה הלוח שתקבלו.',
+    settledKicker: 'הלוח שלכם · YOUR BOARD',
+    settledLede: 'הלוח של',
     settledNote:
-      'כל מה שמעל שייך ליישוב הזה. מתחת ממשיכה המהדורה הארצית - סדר היום של הכנסת, שנוגע לכל הרשויות.',
+      'כל מה שמעל שייך ליישוב הזה. מתחת ממשיך הלוח הארצי - סדר היום של הכנסת, שנוגע לכל הרשויות.',
     allKicker: 'כל הרשויות · ALL AUTHORITIES',
-    allHeadline: 'אתם קוראים את כל הארץ',
+    allHeadline: 'אתם רואים את כל הארץ',
     allLede:
-      'הנושאים שמעל מסודרים לפי חום ציבורי בכל הרשויות. בחרו יישוב כדי להעלות את שלו לראש המהדורה.',
+      'הנושאים שמעל מסודרים לפי חום ציבורי בכל הרשויות. בחרו יישוב כדי להעלות את שלו לראש הלוח.',
     change: 'להחליף יישוב',
-    readAll: 'לקרוא את כל הארץ',
+    readAll: 'להציג את כל הארץ',
     privacy: 'המיקום נשאר במכשיר. לא נשלח לשרת, לא נשמר אצלנו.',
     confirmLede: 'נראה שאתם ליד',
     confirmAsk: 'זה היישוב שלכם?',
-    confirmYes: 'כן, זו המהדורה שלי',
+    confirmYes: 'כן, זה היישוב שלי',
     confirmGlyph: '←',
     confirmNo: 'לא, אכתוב בעצמי',
     locateCta: 'אתרו אותי',
     locating: 'מאתרים…',
     or: 'או',
     townLabel: 'שם היישוב',
-    townPlaceholder: 'כתבו את שם היישוב…',
-    openBoard: 'פתחו את המהדורה',
+    townPlaceholder: 'שם היישוב…',
+    openBoard: 'פתחו את הלוח',
     matchPrefix: 'נמצא:',
     cancel: 'ביטול',
     quickPicksLabel: 'בחירה מהירה של יישוב',
@@ -109,32 +109,32 @@ const COPY: Record<Locale, LocalityDeskCopy> = {
   },
   en: {
     kicker: 'Local first',
-    askHeadline: 'Which edition should we open?',
+    askHeadline: 'Which board should we open?',
     askLede:
-      'Taruu is written town by town: every topic, every ballot and every shekel belongs to one authority. Pick yours - that is the edition you get.',
-    settledKicker: 'Your edition',
-    settledLede: 'The edition of',
+      'Taruu works town by town: every topic, every ballot and every shekel belongs to one authority. Pick yours - that is the board you get.',
+    settledKicker: 'Your board',
+    settledLede: 'The board of',
     settledNote:
-      'Everything above belongs to this authority. Below it the national edition continues - the Knesset agenda, which reaches every town.',
+      'Everything above belongs to this authority. Below it the national board continues - the Knesset agenda, which reaches every town.',
     allKicker: 'All authorities',
-    allHeadline: 'You are reading the whole country',
+    allHeadline: 'You are seeing the whole country',
     allLede:
-      'The topics above are ordered by public heat across every authority. Pick a town to bring its own to the head of the edition.',
+      'The topics above are ordered by public heat across every authority. Pick a town to bring its own to the top of the board.',
     change: 'Change town',
-    readAll: 'Read the whole country',
+    readAll: 'Show the whole country',
     privacy:
       'Your location stays on your device. Never sent to a server, never stored by us.',
     confirmLede: 'Looks like you are near',
     confirmAsk: 'Is this your town?',
-    confirmYes: 'Yes, that is my edition',
+    confirmYes: 'Yes, that is my town',
     confirmGlyph: '→',
     confirmNo: 'No, I will type it myself',
     locateCta: 'Detect my location',
     locating: 'Locating…',
     or: 'or',
     townLabel: 'Town name',
-    townPlaceholder: 'Type the name of your town…',
-    openBoard: 'Open the edition',
+    townPlaceholder: 'Your town…',
+    openBoard: 'Open the board',
     matchPrefix: 'Found:',
     cancel: 'Cancel',
     quickPicksLabel: 'Quick town picks',

@@ -8,6 +8,14 @@
    the whole viewport, the two highest slots (8% and 10%) put a card under the
    dock and the reader saw it sliced off at the top of the screen. */
 .stage {
+  /* The --intro-* palette is declared on the cinematic intro's own root, and
+     these stages are rendered by the homepage's chapters instead - so every
+     colour in this file resolved to nothing there and the whole field printed
+     as flat grey with no frame and no red. The palette is bound here, on the
+     stage itself, off the paper's own tokens it was cut from. */
+  --intro-ink: var(--np-ink);
+  --intro-soft: var(--np-ink-soft);
+  --intro-red: var(--np-red);
   position: absolute;
   inset: clamp(5rem, 11vh, 7.5rem) 0 clamp(2.5rem, 7vh, 5rem);
   pointer-events: none;
@@ -372,75 +380,76 @@
 }
 
 /* ---- Narrow window ----
-   The beat column is min(92vw, 44rem), so under ~1100px it eats the side
-   gutters the surveyed slots hang in and a scattered card lands under the
-   copy's paper scrim. The field gives up the scatter rather than the evidence:
-   the cards fall into one strip along the foot of the frame, below the beat,
-   at full contrast because there is no depth left to read them by. */
+   The surveyed field needs side gutters to hang in. Under ~1100px the claim's
+   own column takes them, and a scattered card lands under the copy - which is
+   what the reader saw: a sheet sliding beneath the call to action with a
+   screen of blank paper above it.
+
+   So below this width the field stops being a backdrop at all. The chapter
+   stacks it into a band under the claim (ThesisChapters .chapterStacked), and
+   the evidence sets as an ordinary responsive grid: static flow, full
+   contrast, real card surfaces. Depth was the scatter's grammar and the
+   scatter is gone, so scale, wash and blur go with it. */
 @media (max-width: 1100px) {
   .stage {
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    gap: 0.5rem;
-    padding: 0 4vw clamp(4.5rem, 9vh, 6.5rem);
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-content: start;
+    gap: var(--space-3);
+    padding: 0;
+  }
+
+  /* The band's caption, above the evidence: in flow there is no frame left
+     to pin it to. */
+  .stageKicker {
+    position: static;
+    grid-column: 1 / -1;
+    justify-self: start;
+    inset: auto;
+    padding-block-end: var(--space-1);
+    font-size: 0.6rem;
   }
 
   .scoreCard,
   .mandateSheet {
     position: static;
-    inline-size: min(30vw, 11.5rem);
-    /* Depth is what the scatter encoded; in a strip it only nudges cards off
-       the baseline, and the scroll timeline reads this back as its own start
-       scale, so it has to be cleared here rather than animated away. */
+    inset: auto;
+    inline-size: auto;
     transform: none;
     filter: none;
+    opacity: 1;
+    background: var(--np-paper-box);
+    border-radius: var(--np-radius-card);
   }
 
-  /* Three across is what the strip holds without shrinking the type. */
-  .scoreCard:nth-of-type(n + 4) {
-    display: none;
+  .scoreCard {
+    border-color: color-mix(in srgb, var(--intro-ink) 16%, transparent);
   }
 
+  /* The register is one document, not a card in a row: it spans the band. */
   .mandateSheet {
-    inline-size: min(88vw, 30rem);
+    grid-column: 1 / -1;
   }
 
-  /* Two clauses is the sheet's height budget above the brand dock. */
-  .clause:nth-child(n + 3) {
+  /* Three clauses is the band's height budget beside two rows of scores. */
+  .clause:nth-child(n + 4) {
     display: none;
-  }
-
-  .stageKicker {
-    inset-block-end: clamp(3rem, 6vh, 4.2rem);
-    inset-inline-end: 4vw;
   }
 }
 
 /* ---- Phone ----
-   No room for a row across, so the strip folds into the same two-column foot
-   grid the metric marks collapse into at this width, sitting on the same
-   4.7rem clearance above the brand dock. The evidence stays; only the field
-   geometry is given up. */
+   Two across is what the band holds without shrinking the type below reading
+   size; the score grid loses its last row rather than its legibility. */
 @media (max-width: 800px) {
   .stage {
-    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-content: end;
-    gap: 0.4rem;
-    padding: 0 0.75rem 4.7rem;
+    gap: var(--space-2);
   }
 
-  .scoreCard,
-  .mandateSheet {
-    inline-size: auto;
+  .scoreCard {
     gap: 0.22rem;
     padding: 0.6rem 0.7rem;
-  }
-
-  /* Two columns, two rows. */
-  .scoreCard:nth-of-type(4) {
-    display: grid;
   }
 
   .scoreCard:nth-of-type(n + 5) {
@@ -448,11 +457,7 @@
   }
 
   .mandateSheet {
-    grid-column: 1 / -1;
-    justify-self: center;
-    /* Wider than this and a two-clause sheet is mostly margin. */
-    max-inline-size: 32rem;
-    padding: 0.8rem 0.9rem;
+    padding: 0.85rem 0.9rem;
   }
 
   .voteTitle,
@@ -460,10 +465,12 @@
     font-size: 0.85rem;
   }
 
+  .clause:nth-child(n + 3) {
+    display: none;
+  }
+
   .stageKicker {
-    inset-block-end: 3.4rem;
-    inset-inline-end: 0.9rem;
-    font-size: 0.45rem;
+    font-size: 0.5rem;
   }
 }
 

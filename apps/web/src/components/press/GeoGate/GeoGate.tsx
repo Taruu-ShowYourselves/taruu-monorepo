@@ -46,8 +46,8 @@ interface GeoGateCopy {
 const COPY: Record<Locale, GeoGateCopy> = {
   he: {
     kicker: 'מקומי קודם · LOCAL FIRST',
-    headline: 'מאיפה אתם קוראים אותנו?',
-    why: 'תַּרְאוּ היא עיתון מקומי: כל נושא, כל הצבעה וכל קופה שייכים לרשות מקומית אחת. כדי לפתוח את הלוח של היישוב שלכם אנחנו צריכים לדעת איפה אתם גרים. המיקום נשאר במכשיר שלכם בלבד, לא נשלח לשרת ולא נשמר אצלנו.',
+    headline: 'איפה אתם גרים?',
+    why: 'תַּרְאוּ עובדת יישוב-יישוב: כל נושא, כל הצבעה וכל קופה שייכים לרשות מקומית אחת. כדי לפתוח את הלוח של היישוב שלכם אנחנו צריכים לדעת איפה אתם גרים. המיקום נשאר במכשיר שלכם בלבד, לא נשלח לשרת ולא נשמר אצלנו.',
     confirmLede: 'זיהינו אתכם ליד:',
     confirmAsk: 'זה היישוב שלכם?',
     confirmYes: 'כן, פתחו את הלוח',
@@ -68,8 +68,8 @@ const COPY: Record<Locale, GeoGateCopy> = {
   },
   en: {
     kicker: 'Local first',
-    headline: 'Where are you reading us from?',
-    why: 'Taruu is a local newspaper for Israel: every topic, every vote and every fund belongs to a single municipality, and voting is reserved for Israeli residents. To open your town’s board we need to know where you live. Your location stays on your device only - it is never sent to a server and never stored by us.',
+    headline: 'Where do you live?',
+    why: 'Taruu works municipality by municipality: every topic, every vote and every fund belongs to a single town, and voting is reserved for Israeli residents. To open your town’s board we need to know where you live. Your location stays on your device only - it is never sent to a server and never stored by us.',
     confirmLede: 'We placed you near:',
     confirmAsk: 'Is this your town?',
     confirmYes: 'Yes, open the board',

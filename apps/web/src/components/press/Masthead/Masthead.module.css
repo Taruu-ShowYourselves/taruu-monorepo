@@ -582,8 +582,13 @@
     gap: clamp(var(--space-3), 4vw, var(--space-5));
   }
 
+  /* Two rows means the sign-in link no longer shares a row with the red
+     founders button (hidden below) - it stands alone opposite the wordmark,
+     where its smaller desktop size read as a second-class label. Match the
+     nav's own size so the row's five words are one type size. */
   .navLink,
-  .moreBtn { font-size: var(--text-sm); white-space: nowrap; }
+  .moreBtn,
+  .signIn { font-size: var(--text-sm); white-space: nowrap; }
   .liveDashboardLink {
     padding: 0.38rem 0.58rem;
     font-size: 0.72rem;
@@ -602,7 +607,8 @@
   .navList { gap: var(--space-2); }
 
   .navLink,
-  .moreBtn { font-size: 0.82rem; }
+  .moreBtn,
+  .signIn { font-size: 0.82rem; }
 
   .liveDashboardLink {
     padding: 0.32rem 0.5rem;

@@ -41,7 +41,7 @@ const COPY: Record<Locale, LeadCopy> = {
     headline: 'הקול של האנשים, האזרחים, עכשיו',
     headlineRed: 'במספרים.',
     standfirst:
-      'תַּרְאוּ מודדת את עמדת רוב התושבים בנושאים המקומיים: כל קול מאומת, הספירה גלויה. תמונת מצב אחת שהמועצה לא יכולה להתעלם ממנה. כאן לא רק קוראים את העיתון. מצביעים בתוכו.',
+      'תַּרְאוּ מודדת את עמדת רוב התושבים בנושאים המקומיים: כל קול מאומת, הספירה גלויה. תמונת מצב אחת שהמועצה לא יכולה להתעלם ממנה. כאן לא רק מדברים על מה שקורה ביישוב. מצביעים עליו.',
     figAlt: 'תושבים מרימים את קולם ואת פתקי ההצבעה, איור קונצנזוס ציבורי',
     figCaption: 'איור: המערכת · «הקול של הרבים נמדד»',
     bylineAuthor: 'מאת המערכת',
@@ -66,7 +66,7 @@ const COPY: Record<Locale, LeadCopy> = {
     headline: 'The voice of the people, the citizens, now',
     headlineRed: 'in numbers.',
     standfirst:
-      'Taruu measures where most residents stand on local issues: every vote verified, the count in the open. One picture the council cannot ignore. Here you do not just read the paper. You vote inside it.',
+      'Taruu measures where most residents stand on local issues: every vote verified, the count in the open. One picture the council cannot ignore. Here you do not just talk about what happens in your town. You vote on it.',
     figAlt: 'Residents raising their voices and their ballots, an illustration of public consensus',
     figCaption: 'Illustration: the Editors · «The voice of the many, measured»',
     bylineAuthor: 'By the Editors',

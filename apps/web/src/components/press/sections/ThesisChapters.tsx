@@ -55,15 +55,23 @@ function withEmphasis(text: string): ReactNode[] {
  * a real component pressed into service as scenery - the live desk - asks for
  * `washed`, which blurs and fades it until it reads as the room the claim is
  * standing in rather than a page fighting for the reader.
+ *
+ * `stacked` says the layer is a surveyed field rather than scenery: it needs
+ * side gutters to scatter into, so below the desktop breakpoint it leaves the
+ * backdrop and sets as the row under the claim instead of docking to the foot
+ * of the section behind it. Scenery never asks for this - a room is a room at
+ * every width.
  */
 export type ChapterBackdrop =
   | ReactNode
-  | { node: ReactNode; washed?: boolean }
+  | { node: ReactNode; washed?: boolean; stacked?: boolean }
   | null;
 
 function resolveBackdrop(entry: ChapterBackdrop) {
-  if (entry && typeof entry === 'object' && 'node' in entry) return entry;
-  return { node: entry as ReactNode, washed: false };
+  if (entry && typeof entry === 'object' && 'node' in entry) {
+    return { washed: false, stacked: false, ...entry };
+  }
+  return { node: entry as ReactNode, washed: false, stacked: false };
 }
 
 /* Each claim ends with the door to the part of the product that makes it
@@ -86,11 +94,11 @@ export function ThesisChapters({
   return (
     <>
       {beats.map((beat, index) => {
-        const { node, washed } = resolveBackdrop(backdrops[index] ?? null);
+        const { node, washed, stacked } = resolveBackdrop(backdrops[index] ?? null);
         return (
         <section
           key={beat.head}
-          className={styles.chapter}
+          className={`${styles.chapter}${stacked ? ` ${styles.chapterStacked}` : ''}`}
           /* "hold": the pinned dock stands over the chapters while they are
              on screen and tucks away elsewhere - see Masthead. */
           data-nav-reveal="hold"

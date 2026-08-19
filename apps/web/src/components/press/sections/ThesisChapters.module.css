@@ -109,6 +109,48 @@
   color: var(--np-red-ink);
 }
 
+/* ---- Narrow window: evidence stops being a backdrop --------------------- */
+
+/* A surveyed field needs side gutters to hang in, and under ~1100px the
+   claim's own column takes them. Left as a backdrop the evidence docked to
+   the foot of a 100svh section: a screen of blank paper above the claim, and
+   a sheet sliding under the call to action below it.
+
+   Chapters whose evidence is a purpose-built field (the scores, the mandate
+   register) ask for `stacked`, and here that field comes into flow as the row
+   under the claim - one column, claim then evidence, with the section's own
+   gutters around it. Scenery stays scenery: a live desk or a wall of posts is
+   the room the claim stands in at every width, and keeps its full bleed. */
+@media (max-width: 1100px) {
+  .chapterStacked {
+    align-content: center;
+    row-gap: clamp(var(--space-6), 5vh, var(--space-10));
+    padding-block-end: clamp(var(--space-8), 8vh, var(--space-12));
+  }
+
+  /* Source order is backdrop-then-copy, which is right for a layer behind and
+     wrong for a row below. */
+  .chapterStacked .copy {
+    order: 1;
+  }
+
+  .chapterStacked .backdrop {
+    order: 2;
+    position: relative;
+    z-index: 0;
+    inset: auto;
+    overflow: visible;
+    inline-size: min(100% - 2 * var(--np-gutter), 52rem);
+    margin-inline: auto;
+  }
+
+  /* The paper wash exists to push a full-field layer behind the type. In flow
+     there is nothing behind to push. */
+  .chapterStacked .backdrop::after {
+    content: none;
+  }
+}
+
 /* ---- Entrance ------------------------------------------------------------ */
 
 /* Armed on mount, played on first sight (see Reveal): the claim rises, its

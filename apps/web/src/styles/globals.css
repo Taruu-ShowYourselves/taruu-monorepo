@@ -39,6 +39,13 @@
     /* No rubber band at either end: the page is a sequence of full screens and
        a bounce past the last one reads as a broken layout, not as elasticity. */
     overscroll-behavior-y: none;
+    /* The page is a vertical column and nothing in it is meant to be panned
+       sideways. `clip` stops the sideways drag at the viewport without
+       making the root a scroll container, so sticky chrome and Lenis keep
+       working; `overscroll-behavior-x: none` stops a horizontal flick inside
+       a carousel from chaining out to the page (and to the back gesture). */
+    overflow-x: clip;
+    overscroll-behavior-x: none;
     scrollbar-width: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -87,8 +94,19 @@
      * container and headings/paragraphs now inherit it (see below). */
     color: var(--np-ink);
     background-color: var(--color-background);
+    /* `vh` first for engines without dynamic units; `dvh` second and it wins.
+       On a phone `100vh` is the LARGE viewport - the height the page would
+       have with the URL bar retracted - so a full-screen route that sizes
+       itself to `100dvh` still left the body taller than the window, and the
+       document scrolled a URL-bar's worth behind it: the masthead slid off the
+       top and the bottom of the card was pushed under the fold. */
     min-height: 100vh;
+    min-height: 100dvh;
+    /* `hidden` first for pre-16 Safari, which drops `clip` and would otherwise
+       be left with no sideways guard at all; modern engines take the second. */
     overflow-x: hidden;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
     -webkit-tap-highlight-color: transparent;
   }
 

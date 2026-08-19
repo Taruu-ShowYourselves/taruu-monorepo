@@ -110,8 +110,18 @@ export default async function HomePage({ params }: HomePageProps) {
                 ),
                 washed: true,
               },
-              <BeatScoresStage key="scores" locale={locale} />,
-              <BeatMandateStage key="mandate" locale={locale} />,
+              /* stacked: these two are surveyed fields, not rooms. They need
+                 the side gutters to scatter into, so below the desktop
+                 breakpoint they set as a band under the claim instead of
+                 docking to the foot of the section behind it. */
+              {
+                node: <BeatScoresStage key="scores" locale={locale} />,
+                stacked: true,
+              },
+              {
+                node: <BeatMandateStage key="mandate" locale={locale} />,
+                stacked: true,
+              },
             ]}
           />
           {/* CivicReminder is gone from this page: its sentence is now the
