@@ -88,3 +88,10 @@ supabase/.branches/
 
 # knesset-ranker local run output
 agents/knesset-ranker/*.log
+
+# Python bytecode from the social-art build scripts
+__pycache__/
+*.pyc
+
+# Local orchestrator state
+.claude-octopus/
