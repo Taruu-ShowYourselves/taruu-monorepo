@@ -6,12 +6,12 @@ import { CouncilPublicPage } from './CouncilPublicPage';
 
 const METADATA: Record<Locale, Metadata> = {
   he: {
-    title: 'פרופיל מועצה ציבורי | תַּרְאוּ',
+    title: 'פרופיל מועצה ציבורי',
     description:
       'אוכלוסייה רשמית, קהילת תַּרְאוּ, מנהלים, משתמשים משלמים והצבעות - עם מקורות וזמני עדכון.',
   },
   en: {
-    title: 'Public council profile | Taruu',
+    title: 'Public council profile',
     description:
       'Official population, the Taruu community, managers, paying users and votes - with sources and update times.',
   },

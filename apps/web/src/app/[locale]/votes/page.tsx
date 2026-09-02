@@ -21,6 +21,11 @@ interface VotesPageProps {
   params: Promise<{ locale: Locale }>;
 }
 
+/* The page is a static shell (the archive loads client-side), so the shell
+   can sit in the incremental cache like the desks' pages do - a cold miss
+   was paying a full SSR for markup that never changes within the window. */
+export const revalidate = 300;
+
 export async function generateMetadata({
   params,
 }: VotesPageProps): Promise<Metadata> {

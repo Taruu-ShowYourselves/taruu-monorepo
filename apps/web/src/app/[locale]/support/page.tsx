@@ -7,12 +7,12 @@ import type { Locale } from '@/lib/i18n';
 
 const META: Record<Locale, Metadata> = {
   he: {
-    title: 'תמיכה | תַּרְאוּ',
+    title: 'תמיכה',
     description:
       'יש שאלה? יש תשובה. כל מה שרציתם לדעת על הצבעה, אימות, כסף ופרטיות, במקום אחד. לא מצאתם? כתבו לנו בוואטסאפ.',
   },
   en: {
-    title: 'Support | Taruu',
+    title: 'Support',
     description:
       'Have a question? There is an answer. Everything you wanted to know about voting, verification, money and privacy, in one place. Did not find it? Write to us on WhatsApp.',
   },

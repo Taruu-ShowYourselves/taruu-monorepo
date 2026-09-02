@@ -15,11 +15,11 @@ const LAST_UPDATED = '2026-06-13';
 
 const METADATA: Record<Locale, Metadata> = {
   he: {
-    title: 'מדיניות פרטיות | תַּרְאוּ',
+    title: 'מדיניות פרטיות',
     description: 'כיצד תַּרְאוּ אוספת, משתמשת ומגינה על המידע האישי שלכם.',
   },
   en: {
-    title: 'Privacy Policy | Taruu',
+    title: 'Privacy Policy',
     description: 'How Taruu collects, uses, and protects your personal information.',
   },
 };

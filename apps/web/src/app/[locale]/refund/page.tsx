@@ -15,11 +15,11 @@ const LAST_UPDATED = '2026-07-29';
 
 const METADATA: Record<Locale, Metadata> = {
   he: {
-    title: 'מדיניות החזרים | תַּרְאוּ',
+    title: 'מדיניות החזרים',
     description: 'מדיניות ההחזרים עבור תשלומי יצירת הצבעות בתַּרְאוּ.',
   },
   en: {
-    title: 'Refund Policy | Taruu',
+    title: 'Refund Policy',
     description: 'The refund policy for vote-creation payments on Taruu.',
   },
 };

@@ -47,7 +47,7 @@ interface MandateCopy extends MandateBoardCopy {
 
 const COPY: Record<Locale, MandateCopy> = {
   he: {
-    metaTitle: 'המנדט האזרחי · תַּרְאוּ',
+    metaTitle: 'המנדט האזרחי',
     metaDescription:
       'מה שהאזרחים כבר החליטו: כל ההכרעות שנספרו בהצבעות האזרחיות, מול הממשלה והכנסת ומול כל רשות מקומית.',
     crumbHome: 'ראשי',
@@ -86,7 +86,7 @@ const COPY: Record<Locale, MandateCopy> = {
     decidedThat: 'הוכרע על ידי האזרחים ש-',
   },
   en: {
-    metaTitle: 'The civic mandate · Taruu',
+    metaTitle: 'The civic mandate',
     metaDescription:
       'What the residents have already decided: every counted civic decision, addressed to the government and the Knesset or to a named local authority.',
     crumbHome: 'Home',

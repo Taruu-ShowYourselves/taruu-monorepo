@@ -79,13 +79,13 @@ export async function generateMetadata({
     publisher: 'Taruu',
     metadataBase: new URL(SITE_URL),
     alternates: {
-      // Hebrew lives unprefixed at the root; English keeps its /en prefix.
-      canonical: `${SITE_URL}${localePath(locale)}`,
-      languages: {
-        'he': SITE_URL,
-        'en': `${SITE_URL}/en`,
-        'x-default': SITE_URL,
-      },
+      /* Relative, so it resolves per page against metadataBase. The old
+         absolute `${SITE_URL}${localePath(locale)}` stamped the locale ROOT
+         on every page - a thousand sitemap URLs each declaring themselves a
+         duplicate of the homepage. hreflang pairs moved to the homepage's own
+         metadata for the same reason: only there is "the other edition of
+         this page" actually the other root. */
+      canonical: './',
     },
     robots: {
       index: true,
