@@ -493,3 +493,19 @@
   color: var(--np-paper);
   background: var(--intro-red);
 }
+
+/* The opening splash's wrapper: the sheet stands as the hero's card, so the
+   stage scatter - absolute slot, depth scale, distance fade - is undone and
+   the sheet fills the column it is given. */
+.openingSheet {
+  position: relative;
+  inline-size: 100%;
+}
+
+.openingSheet .mandateSheet {
+  position: static;
+  inline-size: 100%;
+  transform: none;
+  opacity: 1;
+  filter: none;
+}

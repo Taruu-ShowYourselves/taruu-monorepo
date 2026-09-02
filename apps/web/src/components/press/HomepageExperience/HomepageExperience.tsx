@@ -38,6 +38,8 @@ interface HomepageExperienceProps {
   introBeatStages?: ReactNode[];
   /** The live desk, for the intro's `tiles` backdrop. */
   introDeskBackdrop?: ReactNode;
+  /** The opening splash's evidence card (the mandate sheet), server-rendered. */
+  introOpeningAside?: ReactNode;
 }
 
 export function HomepageExperience({
@@ -47,6 +49,7 @@ export function HomepageExperience({
   introStory = 'full',
   introBeatStages,
   introDeskBackdrop,
+  introOpeningAside,
 }: HomepageExperienceProps) {
   const t = COPY[locale];
   const rootRef = useRef<HTMLDivElement>(null);
@@ -174,6 +177,7 @@ export function HomepageExperience({
         story={introStory}
         beatStages={introBeatStages}
         deskBackdrop={introDeskBackdrop}
+        openingAside={introOpeningAside}
       />
       <div className={styles.siteDock} data-site-dock>
         <div className={styles.siteLayer} data-site-layer>

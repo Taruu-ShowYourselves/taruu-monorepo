@@ -99,6 +99,13 @@ const COPY: Record<Locale, GeoGateCopy> = {
    second competing one. The locale prefix (/en) may or may not be present. */
 const AUTH_DESK_PATH = /^\/(?:[a-z]{2}\/)?(?:sign-in|sign-up|onboarding)(?:\/|$)/;
 
+/* The homepage A/B arms (/1../4) for the same reason, and a sharper one: each
+   arm exists to measure what a first-time reader does with the one ask it
+   puts in front of them, and a modal that lands on top of that ask is
+   measured instead of it. The control at / is untouched - it mounts
+   LocalityDesk and stands the gate down through [data-locality-gate] below. */
+const VARIANT_DOOR_PATH = /^\/(?:[a-z]{2}\/)?[1-9]$/;
+
 /**
  * GeoGate - the geo-first entry prompt. The platform is municipal: without
  * knowing the reader's town we can't open the right board. Shown once per
@@ -116,7 +123,7 @@ export function GeoGate({ locale = 'he' }: { locale?: Locale }) {
 
   useEffect(() => {
     if (isLoading || isAuthenticated) return;
-    if (AUTH_DESK_PATH.test(pathname ?? '')) {
+    if (AUTH_DESK_PATH.test(pathname ?? '') || VARIANT_DOOR_PATH.test(pathname ?? '')) {
       // The component outlives client navigations; an already-open gate must
       // also stand down when a redirect lands the reader on an auth desk.
       setState('closed');

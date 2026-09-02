@@ -19,6 +19,26 @@ const REVEAL_SLACK = 48;
 
 interface MastheadProps {
   locale?: Locale;
+  /**
+   * Where the live-pulse link points. Defaults to the homepage's dashboard
+   * anchor; pages that mount their own live overlay (the homepage A/B
+   * variants) pass their own so the link does not walk the reader off the
+   * page they are being measured on.
+   */
+  liveDashboardHref?: string;
+  /**
+   * Drops the printed plate - edition ears, wordmark row, tagline rules -
+   * and opens on the nav alone. The full plate is a third of a laptop screen
+   * before a reader has seen anything; pages whose job is the first screen
+   * (the homepage A/B variants) can spend that height on content instead.
+   */
+  compact?: boolean;
+  /**
+   * No in-flow furniture at all: the banner is not rendered and the dock is a
+   * fixed overlay that stays tucked away until a [data-nav-reveal] section
+   * stands under it. For pages whose hero carries the brand itself.
+   */
+  overlay?: boolean;
 }
 
 interface NavItem {
@@ -78,6 +98,7 @@ const COPY: Record<Locale, MastheadCopy> = {
         label: 'להבין',
         items: [
           { label: 'מהי תַּרְאוּ?', href: 'what-is-taruu' },
+          { label: 'איך זה עובד?', href: 'how-it-works' },
           { label: 'מצבת הכנסת', href: 'government' },
           { label: 'שאלות נפוצות', href: 'faq' },
         ],
@@ -131,6 +152,7 @@ const COPY: Record<Locale, MastheadCopy> = {
         label: 'Understand',
         items: [
           { label: 'What is Taruu?', href: 'what-is-taruu' },
+          { label: 'How does it work?', href: 'how-it-works' },
           { label: 'The roster', href: 'government' },
           { label: 'FAQ', href: 'faq' },
         ],
@@ -194,11 +216,40 @@ interface MoreMenuProps {
  */
 function MoreMenu({ locale }: MoreMenuProps) {
   const t = COPY[locale];
+  /* Radix wires trigger and content together with useId, and under streaming
+     SSR the server's id and the client's disagree (the id path crosses a
+     suspended sibling), so every page logged a hydration mismatch. The menu
+     cannot open without JS anyway, so the server prints a lookalike button
+     and Radix mounts client-side only - same box, no shift, matching ids. */
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const triggerFace = (
+    <>
+      {t.more}
+      <span aria-hidden className={styles.moreCaret}>▾</span>
+    </>
+  );
+
+  if (!mounted) {
+    return (
+      <button
+        type="button"
+        className={styles.moreBtn}
+        aria-haspopup="menu"
+        aria-expanded={false}
+      >
+        {triggerFace}
+      </button>
+    );
+  }
+
   return (
     <DropdownMenu.Root dir={localeDirections[locale]} modal={false}>
       <DropdownMenu.Trigger className={styles.moreBtn}>
-        {t.more}
-        <span aria-hidden className={styles.moreCaret}>▾</span>
+        {triggerFace}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
@@ -365,7 +416,7 @@ function formatDateline(date: Date, locale: Locale): string {
     : `${weekday} · ${dmyDotted}`;
 }
 
-export function Masthead({ locale = 'he' }: MastheadProps) {
+export function Masthead({ locale = 'he', liveDashboardHref, compact = false, overlay = false }: MastheadProps) {
   const t = COPY[locale];
   const { isAuthenticated } = useAuth();
   const pathname = usePathname();
@@ -387,21 +438,28 @@ export function Masthead({ locale = 'he' }: MastheadProps) {
   // sentinel keep the plain always-pinned sticky behavior.
   const headerRef = useRef<HTMLElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
-  const [dockHidden, setDockHidden] = useState(false);
+  /* Overlay starts tucked away - it has no banner to wait out, so it is
+     "pinned" from the first frame and waits for a reveal section. */
+  const [dockHidden, setDockHidden] = useState(overlay);
   useEffect(() => {
     const header = headerRef.current;
     const dock = dockRef.current;
     const reveals = Array.from(
       document.querySelectorAll<HTMLElement>('[data-nav-reveal]')
     );
-    if (!header || !dock || reveals.length === 0) return;
+    if (!dock || (!header && !overlay)) return;
+    if (reveals.length === 0) {
+      // No sentinel on this page: a hidden overlay dock would never appear.
+      if (overlay) setDockHidden(false);
+      return;
+    }
 
     let raf = 0;
     const update = () => {
       raf = 0;
       // Measure pin state off the untransformed header - the dock's own rect
       // moves with the hide transform and would feed back into the check.
-      const pinned = header.getBoundingClientRect().bottom <= 0;
+      const pinned = header ? header.getBoundingClientRect().bottom <= 0 : true;
       // The page rests on section edges, and the edge it rests on puts the
       // desk's top within a pixel or two of the dock's own height - a test
       // for exactly that height lost the race by three pixels and left the
@@ -435,11 +493,15 @@ export function Masthead({ locale = 'he' }: MastheadProps) {
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
     };
-  }, []);
+  }, [overlay]);
 
   return (
     <>
-      <header ref={headerRef} className={styles.masthead}>
+      {!overlay && (
+      <header
+        ref={headerRef}
+        className={`${styles.masthead} ${compact ? styles.mastheadCompact : ''}`}
+      >
         {/* Edition ears */}
         <div className={styles.ears}>
           {/* suppressHydrationWarning: server and client may straddle midnight */}
@@ -476,11 +538,12 @@ export function Masthead({ locale = 'he' }: MastheadProps) {
 
         <div className={styles.ruleMast} />
       </header>
+      )}
 
       <div
         ref={dockRef}
         data-nav-dock
-        className={`${styles.navDock} ${dockHidden ? styles.navDockHidden : ''}`}
+        className={`${styles.navDock} ${overlay ? styles.navDockOverlay : ''} ${dockHidden ? styles.navDockHidden : ''}`}
       >
         <nav className={styles.nav} aria-label={t.mainNavAriaLabel}>
           <Link href={localePath(locale)} className={styles.navWordmark} aria-label={t.homeAriaLabel}>
@@ -496,7 +559,7 @@ export function Masthead({ locale = 'he' }: MastheadProps) {
             <ul className={styles.navList}>
               <li>
                 <Link
-                  href={`${localePath(locale)}#live-dashboard`}
+                  href={liveDashboardHref ?? `${localePath(locale)}#live-dashboard`}
                   className={styles.liveDashboardLink}
                 >
                   <i aria-hidden />

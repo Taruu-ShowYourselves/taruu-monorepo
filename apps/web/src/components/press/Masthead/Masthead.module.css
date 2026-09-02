@@ -29,6 +29,14 @@
   transition: transform 0.32s ease, visibility 0.32s;
 }
 
+/* The overlay dock owns no flow space: it stands over the page from the
+   viewport's top edge and only while a reveal section is under it. */
+.navDockOverlay {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-start: 0;
+}
+
 .navDockHidden {
   transform: translateY(-110%);
   visibility: hidden;
@@ -622,4 +630,23 @@
   .menuRow {
     transition: none;
   }
+}
+
+/* Compact plate: nav only.
+
+   The printed masthead - edition ears, hairline, wordmark row, taglines -
+   is roughly 200px before a reader has seen a single word of the page. On
+   the front-page variants the first screen is the product, so the plate is
+   dropped and the nav (which carries the wordmark itself) becomes the whole
+   header. Nothing is unmounted: the ears keep the locale switch, which is
+   the only door to the other edition, so they stay in the accessibility
+   tree at their smallest legible size rather than being display:none. */
+.mastheadCompact .brandRow,
+.mastheadCompact .ruleHair {
+  display: none;
+}
+
+.mastheadCompact .ears {
+  padding-block: var(--space-1);
+  font-size: var(--text-xs);
 }

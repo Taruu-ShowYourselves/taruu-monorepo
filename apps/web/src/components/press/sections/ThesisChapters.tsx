@@ -83,17 +83,27 @@ const CTA_KINDS: readonly ChapterCtaKind[] = ['desk', 'vote', 'score', 'mandate'
 export function ThesisChapters({
   locale = 'he',
   backdrops = [],
+  chapters,
 }: {
   locale?: Locale;
-  /** Per-chapter evidence layer, index-aligned with the beats; null = plain paper. */
+  /** Per-chapter evidence layer, index-aligned with the *rendered* chapters; null = plain paper. */
   backdrops?: ChapterBackdrop[];
+  /**
+   * Which beats this page prints, as indices into the shared thesis. The
+   * homepage keeps only the score claim and sends the rest to /how-it-works,
+   * which prints the whole argument; each chapter keeps the door (CTA) of the
+   * beat it argues, not of its position on the page.
+   */
+  chapters?: readonly number[];
 }) {
   const t = COPY[locale];
   const beats = THESIS_BEATS[locale];
+  const printed = chapters ?? beats.map((_, index) => index);
 
   return (
     <>
-      {beats.map((beat, index) => {
+      {printed.map((beatIndex, index) => {
+        const beat = beats[beatIndex];
         const { node, washed, stacked } = resolveBackdrop(backdrops[index] ?? null);
         return (
         <section
@@ -123,7 +133,7 @@ export function ThesisChapters({
             {beat.note ? (
               <p className={styles.note}>{withEmphasis(beat.note)}</p>
             ) : null}
-            <ChapterCta kind={CTA_KINDS[index]} locale={locale} />
+            <ChapterCta kind={CTA_KINDS[beatIndex]} locale={locale} />
           </div>
         </section>
         );

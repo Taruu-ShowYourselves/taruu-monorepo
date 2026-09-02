@@ -7,6 +7,10 @@
 .chapter {
   position: relative;
   isolation: isolate;
+  /* The homepage's site layer stretches every main > section to a viewport;
+     /how-it-works prints the same chapters without that layer, so the claim
+     carries its own floor and reads one-per-screen on both pages. */
+  min-block-size: 100svh;
   display: grid;
   align-content: center;
   justify-items: center;

@@ -24,7 +24,7 @@ import {
 } from "./israel-map";
 import { structureKnessetTitle } from "./knesset-title";
 import { LedgerMark, type LedgerMarkKind } from "./ledgerMarks";
-import { THESIS_BEATS } from "./thesisBeats";
+import { OPENING_COPY, THESIS_BEATS } from "./thesisBeats";
 import styles from "./CinematicIntro.module.css";
 
 interface SignalSource {
@@ -184,6 +184,8 @@ interface IntroCopy {
    * came to do.
    */
   openingCta: string;
+  /** The second door: the reader who wants the mechanism before the feed. */
+  openingSecondaryCta: string;
   /**
    * Each beat is a claim and, where the claim needs one, the condition it
    * holds under. Carried as two fields because they are set as two things:
@@ -258,10 +260,10 @@ const COPY: Record<Locale, IntroCopy> = {
       "מאפשרת לאזרחים לבנות ריבונות אזרחית סביב נושאים שבהם הרשות או הממשלה *לא מבצעות את המנדט הציבורי* שהוטל עליהן.",
     thesisAskLead: "ואומרת לכם",
     thesisAskQuote: "תראו להם מה אתם *באמת* רוצים",
-    openingHeadline: "אנחנו כאן כדי להזכיר לרשויות שהן *בשירות הציבור*.",
-    openingStandfirst:
-      "אזרחים מצביעים על נושאים שעל הפרק, יוצרים רוב אזרחי ובונים מנדט - מנדט שהרשויות מחויבות לכבד, או לאבד את הלגיטימציה שלהן.",
-    openingCta: "תראו להם",
+    openingHeadline: OPENING_COPY.he.headline,
+    openingStandfirst: OPENING_COPY.he.standfirst,
+    openingCta: OPENING_COPY.he.cta,
+    openingSecondaryCta: OPENING_COPY.he.secondaryCta,
     thesisBeats: THESIS_BEATS.he,
   },
   en: {
@@ -327,11 +329,10 @@ const COPY: Record<Locale, IntroCopy> = {
       "lets citizens build civic sovereignty around the issues where the authority or the government *is not delivering the public mandate* it was given.",
     thesisAskLead: "and says to you",
     thesisAskQuote: "show them what you *really* want",
-    openingHeadline:
-      "We are here to remind the authorities that they are *in the service of the public*.",
-    openingStandfirst:
-      "Civilians vote on the topics that concern them, form civilian majorities, and build a mandate - one the authorities must honour, or lose their legitimacy.",
-    openingCta: "Show them",
+    openingHeadline: OPENING_COPY.en.headline,
+    openingStandfirst: OPENING_COPY.en.standfirst,
+    openingCta: OPENING_COPY.en.cta,
+    openingSecondaryCta: OPENING_COPY.en.secondaryCta,
     thesisBeats: THESIS_BEATS.en,
   },
 };
@@ -888,6 +889,11 @@ interface CinematicIntroProps {
    * and blurred back.
    */
   deskBackdrop?: ReactNode;
+  /**
+   * The opening splash's evidence card - the mandate sheet, server-rendered
+   * upstream - standing beside the claim on wide screens. `opening` only.
+   */
+  openingAside?: ReactNode;
 }
 
 export function CinematicIntro({
@@ -895,6 +901,7 @@ export function CinematicIntro({
   story: storyVariant = "full",
   beatStages,
   deskBackdrop,
+  openingAside,
 }: CinematicIntroProps) {
   const t = COPY[locale];
   /* Everything except `full` opens straight on the thesis act, so they all
@@ -2358,20 +2365,30 @@ export function CinematicIntro({
                     <p className={styles.thesisLede}>
                       {withEmphasis(t.openingStandfirst)}
                     </p>
-                    {/* The one door out of the splash. The label is the brand's
-                        own imperative rather than "vote": the standfirst has
-                        just said what showing them does. */}
-                    <NewsButton
-                      href={`${localePrefix(locale)}/feed`}
-                      variant="red"
-                      size="lg"
-                      className={styles.openingCta}
-                      trailing={
-                        <span aria-hidden>{locale === "he" ? "←" : "→"}</span>
-                      }
-                    >
-                      {t.openingCta}
-                    </NewsButton>
+                    {/* Two doors out of the splash. The primary is the brand's
+                        own imperative rather than "vote" - the standfirst has
+                        just said what showing them does. The second is for the
+                        reader who wants the mechanism first: the four claims,
+                        each standing on its evidence, on /how-it-works. */}
+                    <div className={styles.openingCtaRow}>
+                      <NewsButton
+                        href={`${localePrefix(locale)}/feed`}
+                        variant="red"
+                        size="lg"
+                        trailing={
+                          <span aria-hidden>{locale === "he" ? "←" : "→"}</span>
+                        }
+                      >
+                        {t.openingCta}
+                      </NewsButton>
+                      <NewsButton
+                        href={`${localePrefix(locale)}/how-it-works`}
+                        variant="outline"
+                        size="lg"
+                      >
+                        {t.openingSecondaryCta}
+                      </NewsButton>
+                    </div>
                   </>
                 ) : (
                   <>
@@ -2407,6 +2424,15 @@ export function CinematicIntro({
               </div>
             ))}
           </div>
+
+          {/* The opening's evidence card: the mandate sheet standing beside
+              the claim on wide screens. Evidence, not a control - inert, like
+              a chapter backdrop - and absent from every other story. */}
+          {openingOnly && openingAside ? (
+            <div className={styles.openingAside} aria-hidden inert>
+              {openingAside}
+            </div>
+          ) : null}
 
           {/* The opening screen carries the field too, one plane further back
               (see .openingRunway .thesisLedger). The wordmark's claim is that

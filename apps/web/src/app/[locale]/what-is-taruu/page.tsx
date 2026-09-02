@@ -50,7 +50,9 @@ export async function generateMetadata({
  * pillars, the participation surfaces themselves, and the launch date.
  *
  * The old four-step "how it works" strip is gone. It restated the pillars in
- * weaker words one screen after them, and /how-it-works now redirects here.
+ * weaker words one screen after them. /how-it-works is its own page again -
+ * the four thesis chapters on their evidence - while this page keeps the
+ * case: the branches, the diagnosis, the declaration.
  */
 export default async function WhatIsTaruuPage({ params }: WhatIsTaruuPageProps) {
   const { locale } = await params;
