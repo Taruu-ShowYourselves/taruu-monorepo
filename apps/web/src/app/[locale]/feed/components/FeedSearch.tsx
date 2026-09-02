@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { KNESSET_SCOPE } from '@sync/shared';
 import { isFiltering, NO_FILTER, type FeedFilter, type ScopeFacet } from '@/lib/feed/search';
 import styles from './Feed.module.css';
@@ -85,7 +85,11 @@ export function FeedSearch({
   const t = COPY[locale];
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const panelId = useId();
+  /* One search panel per page, so the id can be literal. useId here crossed
+     the streaming boundary differently on server and client and logged a
+     hydration mismatch on every /feed load (same failure the masthead's
+     dropdown had). */
+  const panelId = 'feed-search-panel';
   const active = isFiltering(filter);
 
   // The box is the point of opening the panel; land the caret in it.

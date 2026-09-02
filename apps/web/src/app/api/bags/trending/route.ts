@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/server';
+import { getCardArtByVoteIds } from '@/lib/supabase/db';
 
 /**
  * GET /api/bags/trending
@@ -40,7 +41,6 @@ export async function GET(request: Request) {
           title,
           municipality_id,
           status,
-          thumbnail_url,
           end_date
         )
       `)
@@ -62,6 +62,17 @@ export async function GET(request: Request) {
       );
     }
 
+    /* The ledger's own art plates. `votes.thumbnail_url` never existed in the
+       live schema (42703 took this endpoint down); card art lives in its own
+       table, keyed by vote id, like every desk that prints a plate. */
+    const voteIds = (issueCoins ?? []).map(
+      (coin: { vote_id: string }) => coin.vote_id
+    );
+    const art =
+      voteIds.length > 0
+        ? await getCardArtByVoteIds(voteIds).catch(() => new Map<string, string>())
+        : new Map<string, string>();
+
     // Transform to API response format
     const coins = (issueCoins || []).map((coin: any) => ({
       voteId: coin.vote_id,
@@ -73,7 +84,7 @@ export async function GET(request: Request) {
       volume24h: 0,
       totalRaised: (coin.total_value_ils || 0) / 100, // Convert from agorot to ILS
       tokenMint: coin.token_mint,
-      imageUrl: coin.votes?.thumbnail_url || null,
+      imageUrl: art.get(coin.vote_id) ?? null,
       createdAt: coin.created_at,
     }));
 

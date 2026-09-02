@@ -9,11 +9,16 @@ import { describe, it, expect, beforeEach, vi, type Mock, afterAll } from 'vites
 import { NextRequest } from 'next/server';
 
 // Mock Auth0 OIDC service (primary login)
-vi.mock('@/services/auth/google', () => ({
-  exchangeCodeForTokens: vi.fn(),
-  getGoogleUserInfo: vi.fn(),
-  GOOGLE_REDIRECT_PATH: '/he/sign-in',
-}));
+vi.mock('@/services/auth/google', async (importOriginal) => {
+  // Keep the real OAuthExchangeError so the route's instanceof check works.
+  const actual = await importOriginal<typeof import('@/services/auth/google')>();
+  return {
+    OAuthExchangeError: actual.OAuthExchangeError,
+    exchangeCodeForTokens: vi.fn(),
+    getGoogleUserInfo: vi.fn(),
+    GOOGLE_REDIRECT_PATH: '/he/sign-in',
+  };
+});
 
 // Mock session service
 vi.mock('@/services/auth/session', () => ({
@@ -323,6 +328,23 @@ describe('Auth Callback API Routes', () => {
       expect(response.status).toBe(500);
       expect(data.error).toBe('Authentication failed');
       expect(data.code).toBe('AUTH_FAILED');
+    });
+
+    it('rejects a bad or reused grant with 401, not 500', async () => {
+      const { OAuthExchangeError } = await import('@/services/auth/google');
+      (exchangeCodeForTokens as Mock).mockRejectedValue(
+        new OAuthExchangeError('Failed to exchange code for tokens: invalid_grant', 400)
+      );
+
+      const request = new NextRequest('http://localhost:3000/api/auth/callback', {
+        method: 'POST',
+        body: JSON.stringify({ code: 'expired-or-reused' }),
+      });
+      const response = await POST(request);
+      const data = await response.json();
+
+      expect(response.status).toBe(401);
+      expect(data.code).toBe('INVALID_CODE');
     });
 
     it('should handle database errors gracefully', async () => {

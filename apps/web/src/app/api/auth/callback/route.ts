@@ -13,6 +13,7 @@ import {
   exchangeCodeForTokens,
   getGoogleUserInfo,
   GOOGLE_REDIRECT_PATH,
+  OAuthExchangeError,
 } from '@/services/auth/google';
 import {
   createSessionToken,
@@ -169,6 +170,15 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error('OAuth callback error:', error);
+    /* Google rejecting the grant (invalid, expired, or already-redeemed
+       code - the refresh-the-callback-page case) is the caller's condition,
+       not a server fault; only Google itself failing is our 500. */
+    if (error instanceof OAuthExchangeError && error.status < 500) {
+      return NextResponse.json(
+        { error: 'Invalid or expired authorization code', code: 'INVALID_CODE' },
+        { status: 401 }
+      );
+    }
     return NextResponse.json(
       {
         error: 'Authentication failed',
