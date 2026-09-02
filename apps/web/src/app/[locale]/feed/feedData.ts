@@ -173,3 +173,56 @@ export function feedSearchText(item: FeedTopicItem): string {
     .filter(Boolean)
     .join(' ');
 }
+
+/**
+ * The edition's print run - the feed is a reader, not an archive.
+ *
+ * SSR-ing every active ballot put ~7.4MB of HTML on the wire once the ledger
+ * passed a thousand topics (the desk hit the same wall at ~3MB and capped its
+ * run; this is the same trade). Every municipality keeps its lead topic so
+ * the client's locality ordering always finds the reader's town; beyond that
+ * the budget goes to the hottest topics countrywide, with per-desk caps so no
+ * town or the Knesset floods the run. The full ledger stays a click away on
+ * /votes, and the feed's search searches the run it printed.
+ */
+const FEED_TOPICS_PER_MUNICIPALITY = 4;
+const FEED_TOPICS_NATIONAL = 30;
+const FEED_TOPICS_TOTAL = 150;
+
+export function trimFeedRun(items: readonly FeedTopicItem[]): FeedTopicItem[] {
+  const byScope = new Map<string, FeedTopicItem[]>();
+  for (const item of items) {
+    const bucket = byScope.get(item.scope);
+    if (bucket) bucket.push(item);
+    else byScope.set(item.scope, [item]);
+  }
+  for (const bucket of byScope.values()) {
+    bucket.sort((a, b) => b.heat - a.heat);
+  }
+
+  const capOf = (scope: string) =>
+    scope === KNESSET_SCOPE ? FEED_TOPICS_NATIONAL : FEED_TOPICS_PER_MUNICIPALITY;
+
+  // Every desk's lead first - the guarantee - hottest desks first.
+  const run: FeedTopicItem[] = [];
+  const leads = [...byScope.values()]
+    .map((bucket) => bucket[0])
+    .sort((a, b) => b.heat - a.heat);
+  run.push(...leads.slice(0, FEED_TOPICS_TOTAL));
+
+  // Then the hottest of the rest, inside each desk's own cap.
+  const taken = new Map<string, number>();
+  for (const item of run) taken.set(item.scope, 1);
+  const rest = [...byScope.values()]
+    .flatMap((bucket) => bucket.slice(1))
+    .sort((a, b) => b.heat - a.heat);
+  for (const item of rest) {
+    if (run.length >= FEED_TOPICS_TOTAL) break;
+    const had = taken.get(item.scope) ?? 0;
+    if (had >= capOf(item.scope)) continue;
+    taken.set(item.scope, had + 1);
+    run.push(item);
+  }
+
+  return run;
+}
