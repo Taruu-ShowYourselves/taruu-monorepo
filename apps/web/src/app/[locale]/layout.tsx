@@ -13,7 +13,10 @@ import { AnalyticsEvents } from '@/components/AnalyticsEvents';
 
 const SITE_URL = 'https://taruu.co.il';
 
-const GA_MEASUREMENT_ID = 'G-FPXS9HK4QS';
+const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA4_ID ?? 'G-GK4P43N66X';
+
+// gtag is production-only: `next dev` must not send hits to the GA4 property.
+const ANALYTICS_ENABLED = process.env.NODE_ENV === 'production';
 
 const secularOne = Secular_One({
   weight: '400',
@@ -303,23 +306,27 @@ export default async function LocaleLayout({
             dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
           />
         ))}
-        <Script
-          src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
-          strategy="afterInteractive"
-        />
-        <Script id="google-analytics" strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            // send_page_view:false - page_view fired manually on route change
-            // (with explicit page_title) by AnalyticsEvents to avoid (not set).
-            gtag('config', '${GA_MEASUREMENT_ID}', { send_page_view: false });
-          `}
-        </Script>
+        {ANALYTICS_ENABLED && (
+          <>
+            <Script
+              src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
+              strategy="afterInteractive"
+            />
+            <Script id="google-analytics" strategy="afterInteractive">
+              {`
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
+                gtag('js', new Date());
+                // send_page_view:false - page_view fired manually on route change
+                // (with explicit page_title) by AnalyticsEvents to avoid (not set).
+                gtag('config', '${GA_MEASUREMENT_ID}', { send_page_view: false });
+              `}
+            </Script>
+          </>
+        )}
       </head>
       <body>
-        <AnalyticsEvents />
+        {ANALYTICS_ENABLED && <AnalyticsEvents />}
         <AuthProvider>
           <LenisProvider>
             <script defer src="https://clever-swan-577.convex.site/beacon.js" data-slug="taro" />
