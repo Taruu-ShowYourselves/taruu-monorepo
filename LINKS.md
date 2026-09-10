@@ -73,7 +73,7 @@ TERMS_OF_SERVICE_URL: "https://taruu.co.il/terms"
 
 ```yaml
 # Google Analytics 4 Measurement ID
-GA4_MEASUREMENT_ID: "G-__________"
+GA4_MEASUREMENT_ID: "G-GK4P43N66X"
 
 # Facebook Pixel ID
 FACEBOOK_PIXEL_ID: "__________"
@@ -99,7 +99,7 @@ Some of these values should also be added to `.env.example`:
 
 ```env
 # Analytics
-NEXT_PUBLIC_GA4_ID=G-__________
+NEXT_PUBLIC_GA4_ID=G-GK4P43N66X
 NEXT_PUBLIC_FACEBOOK_PIXEL_ID=__________
 
 # App Links

@@ -317,9 +317,12 @@ EXPO_ACCESS_TOKEN=   # optional
 
 ### Google Analytics 4 (WORKING)
 
-**Status:** Working. Hardcoded measurement ID.
+**Status:** Working. Dedicated Taruu property (553443378), production builds only.
 
-- Measurement ID: `G-FPXS9HK4QS` (in `apps/web/src/app/[locale]/layout.tsx`)
+- Measurement ID: `G-GK4P43N66X` — `NEXT_PUBLIC_GA4_ID` with that id as the
+  fallback (in `apps/web/src/app/[locale]/layout.tsx`)
+- gtag.js and `AnalyticsEvents` mount only when `NODE_ENV === 'production'`, so
+  `next dev` sends no hits
 - Auto-event component: `apps/web/src/components/AnalyticsEvents.tsx`
 - Tracks: page_view (manual on route change), bot_check, cta_click, support_click, outbound_click, nav_click, scroll_depth, section_view
 
