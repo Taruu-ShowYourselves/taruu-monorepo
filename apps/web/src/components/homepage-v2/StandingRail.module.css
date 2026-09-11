@@ -1,0 +1,83 @@
+/**
+ * Where the vote stands - one bar, two sides, honest zeros.
+ *
+ * The desk prints a sovereign scale with an abstention notch; the door prints
+ * the same fact with less apparatus, because a reader who has not yet voted
+ * needs to know whether their ballot changes the answer, not the full shape
+ * of the tally.
+ */
+
+.rail {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.legend {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  font-family: var(--np-font-meta);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.legendFor { color: var(--np-green-ink); }
+.legendAgainst { color: var(--np-red-dark); }
+
+.figure {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-lg);
+  margin-inline-start: var(--space-2);
+}
+
+.bar {
+  display: flex;
+  block-size: 18px;
+  border: var(--np-rule) solid var(--np-ink);
+  background: var(--np-paper-2);
+  overflow: hidden;
+}
+
+.segFor,
+.segAgainst {
+  block-size: 100%;
+  transition: flex-basis 420ms var(--np-ease);
+}
+
+.segFor { background: var(--np-green); }
+.segAgainst { background: var(--np-red); }
+
+/* Nothing cast yet: one sentence, no instrument. See StandingRail.tsx. */
+.first {
+  font-family: var(--np-font-meta);
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--np-ink-soft);
+}
+
+.turnout {
+  font-family: var(--np-font-meta);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--np-ink-soft);
+}
+
+/* Client refresh in flight: the figures stay put and the bar says so.
+   No spinner - the numbers on screen are still the last true ones. */
+.busy .bar {
+  animation: door-rail-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes door-rail-breathe {
+  50% { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segFor,
+  .segAgainst { transition: none; }
+  .busy .bar { animation: none; }
+}
