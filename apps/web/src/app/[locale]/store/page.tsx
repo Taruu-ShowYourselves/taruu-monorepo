@@ -11,12 +11,12 @@ import { localePrefix } from '@/lib/i18n';
 
 const METADATA: Record<Locale, Metadata> = {
   he: {
-    title: 'חנות המערכת | תַּרְאוּ',
+    title: 'חנות המערכת',
     description:
       'מרצ׳נדייז המערכת: חולצות, מדבקות, כרזות וספלים בהדפס דו-צבעי. משלוח חינם מעל ₪250.',
   },
   en: {
-    title: 'The Store | Taruu',
+    title: 'The Store',
     description:
       'Editorial merchandise: tees, stickers, posters and mugs in a two-colour print. Free shipping over ₪250.',
   },

@@ -34,7 +34,13 @@
       "Bash(supabase projects *)",
       "Bash(awk '$1+$2 > 100 {print $1\"\\\\t\"$2\"\\\\t\"$3}')",
       "Bash(sort -k1 -rn)",
-      "Bash(pnpm add *)"
+      "Bash(pnpm add *)",
+      "Read(//Users/saharbarak/taruu/**)",
+      "Bash(lsof -nP -iTCP -sTCP:LISTEN)",
+      "Bash(python3 -)",
+      "Bash(supabase db *)",
+      "Bash(python3 -m json.tool)",
+      "Bash(git status *)"
     ]
   },
   "enableAllProjectMcpServers": true,

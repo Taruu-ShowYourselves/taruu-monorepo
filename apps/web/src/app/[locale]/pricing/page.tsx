@@ -11,12 +11,12 @@ interface PricingMetaCopy {
 
 const META: Record<Locale, PricingMetaCopy> = {
   he: {
-    title: 'תמחור | תַּרְאוּ',
+    title: 'תמחור',
     description:
       'פשוט, שקוף, בלי הפתעות. ההצבעה חינם; ₪50 ליצירת הצבעה חדשה. אין מנוי, אין דמי חבר, אין אותיות קטנות.',
   },
   en: {
-    title: 'Pricing | Taruu',
+    title: 'Pricing',
     description:
       'Simple, transparent, no surprises. Voting is free; ₪50 (ILS) to create a new vote. No subscription, no membership fees, no fine print.',
   },

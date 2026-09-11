@@ -68,8 +68,45 @@ PINATA_JWT=
 # Resend (transactional email)
 RESEND_API_KEY=
 
-# Phone OTP SMS delivery (codes are generated/verified in-app via Workers KV;
-# this is only the SMS transport - any modern SMS REST API). Unset = mock-degrade.
+# Phone OTP delivery. Codes are generated, hashed and verified in-app (Workers
+# KV); these only configure the transport. Delivery walks a registry of channels
+# in preference order and uses the first one configured - see
+# apps/web/src/services/otp/channels/.
+#
+#   twilio    Programmable SMS. Proves phone ownership. PRIMARY.
+#   sms019    019 Mobile, Israeli carrier. Proves phone ownership. Built and
+#             tested; ~2-3 agorot vs Twilio's $0.2575 per message to Israel.
+#   http-sms  Any gateway taking JSON {to,from,text} + bearer. Proves ownership.
+#   email     Resend, to the account address. Does NOT prove phone ownership:
+#             the number is recorded as claimed and users.phone_verified stays
+#             false. Configured automatically wherever RESEND_API_KEY is.
+#   dev       Prints the code to the server log. Non-production only.
+#
+# Optional override of the order (default: twilio,sms019,http-sms,email,dev):
+# OTP_CHANNELS=twilio,email
+
+# 019 SMS (https://docs.019sms.co.il). Token comes from the web console under
+# Settings > API Token Management and is shown once. Tokens have a FIXED expiry
+# and do not renew - when one lapses, SMS silently degrades to email and phones
+# stop being marked verified, so diary the expiry date.
+# SMS019_SENDER: max 11 chars, Latin letters and digits only.
+# Validate credentials without sending: POST https://019sms.co.il/api/test
+SMS019_USERNAME=
+SMS019_TOKEN=
+SMS019_SENDER=
+
+# Twilio Programmable SMS. Set ACCOUNT_SID + AUTH_TOKEN, then EITHER:
+#   TWILIO_MESSAGING_SERVICE_SID - preferred; this is how an alphanumeric
+#     sender ID is attached (free for Israel, vs $15/mo for a local number).
+#   TWILIO_FROM - a purchased number in E.164. Simpler to start with.
+# Messaging Service wins if both are set. Trial accounts can only send to
+# numbers verified in the console.
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_MESSAGING_SERVICE_SID=
+TWILIO_FROM=
+
+# Generic SMS gateway (POST JSON {to,from,text} with a bearer token).
 SMS_API_URL=
 SMS_API_KEY=
 SMS_FROM=

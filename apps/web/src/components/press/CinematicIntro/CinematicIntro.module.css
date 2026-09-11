@@ -1935,11 +1935,70 @@
   color: var(--intro-ink);
 }
 
-/* The splash's door. The beat grid's row-gap spaces the copy lines against
-   each other; the button is an instrument, not a line, and stands half a step
+/* The splash's doors. The beat grid's row-gap spaces the copy lines against
+   each other; the buttons are instruments, not lines, and stand half a step
    further off so the standfirst finishes before the ask begins. */
-.openingCta {
+.openingCtaRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(0.6rem, 1.2vw, 1rem);
   margin-block-start: calc(var(--beat-step) * 0.5);
+}
+
+/* The opening's evidence card - the mandate sheet beside the claim. Phones
+   read the claim alone: the sheet is a wide-screen witness, not content the
+   column has to scroll past. */
+.openingAside {
+  display: none;
+}
+
+/* The opening below the desktop threshold: the mandate sheet is the
+   evidence, so it takes the stage below the claim instead of the ledger's
+   floating metrics - which at these widths read as noise, not as a survey.
+   In flow (the scene's grid stacks it under the copy), rows packed to the
+   centre so claim and sheet sit together on one screen. */
+@media (max-width: 63.9375rem) {
+  .openingRunway .thesisLedger {
+    display: none;
+  }
+
+  .openingRunway .thesisScene {
+    align-content: center;
+  }
+
+  .openingRunway .thesisCopy {
+    transform: none;
+  }
+
+  .openingRunway .openingAside {
+    display: block;
+    position: static;
+    z-index: 3;
+    inline-size: min(88vw, 21rem);
+    margin-block-start: 1.4rem;
+    margin-inline: auto;
+  }
+}
+
+@media (min-width: 64rem) {
+  .openingRunway .openingAside {
+    display: block;
+    position: absolute;
+    z-index: 3;
+    inset-inline-end: clamp(3rem, 9vw, 11rem);
+    inset-block-start: 50%;
+    inline-size: min(24rem, 28vw);
+    transform: translateY(-52%);
+    will-change: transform, opacity;
+  }
+
+  /* The copy yields the card's column: with the scene centring its items,
+     an end margin walks the block toward the start edge - in RTL, the claim
+     stands right and the sheet left, as printed on the front page. */
+  .openingRunway .thesisCopy {
+    margin-inline-end: min(26rem, 30vw);
+  }
 }
 
 /* The opening story's purpose line, at beat scale under the wordmark. It is
@@ -2491,6 +2550,7 @@
     transform: translateY(-10svh);
     --beat-step: clamp(0.95rem, 0.8rem + 0.9vw, 1.25rem);
   }
+
 
   .thesisLede {
     max-inline-size: 28ch;

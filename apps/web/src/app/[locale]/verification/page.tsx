@@ -39,6 +39,12 @@ const STEPS = [
 const COPY = {
   emptyField: 'צריך למלא את השדה הזה כדי להמשיך.',
   general: 'משהו השתבש אצלנו, לא אצלכם. נסו שוב בעוד רגע.',
+  sendUnavailable:
+    'לא הצלחנו לשלוח קוד כרגע. נסו שוב בעוד רגע, ואם זה חוזר - כתבו לנו.',
+  /** Shown when the code went to the account inbox instead of the handset. */
+  emailFallbackNote:
+    'שירות המסרונים עדיין לא פעיל אצלנו, ולכן שלחנו את הקוד למייל של החשבון. ' +
+    'מספר הטלפון יישמר, אבל יסומן כמאומת רק אחרי אימות במסרון.',
   gpsDenied:
     'לא הצלחנו לקרוא את המיקום. אשרו הרשאת מיקום בדפדפן ונסו שוב.',
   gpsUnavailable:
@@ -84,6 +90,12 @@ function VerificationView() {
   const [code, setCode] = useState('');
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [otpError, setOtpError] = useState<string | null>(null);
+  /* Where the last code actually went. The server decides the channel; the
+     client only reports it, so the copy never promises an SMS we didn't send. */
+  const [delivery, setDelivery] = useState<{
+    channel: 'sms' | 'whatsapp' | 'email' | 'dev' | null;
+    sentTo: string | null;
+  } | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [nextWindow, setNextWindow] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -166,22 +178,21 @@ function VerificationView() {
         body: JSON.stringify({ phone }),
       });
 
-      if (res.ok) {
-        setFlow('otp');
-        return;
-      }
-
       const data = await res.json().catch(() => null);
 
-      // Mock-degrade: SMS service absent in this environment → treat as sent so
-      // the flow proceeds (consistent with how the app degrades on placeholder
-      // creds elsewhere).
-      if (res.status === 503) {
+      if (res.ok) {
+        setDelivery({ channel: data?.channel ?? null, sentTo: data?.sentTo ?? null });
         setFlow('otp');
         return;
       }
 
-      setPhoneError(data?.message || COPY.general);
+      // No soft-pass. A code that was never delivered must not open the step:
+      // in local work the dev channel prints one to the server log, and in
+      // production the email channel carries it, so there is always a real
+      // code to type.
+      setPhoneError(
+        res.status === 503 ? COPY.sendUnavailable : data?.message || COPY.general
+      );
     } catch {
       setPhoneError(COPY.general);
     } finally {
@@ -222,15 +233,6 @@ function VerificationView() {
       }
 
       const data = await res.json().catch(() => null);
-
-      // Mock-degrade: SMS service absent → accept the code so the flow proceeds.
-      if (res.status === 503) {
-        chime('pop');
-        await refreshSession();
-        setFlow(docDone ? 'gps' : 'document');
-        return;
-      }
-
       setOtpError(data?.message || COPY.general);
     } catch {
       setOtpError(COPY.general);
@@ -455,8 +457,8 @@ function VerificationView() {
                     <h2 className={styles.panelTitle}>אמתו את הטלפון</h2>
                   </header>
                   <p className={styles.panelText}>
-                    נשלח קוד אימות חד-פעמי בהודעת SMS. זה מוודא שאתם בעלי החשבון
-                    לפני בדיקת המיקום.
+                    נשלח קוד אימות חד-פעמי. זה מוודא שאתם בעלי החשבון לפני בדיקת
+                    המיקום.
                   </p>
 
                   <PressInput
@@ -499,9 +501,14 @@ function VerificationView() {
                     <h2 className={styles.panelTitle}>הזינו את הקוד</h2>
                   </header>
                   <p className={styles.panelText}>
-                    שלחנו קוד בן 6 ספרות אל {phone}. הזינו אותו כדי להמשיך לבדיקת
-                    המיקום.
+                    שלחנו קוד בן 6 ספרות אל{' '}
+                    {delivery?.channel === 'email' ? delivery.sentTo : phone}. הזינו
+                    אותו כדי להמשיך לבדיקת המיקום.
                   </p>
+
+                  {delivery?.channel === 'email' && (
+                    <p className={styles.panelText}>{COPY.emailFallbackNote}</p>
+                  )}
 
                   <PressInput
                     label="קוד אימות"

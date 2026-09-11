@@ -265,6 +265,18 @@
   gap: var(--space-3);
 }
 
+/* On a phone the field and the button cannot share one line without the
+   field shrinking past its own placeholder - so the sentence takes the
+   full measure and the button sits under it. */
+@media (max-width: 520px) {
+  .townForm {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    justify-items: stretch;
+  }
+}
+
 /* Fill-in-the-blank, not a boxed field: the reader completes the paper's
    sentence. Focus turns the rule red and thickens it. */
 .input {

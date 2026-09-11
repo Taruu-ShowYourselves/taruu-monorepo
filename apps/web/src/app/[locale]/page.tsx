@@ -2,7 +2,6 @@ import {
   EventDashboard,
   HomepageExperience,
   Masthead,
-  Ticker,
 } from '@/components/press';
 import {
   KnessetDesk,
@@ -14,11 +13,11 @@ import {
   ThesisChapters,
 } from '@/components/press/sections';
 import {
-  BeatMandateStage,
   BeatScoresStage,
+  OpeningMandateSheet,
 } from '@/components/press/CinematicIntro/stages/BeatStages';
-import { FacebookWall } from '@/components/press/sections/FacebookWall';
 import { LocalityDesk } from '@/components/press/GeoGate/LocalityDesk';
+import type { Metadata } from 'next';
 import type { Locale } from '@/lib/i18n';
 
 // The homepage carries live civic data, but "live" is the client's job: the
@@ -33,6 +32,19 @@ interface HomePageProps {
   params: Promise<{ locale: Locale }>;
 }
 
+/* The hreflang pair lives here rather than on the layout: on any deeper page
+   the "other edition" is that page's own /en twin, not the root, and the old
+   site-wide roots told crawlers every page's alternate was the homepage. */
+export async function generateMetadata({ params }: HomePageProps): Promise<Metadata> {
+  const { locale } = await params;
+  return {
+    alternates: {
+      canonical: locale === 'he' ? '/' : '/en',
+      languages: { he: '/', en: '/en', 'x-default': '/' },
+    },
+  };
+}
+
 export default async function HomePage({ params }: HomePageProps) {
   const { locale } = await params;
 
@@ -42,83 +54,67 @@ export default async function HomePage({ params }: HomePageProps) {
       /* One screen, then the desks. The four claims it used to carry are now
          below both of them; see the note on the page body. */
       introStory="opening"
+      introOpeningAside={<OpeningMandateSheet locale={locale} />}
       liveDashboard={<EventDashboard locale={locale} />}
     >
-      {/* The order a resident needs, which is evidence first and argument
-          second. The intro is now one screen - the wordmark, the reminder the
-          paper exists to make, and the mechanism in one sentence - and then
-          the reader is in the desk.
+      {/* The order a resident needs: evidence first, argument second. The
+          intro is one screen - the wordmark, the reminder the paper exists to
+          make, the mechanism in one sentence, and the mandate sheet standing
+          witness beside them - and then the reader is in the desk.
 
-          The two desks are one tabbed section now - מועצות מקומיות and ממשלה -
-          and the section is exactly one viewport of river: no headline above
-          the tiles, no second desk queued below them. A reader flips editions
-          instead of scrolling past one to reach the other.
+          The two desks are one tabbed section - מועצות מקומיות and ממשלה - and
+          exactly one viewport of river. LocalityDesk follows, where its effect
+          is legible: the tabbed river above it re-orders the moment a town is
+          chosen.
 
-          LocalityDesk follows the desk because that is where its effect is
-          legible: the tabbed river above it re-orders the moment a town is
-          chosen. It replaced a modal that asked the same question at the
-          door, before the reader had seen anything the answer changes.
-
-          The four claims come after both desks. Argument in front of the
-          evidence is a pitch; the same four sentences after two desks of live
-          topics are the reader asking "so what happens with these" and being
-          answered. HowToJoin closes the page: how to take part is the last
-          thing, once they have seen what there is to take part in.
-
-          The case for the mechanism is deliberately absent. WhatIsTaruu (three
-          branches of government, the diagnosis) and CivicMandate (the
-          declaration) argue in the register of a prospectus, and a resident
-          arriving to see what is open in their town does not need to be argued
-          into it first. Both are intact on the investor edition at /pitchdeck,
-          which is also where the intro keeps all three of its acts.
+          HowToJoin moved up from the foot of the page: once the reader has
+          seen what is open, "how do I take part" is the next beat, not the
+          goodbye. Of the four thesis claims only the score prints here - the
+          one claim the desks cannot make themselves. The other three, each on
+          its evidence (the Facebook wall, the drifting desk, the mandate
+          sheet), run in order on /how-it-works, which the hero's second
+          button and the score chapter's neighbours point at. The live map
+          closes the evidence before the colophon's ask.
 
           Masthead and Ticker are furniture, not a beat: the nav has to be
           above the first thing a reader might act on, so it leads the site
-          layer. The desk carries [data-nav-reveal], which now sits close
-          enough behind it that the pinned dock is effectively never deferred. */}
+          layer. */}
       <div className="np-page">
         <main>
-          <Masthead locale={locale} />
-          <Ticker locale={locale} />
+          {/* overlay: no banner, no dateline, no flow space - the hero is
+              the wordmark, and the nav dock stands over the page only where
+              a section asks for it (locality desk, chapters). */}
+          <Masthead locale={locale} overlay />
           <DeskTabs
             locale={locale}
             localPanel={<ConsensusDesk locale={locale} embedded />}
             nationalPanel={<KnessetDesk locale={locale} embedded />}
           />
           <LocalityDesk locale={locale} />
-          {/* The live map answers the locality desk: the reader has just
-              said where they live, and this is "and where is everyone else" -
-              every open municipal topic pinned to its town, one viewport
-              tall under the nav. */}
-          <IsraelMapDesk locale={locale} />
-          {/* The four claims as four standing sections - the scrubbed beat
-              handoff is the pitch deck's delivery, not the homepage's. Each
-              chapter carries the evidence for its claim behind the copy:
-              the live desk behind the majority, the scores behind the score,
-              the mandate sheet behind the court. */}
+          {/* The ask sits right behind the evidence now: the reader has just
+              flipped through what is actually open, and "how do I take part"
+              is the next question - not the page's goodbye. The full argument
+              (the four claims and their backdrops) moved to /how-it-works;
+              the hero's second button points there. */}
+          <HowToJoin locale={locale} />
+          {/* One claim stays on the front page: the score. It is the claim
+              the desks themselves cannot make - that all of this adds up to
+              a number the authority carries into the next election - and it
+              stands on the live score field. The other three chapters print
+              on /how-it-works, where the argument runs in full. */}
           <ThesisChapters
             locale={locale}
+            chapters={[2]}
             backdrops={[
-              /* The listening claim stands in front of what is being listened
-                 to: the top-engagement posts, in Facebook's own chrome. */
-              <FacebookWall key="facebook" locale={locale} />,
               {
-                /* drifting: the majority claim stands in front of a LIVE
-                   river, not a still of one. */
-                node: (
-                  <ConsensusDesk key="desk" locale={locale} decorative drifting />
-                ),
-                washed: true,
+                node: <BeatScoresStage key="scores" locale={locale} />,
+                stacked: true,
               },
-              <BeatScoresStage key="scores" locale={locale} />,
-              <BeatMandateStage key="mandate" locale={locale} />,
             ]}
           />
-          {/* CivicReminder is gone from this page: its sentence is now the
-              opening headline, and a page that closes by repeating its own
-              masthead is a page padding itself. It still closes /pitchdeck
-              and /what-is-taruu, where the reminder is the destination. */}
-          <HowToJoin locale={locale} />
+          {/* The live map closes the evidence: every open municipal topic
+              pinned to its town, the country answering the score above it. */}
+          <IsraelMapDesk locale={locale} />
         </main>
         <Colophon locale={locale} />
       </div>

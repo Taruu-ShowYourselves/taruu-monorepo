@@ -206,9 +206,93 @@ class EmailService {
     });
   }
 
+  /**
+   * Send a one-time verification code.
+   *
+   * The fallback leg of phone verification: used when no SMS-grade channel is
+   * configured (see `services/otp/channels/email.ts`). Because it reaches the
+   * account inbox rather than the handset, the copy says plainly that the
+   * number is being *recorded*, not verified - the product must not imply a
+   * proof it did not obtain.
+   */
+  async sendVerificationCodeEmail(params: {
+    to: string;
+    code: string;
+    expiresInMinutes: number;
+  }): Promise<void> {
+    const template = this.getVerificationCodeTemplate(params);
+
+    await this.getResend().emails.send({
+      from: this.getFromAddress(),
+      to: params.to,
+      subject: template.subject,
+      html: template.html,
+      text: template.text,
+    });
+  }
+
   // ============================================
   // EMAIL TEMPLATES
   // ============================================
+
+  private getVerificationCodeTemplate(params: {
+    code: string;
+    expiresInMinutes: number;
+  }): EmailTemplate {
+    // Both values are generated in-app, never user input - escaped anyway so
+    // the template stays safe if a caller ever changes.
+    const code = escapeHtml(params.code);
+    const minutes = escapeHtml(String(params.expiresInMinutes));
+
+    return {
+      subject: `קוד האימות שלך לתַּרְאוּ: ${params.code}`,
+      html: `
+        <!DOCTYPE html>
+        <html dir="rtl" lang="he">
+        <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        </head>
+        <body style="font-family: 'Heebo', Arial, sans-serif; background-color: #f5f5f5; margin: 0; padding: 20px;">
+          <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; padding: 40px;">
+            <div style="text-align: center; margin-bottom: 30px;">
+              <h1 style="color: #2563EB; font-size: 32px; margin: 0;">תַּרְאוּ</h1>
+            </div>
+
+            <h2 style="color: #171717; font-size: 24px; margin-bottom: 16px;">קוד האימות שלכם</h2>
+
+            <div style="text-align: center; margin: 32px 0;">
+              <span style="display: inline-block; font-size: 40px; letter-spacing: 12px; font-weight: 700; color: #171717; background-color: #f5f5f5; border-radius: 12px; padding: 20px 28px;">
+                ${code}
+              </span>
+            </div>
+
+            <p style="color: #525252; font-size: 16px; line-height: 1.6;">
+              הקוד תקף ${minutes} דקות. הזינו אותו במסך האימות כדי להמשיך.
+            </p>
+
+            <p style="color: #525252; font-size: 16px; line-height: 1.6;">
+              שלחנו את הקוד לכתובת המייל של החשבון ולא ב-SMS, ולכן מספר הטלפון
+              שהזנתם נשמר אצלנו אבל עדיין לא מאומת. נבקש אימות במסרון כשהשירות
+              יהיה זמין.
+            </p>
+
+            <hr style="border: none; border-top: 1px solid #e5e5e5; margin: 30px 0;">
+
+            <p style="color: #737373; font-size: 14px; text-align: center;">
+              לא ביקשתם קוד? התעלמו מההודעה - לא בוצע שינוי בחשבון.
+            </p>
+          </div>
+        </body>
+        </html>
+      `,
+      text:
+        `קוד האימות שלכם לתַּרְאוּ: ${params.code}\n` +
+        `הקוד תקף ${params.expiresInMinutes} דקות.\n` +
+        `הקוד נשלח למייל ולא ב-SMS, ולכן מספר הטלפון נשמר אך עדיין לא מאומת.\n` +
+        `לא ביקשתם קוד? התעלמו מההודעה.`,
+    };
+  }
 
   private getWelcomeTemplate(firstName: string): EmailTemplate {
     return {

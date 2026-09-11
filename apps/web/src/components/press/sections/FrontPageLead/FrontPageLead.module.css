@@ -1,0 +1,433 @@
+/* Variant 1's lead. Two columns that are deliberately unequal - the reading
+   column against the counting rail - on one screen of paper, with the rail
+   dropped below the headline's baseline rather than ranged with it. Below the
+   desktop breakpoint the whole thing collapses to a single column; nothing
+   here may produce inline overflow. */
+.section {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  /* A floor for the section standing alone; on the variant page it is a grid
+     row inside the first screen and takes whatever the masthead and the
+     ticker leave, so nothing here reserves a screen of its own. */
+  min-block-size: min(34rem, calc(100svh - var(--np-nav-h)));
+  padding-block: clamp(2rem, 5vh, 4rem);
+  padding-inline: var(--np-gutter);
+  border-block-end: var(--np-rule-heavy) solid var(--np-ink);
+  background: var(--np-paper);
+  color: var(--np-ink);
+}
+
+/* The press grain, printed once behind everything and never scrolled: a
+   texture on a scrolling container repaints on every frame. */
+.section::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.32;
+  background-image:
+    linear-gradient(rgb(25 24 22 / 4%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(25 24 22 / 4%) 1px, transparent 1px);
+  background-size: clamp(3rem, 4.5vw, 4.5rem) clamp(3rem, 4.5vw, 4.5rem);
+}
+
+.inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(2.5rem, 6vh, 4rem);
+  inline-size: 100%;
+  max-inline-size: var(--np-container);
+  margin-inline: auto;
+}
+
+@media (min-width: 64rem) {
+  .inner {
+    /* Nearly two to one, and the last of the row left empty on purpose: the
+       rail is not allowed to grow into a second reading column. */
+    grid-template-columns: minmax(0, 1.65fr) minmax(18rem, 0.85fr);
+    gap: clamp(3rem, 5vw, 6rem);
+    align-items: start;
+    padding-inline-end: clamp(0rem, 4vw, 5rem);
+  }
+}
+
+.lead {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: clamp(1rem, 2.4vh, 1.75rem);
+  text-align: start;
+}
+
+.kicker {
+  margin: 0;
+  font-family: var(--np-font-meta);
+  font-size: clamp(0.62rem, 0.8vw, 0.74rem);
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  /* Not --np-red: at 4.47:1 on paper the house red misses AA for text this
+     size by a hair. --np-red-dark is the same red, printed heavier, at
+     6.70:1. The full-size red stays where it is large enough to pass (the
+     headline accent) or is a graphic rather than text (the on-air dot). */
+  color: var(--np-red-dark);
+}
+
+.headline {
+  margin: 0;
+  max-inline-size: 17ch;
+  font-family: var(--np-font-display);
+  font-size: clamp(2.4rem, 5.4vw, 5rem);
+  font-weight: 900;
+  line-height: 0.92;
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+}
+
+/* The one accent on the page, and it is the word the sentence turns on. */
+.headlineAccent {
+  font-style: normal;
+  color: var(--np-red);
+}
+
+.standfirst {
+  margin: 0;
+  max-inline-size: 46ch;
+  font-family: var(--np-font-body);
+  font-size: clamp(1rem, 1.25vw, 1.2rem);
+  line-height: var(--leading-relaxed);
+  color: var(--np-ink-soft);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(1rem, 2vw, 1.75rem);
+  margin-block-start: clamp(0.25rem, 1vh, 0.75rem);
+}
+
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+  font-family: var(--np-font-meta);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--np-ink);
+  text-decoration: none;
+  border-block-end: var(--np-rule) solid var(--np-ink);
+  transition:
+    color var(--np-dur) var(--np-ease),
+    border-color var(--np-dur) var(--np-ease),
+    transform var(--np-dur-snap) var(--np-ease);
+}
+
+.secondary:hover {
+  color: var(--np-red);
+  border-color: var(--np-red);
+}
+
+.secondary:active {
+  transform: translate3d(0, 1px, 0);
+}
+
+.secondary:focus-visible {
+  outline: none;
+  box-shadow: var(--np-focus-ring);
+}
+
+/* The mechanism: three numbered lines on one rule, not three cards. */
+.steps {
+  display: grid;
+  gap: clamp(0.5rem, 1.2vh, 0.85rem);
+  inline-size: 100%;
+  margin-block-start: clamp(0.5rem, 1.5vh, 1rem);
+  padding-block-start: clamp(0.75rem, 1.5vh, 1.25rem);
+  border-block-start: var(--np-rule-hair) solid var(--np-paper-edge);
+}
+
+.stepsLabel {
+  margin: 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--np-ink-faint);
+}
+
+.stepList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(0.5rem, 2vw, 2rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.step {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-family: var(--np-font-meta);
+  font-size: var(--text-sm);
+  counter-increment: step;
+}
+
+/* The number is furniture, printed in the accent at meta weight - it carries
+   the order, so the copy does not have to say "first". */
+.step::before {
+  content: counter(step);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--np-red-dark);
+}
+
+.step b {
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.step span {
+  color: var(--np-ink-faint);
+}
+
+/* The rail sits low against the headline on purpose - ranged with it, the two
+   columns read as one banner. */
+.rail {
+  inline-size: 100%;
+}
+
+@media (min-width: 64rem) {
+  .rail {
+    margin-block-start: clamp(2rem, 7vh, 5.5rem);
+  }
+}
+
+.ledger {
+  display: grid;
+  gap: clamp(0.75rem, 1.5vh, 1.25rem);
+  padding-block-start: var(--space-3);
+  border-block-start: var(--np-rule-heavy) solid var(--np-ink);
+}
+
+.ledgerHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.ledgerTitle {
+  margin: 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.onAir {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--np-red-dark);
+}
+
+.onAirDot {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: var(--np-radius-pill);
+  background: var(--np-red);
+}
+
+.rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: clamp(0.75rem, 1.5vw, 1.25rem);
+  padding-block: clamp(0.6rem, 1.4vh, 0.9rem);
+  border-block-start: var(--np-rule-hair) solid var(--np-paper-edge);
+}
+
+.row:first-of-type {
+  border-block-start: 0;
+}
+
+.value {
+  font-family: var(--np-font-meta);
+  font-size: clamp(1.6rem, 2.4vw, 2.3rem);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-tight);
+}
+
+.rowLabel {
+  display: grid;
+  gap: 0.15rem;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.rowNote {
+  font-style: normal;
+  font-weight: 400;
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+  color: var(--np-ink-faint);
+}
+
+.stamp,
+.ledgerEmpty,
+.noticeText {
+  margin: 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+  color: var(--np-ink-faint);
+}
+
+.ledgerEmpty {
+  padding-block-start: var(--space-2);
+  border-block-start: var(--np-rule-hair) solid var(--np-paper-edge);
+  color: var(--np-ink-soft);
+}
+
+.ledgerNotice {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+}
+
+.retry {
+  padding: var(--space-1) 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  color: var(--np-ink);
+  background: none;
+  border: 0;
+  border-block-end: var(--np-rule) solid var(--np-red);
+  cursor: pointer;
+  transition: color var(--np-dur) var(--np-ease), transform var(--np-dur-snap) var(--np-ease);
+}
+
+.retry:hover { color: var(--np-red); }
+.retry:active { transform: translate3d(0, 1px, 0); }
+
+.retry:focus-visible {
+  outline: none;
+  box-shadow: var(--np-focus-ring);
+}
+
+/* Skeletons carry the shape of the row they replace, so nothing jumps when
+   the figures land. */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: rgb(25 24 22 / 7%);
+}
+
+.skeletonValue {
+  inline-size: clamp(3.5rem, 6vw, 5rem);
+  block-size: clamp(1.6rem, 2.4vw, 2.3rem);
+}
+
+.skeletonLabel {
+  inline-size: min(100%, 11rem);
+  block-size: 0.9rem;
+}
+
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ----------------------------------------------------------------------
+   Motion. Transform and opacity only, armed by <Reveal /> so a page without
+   JS simply prints the section.
+   ---------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  .section[data-armed] .lead > *,
+  .section[data-armed] .rail {
+    opacity: 0;
+    transform: translate3d(0, 1.5rem, 0);
+  }
+
+  .section[data-seen] .lead > *,
+  .section[data-seen] .rail {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition:
+      opacity 620ms var(--np-ease),
+      transform 620ms var(--np-ease);
+    transition-delay: calc(var(--i, 0) * 90ms);
+  }
+
+  .section[data-seen] .row {
+    animation: rowIn 520ms var(--np-ease) backwards;
+    animation-delay: calc(320ms + var(--i, 0) * 70ms);
+  }
+
+  .onAirDot {
+    animation: onAir 2.4s var(--np-ease) infinite;
+  }
+
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translate3d(-100%, 0, 0);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgb(253 253 252 / 85%),
+      transparent
+    );
+    animation: shimmer 1.4s linear infinite;
+  }
+}
+
+@keyframes rowIn {
+  from { opacity: 0; transform: translate3d(0, 0.6rem, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes onAir {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+
+@keyframes shimmer {
+  to { transform: translate3d(100%, 0, 0); }
+}

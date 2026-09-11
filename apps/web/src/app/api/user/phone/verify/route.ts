@@ -1,8 +1,12 @@
 /**
  * POST /api/user/phone/verify
  *
- * Verify the SMS code sent to the user's phone.
- * On success, marks the phone as verified in the user's profile.
+ * Check the one-time code. On success the number is always stored on the
+ * profile, but it is only marked *verified* when the code travelled over a
+ * handset-grade channel (SMS/WhatsApp). A code delivered to the account inbox
+ * re-confirms the account, which Google sign-in already did - recording that as
+ * a verified phone would put a proof in the database that was never obtained,
+ * and phone verification exists for Sybil resistance.
  *
  * Rate limits:
  * - 5 verification attempts per phone per 10 minutes
@@ -13,7 +17,7 @@ import { z } from 'zod';
 import { getSessionFromRequest } from '@/services/auth/session';
 import { getUserByGoogleId } from '@/lib/supabase/db';
 import { supabaseAdmin } from '@/lib/supabase/server';
-import { checkVerificationCode, isSmsServiceConfigured } from '@/services/sms/otp';
+import { checkVerificationCode, hasConfiguredChannel } from '@/services/otp';
 import { PHONE_ERROR_MESSAGES, PHONE_SUCCESS_MESSAGES } from '@sync/shared';
 
 // Phone validation regex for Israeli numbers
@@ -64,20 +68,25 @@ interface PhoneVerificationRow {
   send_attempts: number;
   last_attempt_at: string | null;
   last_send_at: string | null;
+  /** Adapter that delivered the last code (see services/otp/channels). */
+  channel: string | null;
+  /** True only when that channel evidences control of the number itself. */
+  phone_ownership_proven: boolean;
   created_at: string;
   updated_at: string;
 }
 
 export async function POST(request: NextRequest) {
   try {
-    // Check if SMS service is configured
-    if (!isSmsServiceConfigured()) {
-      console.error('Twilio SMS service is not configured');
+    // A pending code can only exist if a channel delivered it, so this is a
+    // guard against a misconfigured deploy, not part of the normal path.
+    if (!hasConfiguredChannel()) {
+      console.error('No OTP delivery channel is configured');
       return NextResponse.json(
         {
           success: false,
           error: 'SMS_SEND_FAILED',
-          message: 'SMS service is not available',
+          message: PHONE_ERROR_MESSAGES.SMS_SEND_FAILED,
         },
         { status: 503 }
       );
@@ -175,7 +184,8 @@ export async function POST(request: NextRequest) {
       } as any)
       .eq('user_id' as never, user.id as never);
 
-    // Verify the code with Twilio
+    // Verify against the stored hash. The result carries the grade of the
+    // proof, taken from the channel recorded when the code was issued.
     const result = await checkVerificationCode(phone, code);
 
     if (!result.verified) {
@@ -190,6 +200,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const ownershipProven = result.phoneOwnershipProven === true;
+
     // Mark phone as verified in phone_verifications table
     const { error: verificationUpdateError } = await supabaseAdmin
       .from('phone_verifications' as 'users') // Type assertion workaround
@@ -197,6 +209,7 @@ export async function POST(request: NextRequest) {
       .update({
         verified: true,
         verified_at: new Date().toISOString(),
+        phone_ownership_proven: ownershipProven,
       } as any)
       .eq('user_id' as never, user.id as never);
 
@@ -204,19 +217,21 @@ export async function POST(request: NextRequest) {
       console.error('Error updating phone_verifications:', verificationUpdateError);
     }
 
-    // Mark phone as verified in users table
+    // Store the number either way - it is how we reach the resident. The
+    // verified flag is withheld unless the proof was handset-grade.
     const { error: userError } = await supabaseAdmin
       .from('users')
       .update({
         phone: phone,
-        phone_verified: true,
-        phone_verified_at: new Date().toISOString(),
+        ...(ownershipProven
+          ? { phone_verified: true, phone_verified_at: new Date().toISOString() }
+          : {}),
       })
       .eq('id', user.id);
 
     if (userError) {
       console.error('Error updating user phone status:', userError);
-      // Return success anyway - Twilio verification succeeded
+      // Return success anyway - the code check itself succeeded
     }
 
     // Return success response
@@ -224,6 +239,7 @@ export async function POST(request: NextRequest) {
       success: true,
       message: PHONE_SUCCESS_MESSAGES.PHONE_VERIFIED,
       verified: true,
+      phoneOwnershipProven: ownershipProven,
     });
   } catch (error: unknown) {
     console.error('Error in verify endpoint:', error);

@@ -296,3 +296,36 @@ export async function BeatMandateStage({ locale }: { locale: Locale }) {
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* The opening splash: the mandate sheet as the hero's witness.         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The same sheet the court beat stands on, standing beside the opening claim
+ * instead of scattered behind it. A wrapper class undoes the stage scatter -
+ * the sheet is the card here, not a mark in a field.
+ */
+export async function OpeningMandateSheet({ locale }: { locale: Locale }) {
+  const t = COPY[locale];
+  const mandate = await civicMandate();
+  const clauses = [...mandate.national, ...mandate.municipal].slice(0, 6);
+
+  return (
+    <div className={styles.openingSheet}>
+      <MandateSheet
+        clauses={clauses}
+        votePathPrefix={`${localePrefix(locale)}/votes`}
+        numberLocale={locale === 'he' ? 'he-IL' : 'en-US'}
+        copy={{
+          lead: t.mandateLead,
+          empty: t.mandateEmpty,
+          emptyNote: t.mandateEmptyNote,
+          shareUnit: t.mandateShareUnit,
+          ballotsUnit: t.ballotsUnit,
+          demoStamp: t.demoStamp,
+        }}
+      />
+    </div>
+  );
+}

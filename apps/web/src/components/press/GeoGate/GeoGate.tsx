@@ -46,8 +46,8 @@ interface GeoGateCopy {
 const COPY: Record<Locale, GeoGateCopy> = {
   he: {
     kicker: 'מקומי קודם · LOCAL FIRST',
-    headline: 'מאיפה אתם קוראים אותנו?',
-    why: 'תַּרְאוּ היא עיתון מקומי: כל נושא, כל הצבעה וכל קופה שייכים לרשות מקומית אחת. כדי לפתוח את הלוח של היישוב שלכם אנחנו צריכים לדעת איפה אתם גרים. המיקום נשאר במכשיר שלכם בלבד, לא נשלח לשרת ולא נשמר אצלנו.',
+    headline: 'איפה אתם גרים?',
+    why: 'תַּרְאוּ עובדת יישוב-יישוב: כל נושא, כל הצבעה וכל קופה שייכים לרשות מקומית אחת. כדי לפתוח את הלוח של היישוב שלכם אנחנו צריכים לדעת איפה אתם גרים. המיקום נשאר במכשיר שלכם בלבד, לא נשלח לשרת ולא נשמר אצלנו.',
     confirmLede: 'זיהינו אתכם ליד:',
     confirmAsk: 'זה היישוב שלכם?',
     confirmYes: 'כן, פתחו את הלוח',
@@ -68,8 +68,8 @@ const COPY: Record<Locale, GeoGateCopy> = {
   },
   en: {
     kicker: 'Local first',
-    headline: 'Where are you reading us from?',
-    why: 'Taruu is a local newspaper for Israel: every topic, every vote and every fund belongs to a single municipality, and voting is reserved for Israeli residents. To open your town’s board we need to know where you live. Your location stays on your device only - it is never sent to a server and never stored by us.',
+    headline: 'Where do you live?',
+    why: 'Taruu works municipality by municipality: every topic, every vote and every fund belongs to a single town, and voting is reserved for Israeli residents. To open your town’s board we need to know where you live. Your location stays on your device only - it is never sent to a server and never stored by us.',
     confirmLede: 'We placed you near:',
     confirmAsk: 'Is this your town?',
     confirmYes: 'Yes, open the board',
@@ -99,6 +99,13 @@ const COPY: Record<Locale, GeoGateCopy> = {
    second competing one. The locale prefix (/en) may or may not be present. */
 const AUTH_DESK_PATH = /^\/(?:[a-z]{2}\/)?(?:sign-in|sign-up|onboarding)(?:\/|$)/;
 
+/* The homepage A/B arms (/1../4) for the same reason, and a sharper one: each
+   arm exists to measure what a first-time reader does with the one ask it
+   puts in front of them, and a modal that lands on top of that ask is
+   measured instead of it. The control at / is untouched - it mounts
+   LocalityDesk and stands the gate down through [data-locality-gate] below. */
+const VARIANT_DOOR_PATH = /^\/(?:[a-z]{2}\/)?[1-9]$/;
+
 /**
  * GeoGate - the geo-first entry prompt. The platform is municipal: without
  * knowing the reader's town we can't open the right board. Shown once per
@@ -116,7 +123,7 @@ export function GeoGate({ locale = 'he' }: { locale?: Locale }) {
 
   useEffect(() => {
     if (isLoading || isAuthenticated) return;
-    if (AUTH_DESK_PATH.test(pathname ?? '')) {
+    if (AUTH_DESK_PATH.test(pathname ?? '') || VARIANT_DOOR_PATH.test(pathname ?? '')) {
       // The component outlives client navigations; an already-open gate must
       // also stand down when a redirect lands the reader on an auth desk.
       setState('closed');

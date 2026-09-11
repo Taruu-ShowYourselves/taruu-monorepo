@@ -1,0 +1,6 @@
+/* The homepage's site layer stretches every main > section to a viewport;
+   this page prints the same sections without that layer, so the main
+   carries the rule itself. Chapters bring their own floor either way. */
+.main > section {
+  min-block-size: 100svh;
+}

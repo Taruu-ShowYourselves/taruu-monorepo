@@ -15,11 +15,11 @@ const LAST_UPDATED = '2026-07-29';
 
 const METADATA: Record<Locale, Metadata> = {
   he: {
-    title: 'תנאי שימוש | תַּרְאוּ',
+    title: 'תנאי שימוש',
     description: 'תנאי השימוש בפלטפורמת תַּרְאוּ, הצבעות אזרחיות לרשויות מקומיות בישראל.',
   },
   en: {
-    title: 'Terms of Use | Taruu',
+    title: 'Terms of Use',
     description: 'The Terms of Use for the Taruu platform, civic voting for local authorities in Israel.',
   },
 };

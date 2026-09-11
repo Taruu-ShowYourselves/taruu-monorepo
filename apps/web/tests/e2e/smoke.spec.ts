@@ -12,29 +12,35 @@ import { test, expect } from '@playwright/test';
 test.describe('Journey 1: Authentication', () => {
   test('homepage loads and shows login option', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle(/Taruu|תרו/i);
+    // The Hebrew wordmark carries niqqud, so the bare letters never appear
+    // contiguously - match the pointed form or the Latin name.
+    await expect(page).toHaveTitle(/Taruu|תַּרְאוּ/i);
   });
 
-  test('login page renders with Google OAuth button', async ({ page }) => {
-    await page.goto('/login');
-    // Should have a Google sign-in button or redirect info
+  test('sign-in page renders a way in', async ({ page }) => {
+    // /login never came back after the auth rework - the door is /sign-in.
+    await page.goto('/sign-in');
     const googleButton = page.getByRole('button', { name: /google|גוגל|sign in|התחברות/i });
     const hasGoogleButton = await googleButton.count() > 0;
     const hasLoginContent = await page.getByText(/sign in|login|התחברות|כניסה/i).count() > 0;
     expect(hasGoogleButton || hasLoginContent).toBeTruthy();
   });
 
-  test('session endpoint returns 401 when not authenticated', async ({ request }) => {
+  test('session endpoint refuses casual GETs', async ({ request }) => {
+    // The session route is POST/DELETE only - a GET is a method error, not a
+    // silent 200, so nothing can cache or prefetch a session read.
     const response = await request.get('/api/auth/session');
-    expect(response.status()).toBe(401);
-    const body = await response.json();
-    expect(body).toHaveProperty('error');
+    expect(response.status()).toBe(405);
   });
 
   test('callback endpoint rejects invalid state', async ({ request }) => {
-    const response = await request.get('/api/auth/callback?code=fake&state=invalid');
-    // Should reject with 400 or redirect to error page
-    expect([400, 302, 401]).toContain(response.status());
+    // The callback is POST-only; an invalid POSTed state must not mint a session.
+    const getResponse = await request.get('/api/auth/callback?code=fake&state=invalid');
+    expect(getResponse.status()).toBe(405);
+    const postResponse = await request.post('/api/auth/callback', {
+      data: { code: 'fake', state: 'invalid' },
+    });
+    expect([400, 401, 422]).toContain(postResponse.status());
   });
 });
 
@@ -80,13 +86,12 @@ test.describe('Journey 3: Social Proofs', () => {
   });
 
   test('social proofs API rejects invalid provider', async ({ request }) => {
+    // Proofs are created via /api/social/connect; the proofs route reads and
+    // erases only, so a POST is a method error.
     const response = await request.post('/api/social/proofs', {
-      data: {
-        provider: 'invalid_provider',
-        handle: 'test',
-      },
+      data: { provider: 'invalid_provider', handle: 'test' },
     });
-    expect([400, 401]).toContain(response.status());
+    expect(response.status()).toBe(405);
   });
 });
 

@@ -54,6 +54,21 @@ const GOOGLE_USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
  * Exchange authorization code for tokens
  * This should only be called from server-side API routes
  */
+/**
+ * The token endpoint said no. Carries Google's HTTP status so the caller can
+ * tell a bad code (4xx - the reader's stale or reused grant) from Google
+ * being down (5xx - genuinely our 500).
+ */
+export class OAuthExchangeError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+    this.name = 'OAuthExchangeError';
+  }
+}
+
 export async function exchangeCodeForTokens(
   code: string,
   redirectUri: string,
@@ -75,7 +90,10 @@ export async function exchangeCodeForTokens(
 
   if (!response.ok) {
     const error = await response.text();
-    throw new Error(`Failed to exchange code for tokens: ${error}`);
+    throw new OAuthExchangeError(
+      `Failed to exchange code for tokens: ${error}`,
+      response.status
+    );
   }
 
   const data = await response.json();

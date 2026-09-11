@@ -7,7 +7,7 @@ import {
 } from '@/lib/supabase/db';
 import type { KnessetRanking } from '@/lib/supabase/types';
 import type { Locale } from '@/lib/i18n';
-import { buildFeedItems } from './feedData';
+import { buildFeedItems, trimFeedRun } from './feedData';
 import { FeedReader } from './components/FeedReader';
 
 // The stream is live civic data; a stale edition is worse than a slow one.
@@ -60,7 +60,10 @@ export default async function FeedPage({ params }: FeedPageProps) {
     getCardArtByVoteIds(voteIds).catch(() => new Map<string, string>()),
   ]);
 
-  const items = buildFeedItems(votes, knessetItems, rankings, locale, art);
+  /* The print run, not the archive - see trimFeedRun. */
+  const items = trimFeedRun(
+    buildFeedItems(votes, knessetItems, rankings, locale, art)
+  );
 
   return <FeedReader items={items} locale={locale} />;
 }

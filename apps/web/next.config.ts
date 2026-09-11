@@ -102,6 +102,18 @@ const nextConfig: NextConfig = {
             key: 'Referrer-Policy',
             value: 'origin-when-cross-origin',
           },
+          {
+            // The site is HTTPS-only on Cloudflare; a year of HSTS with
+            // subdomains keeps the first request from ever downgrading.
+            key: 'Strict-Transport-Security',
+            value: 'max-age=31536000; includeSubDomains',
+          },
+          {
+            // Geolocation stays: the locality gate offers GPS. The rest of
+            // the powerful surfaces are not used anywhere in the app.
+            key: 'Permissions-Policy',
+            value: 'camera=(self), microphone=(), geolocation=(self), payment=()',
+          },
         ],
       },
     ];

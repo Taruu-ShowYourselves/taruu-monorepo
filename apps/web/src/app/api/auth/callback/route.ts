@@ -21,6 +21,7 @@ import {
   exchangeCodeForTokens,
   getGoogleUserInfo,
   GOOGLE_REDIRECT_PATH,
+  OAuthExchangeError,
   type GoogleUserInfo,
 } from '@/services/auth/google';
 import { verifyGoogleIdToken, GoogleIdTokenVerificationError } from '@/services/auth/google-oidc';
@@ -295,6 +296,17 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     console.error('OAuth callback error:', error);
+    /* Google rejecting the grant (invalid, expired, or already-redeemed
+       code - the refresh-the-callback-page case) is the caller's condition,
+       not a server fault; only Google itself failing is our 500. */
+    if (error instanceof OAuthExchangeError && error.status < 500) {
+      return clearingStateCookie(
+        NextResponse.json(
+          { error: 'Invalid or expired authorization code', code: 'INVALID_CODE' },
+          { status: 401 }
+        )
+      );
+    }
     // Generic to the client - never echo verification internals here. Clear
     // the state cookie on this path too: it is single-use once read, and an
     // exception after state validation (an escaped enrichment error, a DB

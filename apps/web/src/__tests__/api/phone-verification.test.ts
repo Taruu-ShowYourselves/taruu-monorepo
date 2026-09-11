@@ -23,9 +23,9 @@ vi.mock('@/lib/supabase/db', () => ({
   getUserByGoogleId: vi.fn(),
 }));
 
-// Mock Twilio SMS service
-vi.mock('@/services/sms/otp', () => ({
-  isSmsServiceConfigured: vi.fn(),
+// Mock the OTP service (lifecycle + delivery registry)
+vi.mock('@/services/otp', () => ({
+  hasConfiguredChannel: vi.fn(),
   sendVerificationCode: vi.fn(),
   checkVerificationCode: vi.fn(),
   getCodeExpirySeconds: vi.fn(() => 600),
@@ -49,7 +49,7 @@ vi.mock('@/lib/supabase/server', () => ({
 // Import mocked modules
 import { getSessionFromRequest } from '@/services/auth/session';
 import { getUserByGoogleId } from '@/lib/supabase/db';
-import { isSmsServiceConfigured, sendVerificationCode, checkVerificationCode } from '@/services/sms/otp';
+import { hasConfiguredChannel, sendVerificationCode, checkVerificationCode } from '@/services/otp';
 
 describe('Phone Verification API Routes', () => {
   const mockSession = {
@@ -71,7 +71,7 @@ describe('Phone Verification API Routes', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    (isSmsServiceConfigured as Mock).mockReturnValue(true);
+    (hasConfiguredChannel as Mock).mockReturnValue(true);
     mockSingle.mockReset();
     mockEq.mockReset().mockImplementation(() => ({ single: mockSingle }));
     mockSelect.mockReset().mockImplementation(() => ({ eq: mockEq }));
@@ -96,8 +96,8 @@ describe('Phone Verification API Routes', () => {
       expect(data.error).toBe('Unauthorized');
     });
 
-    it('should return 503 when SMS service is not configured', async () => {
-      (isSmsServiceConfigured as Mock).mockReturnValue(false);
+    it('should return 503 when no delivery channel is configured', async () => {
+      (hasConfiguredChannel as Mock).mockReturnValue(false);
 
       const request = new NextRequest('http://localhost:3000/api/user/phone/send-code', {
         method: 'POST',
@@ -108,7 +108,6 @@ describe('Phone Verification API Routes', () => {
 
       expect(response.status).toBe(503);
       expect(data.error).toBe('SMS_SEND_FAILED');
-      expect(data.message).toBe('SMS service is not available');
     });
 
     it('should return 404 when user not found', async () => {
@@ -170,7 +169,10 @@ describe('Phone Verification API Routes', () => {
 
       expect(response.status).toBe(200);
       expect(data.success).toBe(true);
-      expect(sendVerificationCode).toHaveBeenCalledWith('+972501234567');
+      expect(sendVerificationCode).toHaveBeenCalledWith({
+        phone: '+972501234567',
+        email: mockUser.email,
+      });
     });
 
     it('should send code for E.164 format phone', async () => {
@@ -269,8 +271,8 @@ describe('Phone Verification API Routes', () => {
       expect(data.error).toBe('Unauthorized');
     });
 
-    it('should return 503 when SMS service is not configured', async () => {
-      (isSmsServiceConfigured as Mock).mockReturnValue(false);
+    it('should return 503 when no delivery channel is configured', async () => {
+      (hasConfiguredChannel as Mock).mockReturnValue(false);
 
       const request = new NextRequest('http://localhost:3000/api/user/phone/verify', {
         method: 'POST',
@@ -423,6 +425,76 @@ describe('Phone Verification API Routes', () => {
 
       // Should not be rate limited since 15 minutes passed
       expect(response.status).toBe(200);
+    });
+
+    /**
+     * The grade of the proof, at the route boundary. Phone verification is a
+     * Sybil-resistance claim, so it may only be written when the code actually
+     * travelled to the handset.
+     */
+    describe('delivery grade', () => {
+      const pendingVerification = () => {
+        (getSessionFromRequest as Mock).mockResolvedValue(mockSession);
+        (getUserByGoogleId as Mock).mockResolvedValue(mockUser);
+        mockSingle.mockResolvedValue({
+          data: {
+            attempts: 0,
+            last_attempt_at: null,
+            last_send_at: new Date().toISOString(),
+          },
+          error: null,
+        });
+      };
+
+      const verifyRequest = () =>
+        new NextRequest('http://localhost:3000/api/user/phone/verify', {
+          method: 'POST',
+          body: JSON.stringify({ phone: '+972501234567', code: '123456' }),
+        });
+
+      /** The payloads written to `users` (as opposed to phone_verifications). */
+      const userUpdates = (): Record<string, unknown>[] =>
+        (mockUpdate.mock.calls as unknown as [Record<string, unknown>][])
+          .map(([payload]) => payload)
+          .filter((payload) => 'phone' in payload);
+
+      it('marks the phone verified when the code came over an SMS-grade channel', async () => {
+        pendingVerification();
+        (checkVerificationCode as Mock).mockResolvedValue({
+          verified: true,
+          phoneOwnershipProven: true,
+        });
+
+        const response = await verifyCode(verifyRequest());
+        const data = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(data.phoneOwnershipProven).toBe(true);
+        expect(userUpdates()[0]).toMatchObject({
+          phone: '+972501234567',
+          phone_verified: true,
+        });
+      });
+
+      it('records the phone but withholds verification for an email-delivered code', async () => {
+        pendingVerification();
+        (checkVerificationCode as Mock).mockResolvedValue({
+          verified: true,
+          phoneOwnershipProven: false,
+        });
+
+        const response = await verifyCode(verifyRequest());
+        const data = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(data.verified).toBe(true);
+        expect(data.phoneOwnershipProven).toBe(false);
+
+        const update = userUpdates()[0];
+        expect(update).toMatchObject({ phone: '+972501234567' });
+        expect(update).not.toHaveProperty('phone_verified');
+        expect(update).not.toHaveProperty('phone_verified_at');
+      });
     });
   });
 

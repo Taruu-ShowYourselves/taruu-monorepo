@@ -25,9 +25,12 @@
   background: var(--np-paper);
   border-block-start: var(--np-rule-heavy) solid var(--np-ink);
   box-shadow: 0 -14px 34px -22px color-mix(in srgb, var(--np-ink) 55%, transparent);
-  /* The sheet is dragged vertically; the browser must not claim that gesture
-     for the page scroll while still allowing a horizontal spin of the band. */
-  touch-action: pan-x;
+  /* The band tracks its own spin (touch-action: none on .band), so the bar
+     itself has no gesture to claim. It used to declare `pan-x`, which told
+     the browser to refuse vertical scrolling anywhere on a full-width bar
+     pinned under the reader's thumb: a scroll started there went sideways
+     instead of down. Vertical belongs to the page here. */
+  touch-action: pan-y;
   user-select: none;
 }
 

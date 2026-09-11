@@ -390,28 +390,117 @@
 .mapWrap {
   display: grid;
   grid-template-rows: 1fr auto;
-  justify-items: center;
+  justify-items: stretch;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-block-size: 0;
 }
 
+/* The country and its zoom sit in one frame, so the buttons can hang on
+   the drawing rather than on the column beside it. */
+.mapStage {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  min-block-size: 0;
+  max-inline-size: 100%;
+}
+
+/* ---- The caption line ---------------------------------------------------
+   One hairline-ruled row under the country: the legend at the reading end,
+   the zoom at the far one. Both are caption furniture, so neither sits on
+   the drawing. */
+.mapFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  inline-size: 100%;
+  padding-block-start: var(--space-2);
+  border-block-start: var(--np-rule-hair) solid var(--np-paper-edge);
+}
+
 .map {
-  block-size: clamp(18rem, 60svh, 44rem);
+  block-size: clamp(22rem, 68svh, 48rem);
   inline-size: auto;
   max-inline-size: 100%;
-  aspect-ratio: 360 / 710;
-  overflow: visible;
+  /* The desk's own crop, tight to the coastline - see DESK_VIEWBOX. */
+  aspect-ratio: 234 / 694;
+  /* Walked in, the drawing runs past its frame - the frame is the crop. */
+  overflow: hidden;
+  /* At full country the page keeps a one-finger swipe; once the reader has
+     opened it, every touch belongs to the map. */
+  touch-action: pan-y;
+}
+
+.map[data-zoomed] {
+  touch-action: none;
+  cursor: grab;
+}
+
+.map[data-zoomed]:active {
+  cursor: grabbing;
 }
 
 .outline {
   fill: var(--np-paper-box);
   stroke: var(--np-ink);
   stroke-width: 1.6;
+  /* The coastline is a printed line, not a drawn shape: it holds its weight
+     however far the reader walks in. */
+  vector-effect: non-scaling-stroke;
+}
+
+/* ---- The zoom ------------------------------------------------------------ */
+
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+}
+
+.zoomBtn {
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  border: var(--np-rule-hair) solid var(--np-paper-edge);
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: var(--np-font-mono);
+  font-size: var(--text-base);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--np-ink);
+  transition:
+    background-color var(--np-dur-snap) var(--np-ease),
+    color var(--np-dur-snap) var(--np-ease);
+}
+
+.zoomBtn:hover:not(:disabled) {
+  background: var(--np-red);
+  border-color: var(--np-red);
+  color: var(--np-paper);
+}
+
+.zoomBtn:focus-visible {
+  outline: var(--np-rule) solid var(--np-red);
+  outline-offset: -3px;
+}
+
+.zoomBtn:disabled {
+  color: var(--np-ink-faint);
+  opacity: 0.4;
+  cursor: default;
 }
 
 .legend {
   margin: 0;
+  min-inline-size: 0;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -461,17 +550,31 @@
 }
 
 /* The chosen town says its name on the map: bold mono, paper halo so it
-   stays legible over the outline and neighbouring pins. */
+   stays legible over the outline and neighbouring pins. Set as HTML inside
+   the drawing (see the client) - an SVG text run is laid out letter by
+   letter by WebKit and prints Hebrew backwards. */
+.pinLabelBox {
+  overflow: visible;
+  pointer-events: none;
+}
+
 .pinLabel {
-  fill: var(--np-ink);
+  display: block;
+  inline-size: 100%;
+  text-align: center;
   font-family: var(--np-font-mono);
   font-size: 11px;
   font-weight: 800;
+  line-height: 16px;
   letter-spacing: 0.04em;
-  paint-order: stroke fill;
-  stroke: var(--np-paper);
-  stroke-width: 3.5px;
-  stroke-linejoin: round;
+  white-space: nowrap;
+  color: var(--np-ink);
+  /* The paper halo the SVG stroke used to print. */
+  text-shadow:
+    0 0 3px var(--np-paper),
+    0 0 3px var(--np-paper),
+    0 0 3px var(--np-paper),
+    0 0 3px var(--np-paper);
   pointer-events: none;
   user-select: none;
   animation: map-rise var(--np-dur) var(--np-ease) both;
@@ -537,6 +640,11 @@
     overflow: hidden;
   }
 
+  .mapStage {
+    block-size: 100%;
+    min-block-size: 0;
+  }
+
   .map {
     block-size: 100%;
     min-block-size: 0;
@@ -578,7 +686,17 @@
   }
 
   .map {
-    block-size: clamp(14rem, 44svh, 26rem);
+    /* Stacked, the country is the hero of the screen rather than a stamp
+       between two blocks of text - it takes most of the viewport's height
+       and the pins get room to come apart under a finger. */
+    block-size: min(68svh, 38rem);
+  }
+
+  /* The name of the pin and its count still have to be readable at arm's
+     length, and the caption line wraps rather than crushing either end. */
+  .mapFoot {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
   }
 }
 

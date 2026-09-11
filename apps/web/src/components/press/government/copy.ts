@@ -172,7 +172,7 @@ export const GOV_COPY: Record<Locale, GovernmentCopy> = {
   he: {
     dateLocale: 'he-IL',
 
-    metaTitle: 'הכנסת · פרופיל ממשל | תַּרְאוּ',
+    metaTitle: 'הכנסת · פרופיל ממשל',
     metaDescription:
       'מי יושב בכנסת, מה כל אחד מהם מחזיק, איך הצביעו בפועל מול מה שהציבור ביקש, ומה האזרחים חושבים עליהם. הכל ממקור רשמי.',
     crumbHome: 'תַּרְאוּ',
@@ -361,7 +361,7 @@ export const GOV_COPY: Record<Locale, GovernmentCopy> = {
   en: {
     dateLocale: 'en-GB',
 
-    metaTitle: 'The Knesset · government profile | Taruu',
+    metaTitle: 'The Knesset · government profile',
     metaDescription:
       'Who sits in the Knesset, what each of them holds, how they actually voted against what the public asked for, and what citizens make of them. All from official sources.',
     crumbHome: 'Taruu',

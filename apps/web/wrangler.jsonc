@@ -12,7 +12,7 @@
   "main": "worker.ts",
   "compatibility_date": "2025-03-25",
   // nodejs_compat gives the full Node runtime the app relies on (supabase-js,
-  // twilio, jose, resend, expo-server-sdk). Required by OpenNext.
+  // jose, resend, expo-server-sdk). Required by OpenNext.
   "compatibility_flags": ["nodejs_compat"],
 
   "assets": {

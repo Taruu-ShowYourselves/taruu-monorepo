@@ -47,8 +47,10 @@ interface FeedCardCopy {
   docLink: string;
   advanceTo: (label: string) => string;
   nextTopic: string;
-  scrollToBackground: string;
-  scrollToBallot: string;
+  openBackground: string;
+  openBallot: string;
+  deckNavLabel: string;
+  deckJump: (label: string) => string;
   votePageLink: string;
 }
 
@@ -71,8 +73,10 @@ const COPY: Record<Locale, FeedCardCopy> = {
     docLink: 'למסמך הרשמי ↗',
     advanceTo: (label) => `המשיכו אל ${label}`,
     nextTopic: 'לנושא הבא',
-    scrollToBackground: 'גללו לרקע',
-    scrollToBallot: 'גללו לקלפי',
+    openBackground: 'קראו את הרקע',
+    openBallot: 'לקלפי',
+    deckNavLabel: 'מדורי הנושא',
+    deckJump: (label) => `פתחו את ${label}`,
     votePageLink: 'לעמוד ההצבעה ←',
   },
   en: {
@@ -94,8 +98,10 @@ const COPY: Record<Locale, FeedCardCopy> = {
     docLink: 'To the official document ↗',
     advanceTo: (label) => `Continue to ${label}`,
     nextTopic: 'Next topic',
-    scrollToBackground: 'Scroll to the background',
-    scrollToBallot: 'Scroll to the ballot',
+    openBackground: 'Read the background',
+    openBallot: 'To the ballot',
+    deckNavLabel: 'Decks of this topic',
+    deckJump: (label) => `Open ${label}`,
     votePageLink: 'To the vote page →',
   },
 };
@@ -124,7 +130,6 @@ function FeedCardImpl({
   onPosition,
 }: FeedCardProps) {
   const t = COPY[locale];
-  const { cardRef, stage, advance } = useDeckStage({ rootRef, index, onPosition });
 
   // `doc`, not `document` - shadowing the DOM global in a client component
   // is a lint trap waiting for the next edit.
@@ -147,11 +152,23 @@ function FeedCardImpl({
   const ballotStage = hasBackground ? 2 : 1;
   const deckCount = hasBackground ? 3 : 2;
 
+  // One scroll stop per topic: the decks are paged by tap, so passing a topic
+  // costs one flick no matter how deep it goes.
+  const { cardRef, stage, goToStage, advance } = useDeckStage({
+    rootRef,
+    index,
+    onPosition,
+    deckCount,
+  });
+  const deckLabels = hasBackground
+    ? t.deckLabels
+    : ([t.deckLabels[0], t.deckLabels[2]] as const);
+
   return (
     <article
       id={anchor}
       ref={cardRef}
-      className={`${styles.card} ${hasBackground ? '' : styles.cardPair}`}
+      className={`${styles.card} ${styles.cardSingle}`}
       aria-label={`${isNational ? t.nationalScope : scope} · ${headline}`}
     >
       <div className={styles.shell}>
@@ -331,13 +348,28 @@ function FeedCardImpl({
 
           {/* --- shell footer: the affordance and the way out --- */}
           <footer className={styles.cardFoot}>
+            <div className={styles.deckNav} role="group" aria-label={t.deckNavLabel}>
+              {deckLabels.map((label, deck) => (
+                <button
+                  key={label}
+                  type="button"
+                  className={deck === stage ? styles.deckDotActive : styles.deckDot}
+                  aria-pressed={deck === stage}
+                  aria-label={t.deckJump(label)}
+                  onClick={() => goToStage(deck)}
+                >
+                  <span aria-hidden>{`0${deck + 1}`}</span>
+                </button>
+              ))}
+            </div>
+
             <button
               type="button"
               className={styles.advance}
               onClick={advance}
               aria-label={
                 stage < ballotStage
-                  ? t.advanceTo(t.deckLabels[hasBackground ? stage + 1 : 2])
+                  ? t.advanceTo(deckLabels[stage + 1] ?? t.deckLabels[2])
                   : t.nextTopic
               }
             >
@@ -345,8 +377,8 @@ function FeedCardImpl({
                 {stage >= ballotStage
                   ? t.nextTopic
                   : stage === 0 && hasBackground
-                    ? t.scrollToBackground
-                    : t.scrollToBallot}
+                    ? t.openBackground
+                    : t.openBallot}
               </span>
               <span aria-hidden className={styles.advanceGlyph}>
                 ↓
@@ -360,17 +392,14 @@ function FeedCardImpl({
         </div>
       </div>
 
-      {/* Scroll stops: invisible, full-height, one per deck. They generate the
-          card's scroll length and are what the browser snaps to. */}
-      {Array.from({ length: deckCount }, (_, stop) => (
-        <div
-          key={stop}
-          data-stop={stop}
-          className={styles.stop}
-          style={{ insetBlockStart: `calc(${stop} * var(--feed-h))` }}
-          aria-hidden
-        />
-      ))}
+      {/* The card's single scroll stop: invisible, full-height, and what the
+          browser snaps to. One per card - depth is paged, not scrolled. */}
+      <div
+        data-stop={0}
+        className={styles.stop}
+        style={{ insetBlockStart: 0 }}
+        aria-hidden
+      />
     </article>
   );
 }
