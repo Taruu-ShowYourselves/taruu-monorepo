@@ -1,0 +1,298 @@
+import io
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from diffusion_renderer.protocol import (
+    InkMap,
+    Palette,
+    ProtocolError,
+    RestyleRequest,
+    pack,
+    parse_request,
+)
+from diffusion_renderer.restyle import blend, halftone, screen_tile, separate, to_sketch
+from diffusion_renderer.screen import screen_ranks
+from diffusion_renderer.server import check_request
+from diffusion_renderer.styles import BY_ID, DEFAULT_STYLE, STYLES, Style
+
+
+def jpeg(width: int, height: int, colour=(200, 40, 40)) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (width, height), colour).save(buffer, format="JPEG")
+    return buffer.getvalue()
+
+
+def test_style_table_is_well_formed():
+    assert DEFAULT_STYLE in BY_ID
+    assert len(BY_ID) == len(STYLES)
+    for style in STYLES:
+        assert 0 <= style.keep_luma <= 1
+        assert 0 <= style.keep_chroma <= 1
+        assert style.chroma_headroom >= 0
+        assert 0 < style.control <= 2
+        row = {"id": style.id, "label": {"he": style.label_he, "en": style.label_en}}
+        if style.separation:
+            ranks = screen_ranks(style.halftone_cell).ravel().tolist()
+            cell, keep = style.halftone_cell, style.keep_luma
+            row["print"] = {"cell": cell, "keepLuma": keep, "ranks": ranks}
+        assert style.public() == row
+
+
+def test_press_keeps_more_of_the_page_than_clay():
+    press, clay = BY_ID["press"], BY_ID["clay"]
+    assert press.keep_luma > clay.keep_luma
+    assert press.keep_chroma > clay.keep_chroma
+    assert press.chroma_headroom < clay.chroma_headroom
+
+
+def test_sketch_is_strokes_on_white_at_edges():
+    page = Image.new("RGB", (32, 32), (255, 255, 255))
+    page.paste((0, 0, 0), (8, 8, 24, 24))
+    sketch = to_sketch(page).convert("L")
+    assert sketch.getpixel((2, 2)) == 255
+    assert min(sketch.getpixel((x, 16)) for x in (7, 8)) == 0
+    assert sketch.getpixel((16, 16)) == 255
+
+
+def blank_style(keep_luma: float, keep_chroma: float, headroom: float = 255.0) -> Style:
+    return Style("t", "t", "t", "p", 1.0, keep_luma, keep_chroma, headroom)
+
+
+def test_blend_extremes_return_either_image():
+    generated = Image.new("RGB", (16, 16), (20, 200, 20))
+    page = Image.new("RGB", (16, 16), (200, 20, 20))
+    as_page = blend(generated, page, blank_style(1, 1)).getpixel((4, 4))
+    as_generated = blend(generated, page, blank_style(0, 0)).getpixel((4, 4))
+    assert all(abs(a - b) <= 3 for a, b in zip(as_page, (200, 20, 20), strict=True))
+    assert all(abs(a - b) <= 3 for a, b in zip(as_generated, (20, 200, 20), strict=True))
+
+
+def test_blend_never_floods_grey_paper_with_generated_colour():
+    generated = Image.new("RGB", (16, 16), (255, 0, 200))
+    paper = Image.new("RGB", (16, 16), (128, 128, 128))
+    r, g, b = blend(generated, paper, blank_style(1, 0, headroom=0)).getpixel((4, 4))
+    assert max(r, g, b) - min(r, g, b) <= 3
+
+
+def test_blend_keeps_the_pages_own_colour_under_the_bound():
+    generated = Image.new("RGB", (16, 16), (128, 128, 128))
+    red = Image.new("RGB", (16, 16), (200, 20, 20))
+    shown = blend(generated, red, blank_style(1, 1, headroom=0)).getpixel((4, 4))
+    assert all(abs(a - b) <= 3 for a, b in zip(shown, (200, 20, 20), strict=True))
+
+
+def test_parses_a_restyle_request():
+    request = parse_request(pack({"type": "restyle", "revision": 4, "style": "clay"}, jpeg(8, 8)))
+    assert isinstance(request, RestyleRequest)
+    assert (request.revision, request.style, request.phase) == (4, "clay", 0.0)
+
+
+@pytest.mark.parametrize(
+    "header,payload",
+    [
+        ({"type": "restyle", "revision": 1, "style": ""}, jpeg(8, 8)),
+        ({"type": "restyle", "revision": 1}, jpeg(8, 8)),
+        ({"type": "restyle", "revision": 1, "style": "press"}, b"\x89PNG not a jpeg"),
+    ],
+)
+def test_refuses_malformed_restyle_requests(header, payload):
+    with pytest.raises(ProtocolError):
+        parse_request(pack(header, payload))
+
+
+def test_check_request_refuses_unknown_styles_and_oversized_frames():
+    unknown = RestyleRequest(revision=1, style="nope", phase=0.0, frame_jpeg=jpeg(8, 8))
+    with pytest.raises(ProtocolError):
+        check_request(unknown, 64)
+    huge = RestyleRequest(revision=1, style="press", phase=0.0, frame_jpeg=jpeg(128, 8))
+    with pytest.raises(ProtocolError):
+        check_request(huge, 64)
+    check_request(RestyleRequest(1, "press", 0.0, jpeg(32, 16)), 64)
+
+
+@pytest.mark.parametrize("colour", [(20, 200, 20), (20, 20, 200), (200, 20, 20), (128, 128, 128)])
+def test_half_blend_of_opposite_hues_never_wraps(colour):
+    """a/b are signed: mixing a negative hue with a positive one lands between them."""
+    page = Image.new("RGB", (8, 8), colour)
+    opposite = Image.new("RGB", (8, 8), tuple(255 - c for c in colour))
+    r, g, b = blend(opposite, page, blank_style(0.5, 0.5)).getpixel((2, 2))
+    assert max(r, g, b) - min(r, g, b) <= max(colour) - min(colour)
+
+
+PAPER, INK, RED, GREEN = (247, 246, 242), (25, 24, 22), (224, 48, 30), (5, 150, 105)
+PALETTE = Palette(paper=PAPER, ink=INK, spots=(RED, GREEN))
+EVERYWHERE = (0, 0, 64, 64)
+
+
+def near(a: tuple[int, ...], b: tuple[int, ...], tolerance: int = 12) -> bool:
+    return all(abs(x - y) <= tolerance for x, y in zip(a, b, strict=True))
+
+
+def page_of(colour: tuple[int, int, int], size: int = 64) -> Image.Image:
+    return Image.new("RGB", (size, size), colour)
+
+
+def ink_map(*regions: tuple[int, tuple[int, int, int, int]], images=()) -> InkMap:
+    return InkMap(regions=tuple(regions), images=tuple(images))
+
+
+def test_each_region_prints_on_the_drum_the_dom_names():
+    for drum, colour in ((0, INK), (1, RED), (2, GREEN)):
+        page = page_of(colour)
+        printed = separate(page, page, PALETTE, ink_map((drum, EVERYWHERE))).getpixel((8, 8))
+        assert near(printed, colour), (colour, printed)
+
+
+def test_paper_prints_paper():
+    page = page_of(PAPER)
+    assert near(separate(page, page, PALETTE, ink_map()).getpixel((8, 8)), PAPER)
+
+
+def test_the_model_never_chooses_a_drum():
+    """A neon frame over a black-drum page prints black and paper only."""
+    neon, page = page_of((255, 0, 200)), page_of((128, 128, 128))
+    r, g, b = separate(neon, page, PALETTE, ink_map(), cell=4).getpixel((8, 8))
+    assert max(r, g, b) - min(r, g, b) <= 12
+
+
+def test_a_red_drum_keeps_an_antialiased_edge_red_and_continuous():
+    edges = [
+        tuple(round(p + (r - p) * t) for p, r in zip(PAPER, RED, strict=True)) for t in (0.3, 0.6)
+    ]
+    printed = [
+        separate(page_of(edge), page_of(edge), PALETTE, ink_map((1, EVERYWHERE))).getpixel((8, 8))
+        for edge in edges
+    ]
+    for r, g, b in printed:
+        assert r > g and r > b
+    assert printed[0][1] > printed[1][1]  # lighter edge, lighter print: no step
+
+
+def test_dark_type_on_a_spot_region_prints_black():
+    button = page_of(RED)
+    button.paste(INK, (0, 0, 32, 64))  # black glyphs over half the button
+    printed = separate(button, button, PALETTE, ink_map((1, EVERYWHERE)))
+    assert near(printed.getpixel((8, 8)), INK)
+    assert near(printed.getpixel((48, 8)), RED)
+
+
+def test_spot_drums_carry_no_model_texture():
+    """Paper inside a red text box stays paper, however dark the model paints it."""
+    dark_model, paper_page = page_of((90, 90, 90)), page_of(PAPER)
+    printed = separate(dark_model, paper_page, PALETTE, ink_map((1, EVERYWHERE)), cell=4)
+    assert near(printed.getpixel((8, 8)), PAPER)
+    black = separate(dark_model, paper_page, PALETTE, ink_map(), cell=4)
+    assert any(near(p, INK, 20) for p in np.asarray(black).reshape(-1, 3).tolist())
+
+
+def test_texture_keeps_clear_of_type():
+    from diffusion_renderer.restyle import clear_of
+
+    ink = np.zeros((48, 48), dtype=bool)
+    ink[20, 20] = True
+    clear = clear_of(ink, cell=6)
+    assert not clear[20, 20] and not clear[13, 13]  # its block and the neighbours
+    assert clear[0, 47] and clear[47, 0]  # far away
+    assert clear_of(np.zeros((5, 7), dtype=bool), cell=6).all()
+
+
+def test_later_regions_override_earlier_ones():
+    page = page_of(RED)
+    both = ink_map((1, EVERYWHERE), (0, (0, 0, 32, 64)))
+    printed = separate(page, page, PALETTE, both)
+    r, g, b = printed.getpixel((8, 8))
+    assert max(r, g, b) - min(r, g, b) <= 12  # the later black region wins
+    assert near(printed.getpixel((48, 8)), RED)
+
+
+def test_photographs_are_screened_to_ink_or_paper():
+    page = page_of((110, 110, 110))
+    printed = separate(page, page, PALETTE, ink_map(images=[EVERYWHERE]), cell=4)
+    pixels = [tuple(int(c) for c in p) for p in np.asarray(printed).reshape(-1, 3)]
+    assert all(near(p, INK, 20) or near(p, PAPER, 20) for p in pixels)
+    assert any(near(p, INK, 20) for p in pixels) and any(near(p, PAPER, 20) for p in pixels)
+
+
+@pytest.mark.parametrize("tone", [0.0, 0.01, 0.2, 0.5, 0.8, 0.99, 1.0])
+def test_halftone_tracks_the_tone_with_exact_endpoints(tone):
+    screen = halftone(np.full((64, 64), tone, dtype=np.float32), cell=4)
+    assert set(np.unique(screen)) <= {0.0, 1.0}
+    assert abs(float(screen.mean()) - tone) <= 1 / screen_tile(4).size + 1e-6
+    if tone in (0.0, 1.0):
+        assert float(screen.mean()) == tone
+
+
+def test_halftone_is_anchored_to_the_page():
+    tone = np.full((32, 32), 0.4, dtype=np.float32)
+    here = halftone(tone, cell=4, origin=(0, 0))
+    scrolled = halftone(tone, cell=4, origin=(0, 3))
+    assert np.array_equal(here[3:], scrolled[:-3])
+
+
+def test_restyle_frames_may_be_display_sized_but_guides_may_not():
+    from diffusion_renderer.server import model_sized
+
+    display = RestyleRequest(1, "press", 0.0, jpeg(1600, 720))
+    check_request(display, 768, 2048)
+    with pytest.raises(ProtocolError):
+        check_request(display, 768)
+    small = model_sized(Image.new("RGB", (1600, 720)), 512, 768)
+    assert small.size == (512, 230)
+
+
+def test_riso_needs_a_palette():
+    frame = RestyleRequest(1, "riso", 0.0, jpeg(32, 16))
+    with pytest.raises(ProtocolError):
+        check_request(frame, 64)
+    check_request(RestyleRequest(1, "riso", 0.0, jpeg(32, 16), PALETTE), 64)
+
+
+def restyle_header(**extra: object) -> dict[str, object]:
+    return {
+        "type": "restyle",
+        "revision": 1,
+        "style": "riso",
+        "palette": {"paper": "#f7f6f2", "ink": "#191816", "spots": ["#e0301e"]},
+        **extra,
+    }
+
+
+def test_parses_a_palette_and_an_ink_map():
+    header = restyle_header(
+        inkMap={"regions": [[1, 0, 0, 10, 10]], "images": [[2, 2, 4, 4]], "origin": [0, 480]}
+    )
+    request = parse_request(pack(header, jpeg(8, 8)))
+    assert isinstance(request, RestyleRequest)
+    assert request.palette == Palette((247, 246, 242), (25, 24, 22), ((224, 48, 30),))
+    assert request.ink_map == InkMap(((1, (0, 0, 10, 10)),), ((2, 2, 4, 4),), (0, 480))
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"palette": {"paper": "red", "ink": "#191816"}},
+        {"inkMap": {"regions": [[2, 0, 0, 1, 1]]}},  # only one spot: drum 2 does not exist
+        {"inkMap": {"regions": [[0, 0, 0, 1]]}},
+        {"inkMap": {"images": [[0, 0, 1, 1]] * 2000}},
+        {"inkMap": {"origin": [-1, 0]}},
+    ],
+)
+def test_refuses_bad_palettes_and_ink_maps(extra):
+    with pytest.raises(ProtocolError):
+        parse_request(pack(restyle_header(**extra), jpeg(8, 8)))
+
+
+def test_knockout_moves_with_the_page():
+    """Scrolling by any amount moves the knockout with the content, as the screen moves."""
+    from diffusion_renderer.restyle import clear_of
+
+    page = np.zeros((60, 60), dtype=bool)
+    page[30, 30] = True
+    whole = clear_of(page, cell=6, origin=(0, 0))
+    for shift in (1, 5, 7):
+        # The same page scrolled down by `shift`: the frame starts `shift` rows lower.
+        frame = page[shift:, :]
+        moved = clear_of(frame, cell=6, origin=(0, shift))
+        assert (moved == whole[shift:, :]).all()

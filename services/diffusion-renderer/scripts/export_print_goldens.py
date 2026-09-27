@@ -1,0 +1,137 @@
+"""Golden fixtures for the client's local print (docs/SITE_DIFFUSION.md §3a).
+
+`restyle.separate_planes` is the definition of the riso print. The web client
+prints the same thing on the GPU; its CPU reference is checked against these
+fixtures stage by stage - drum, photo, knockout and screen masks exactly, RGB
+within one byte. Lossless: every array is raw bytes, base64.
+
+    uv run python scripts/export_print_goldens.py <out.json>
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+from diffusion_renderer.protocol import InkMap, Palette
+from diffusion_renderer.restyle import _LINEAR, lightness, separate_planes
+from diffusion_renderer.screen import screen_ranks, screen_tile
+
+PAPER = (247, 246, 242)
+INK = (25, 24, 22)
+RED = (224, 48, 30)
+GREEN = (5, 150, 105)
+HEBREW_FONTS = ("/System/Library/Fonts/ArialHB.ttc", "/System/Library/Fonts/SFHebrew.ttf")
+
+
+def b64(array: np.ndarray) -> str:
+    return base64.b64encode(np.ascontiguousarray(array).tobytes()).decode()
+
+
+def font(size: int) -> ImageFont.ImageFont:
+    for path in HEBREW_FONTS:
+        if Path(path).exists():
+            return ImageFont.truetype(path, size)
+    return ImageFont.load_default()
+
+
+def page(width: int, height: int) -> Image.Image:
+    """Paper, antialiased Hebrew, a red button with dark type, a green bar, a photo."""
+    image = Image.new("RGB", (width, height), PAPER)
+    draw = ImageDraw.Draw(image)
+    draw.text((1, 0), "רעננה", fill=INK, font=font(max(8, height // 3)))
+    draw.rectangle((width // 2, height // 3, width - 3, height // 3 + 8), fill=RED)
+    draw.text((width // 2 + 1, height // 3), "בעד", fill=INK, font=font(8))
+    draw.rectangle((2, height - 7, width // 2, height - 4), fill=GREEN)
+    draw.rectangle((width // 2 + 3, height // 3 + 5, width // 2 + 5, height // 3 + 7), fill=INK)
+    photo = np.linspace(0, 255, 10 * 8, dtype=np.float32).reshape(8, 10)
+    plate = np.stack([photo, photo[::-1], photo.T[:8, :8].repeat(2, axis=1)[:, :10]], axis=-1)
+    image.paste(Image.fromarray(plate.astype(np.uint8), "RGB"), (width - 12, height - 10))
+    return image
+
+
+def sparse() -> Image.Image:
+    """Mostly paper: the knockout's clear area and its block edges."""
+    image = Image.new("RGB", (71, 53), PAPER)
+    draw = ImageDraw.Draw(image)
+    draw.text((30, 2), "שלום", fill=INK, font=font(11))
+    draw.point([(5, 40), (6, 40), (64, 50)], fill=INK)
+    draw.rectangle((40, 20, 51, 25), fill=RED)
+    return image
+
+
+def case(name, image, palette, regions, images, origin, cell, keep_luma=1.0):
+    ink_map = InkMap(regions=tuple(regions), images=tuple(images), origin=origin)
+    planes = separate_planes(image, image, palette, ink_map, cell, keep_luma)
+    return {
+        "name": name,
+        "width": image.width,
+        "height": image.height,
+        "cell": cell,
+        "keepLuma": keep_luma,
+        "origin": list(origin),
+        "palette": {"paper": palette.paper, "ink": palette.ink, "spots": list(palette.spots)},
+        "regions": [[drum, *box] for drum, box in regions],
+        "images": [list(box) for box in images],
+        "page": b64(np.asarray(image, dtype=np.uint8)),
+        "drum": b64(planes.drum.astype(np.uint8)),
+        "photo": b64(planes.photo.astype(np.uint8)),
+        "clear": b64(planes.clear.astype(np.uint8)),
+        "screened": b64(planes.screened.astype(np.float32)),
+        "amount": b64(planes.amount.astype(np.float32)),
+        "rgb": b64(planes.rgb),
+    }
+
+
+def main(out: str) -> None:
+    riso = Palette(paper=PAPER, ink=INK, spots=(RED, GREEN))
+    small = page(37, 29)
+    w, h = small.size
+    button = (1, (w // 2, h // 3, w - 3 - w // 2 + 1, 9))
+    bar = (2, (2, h - 7, w // 2 - 1, 4))
+    reset = (0, (w // 2 + 2, h // 3 + 2, 3, 3))  # paper inside the spot: overrides it
+    plate = (w - 12, h - 10, 10, 8)
+    regions = [button, bar, reset]
+    cases = [
+        case("lines-cell6", small, riso, regions, [plate], (5, 11), 6),
+        case("origin-0", small, riso, regions, [plate], (0, 0), 6),
+        case("origin-odd", small, riso, regions, [plate], (7, 13), 6),
+        case("cell3", small, riso, regions, [plate], (2, 1), 3),
+        case("cell1", small, riso, regions, [plate], (0, 0), 1),
+        case("cell0", small, riso, regions, [plate], (3, 3), 0),
+        case("sparse", sparse(), riso, [(1, (40, 20, 12, 6))], [], (9, 4), 6),
+        case("dpr2", page(64, 41), riso, [(1, (30, 12, 30, 12))], [(50, 30, 12, 9)], (0, 274), 6),
+        # Spot drum the colour of black ink: page ink on it sits exactly at the midpoint.
+        case(
+            "midpoint-tie",
+            small,
+            Palette(paper=PAPER, ink=INK, spots=(INK,)),
+            [(1, (0, 0, w, h))],
+            [],
+            (0, 0),
+            6,
+        ),
+    ]
+    tiles = {
+        str(cell): {"ranks": screen_ranks(cell).ravel().tolist(), "tile": b64(screen_tile(cell))}
+        for cell in range(1, 9)
+    }
+    grey = np.arange(256, dtype=np.uint8)
+    greys = Image.fromarray(np.stack([grey, grey, grey], axis=-1)[None, :, :], "RGB")
+    body = {
+        "generator": "services/diffusion-renderer/scripts/export_print_goldens.py",
+        "linear": b64(_LINEAR.astype(np.float32)),
+        "greyLightness": b64(lightness(greys)[0].astype(np.float32)),
+        "tiles": tiles,
+        "cases": cases,
+    }
+    Path(out).write_text(json.dumps(body, separators=(",", ":")) + "\n")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

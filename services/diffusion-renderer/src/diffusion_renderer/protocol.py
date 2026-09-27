@@ -1,0 +1,210 @@
+"""Wire format (spec §16): one binary WebSocket message per frame, both ways.
+
+    [u32 big-endian header length][UTF-8 JSON header][image bytes]
+
+Requests carry a PNG guide sketch; responses a JPEG frame. Binary frames, not
+base64, so a frame costs its bytes and nothing more.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import struct
+from dataclasses import dataclass, field
+
+HEADER = struct.Struct(">I")
+# Room for an ink map: a few hundred boxes of a restyle frame.
+MAX_HEADER_BYTES = 32_768
+# A palette's spot inks: the site's meaningful colours, not a gradient.
+MAX_SPOT_INKS = 8
+# Boxes in one ink map (drum regions plus image regions).
+MAX_MAP_BOXES = 1024
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+RGB = tuple[int, int, int]
+
+
+class ProtocolError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class RenderRequest:
+    revision: int
+    control: float | None
+    phase: float
+    guide_png: bytes
+
+
+@dataclass(frozen=True)
+class Palette:
+    """The inks a separated frame may print with - the site's design tokens."""
+
+    paper: RGB
+    ink: RGB
+    spots: tuple[RGB, ...] = ()
+
+
+Box = tuple[int, int, int, int]
+
+
+@dataclass(frozen=True)
+class InkMap:
+    """What the page's DOM says about the frame, in frame pixels.
+
+    `regions` are (drum, box) in paint order - drum 0 is black ink, drum i the
+    palette's spot i-1 - so a later box (a dialog's panel) overrides an earlier
+    one. `images` are boxes of photographic content, printed through the
+    screen. `origin` is the frame's offset in the document, so the screen is
+    anchored to the page and does not crawl as it scrolls.
+    """
+
+    regions: tuple[tuple[int, Box], ...] = ()
+    images: tuple[Box, ...] = ()
+    origin: tuple[int, int] = (0, 0)
+
+
+@dataclass(frozen=True)
+class RestyleRequest:
+    """Site Diffusion: a captured page frame and the style to show it in."""
+
+    revision: int
+    style: str
+    phase: float
+    frame_jpeg: bytes
+    palette: Palette | None = field(default=None)
+    ink_map: InkMap = field(default_factory=InkMap)
+
+
+def pack(header: dict[str, object], payload: bytes) -> bytes:
+    encoded = json.dumps(header, separators=(",", ":")).encode()
+    return HEADER.pack(len(encoded)) + encoded + payload
+
+
+def unpack(message: bytes) -> tuple[dict[str, object], bytes]:
+    if len(message) < HEADER.size:
+        raise ProtocolError("message shorter than its header length")
+    (length,) = HEADER.unpack_from(message)
+    if length > MAX_HEADER_BYTES or HEADER.size + length > len(message):
+        raise ProtocolError("header length out of range")
+    try:
+        header = json.loads(message[HEADER.size : HEADER.size + length])
+    except json.JSONDecodeError as error:
+        raise ProtocolError("header is not JSON") from error
+    if not isinstance(header, dict):
+        raise ProtocolError("header is not an object")
+    return header, message[HEADER.size + length :]
+
+
+def _revision(header: dict[str, object]) -> int:
+    revision = header.get("revision")
+    if not isinstance(revision, int) or revision < 0:
+        raise ProtocolError("revision must be a non-negative integer")
+    return revision
+
+
+def _phase(header: dict[str, object]) -> float:
+    phase = header.get("phase", 0.0)
+    if not isinstance(phase, int | float) or phase != phase or abs(phase) > 1e9:
+        raise ProtocolError("phase must be a finite number")
+    return float(phase)
+
+
+def parse_request(message: bytes) -> RenderRequest | RestyleRequest:
+    header, payload = unpack(message)
+    if header.get("type") == "restyle":
+        return _parse_restyle(header, payload)
+    if header.get("type") != "render":
+        raise ProtocolError("unknown message type")
+    revision = _revision(header)
+    control = header.get("control")
+    if control is not None and not (isinstance(control, int | float) and 0 <= control <= 2):
+        raise ProtocolError("control must be a number in [0, 2]")
+    phase = _phase(header)
+    if not payload.startswith(b"\x89PNG"):
+        raise ProtocolError("guide must be a PNG")
+    return RenderRequest(
+        revision=revision,
+        control=float(control) if control is not None else None,
+        phase=phase,
+        guide_png=payload,
+    )
+
+
+def _colour(value: object) -> RGB:
+    if not isinstance(value, str) or not _HEX.match(value):
+        raise ProtocolError("palette colours must be #rrggbb")
+    return (int(value[1:3], 16), int(value[3:5], 16), int(value[5:7], 16))
+
+
+def _palette(header: dict[str, object]) -> Palette | None:
+    raw = header.get("palette")
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ProtocolError("palette must be an object")
+    spots = raw.get("spots", [])
+    if not isinstance(spots, list) or len(spots) > MAX_SPOT_INKS:
+        raise ProtocolError(f"palette spots must be a list of at most {MAX_SPOT_INKS}")
+    return Palette(
+        paper=_colour(raw.get("paper")),
+        ink=_colour(raw.get("ink")),
+        spots=tuple(_colour(spot) for spot in spots),
+    )
+
+
+def _int(value: object, low: int, high: int, what: str) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
+        raise ProtocolError(f"{what} must be an integer in [{low}, {high}]")
+    return value
+
+
+def _box(value: object) -> Box:
+    if not isinstance(value, list) or len(value) != 4:
+        raise ProtocolError("a box is [x, y, width, height]")
+    x, y, width, height = (_int(v, -(2**15), 2**15, "box coordinate") for v in value)
+    return (x, y, width, height)
+
+
+def _ink_map(header: dict[str, object], spots: int) -> InkMap:
+    raw = header.get("inkMap")
+    if raw is None:
+        return InkMap()
+    if not isinstance(raw, dict):
+        raise ProtocolError("inkMap must be an object")
+    regions, images = raw.get("regions", []), raw.get("images", [])
+    if not isinstance(regions, list) or not isinstance(images, list):
+        raise ProtocolError("inkMap regions and images must be lists")
+    if len(regions) + len(images) > MAX_MAP_BOXES:
+        raise ProtocolError(f"inkMap holds at most {MAX_MAP_BOXES} boxes")
+    parsed: list[tuple[int, Box]] = []
+    for region in regions:
+        if not isinstance(region, list) or len(region) != 5:
+            raise ProtocolError("a region is [drum, x, y, width, height]")
+        parsed.append((_int(region[0], 0, spots, "drum"), _box(region[1:])))
+    origin = raw.get("origin", [0, 0])
+    if not isinstance(origin, list) or len(origin) != 2:
+        raise ProtocolError("inkMap origin is [x, y]")
+    return InkMap(
+        regions=tuple(parsed),
+        images=tuple(_box(image) for image in images),
+        origin=(_int(origin[0], 0, 2**31, "origin"), _int(origin[1], 0, 2**31, "origin")),
+    )
+
+
+def _parse_restyle(header: dict[str, object], payload: bytes) -> RestyleRequest:
+    style = header.get("style")
+    if not isinstance(style, str) or not style or len(style) > 64:
+        raise ProtocolError("style must be a style id")
+    if not payload.startswith(b"\xff\xd8"):
+        raise ProtocolError("frame must be a JPEG")
+    palette = _palette(header)
+    return RestyleRequest(
+        revision=_revision(header),
+        style=style,
+        phase=_phase(header),
+        frame_jpeg=payload,
+        palette=palette,
+        ink_map=_ink_map(header, len(palette.spots) if palette else 0),
+    )

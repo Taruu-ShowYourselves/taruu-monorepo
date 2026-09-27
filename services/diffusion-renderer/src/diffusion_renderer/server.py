@@ -1,0 +1,319 @@
+"""WebSocket frame server (spec §16).
+
+One model, loaded once, shared by every connection; one render at a time on
+the device. Each connection is latest-wins: while the device is busy, newer
+requests replace the waiting one, so a stream never falls behind its guide -
+a slow device drops frames, it does not queue them.
+
+Two request kinds share the contract: a guide sketch for the civic field, and
+a captured page frame to restyle for Site Diffusion (docs/SITE_DIFFUSION.md).
+Sessions are anonymous; nothing but an image, a style id and a revision number
+ever arrives, and nothing is stored.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import logging
+import os
+from collections.abc import Awaitable, Callable
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from PIL import Image, UnidentifiedImageError
+
+from .config import RendererConfig
+from .pipeline import GuideRenderer
+from .protocol import ProtocolError, RenderRequest, RestyleRequest, pack, parse_request
+from .restyle import blend, separate, to_sketch
+from .styles import BY_ID, STYLES
+
+Request = RenderRequest | RestyleRequest
+
+log = logging.getLogger("diffusion_renderer")
+config = RendererConfig.from_env()
+ALLOWED_ORIGINS = {
+    origin.strip()
+    for origin in os.environ.get(
+        "DIFFUSION_ALLOWED_ORIGINS", "http://localhost:3100,http://localhost:8788"
+    ).split(",")
+    if origin.strip()
+}
+MAX_MESSAGE_BYTES = 2_000_000
+# Everything PIL raises for bytes that are not a decodable image.
+DECODE_ERRORS = (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError)
+
+state: dict[str, object] = {}
+
+
+class Device:
+    """The one render slot. Ownership lasts as long as the work on the device.
+
+    A cancelled caller (a closed socket) stops waiting, but the inference
+    thread cannot be stopped - so the slot is released when the thread
+    finishes, not when its caller gives up; otherwise the next connection
+    would render concurrently with an orphaned one.
+    """
+
+    def __init__(self) -> None:
+        self._lock = asyncio.Lock()
+
+    async def acquire(self) -> None:
+        await self._lock.acquire()
+
+    def release(self) -> None:
+        self._lock.release()
+
+    async def run[T](self, work: Callable[[], T]) -> T:
+        """Runs `work` on a thread; the caller must hold the slot, which this hands off."""
+        future = asyncio.ensure_future(asyncio.to_thread(work))
+        future.add_done_callback(lambda _: self._lock.release())
+        return await asyncio.shield(future)
+
+
+class LatestSlot:
+    """A connection's one waiting request: a newer one replaces it, never queues behind."""
+
+    def __init__(self) -> None:
+        self._request: Request | None = None
+        self._ready = asyncio.Event()
+
+    def offer(self, request: Request) -> Request | None:
+        """Holds `request`; returns the one it superseded, which will never render."""
+        superseded, self._request = self._request, request
+        self._ready.set()
+        return superseded
+
+    async def wait(self) -> None:
+        await self._ready.wait()
+
+    def take(self) -> Request | None:
+        request, self._request = self._request, None
+        self._ready.clear()
+        return request
+
+
+def check_image(data: bytes, max_side: int, fmt: str = "PNG") -> None:
+    """Refuses an image that is not `fmt` within bounds - from its header alone,
+    before a single pixel is decoded and before the device is asked for."""
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            if image.format != fmt:
+                raise ProtocolError(f"image must be a {fmt}")
+            if max(image.size) > max_side:
+                raise ProtocolError("image larger than the service accepts")
+    except DECODE_ERRORS as error:
+        raise ProtocolError(f"image is not a decodable {fmt}") from error
+
+
+def decode_image(data: bytes, max_side: int, fmt: str = "PNG") -> Image.Image:
+    check_image(data, max_side, fmt)
+    try:
+        image = Image.open(io.BytesIO(data))
+        image.load()
+    except DECODE_ERRORS as error:
+        raise ProtocolError(f"image is not a decodable {fmt}") from error
+    return image
+
+
+def model_sized(page: Image.Image, width: int, max_side: int) -> Image.Image:
+    """The page at the model's width, its aspect kept, no side past `max_side`."""
+    scale = min(width / page.width, max_side / max(page.width, page.height), 1.0)
+    return page.resize(
+        (max(1, round(page.width * scale)), max(1, round(page.height * scale))),
+        Image.Resampling.LANCZOS,
+    )
+
+
+def check_request(request: Request, max_side: int, max_frame_side: int | None = None) -> None:
+    """Everything that can be refused before the device: format, size, style.
+
+    A guide is model-sized (`max_side`); a restyle frame is the page at display
+    size (`max_frame_side`, `max_side` when not given).
+    """
+    if isinstance(request, RestyleRequest):
+        if request.style not in BY_ID:
+            raise ProtocolError("unknown style")
+        if BY_ID[request.style].separation and request.palette is None:
+            raise ProtocolError("this style prints through a palette; none was sent")
+        check_image(request.frame_jpeg, max_frame_side or max_side, "JPEG")
+    else:
+        check_image(request.guide_png, max_side)
+
+
+def encode_jpeg(image: Image.Image) -> bytes:
+    buffer = io.BytesIO()
+    image.save(buffer, format="JPEG", quality=config.jpeg_quality)
+    return buffer.getvalue()
+
+
+def render_sync(renderer: GuideRenderer, request: Request) -> tuple[bytes, float]:
+    if isinstance(request, RestyleRequest):
+        style = BY_ID[request.style]
+        page = decode_image(request.frame_jpeg, config.max_frame_side, "JPEG").convert("RGB")
+        model_input = model_sized(page, config.model_width, config.max_side)
+        frame = renderer.render(to_sketch(model_input), style.control, request.phase, style.prompt)
+        # The model paints at its own size; the page keeps its own resolution.
+        generated = frame.image.resize(page.size, Image.Resampling.BICUBIC)
+        if style.separation and request.palette is not None:
+            # Separation reads lightness alone: the blend's colour would be discarded.
+            shown = separate(
+                generated,
+                page,
+                request.palette,
+                request.ink_map,
+                style.halftone_cell,
+                style.keep_luma,
+            )
+        else:
+            shown = blend(generated, page, style)
+        return encode_jpeg(shown), frame.latency_ms
+    guide = decode_image(request.guide_png, config.max_side)
+    control = request.control if request.control is not None else config.default_control
+    frame = renderer.render(guide, control, request.phase)
+    return encode_jpeg(frame.image), frame.latency_ms
+
+
+def notice(kind: str, **fields: object) -> bytes:
+    return pack({"type": kind, **fields}, b"")
+
+
+async def run_session(
+    incoming: Callable[[], Awaitable[bytes]],
+    send: Callable[[bytes], Awaitable[None]],
+    device: Device,
+    render: Callable[[Request], tuple[bytes, float]],
+    max_side: int,
+    max_frame_side: int | None = None,
+) -> None:
+    """One connection: requests in, frames out, until either side ends.
+
+    Every accepted request is answered exactly once - a frame (or an error)
+    when it renders, a `dropped` notice when a newer one replaces it - so a
+    sender never waits on a frame that will not come.
+    """
+    slot = LatestSlot()
+
+    async def receive() -> None:
+        while True:
+            message = await incoming()
+            try:
+                request = parse_request(message)
+                check_request(request, max_side, max_frame_side)
+            except ProtocolError as error:
+                await send(notice("error", reason=str(error)))
+                continue
+            superseded = slot.offer(request)
+            if superseded is not None:
+                await send(notice("dropped", revision=superseded.revision))
+
+    async def work() -> None:
+        while True:
+            # Wait for a request, then for the device, and only then choose:
+            # whatever arrived while another connection held the device
+            # replaces what was waiting, so the frame rendered is the newest.
+            # Holding the device only once there is work keeps an idle
+            # connection from starving the others.
+            await slot.wait()
+            await device.acquire()
+            request = slot.take()
+            if request is None:
+                device.release()
+                continue
+            try:
+                jpeg, latency = await device.run(lambda request=request: render(request))
+            except ProtocolError as error:
+                await send(notice("error", reason=str(error), revision=request.revision))
+                continue
+            await send(
+                pack(
+                    {
+                        "type": "frame",
+                        "revision": request.revision,
+                        "latencyMs": round(latency, 1),
+                        "promptVersion": config.prompt_version,
+                    },
+                    jpeg,
+                )
+            )
+
+    tasks = [asyncio.create_task(receive()), asyncio.create_task(work())]
+    try:
+        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_EXCEPTION)
+        for task in done:
+            error = task.exception()
+            if error and not isinstance(error, WebSocketDisconnect):
+                log.warning("session ended: %s", error)
+    finally:
+        for task in tasks:
+            task.cancel()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    renderer = await asyncio.to_thread(GuideRenderer, config)
+    state["renderer"] = renderer
+    state["device"] = Device()
+    log.info("renderer ready on %s", renderer.device)
+    yield
+    state.clear()
+
+
+app = FastAPI(lifespan=lifespan)
+# The style catalogue is read by the page itself; the socket checks its own origin.
+app.add_middleware(CORSMiddleware, allow_origins=sorted(ALLOWED_ORIGINS), allow_methods=["GET"])
+
+
+@app.get("/health")
+async def health() -> dict[str, object]:
+    renderer = state.get("renderer")
+    return {
+        "ready": renderer is not None,
+        "device": str(renderer.device) if isinstance(renderer, GuideRenderer) else None,
+        "promptVersion": config.prompt_version,
+    }
+
+
+@app.get("/styles")
+async def styles() -> dict[str, object]:
+    return {"styles": [style.public() for style in STYLES]}
+
+
+@app.websocket("/ws")
+async def frames(socket: WebSocket) -> None:
+    if socket.headers.get("origin") not in ALLOWED_ORIGINS:
+        await socket.close(code=1008)
+        return
+    await socket.accept()
+    renderer = state["renderer"]
+    device = state["device"]
+    assert isinstance(renderer, GuideRenderer) and isinstance(device, Device)
+
+    async def incoming() -> bytes:
+        message = await socket.receive_bytes()
+        if len(message) > MAX_MESSAGE_BYTES:
+            await socket.close(code=1009)
+            raise WebSocketDisconnect(code=1009)
+        return message
+
+    await run_session(
+        incoming,
+        socket.send_bytes,
+        device,
+        lambda request: render_sync(renderer, request),
+        config.max_side,
+        config.max_frame_side,
+    )
+
+
+def main() -> None:
+    import uvicorn
+
+    logging.basicConfig(level=logging.INFO)
+    uvicorn.run(app, host=config.host, port=config.port, ws_max_size=MAX_MESSAGE_BYTES)
+
+
+if __name__ == "__main__":
+    main()

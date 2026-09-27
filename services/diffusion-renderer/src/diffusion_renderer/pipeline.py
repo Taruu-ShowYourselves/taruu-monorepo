@@ -1,0 +1,121 @@
+"""One-step sketch-conditioned generation over a semantic guide frame (spec §15).
+
+The civic field's deterministic layout is drawn as a line sketch - region
+outlines, spokes, the hub - and a one-step distilled model (SDXS-512) with its
+sketch ControlNet paints a frame that follows those lines. The model never
+sees civic data, only shapes, and the DOM above the frame stays authoritative.
+
+SDXS is distilled for its final timestep only, so partial-noise img2img smears;
+structure comes from the ControlNet instead, generating from noise in one step.
+Two things keep a stream coherent frame to frame: the prompt embedding is
+computed once, and the starting noise is not random per frame but a point on a
+closed loop between two fixed noise fields - cos(θ)·n₀ + sin(θ)·n₁ stays a unit
+Gaussian - so a slowly advancing phase makes the texture drift continuously
+while the sketch holds the structure still.
+"""
+
+from __future__ import annotations
+
+import math
+import time
+from dataclasses import dataclass
+
+import torch
+from diffusers import ControlNetModel, StableDiffusionControlNetPipeline
+from PIL import Image, ImageOps
+
+from .config import RendererConfig
+
+
+@dataclass(frozen=True)
+class Frame:
+    image: Image.Image
+    latency_ms: float
+
+
+def pick_device() -> torch.device:
+    if torch.backends.mps.is_available():
+        return torch.device("mps")
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    return torch.device("cpu")
+
+
+def snap(value: int) -> int:
+    """Latent space works in multiples of 8 pixels; round down, never below 64."""
+    return max(64, value - value % 8)
+
+
+def to_control(guide: Image.Image) -> Image.Image:
+    """The ControlNet reads black strokes on white, three channels."""
+    gray = ImageOps.grayscale(guide)
+    return Image.merge("RGB", (gray, gray, gray))
+
+
+class GuideRenderer:
+    """Loads the model once; renders guide sketches into styled frames."""
+
+    def __init__(self, config: RendererConfig) -> None:
+        self.config = config
+        self.device = pick_device()
+        self.dtype = torch.float16 if self.device.type != "cpu" else torch.float32
+        controlnet = ControlNetModel.from_pretrained(config.controlnet_repo, torch_dtype=self.dtype)
+        self.pipe = StableDiffusionControlNetPipeline.from_pretrained(
+            config.model_repo,
+            controlnet=controlnet,
+            torch_dtype=self.dtype,
+            safety_checker=None,
+            requires_safety_checker=False,
+        ).to(self.device)
+        self.pipe.set_progress_bar_config(disable=True)
+        self._embeds: dict[str, torch.Tensor] = {}
+        self.prompt_embeds = self.embeds_for(config.prompt)
+        self._noise: dict[tuple[int, int], tuple[torch.Tensor, torch.Tensor]] = {}
+
+    def embeds_for(self, prompt: str) -> torch.Tensor:
+        """A prompt's embedding, computed once: every style is a cached row."""
+        if prompt not in self._embeds:
+            self._embeds[prompt], _ = self.pipe.encode_prompt(
+                prompt, self.device, 1, do_classifier_free_guidance=False
+            )
+        return self._embeds[prompt]
+
+    def _noise_at(self, width: int, height: int, phase: float) -> torch.Tensor:
+        """The starting noise at `phase` turns around the loop for this size."""
+        key = (width, height)
+        if key not in self._noise:
+            shape = (1, self.pipe.unet.config.in_channels, height // 8, width // 8)
+            pair = []
+            for offset in (0, 1):
+                generator = torch.Generator("cpu").manual_seed(self.config.seed + offset)
+                pair.append(torch.randn(shape, generator=generator).to(self.device, self.dtype))
+            self._noise[key] = (pair[0], pair[1])
+        first, second = self._noise[key]
+        angle = 2 * math.pi * phase
+        return math.cos(angle) * first + math.sin(angle) * second
+
+    @torch.inference_mode()
+    def render(
+        self,
+        guide: Image.Image,
+        control_scale: float,
+        phase: float = 0.0,
+        prompt: str | None = None,
+    ) -> Frame:
+        started = time.perf_counter()
+        width, height = snap(guide.width), snap(guide.height)
+        control = to_control(guide).resize((width, height), Image.Resampling.BILINEAR)
+        image = self.pipe(
+            prompt_embeds=self.embeds_for(prompt) if prompt else self.prompt_embeds,
+            image=control,
+            width=width,
+            height=height,
+            num_inference_steps=1,
+            guidance_scale=0.0,
+            controlnet_conditioning_scale=control_scale,
+            latents=self._noise_at(width, height, phase),
+            output_type="pil",
+        ).images[0]
+        if self.device.type == "mps":
+            torch.mps.synchronize()
+        return Frame(image=image, latency_ms=(time.perf_counter() - started) * 1000)
