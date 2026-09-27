@@ -21,6 +21,7 @@ vi.mock('@/lib/supabase/db', () => ({
   activateIngestVote: vi.fn(),
   createVote: vi.fn(),
   ensureIngestVoteOptions: vi.fn(),
+  fillVoteCategory: vi.fn(),
   findVoteByMunicipalityAndTitle: vi.fn(),
   upsertVoteSource: vi.fn(),
 }));
@@ -29,6 +30,7 @@ import {
   activateIngestVote,
   createVote,
   ensureIngestVoteOptions,
+  fillVoteCategory,
   findVoteByMunicipalityAndTitle,
   upsertVoteSource,
 } from '@/lib/supabase/db';
@@ -438,5 +440,64 @@ describe('POST /api/ingest/topics', () => {
 
     expect(response.status).toBe(401);
     expect(findVoteByMunicipalityAndTitle).not.toHaveBeenCalled();
+  });
+
+  describe('category', () => {
+    it('refuses a category outside the taxonomy before touching the database', async () => {
+      const response = await post({ topics: [{ ...TOPIC, category: 'politics' }] });
+
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toMatchObject({
+        error: 'topics[0]: unknown category: politics',
+      });
+      expect(findVoteByMunicipalityAndTitle).not.toHaveBeenCalled();
+    });
+
+    it('stores the category when the call creates the vote', async () => {
+      (findVoteByMunicipalityAndTitle as Mock).mockResolvedValue(null);
+      (createVote as Mock).mockResolvedValue({ id: 'vote-new', title: TOPIC.title });
+
+      await post({ topics: [{ ...TOPIC, category: 'safety' }] });
+
+      expect(createVote).toHaveBeenCalledWith(expect.objectContaining({ category: 'safety' }));
+      expect(fillVoteCategory).not.toHaveBeenCalled();
+    });
+
+    it('creates an unclassified vote as null, never a guessed category', async () => {
+      (findVoteByMunicipalityAndTitle as Mock).mockResolvedValue(null);
+      (createVote as Mock).mockResolvedValue({ id: 'vote-new', title: TOPIC.title });
+
+      await post({ topics: [TOPIC] });
+
+      expect(createVote).toHaveBeenCalledWith(expect.objectContaining({ category: null }));
+    });
+
+    it('completes an adopted vote that is still unclassified', async () => {
+      (findVoteByMunicipalityAndTitle as Mock).mockResolvedValue({
+        id: 'vote-1',
+        title: TOPIC.title,
+        status: 'active',
+        category: null,
+        created_at: AFTER_CUTOVER,
+      });
+
+      await post({ topics: [{ ...TOPIC, category: 'safety' }] });
+
+      expect(fillVoteCategory).toHaveBeenCalledWith('vote-1', 'safety');
+    });
+
+    it('never reclassifies an adopted vote that already has a category', async () => {
+      (findVoteByMunicipalityAndTitle as Mock).mockResolvedValue({
+        id: 'vote-1',
+        title: TOPIC.title,
+        status: 'active',
+        category: 'sanitation',
+        created_at: AFTER_CUTOVER,
+      });
+
+      await post({ topics: [{ ...TOPIC, category: 'safety' }] });
+
+      expect(fillVoteCategory).not.toHaveBeenCalled();
+    });
   });
 });

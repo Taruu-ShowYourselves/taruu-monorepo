@@ -4,7 +4,8 @@
  */
 
 import { supabaseAdmin } from './server';
-import type { TreasuryTransactionType } from '@sync/shared';
+import { KNESSET_SCOPE } from '@sync/shared';
+import type { CivicCategory, TreasuryTransactionType } from '@sync/shared';
 import { LOCAL_AUTHORITY_KINDS } from '@sync/shared/contracts';
 import type { LocalAuthorityKind, MunicipalityCivicStats } from '@sync/shared/contracts';
 import type {
@@ -970,6 +971,124 @@ export async function getDecidedVotesWithOptions(): Promise<
   });
 }
 
+/**
+ * One open, public topic with its options and source - the record a desk tile
+ * is built from - or null when the id is not an open, public topic. Throws on
+ * a failed read so the caller can tell "not open" from "not reachable".
+ */
+export async function getActiveVoteWithRelations(
+  voteId: string
+): Promise<(Vote & { options: VoteOption[]; source: VoteSource | null }) | null> {
+  const { data, error } = await supabaseAdmin
+    .from('votes')
+    .select(`
+      *,
+      vote_options (*),
+      vote_sources (*)
+    `)
+    .eq('id', voteId)
+    .eq('status', 'active')
+    .is('hidden_at', null)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) return null;
+  const { vote_options, vote_sources, ...vote } = data as any;
+  return {
+    ...vote,
+    options: vote_options || [],
+    source: (Array.isArray(vote_sources) ? vote_sources[0] : vote_sources) ?? null,
+  };
+}
+
+/** The columns the civic scene reads - nothing a ballot could leak through. */
+export interface CivicSceneRow {
+  id: string;
+  title: string;
+  municipality_id: string;
+  category: CivicCategory | null;
+  participant_count: number;
+  end_date: string;
+  vote_sources:
+    | { comments_count: number; reactions: Record<string, number> | null }
+    | { comments_count: number; reactions: Record<string, number> | null }[]
+    | null;
+}
+
+/**
+ * One page of the public municipal ledger, for the civic scene.
+ *
+ * Public visibility is decided here, once: open ballots only, never a
+ * moderated (hidden) one, never the national Knesset desk. Ordered by id so
+ * `range()` pages are disjoint and complete. Throws on failure - an empty page
+ * means the ledger has no more rows, never that the read went wrong.
+ */
+export async function getCivicSceneRowsPage(
+  from: number,
+  to: number,
+  municipality?: string
+): Promise<CivicSceneRow[]> {
+  let query = supabaseAdmin
+    .from('votes')
+    .select(
+      'id, title, municipality_id, category, participant_count, end_date, vote_sources (comments_count, reactions)'
+    )
+    .eq('status', 'active')
+    .is('hidden_at', null)
+    .neq('municipality_id', KNESSET_SCOPE);
+  if (municipality) query = query.eq('municipality_id', municipality);
+  const { data, error } = await query.order('id', { ascending: true }).range(from, to);
+
+  if (error) throw new Error(`civic scene read failed: ${error.message}`);
+  return (data ?? []) as unknown as CivicSceneRow[];
+}
+
+/** The columns the civic votes section reads: the scene row, the summary, the options - never a tally. */
+export interface CivicBallotRow extends Omit<CivicSceneRow, 'vote_sources'> {
+  description: string | null;
+  vote_options: { id: string; text: string; created_at: string }[] | null;
+  vote_sources: CivicBallotSource | CivicBallotSource[] | null;
+}
+
+export interface CivicBallotSource {
+  comments_count: number;
+  reactions: Record<string, number> | null;
+  post_count: number | null;
+  source_url: string | null;
+  fetched_at: string;
+}
+
+/**
+ * One page of one municipality's open ballots, for the civic votes section.
+ *
+ * The same public visibility as `getCivicSceneRowsPage` - open, unmoderated,
+ * municipal - and a deadline still ahead of `nowIso`. Options carry id, text
+ * and creation time only. Ordered by id so pages are disjoint and complete;
+ * throws on failure.
+ */
+export async function getCivicBallotRowsPage(
+  from: number,
+  to: number,
+  municipality: string,
+  nowIso: string
+): Promise<CivicBallotRow[]> {
+  const { data, error } = await supabaseAdmin
+    .from('votes')
+    .select(
+      'id, title, description, municipality_id, category, participant_count, end_date, vote_options (id, text, created_at), vote_sources (comments_count, reactions, post_count, source_url, fetched_at)'
+    )
+    .eq('status', 'active')
+    .is('hidden_at', null)
+    .neq('municipality_id', KNESSET_SCOPE)
+    .eq('municipality_id', municipality)
+    .gt('end_date', nowIso)
+    .order('id', { ascending: true })
+    .range(from, to);
+
+  if (error) throw new Error(`civic ballots read failed: ${error.message}`);
+  return (data ?? []) as unknown as CivicBallotRow[];
+}
+
 export async function getActiveVotesWithOptions(
   municipalityId?: string
 ): Promise<(Vote & { options: VoteOption[]; source: VoteSource | null })[]> {
@@ -1225,6 +1344,29 @@ export async function createVote(
   }
   if (error) throw new Error(`Failed to create vote: ${error.message}`);
   return data;
+}
+
+/**
+ * Record the pipeline's category on a vote that does not have one yet.
+ *
+ * The `is null` guard is the whole contract: a retry or a later ingest run
+ * can complete a vote the first attempt left unclassified, but never
+ * reclassifies one - the category a resident has already seen a topic under
+ * does not change behind them. Returns whether a row was written.
+ */
+export async function fillVoteCategory(
+  voteId: string,
+  category: CivicCategory
+): Promise<boolean> {
+  const { data, error } = await supabaseAdmin
+    .from('votes')
+    .update({ category })
+    .eq('id', voteId)
+    .is('category', null)
+    .select('id');
+
+  if (error) throw new Error(`Failed to set vote category: ${error.message}`);
+  return (data ?? []).length > 0;
 }
 
 export async function createVoteOptions(

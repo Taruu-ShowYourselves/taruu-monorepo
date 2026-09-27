@@ -4,6 +4,8 @@
  * npx supabase gen types typescript --project-id <project-id> > types.ts
  */
 
+import type { CivicCategory } from '@sync/shared';
+
 export type Json =
   | string
   | number
@@ -726,6 +728,7 @@ export interface Database {
           start_date: string;
           end_date: string;
           participant_count: number;
+          category: CivicCategory | null;
           resolved_at: string | null;
           resolution_status: 'pending' | 'resolving' | 'resolved' | 'failed' | null;
           hidden_at: string | null;
@@ -755,6 +758,7 @@ export interface Database {
           start_date?: string;
           end_date: string;
           participant_count?: number;
+          category?: CivicCategory | null;
           resolved_at?: string | null;
           resolution_status?: 'pending' | 'resolving' | 'resolved' | 'failed' | null;
           hidden_at?: string | null;
@@ -784,6 +788,7 @@ export interface Database {
           start_date?: string;
           end_date?: string;
           participant_count?: number;
+          category?: CivicCategory | null;
           resolved_at?: string | null;
           resolution_status?: 'pending' | 'resolving' | 'resolved' | 'failed' | null;
           hidden_at?: string | null;

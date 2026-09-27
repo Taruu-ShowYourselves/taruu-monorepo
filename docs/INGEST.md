@@ -29,6 +29,7 @@ Local dev: `http://localhost:3777/api/ingest/topics`.
       "description": "שיפוץ ותאורה של גרמי המדרגות ההיסטוריים.",
       "options": ["בעד שיקום מלא", "בעד תאורה בלבד", "נגד"],
       "vote_days": 14,
+      "category": "infrastructure",
       "source": {
         "post_count": 3,
         "comments_count": 212,
@@ -47,6 +48,7 @@ Rules:
   the web onboarding writes to `users.municipality_id`).
 - `options` optional; defaults to `["בעד", "נגד", "נמנע"]`.
 - `vote_days` optional (default 14) — only used when the call creates the vote.
+- `category` optional — one of `CIVIC_CATEGORIES` (`packages/shared/src/constants/civic-categories.ts`); an unknown value is a 400. Stored on create; on a repeat call it fills a vote whose category is still `null` and never overwrites a set one. Omit it when the classifier could not place the topic.
 - `source` is the **consolidation** across every FB post mapped to this
   topic: `post_count` posts, summed `comments_count`, summed per-kind
   `reactions`. Allowed reaction kinds: `like love haha wow sad angry`.

@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { KNESSET_SCOPE, MUNICIPALITIES } from '@sync/shared';
+import {
+  DEFAULT_BALLOT_OPTIONS,
+  isCivicCategory,
+  KNESSET_SCOPE,
+  MUNICIPALITIES,
+  type CivicCategory,
+} from '@sync/shared';
 import {
   activateIngestVote,
   createVote,
   ensureIngestVoteOptions,
+  fillVoteCategory,
   findVoteByMunicipalityAndTitle,
   upsertVoteSource,
 } from '@/lib/supabase/db';
@@ -23,7 +30,6 @@ const INGEST_CREATOR_ID =
 // from a backlog row, and guessing in either direction is wrong.
 const INGEST_AUTOACTIVATE_SINCE = process.env.INGEST_AUTOACTIVATE_SINCE;
 
-const DEFAULT_OPTIONS = ['בעד', 'נגד', 'נמנע'];
 const DEFAULT_VOTE_DAYS = 14;
 const MIN_VOTE_DAYS = 1;
 // A ballot open for over a year is a malformed request, not a long campaign.
@@ -40,6 +46,11 @@ interface IngestTopic {
   title: string;
   description: string;
   options?: string[];
+  /**
+   * The pipeline's classification (CIVIC_CATEGORIES). Optional: a topic the
+   * classifier could not place is published unclassified, never guessed.
+   */
+  category?: CivicCategory;
   /** Consolidated FB engagement across the source post(s). */
   source: {
     post_count: number;
@@ -65,6 +76,8 @@ function invalid(topic: unknown): string | null {
     return 'title required (min 4 chars)';
   if (typeof t.description !== 'string' || !t.description.trim())
     return 'description required';
+  if (t.category !== undefined && !isCivicCategory(t.category))
+    return `unknown category: ${String(t.category)}`;
   if (t.options !== undefined) {
     if (!Array.isArray(t.options))
       return `options must be an array of at least ${MIN_VOTE_OPTIONS}`;
@@ -232,6 +245,7 @@ export async function POST(request: NextRequest) {
             title: raw.title.trim(),
             description: raw.description.trim(),
             municipality_id: raw.municipality,
+            category: raw.category ?? null,
             status: 'pending',
             end_date: new Date(Date.now() + days * 86_400_000).toISOString(),
           });
@@ -260,7 +274,7 @@ export async function POST(request: NextRequest) {
       // that already has its options is a no-op.
       const optionTexts = [
         ...new Set(
-          (raw.options ?? DEFAULT_OPTIONS).map((text) => text.trim()).filter(Boolean)
+          (raw.options ?? DEFAULT_BALLOT_OPTIONS).map((text) => text.trim()).filter(Boolean)
         ),
       ];
       await ensureIngestVoteOptions(
@@ -269,6 +283,12 @@ export async function POST(request: NextRequest) {
         cutover.iso,
         optionTexts
       );
+
+      // A vote adopted from an earlier run may predate the classifier (or the
+      // earlier run may not have sent one): complete it, never overwrite it.
+      if (!created && raw.category && vote.category == null) {
+        await fillVoteCategory(vote.id, raw.category);
+      }
 
       const source = await upsertVoteSource({
         vote_id: vote.id,
