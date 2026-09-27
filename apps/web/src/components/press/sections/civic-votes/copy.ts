@@ -1,15 +1,21 @@
 import type { Locale } from '@/lib/i18n';
+import { agree, type Count } from '@/lib/living-consensus/civic-format';
 import type { Horizon } from '@/lib/living-consensus/civic-votes';
 
-/** The civic votes section's words, per locale. Counts arrive formatted. */
+/**
+ * The civic votes section's words, per locale. Positions arrive formatted;
+ * counts arrive as `Count`, so every counted word agrees with its number.
+ */
 export interface CivicVotesCopy {
   readonly kicker: string;
   readonly deck: string;
   readonly ofTotal: (index: string, total: string) => string;
   readonly closes: (left: string) => string;
   readonly answeredNone: string;
-  readonly answered: (count: string) => string;
-  readonly sourceCounts: (comments: string, reactions: string) => string;
+  readonly answered: (count: Count) => string;
+  readonly comments: (count: Count) => string;
+  readonly reactions: (count: Count) => string;
+  readonly onSource: (facts: string) => string;
   readonly sourceLink: string;
   readonly counted: (ago: string) => string;
   readonly noSource: string;
@@ -29,32 +35,33 @@ export interface CivicVotesCopy {
   readonly horizons: Record<Horizon, string>;
   readonly more: (count: string) => string;
   readonly there: string;
-  readonly commentsUnit: string;
-  readonly answersUnit: string;
+  readonly commentsUnit: (count: Count) => string;
+  readonly answersUnit: (count: Count) => string;
   readonly here: string;
   readonly concernsTitle: string;
   readonly concernsHint: string;
   readonly searchLabel: string;
   readonly searchPlaceholder: string;
   readonly searchNone: string;
-  readonly searchCount: (count: string) => string;
+  readonly searchCount: (count: Count) => string;
   readonly clearConcerns: string;
   readonly agendaTitle: string;
   readonly agendaDeck: string;
-  readonly chapterOpen: (count: string) => string;
+  readonly chapterOpen: (count: Count) => string;
   readonly unclassified: string;
   readonly notHeard: string;
   readonly noneHeard: string;
-  readonly chapterMore: (count: string) => string;
+  readonly chapterMore: (count: Count) => string;
   readonly recordTitle: string;
   readonly recordDeck: string;
   readonly recordCity: string;
   readonly recordKnesset: string;
-  readonly recordSummary: (closed: string, days: string) => string;
-  readonly recordEmpty: (days: string) => string;
+  /** Follows the unanswered figure: agrees with it and with the closed count. */
+  readonly recordSummary: (unanswered: Count, closed: Count, days: Count) => string;
+  readonly recordEmpty: (days: Count) => string;
   readonly closedOn: (date: string) => string;
   readonly closedEmpty: string;
-  readonly answeredCount: (count: string) => string;
+  readonly answeredCount: (count: Count) => string;
   readonly toOpen: string;
 }
 
@@ -65,8 +72,11 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     ofTotal: (index, total) => `שאלה ${index} מתוך ${total}`,
     closes: (left) => `נסגר ${left}`,
     answeredNone: 'עוד אף תושב לא ענה כאן. התשובה שלך תהיה הראשונה.',
-    answered: (count) => `${count} תושבים ענו כאן`,
-    sourceCounts: (comments, reactions) => `${comments} תגובות · ${reactions} סימונים בפוסט המקורי`,
+    answered: (count) =>
+      agree('he', count, { one: 'תושב אחד ענה כאן', other: `${count.text} תושבים ענו כאן` }),
+    comments: (count) => agree('he', count, { one: 'תגובה אחת', other: `${count.text} תגובות` }),
+    reactions: (count) => agree('he', count, { one: 'סימון אחד', other: `${count.text} סימונים` }),
+    onSource: (facts) => `${facts} בפוסט המקורי`,
     sourceLink: 'לפוסט המקורי',
     counted: (ago) => `נספר ${ago}`,
     noSource: 'אין מקור ברשת לנושא הזה',
@@ -86,33 +96,38 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     horizons: { today: 'נסגר היום', week: 'נסגר השבוע', later: 'בהמשך' },
     more: (count) => `ועוד ${count}`,
     there: 'שם - ברשת',
-    commentsUnit: 'תגובות',
-    answersUnit: 'תשובות',
-    here: 'כאן - תשובות',
+    commentsUnit: (count) => agree('he', count, { one: 'תגובה', other: 'תגובות' }),
+    answersUnit: (count) => agree('he', count, { one: 'תשובה', other: 'תשובות' }),
+    here: 'כאן - אצלנו',
     concernsTitle: 'מה חשוב לך?',
     concernsHint: 'בחרו נושאים, ונראה רק את מה שנוגע לכם.',
     searchLabel: 'חיפוש נושא',
     searchPlaceholder: 'למשל: חניה, גן ילדים…',
     searchNone: 'לא מצאנו נושא פתוח כזה.',
-    searchCount: (count) => `${count} נושאים`,
+    searchCount: (count) => agree('he', count, { one: 'נושא אחד', other: `${count.text} נושאים` }),
     clearConcerns: 'הכול',
     agendaTitle: 'סדר היום של התושבים',
     agendaDeck: 'הנושאים שתושבים העלו בקבוצות העיר, סעיף אחר סעיף. כל סעיף פתוח לתשובה שלך.',
-    chapterOpen: (count) => `${count} סעיפים פתוחים`,
+    chapterOpen: (count) =>
+      agree('he', count, { one: 'סעיף פתוח אחד', other: `${count.text} סעיפים פתוחים` }),
     unclassified: 'נושאים נוספים',
     notHeard: 'טרם נשמע קול תושבים',
     noneHeard: 'אף סעיף עוד לא קיבל תשובה מתושבים כאן. אפשר להיות הראשונים.',
-    chapterMore: (count) => `לכל ${count} הסעיפים בנושא`,
+    chapterMore: (count) => `לכל ${count.text} הסעיפים בנושא`,
     recordTitle: 'מה הוכרע',
     recordDeck: 'הנושאים שנסגרו לאחרונה - בעירייה ובכנסת - ומה נשאר מהם בפרוטוקול.',
     recordCity: 'בעירייה',
     recordKnesset: 'בכנסת',
-    recordSummary: (closed, days) =>
-      `מתוך ${closed} נושאים שנסגרו ב-${days} הימים האחרונים - נסגרו בלי אף תשובה.`,
-    recordEmpty: (days) => `לא נסגרו נושאים ב-${days} הימים האחרונים.`,
+    recordSummary: (unanswered, closed, days) =>
+      [
+        agree('he', closed, { one: 'מתוך נושא אחד שנסגר', other: `מתוך ${closed.text} נושאים שנסגרו` }),
+        `ב-${days.text} הימים האחרונים -`,
+        agree('he', unanswered, { one: 'נסגר בלי אף תשובה.', other: 'נסגרו בלי אף תשובה.' }),
+      ].join(' '),
+    recordEmpty: (days) => `לא נסגרו נושאים ב-${days.text} הימים האחרונים.`,
     closedOn: (date) => `נסגר ${date}`,
     closedEmpty: 'נסגר בלי אף תשובה',
-    answeredCount: (count) => `${count} ענו`,
+    answeredCount: (count) => agree('he', count, { one: 'תושב אחד ענה', other: `${count.text} ענו` }),
     toOpen: 'לשאלות שעוד פתוחות - לפני שגם הן ייסגרו',
   },
   en: {
@@ -121,9 +136,15 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     ofTotal: (index, total) => `Question ${index} of ${total}`,
     closes: (left) => `Closes ${left}`,
     answeredNone: 'No resident has answered here yet. Yours would be the first.',
-    answered: (count) => `${count} residents answered here`,
-    sourceCounts: (comments, reactions) =>
-      `${comments} comments · ${reactions} reactions on the source post`,
+    answered: (count) =>
+      agree('en', count, {
+        one: 'One resident answered here',
+        other: `${count.text} residents answered here`,
+      }),
+    comments: (count) => agree('en', count, { one: '1 comment', other: `${count.text} comments` }),
+    reactions: (count) =>
+      agree('en', count, { one: '1 reaction', other: `${count.text} reactions` }),
+    onSource: (facts) => `${facts} on the source post`,
     sourceLink: 'Source post',
     counted: (ago) => `counted ${ago}`,
     noSource: 'No online source for this topic',
@@ -144,35 +165,39 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     horizons: { today: 'Closes Today', week: 'Closes This Week', later: 'Later' },
     more: (count) => `and ${count} more`,
     there: 'There - online',
-    commentsUnit: 'comments',
-    answersUnit: 'answers',
-    here: 'Here - answers',
+    commentsUnit: (count) => agree('en', count, { one: 'comment', other: 'comments' }),
+    answersUnit: (count) => agree('en', count, { one: 'answer', other: 'answers' }),
+    here: 'Here - on this site',
     concernsTitle: 'What Matters to You?',
     concernsHint: 'Pick topics and see only what touches you.',
     searchLabel: 'Search topics',
     searchPlaceholder: 'e.g. parking, kindergarten…',
     searchNone: 'No open topic like that.',
-    searchCount: (count) => `${count} topics`,
+    searchCount: (count) => agree('en', count, { one: '1 topic', other: `${count.text} topics` }),
     clearConcerns: 'All',
     agendaTitle: "The Residents' Agenda",
     agendaDeck:
       'What residents raised in the city groups, item by item. Every item is open for your answer.',
-    chapterOpen: (count) => `${count} open items`,
+    chapterOpen: (count) =>
+      agree('en', count, { one: '1 open item', other: `${count.text} open items` }),
     unclassified: 'Other Topics',
     notHeard: 'No resident heard yet',
     noneHeard: 'No item has an answer from residents here yet. Yours can be the first.',
-    chapterMore: (count) => `All ${count} Items on This`,
+    chapterMore: (count) => `All ${count.text} Items on This`,
     recordTitle: 'What Was Decided',
     recordDeck:
       'Topics that closed recently - in the city and in the Knesset - and what is left of them on the record.',
     recordCity: 'In the City',
     recordKnesset: 'In the Knesset',
-    recordSummary: (closed, days) =>
-      `of ${closed} topics closed in the last ${days} days - closed with no answer at all.`,
-    recordEmpty: (days) => `No topic closed in the last ${days} days.`,
+    recordSummary: (_unanswered, closed, days) =>
+      [
+        agree('en', closed, { one: 'of 1 topic', other: `of ${closed.text} topics` }),
+        `closed in the last ${days.text} days - closed with no answer at all.`,
+      ].join(' '),
+    recordEmpty: (days) => `No topic closed in the last ${days.text} days.`,
     closedOn: (date) => `Closed ${date}`,
     closedEmpty: 'Closed with no answers',
-    answeredCount: (count) => `${count} answered`,
+    answeredCount: (count) => `${count.text} answered`,
     toOpen: 'Open Questions - Before They Close Too',
   },
 };

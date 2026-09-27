@@ -3,7 +3,7 @@
 import { useId, useMemo, useState } from 'react';
 import { CIVIC_CATEGORIES, CIVIC_CATEGORY_LABELS, type CivicCategory } from '@sync/shared';
 import { composeDocket, concernsOf, searchBallots } from '@/lib/living-consensus/civic-votes';
-import { formatCount } from '@/lib/living-consensus/civic-format';
+import { countOf, formatCount } from '@/lib/living-consensus/civic-format';
 import type { CivicBallot } from '@/lib/living-consensus/ballot';
 import type { VariantProps } from './ListShared';
 import { AnswerGroup, SourceLine, TimeLeft, TopicTitle } from './parts';
@@ -132,7 +132,7 @@ export function MyConcerns(
           />
           {searching ? (
             <p className={styles.searchCount} role="status" aria-live="polite">
-              {found.length === 0 ? t.searchNone : t.searchCount(formatCount(found.length, locale))}
+              {found.length === 0 ? t.searchNone : t.searchCount(countOf(found.length, locale))}
             </p>
           ) : null}
         </div>

@@ -558,6 +558,13 @@
   min-inline-size: 0;
 }
 
+/* The flaps and their unit read as one face; the unit sits under the digits. */
+.flapFace {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+
 .flaps {
   display: inline-flex;
   gap: var(--np-rule);

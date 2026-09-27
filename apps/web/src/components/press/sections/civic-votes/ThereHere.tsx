@@ -2,10 +2,10 @@
 
 import { useId, useMemo } from 'react';
 import { composePairs } from '@/lib/living-consensus/civic-votes';
-import { formatAgo, formatCount } from '@/lib/living-consensus/civic-format';
+import { countOf, formatAgo, formatCount } from '@/lib/living-consensus/civic-format';
 import type { CivicBallot } from '@/lib/living-consensus/ballot';
 import type { VariantProps } from './ListShared';
-import { AnswerGroup, TimeLeft, TopicTitle } from './parts';
+import { AnswerGroup, sourceFacts, TimeLeft, TopicTitle } from './parts';
 import styles from './CivicVotes.module.css';
 
 function Pair(props: VariantProps & { ballot: CivicBallot }) {
@@ -13,6 +13,13 @@ function Pair(props: VariantProps & { ballot: CivicBallot }) {
   const titleId = useId();
   const source = ballot.source;
   const ago = source ? formatAgo(source.observedAt, now, locale) : null;
+  // The comments are the figure; the note says only what the figure does not.
+  const note = source
+    ? [sourceFacts(t, source, locale, ['comments']), ago ? t.counted(ago) : null]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+  const participants = countOf(ballot.vote.participants, locale);
   return (
     <li className={styles.pair}>
       <div className={styles.pairHead}>
@@ -32,17 +39,15 @@ function Pair(props: VariantProps & { ballot: CivicBallot }) {
             <>
               <dd className={styles.figure}>
                 {formatCount(source.comments, locale)}
-                <span className={styles.figureUnit}>{t.commentsUnit}</span>
+                <span className={styles.figureUnit}>
+                  {t.commentsUnit(countOf(source.comments, locale))}
+                </span>
               </dd>
               <dd className={styles.figureNote}>
-                {t.sourceCounts(
-                  formatCount(source.comments, locale),
-                  formatCount(source.reactions, locale)
-                )}
-                {ago ? ` · ${t.counted(ago)}` : null}
+                {note}
                 {source.url ? (
                   <>
-                    {' · '}
+                    {note ? ' · ' : null}
                     <a
                       className={styles.sourceLink}
                       href={source.url}
@@ -62,13 +67,11 @@ function Pair(props: VariantProps & { ballot: CivicBallot }) {
         <div className={styles.ledgerSide} data-side="here">
           <dt className={styles.ledgerLabel}>{t.here}</dt>
           <dd className={styles.figure}>
-            {formatCount(ballot.vote.participants, locale)}
-            <span className={styles.figureUnit}>{t.answersUnit}</span>
+            {participants.text}
+            <span className={styles.figureUnit}>{t.answersUnit(participants)}</span>
           </dd>
           <dd className={styles.figureNote}>
-            {ballot.vote.participants === 0
-              ? t.answeredNone
-              : t.answered(formatCount(ballot.vote.participants, locale))}
+            {participants.value === 0 ? t.answeredNone : t.answered(participants)}
           </dd>
         </div>
       </dl>

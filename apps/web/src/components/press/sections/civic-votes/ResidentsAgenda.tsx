@@ -3,7 +3,7 @@
 import { useId, useMemo } from 'react';
 import { CIVIC_CATEGORY_LABELS } from '@sync/shared';
 import { composeAgenda } from '@/lib/living-consensus/civic-votes';
-import { formatCount } from '@/lib/living-consensus/civic-format';
+import { countOf, formatCount } from '@/lib/living-consensus/civic-format';
 import type { CivicBallot } from '@/lib/living-consensus/ballot';
 import type { VariantProps } from './ListShared';
 import { AnswerGroup, SourceLine, TimeLeft, TopicTitle } from './parts';
@@ -82,7 +82,7 @@ export function ResidentsAgenda(
               </span>
               <h3 className={styles.chapterTitle}>{label}</h3>
               <span className={styles.chapterCount}>
-                {t.chapterOpen(formatCount(total, locale))}
+                {t.chapterOpen(countOf(total, locale))}
               </span>
             </header>
             <ol className={styles.agendaItems}>
@@ -98,7 +98,7 @@ export function ResidentsAgenda(
             </ol>
             {chapter.more > 0 && chapter.category ? (
               <a className={styles.chapterMore} href={concernsHref(chapter.category)}>
-                {t.chapterMore(formatCount(total, locale))}
+                {t.chapterMore(countOf(total, locale))}
                 <span aria-hidden="true">{locale === 'he' ? ' ←' : ' →'}</span>
               </a>
             ) : null}

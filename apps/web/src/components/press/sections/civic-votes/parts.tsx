@@ -2,8 +2,8 @@
 
 import type { CSSProperties, MouseEvent } from 'react';
 import type { Locale } from '@/lib/i18n';
-import type { CivicBallot } from '@/lib/living-consensus/ballot';
-import { formatAgo, formatCount, formatTimeLeft } from '@/lib/living-consensus/civic-format';
+import type { CivicBallot, SourceActivity } from '@/lib/living-consensus/ballot';
+import { countOf, formatAgo, formatTimeLeft } from '@/lib/living-consensus/civic-format';
 import type { CivicVotesCopy } from './copy';
 import styles from './CivicVotes.module.css';
 
@@ -90,11 +90,17 @@ export function AnswerGroup({
 }
 
 /** "Closes in 4 days" - the deadline, in spot ink. Not a live region. */
-export function TimeLeft({ ballot, locale, t, now }: PartProps & { now: number }) {
+export function TimeLeft({
+  ballot,
+  locale,
+  t,
+  now,
+  className = styles.deadline,
+}: PartProps & { now: number; className?: string }) {
   const left = formatTimeLeft(ballot.vote.endDate, now, locale);
   if (!left) return null;
   return (
-    <time className={styles.deadline} dateTime={ballot.vote.endDate}>
+    <time className={className} dateTime={ballot.vote.endDate}>
       {t.closes(left)}
     </time>
   );
@@ -105,9 +111,32 @@ export function AnsweredHere({ ballot, locale, t }: PartProps) {
   const count = ballot.vote.participants;
   return (
     <p className={styles.here}>
-      {count === 0 ? t.answeredNone : t.answered(formatCount(count, locale))}
+      {count === 0 ? t.answeredNone : t.answered(countOf(count, locale))}
     </p>
   );
+}
+
+type SourceCount = 'comments' | 'reactions';
+
+/**
+ * The source post's counts as one line - "6 תגובות · 59 סימונים בפוסט
+ * המקורי". A zero is left out rather than printed, and so is a count the
+ * caller already shows; null when nothing is left to say.
+ */
+export function sourceFacts(
+  t: CivicVotesCopy,
+  source: SourceActivity,
+  locale: Locale,
+  shown: readonly SourceCount[] = []
+): string | null {
+  const words: readonly (readonly [SourceCount, CivicVotesCopy['comments']])[] = [
+    ['comments', t.comments],
+    ['reactions', t.reactions],
+  ];
+  const facts = words
+    .filter(([key]) => source[key] > 0 && !shown.includes(key))
+    .map(([key, word]) => word(countOf(source[key], locale)));
+  return facts.length > 0 ? t.onSource(facts.join(' · ')) : null;
 }
 
 /** Interactions on the source post: labelled counts, the link, when counted. */
@@ -115,15 +144,11 @@ export function SourceLine({ ballot, locale, t, now }: PartProps & { now: number
   const source = ballot.source;
   if (!source) return <p className={styles.source}>{t.noSource}</p>;
   const ago = formatAgo(source.observedAt, now, locale);
+  const facts = sourceFacts(t, source, locale);
   return (
     <p className={styles.source}>
-      <span className={styles.nums}>
-        {t.sourceCounts(
-          formatCount(source.comments, locale),
-          formatCount(source.reactions, locale)
-        )}
-      </span>
-      {ago ? <span className={styles.counted}>{t.counted(ago)}</span> : null}
+      {facts ? <span className={styles.nums}>{facts}</span> : null}
+      {facts && ago ? <span className={styles.counted}>{t.counted(ago)}</span> : null}
       {source.url ? (
         <a
           className={styles.sourceLink}

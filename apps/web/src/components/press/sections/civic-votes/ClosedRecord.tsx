@@ -6,7 +6,7 @@ import {
   sharesOf,
   type ClosedBallot,
 } from '@/lib/living-consensus/closed';
-import { formatCount } from '@/lib/living-consensus/civic-format';
+import { countOf, formatCount } from '@/lib/living-consensus/civic-format';
 import { CIVIC_VOTES } from '@/lib/living-consensus/params';
 import type { CivicVotesCopy } from './copy';
 import styles from './CivicVotes.module.css';
@@ -41,7 +41,7 @@ function Closure({
         <time dateTime={ballot.closedAt}>{t.closedOn(dateOf(ballot.closedAt, locale))}</time>
         {isUnanswered(ballot) ? null : (
           <span className={styles.nums}>
-            {t.answeredCount(formatCount(ballot.participants, locale))}
+            {t.answeredCount(countOf(ballot.participants, locale))}
           </span>
         )}
       </p>
@@ -85,7 +85,7 @@ export function ClosedRecord({
   t: CivicVotesCopy;
   openHref: string;
 }) {
-  const days = formatCount(CIVIC_VOTES.record.windowDays, locale);
+  const days = countOf(CIVIC_VOTES.record.windowDays, locale);
   return (
     <div className={styles.record}>
       <div className={styles.agendaHead}>
@@ -107,7 +107,11 @@ export function ClosedRecord({
                   <div className={styles.recordSummary}>
                     <p className={styles.figure}>{formatCount(record.unanswered, locale)}</p>
                     <p className={styles.recordLine}>
-                      {t.recordSummary(formatCount(record.closed, locale), days)}
+                      {t.recordSummary(
+                        countOf(record.unanswered, locale),
+                        countOf(record.closed, locale),
+                        days
+                      )}
                     </p>
                   </div>
                   <ol className={styles.closures}>

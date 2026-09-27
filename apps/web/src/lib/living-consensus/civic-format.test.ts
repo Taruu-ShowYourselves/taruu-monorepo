@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatCount, formatTimeLeft, timeLeftOf } from './civic-format';
+import {
+  agree,
+  countOf,
+  formatCount,
+  formatTimeLeft,
+  timeLeftOf,
+  unitWord,
+} from './civic-format';
 
 const NOW = Date.parse('2026-09-28T00:00:00.000Z');
 const at = (hours: number) => new Date(NOW + hours * 3_600_000).toISOString();
@@ -16,5 +23,22 @@ describe('civic format', () => {
     expect(formatTimeLeft(at(100), NOW, 'en')).toBe('in 5 days');
     expect(formatTimeLeft(at(100), NOW, 'he')).toContain('5');
     expect(formatCount(1234, 'en')).toBe('1,234');
+  });
+
+  it('picks the form that agrees with the count, by Intl.PluralRules', () => {
+    const forms = (count: { text: string }) => ({ one: 'תושב אחד', other: `${count.text} תושבים` });
+    const one = countOf(1, 'he');
+    const many = countOf(1234, 'he');
+    expect(agree('he', one, forms(one))).toBe('תושב אחד');
+    expect(agree('he', many, forms(many))).toBe('1,234 תושבים');
+    // Hebrew's dual falls back to `other` when a form does not give it.
+    const two = countOf(2, 'he');
+    expect(agree('he', two, forms(two))).toBe('2 תושבים');
+  });
+
+  it("spells a unit's word as Intl does, agreeing with the value", () => {
+    expect(unitWord(28, 'hour', 'en')).toBe('hours');
+    expect(unitWord(1, 'day', 'en')).toBe('day');
+    expect(unitWord(28, 'hour', 'he')).toBe('שעות');
   });
 });

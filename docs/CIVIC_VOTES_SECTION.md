@@ -78,6 +78,8 @@ Guests follow `ParticipationFlow`'s existing sign-in redirect, which returns to 
 - The active topic keeps its identity while the list reranks; nothing moves under a focused or hovered element.
 - There is one restrained `aria-live="polite"` status for navigation. Ticking countdowns stay outside live regions, and split-flap or other motion is decorative (`aria-hidden`) and still under `prefers-reduced-motion`.
 - Numbers use `tabular-nums` and are formatted with `Intl.NumberFormat`; deadlines use `Intl.RelativeTimeFormat`.
+- Every counted word agrees with its number: copy receives a `Count` (value and formatted text) and picks its form with `Intl.PluralRules`, so one resident is never "1 תושבים". Unit words beside a figure come from `Intl.NumberFormat` unit parts.
+- A zero interaction count is left out, not printed; a line with nothing left to count drops its "counted at" time too. A count already shown as a figure is not repeated in the note beside it.
 - State lives in the URL (`?scope=`, `?topic=`, `?cat=`).
 - Headlines use `text-wrap: balance`; loading copy ends with `…`.
 - Never `transition: all`. Set `touch-action: manipulation`, and `overscroll-behavior: contain` in sheets.

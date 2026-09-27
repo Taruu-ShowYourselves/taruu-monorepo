@@ -2,26 +2,33 @@
 
 import { useId, useMemo } from 'react';
 import { composeBoard } from '@/lib/living-consensus/civic-votes';
-import { formatCount, timeLeftOf } from '@/lib/living-consensus/civic-format';
+import type { Locale } from '@/lib/i18n';
+import { formatCount, timeLeftOf, unitWord } from '@/lib/living-consensus/civic-format';
 import type { CivicBallot } from '@/lib/living-consensus/ballot';
 import type { VariantProps } from './ListShared';
 import { AnswerGroup, SourceLine, TimeLeft, TopicTitle } from './parts';
 import styles from './CivicVotes.module.css';
 
-/** The split-flap cells: the time left as digits in ink cells. Decorative - the `time` says it. */
-function Flaps({ ballot, now }: { ballot: CivicBallot; now: number }) {
+/**
+ * The split-flap cells: the time left as digits in ink cells, captioned by
+ * its unit. Decorative - the visually hidden `time` says it once.
+ */
+function Flaps({ ballot, now, locale }: { ballot: CivicBallot; now: number; locale: Locale }) {
   const left = timeLeftOf(ballot.vote.endDate, now);
   if (!left) return null;
   return (
-    <span className={styles.flaps} aria-hidden="true" data-unit={left.unit}>
-      {String(left.value)
-        .padStart(2, '0')
-        .split('')
-        .map((digit, at) => (
-          <span key={at} className={styles.flap}>
-            {digit}
-          </span>
-        ))}
+    <span className={styles.flapFace} aria-hidden="true">
+      <span className={styles.flaps} data-unit={left.unit}>
+        {String(left.value)
+          .padStart(2, '0')
+          .split('')
+          .map((digit, at) => (
+            <span key={at} className={styles.flap}>
+              {digit}
+            </span>
+          ))}
+      </span>
+      <span className={styles.deadline}>{unitWord(left.value, left.unit, locale)}</span>
     </span>
   );
 }
@@ -32,8 +39,8 @@ function BoardRow(props: VariantProps & { ballot: CivicBallot }) {
   return (
     <li className={styles.boardRow}>
       <div className={styles.boardTime}>
-        <Flaps ballot={ballot} now={now} />
-        <TimeLeft ballot={ballot} locale={locale} t={t} now={now} />
+        <Flaps ballot={ballot} now={now} locale={locale} />
+        <TimeLeft ballot={ballot} locale={locale} t={t} now={now} className={styles.srOnly} />
       </div>
       <div className={styles.boardTopic}>
         <TopicTitle
