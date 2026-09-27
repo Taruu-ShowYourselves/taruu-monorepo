@@ -1229,3 +1229,33 @@
   font-size: var(--text-xs);
   font-weight: 800;
 }
+
+/* ---- strips ------------------------------------------------------------------ */
+
+/* Narrow screens: a row of choices is one scrolling strip, never a wall of
+   wrapped rows above the content. Inline size containment keeps the strip's
+   own width out of its grid track, so it scrolls instead of widening the
+   page; the padding keeps focus outlines unclipped and the equal negative
+   margin keeps the items on the text column. Last in the file, so it wins
+   over each row's own wrapping. */
+@media (max-width: 55.99rem) {
+  .towns,
+  .chips {
+    flex-wrap: nowrap;
+    contain: inline-size;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: inline proximity;
+    scrollbar-width: thin;
+    --strip-room: calc(var(--space-1) + var(--np-rule-heavy));
+    padding: var(--strip-room);
+    margin-inline: calc(var(--strip-room) * -1);
+  }
+
+  .towns > li,
+  .chips > * {
+    flex: none;
+    scroll-snap-align: start;
+    white-space: nowrap;
+  }
+}
