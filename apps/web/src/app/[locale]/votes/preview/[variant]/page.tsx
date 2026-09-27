@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { Masthead } from '@/components/press';
 import { Colophon } from '@/components/press/sections';
-import { CivicVotesDesk } from '@/components/press/sections/civic-votes';
+import { CivicVotesDesk, VariantSwitcher } from '@/components/press/sections/civic-votes';
 import { isLivingConsensusEnabled } from '@/lib/features/living-consensus';
 import { VOTE_VARIANTS, isVoteVariant } from '@/lib/living-consensus/civic-votes';
 import { localePrefix, type Locale } from '@/lib/i18n';
@@ -35,6 +35,7 @@ export default async function VotesPreviewPage({ params, searchParams }: VotesPr
     <div className="np-page">
       <main>
         <Masthead locale={locale} />
+        <VariantSwitcher locale={locale} current={variant} scope={single(query.scope)} />
         <CivicVotesDesk
           locale={locale}
           variant={variant}

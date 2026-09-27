@@ -1,0 +1,66 @@
+/* Preview furniture: the civic votes variants, one link each. Tokens only. */
+
+.switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: baseline;
+  padding: var(--space-3) var(--np-gutter);
+  border-block-end: var(--np-rule-hair) solid var(--np-ink);
+  background: var(--np-paper-2);
+  font-family: var(--np-font-meta);
+  font-size: var(--text-sm);
+}
+
+.label {
+  font-weight: 800;
+  color: var(--np-ink);
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: inline-block;
+  padding-block: var(--space-1);
+  color: var(--np-ink-soft);
+  text-decoration: none;
+  border-block-end: var(--np-rule) solid transparent;
+  touch-action: manipulation;
+  transition:
+    color var(--np-dur-snap) var(--np-ease),
+    border-color var(--np-dur-snap) var(--np-ease);
+}
+
+.link:hover {
+  color: var(--np-ink);
+  border-block-end-color: var(--np-ink);
+}
+
+.link[aria-current='page'] {
+  color: var(--np-ink);
+  font-weight: 800;
+  border-block-end-color: var(--np-red);
+}
+
+.link:focus-visible {
+  outline: var(--np-rule-heavy) solid var(--np-red);
+  outline-offset: var(--space-1);
+}
+
+.index {
+  font-family: var(--np-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link {
+    transition: none;
+  }
+}
