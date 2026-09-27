@@ -1,6 +1,6 @@
 'use client';
 
-import type { MouseEvent } from 'react';
+import type { CSSProperties, MouseEvent } from 'react';
 import type { Locale } from '@/lib/i18n';
 import type { CivicBallot } from '@/lib/living-consensus/ballot';
 import { formatAgo, formatCount, formatTimeLeft } from '@/lib/living-consensus/civic-format';
@@ -40,6 +40,8 @@ export function AnswerGroup({
       aria-busy={pending || undefined}
       className={styles.answers}
       data-size={size}
+      // One row for the topic's own options: the column count is the data's.
+      style={{ '--answers': ballot.options.length } as CSSProperties}
     >
       {ballot.options.map((option) => (
         <button
