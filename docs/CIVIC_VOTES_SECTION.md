@@ -188,6 +188,7 @@ Proposals recorded for when the ledger holds their data:
 - **P1 מי החליט.** Council decisions set against the answers given here. Blocked until council votes are ingested per topic.
 - **P2 פנקס ההבטחות.** A ledger that follows each topic from the answers here, to a response from the city, to work under way, to done. Blocked until `resolution_status` and an authority receipt exist.
 - **P3 סדר עדיפויות.** Record V8's picks as a pairwise priority ranking of the town's open topics, the way wiki surveys rank ideas. Blocked until a schema for pairwise choices exists and a neutrality review settles how a priority ranking may be shown without steering answers.
+- **P4 מה יצא מזה.** Each topic in the resident's dashboard history carries its outcome once it closes: the final split (closed-ballot exception) or "closed with no answers", and where it stands with the city. It belongs in the dashboard's history, which already lists what the resident answered, not in this section; the outcome half is ready, the city half waits on P2.
 
 ## 8. Second-opinion log
 

@@ -1,36 +1,77 @@
-'use client';
+"use client";
 
-import { useId, useMemo } from 'react';
-import { countOf, formatAgo, formatCount } from '@/lib/living-consensus/civic-format';
-import type { ClosedBallot } from '@/lib/living-consensus/closed';
-import { composeSince, windowOf, type SinceWindow } from '@/lib/living-consensus/since';
-import { Closure } from './ClosedRecord';
-import { DocketRow } from './DocketRow';
-import type { VariantProps } from './ListShared';
-import { useVisitMark } from './useVisitMark';
-import styles from './CivicVotes.module.css';
+import { useId, useMemo } from "react";
+import {
+  countOf,
+  formatAgo,
+  formatCount,
+} from "@/lib/living-consensus/civic-format";
+import type { ClosedBallot } from "@/lib/living-consensus/closed";
+import {
+  composeSince,
+  windowOf,
+  type SinceWindow,
+} from "@/lib/living-consensus/since";
+import { Closure } from "./ClosedRecord";
+import { DocketRow } from "./DocketRow";
+import type { VariantProps } from "./ListShared";
+import { useVisitMark } from "./useVisitMark";
+import styles from "./CivicVotes.module.css";
 
-function rangeLine(range: SinceWindow, cutoff: number, { t, locale }: VariantProps): string {
-  if (range.kind === 'visit') {
-    return t.sinceVisit(formatAgo(new Date(range.since).toISOString(), cutoff, locale) ?? '');
+function rangeLine(
+  range: SinceWindow,
+  cutoff: number,
+  { t, locale }: VariantProps,
+): string {
+  if (range.kind === "visit") {
+    return t.sinceVisit(
+      formatAgo(new Date(range.since).toISOString(), cutoff, locale) ?? "",
+    );
   }
   const days = countOf(range.days, locale);
-  return range.kind === 'clamped' ? t.sinceClamped(days) : t.sinceFirst(days);
+  return range.kind === "clamped" ? t.sinceClamped(days) : t.sinceFirst(days);
 }
 
-function Onward({ href, label, locale }: { href: string; label: string; locale: VariantProps['locale'] }) {
+function Onward({
+  href,
+  label,
+  locale,
+}: {
+  href: string;
+  label: string;
+  locale: VariantProps["locale"];
+}) {
   return (
     <a className={styles.chapterMore} href={href}>
       {label}
-      <span aria-hidden="true">{locale === 'he' ? ' ←' : ' →'}</span>
+      <span aria-hidden="true">{locale === "he" ? " ←" : " →"}</span>
     </a>
   );
 }
 
-function Figure({ value, label, locale }: { value: number; label: string; locale: VariantProps['locale'] }) {
+/** "Opened 2 days ago", or nothing when the opening cannot be read. */
+function OpenedNote({
+  openedAt,
+  now,
+  t,
+  locale,
+}: Pick<VariantProps, "now" | "t" | "locale"> & { openedAt: string | null }) {
+  const ago = openedAt ? formatAgo(openedAt, now, locale) : null;
+  return ago ? <span>{t.openedAgo(ago)}</span> : null;
+}
+
+function Figure({
+  value,
+  label,
+  locale,
+}: {
+  value: number;
+  label: string;
+  locale: VariantProps["locale"];
+}) {
   return (
     <li className={styles.sinceFigure}>
-      <span className={styles.figure}>{formatCount(value, locale)}</span>{' '}
+      <span className={styles.figure}>{formatCount(value, locale)}</span>{" "}
       <span className={styles.sinceFigureLabel}>{label}</span>
     </li>
   );
@@ -51,16 +92,26 @@ export function SinceYouWereHere(
     town: string;
     queueHref: string;
     recordHref: string;
-  }
+  },
 ) {
-  const { ballots, closed, cutoff, town, locale, t, now, queueHref, recordHref } = props;
+  const {
+    ballots,
+    closed,
+    cutoff,
+    town,
+    locale,
+    t,
+    now,
+    queueHref,
+    recordHref,
+  } = props;
   const freshId = useId();
   const closuresId = useId();
   const mark = useVisitMark(town, cutoff);
   const range = useMemo(() => windowOf(mark, cutoff), [mark, cutoff]);
   const digest = useMemo(
     () => composeSince(ballots, closed ?? [], range, now),
-    [ballots, closed, range, now]
+    [ballots, closed, range, now],
   );
   const quiet = closed !== null && digest.opened === 0 && digest.closed === 0;
 
@@ -72,7 +123,9 @@ export function SinceYouWereHere(
       </div>
 
       {quiet ? (
-        <p className={styles.sinceQuiet}>{t.sinceQuiet(countOf(digest.stillOpen, locale))}</p>
+        <p className={styles.sinceQuiet}>
+          {t.sinceQuiet(countOf(digest.stillOpen, locale))}
+        </p>
       ) : (
         <ul className={styles.sinceFigures}>
           {/* Without the closures, "opened" would miss those already closed: not printed. */}
@@ -88,7 +141,7 @@ export function SinceYouWereHere(
               value={digest.closed}
               label={t.sinceClosed(
                 countOf(digest.closed, locale),
-                countOf(digest.unanswered, locale)
+                countOf(digest.unanswered, locale),
               )}
               locale={locale}
             />
@@ -114,9 +167,12 @@ export function SinceYouWereHere(
                 ballot={ballot}
                 titleAs="h5"
                 note={
-                  ballot.openedAt ? (
-                    <span>{t.openedAgo(formatAgo(ballot.openedAt, now, locale) ?? '')}</span>
-                  ) : null
+                  <OpenedNote
+                    openedAt={ballot.openedAt}
+                    now={now}
+                    t={t}
+                    locale={locale}
+                  />
                 }
               />
             ))}
