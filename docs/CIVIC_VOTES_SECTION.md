@@ -52,6 +52,13 @@ Figures measured on the production clone:
 
 **No tallies in the section.** The section prints participants (a count that carries no stance), source interaction and time left, and no split. Once the dialog opens, what it shows is decided by the participation flow's own rule (`ParticipationFlow`), which this section does not change.
 
+**Closed ballots are the exception.** Once a ballot has closed, its final split can no longer steer anyone, and the record is what a resident scouts: what was decided, and how many took part. Closed ballots show their final counts:
+- options stay in authoring order, as ink bars of one ink and one weight;
+- there is no winner highlight, no stance colour, and no sort by result;
+- closed ballots are ordered by closing time, most recent first.
+
+A closed ballot with no answers says so ("closed with no answers"). It never shows an empty chart.
+
 **One participation path.** An answer button opens `TopicDialog` with the topic's real `DeskEntry` and `intentOptionId`:
 - the pair `{voteId, optionId}` travels together through request cancellation;
 - the option is validated as a member of that topic;
@@ -104,6 +111,20 @@ interface SourceActivity {
 }
 ```
 
+Closed ballots (V7) use their own model. It is read for one scope, either a town or the Knesset, over a recent window, ordered by closing time:
+
+```ts
+interface ClosedBallot {
+  readonly id: string;
+  readonly title: string;
+  readonly scope: string;
+  readonly category: CivicCategory | null;
+  readonly closedAt: string;
+  readonly participants: number;
+  readonly results: readonly { id: string; label: string; votes: number }[]; // authoring order
+}
+```
+
 The read fails explicitly, as `civicSceneVotes` does: a failed read renders the section's unavailable state, never an empty section. The DTO depends on no component-owned types.
 
 ## 5. Variants
@@ -118,6 +139,7 @@ Each variant is a pure composition in `lib/living-consensus/civic-votes.ts`: bal
 | V4 | **מה שחשוב לי** (My Concerns) | "What touches *my* life?" | the resident's selection, then pressure | The resident picks concern chips (the civic categories), which are kept in the URL. The section becomes a short personal docket for their town, and a search scouts every open topic. |
 | V5 | **כותרת = קלפי** (Headline Ballot) | "Just let me answer." | pressure | The broadsheet front, where every headline is a question. The headline stays a link, and its answers are sibling buttons set directly beneath it; briefs carry compact answer rows. |
 | V6 | **סדר היום של התושבים** (Residents' Agenda) | "What did people like me raise, and where does it stand?" | chapters by open count per category (structural), items by pressure | Every open topic was raised by residents, so the section is set as their numbered agenda: one chapter per category ("1 תשתיות · 37 open items"), items numbered 1.1, 1.2, each with its deadline, source and answers. A chapter's tail links to My Concerns filtered to that category. When no item has an answer yet, one line says so instead of a stamp on every row. |
+| V7 | **מה הוכרע** (What Was Decided) | "What happened to the last ones? Did anyone answer?" | closing time, most recent first (closed-ballot exception) | The record, for the city or for the Knesset (a scope toggle). It opens with the month's count: how many topics closed, and how many of them without a single answer. Then come the recent closures, each with its final split as equal ink bars, or "closed with no answers", and a link to the open questions so the next ones don't close the same way. |
 
 Further variants, drawn from the inspiration pass (section 7), extend this table.
 

@@ -1089,6 +1089,48 @@ export async function getCivicBallotRowsPage(
   return (data ?? []) as unknown as CivicBallotRow[];
 }
 
+/** The columns the closed-ballot record reads: final counts are public once a ballot closes. */
+export interface ClosedBallotRow {
+  id: string;
+  title: string;
+  municipality_id: string;
+  category: CivicCategory | null;
+  participant_count: number;
+  end_date: string;
+  vote_options: { id: string; text: string; votes: number; created_at: string }[] | null;
+}
+
+/**
+ * One page of one scope's closed ballots - a town or the Knesset - closed
+ * between `sinceIso` and `nowIso`, most recent first. A ballot is closed when
+ * it ended, or when its deadline passed before the status sweep ran. Never a
+ * moderated (hidden) one. Throws on failure.
+ */
+export async function getClosedBallotRowsPage(
+  from: number,
+  to: number,
+  scope: string,
+  sinceIso: string,
+  nowIso: string
+): Promise<ClosedBallotRow[]> {
+  const { data, error } = await supabaseAdmin
+    .from('votes')
+    .select(
+      'id, title, municipality_id, category, participant_count, end_date, vote_options (id, text, votes, created_at)'
+    )
+    .in('status', ['active', 'ended'])
+    .is('hidden_at', null)
+    .eq('municipality_id', scope)
+    .gte('end_date', sinceIso)
+    .lte('end_date', nowIso)
+    .order('end_date', { ascending: false })
+    .order('id', { ascending: true })
+    .range(from, to);
+
+  if (error) throw new Error(`closed ballots read failed: ${error.message}`);
+  return (data ?? []) as unknown as ClosedBallotRow[];
+}
+
 export async function getActiveVotesWithOptions(
   municipalityId?: string
 ): Promise<(Vote & { options: VoteOption[]; source: VoteSource | null })[]> {

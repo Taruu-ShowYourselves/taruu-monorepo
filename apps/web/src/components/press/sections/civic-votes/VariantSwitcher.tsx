@@ -11,6 +11,7 @@ export const VARIANT_NAMES: Record<Locale, Record<VoteVariant, string>> = {
     concerns: 'מה שחשוב לי',
     headline: 'כותרת = קלפי',
     agenda: 'סדר היום של התושבים',
+    record: 'מה הוכרע',
   },
   en: {
     next: 'Next Question',
@@ -19,6 +20,7 @@ export const VARIANT_NAMES: Record<Locale, Record<VoteVariant, string>> = {
     concerns: 'My Concerns',
     headline: 'Headline Ballot',
     agenda: "Residents' Agenda",
+    record: 'What Was Decided',
   },
 };
 

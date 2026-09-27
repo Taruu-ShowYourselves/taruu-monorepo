@@ -44,6 +44,16 @@ export interface CivicVotesCopy {
   readonly notHeard: string;
   readonly noneHeard: string;
   readonly chapterMore: (count: string) => string;
+  readonly recordTitle: string;
+  readonly recordDeck: string;
+  readonly recordCity: string;
+  readonly recordKnesset: string;
+  readonly recordSummary: (closed: string, days: string) => string;
+  readonly recordEmpty: (days: string) => string;
+  readonly closedOn: (date: string) => string;
+  readonly closedEmpty: string;
+  readonly answeredCount: (count: string) => string;
+  readonly toOpen: string;
 }
 
 export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
@@ -89,6 +99,17 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     notHeard: 'טרם נשמע קול תושבים',
     noneHeard: 'אף סעיף עוד לא קיבל תשובה מתושבים כאן. אפשר להיות הראשונים.',
     chapterMore: (count) => `לכל ${count} הסעיפים בנושא`,
+    recordTitle: 'מה הוכרע',
+    recordDeck: 'הנושאים שנסגרו לאחרונה - בעירייה ובכנסת - ומה נשאר מהם בפרוטוקול.',
+    recordCity: 'בעירייה',
+    recordKnesset: 'בכנסת',
+    recordSummary: (closed, days) =>
+      `מתוך ${closed} נושאים שנסגרו ב-${days} הימים האחרונים - נסגרו בלי אף תשובה.`,
+    recordEmpty: (days) => `לא נסגרו נושאים ב-${days} הימים האחרונים.`,
+    closedOn: (date) => `נסגר ${date}`,
+    closedEmpty: 'נסגר בלי אף תשובה',
+    answeredCount: (count) => `${count} ענו`,
+    toOpen: 'לשאלות שעוד פתוחות - לפני שגם הן ייסגרו',
   },
   en: {
     kicker: "On the council's table",
@@ -134,5 +155,17 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     notHeard: 'No resident heard yet',
     noneHeard: 'No item has an answer from residents here yet. Yours can be the first.',
     chapterMore: (count) => `All ${count} Items on This`,
+    recordTitle: 'What Was Decided',
+    recordDeck:
+      'Topics that closed recently - in the city and in the Knesset - and what is left of them on the record.',
+    recordCity: 'In the City',
+    recordKnesset: 'In the Knesset',
+    recordSummary: (closed, days) =>
+      `of ${closed} topics closed in the last ${days} days - closed with no answer at all.`,
+    recordEmpty: (days) => `No topic closed in the last ${days} days.`,
+    closedOn: (date) => `Closed ${date}`,
+    closedEmpty: 'Closed with no answers',
+    answeredCount: (count) => `${count} answered`,
+    toOpen: 'Open Questions - Before They Close Too',
   },
 };

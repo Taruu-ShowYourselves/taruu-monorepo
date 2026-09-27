@@ -229,6 +229,8 @@ export const CIVIC_VOTES = {
   headline: { leads: 1, features: 2, briefs: 6 },
   /** Residents' Agenda: chapters (categories) set, and items printed per chapter. */
   agenda: { chapters: 6, items: 3 },
+  /** What Was Decided: the window read, days, and closures listed per scope. */
+  record: { windowDays: 30, recent: 6 },
   /** Search: results shown for a query. */
   searchResults: 20,
   /** Towns set as direct links in the scope bar; the rest open from "all". */

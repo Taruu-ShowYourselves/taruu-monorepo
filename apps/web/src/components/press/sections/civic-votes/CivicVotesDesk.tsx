@@ -1,5 +1,7 @@
 import { civicSceneVotes } from '@/server/read/civic-scene';
 import { civicBallots } from '@/server/read/civic-ballots';
+import { closedBallots } from '@/server/read/closed-ballots';
+import { KNESSET_SCOPE } from '@sync/shared';
 import { buildScopes } from '@/lib/living-consensus/build-scene';
 import type { VoteVariant } from '@/lib/living-consensus/civic-votes';
 import { formatCount } from '@/lib/living-consensus/civic-format';
@@ -8,6 +10,8 @@ import type { CivicScope } from '@/lib/living-consensus/domain';
 import type { Locale } from '@/lib/i18n';
 import { CIVIC_VOTES_COPY } from './copy';
 import { CivicVotesClient } from './CivicVotesClient';
+import { ClosedRecord } from './ClosedRecord';
+import { localePrefix } from '@/lib/i18n';
 import styles from './CivicVotes.module.css';
 
 interface CivicVotesDeskProps {
@@ -82,37 +86,73 @@ export async function CivicVotesDesk({
   }
   const scopes = buildScopes(scene.value);
   const current = scopes.find((entry) => entry.id === scope)?.id ?? scopes[0]?.id ?? null;
-  const ballots = current ? await civicBallots(current, renderedAt) : null;
   const headId = `civic-votes-${variant}`;
+  const head = (town: string | null) => (
+    <header className={styles.head}>
+      <p className={styles.kicker}>{t.kicker}</p>
+      <h2 id={headId} className={styles.town}>
+        {town ?? t.allTowns}
+      </h2>
+      <p className={styles.deck}>{t.deck}</p>
+      <nav aria-label={t.townsLabel}>
+        <TownLinks
+          scopes={scopes.slice(0, CIVIC_VOTES.scopeLinks)}
+          current={town ?? ''}
+          path={path}
+          locale={locale}
+        />
+        {scopes.length > CIVIC_VOTES.scopeLinks ? (
+          <details className={styles.allTowns}>
+            <summary>{t.allTowns}</summary>
+            <TownLinks
+              scopes={scopes.slice(CIVIC_VOTES.scopeLinks)}
+              current={town ?? ''}
+              path={path}
+              locale={locale}
+            />
+          </details>
+        ) : null}
+      </nav>
+    </header>
+  );
+  if (variant === 'record') {
+    const [city, knesset] = await Promise.all([
+      current ? closedBallots(current, renderedAt) : null,
+      closedBallots(KNESSET_SCOPE, renderedAt),
+    ]);
+    const openQuery = current ? `?${new URLSearchParams({ scope: current }).toString()}` : '';
+    return (
+      <section
+        className={styles.section}
+        aria-labelledby={`civic-votes-${variant}`}
+        data-variant={variant}
+      >
+        {head(current)}
+        <ClosedRecord
+          locale={locale}
+          t={t}
+          openHref={`${localePrefix(locale)}/votes/preview/next${openQuery}`}
+          columns={[
+            {
+              key: 'city',
+              heading: `${t.recordCity}${current ? ` · ${current}` : ''}`,
+              ballots: city && city.isOk() ? city.value : null,
+            },
+            {
+              key: 'knesset',
+              heading: t.recordKnesset,
+              ballots: knesset.isOk() ? knesset.value : null,
+            },
+          ]}
+        />
+      </section>
+    );
+  }
+  const ballots = current ? await civicBallots(current, renderedAt) : null;
 
   return (
     <section className={styles.section} aria-labelledby={headId} data-variant={variant}>
-      <header className={styles.head}>
-        <p className={styles.kicker}>{t.kicker}</p>
-        <h2 id={headId} className={styles.town}>
-          {current ?? t.allTowns}
-        </h2>
-        <p className={styles.deck}>{t.deck}</p>
-        <nav aria-label={t.townsLabel}>
-          <TownLinks
-            scopes={scopes.slice(0, CIVIC_VOTES.scopeLinks)}
-            current={current ?? ''}
-            path={path}
-            locale={locale}
-          />
-          {scopes.length > CIVIC_VOTES.scopeLinks ? (
-            <details className={styles.allTowns}>
-              <summary>{t.allTowns}</summary>
-              <TownLinks
-                scopes={scopes.slice(CIVIC_VOTES.scopeLinks)}
-                current={current ?? ''}
-                path={path}
-                locale={locale}
-              />
-            </details>
-          ) : null}
-        </nav>
-      </header>
+      {head(current)}
       {ballots === null ? (
         <p className={styles.notice}>{t.empty}</p>
       ) : ballots.isErr() ? (
