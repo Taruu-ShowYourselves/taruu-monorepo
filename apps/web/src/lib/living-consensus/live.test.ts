@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { chunkIds } from '@/lib/supabase/in-filter';
 import {
   bump,
-  chunkIds,
   levelAt,
   nextRefetchAt,
   reconnectDelayMs,

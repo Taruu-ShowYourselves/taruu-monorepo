@@ -4,6 +4,7 @@
  */
 
 import { supabaseAdmin } from './server';
+import { readInChunks } from './in-filter';
 import { KNESSET_SCOPE } from '@sync/shared';
 import type { CivicCategory, TreasuryTransactionType } from '@sync/shared';
 import { LOCAL_AUTHORITY_KINDS } from '@sync/shared/contracts';
@@ -1278,10 +1279,9 @@ export async function getKnessetItemsByVoteIds(
 ): Promise<KnessetItem[]> {
   if (voteIds.length === 0) return [];
 
-  const { data, error } = await supabaseAdmin
-    .from('knesset_items')
-    .select('*')
-    .in('vote_id', voteIds);
+  const { data, error } = await readInChunks(voteIds, 'vote_id', (chunk) =>
+    supabaseAdmin.from('knesset_items').select('*').in('vote_id', chunk)
+  );
 
   if (error) {
     console.error('Failed to get knesset items (continuing without):', error);
@@ -1300,10 +1300,9 @@ export async function getKnessetRankingsByVoteIds(
   const byVote = new Map<string, KnessetRanking>();
   if (voteIds.length === 0) return byVote;
 
-  const { data, error } = await supabaseAdmin
-    .from('knesset_rankings')
-    .select('*')
-    .in('vote_id', voteIds);
+  const { data, error } = await readInChunks(voteIds, 'vote_id', (chunk) =>
+    supabaseAdmin.from('knesset_rankings').select('*').in('vote_id', chunk)
+  );
 
   if (error) {
     console.error('Failed to get knesset rankings (continuing without):', error);
@@ -1350,11 +1349,13 @@ export async function getCardArtByVoteIds(
   const byVote = new Map<string, string>();
   if (voteIds.length === 0) return byVote;
 
-  const { data, error } = await supabaseAdmin
-    .from('vote_card_art')
-    .select('vote_id, image_url')
-    .in('vote_id', voteIds)
-    .not('image_url', 'is', null);
+  const { data, error } = await readInChunks(voteIds, 'vote_id', (chunk) =>
+    supabaseAdmin
+      .from('vote_card_art')
+      .select('vote_id, image_url')
+      .in('vote_id', chunk)
+      .not('image_url', 'is', null)
+  );
 
   if (error) {
     console.error('Failed to get vote card art (continuing without):', error);

@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase/client';
+import { chunkIds } from '@/lib/supabase/in-filter';
 import {
   bump,
-  chunkIds,
   reconnectDelayMs,
   snapshot,
   toLiveEvent,

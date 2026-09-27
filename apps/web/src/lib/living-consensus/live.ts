@@ -72,36 +72,6 @@ export function nextRefetchAt(signalAt: number, lastFetchAt: number): number {
   return Math.max(signalAt + LIVE.refetchDebounceMs, lastFetchAt + LIVE.refetchMinIntervalMs);
 }
 
-/**
- * Split ids into realtime filters, in a stable order: each chunk stays under
- * both the value cap and the character budget of the `in.(...)` filter it
- * becomes (`prefix` is everything around the list, e.g. `vote_id=in.()`).
- */
-export function chunkIds(
-  ids: readonly string[],
-  limits: {
-    readonly maxValues: number;
-    readonly maxChars: number;
-    readonly prefix: string;
-  }
-): string[][] {
-  const chunks: string[][] = [];
-  let chunk: string[] = [];
-  let chars = limits.prefix.length;
-  for (const id of [...ids].sort()) {
-    const cost = id.length + (chunk.length > 0 ? 1 : 0);
-    if (chunk.length > 0 && (chunk.length >= limits.maxValues || chars + cost > limits.maxChars)) {
-      chunks.push(chunk);
-      chunk = [];
-      chars = limits.prefix.length;
-    }
-    chars += id.length + (chunk.length > 0 ? 1 : 0);
-    chunk.push(id);
-  }
-  if (chunk.length > 0) chunks.push(chunk);
-  return chunks;
-}
-
 /** The realtime filter for one chunk of vote ids. */
 export const voteFilter = (ids: readonly string[]) => `vote_id=in.(${ids.join(',')})`;
 
