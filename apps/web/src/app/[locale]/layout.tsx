@@ -10,6 +10,8 @@ import type { Locale } from '@/lib/i18n';
 import '@/styles/globals.css';
 import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { AnalyticsEvents } from '@/components/AnalyticsEvents';
+import { SiteDiffusion } from '@/components/site-diffusion/SiteDiffusion';
+import { siteDiffusionUrl } from '@/lib/features/site-diffusion';
 
 const SITE_URL = 'https://taruu.co.il';
 
@@ -294,6 +296,8 @@ export default async function LocaleLayout({
   const direction = localeDirections[locale];
 
   const structuredData = generateStructuredData(locale);
+  // Site Diffusion (docs/SITE_DIFFUSION.md): gated; unset, the page is untouched.
+  const restyleUrl = siteDiffusionUrl();
 
   return (
     <html lang={locale} dir={direction} className={`${secularOne.variable} ${heebo.variable}`}>
@@ -330,7 +334,13 @@ export default async function LocaleLayout({
         <AuthProvider>
           <LenisProvider>
             <script defer src="https://clever-swan-577.convex.site/beacon.js" data-slug="taro" />
-            {children}
+            {restyleUrl ? (
+              <SiteDiffusion url={restyleUrl} locale={locale}>
+                {children}
+              </SiteDiffusion>
+            ) : (
+              children
+            )}
           </LenisProvider>
           <GeoGate locale={locale} />
         </AuthProvider>

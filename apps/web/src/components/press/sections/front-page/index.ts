@@ -1,0 +1,1 @@
+export { FrontPageDesk } from './FrontPageDesk';

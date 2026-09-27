@@ -1,0 +1,168 @@
+/* Site Diffusion - the live restyle layer over the whole site.
+   Every size, colour and duration is a design token. */
+
+/* The captured element. Element Capture needs its target to form a stacking
+   context; `isolation` does that without changing layout. It captures only
+   the element's own pixels, so it carries the page background and always
+   fills the viewport - a frame is never a stretched strip. */
+.root {
+  isolation: isolate;
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+  background-color: var(--color-background);
+}
+
+/* The restyled frame. It paints just above the site root (a stacking context
+   at the page's own level) and below everything portalled to the body -
+   dialogs, menus, the geo gate - which are never captured, so they stay live
+   and visible over it. Hidden at once when stale; fades in when fresh. */
+.display {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-default);
+  inline-size: 100vw;
+  block-size: 100vh;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.display[data-streaming][data-fresh] {
+  opacity: 1;
+  transition: opacity var(--np-dur) var(--np-ease);
+}
+
+/* The local print (docs/SITE_DIFFUSION.md §3a): the capture printed on this
+   device, placed over the captured area by the print clock. Same stacking as
+   the service's frame; shown while fresh, hidden at once otherwise. */
+.print {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: var(--z-default);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.print[data-streaming][data-fresh] {
+  opacity: 1;
+}
+
+/* ?print-debug: R12's three numbers, over everything, never captured. */
+.printDebug {
+  position: fixed;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  z-index: var(--z-max);
+  padding: var(--space-1) var(--space-2);
+  pointer-events: none;
+  font-family: var(--np-font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--np-paper);
+  background: var(--np-ink);
+}
+
+/* The ink cursor: the arrow and the hand become ink dots (tokens, built in
+   CursorInk); text, resize and drag cursors stay the system's. */
+.root[data-ink-cursor] {
+  cursor: var(--ink-cursor);
+}
+
+.root[data-ink-cursor]
+  :is(
+    a[href],
+    button,
+    summary,
+    label[for],
+    select,
+    [role='button'],
+    [role='link'],
+    [role='tab'],
+    [role='menuitem'],
+    [role='option'],
+    [role='switch'],
+    [role='checkbox'],
+    [role='radio']
+  ) {
+  cursor: var(--ink-cursor-press);
+}
+
+.root[data-ink-cursor] :is(input, textarea, [contenteditable]) {
+  cursor: auto;
+}
+
+/* The cursor's marks: over everything, never in the way, never captured. */
+.cursor {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-max);
+  inline-size: 100vw;
+  block-size: 100vh;
+  pointer-events: none;
+}
+
+.disclosure {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The style control: outside the captured root and above the frame, so it is
+   never restyled and always operable. */
+.control {
+  position: fixed;
+  inset-block-end: var(--space-4);
+  inset-inline-start: var(--space-4);
+  z-index: calc(var(--z-toast) + 1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-inline-size: calc(100vw - var(--space-8));
+  padding: var(--space-2) var(--space-3);
+  background: var(--np-paper);
+  border: var(--np-rule) solid var(--np-ink);
+  box-shadow: var(--np-shadow-float);
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  color: var(--np-ink);
+}
+
+.controlLabel {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--np-red);
+}
+
+.chip {
+  appearance: none;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  cursor: pointer;
+  font: inherit;
+  color: var(--np-ink);
+  background: transparent;
+  border: var(--np-rule-hair) solid var(--np-ink);
+}
+
+.chip[aria-pressed='true'] {
+  color: var(--np-paper);
+  background: var(--np-ink);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--np-red);
+  outline-offset: 2px;
+}
+
+.status {
+  color: var(--np-ink-soft);
+}
+
+.status[data-status='streaming'] {
+  color: var(--np-red);
+}

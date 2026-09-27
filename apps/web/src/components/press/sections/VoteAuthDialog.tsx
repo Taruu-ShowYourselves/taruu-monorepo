@@ -19,6 +19,7 @@ import { voteReturnPath } from './voteAuthReturn';
 import type { VoteAuthRequest } from './DeskTopicRow';
 import type { SwipeIntent } from './voteSwipe';
 import styles from './VoteAuthDialog.module.css';
+import { usePortalContainer } from '@/components/site-diffusion/SiteDiffusionContext';
 
 /** OAuth drops arbitrary query parameters, so the target is parked client-side. */
 const RETURN_KEY = 'taruu.post_auth_redirect';
@@ -106,6 +107,7 @@ interface VoteAuthDialogProps {
  * desk that says what an account is before asking for one.
  */
 export function VoteAuthDialog({ request, onClose, locale }: VoteAuthDialogProps) {
+  const portalContainer = usePortalContainer();
   const t = COPY[locale];
   const router = useRouter();
   const { signInWithGoogle, isLoading } = useAuth();
@@ -144,7 +146,7 @@ export function VoteAuthDialog({ request, onClose, locale }: VoteAuthDialogProps
 
   return (
     <Dialog.Root open={request !== null} onOpenChange={(open) => !open && onClose()}>
-      <Dialog.Portal>
+      <Dialog.Portal container={portalContainer}>
         <Dialog.Overlay className={styles.backdrop} />
         <Dialog.Content className={styles.dialog} data-lenis-prevent>
           {request && intent ? (

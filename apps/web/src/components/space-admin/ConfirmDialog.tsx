@@ -8,6 +8,7 @@ import type { Locale } from '@/lib/i18n';
 import disabledStyles from './disabledButton.module.css';
 import kicker from './kicker.module.css';
 import styles from './ConfirmDialog.module.css';
+import { usePortalContainer } from '@/components/site-diffusion/SiteDiffusionContext';
 
 export const REASON_MIN_LENGTH = 10;
 export const REASON_MAX_LENGTH = 500;
@@ -130,6 +131,7 @@ export type { ConfirmDialogProps };
  * on a server failure this dialog must stay open with the typed text intact.
  */
 export function ConfirmDialog(props: ConfirmDialogProps) {
+  const portalContainer = usePortalContainer();
   const {
     kind,
     open,
@@ -170,7 +172,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
 
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
-      <AlertDialog.Portal>
+      <AlertDialog.Portal container={portalContainer}>
         {/* AlertDialog deliberately ignores outside pointer events, so the
             backdrop cancel is wired on the overlay itself. */}
         <AlertDialog.Overlay

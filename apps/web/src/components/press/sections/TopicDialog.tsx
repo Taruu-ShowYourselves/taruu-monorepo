@@ -20,6 +20,7 @@ import {
   type DeskRanking,
   type DeskTopic,
 } from './DeskTopicRow';
+import { usePortalContainer } from '@/components/site-diffusion/SiteDiffusionContext';
 import { topicHeadline } from './deskData';
 import styles from './TopicDialog.module.css';
 
@@ -231,6 +232,11 @@ interface TopicDialogProps {
    * than asking the same question again.
    */
   intentOptionId?: string | null;
+  /**
+   * Where focus goes when the sheet closes - the control that opened it. The
+   * sheet is opened programmatically, with no Radix trigger to return to.
+   */
+  returnFocus?: HTMLElement | null;
   onClose: () => void;
   locale: Locale;
 }
@@ -243,9 +249,11 @@ interface TopicDialogProps {
 export function TopicDialog({
   entry,
   intentOptionId = null,
+  returnFocus = null,
   onClose,
   locale,
 }: TopicDialogProps) {
+  const portalContainer = usePortalContainer();
   const t = COPY[locale];
   const topic = entry?.topic ?? null;
   const detail = useTopicDetail(topic?.id ?? null);
@@ -260,7 +268,7 @@ export function TopicDialog({
 
   return (
     <Dialog.Root open={entry !== null} onOpenChange={(open) => !open && onClose()}>
-      <Dialog.Portal>
+      <Dialog.Portal container={portalContainer}>
         <Dialog.Overlay className={styles.backdrop} />
         {/* `data-lenis-prevent` hands wheel and touch inside the sheet back to
             the browser. Stopping Lenis alone freezes the page but also
@@ -269,6 +277,11 @@ export function TopicDialog({
           className={styles.dialog}
           data-lenis-prevent
           aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            if (!returnFocus?.isConnected) return;
+            event.preventDefault();
+            returnFocus.focus();
+          }}
         >
           {entry && topic ? (
             <TopicDialogBody

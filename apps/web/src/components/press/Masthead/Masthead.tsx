@@ -11,6 +11,7 @@ import type { Locale } from '@/lib/i18n';
 import styles from './Masthead.module.css';
 import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { localeDirections, localePath, localePrefix, localeSwitchPath } from '@/lib/i18n';
+import { usePortalContainer } from '@/components/site-diffusion/SiteDiffusionContext';
 
 const WHATSAPP_LINK = WHATSAPP_FOUNDERS_LINK;
 
@@ -215,6 +216,7 @@ interface MoreMenuProps {
  * tokens style it.
  */
 function MoreMenu({ locale }: MoreMenuProps) {
+  const portalContainer = usePortalContainer();
   const t = COPY[locale];
   /* Radix wires trigger and content together with useId, and under streaming
      SSR the server's id and the client's disagree (the id path crosses a
@@ -251,7 +253,7 @@ function MoreMenu({ locale }: MoreMenuProps) {
       <DropdownMenu.Trigger className={styles.moreBtn}>
         {triggerFace}
       </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
+      <DropdownMenu.Portal container={portalContainer}>
         <DropdownMenu.Content
           className={styles.moreMenu}
           align="start"

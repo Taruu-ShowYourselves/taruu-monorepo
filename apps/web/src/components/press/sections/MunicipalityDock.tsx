@@ -171,6 +171,8 @@ interface MunicipalityDockProps {
   /** Travel the desk to a municipality picked on the dial. */
   onSelect: (municipality: string) => void;
   locale: Locale;
+  /** Outline the dock in a generated frame's guide sketch (living-consensus guide). */
+  guideChrome?: 'frame';
 }
 
 const formatCount = (value: number | null, locale: Locale, dash: string): string =>
@@ -285,6 +287,7 @@ export function MunicipalityDock({
   home,
   onSelect,
   locale,
+  guideChrome,
 }: MunicipalityDockProps) {
   const t = COPY[locale];
   const reduceMotion = useReducedMotion();
@@ -855,6 +858,7 @@ export function MunicipalityDock({
     <motion.div
       ref={dockRef}
       className={styles.dock}
+      data-guide-chrome={guideChrome}
       data-expanded={expanded || undefined}
       /* The readout's oversized ghost name travels with the needle. */
       style={

@@ -17,6 +17,8 @@ import {
   OpeningMandateSheet,
 } from '@/components/press/CinematicIntro/stages/BeatStages';
 import { LocalityDesk } from '@/components/press/GeoGate/LocalityDesk';
+import { LivingConsensusDesk } from '@/components/press/sections/living-consensus/LivingConsensusDesk';
+import { isLivingConsensusEnabled } from '@/lib/features/living-consensus';
 import type { Metadata } from 'next';
 import type { Locale } from '@/lib/i18n';
 
@@ -72,8 +74,8 @@ export default async function HomePage({ params }: HomePageProps) {
           goodbye. Of the four thesis claims only the score prints here - the
           one claim the desks cannot make themselves. The other three, each on
           its evidence (the Facebook wall, the drifting desk, the mandate
-          sheet), run in order on /how-it-works, which the hero's second
-          button and the score chapter's neighbours point at. The live map
+          sheet), run in order on /how-it-works, which the score chapter's
+          neighbours point at. The live map
           closes the evidence before the colophon's ask.
 
           Masthead and Ticker are furniture, not a beat: the nav has to be
@@ -87,15 +89,20 @@ export default async function HomePage({ params }: HomePageProps) {
           <Masthead locale={locale} overlay />
           <DeskTabs
             locale={locale}
-            localPanel={<ConsensusDesk locale={locale} embedded />}
+            localPanel={
+              isLivingConsensusEnabled() ? (
+                <LivingConsensusDesk locale={locale} />
+              ) : (
+                <ConsensusDesk locale={locale} embedded />
+              )
+            }
             nationalPanel={<KnessetDesk locale={locale} embedded />}
           />
           <LocalityDesk locale={locale} />
           {/* The ask sits right behind the evidence now: the reader has just
               flipped through what is actually open, and "how do I take part"
               is the next question - not the page's goodbye. The full argument
-              (the four claims and their backdrops) moved to /how-it-works;
-              the hero's second button points there. */}
+              (the four claims and their backdrops) moved to /how-it-works. */}
           <HowToJoin locale={locale} />
           {/* One claim stays on the front page: the score. It is the claim
               the desks themselves cannot make - that all of this adds up to

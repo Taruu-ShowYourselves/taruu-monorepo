@@ -1,10 +1,9 @@
 /* ============================================================
  * THE TABBED DESK - one viewport, two editions.
  *
- * The section is exactly one screen: the pinned nav rides over its head
- * (the same nav-height allowance the track's own calc makes), a slim tab
- * bar names the two editions, and everything else is river. The dock rides
- * the foot of the local edition only.
+ * The section is exactly one screen: the desk fills it, the municipality
+ * dock rides the foot of the local edition, and a slim tab bar under it
+ * names the two editions - every control at the bottom of the screen.
  * ============================================================ */
 
 .section {
@@ -51,14 +50,15 @@
      the desk's one piece of chrome and it should read as a deliberate
      instrument, not a left-over headline. */
   justify-content: center;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: var(--space-2);
   min-block-size: var(--np-desk-tabs-h);
   padding-inline: var(--np-gutter);
   /* The heavy rule the desks used to carry under their headlines - the one
-     piece of the old chrome worth keeping. The tabs sit ON it, folder-style:
-     the selected one joins it, the resting one hovers just above. */
-  border-block-end: 3px solid var(--np-ink);
+     piece of the old chrome worth keeping. At the foot the tabs hang FROM
+     it, folder-style: the selected one joins it, the resting one hangs just
+     below. */
+  border-block-start: var(--np-rule-heavy) solid var(--np-ink);
 }
 
 .tab {
@@ -79,9 +79,9 @@
      is the edition in hand". */
   background: transparent;
   border: var(--np-rule-hair) solid var(--np-paper-edge);
-  border-block-end: 0;
-  border-start-start-radius: 8px;
-  border-start-end-radius: 8px;
+  border-block-start: 0;
+  border-end-start-radius: var(--space-2);
+  border-end-end-radius: var(--space-2);
   transition:
     color 160ms var(--np-ease),
     background-color 160ms var(--np-ease),

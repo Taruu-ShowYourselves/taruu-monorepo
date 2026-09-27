@@ -130,6 +130,40 @@ export function DeskTabs({
       <h2 id="consensus-desk-headline" className={styles.srHeading}>
         {t.sectionLabel}
       </h2>
+      <div className={styles.panels}>
+        <div
+          role="tabpanel"
+          id={panelId('local')}
+          aria-labelledby={tabId('local')}
+          className={active === 'local' ? styles.panelActive : styles.panel}
+          inert={active !== 'local' || undefined}
+        >
+          <DeskPanelActiveContext.Provider value={active === 'local'}>
+            {localPanel}
+          </DeskPanelActiveContext.Provider>
+        </div>
+        <div
+          role="tabpanel"
+          /* `panelId` resolves to the pre-tabs `#knesset-desk` anchor here:
+             the Knesset page links back to it, and the hash effect above
+             opens this tab when the anchor is followed. */
+          id={panelId('national')}
+          aria-labelledby={tabId('national')}
+          className={`${
+            active === 'national' ? styles.panelActive : styles.panel
+          } ${styles.panelNational}`}
+          inert={active !== 'national' || undefined}
+        >
+          <DeskPanelActiveContext.Provider value={active === 'national'}>
+            {nationalPanel}
+          </DeskPanelActiveContext.Provider>
+        </div>
+      </div>
+
+      {/* The editions switch at the desk's foot, under the municipality rail:
+          the rail picks the place, this picks the level - one control strip
+          at the bottom of the screen, and the field above it uninterrupted.
+          After the panels in the DOM too, so reading order matches. */}
       <div
         className={styles.tabs}
         role="tablist"
@@ -159,36 +193,6 @@ export function DeskTabs({
             {tab === 'local' ? t.localTab : t.nationalTab}
           </button>
         ))}
-      </div>
-
-      <div className={styles.panels}>
-        <div
-          role="tabpanel"
-          id={panelId('local')}
-          aria-labelledby={tabId('local')}
-          className={active === 'local' ? styles.panelActive : styles.panel}
-          inert={active !== 'local' || undefined}
-        >
-          <DeskPanelActiveContext.Provider value={active === 'local'}>
-            {localPanel}
-          </DeskPanelActiveContext.Provider>
-        </div>
-        <div
-          role="tabpanel"
-          /* `panelId` resolves to the pre-tabs `#knesset-desk` anchor here:
-             the Knesset page links back to it, and the hash effect above
-             opens this tab when the anchor is followed. */
-          id={panelId('national')}
-          aria-labelledby={tabId('national')}
-          className={`${
-            active === 'national' ? styles.panelActive : styles.panel
-          } ${styles.panelNational}`}
-          inert={active !== 'national' || undefined}
-        >
-          <DeskPanelActiveContext.Provider value={active === 'national'}>
-            {nationalPanel}
-          </DeskPanelActiveContext.Provider>
-        </div>
       </div>
     </section>
   );
