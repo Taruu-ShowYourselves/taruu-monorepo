@@ -5,6 +5,7 @@
 
 import { ResultAsync } from 'neverthrow';
 import { supabaseAdmin } from '@/lib/supabase/server';
+import { queryInChunks } from '@/lib/supabase/in-filter';
 import { dbError, type AppError } from '@/server/http/errors';
 
 /**
@@ -23,15 +24,11 @@ export function usersWithActiveChannel(
   if (userIds.length === 0)
     return ResultAsync.fromSafePromise(Promise.resolve(new Set<string>()));
   return ResultAsync.fromPromise(
-    Promise.resolve(
-      supabaseAdmin
-        .from('push_tokens')
-        .select('user_id')
-        .in('user_id', userIds)
-        .eq('is_active', true)
+    queryInChunks(userIds, 'user_id', (chunk) =>
+      supabaseAdmin.from('push_tokens').select('user_id').in('user_id', chunk).eq('is_active', true)
     ).then(({ data, error }) => {
       if (error) throw new Error(error.message);
-      return new Set((data ?? []).map((r) => r.user_id));
+      return new Set(data.map((r) => r.user_id));
     }),
     (cause) => dbError('push_tokens.usersWithActiveChannel', cause)
   );
@@ -42,15 +39,11 @@ export function activeTokensForUsers(
 ): ResultAsync<string[], AppError> {
   if (userIds.length === 0) return ResultAsync.fromSafePromise(Promise.resolve([]));
   return ResultAsync.fromPromise(
-    Promise.resolve(
-      supabaseAdmin
-        .from('push_tokens')
-        .select('token')
-        .in('user_id', userIds)
-        .eq('is_active', true)
+    queryInChunks(userIds, 'user_id', (chunk) =>
+      supabaseAdmin.from('push_tokens').select('token').in('user_id', chunk).eq('is_active', true)
     ).then(({ data, error }) => {
       if (error) throw new Error(error.message);
-      return [...new Set((data ?? []).map((r) => r.token))];
+      return [...new Set(data.map((r) => r.token))];
     }),
     (cause) => dbError('push_tokens.forUsers', cause)
   );

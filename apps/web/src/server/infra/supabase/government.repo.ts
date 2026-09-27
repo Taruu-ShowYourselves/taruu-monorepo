@@ -10,6 +10,7 @@
 
 import { ResultAsync } from 'neverthrow';
 import { supabaseAdmin } from '@/lib/supabase/server';
+import { queryInChunks } from '@/lib/supabase/in-filter';
 import type { InsertTables } from '@/lib/supabase/types';
 import { dbError, type AppError } from '@/server/http/errors';
 
@@ -116,12 +117,11 @@ export async function rollCallIdsWithStances(
   candidateIds: number[]
 ): Promise<Set<number>> {
   if (candidateIds.length === 0) return new Set();
-  const { data, error } = await supabaseAdmin
-    .from('knesset_roll_call_stances')
-    .select('roll_call_id')
-    .in('roll_call_id', candidateIds);
+  const { data, error } = await queryInChunks(candidateIds, 'roll_call_id', (chunk) =>
+    supabaseAdmin.from('knesset_roll_call_stances').select('roll_call_id').in('roll_call_id', chunk)
+  );
   if (error) throw new Error(`knesset_roll_call_stances.have: ${error.message}`);
-  return new Set((data ?? []).map((row) => row.roll_call_id));
+  return new Set(data.map((row) => row.roll_call_id));
 }
 
 /**

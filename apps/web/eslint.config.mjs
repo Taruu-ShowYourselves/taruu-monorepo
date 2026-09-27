@@ -32,6 +32,24 @@ const eslintConfig = [
     },
   },
   {
+    // An id list in `.in()` can outgrow the request line and fail with 414.
+    // Every caller-sized id list goes through queryInChunks
+    // (src/lib/supabase/in-filter.ts), whose callbacks receive `chunk`.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/**/*.test.{ts,tsx}", "src/__tests__/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.property.name='in'][arguments.0.value=/^(id|.+_id)$/][arguments.1.type!='ArrayExpression'][arguments.1.name!='chunk']",
+          message:
+            "An id list in .in() can exceed the request line (414). Use queryInChunks from '@/lib/supabase/in-filter'.",
+        },
+      ],
+    },
+  },
+  {
     ignores: [
       "node_modules/**",
       ".next/**",

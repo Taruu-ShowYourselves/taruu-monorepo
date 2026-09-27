@@ -25,6 +25,7 @@ import 'server-only';
 
 import { errAsync, okAsync, ResultAsync } from 'neverthrow';
 import { supabaseAdmin } from '@/lib/supabase/server';
+import { queryInChunks } from '@/lib/supabase/in-filter';
 import type { UpdateTables } from '@/lib/supabase/types';
 import type { SpaceScope } from '@/server/app/space-admin/authorize';
 import type { Capability } from '@/server/domain/space/capability';
@@ -188,16 +189,17 @@ export function listGrantsForSpace(
 ): ResultAsync<MemberGrantRow[], AppError> {
   if (userIds.length === 0) return okAsync([]);
 
-  const query = supabaseAdmin
-    .from('space_capability_grants')
-    .select('user_id, capability')
-    .eq('space_id', scope.spaceId)
-    .in('user_id', [...userIds])
-    .is('suspended_at', null)
-    .then(({ data, error }) => {
-      if (error) throw error;
-      return (data ?? []) as MemberGrantRow[];
-    });
+  const query = queryInChunks(userIds, 'user_id', (chunk) =>
+    supabaseAdmin
+      .from('space_capability_grants')
+      .select('user_id, capability')
+      .eq('space_id', scope.spaceId)
+      .in('user_id', chunk)
+      .is('suspended_at', null)
+  ).then(({ data, error }) => {
+    if (error) throw error;
+    return data as MemberGrantRow[];
+  });
 
   return ResultAsync.fromPromise(query, (cause) =>
     dbError('space_capability_grants.listForSpace', cause)
@@ -211,16 +213,17 @@ export function listActiveMemberSuspensions(
 ): ResultAsync<MemberSuspensionRef[], AppError> {
   if (userIds.length === 0) return okAsync([]);
 
-  const query = supabaseAdmin
-    .from('space_member_suspensions')
-    .select('user_id')
-    .eq('space_id', scope.spaceId)
-    .in('user_id', [...userIds])
-    .is('lifted_at', null)
-    .then(({ data, error }) => {
-      if (error) throw error;
-      return (data ?? []) as MemberSuspensionRef[];
-    });
+  const query = queryInChunks(userIds, 'user_id', (chunk) =>
+    supabaseAdmin
+      .from('space_member_suspensions')
+      .select('user_id')
+      .eq('space_id', scope.spaceId)
+      .in('user_id', chunk)
+      .is('lifted_at', null)
+  ).then(({ data, error }) => {
+    if (error) throw error;
+    return data as MemberSuspensionRef[];
+  });
 
   return ResultAsync.fromPromise(query, (cause) =>
     dbError('space_member_suspensions.listActive', cause)

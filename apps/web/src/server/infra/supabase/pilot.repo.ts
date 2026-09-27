@@ -8,6 +8,7 @@
 
 import { ResultAsync } from 'neverthrow';
 import { supabaseAdmin } from '@/lib/supabase/server';
+import { queryInChunks } from '@/lib/supabase/in-filter';
 import type {
   Database,
   InsertTables,
@@ -154,14 +155,15 @@ export function clearLiveCohortRanks(): ResultAsync<void, AppError> {
 export function deleteSelectedCohortRows(
   municipalityIds: string[]
 ): ResultAsync<void, AppError> {
-  const query = supabaseAdmin
-    .from('pilot_municipalities')
-    .delete()
-    .in('municipality_id', municipalityIds)
-    .eq('status', 'selected')
-    .then(({ error }) => {
-      if (error) throw error;
-    });
+  const query = queryInChunks(municipalityIds, 'municipality_id', (chunk) =>
+    supabaseAdmin
+      .from('pilot_municipalities')
+      .delete()
+      .in('municipality_id', chunk)
+      .eq('status', 'selected')
+  ).then(({ error }) => {
+    if (error) throw error;
+  });
 
   return ResultAsync.fromPromise(query, (cause) =>
     dbError('pilot_municipalities.deleteSelectedRows', cause)
@@ -172,14 +174,16 @@ export function deleteSelectedCohortRows(
 export function completeCohortRows(
   municipalityIds: string[]
 ): ResultAsync<void, AppError> {
-  const query = supabaseAdmin
-    .from('pilot_municipalities')
-    .update({ status: 'completed', rank: null, updated_at: new Date().toISOString() })
-    .in('municipality_id', municipalityIds)
-    .in('status', ['active', 'paused'])
-    .then(({ error }) => {
-      if (error) throw error;
-    });
+  const updatedAt = new Date().toISOString();
+  const query = queryInChunks(municipalityIds, 'municipality_id', (chunk) =>
+    supabaseAdmin
+      .from('pilot_municipalities')
+      .update({ status: 'completed', rank: null, updated_at: updatedAt })
+      .in('municipality_id', chunk)
+      .in('status', ['active', 'paused'])
+  ).then(({ error }) => {
+    if (error) throw error;
+  });
 
   return ResultAsync.fromPromise(query, (cause) =>
     dbError('pilot_municipalities.completeRows', cause)
@@ -270,14 +274,12 @@ export function replacePilotVotes(
 }
 
 export function getVotesByIds(voteIds: string[]): ResultAsync<Vote[], AppError> {
-  const query = supabaseAdmin
-    .from('votes')
-    .select('*')
-    .in('id', voteIds)
-    .then(({ data, error }) => {
-      if (error) throw error;
-      return data ?? [];
-    });
+  const query = queryInChunks(voteIds, 'id', (chunk) =>
+    supabaseAdmin.from('votes').select('*').in('id', chunk)
+  ).then(({ data, error }) => {
+    if (error) throw error;
+    return data;
+  });
 
   return ResultAsync.fromPromise(query, (cause) => dbError('votes.getByIds', cause));
 }
@@ -292,20 +294,21 @@ export function activatePendingVotes(
   endDateIso: string
 ): ResultAsync<void, AppError> {
   const nowIso = new Date().toISOString();
-  const query = supabaseAdmin
-    .from('votes')
-    .update({
-      status: 'active',
-      start_date: nowIso,
-      end_date: endDateIso,
-      updated_at: nowIso,
-    })
-    .in('id', voteIds)
-    .eq('municipality_id', municipalityId)
-    .eq('status', 'pending')
-    .then(({ error }) => {
-      if (error) throw error;
-    });
+  const query = queryInChunks(voteIds, 'id', (chunk) =>
+    supabaseAdmin
+      .from('votes')
+      .update({
+        status: 'active',
+        start_date: nowIso,
+        end_date: endDateIso,
+        updated_at: nowIso,
+      })
+      .in('id', chunk)
+      .eq('municipality_id', municipalityId)
+      .eq('status', 'pending')
+  ).then(({ error }) => {
+    if (error) throw error;
+  });
 
   return ResultAsync.fromPromise(query, (cause) =>
     dbError('votes.activatePending', cause)

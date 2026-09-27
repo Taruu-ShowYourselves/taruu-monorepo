@@ -4,7 +4,7 @@
  */
 
 import { supabaseAdmin } from './server';
-import { readInChunks } from './in-filter';
+import { queryInChunks } from './in-filter';
 import { KNESSET_SCOPE } from '@sync/shared';
 import type { CivicCategory, TreasuryTransactionType } from '@sync/shared';
 import { LOCAL_AUTHORITY_KINDS } from '@sync/shared/contracts';
@@ -1279,7 +1279,7 @@ export async function getKnessetItemsByVoteIds(
 ): Promise<KnessetItem[]> {
   if (voteIds.length === 0) return [];
 
-  const { data, error } = await readInChunks(voteIds, 'vote_id', (chunk) =>
+  const { data, error } = await queryInChunks(voteIds, 'vote_id', (chunk) =>
     supabaseAdmin.from('knesset_items').select('*').in('vote_id', chunk)
   );
 
@@ -1300,7 +1300,7 @@ export async function getKnessetRankingsByVoteIds(
   const byVote = new Map<string, KnessetRanking>();
   if (voteIds.length === 0) return byVote;
 
-  const { data, error } = await readInChunks(voteIds, 'vote_id', (chunk) =>
+  const { data, error } = await queryInChunks(voteIds, 'vote_id', (chunk) =>
     supabaseAdmin.from('knesset_rankings').select('*').in('vote_id', chunk)
   );
 
@@ -1349,7 +1349,7 @@ export async function getCardArtByVoteIds(
   const byVote = new Map<string, string>();
   if (voteIds.length === 0) return byVote;
 
-  const { data, error } = await readInChunks(voteIds, 'vote_id', (chunk) =>
+  const { data, error } = await queryInChunks(voteIds, 'vote_id', (chunk) =>
     supabaseAdmin
       .from('vote_card_art')
       .select('vote_id, image_url')

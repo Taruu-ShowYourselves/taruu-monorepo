@@ -17,6 +17,7 @@ import type {
   RoleName,
 } from '@sync/shared/contracts';
 import { supabaseAdmin } from '@/lib/supabase/server';
+import { queryInChunks } from '@/lib/supabase/in-filter';
 import type {
   CommunityManagerApplication,
   InsertTables,
@@ -208,30 +209,40 @@ export interface SubmittedApplicationRow extends CommunityManagerApplication {
   } | null;
 }
 
+const REVIEW_QUEUE_LIMIT = 200;
+
 /**
  * The review queue. `spaceIds === null` means platform-wide (super_admin);
- * otherwise restrict with .in('space_id', spaceIds).
+ * otherwise restricted to those spaces, a chunk of them per request, merged
+ * back into one oldest-first queue.
  * Joins the applicant so the console can render a name without a second round trip.
  */
 export function listSubmittedApplications(
   spaceIds: string[] | null
 ): ResultAsync<SubmittedApplicationRow[], AppError> {
-  const base = supabaseAdmin
-    .from('community_manager_applications')
-    .select(
-      '*, users!community_manager_applications_user_id_fkey(id, first_name, last_name, email, municipality_id)'
-    )
-    .eq('status', 'submitted');
+  // A fresh builder per request: PostgREST builders accumulate filters in place.
+  const submitted = () =>
+    supabaseAdmin
+      .from('community_manager_applications')
+      .select(
+        '*, users!community_manager_applications_user_id_fkey(id, first_name, last_name, email, municipality_id)'
+      )
+      .eq('status', 'submitted');
+  const oldestFirst = <Q extends ReturnType<typeof submitted>>(builder: Q) =>
+    builder.order('created_at', { ascending: true }).limit(REVIEW_QUEUE_LIMIT);
 
-  const scoped = spaceIds === null ? base : base.in('space_id', spaceIds);
-
-  const query = scoped
-    .order('created_at', { ascending: true })
-    .limit(200)
-    .then(({ data, error }) => {
-      if (error) throw error;
-      return (data ?? []) as unknown as SubmittedApplicationRow[];
-    });
+  const query = (
+    spaceIds === null
+      ? oldestFirst(submitted()).then(({ data, error }) => ({ data: data ?? [], error }))
+      : queryInChunks(spaceIds, 'space_id', (chunk) =>
+          oldestFirst(submitted().in('space_id', chunk))
+        )
+  ).then(({ data, error }) => {
+    if (error) throw error;
+    return [...(data as unknown as SubmittedApplicationRow[])]
+      .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+      .slice(0, REVIEW_QUEUE_LIMIT);
+  });
 
   return ResultAsync.fromPromise(query, (cause) =>
     dbError('community_manager_applications.listSubmitted', cause)

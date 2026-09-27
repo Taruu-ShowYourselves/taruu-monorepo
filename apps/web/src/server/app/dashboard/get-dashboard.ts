@@ -20,6 +20,7 @@ import {
   getMunicipalityProfile,
 } from '@/lib/supabase/db';
 import { supabaseAdmin } from '@/lib/supabase/server';
+import { queryInChunks } from '@/lib/supabase/in-filter';
 import { dbError, type AppError } from '@/server/http/errors';
 
 async function fetchCertificates(userId: string): Promise<Record<string, unknown>[]> {
@@ -34,11 +35,10 @@ async function fetchCertificates(userId: string): Promise<Record<string, unknown
   const voteIds = [...new Set((data ?? []).map((n) => n.vote_id))];
   let titles = new Map<string, { title: string; municipality_id: string }>();
   if (voteIds.length > 0) {
-    const { data: votes } = await supabaseAdmin
-      .from('votes')
-      .select('id, title, municipality_id')
-      .in('id', voteIds);
-    titles = new Map((votes ?? []).map((v) => [v.id, v]));
+    const { data: votes } = await queryInChunks(voteIds, 'id', (chunk) =>
+      supabaseAdmin.from('votes').select('id, title, municipality_id').in('id', chunk)
+    );
+    titles = new Map(votes.map((v) => [v.id, v]));
   }
   return (data ?? []).map((nft) => ({
     ...nft,

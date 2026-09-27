@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionFromRequest } from '@/services/auth/session';
 import { getUserByGoogleId } from '@/lib/supabase/db';
 import { z } from 'zod';
+import { queryInChunks } from '@/lib/supabase/in-filter';
 
 // Query parameter schema
 const GetUserNftsRequestSchema = z.object({
@@ -110,12 +111,11 @@ export async function GET(request: NextRequest) {
     let votesMap: Record<string, { title: string; municipality_id: string }> = {};
 
     if (voteIds.length > 0) {
-      const { data: votes } = await supabaseAdmin
-        .from('votes')
-        .select('id, title, municipality_id')
-        .in('id', voteIds);
+      const { data: votes } = await queryInChunks(voteIds, 'id', (chunk) =>
+        supabaseAdmin.from('votes').select('id, title, municipality_id').in('id', chunk)
+      );
 
-      if (votes) {
+      if (votes.length > 0) {
         votesMap = votes.reduce(
           (acc, vote) => ({
             ...acc,
