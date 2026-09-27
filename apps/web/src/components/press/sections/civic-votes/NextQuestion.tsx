@@ -14,7 +14,7 @@ import { useReducedMotion } from '@/hooks/useReducedMotion';
 import type { Locale } from '@/lib/i18n';
 import type { CivicBallot } from '@/lib/living-consensus/ballot';
 import { composeQueue, nextUnanswered } from '@/lib/living-consensus/civic-votes';
-import { formatCount } from '@/lib/living-consensus/civic-format';
+import { countOf, formatCount } from '@/lib/living-consensus/civic-format';
 import { CIVIC_VOTES } from '@/lib/living-consensus/params';
 import type { CivicVotesCopy } from './copy';
 import { AnswerGroup, AnsweredHere, SourceLine, TimeLeft, type Answer } from './parts';
@@ -149,6 +149,7 @@ export function NextQuestion({
 
   if (!ballot) return <p className={styles.notice}>{t.empty}</p>;
 
+  const done = queue.filter((entry) => answered.has(entry.vote.id)).length;
   const position = t.ofTotal(formatCount(index + 1, locale), formatCount(queue.length, locale));
 
   return (
@@ -218,7 +219,15 @@ export function NextQuestion({
       </article>
 
       <nav aria-label={t.queue}>
-        <h3 className={styles.railTitle}>{t.queue}</h3>
+        <h3 className={styles.railTitle}>
+          {t.queue}
+          {done > 0 ? (
+            <span className={styles.railDone}>
+              {' · '}
+              {t.queueDone(countOf(done, locale), countOf(queue.length, locale))}
+            </span>
+          ) : null}
+        </h3>
         <ol ref={railRef} className={styles.rail}>
           {queue.map((entry, at) => (
             <li key={entry.vote.id}>

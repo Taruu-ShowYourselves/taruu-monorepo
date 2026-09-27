@@ -26,6 +26,8 @@ export interface CivicVotesCopy {
   readonly next: string;
   readonly previous: string;
   readonly queue: string;
+  /** Beside the queue heading once the resident has answered: their progress through it. */
+  readonly queueDone: (done: Count, total: Count) => string;
   readonly readTopic: string;
   readonly allTowns: string;
   readonly townsLabel: string;
@@ -87,6 +89,11 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     next: 'השאלה הבאה',
     previous: 'הקודמת',
     queue: 'השאלות של היום',
+    queueDone: (done, total) =>
+      agree('he', done, {
+        one: `ענית על אחת מתוך ${total.text}`,
+        other: `ענית על ${done.text} מתוך ${total.text}`,
+      }),
     readTopic: 'לכל הפרטים',
     allTowns: 'כל הרשויות',
     townsLabel: 'בחירת רשות',
@@ -156,6 +163,7 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     next: 'Next Question',
     previous: 'Previous',
     queue: "Today's Questions",
+    queueDone: (done, total) => `You answered ${done.text} of ${total.text}`,
     readTopic: 'Full Details',
     allTowns: 'All Authorities',
     townsLabel: 'Choose an authority',
