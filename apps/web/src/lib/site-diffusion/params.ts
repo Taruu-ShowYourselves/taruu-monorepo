@@ -50,6 +50,8 @@ export const SITE_DIFFUSION = {
   textureMaxAgeMs: 1000,
   /** Model textures requested in flight at once; the service keeps only the newest waiting. */
   textureMaxInFlight: 2,
+  /** R12's floor: display and fresh-capture rate of the local print, per second. */
+  printRateFloorFps: 25,
   /** Query parameter that shows the local print's metrics over the page. */
   printDebugParam: 'print-debug',
   /** The local print's metrics (R12): window of the rates, and of the latency median. */

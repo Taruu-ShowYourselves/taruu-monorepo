@@ -310,9 +310,19 @@ GPU printer matches the same fixtures with a worst difference of 0 bytes, run
 in headless Chromium on both SwiftShader and Metal (M2 Pro).
 
 **Measured (offline).** One print at 1600 × 900, with upload and sync, takes
-5.7 ms on the M2 Pro (Metal) and 50 ms on SwiftShader. Live numbers (display
-fps, fresh-capture fps, input-to-print latency) are read from
-`?print-debug`, or from the `data-*` attributes on the print canvas.
+5.7 ms on the M2 Pro (Metal) and 50 ms on SwiftShader.
+
+**Measured (live, unattended).** `tests/e2e/site-print-rate.spec.ts` opens
+the real site in stable Chrome with `--auto-accept-this-tab-capture` standing
+in for the tab-share click, picks the printed style, moves the pointer and
+scrolls for twelve seconds after a warm-up, and asserts R12 against
+`printRateFloorFps`. It reads the `data-*` numbers `?print-debug` publishes on
+its `<output>`, and skips without a GPU or a reachable service. On the
+reference machine (Chrome 153, M2 Pro, Metal, 1600 × 900), medians:
+
+| Display | Fresh capture | Input → print | Model texture |
+|---|---|---|---|
+| 60 fps | 60 fps | 44 ms (arrival clock) | 18 / s |
 
 **Known limits.**
 - The ink map's geometry is read at print time while its pixels are from

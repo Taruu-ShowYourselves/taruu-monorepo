@@ -169,6 +169,11 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
   const showMetrics = useCallback((metrics: PrintMetrics) => {
     const output = debugRef.current;
     if (!output) return;
+    // The same numbers, machine-read by the unattended R12 measurement (tests/e2e).
+    output.dataset.displayFps = String(metrics.displayFps);
+    output.dataset.captureFps = String(metrics.captureFps);
+    output.dataset.latencyMs = String(metrics.inputLatencyMs ?? '');
+    output.dataset.textureFps = String(metrics.textureFps ?? '');
     output.textContent = [
       `display ${metrics.displayFps.toFixed(0)} fps`,
       `capture ${metrics.captureFps.toFixed(0)} fps`,
