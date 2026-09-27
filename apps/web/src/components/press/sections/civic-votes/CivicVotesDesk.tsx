@@ -27,7 +27,7 @@ interface CivicVotesDeskProps {
   /**
    * `preview`: towns are server links (the preview route reads `?scope=`).
    * `home`: a cached page - the leading town ships with it, others load on
-   * demand. What Was Decided always renders as preview.
+   * demand. What Was Decided and Since You Were Here always render as preview.
    */
   readonly mode?: 'preview' | 'home';
 }
@@ -72,7 +72,7 @@ export async function CivicVotesDesk({
       hrefFor={townHref}
     />
   );
-  if (mode === 'home' && current && variant !== 'record') {
+  if (mode === 'home' && current && variant !== 'record' && variant !== 'since') {
     const ballots = await civicBallots(current, renderedAt);
     return (
       <section className={styles.section} aria-labelledby={headId} data-variant={variant}>
@@ -128,7 +128,11 @@ export async function CivicVotesDesk({
       </section>
     );
   }
-  const ballots = current ? await civicBallots(current, renderedAt) : null;
+  const [ballots, closed] = await Promise.all([
+    current ? civicBallots(current, renderedAt) : null,
+    // Since You Were Here reads the town's closures beside its open ballots.
+    current && variant === 'since' ? closedBallots(current, renderedAt) : null,
+  ]);
 
   return (
     <section className={styles.section} aria-labelledby={headId} data-variant={variant}>
@@ -148,6 +152,7 @@ export async function CivicVotesDesk({
           initialConcerns={concerns}
           initialQuery={query}
           scope={current}
+          closed={closed && closed.isOk() ? closed.value : null}
         />
       )}
     </section>

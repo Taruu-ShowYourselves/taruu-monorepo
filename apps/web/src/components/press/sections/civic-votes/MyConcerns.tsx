@@ -4,9 +4,8 @@ import { useId, useMemo, useState } from 'react';
 import { CIVIC_CATEGORIES, CIVIC_CATEGORY_LABELS, type CivicCategory } from '@sync/shared';
 import { composeDocket, concernsOf, searchBallots } from '@/lib/living-consensus/civic-votes';
 import { countOf, formatCount } from '@/lib/living-consensus/civic-format';
-import type { CivicBallot } from '@/lib/living-consensus/ballot';
 import type { VariantProps } from './ListShared';
-import { AnswerGroup, SourceLine, TimeLeft, TopicTitle } from './parts';
+import { DocketRow } from './DocketRow';
 import styles from './CivicVotes.module.css';
 
 const isCategory = (value: string): value is CivicCategory =>
@@ -21,39 +20,6 @@ function remember(key: string, value: string) {
   if (value === '') url.searchParams.delete(key);
   else url.searchParams.set(key, value);
   window.history.replaceState(window.history.state, '', url);
-}
-
-function DocketRow(props: VariantProps & { ballot: CivicBallot }) {
-  const { ballot, locale, t, now, topicHref, onAnswer, pendingId } = props;
-  const titleId = useId();
-  return (
-    <li className={styles.docketRow}>
-      <div className={styles.docketText}>
-        <p className={styles.docketMeta}>
-          {ballot.vote.category ? CIVIC_CATEGORY_LABELS[ballot.vote.category][locale] : null}
-          <TimeLeft ballot={ballot} locale={locale} t={t} now={now} />
-        </p>
-        <TopicTitle
-          ballot={ballot}
-          id={titleId}
-          href={topicHref(ballot.vote.id)}
-          onAnswer={onAnswer}
-          className={styles.rowTitle}
-          as="h4"
-        />
-        <SourceLine ballot={ballot} locale={locale} t={t} now={now} />
-      </div>
-      <AnswerGroup
-        ballot={ballot}
-        t={t}
-        titleId={titleId}
-        onAnswer={onAnswer}
-        pendingId={pendingId}
-        answered={props.answered.get(ballot.vote.id) ?? null}
-        size="compact"
-      />
-    </li>
-  );
 }
 
 /**

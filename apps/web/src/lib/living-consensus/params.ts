@@ -231,6 +231,11 @@ export const CIVIC_VOTES = {
   agenda: { chapters: 6, items: 3 },
   /** What Was Decided: the window read, days, and closures listed per scope. */
   record: { windowDays: 30, recent: 6 },
+  /**
+   * Since You Were Here: the window a first visit reads, days, and topics
+   * previewed per band (new, closed). The rest is counted, one step away.
+   */
+  since: { firstVisitDays: 7, preview: 3 },
   /** Search: results shown for a query. */
   searchResults: 20,
   /** Towns set as direct links in the scope bar; the rest open from "all". */

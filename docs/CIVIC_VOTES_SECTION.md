@@ -45,7 +45,7 @@ Figures measured on the production clone:
 
 **Neutrality** (from LIVING_CONSENSUS_CANVAS §10.1):
 - Position, size, order and colour never depend on which option leads, on stance, or on any model judgement of political desirability.
-- Topics are ranked by `rankByPressure` (the weighted sum of heat and urgency, unchanged). The only exceptions are sections whose stated order is the deadline (V2) or the resident's own selection (V4).
+- Topics are ranked by `rankByPressure` (the weighted sum of heat and urgency, unchanged). The only exceptions are sections whose stated order is the deadline (V2), the resident's own selection (V4), or the time a topic opened (V9, whose question is what is new).
 - Options inside a topic appear in a stable, tally-independent order: option `created_at`, then `id`. `toDeskTopic`'s vote-sorted order is never used here.
 - All option buttons of a topic share one neutral ink style and one size. Spot colour marks the action affordance (focus, press) and the deadline, never an option.
 - Neutrality tests cover every composition: permuting tallies, or flipping which option leads, leaves the output byte-identical.
@@ -81,7 +81,7 @@ Guests follow `ParticipationFlow`'s existing sign-in redirect, which returns to 
 - Every counted word agrees with its number: copy receives a `Count` (value and formatted text) and picks its form with `Intl.PluralRules`, so one resident is never "1 תושבים". Unit words beside a figure come from `Intl.NumberFormat` unit parts.
 - On narrow screens a row of choices (towns, concern chips, the V1 queue) is one scrolling strip, never wrapped rows stacked above the content; the page itself never scrolls sideways.
 - A zero interaction count is left out of source lines and notes, not printed; a line with nothing left to count drops its "counted at" time too, and a line with nothing at all is not rendered. A count already shown as a figure is not repeated in the note beside it. A figure that is itself the comparison (There / Here) shows its zero.
-- State lives in the URL (`?scope=`, `?topic=`, `?cat=`).
+- State lives in the URL (`?scope=`, `?topic=`, `?cat=`). The one exception is V9's last-visit mark: a browser-local convenience kept in `localStorage`, never sent anywhere, and never required - without it the section reads as a first visit.
 - Headlines use `text-wrap: balance`; loading copy ends with `…`.
 - Never `transition: all`. Set `touch-action: manipulation`, and `overscroll-behavior: contain` in sheets.
 
@@ -100,6 +100,7 @@ The DTO lives in `lib/living-consensus/ballot.ts`. The mapping lives in `server/
 ```ts
 interface CivicBallot {
   readonly vote: SceneVote;               // id, title, municipality, category, heat, participants, endDate
+  readonly openedAt: string | null;       // votes.opened_at - when the topic became open
   readonly summary: string | null;        // description, trimmed
   readonly options: readonly BallotOption[];   // stable order, no counts
   readonly source: SourceActivity | null; // null when the topic has no source row
@@ -122,11 +123,14 @@ interface ClosedBallot {
   readonly title: string;
   readonly scope: string;
   readonly category: CivicCategory | null;
+  readonly openedAt: string | null;
   readonly closedAt: string;
   readonly participants: number;
   readonly results: readonly { id: string; label: string; votes: number }[]; // authoring order
 }
 ```
+
+`votes.opened_at` is the moment a topic became open to residents, whatever path published it. `start_date` stays the schedule as submitted: approval, the lifecycle sweep, the pilot and ingest each publish on their own clock, so the fact is recorded where every path meets - a trigger stamps `opened_at` on the row's first transition into `active`, and nothing else writes it. Rows published before the column existed carry their `start_date`, the earliest they could have opened.
 
 The read fails explicitly, as `civicSceneVotes` does: a failed read renders the section's unavailable state, never an empty section. The DTO depends on no component-owned types.
 
@@ -144,6 +148,7 @@ Each variant is a pure composition in `lib/living-consensus/civic-votes.ts`: bal
 | V6 | **סדר היום של התושבים** (Residents' Agenda) | "What did people like me raise, and where does it stand?" | chapters by open count per category (structural), items by pressure | Every open topic was raised by residents, so the section is set as their numbered agenda: one chapter per category ("1 תשתיות · 37 open items"), items numbered 1.1, 1.2, each with its deadline, source and answers. A chapter's tail links to My Concerns filtered to that category. When no item has an answer yet, one line says so instead of a stamp on every row. |
 | V7 | **מה הוכרע** (What Was Decided) | "What happened to the last ones? Did anyone answer?" | closing time, most recent first (closed-ballot exception) | The record, for the city or for the Knesset (a scope toggle). It opens with the month's count: how many topics closed, and how many of them without a single answer. Then come the recent closures, each with its final split as equal ink bars, or "closed with no answers" (said once by the count, not on every row, when it is true of all of them), and a link to the open questions so the next ones don't close the same way. |
 | V8 | **זה או זה** (This or That) | "Which of these actually touches me?" | pressure, the day's queue as in V1; the pair alternates sides by round so the more pressing topic does not always take the first look | The day's questions two at a time, as equal cards with "או" between them. The resident picks the one that touches them more and it opens for their answer; "neither" sets both aside. A pass ends when every question has been seen, set-aside ones wait for the next pass, so "neither" never loops. The pick is a navigation, never a ranking: nothing about it is recorded, so the no-tallies invariant holds. Focus moves to the prompt with each new pair. |
+| V9 | **מאז שביקרת** (Since You Were Here) | "What did I miss?" | opening time, most recent first, for new topics (documented exception); closing time for closures (closed-ballot exception) | A returning resident's catch-up. One sentence counts what changed in the town since the last visit: the topics that opened (including those that opened and have already closed) and the topics that closed. Below it, the three most recently opened topics that are still open, with their answers, and the three most recent closures with their final split. Each band ends in a link onward (V1's queue, V7's record); an empty band is left out and the sentence says so once. With no mark - a first visit, or storage unavailable - the window is the last week; an older mark is clamped to the closed-ballot window and the sentence names that window instead of the visit. The mark is the time of the data the resident was shown, written when the page is hidden, so a missed save repeats news and never skips it; the visit's own starting point never moves while it is on screen. Preview only: the cached homepage reads open ballots alone. |
 
 Further variants, drawn from the inspiration pass (section 7), extend this table.
 
@@ -156,7 +161,7 @@ Further variants, drawn from the inspiration pass (section 7), extend this table
   - the leading town ships with the page;
   - other towns load on demand from `GET /api/civic-ballots?municipality=`, which is edge-cached on the `/api/civic-scene` window;
   - the town is kept in `?scope=`, and a shared link opens on that town.
-- What Was Decided always renders in preview mode.
+- What Was Decided and Since You Were Here always render in preview mode.
 - Once a winner is chosen, the gate names it and the other variants are deleted.
 
 ## 7. Inspiration log
@@ -176,6 +181,7 @@ Sources: Mobbin (civic, government, polling and ballot flows), Dribbble (voting,
 | 2026-09-28 | awesome-design-md: Vodafone | Heavy numeral over a light line; full-width spot band for the urgent group | V2, V3 |
 | 2026-09-28 | awesome-design-md: Dell 1996 | Spot red limited to two uses per screen; stamps for status | all (deadline and pressed answer only) |
 | 2026-09-28 | All Our Ideas wiki surveys (Salganik; NYC PlaNYC 2030) | Two items at a time, pick one; a choice between two is fast and needs no reading of the whole list | V8 (as navigation only; see P3) |
+| 2026-09-28 | Slack and Discord "new since" dividers; Slack Catch Up | A returning reader sees what changed first, counted in one line, with the rest one step away | V9 |
 
 Proposals recorded for when the ledger holds their data:
 
@@ -188,3 +194,4 @@ Proposals recorded for when the ledger holds their data:
 | Reviewer | Scope | Date | Outcome |
 |---|---|---|---|
 | Codex (gpt-5, read-only) | Read model, compositions, route, participation bridge, neutrality, a11y | 2026-09-28 | Incorporated |
+| Codex (read-only) | V9: opening timestamp, last-visit mark and its lifecycle, counts, wiring, caps | 2026-09-28 | Incorporated |

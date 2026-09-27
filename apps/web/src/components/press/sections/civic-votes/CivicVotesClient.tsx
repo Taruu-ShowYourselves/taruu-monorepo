@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useState } from 'react';
 import { localePrefix, type Locale } from '@/lib/i18n';
 import type { CivicBallot } from '@/lib/living-consensus/ballot';
+import type { ClosedBallot } from '@/lib/living-consensus/closed';
 import type { VoteVariant } from '@/lib/living-consensus/civic-votes';
 import { FRONT } from '@/lib/living-consensus/params';
 import { CIVIC_VOTES_COPY } from './copy';
@@ -12,6 +13,7 @@ import { HeadlineBallot } from './HeadlineBallot';
 import { MyConcerns } from './MyConcerns';
 import { NextQuestion } from './NextQuestion';
 import { ResidentsAgenda } from './ResidentsAgenda';
+import { SinceYouWereHere } from './SinceYouWereHere';
 import { ThereHere } from './ThereHere';
 import { ThisOrThat } from './ThisOrThat';
 import { useBallotAnswer } from './useBallotAnswer';
@@ -30,6 +32,8 @@ interface CivicVotesClientProps {
   readonly initialQuery: string | null;
   /** The town on screen - for links into another variant of the same town. */
   readonly scope: string;
+  /** Since You Were Here: the town's closures; null when unread or unreadable. */
+  readonly closed?: readonly ClosedBallot[] | null;
 }
 
 /** The section's interactive part: the chosen variant, and the one dialog they all answer through. */
@@ -42,6 +46,7 @@ export function CivicVotesClient({
   initialConcerns,
   initialQuery,
   scope,
+  closed = null,
 }: CivicVotesClientProps) {
   const t = CIVIC_VOTES_COPY[locale];
   // The server's clock first, so the first client render matches it.
@@ -54,6 +59,8 @@ export function CivicVotesClient({
 
   const prefix = localePrefix(locale);
   const topicHref = useCallback((voteId: string) => `${prefix}/votes/${voteId}`, [prefix]);
+  const variantHref = (to: VoteVariant) =>
+    `${prefix}/votes/preview/${to}?${new URLSearchParams({ scope }).toString()}`;
   const ballot = useBallotAnswer(topicHref);
   const shared = {
     ballots,
@@ -81,11 +88,21 @@ export function CivicVotesClient({
         <ResidentsAgenda
           {...shared}
           concernsHref={(category) =>
-            `${prefix}/votes/preview/concerns?${new URLSearchParams({ scope, cat: category }).toString()}`
+            `${variantHref('concerns')}&${new URLSearchParams({ cat: category }).toString()}`
           }
         />
       ) : null}
       {variant === 'duel' ? <ThisOrThat {...shared} sheetOpen={ballot.entry !== null} /> : null}
+      {variant === 'since' ? (
+        <SinceYouWereHere
+          {...shared}
+          closed={closed}
+          cutoff={renderedAt}
+          town={scope}
+          queueHref={variantHref('next')}
+          recordHref={variantHref('record')}
+        />
+      ) : null}
       <TopicDialog
         entry={ballot.entry}
         intentOptionId={ballot.intentOptionId}

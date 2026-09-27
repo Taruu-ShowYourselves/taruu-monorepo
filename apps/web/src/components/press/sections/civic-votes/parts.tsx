@@ -179,7 +179,7 @@ export function TopicTitle({
   href: string;
   onAnswer: Answer;
   className: string;
-  as?: 'h3' | 'h4';
+  as?: 'h3' | 'h4' | 'h5';
 }) {
   return (
     <Heading id={id} className={className}>

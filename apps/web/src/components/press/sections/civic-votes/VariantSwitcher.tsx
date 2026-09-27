@@ -13,6 +13,7 @@ export const VARIANT_NAMES: Record<Locale, Record<VoteVariant, string>> = {
     agenda: 'סדר היום של התושבים',
     record: 'מה הוכרע',
     duel: 'זה או זה',
+    since: 'מאז שביקרת',
   },
   en: {
     next: 'Next Question',
@@ -23,6 +24,7 @@ export const VARIANT_NAMES: Record<Locale, Record<VoteVariant, string>> = {
     agenda: "Residents' Agenda",
     record: 'What Was Decided',
     duel: 'This or That',
+    since: 'Since You Were Here',
   },
 };
 

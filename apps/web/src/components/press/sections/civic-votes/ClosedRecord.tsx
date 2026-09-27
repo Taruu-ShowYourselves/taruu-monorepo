@@ -25,17 +25,20 @@ const dateOf = (iso: string, locale: Locale) =>
     timeZone: CIVIC_TIME_ZONE,
   }).format(new Date(iso));
 
-function Closure({
+/** One closure: when it closed, how many answered, and its final split - or that nobody answered. */
+export function Closure({
   ballot,
   locale,
   t,
   stamped,
+  titleAs: Title = 'h4',
 }: {
   ballot: ClosedBallot;
   locale: Locale;
   t: CivicVotesCopy;
   /** Stamp an unanswered closure; off when the summary already says every one was. */
   stamped: boolean;
+  titleAs?: 'h4' | 'h5';
 }) {
   const shares = sharesOf(ballot);
   return (
@@ -48,7 +51,7 @@ function Closure({
           </span>
         )}
       </p>
-      <h4 className={styles.rowTitle}>{ballot.title}</h4>
+      <Title className={styles.rowTitle}>{ballot.title}</Title>
       {isUnanswered(ballot) ? (
         stamped ? <p className={styles.stampLine}>{t.closedEmpty}</p> : null
       ) : (

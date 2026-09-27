@@ -840,10 +840,13 @@
   min-inline-size: 0;
 }
 
+/* Short facts that wrap between each other, never inside one. */
 .docketMeta {
   display: flex;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
   margin: 0;
+  white-space: nowrap;
   font-family: var(--np-font-meta);
   font-size: var(--text-sm);
   font-weight: 700;
@@ -1382,6 +1385,56 @@
   .duelPick {
     transition: none;
   }
+}
+
+/* ---- V9 Since You Were Here ---------------------------------------------------------- */
+
+.since {
+  display: grid;
+  gap: var(--space-8);
+}
+
+/* The digest: heavy figures over light words, one row, read as sentences. */
+.sinceFigures {
+  display: grid;
+  /* The figures share one row even on a phone, one column each; their words wrap. */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-4) var(--space-8);
+  margin: 0;
+  padding-block: var(--space-4);
+  padding-inline: 0;
+  list-style: none;
+  border-block: var(--np-rule-heavy) solid var(--np-ink);
+}
+
+.sinceFigure {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+}
+
+.sinceFigureLabel {
+  font-family: var(--np-font-meta);
+  font-size: clamp(var(--text-sm), 1.6vw, var(--text-lg));
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.sinceQuiet {
+  margin: 0;
+  padding-block: var(--space-4);
+  border-block: var(--np-rule-heavy) solid var(--np-ink);
+  font-family: var(--np-font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.sinceBand {
+  display: grid;
+  gap: var(--space-3);
 }
 
 /* ---- strips ------------------------------------------------------------------ */

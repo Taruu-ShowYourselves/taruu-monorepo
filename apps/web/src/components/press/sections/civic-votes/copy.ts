@@ -78,6 +78,25 @@ export interface CivicVotesCopy {
   readonly duelDone: string;
   readonly duelAllAnswered: string;
   readonly duelAgain: string;
+  readonly sinceTitle: string;
+  /** The window, as the resident's own last visit: "since your last visit, 3 days ago". */
+  readonly sinceVisit: (ago: string) => string;
+  /** The last visit is older than the record reaches. */
+  readonly sinceClamped: (days: Count) => string;
+  /** No last visit known. */
+  readonly sinceFirst: (days: Count) => string;
+  /** The words under each figure; each agrees with its figure. */
+  readonly sinceOpened: (count: Count) => string;
+  /** Says once how many of the closed got no answer at all, when any did. */
+  readonly sinceClosed: (count: Count, unanswered: Count) => string;
+  readonly sinceStillOpen: (count: Count) => string;
+  readonly sinceFresh: string;
+  readonly sinceClosures: string;
+  readonly openedAgo: (ago: string) => string;
+  readonly sinceQuiet: (open: Count) => string;
+  readonly toQueue: string;
+  readonly toRecord: string;
+  readonly unavailableClosed: string;
 }
 
 /** "In the last 30 days", agreeing with the count - the record's window. */
@@ -174,6 +193,37 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     duelDone: 'עברת על כל השאלות של היום.',
     duelAllAnswered: 'ענית על כל השאלות של היום.',
     duelAgain: 'לעבור עליהן שוב',
+    sinceTitle: 'מאז שביקרת',
+    sinceVisit: (ago) => `מאז הביקור הקודם שלך, ${ago}:`,
+    sinceClamped: (days) => `עבר זמן מאז הביקור הקודם. הנה מה שקרה ${lastDays.he(days)}:`,
+    sinceFirst: (days) => `מה קרה בעיר ${lastDays.he(days)}:`,
+    sinceOpened: (count) =>
+      agree('he', count, { one: 'שאלה חדשה נפתחה', other: 'שאלות חדשות נפתחו' }),
+    sinceClosed: (count, unanswered) => {
+      const closed = agree('he', count, { one: 'נסגרה', other: 'נסגרו' });
+      if (unanswered.value === 0) return closed;
+      if (unanswered.value === count.value) {
+        return agree('he', count, {
+          one: 'נסגרה בלי אף תשובה',
+          two: 'נסגרו, שתיהן בלי אף תשובה',
+          other: 'נסגרו, כולן בלי אף תשובה',
+        });
+      }
+      const of = agree('he', unanswered, { one: 'אחת מהן', other: `${unanswered.text} מהן` });
+      return `${closed}, ${of} בלי אף תשובה`;
+    },
+    sinceStillOpen: (count) => agree('he', count, { one: 'עדיין פתוחה', other: 'עדיין פתוחות' }),
+    sinceFresh: 'נפתחו לאחרונה',
+    sinceClosures: 'נסגרו לאחרונה',
+    openedAgo: (ago) => `נפתחה ${ago}`,
+    sinceQuiet: (open) =>
+      agree('he', open, {
+        one: 'אין חדש מאז. שאלה אחת עדיין מחכה לתשובה שלך.',
+        other: `אין חדש מאז. ${open.text} שאלות עדיין מחכות לתשובה שלך.`,
+      }),
+    toQueue: 'לשאלות של היום',
+    toRecord: 'למה שהוכרע',
+    unavailableClosed: 'לא הצלחנו לקרוא מה נסגר מאז. נסו לרענן בעוד רגע.',
   },
   en: {
     kicker: "On the council's table",
@@ -259,5 +309,29 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     duelDone: "You have been through all of today's questions.",
     duelAllAnswered: "You have answered all of today's questions.",
     duelAgain: 'Go Through Them Again',
+    sinceTitle: 'Since You Were Here',
+    sinceVisit: (ago) => `Since your last visit, ${ago}:`,
+    sinceClamped: (days) => `It has been a while. Here is what happened ${lastDays.en(days)}:`,
+    sinceFirst: (days) => `What happened in town ${lastDays.en(days)}:`,
+    sinceOpened: (count) =>
+      agree('en', count, { one: 'new question opened', other: 'new questions opened' }),
+    sinceClosed: (count, unanswered) =>
+      unanswered.value === 0
+        ? 'closed'
+        : unanswered.value === count.value
+          ? agree('en', count, { one: 'closed with no answers', other: 'closed, all with no answers' })
+          : `closed, ${unanswered.text} with no answers`,
+    sinceStillOpen: () => 'still open',
+    sinceFresh: 'Just Opened',
+    sinceClosures: 'Just Closed',
+    openedAgo: (ago) => `Opened ${ago}`,
+    sinceQuiet: (open) =>
+      agree('en', open, {
+        one: 'Nothing new since. One question is still waiting for your answer.',
+        other: `Nothing new since. ${open.text} questions are still waiting for your answer.`,
+      }),
+    toQueue: "Today's Questions",
+    toRecord: 'What Was Decided',
+    unavailableClosed: 'What closed since could not be read right now. Refresh in a moment.',
   },
 };
