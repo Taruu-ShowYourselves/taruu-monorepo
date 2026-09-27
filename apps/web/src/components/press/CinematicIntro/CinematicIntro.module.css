@@ -1935,17 +1935,6 @@
   color: var(--intro-ink);
 }
 
-/* The splash's doors. The beat grid's row-gap spaces the copy lines against
-   each other; the buttons are instruments, not lines, and stand half a step
-   further off so the standfirst finishes before the ask begins. */
-.openingCtaRow {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: clamp(0.6rem, 1.2vw, 1rem);
-  margin-block-start: calc(var(--beat-step) * 0.5);
-}
-
 /* The opening's evidence card - the mandate sheet beside the claim. Phones
    read the claim alone: the sheet is a wide-screen witness, not content the
    column has to scroll past. */

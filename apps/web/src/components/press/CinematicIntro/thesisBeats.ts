@@ -51,16 +51,15 @@ export const THESIS_BEATS: Record<Locale, readonly ThesisBeat[]> = {
 };
 
 /**
- * The opening splash's copy - the purpose line, the mechanism, and the two
- * doors out of it. Shared for the same reason the beats are: the homepage's
- * hero and the /how-it-works hero print the same claim, and the claim must
- * not fork by surface.
+ * The opening splash's copy - the purpose line, the mechanism, and the
+ * /how-it-works hero's primary door. Shared for the same reason the beats
+ * are: the homepage's hero and the /how-it-works hero print the same claim,
+ * and the claim must not fork by surface.
  */
 export interface OpeningCopy {
   headline: string;
   standfirst: string;
   cta: string;
-  secondaryCta: string;
 }
 
 export const OPENING_COPY: Record<Locale, OpeningCopy> = {
@@ -69,7 +68,6 @@ export const OPENING_COPY: Record<Locale, OpeningCopy> = {
     standfirst:
       'אזרחים מצביעים על נושאים שעל הפרק, יוצרים רוב אזרחי ובונים מנדט - מנדט שהרשויות מחויבות לכבד, או לאבד את הלגיטימציה שלהן.',
     cta: 'תראו להם',
-    secondaryCta: 'איך זה עובד?',
   },
   en: {
     headline:
@@ -77,6 +75,5 @@ export const OPENING_COPY: Record<Locale, OpeningCopy> = {
     standfirst:
       'Civilians vote on the topics that concern them, form civilian majorities, and build a mandate - one the authorities must honour, or lose their legitimacy.',
     cta: 'Show them',
-    secondaryCta: 'How does it work?',
   },
 };

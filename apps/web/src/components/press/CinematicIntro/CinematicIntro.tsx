@@ -179,14 +179,6 @@ interface IntroCopy {
   openingHeadline: string;
   openingStandfirst: string;
   /**
-   * The splash's one door: the brand's own imperative, pointed at the live
-   * feed. "Vote" describes the mechanism; "show them" is what the reader
-   * came to do.
-   */
-  openingCta: string;
-  /** The second door: the reader who wants the mechanism before the feed. */
-  openingSecondaryCta: string;
-  /**
    * Each beat is a claim and, where the claim needs one, the condition it
    * holds under. Carried as two fields because they are set as two things:
    * as one string the whole beat ran at display scale, and a sentence with a
@@ -262,8 +254,6 @@ const COPY: Record<Locale, IntroCopy> = {
     thesisAskQuote: "תראו להם מה אתם *באמת* רוצים",
     openingHeadline: OPENING_COPY.he.headline,
     openingStandfirst: OPENING_COPY.he.standfirst,
-    openingCta: OPENING_COPY.he.cta,
-    openingSecondaryCta: OPENING_COPY.he.secondaryCta,
     thesisBeats: THESIS_BEATS.he,
   },
   en: {
@@ -331,8 +321,6 @@ const COPY: Record<Locale, IntroCopy> = {
     thesisAskQuote: "show them what you *really* want",
     openingHeadline: OPENING_COPY.en.headline,
     openingStandfirst: OPENING_COPY.en.standfirst,
-    openingCta: OPENING_COPY.en.cta,
-    openingSecondaryCta: OPENING_COPY.en.secondaryCta,
     thesisBeats: THESIS_BEATS.en,
   },
 };
@@ -2365,30 +2353,6 @@ export function CinematicIntro({
                     <p className={styles.thesisLede}>
                       {withEmphasis(t.openingStandfirst)}
                     </p>
-                    {/* Two doors out of the splash. The primary is the brand's
-                        own imperative rather than "vote" - the standfirst has
-                        just said what showing them does. The second is for the
-                        reader who wants the mechanism first: the four claims,
-                        each standing on its evidence, on /how-it-works. */}
-                    <div className={styles.openingCtaRow}>
-                      <NewsButton
-                        href={`${localePrefix(locale)}/feed`}
-                        variant="red"
-                        size="lg"
-                        trailing={
-                          <span aria-hidden>{locale === "he" ? "←" : "→"}</span>
-                        }
-                      >
-                        {t.openingCta}
-                      </NewsButton>
-                      <NewsButton
-                        href={`${localePrefix(locale)}/how-it-works`}
-                        variant="outline"
-                        size="lg"
-                      >
-                        {t.openingSecondaryCta}
-                      </NewsButton>
-                    </div>
                   </>
                 ) : (
                   <>
