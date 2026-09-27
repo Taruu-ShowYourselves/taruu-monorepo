@@ -4,10 +4,11 @@ import { motion } from 'framer-motion';
 import { NewsButton } from '@/components/press';
 import { useReducedMotion } from '@/hooks';
 import type { Locale } from '@/lib/i18n';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './TreasuryHero.module.css';
 import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 
-const EASE = [0.2, 0, 0, 1] as const;
+const EASE = easings.press;
 const WHATSAPP_LINK = WHATSAPP_FOUNDERS_LINK;
 
 interface RuleMeta {

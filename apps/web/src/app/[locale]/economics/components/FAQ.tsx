@@ -4,6 +4,7 @@ import { useState, useId } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useReducedMotion } from '@/hooks';
 import type { Locale } from '@/lib/i18n';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './FAQ.module.css';
 
 interface FAQCopy {
@@ -172,7 +173,7 @@ function FAQItem({
             initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
             animate={reduced ? { opacity: 1 } : { height: 'auto', opacity: 1 }}
             exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
-            transition={{ duration: reduced ? 0 : 0.2, ease: [0.2, 0, 0, 1] }}
+            transition={{ duration: reduced ? 0 : 0.2, ease: easings.press }}
           >
             <p>{answer}</p>
           </motion.div>

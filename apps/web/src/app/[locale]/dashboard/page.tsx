@@ -21,6 +21,7 @@ import { voterGate } from '@/lib/verification';
 import { PressLoader } from '@/components/press/PressMachine';
 import type { Locale } from '@/lib/i18n';
 import { localePrefix } from '@/lib/i18n';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './page.module.css';
 
 interface DashboardStats {
@@ -595,7 +596,7 @@ export default function DashboardPage() {
       : {
           initial: { opacity: 0, y: 16 },
           animate: { opacity: 1, y: 0 },
-          transition: { duration: 0.22, ease: [0.2, 0, 0, 1] as const, delay },
+          transition: { duration: 0.22, ease: easings.press, delay },
         };
 
   return (

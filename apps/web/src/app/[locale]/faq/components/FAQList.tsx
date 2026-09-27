@@ -14,6 +14,7 @@ import {
   type FAQCategory,
 } from '../data/faqData';
 import type { Locale } from '@/lib/i18n';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './FAQList.module.css';
 import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 
@@ -112,7 +113,7 @@ function FAQRow({
             initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
             animate={reduced ? { opacity: 1 } : { height: 'auto', opacity: 1 }}
             exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
+            transition={{ duration: 0.2, ease: easings.press }}
           >
             <p className={styles.answer}>{item.answer}</p>
           </motion.div>

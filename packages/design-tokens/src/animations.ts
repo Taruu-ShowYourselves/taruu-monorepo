@@ -13,7 +13,15 @@ export const durations = {
   slowest: 1000,
 } as const;
 
+/**
+ * Cubic-bezier control points, as motion libraries take them. `press` is the
+ * house curve (`--np-ease` in apps/web/src/styles/tokens.css); every animated
+ * transition names one of these rather than restating its numbers.
+ */
 export const easings = {
+  press: [0.2, 0, 0, 1],
+  emphasized: [0.22, 1, 0.36, 1],
+  expoOut: [0.16, 1, 0.3, 1],
   linear: [0, 0, 1, 1],
   default: [0.4, 0, 0.2, 1],
   in: [0.4, 0, 1, 1],

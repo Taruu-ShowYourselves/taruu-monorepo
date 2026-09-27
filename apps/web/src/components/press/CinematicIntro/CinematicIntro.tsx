@@ -26,6 +26,7 @@ import { structureKnessetTitle } from "./knesset-title";
 import { LedgerMark, type LedgerMarkKind } from "./ledgerMarks";
 import { OPENING_COPY, THESIS_BEATS } from "./thesisBeats";
 import styles from "./CinematicIntro.module.css";
+import { easings } from "@sync/design-tokens/animations";
 
 interface SignalSource {
   reactions: Record<string, number>;
@@ -2102,7 +2103,7 @@ export function CinematicIntro({
                         initial={{ x: -28 }}
                         animate={{ x: 0 }}
                         exit={{ x: 28 }}
-                        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                        transition={{ duration: 0.5, ease: easings.expoOut }}
                         aria-live="polite"
                       >
                         <MunicipalDispatchContent
@@ -2124,7 +2125,7 @@ export function CinematicIntro({
                       initial={{ y: 24 }}
                       animate={{ y: 0 }}
                       exit={{ y: 24 }}
-                      transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                      transition={{ duration: 0.45, ease: easings.expoOut }}
                       aria-live="polite"
                     >
                       <MunicipalDispatchContent

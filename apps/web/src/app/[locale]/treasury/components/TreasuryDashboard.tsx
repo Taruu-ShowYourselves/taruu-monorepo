@@ -7,9 +7,10 @@ import { staggerContainer, fadeInUp } from '@/lib/animations';
 import { useReducedMotion } from '@/hooks';
 import { formatCurrency, formatDate, MUNICIPALITIES } from '@sync/shared';
 import type { Locale } from '@/lib/i18n';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './TreasuryDashboard.module.css';
 
-const EASE = [0.2, 0, 0, 1] as const;
+const EASE = easings.press;
 
 interface TreasuryData {
   municipalityId: string;

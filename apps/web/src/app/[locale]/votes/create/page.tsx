@@ -14,6 +14,7 @@ import {
 } from '@/components/press';
 import { PROPOSAL_STATUS_LABELS_HE } from '@/components/space-admin/proposalStatusLabels';
 import { useAuth } from '@/providers/AuthProvider';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './page.module.css';
 
 // ---------------------------------------------------------------------------
@@ -293,7 +294,7 @@ export default function CreateVotePage() {
 
   const stepTransition = reduceMotion
     ? { duration: 0 }
-    : { duration: 0.16, ease: [0.2, 0, 0, 1] as const };
+    : { duration: 0.16, ease: easings.press };
 
   const primaryLabel = submitting
     ? 'שולחים את ההצעה…'

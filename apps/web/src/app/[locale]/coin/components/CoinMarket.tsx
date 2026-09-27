@@ -7,10 +7,11 @@ import { NewsButton, Segmented } from '@/components/press';
 import { useReducedMotion } from '@/hooks';
 import type { Locale } from '@/lib/i18n';
 import { WHATSAPP_LINK, formatCurrency, formatNumber, formatPercent } from './format';
+import { easings } from '@sync/design-tokens/animations';
 import styles from '../page.module.css';
 import { localePrefix } from '@/lib/i18n';
 
-const EASE = [0.2, 0, 0, 1] as const;
+const EASE = easings.press;
 
 interface TrendingCoin {
   voteId: string;

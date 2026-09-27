@@ -16,6 +16,7 @@ import {
   getStoredMunicipality,
   setStoredMunicipality,
 } from '@/lib/locality';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './LocalityDesk.module.css';
 
 /**
@@ -36,7 +37,7 @@ import styles from './LocalityDesk.module.css';
 type Mode = 'settled' | 'choosing' | 'locating' | 'confirm';
 
 /** The dock's own easing constant, as framer-motion spells it. */
-const NP_EASE = 'cubicBezier(0.2, 0, 0, 1)';
+const NP_EASE = easings.press;
 
 interface LocalityDeskCopy {
   kicker: string;

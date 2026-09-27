@@ -2,6 +2,7 @@
 
 import { motion } from 'framer-motion';
 import { useReducedMotion } from '@/hooks';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './VoteWidget.module.css';
 
 interface TallyBarProps {
@@ -19,7 +20,7 @@ export function TallyBar({ pct, selected = false }: TallyBarProps) {
         initial={reduced ? false : { width: 0 }}
         whileInView={{ width: `${pct}%` }}
         viewport={{ once: true, margin: '-40px' }}
-        transition={{ duration: reduced ? 0 : 0.7, ease: [0.2, 0, 0, 1] }}
+        transition={{ duration: reduced ? 0 : 0.7, ease: easings.press }}
       />
     </div>
   );

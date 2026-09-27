@@ -2,6 +2,7 @@
 
 import { motion, useReducedMotion as useFramerReducedMotion } from 'framer-motion';
 import { useEffect, useState } from 'react';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './NoiseSignalVisual.module.css';
 
 /**
@@ -79,7 +80,7 @@ export function NoiseSignalVisual() {
         initial={reduced ? false : { opacity: 0 }}
         whileInView={{ opacity: 1 }}
         viewport={{ once: true, margin: '-60px' }}
-        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.6, ease: easings.emphasized }}
       >
         {BUBBLES.map((b, i) => (
           <motion.span
@@ -104,7 +105,7 @@ export function NoiseSignalVisual() {
             transition={{
               duration: 1.6,
               delay: 0.1 + i * 0.06,
-              ease: [0.22, 1, 0.36, 1],
+              ease: easings.emphasized,
               times: [0, 0.45, 1],
             }}
           >
@@ -131,7 +132,7 @@ export function NoiseSignalVisual() {
         initial={reduced ? false : { opacity: 0, y: 20, filter: 'blur(6px)' }}
         whileInView={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
         viewport={{ once: true, margin: '-60px' }}
-        transition={{ duration: 0.7, delay: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.7, delay: 0.5, ease: easings.emphasized }}
       >
         <div className={styles.signalHead}>
           <span className={styles.signalLabel}>הרוב השקט</span>
@@ -144,7 +145,7 @@ export function NoiseSignalVisual() {
             initial={reduced ? false : { scaleX: 0 }}
             whileInView={{ scaleX: TARGET / 100 }}
             viewport={{ once: true, margin: '-60px' }}
-            transition={{ duration: 1.3, delay: 0.9, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 1.3, delay: 0.9, ease: easings.emphasized }}
           />
         </div>
 

@@ -6,6 +6,7 @@ import { useReducedMotion } from '@/hooks';
 import { CREATE_VOTE_COST, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import type { Locale } from '@/lib/i18n';
 import { localeDirections } from '@/lib/i18n';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './PricingContent.module.css';
 
 const WHATSAPP_URL = WHATSAPP_FOUNDERS_LINK;
@@ -127,7 +128,7 @@ export function PricingContent({ locale = 'he' }: PricingContentProps) {
     initial: reduced ? false : { clipPath: 'inset(0 100% 0 0)' },
     whileInView: { clipPath: 'inset(0 0 0 0)' },
     viewport: { once: true, margin: '-80px' },
-    transition: { duration: reduced ? 0 : 0.35, ease: [0.2, 0, 0, 1] as const },
+    transition: { duration: reduced ? 0 : 0.35, ease: easings.press },
   };
 
   return (

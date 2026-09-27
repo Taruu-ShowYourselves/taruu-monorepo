@@ -4,6 +4,7 @@ import { motion, useInView } from 'framer-motion';
 import { useRef, useState, useEffect } from 'react';
 import { Heading, Text } from '@/components/ui/Typography';
 import { AnimatedFadeInUp } from '@/components/animations';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './Stats.module.css';
 
 const stats = [
@@ -132,7 +133,7 @@ export function Stats() {
                   y: 0,
                   transition: {
                     duration: 0.5,
-                    ease: [0.25, 0.1, 0.25, 1],
+                    ease: easings.smooth,
                   },
                 },
               }}

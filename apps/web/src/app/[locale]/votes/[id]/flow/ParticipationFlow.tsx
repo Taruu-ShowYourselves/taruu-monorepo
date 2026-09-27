@@ -14,6 +14,7 @@ import {
   type ParticipationRejectionCode,
   type RecordedBallot,
 } from './submitParticipation';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './ParticipationFlow.module.css';
 import { localePrefix } from '@/lib/i18n';
 import type { Locale } from '@/lib/i18n';
@@ -350,7 +351,7 @@ export function ParticipationFlow({
   const stepAnim = {
     initial: reduced ? false : { opacity: 0, clipPath: 'inset(0 0 100% 0)' },
     animate: { opacity: 1, clipPath: 'inset(0 0 0% 0)' },
-    transition: { duration: reduced ? 0 : 0.22, ease: [0.2, 0, 0, 1] as const },
+    transition: { duration: reduced ? 0 : 0.22, ease: easings.press },
   };
 
   /* ---- Step 1: choice (open to guests) ---- */
@@ -457,7 +458,7 @@ export function ParticipationFlow({
                           className={`${styles.fill} ${isSel ? styles.fillSel : ''}`}
                           initial={reduced ? false : { width: 0 }}
                           animate={{ width: `${pct}%` }}
-                          transition={{ duration: reduced ? 0 : 0.7, ease: [0.2, 0, 0, 1] }}
+                          transition={{ duration: reduced ? 0 : 0.7, ease: easings.press }}
                         />
                       </span>
                       <span className={styles.optionCount}>

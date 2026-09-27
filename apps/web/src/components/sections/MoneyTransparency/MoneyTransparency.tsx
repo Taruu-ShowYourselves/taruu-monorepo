@@ -8,9 +8,10 @@ import { Text, Heading } from '@/components/ui/Typography';
 import { AnimatedFadeInUp, AnimatedWords } from '@/components/animations';
 import { useReducedMotion } from '@/hooks';
 import type { Locale } from '@/lib/i18n';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './MoneyTransparency.module.css';
 
-const EASE = [0.22, 1, 0.36, 1] as const;
+const EASE = easings.emphasized;
 
 /** Shekel mark - clean inline glyph, no emoji. */
 function Shekel({ className }: { className?: string }) {

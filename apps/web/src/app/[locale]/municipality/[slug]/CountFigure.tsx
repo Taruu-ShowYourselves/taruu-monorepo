@@ -2,8 +2,10 @@
 
 import { useEffect, useRef } from 'react';
 import { animate, utils } from 'animejs';
+import { easings } from '@sync/design-tokens/animations';
+import { animeEase } from '@/lib/anime-ease';
 
-const NP_EASE = 'cubicBezier(0.2, 0, 0, 1)';
+const NP_EASE = animeEase(easings.press);
 
 interface CountFigureProps {
   /** null = not measured; prints the dash and never counts. */

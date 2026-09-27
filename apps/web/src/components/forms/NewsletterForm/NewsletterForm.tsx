@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Typography';
 import type { Locale } from '@/lib/i18n';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './NewsletterForm.module.css';
 
 type FormStatus = 'idle' | 'loading' | 'success' | 'error';
@@ -111,7 +112,7 @@ export function NewsletterForm({
             initial={{ opacity: 0, y: 12, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.5, ease: easings.emphasized }}
             className={styles.successMessage}
           >
             <span className={styles.successBadge}>
@@ -130,7 +131,7 @@ export function NewsletterForm({
                 <motion.path
                   d="M16 27l7 7 14-15" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"
                   variants={{ hidden: { pathLength: 0 }, show: { pathLength: 1 } }}
-                  transition={{ duration: 0.45, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ duration: 0.45, delay: 0.35, ease: easings.emphasized }}
                 />
               </motion.svg>
               {PARTICLES.map((p, i) => (

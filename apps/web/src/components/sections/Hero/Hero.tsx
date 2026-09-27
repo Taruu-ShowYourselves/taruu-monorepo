@@ -10,6 +10,7 @@ import { useReducedMotion } from '@/hooks';
 import { ShaderBackground } from '@/components/effects';
 import { ConsensusVisual } from './ConsensusVisual';
 import type { Locale } from '@/lib/i18n';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './Hero.module.css';
 import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 
@@ -32,7 +33,7 @@ export function Hero(_props: HeroProps) {
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.5, ease: easings.emphasized }}
           >
             <Eyebrow>מנגנון הקונצנזוס הציבורי של ישראל</Eyebrow>
           </motion.div>
@@ -43,7 +44,7 @@ export function Hero(_props: HeroProps) {
               <motion.span
                 initial={{ opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : 24 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: reducedMotion ? 0 : 0.7, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: 0.6, delay: reducedMotion ? 0 : 0.7, ease: easings.emphasized }}
               >
                 <GradientText animated>במספרים.</GradientText>
               </motion.span>

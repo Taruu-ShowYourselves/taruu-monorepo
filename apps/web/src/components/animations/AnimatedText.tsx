@@ -3,6 +3,7 @@
 import React from 'react';
 import { motion, Variants } from 'framer-motion';
 import clsx from 'clsx';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './AnimatedText.module.css';
 
 // ============================================
@@ -37,7 +38,7 @@ const wordVariants: Variants = {
     filter: 'blur(0px)',
     transition: {
       duration: 0.4,
-      ease: [0.25, 0.1, 0.25, 1],
+      ease: easings.smooth,
     },
   },
 };
@@ -103,7 +104,7 @@ const letterVariants: Variants = {
     rotateX: 0,
     transition: {
       duration: 0.5,
-      ease: [0.25, 0.1, 0.25, 1],
+      ease: easings.smooth,
     },
   },
 };
@@ -178,7 +179,7 @@ export function AnimatedLineReveal({
         viewport={{ once: true, margin: '-50px' }}
         transition={{
           duration: 0.8,
-          ease: [0.25, 0.1, 0.25, 1],
+          ease: easings.smooth,
           delay,
         }}
       >
@@ -306,7 +307,7 @@ export function AnimatedScaleReveal({
       transition={{
         duration: 0.6,
         delay,
-        ease: [0.25, 0.1, 0.25, 1],
+        ease: easings.smooth,
       }}
     >
       {children as any}
@@ -343,7 +344,7 @@ export function AnimatedFadeInUp({
       transition={{
         duration,
         delay,
-        ease: [0.25, 0.1, 0.25, 1],
+        ease: easings.smooth,
       }}
     >
       {children as any}

@@ -13,6 +13,7 @@ import { MunicipalityLink } from '@/components/uikit/municipality-link';
 import { ParticipationFlow, type FlowOption } from './flow/ParticipationFlow';
 import type { Locale } from '@/lib/i18n';
 import { localePrefix } from '@/lib/i18n';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './page.module.css';
 
 interface VoteOption {
@@ -747,7 +748,7 @@ export default function VoteDetailPage() {
                                 transition={{
                                   duration: reduced ? 0 : 0.7,
                                   delay: reduced ? 0 : 0.05 * index,
-                                  ease: [0.2, 0, 0, 1],
+                                  ease: easings.press,
                                 }}
                               />
                             </span>

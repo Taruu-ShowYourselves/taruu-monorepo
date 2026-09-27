@@ -8,6 +8,7 @@ import { RippleButton } from '@/components/ui/RippleButton';
 import { useReducedMotion } from '@/hooks';
 import type { Locale } from '@/lib/i18n';
 import clsx from 'clsx';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './Header.module.css';
 import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { localePath, localePrefix, localeSwitchPath } from '@/lib/i18n';
@@ -130,7 +131,7 @@ export function Header({ locale = 'he' }: HeaderProps) {
       className={clsx(styles.header, isScrolled && styles.scrolled)}
       initial={reducedMotion ? false : { y: -100 }}
       animate={{ y: 0 }}
-      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.55, ease: easings.emphasized }}
     >
       <div className={styles.bar}>
         <div className={styles.container}>
@@ -184,7 +185,7 @@ export function Header({ locale = 'he' }: HeaderProps) {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.28, ease: easings.emphasized }}
           >
             <nav className={styles.mobileNavContent} aria-label={t.mobileNavAria}>
               {navLinks.map((link, index) => (
@@ -192,7 +193,7 @@ export function Header({ locale = 'he' }: HeaderProps) {
                   key={link.href}
                   initial={reducedMotion ? false : { opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: reducedMotion ? 0 : 0.05 + index * 0.05, duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ delay: reducedMotion ? 0 : 0.05 + index * 0.05, duration: 0.32, ease: easings.emphasized }}
                 >
                   <Link href={link.href} className={styles.mobileNavLink} onClick={closeMenu}>
                     <span className={styles.navLabel}>{link.label}</span>

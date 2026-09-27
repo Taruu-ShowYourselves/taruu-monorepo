@@ -7,6 +7,7 @@ import { AnimatedWords, AnimatedFadeInUp } from '@/components/animations';
 import { useReducedMotion } from '@/hooks';
 import { NoiseSignalVisual } from './NoiseSignalVisual';
 import type { Locale } from '@/lib/i18n';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './Problem.module.css';
 
 interface ProblemProps {
@@ -33,7 +34,7 @@ export function Problem(_props: ProblemProps) {
             initial={{ opacity: 0, y: 12 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: '-60px' }}
-            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.5, ease: easings.emphasized }}
           >
             <Eyebrow>למה זה קיים</Eyebrow>
           </motion.div>
@@ -62,7 +63,7 @@ export function Problem(_props: ProblemProps) {
             transition={{
               duration: 0.7,
               delay: reducedMotion ? 0 : 0.45,
-              ease: [0.22, 1, 0.36, 1],
+              ease: easings.emphasized,
             }}
           >
             <span className={styles.bridgeRule} aria-hidden />

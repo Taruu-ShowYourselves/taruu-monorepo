@@ -12,6 +12,7 @@ import type { Locale } from '@/lib/i18n';
 import { useReducedMotion } from '@/hooks';
 import { NewsButton } from '@/components/press/NewsButton';
 import { VoteWidget } from './VoteWidget';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './VoteWidget.module.css';
 
 interface LiveVoteWidgetCopy {
@@ -198,7 +199,7 @@ export function LiveVoteWidget({ issueNo, locale = 'he' }: LiveVoteWidgetProps) 
           initial={reduced ? false : { x: '110%' }}
           animate={reduced ? { opacity: 1 } : { x: 0 }}
           exit={reduced ? { opacity: 0 } : { x: '-110%' }}
-          transition={{ duration: reduced ? 0 : 0.6, ease: [0.2, 0, 0, 1] }}
+          transition={{ duration: reduced ? 0 : 0.6, ease: easings.press }}
         >
           <VoteWidget
             place={null}

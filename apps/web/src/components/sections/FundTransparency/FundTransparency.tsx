@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Heading, Text } from '@/components/ui/Typography';
 import { AnimatedFadeInUp } from '@/components/animations';
 import { Button } from '@/components/ui/Button';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './FundTransparency.module.css';
 
 export interface Expense {
@@ -116,7 +117,7 @@ export function FundTransparency({ data = defaultData }: FundTransparencyProps) 
                 y: 0,
                 transition: {
                   duration: 0.5,
-                  ease: [0.25, 0.1, 0.25, 1],
+                  ease: easings.smooth,
                 },
               },
             }}
@@ -138,7 +139,7 @@ export function FundTransparency({ data = defaultData }: FundTransparencyProps) 
                 y: 0,
                 transition: {
                   duration: 0.5,
-                  ease: [0.25, 0.1, 0.25, 1],
+                  ease: easings.smooth,
                 },
               },
             }}

@@ -20,9 +20,11 @@ import { municipalityHref } from '@/components/uikit/municipality-link';
 import { sidewaysWheel } from './sidewaysWheel';
 import { chime } from '@/lib/feedback/chime';
 import type { Locale } from '@/lib/i18n';
+import { easings } from '@sync/design-tokens/animations';
+import { animeEase } from '@/lib/anime-ease';
 import styles from './MunicipalityDock.module.css';
 
-const NP_EASE = 'cubicBezier(0.2, 0, 0, 1)';
+const NP_EASE = animeEase(easings.press);
 
 interface DockCopy {
   /** Announced name of the whole dock. */

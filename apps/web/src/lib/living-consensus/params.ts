@@ -1,3 +1,4 @@
+import { easings } from '@sync/design-tokens/animations';
 /**
  * Living Consensus - product parameters.
  *
@@ -60,7 +61,7 @@ export const MOTION = {
   /** Standard focus transition (spec §14.5). */
   transitionMs: 320,
   /** The one easing curve, as cubic-bezier control points (x1, y1, x2, y2). */
-  easingPoints: [0.22, 1, 0.36, 1],
+  easingPoints: easings.emphasized,
   /** Reduced motion replaces transitions with a fade no longer than this. */
   reducedFadeMs: 100,
   /** Ambient breathing period range, seconds; sub-pixel amplitude. */

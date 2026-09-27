@@ -46,6 +46,14 @@ const eslintConfig = [
           message:
             "An id list in .in() can exceed the request line (414). Use queryInChunks from '@/lib/supabase/in-filter'.",
         },
+        {
+          // An easing restated as numbers drifts from the house curve, and a
+          // string spelling belongs to one library only.
+          selector:
+            "Property[key.name=/^(ease|easingPoints)$/] > ArrayExpression, Property[key.name=/^(ease|easingPoints)$/] > TSAsExpression > ArrayExpression, VariableDeclarator[id.name=/EASE/] > ArrayExpression, VariableDeclarator[id.name=/EASE/] > TSAsExpression > ArrayExpression, VariableDeclarator[id.name=/EASE/] > Literal",
+          message:
+            "Name the curve from `easings` in '@sync/design-tokens/animations' (anime.js: animeEase(easings.x) from '@/lib/anime-ease').",
+        },
       ],
     },
   },

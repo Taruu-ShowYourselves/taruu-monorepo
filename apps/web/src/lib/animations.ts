@@ -1,4 +1,5 @@
 import type { Variants, Transition } from 'framer-motion';
+import { easings } from '@sync/design-tokens/animations';
 
 /**
  * Taruu Animation Library
@@ -12,22 +13,22 @@ import type { Variants, Transition } from 'framer-motion';
 export const transitions = {
   default: {
     duration: 0.3,
-    ease: [0.4, 0, 0.2, 1],
+    ease: easings.default,
   } as Transition,
 
   fast: {
     duration: 0.15,
-    ease: [0.4, 0, 0.2, 1],
+    ease: easings.default,
   } as Transition,
 
   slow: {
     duration: 0.5,
-    ease: [0.4, 0, 0.2, 1],
+    ease: easings.default,
   } as Transition,
 
   slower: {
     duration: 0.7,
-    ease: [0.4, 0, 0.2, 1],
+    ease: easings.default,
   } as Transition,
 
   bounce: {
@@ -44,7 +45,7 @@ export const transitions = {
 
   smooth: {
     duration: 0.5,
-    ease: [0.25, 0.1, 0.25, 1],
+    ease: easings.smooth,
   } as Transition,
 };
 
@@ -189,7 +190,7 @@ export const textReveal: Variants = {
     y: 0,
     transition: {
       duration: 0.5,
-      ease: [0.25, 0.1, 0.25, 1],
+      ease: easings.smooth,
     },
   },
 };
@@ -206,7 +207,7 @@ export const letterReveal: Variants = {
     rotateX: 0,
     transition: {
       duration: 0.5,
-      ease: [0.25, 0.1, 0.25, 1],
+      ease: easings.smooth,
     },
   },
 };
@@ -233,7 +234,7 @@ export const wordChild: Variants = {
     filter: 'blur(0px)',
     transition: {
       duration: 0.4,
-      ease: [0.25, 0.1, 0.25, 1],
+      ease: easings.smooth,
     },
   },
 };
@@ -324,7 +325,7 @@ export const pageTransition: Variants = {
     y: 0,
     transition: {
       duration: 0.4,
-      ease: [0.25, 0.1, 0.25, 1],
+      ease: easings.smooth,
       staggerChildren: 0.1,
     },
   },
@@ -333,7 +334,7 @@ export const pageTransition: Variants = {
     y: -20,
     transition: {
       duration: 0.3,
-      ease: [0.4, 0, 1, 1],
+      ease: easings.in,
     },
   },
 };
@@ -382,7 +383,7 @@ export const revealFromMask: Variants = {
     clipPath: 'inset(0% 0 0 0)',
     transition: {
       duration: 0.8,
-      ease: [0.25, 0.1, 0.25, 1],
+      ease: easings.smooth,
     },
   },
 };
@@ -396,7 +397,7 @@ export const revealLine: Variants = {
     scaleX: 1,
     transition: {
       duration: 0.6,
-      ease: [0.25, 0.1, 0.25, 1],
+      ease: easings.smooth,
     },
   },
 };
@@ -513,7 +514,7 @@ export const progressFill: Variants = {
     scaleX: progress,
     transition: {
       duration: 0.8,
-      ease: [0.25, 0.1, 0.25, 1],
+      ease: easings.smooth,
     },
   }),
 };

@@ -8,6 +8,7 @@ import { Heading } from '@/components/ui/Typography';
 import { AnimatedFadeInUp } from '@/components/animations';
 import { useReducedMotion } from '@/hooks';
 import type { Locale } from '@/lib/i18n';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './Manifesto.module.css';
 
 interface ManifestoProps {
@@ -123,7 +124,7 @@ export function Manifesto(_props: ManifestoProps) {
               initial={reducedMotion ? false : { opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: '-10%' }}
-              transition={{ duration: 0.55, delay: i * 0.12, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.55, delay: i * 0.12, ease: easings.emphasized }}
             >
               <span className={`${styles.node} ${styles[`node_${p.accent}`]}`} aria-hidden="true" />
               <GlassCard

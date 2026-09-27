@@ -13,6 +13,7 @@ import { MUNICIPALITIES } from '@sync/shared';
 import { cn } from '@/lib/cn';
 import { chime, primeChime } from '@/lib/feedback/chime';
 import { PressLoader } from '@/components/press/PressMachine';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './page.module.css';
 
 const STEPS = [
@@ -48,7 +49,7 @@ export default function OnboardingPage() {
         initial: { opacity: 0, y: 8 },
         animate: { opacity: 1, y: 0 },
         exit: { opacity: 0, y: -8 },
-        transition: { duration: 0.2, ease: [0.2, 0, 0, 1] as const },
+        transition: { duration: 0.2, ease: easings.press },
       };
 
   // Redirect if not authenticated

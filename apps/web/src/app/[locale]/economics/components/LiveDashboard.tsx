@@ -6,9 +6,10 @@ import { motion } from 'framer-motion';
 import { MunicipalityLink } from '@/components/uikit/municipality-link';
 import { useReducedMotion } from '@/hooks';
 import type { Locale } from '@/lib/i18n';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './LiveDashboard.module.css';
 
-const EASE = [0.2, 0, 0, 1] as const;
+const EASE = easings.press;
 
 interface NetworkStats {
   totalRaised: number;

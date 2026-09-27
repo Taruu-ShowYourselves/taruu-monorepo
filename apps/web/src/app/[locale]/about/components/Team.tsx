@@ -3,6 +3,7 @@
 import { motion } from 'framer-motion';
 import { useReducedMotion } from '@/hooks';
 import type { Locale } from '@/lib/i18n';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './Team.module.css';
 
 interface Member {
@@ -102,7 +103,7 @@ export function Team({ locale = 'he' }: TeamProps) {
               initial={reducedMotion ? false : { opacity: 0, y: 16 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: '-10%' }}
-              transition={{ duration: 0.4, delay: i * 0.08, ease: [0.2, 0, 0, 1] }}
+              transition={{ duration: 0.4, delay: i * 0.08, ease: easings.press }}
             >
               <span className={styles.avatar} aria-hidden="true">
                 {getInitials(member.name)}

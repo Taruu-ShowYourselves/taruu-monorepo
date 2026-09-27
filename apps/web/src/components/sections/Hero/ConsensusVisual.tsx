@@ -2,6 +2,7 @@
 
 import { motion, useReducedMotion as useFramerReducedMotion } from 'framer-motion';
 import { useEffect, useState } from 'react';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './ConsensusVisual.module.css';
 
 /**
@@ -41,7 +42,7 @@ export function ConsensusVisual() {
       className={styles.wrap}
       initial={reduced ? false : { opacity: 0, y: 28, rotate: -1.5 }}
       animate={{ opacity: 1, y: 0, rotate: 0 }}
-      transition={{ duration: 0.8, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.8, delay: 0.3, ease: easings.emphasized }}
     >
       <motion.div
         className={styles.card}

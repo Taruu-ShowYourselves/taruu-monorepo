@@ -3,9 +3,11 @@
 import { useEffect, useRef } from 'react';
 import { animate, utils } from 'animejs';
 import clsx from 'clsx';
+import { easings } from '@sync/design-tokens/animations';
+import { animeEase } from '@/lib/anime-ease';
 import styles from './ShareBar.module.css';
 
-const NP_EASE = 'cubicBezier(0.2, 0, 0, 1)';
+const NP_EASE = animeEase(easings.press);
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' &&

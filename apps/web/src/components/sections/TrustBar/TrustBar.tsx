@@ -2,6 +2,7 @@
 
 import { motion } from 'framer-motion';
 import type { Locale } from '@/lib/i18n';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './TrustBar.module.css';
 
 interface TrustBarProps {
@@ -70,7 +71,7 @@ export function TrustBar(_props: TrustBarProps) {
               className={styles.item}
               variants={{
                 hidden: { opacity: 0, y: 10 },
-                show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] } },
+                show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: easings.emphasized } },
               }}
             >
               <span className={`${styles.icon} ${item.live ? styles.iconLive : ''}`}>

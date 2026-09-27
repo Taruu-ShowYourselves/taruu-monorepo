@@ -9,12 +9,13 @@ import { Eyebrow } from '@/components/ui/Eyebrow';
 import { AnimatedFadeInUp } from '@/components/animations';
 import { useReducedMotion } from '@/hooks';
 import type { Locale } from '@/lib/i18n';
+import { easings } from '@sync/design-tokens/animations';
 import styles from './Pilot.module.css';
 import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 
 const WHATSAPP_LINK = WHATSAPP_FOUNDERS_LINK;
 
-const EASE_BRAND = [0.22, 1, 0.36, 1] as const;
+const EASE_BRAND = easings.emphasized;
 
 interface PilotProps {
   locale?: Locale;
