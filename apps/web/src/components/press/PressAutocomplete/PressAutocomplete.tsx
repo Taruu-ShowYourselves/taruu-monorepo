@@ -6,6 +6,7 @@ import TextField from '@mui/material/TextField';
 import clsx from 'clsx';
 import type { Locale } from '@/lib/i18n';
 import styles from './PressAutocomplete.module.css';
+import { usePortalContainer } from '@/components/site-diffusion/SiteDiffusionContext';
 
 interface Option {
   value: string;
@@ -116,6 +117,7 @@ export function PressAutocomplete({
   const invalid = Boolean(error);
   const selected = options.find((o) => o.value === value) ?? null;
 
+  const portalContainer = usePortalContainer();
   return (
     <div className={clsx(styles.field, invalid && styles.invalid, className)}>
       {label ? (
@@ -140,7 +142,9 @@ export function PressAutocomplete({
             ↓
           </span>
         }
-        slotProps={{ paper: { sx: paperSx } }}
+        // The option list portals into the site root when it is being
+        // restyled, so it prints like every other surface (SITE_DIFFUSION R2a).
+        slotProps={{ paper: { sx: paperSx }, popper: { container: portalContainer } }}
         sx={inputSx}
         renderInput={(params) => (
           <TextField {...params} placeholder={placeholder} error={invalid} />
