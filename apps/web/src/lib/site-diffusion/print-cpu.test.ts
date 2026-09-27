@@ -4,10 +4,23 @@ import { bytesOf, float32Of } from './__fixtures__/decode';
 import type { InkMapHeader } from './ink-map';
 import { clearOf, separateCpu, type Rgb } from './print-cpu';
 import { tileOf } from './print-tile';
+import { upscaleBilinear } from './print-upscale';
 
 const rgb = (colour: number[]): Rgb => [colour[0], colour[1], colour[2]];
 
-const printOf = (golden: (typeof goldens.cases)[number]) => {
+type Golden = (typeof goldens.cases)[number];
+
+/** Texture cases: the model's frame, enlarged by the contract's own resampling. */
+const generatedOf = (golden: Golden) => {
+  const { model, modelWidth, modelHeight } = golden;
+  if (model === undefined || modelWidth === undefined || modelHeight === undefined) return undefined;
+  return upscaleBilinear(bytesOf(model), modelWidth, modelHeight, {
+    width: golden.width,
+    height: golden.height,
+  });
+};
+
+const printOf = (golden: Golden) => {
   const inkMap: InkMapHeader = {
     regions: golden.regions as InkMapHeader['regions'],
     images: golden.images as InkMapHeader['images'],
@@ -27,6 +40,7 @@ const printOf = (golden: (typeof goldens.cases)[number]) => {
     tile: ranks ? tileOf(ranks, golden.cell) : null,
     cell: golden.cell,
     keepLuma: golden.keepLuma,
+    generated: generatedOf(golden),
   });
 };
 

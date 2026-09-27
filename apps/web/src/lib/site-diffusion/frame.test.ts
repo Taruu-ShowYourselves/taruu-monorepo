@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { frameSize, parseStyles, stylesUrlOf } from './frame';
+import {
+  frameSize,
+  parseStyles,
+  stylesUrlOf,
+  textureEventOf,
+  textureRequestOf,
+  textureSize,
+} from './frame';
 import { SITE_DIFFUSION } from './params';
 
 describe('frameSize', () => {
@@ -61,5 +68,73 @@ describe('parseStyles', () => {
       { id: 'riso', label, print: { cell: 1, keepLuma: 0.9, ranks: [0, 3, 2, 1] } },
       { id: 'odd', label },
     ]);
+  });
+});
+
+describe('texture terms', () => {
+  const label = { he: 'ריסו', en: 'Riso' };
+  const row = (extra: object) => ({
+    styles: [
+      { id: 'riso', label, print: { cell: 1, keepLuma: 0.9, ranks: [0, 3, 2, 1], ...extra } },
+    ],
+  });
+
+  it('asks for a texture only under the contract this client prints', () => {
+    expect(parseStyles(row({ contract: 2, textureWidth: 256 }))[0]?.print?.texture).toEqual({
+      width: 256,
+    });
+    expect(parseStyles(row({ contract: 3, textureWidth: 256 }))[0]?.print?.texture).toBeUndefined();
+    expect(parseStyles(row({ contract: 2 }))[0]?.print?.texture).toBeUndefined();
+    expect(parseStyles(row({}))[0]?.print?.texture).toBeUndefined();
+  });
+
+  it('sizes the texture frame to the width, aspect kept', () => {
+    expect(textureSize({ width: 1600, height: 900 }, 256)).toEqual({ width: 256, height: 144 });
+    expect(textureSize({ width: 0, height: 900 }, 256)).toEqual({ width: 0, height: 0 });
+  });
+});
+
+describe('texture wire', () => {
+  it('names the contract a texture is printed under', () => {
+    expect(textureRequestOf(7, 'riso', 0.25)).toEqual({
+      type: 'texture',
+      revision: 7,
+      style: 'riso',
+      phase: 0.25,
+      contract: SITE_DIFFUSION.printContract,
+    });
+  });
+
+  it('takes a texture only under this contract', () => {
+    const frame = { type: 'frame', revision: 4, latencyMs: 52.5, kind: 'texture' };
+    expect(textureEventOf({ ...frame, contract: SITE_DIFFUSION.printContract })).toEqual({
+      kind: 'texture',
+      revision: 4,
+      latencyMs: 52.5,
+    });
+    expect(textureEventOf({ ...frame, contract: SITE_DIFFUSION.printContract + 1 })).toEqual({
+      kind: 'settled',
+      revision: 4,
+    });
+    expect(textureEventOf({ type: 'frame', revision: 4, latencyMs: 52.5 })).toEqual({
+      kind: 'settled',
+      revision: 4,
+    });
+  });
+
+  it('settles dropped and failed requests, and stops on a refused shape', () => {
+    expect(textureEventOf({ type: 'dropped', revision: 3 })).toEqual({
+      kind: 'settled',
+      revision: 3,
+    });
+    expect(textureEventOf({ type: 'error', reason: 'render', revision: 5 })).toEqual({
+      kind: 'settled',
+      revision: 5,
+    });
+    expect(textureEventOf({ type: 'error', reason: 'print contract 2 is served' })).toEqual({
+      kind: 'refused',
+    });
+    expect(textureEventOf({ type: 'frame' })).toEqual({ kind: 'ignored' });
+    expect(textureEventOf(null)).toEqual({ kind: 'ignored' });
   });
 });

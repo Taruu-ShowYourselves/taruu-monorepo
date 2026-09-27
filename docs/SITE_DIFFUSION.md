@@ -250,8 +250,9 @@ at the display rate.
 
 ### Phase A: local print (model-free)
 
-A WebGL2 pass prints the live capture at display rate, with `keep_luma = 1`
-(the page's lightness alone). It runs in a dedicated GL canvas beside
+A WebGL2 pass prints the live capture at display rate. Without a model
+texture it prints with `keep_luma = 1` (the page's lightness alone); phase B
+mixes the model in. It runs in a dedicated GL canvas beside
 `DiffusionLayer`, which keeps its 2D context for the service path.
 
 - **Inputs.**
@@ -287,7 +288,8 @@ A WebGL2 pass prints the live capture at display rate, with `keep_luma = 1`
   headless Chromium; latency, feedback and failure runs on the reference
   machine with real capture.
 - **Privacy.** In phase A the capture never leaves the device, so the
-  disclosure reads "printing stays on this device".
+  disclosure reads "printing stays on this device". With phase B textures it
+  names the reduced picture that is sent.
 - **Failure.** A capture or GL failure hides the print canvas at once and the
   plain site shows (R8). Element Capture's `restrictTo` must succeed before any
   frame is consumed. The print canvas and the ink cursor stay siblings outside
@@ -296,8 +298,8 @@ A WebGL2 pass prints the live capture at display rate, with `keep_luma = 1`
 **Shared constants.** The screen's ranked tile is the one thing a GPU could
 compute differently: `Math.cos` breaks ties in the ranking differently from
 numpy for some cells. So the service owns the ranks (`screen.py`), and every
-separated style publishes `print: {cell, keepLuma, ranks}` in the `/styles`
-catalogue. The client turns ranks into thresholds and never recomputes them.
+separated style publishes `print: {cell, keepLuma, ranks, contract,
+textureWidth}` in the `/styles` catalogue. The client turns ranks into thresholds and never recomputes them.
 The sRGB → linear table is computed in float64 and rounded once, so Python and
 JS hold identical entries.
 
@@ -323,25 +325,101 @@ fps, fresh-capture fps, input-to-print latency) are read from
 
 ### Phase B: model lightness (versioned contract)
 
-The service receives a model-width frame, as today (the disclosure then
-returns to "a reduced picture of the page is sent"). It returns the model's
-RGB at model width, losslessly, as PNG. It does not return lightness: the
-reference enlarges RGB before taking L, and enlarging L instead differs
-measurably.
+A texture clock runs beside the print clock, and neither waits for the other.
+The print clock prints every captured frame at display rate. The texture clock
+keeps the newest model texture that still fits the page, and each print mixes
+its lightness in.
 
-Contract v2 fixes one resampling for both implementations: bilinear RGB
-upscale in the shader, and `Image.Resampling.BILINEAR` in Python. `keep_luma`
-weights lightness before thresholding, exactly as `separate()` does.
+- **Wire.** The request is `{type: 'texture', revision, style, phase,
+  contract}` plus a JPEG of the captured frame at `textureWidth`, in the
+  capture's aspect. The answer is `{type: 'frame', kind: 'texture', contract,
+  revision, promptVersion, latencyMs}` plus a PNG of the model's RGB at the model's own size,
+  unseparated. The service never sends lightness: the reference enlarges RGB
+  before taking L, and enlarging L instead differs measurably.
+- **Catalogue.** Every separated style's print row carries `contract` (the
+  service's `PRINT_CONTRACT`) and `textureWidth`. A client asks for textures
+  only when `contract` equals its own `printContract`; any other client stays
+  on phase A. A request the service refuses by shape (an `error` naming no
+  revision) closes the texture channel, and the page's own lightness prints.
+- **Contract v2.** One resampling serves every implementation
+  (`contract.upscale_bilinear`, `print-upscale.ts`, the GL model pass): bilinear
+  on pixel centres in float32. The source position of output pixel `p` is
+  `(p + ½) · f32(source / target) − ½`, clamped to `[0, source − 1]`; the
+  neighbours are `floor` and `min(floor + 1, source − 1)`; each axis
+  interpolates as `a · (1 − f) + b · f`; the result is rounded once to 8 bits,
+  half to even. PIL's `BILINEAR` is not the contract: its fixed-point passes
+  round per axis and cannot be reproduced on a GPU. The service's own `riso`
+  restyle enlarges with the same function, so both print paths agree.
+- **Pacing.** Latest wins. At most `textureMaxInFlight` (2) requests are being
+  encoded or awaited. The service keeps only the newest waiting request and
+  answers the one it replaced with `dropped`. A request unanswered after
+  `frameTimeoutMs` is given up for good. Reconnects back off as on the service
+  path.
+- **Placement.** Each texture keeps its frame's pose: the visible area, the
+  scroll at capture, and the anchored surfaces. At print time `warpOf`
+  (`model-warp.ts`) turns `placementOf` into viewport → model mappings for the
+  frame being printed, at that frame's capture scroll with anchored surfaces
+  where they are now:
+  - the flow is shifted by the scroll since;
+  - each anchored surface is sampled from where it was;
+  - the places those surfaces left are excluded.
 
-Stale model content is handled as follows:
-- the latest model frame is warped with `placementOf`;
-- regions that reflowed or scrolled inside an element since that frame
-  contribute zero model lightness (the page's own L prints there);
-- revisions crossfade in lightness before the screen, never as whole printed
-  frames.
+  The GL model pass samples every print pixel through those mappings with the
+  contract's bilinear and writes an RG32F plane (lightness, present). A frame
+  with more than `printMaxAnchors` (8) anchored surfaces contributes no model
+  lightness.
+- **Zero contribution.** Where no mapping lands (past the texture frame's
+  edge, or where an anchored surface was), the page's own lightness prints. A
+  resize or a route change makes every texture captured before it stale,
+  including those still in flight. A texture whose frame was captured more
+  than `textureMaxAgeMs` (1 s) ago contributes nothing. Scrolling inside an
+  element is not tracked; the age limit and the next texture bound it.
+- **Mix.** Where the model is present, classify prints
+  `shown = keepLuma · L_page + (1 − keepLuma) · L_model`. `keepLuma` is the
+  catalogue row's value (0.9 for `riso`) while a fresh texture is present, and
+  1 otherwise. Drum choice and the line plane read the page's own lightness, so
+  type, spot colour and knockout never move with the model.
+- **Crossfade.** The printer holds two texture slots. A landing texture takes
+  the slot the newest one is not in and fades in over it in lightness, over
+  `crossfadeMs`, before the screen — never as whole printed frames. Under
+  reduced motion it cuts, and the noise phase holds at 0.
+- **Width.** The texture rate is the whole service cost per texture: sketch,
+  one model step and PNG encode (`scripts/bench_texture.py`, a 1600 × 900 page,
+  medians of 12 after 3 warm-ups, M2 Pro, MPS, fp16):
 
-The texture rate is about 1000 / model ms: roughly 14 fps at 256 px, and more
-with CoreML.
+  | Texture width | Model size | Model | Per texture | Rate |
+  |---|---|---|---|---|
+  | 256 | 256 × 144 | 51 ms | 53 ms | 18.9 / s |
+  | 384 | 384 × 216 | 77 ms | 81 ms | 12.4 / s |
+  | 512 | 512 × 288 | 115 ms | 119 ms | 8.4 / s |
+
+  `textureWidth` is 256 (`DIFFUSION_TEXTURE_WIDTH`). It is the fastest width,
+  and on a frame of at most `frameMaxWidth` (1600 px) one model pixel spans
+  6.25 frame px, about one `riso` halftone cell (6 px). A wider texture adds
+  detail finer than the screen prints, at a 10 % share, for less than half the
+  rate.
+- **Privacy.** While `riso` prints with textures, a reduced picture of the page
+  (`textureWidth` px wide) leaves the device. The disclosure and the
+  permission prompt say so before capture (R9). Private routes are never
+  captured.
+- **Verification.** The goldens add four texture cases, each with its model
+  frame stored losslessly:
+  - `keepLuma` 0.9 at cell 6;
+  - `keepLuma` 0 at cell 6;
+  - `keepLuma` 0.5 at cell 3;
+  - `keepLuma` 0.9 at DPR 2.
+
+  The checks against them:
+  - `upscaleBilinear` matches `upscale_bilinear` byte for byte.
+  - `separateCpu` matches every mask exactly and the RGB within one byte.
+  - The GL printer, through `warpOf`'s identity warp, matches every case with
+    a worst difference of 0 on SwiftShader and Metal (M2 Pro).
+  - A warp scrolled past the frame prints exactly the model-free print.
+  - A crossfade at 0 and at 1 prints exactly the previous and the current
+    texture alone.
+
+  Live texture rate is read from `?print-debug` or the print canvas's
+  `data-texture-fps`.
 
 ## 4. Model
 

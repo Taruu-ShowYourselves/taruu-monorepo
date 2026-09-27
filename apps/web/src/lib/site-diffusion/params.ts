@@ -36,6 +36,20 @@ export const SITE_DIFFUSION = {
   crossfadeMs: 160,
   /** Spot inks a print may carry - the service's own limit (`MAX_SPOT_INKS`). */
   printMaxSpots: 8,
+  /**
+   * The print contract this client prints under (the service's
+   * `PRINT_CONTRACT`): a catalogue naming another one gets no texture request.
+   */
+  printContract: 2,
+  /**
+   * Anchored surfaces (fixed, sticky) a model texture may be warped around; a
+   * frame with more contributes no model lightness rather than a wrong one.
+   */
+  printMaxAnchors: 8,
+  /** A model texture older than this contributes nothing: the page's own lightness prints. */
+  textureMaxAgeMs: 1000,
+  /** Model textures requested in flight at once; the service keeps only the newest waiting. */
+  textureMaxInFlight: 2,
   /** Query parameter that shows the local print's metrics over the page. */
   printDebugParam: 'print-debug',
   /** The local print's metrics (R12): window of the rates, and of the latency median. */

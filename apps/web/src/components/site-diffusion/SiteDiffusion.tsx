@@ -31,7 +31,10 @@ const COPY: Record<
     off: string;
     label: string;
     disclosure: string;
+    /** Riso prints here, and a reduced picture goes to the style service for its texture. */
+    disclosureTextured: string;
     requestingLocal: string;
+    requestingTextured: string;
     status: Record<RestyleStatus, string>;
   }
 > = {
@@ -41,7 +44,11 @@ const COPY: Record<
     label: 'עיצוב חי של האתר',
     disclosure:
       'דפוס ריסו מודפס במכשיר הזה ותמונת הדף אינה יוצאת ממנו. בסגנונות האחרים תמונת הדף נשלחת לשירות העיצוב בכל רגע. דפי חשבון, תשלום וזיהוי לעולם אינם נלכדים.',
+    disclosureTextured:
+      'דפוס ריסו מודפס במכשיר הזה, ותמונה מוקטנת של הדף נשלחת לשירות העיצוב בשביל המרקם. בסגנונות האחרים תמונת הדף נשלחת לשירות העיצוב בכל רגע. דפי חשבון, תשלום וזיהוי לעולם אינם נלכדים.',
     requestingLocal: 'ממתין לאישור שיתוף הלשונית… ההדפסה נשארת במכשיר הזה.',
+    requestingTextured:
+      'ממתין לאישור שיתוף הלשונית… ההדפסה במכשיר הזה, ותמונה מוקטנת של הדף תישלח לשירות העיצוב.',
     status: {
       off: '',
       requesting: 'ממתין לאישור שיתוף הלשונית… תמונת הדף תישלח לשירות העיצוב.',
@@ -58,7 +65,11 @@ const COPY: Record<
     label: 'Live site style',
     disclosure:
       'Riso prints on this device: the page picture never leaves it. The other styles send a picture of the page to the style service continuously. Account, payment and identity pages are never captured.',
+    disclosureTextured:
+      'Riso prints on this device, and a reduced picture of the page is sent to the style service for its texture. The other styles send a picture of the page to the style service continuously. Account, payment and identity pages are never captured.',
     requestingLocal: 'Waiting for tab-share permission… printing stays on this device.',
+    requestingTextured:
+      'Waiting for tab-share permission… printing stays on this device; a reduced picture of the page goes to the style service.',
     status: {
       off: '',
       requesting:
@@ -156,11 +167,17 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
       `capture ${metrics.captureFps.toFixed(0)} fps`,
       `input→print ${metrics.inputLatencyMs === null ? '–' : `${metrics.inputLatencyMs.toFixed(0)} ms`}`,
       metrics.latencySource ? `(${metrics.latencySource} clock)` : '',
-    ].join(' · ');
+      metrics.textureFps === null ? '' : `texture ${metrics.textureFps.toFixed(0)} fps`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
   }, []);
-  const printStatus = usePrintClock({
+  const { status: printStatus, invalidate: invalidatePrint } = usePrintClock({
     stream: local ? restyle.stream : null,
     print: printRow,
+    url,
+    style,
+    reducedMotion,
     palette,
     rootRef,
     canvasRef: printRef,
@@ -172,8 +189,9 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
   // A new route: nothing on either display belongs to it until a frame of it lands.
   const invalidate = useCallback(() => {
     invalidateService();
+    invalidatePrint();
     printRef.current?.removeAttribute('data-fresh');
-  }, [invalidateService]);
+  }, [invalidateService, invalidatePrint]);
   const pathname = usePathname();
   const allowed = isRestylePath(pathname);
 
@@ -200,10 +218,15 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
   const localStatus: RestyleStatus =
     printStatus === 'failed' ? 'unsupported' : printing ? 'streaming' : 'connecting';
   const status = local && restyle.active ? localStatus : restyle.status;
+  // Phase B: a printed style's texture sends a reduced picture of the page - said before capture (R9).
+  const textured = catalogue.some((entry) => entry.print?.texture !== undefined);
   const statusText =
     status === 'requesting' && printRow !== null && !printUnavailable
-      ? t.requestingLocal
+      ? printRow.texture
+        ? t.requestingTextured
+        : t.requestingLocal
       : t.status[status];
+  const disclosure = textured ? t.disclosureTextured : t.disclosure;
 
   return (
     <SiteRestyleContext.Provider value={restyle.active && style !== null}>
@@ -239,11 +262,11 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
           aria-label={t.label}
           aria-describedby="site-diffusion-disclosure"
         >
-          <span className={styles.controlLabel} title={t.disclosure}>
+          <span className={styles.controlLabel} title={disclosure}>
             {t.toggle}
           </span>
           <span id="site-diffusion-disclosure" className={styles.disclosure}>
-            {t.disclosure}
+            {disclosure}
           </span>
           <button
             type="button"

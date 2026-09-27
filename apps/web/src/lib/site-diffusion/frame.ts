@@ -45,6 +45,73 @@ export interface StylePrint {
   readonly keepLuma: number;
   /** The screen's order (`screen_ranks`), row-major (2·cell)²; empty when unscreened. */
   readonly ranks: readonly number[];
+  /**
+   * The model texture's terms (§3a, phase B): present when the service serves
+   * the print contract this client prints under.
+   */
+  readonly texture?: { readonly width: number };
+}
+
+/** The frame a texture request sends: `width` wide, the capture's aspect. */
+export function textureSize(source: Size, width: number): Size {
+  if (source.width <= 0 || source.height <= 0 || width <= 0) return { width: 0, height: 0 };
+  return { width, height: Math.max(1, Math.round((width * source.height) / source.width)) };
+}
+
+/**
+ * A texture request's header (§3a, phase B): the model's RGB of one frame,
+ * under the print contract this client prints with.
+ */
+export interface TextureRequestHeader {
+  readonly type: 'texture';
+  readonly revision: number;
+  readonly style: string;
+  readonly phase: number;
+  readonly contract: number;
+}
+
+export const textureRequestOf = (
+  revision: number,
+  style: string,
+  phase: number
+): TextureRequestHeader => ({
+  type: 'texture',
+  revision,
+  style,
+  phase,
+  contract: SITE_DIFFUSION.printContract,
+});
+
+/**
+ * A service message as the texture channel reads it. `settled`: the request
+ * is answered without a texture (dropped for a newer one, failed to render,
+ * or a frame under another contract). `refused`: an error naming no request -
+ * the service refuses the request's shape, so none is sent again.
+ */
+export type TextureEvent =
+  | { readonly kind: 'texture'; readonly revision: number; readonly latencyMs: number }
+  | { readonly kind: 'settled'; readonly revision: number }
+  | { readonly kind: 'refused' }
+  | { readonly kind: 'ignored' };
+
+export function textureEventOf(header: unknown): TextureEvent {
+  if (!header || typeof header !== 'object') return { kind: 'ignored' };
+  const { type, revision, kind, contract, latencyMs } = header as {
+    type?: unknown;
+    revision?: unknown;
+    kind?: unknown;
+    contract?: unknown;
+    latencyMs?: unknown;
+  };
+  const numbered = typeof revision === 'number' && Number.isInteger(revision);
+  if (type === 'error') return numbered ? { kind: 'settled', revision } : { kind: 'refused' };
+  if (!numbered || (type !== 'frame' && type !== 'dropped')) return { kind: 'ignored' };
+  const texture =
+    type === 'frame' &&
+    kind === 'texture' &&
+    contract === SITE_DIFFUSION.printContract &&
+    typeof latencyMs === 'number';
+  return texture ? { kind: 'texture', revision, latencyMs } : { kind: 'settled', revision };
 }
 
 /** A style the service can render, as the picker lists it. */
@@ -57,15 +124,23 @@ export interface RestyleStyle {
 
 function parsePrint(value: unknown): StylePrint | undefined {
   if (!value || typeof value !== 'object') return undefined;
-  const { cell, keepLuma, ranks } = value as {
+  const { cell, keepLuma, ranks, contract, textureWidth } = value as {
     cell?: unknown;
     keepLuma?: unknown;
     ranks?: unknown;
+    contract?: unknown;
+    textureWidth?: unknown;
   };
   if (typeof cell !== 'number' || !Number.isInteger(cell) || cell < 0) return undefined;
   if (typeof keepLuma !== 'number' || keepLuma < 0 || keepLuma > 1) return undefined;
   if (!Array.isArray(ranks) || !ranks.every((rank) => Number.isInteger(rank))) return undefined;
-  return { cell, keepLuma, ranks: ranks as number[] };
+  const print = { cell, keepLuma, ranks: ranks as number[] };
+  const textured =
+    contract === SITE_DIFFUSION.printContract &&
+    typeof textureWidth === 'number' &&
+    Number.isInteger(textureWidth) &&
+    textureWidth > 0;
+  return textured ? { ...print, texture: { width: textureWidth } } : print;
 }
 
 export function parseStyles(body: unknown): RestyleStyle[] {

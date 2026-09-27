@@ -6,6 +6,10 @@
  *
  *   ink       the ink map's boxes → drum index (R) and photograph mask (G),
  *             drawn in paint order, nearest - the service's `_rasterise`
+ *   model     phase B: the model's texture warped to the page as it stands
+ *             now (`model-warp.ts`), enlarged by the print contract's
+ *             resampling (`print-upscale.ts`), its lightness crossfaded
+ *             between revisions → RG32F (lightness, present)
  *   classify  lightness (CIELAB L by the service's table), the midpoint
  *             rule, line and tone coverage → RGBA32F planes
  *   blocks    the page's ink reduced to the screen's cell grid (OR)
@@ -16,14 +20,18 @@
  * the last pass flips rows for the canvas. Nothing is read back to the CPU.
  */
 
-import type { InkMapHeader } from './ink-map';
+import type { InkMapHeader, Rect } from './ink-map';
 import { inkInstances } from './ink-raster';
+import type { ModelWarp } from './model-warp';
 import type { PrintInks } from './print-cpu';
 import { L_SCALE, LUMINANCE_ROW, SRGB_LINEAR } from './print-lab';
 import { SITE_DIFFUSION } from './params';
 
 /** Black ink plus the service's most spot inks. */
 const MAX_INKS = 1 + SITE_DIFFUSION.printMaxSpots;
+const MAX_ANCHORS = SITE_DIFFUSION.printMaxAnchors;
+/** A texture layer: the newest model revision, and the one it fades in over. */
+const LAYERS = 2;
 
 const HEADER = `#version 300 es
 precision highp float;
@@ -67,22 +75,103 @@ const float EPSILON = ${((6 / 29) ** 3).toPrecision(9)};
 const float SLOPE = ${(3 * (6 / 29) ** 2).toPrecision(9)};
 const float OFFSET = ${(4 / 29).toPrecision(9)};
 const float L_SCALE = ${L_SCALE.toPrecision(9)};
-float linearOf(float channel) {
-  return texelFetch(uLinear, ivec2(int(round(channel * 255.0)), 0), 0).r;
+float linearOfByte(float byte) {
+  return texelFetch(uLinear, ivec2(int(byte), 0), 0).r;
 }
-float lightnessOf(vec3 rgb) {
-  float y = linearOf(rgb.r) * uLuminance.x + linearOf(rgb.g) * uLuminance.y
-    + linearOf(rgb.b) * uLuminance.z;
+/** L of an 8-bit sRGB pixel, channels as 0-255. */
+float lightnessOfBytes(vec3 bytes) {
+  float y = linearOfByte(bytes.r) * uLuminance.x + linearOfByte(bytes.g) * uLuminance.y
+    + linearOfByte(bytes.b) * uLuminance.z;
   float f = y > EPSILON ? pow(y, 1.0 / 3.0) : y / SLOPE + OFFSET;
   return (116.0 * f - 16.0) * L_SCALE;
+}
+float lightnessOf(vec3 rgb) {
+  return lightnessOfBytes(round(rgb * 255.0));
+}`;
+
+/**
+ * The model's lightness at each print pixel: each layer warped from where its
+ * frame stood to where the page is now, sampled by the print contract's
+ * bilinear (float32, edges held, rounded half to even), then crossfaded. A
+ * pixel no layer maps to is absent (G = 0): the page's own lightness prints.
+ */
+const MODEL_FRAGMENT = `${HEADER}
+${LIGHTNESS}
+const int MAX_ANCHORS = ${MAX_ANCHORS};
+uniform sampler2D uModel0;
+uniform sampler2D uModel1;
+uniform int uOn[${LAYERS}];
+uniform ivec2 uModelSize[${LAYERS}];
+uniform vec4 uBase[${LAYERS}];
+uniform vec4 uBaseMap[${LAYERS}];
+uniform int uHoleCount[${LAYERS}];
+uniform vec4 uHoles[${LAYERS * MAX_ANCHORS}];
+uniform int uPatchCount[${LAYERS}];
+uniform vec4 uPatchTarget[${LAYERS * MAX_ANCHORS}];
+uniform vec4 uPatchMap[${LAYERS * MAX_ANCHORS}];
+uniform vec2 uVisible;
+uniform vec2 uPxScale;
+uniform float uMix;
+out vec4 model;
+bool inside(vec2 v, vec4 r) {
+  return v.x >= r.x && v.y >= r.y && v.x < r.x + r.z && v.y < r.y + r.w;
+}
+vec3 texel(sampler2D s, ivec2 at) {
+  return round(texelFetch(s, at, 0).rgb * 255.0);
+}
+float sampled(sampler2D s, ivec2 size, vec2 position) {
+  position = clamp(position, vec2(0.0), vec2(size - 1));
+  vec2 corner = floor(position);
+  ivec2 a = ivec2(corner);
+  ivec2 b = min(a + 1, size - 1);
+  vec2 f = position - corner;
+  vec2 g = 1.0 - f;
+  vec3 top = texel(s, a) * g.x + texel(s, ivec2(b.x, a.y)) * f.x;
+  vec3 bottom = texel(s, ivec2(a.x, b.y)) * g.x + texel(s, b) * f.x;
+  return lightnessOfBytes(clamp(roundEven(top * g.y + bottom * f.y), 0.0, 255.0));
+}
+vec2 layer(int i, sampler2D s, vec2 v) {
+  if (uOn[i] == 0) return vec2(0.0);
+  vec4 target = uBase[i];
+  vec4 map = uBaseMap[i];
+  bool patched = false;
+  for (int k = 0; k < MAX_ANCHORS; k += 1) {
+    if (k >= uPatchCount[i]) break;
+    if (inside(v, uPatchTarget[i * MAX_ANCHORS + k])) {
+      target = uPatchTarget[i * MAX_ANCHORS + k];
+      map = uPatchMap[i * MAX_ANCHORS + k];
+      patched = true;
+    }
+  }
+  if (!patched) {
+    if (!inside(v, target)) return vec2(0.0);
+    for (int k = 0; k < MAX_ANCHORS; k += 1) {
+      if (k >= uHoleCount[i]) break;
+      if (inside(v, uHoles[i * MAX_ANCHORS + k])) return vec2(0.0);
+    }
+  }
+  vec2 scaled = (v - target.xy) * map.zw;
+  vec2 position = (map.xy + scaled) - 0.5;
+  return vec2(sampled(s, uModelSize[i], position), 1.0);
+}
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec2 v = uVisible + (vec2(p) + 0.5) * uPxScale;
+  vec2 current = layer(0, uModel0, v);
+  vec2 previous = layer(1, uModel1, v);
+  if (current.y > 0.5 && previous.y > 0.5 && uMix < 1.0) {
+    model = vec4(previous.x + (current.x - previous.x) * uMix, 1.0, 0.0, 0.0);
+  } else {
+    model = vec4(current.y > 0.5 ? current : previous, 0.0, 0.0);
+  }
 }`;
 
 const CLASSIFY_FRAGMENT = `${HEADER}
 ${LIGHTNESS}
 uniform sampler2D uFrame;
 uniform sampler2D uInk;
-uniform sampler2D uGenerated;
-uniform bool uHasGenerated;
+uniform sampler2D uModel;
+uniform bool uHasModel;
 uniform vec2 uSize;
 uniform float uPaperLight;
 uniform float uKeep;
@@ -97,9 +186,8 @@ void main() {
   int drum = int(round(ink.r * 255.0));
   if (drum > 0 && light < (uInkLight[drum] + uInkLight[0]) / 2.0) drum = 0;
   float span = max(uPaperLight - uInkLight[drum], 1.0);
-  float shown = uHasGenerated
-    ? uKeep * light + uRest * lightnessOf(texture(uGenerated, uv).rgb)
-    : light;
+  vec2 model = uHasModel ? texelFetch(uModel, p, 0).rg : vec2(0.0);
+  float shown = model.y > 0.5 ? uKeep * light + uRest * model.x : light;
   float tone = clamp((uPaperLight - shown) / span, 0.0, 1.0);
   float line = clamp((uPaperLight - light) / span, 0.0, 1.0);
   planes = vec4(line, tone, float(drum), ink.g > 0.5 ? 1.0 : 0.0);
@@ -166,15 +254,33 @@ void main() {
   color = vec4((uPaper + amount * (uInk[drum] - uPaper)) / 255.0, 1.0);
 }`;
 
-/** What the print needs besides the frame: the inks, the screen, the model's share. */
+/** What the print needs besides the frame: the inks and the screen. */
 export interface PrintSetup {
   readonly inks: PrintInks;
   /** `tileOf` the published ranks; null for an unscreened print. */
   readonly tile: Float32Array | null;
   readonly cell: number;
-  readonly keepLuma: number;
   readonly paperLight: number;
   readonly inkLight: readonly number[];
+}
+
+/** A model texture on one of the printer's two slots, and where it goes now. */
+export interface ModelLayer {
+  readonly slot: 0 | 1;
+  readonly warp: ModelWarp;
+}
+
+/** Phase B: the model's share of one print. */
+export interface ModelPrint {
+  /** The print frame on the page now, viewport px - the print canvas covers it. */
+  readonly visible: Rect;
+  readonly current: ModelLayer | null;
+  /** The revision `current` fades in over; null once the fade is done. */
+  readonly previous: ModelLayer | null;
+  /** 0 = previous only, 1 = current only. */
+  readonly mix: number;
+  /** Share of the page's own lightness where the model is present. */
+  readonly keepLuma: number;
 }
 
 export interface Size {
@@ -233,9 +339,15 @@ function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string): 
  */
 export class GlPrinter {
   private readonly gl: WebGL2RenderingContext;
-  private readonly programs: Record<'box' | 'classify' | 'blocks' | 'print', Program>;
+  private readonly programs: Record<'box' | 'model' | 'classify' | 'blocks' | 'print', Program>;
   private readonly linear: WebGLTexture;
   private readonly frameTexture: WebGLTexture;
+  private readonly models: readonly [WebGLTexture, WebGLTexture];
+  private readonly modelSizes: [Size, Size] = [
+    { width: 0, height: 0 },
+    { width: 0, height: 0 },
+  ];
+  private model: Target | null = null;
   private frameSize: Size = { width: 0, height: 0 };
   private tile: WebGLTexture | null = null;
   private ink: Target | null = null;
@@ -265,22 +377,25 @@ export class GlPrinter {
     });
     if (!gl || !gl.getExtension('EXT_color_buffer_float')) return null;
     const box = compile(gl, BOX_VERTEX, BOX_FRAGMENT);
+    const model = compile(gl, FULL_VERTEX, MODEL_FRAGMENT);
     const classify = compile(gl, FULL_VERTEX, CLASSIFY_FRAGMENT);
     const blocks = compile(gl, FULL_VERTEX, BLOCKS_FRAGMENT);
     const print = compile(gl, FULL_VERTEX, PRINT_FRAGMENT);
-    if (!box || !classify || !blocks || !print) return null;
-    return new GlPrinter(gl, { box, classify, blocks, print });
+    if (!box || !model || !classify || !blocks || !print) return null;
+    return new GlPrinter(gl, { box, model, classify, blocks, print });
   }
 
   private constructor(
     gl: WebGL2RenderingContext,
-    programs: Record<'box' | 'classify' | 'blocks' | 'print', Program>
+    programs: Record<'box' | 'model' | 'classify' | 'blocks' | 'print', Program>
   ) {
     this.gl = gl;
     this.programs = programs;
     gl.canvas.addEventListener('webglcontextlost', this.onLost);
     this.linear = this.dataTexture(gl.R32F, gl.RED, gl.FLOAT, 256, 1, SRGB_LINEAR);
     this.frameTexture = this.texture(gl.LINEAR);
+    // Model textures are read texel by texel: the contract resamples, not the sampler.
+    this.models = [this.texture(gl.NEAREST), this.texture(gl.NEAREST)];
     const regions = gl.createBuffer();
     const images = gl.createBuffer();
     const vao = gl.createVertexArray();
@@ -297,8 +412,10 @@ export class GlPrinter {
     const { gl } = this;
     if (setup.cell !== this.setup?.cell) {
       // The block grid is sized by the cell: rebuilt with the next frame.
-      for (const target of [this.ink, this.planes, this.blocks]) this.dropTarget(target);
-      this.ink = this.planes = this.blocks = null;
+      for (const target of [this.ink, this.model, this.planes, this.blocks]) {
+        this.dropTarget(target);
+      }
+      this.ink = this.model = this.planes = this.blocks = null;
     }
     this.setup = setup;
     if (this.tile) gl.deleteTexture(this.tile);
@@ -336,6 +453,32 @@ export class GlPrinter {
     this.resize(size);
   }
 
+  /**
+   * A model texture onto `slot`: the service's PNG, bytes as they are - no
+   * colour conversion, no premultiplication - since the print contract
+   * resamples exactly these.
+   */
+  uploadModel(slot: 0 | 1, source: TexImageSource, size: Size): void {
+    const { gl } = this;
+    gl.bindTexture(gl.TEXTURE_2D, this.models[slot]);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA8,
+      size.width,
+      size.height,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      source
+    );
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
+    this.modelSizes[slot] = size;
+  }
+
   /** The ink map for the frame now on the texture: boxes in frame px, paint order. */
   inkMap(header: Pick<InkMapHeader, 'regions' | 'images'>): void {
     const { gl } = this;
@@ -347,10 +490,13 @@ export class GlPrinter {
     this.counts = { regions: header.regions.length, images: header.images.length };
   }
 
-  /** Prints the uploaded frame; `origin` is its top-left in document px of the frame. */
-  print(origin: readonly [number, number]): boolean {
+  /**
+   * Prints the uploaded frame; `origin` is its top-left in document px of the
+   * frame. With `model`, the model's lightness takes its share where present.
+   */
+  print(origin: readonly [number, number], model: ModelPrint | null = null): boolean {
     const { gl, setup, ink, planes, blocks } = this;
-    if (this.failed || !setup || !ink || !planes || !blocks) return false;
+    if (this.failed || !setup || !ink || !planes || !blocks || !this.model) return false;
     const size = planes.size;
 
     // ink: boxes → drum (R) and photograph (G)
@@ -381,6 +527,9 @@ export class GlPrinter {
     gl.colorMask(true, true, true, true);
     gl.bindVertexArray(null);
 
+    const hasModel = model !== null && (model.current !== null || model.previous !== null);
+    if (model && hasModel) this.drawModel(model, size);
+
     // classify: lightness, drums, coverage
     const classify = this.programs.classify;
     gl.bindFramebuffer(gl.FRAMEBUFFER, planes.framebuffer);
@@ -388,12 +537,14 @@ export class GlPrinter {
     this.bind(0, this.frameTexture, at(classify, 'uFrame'));
     this.bind(1, this.linear, at(classify, 'uLinear'));
     this.bind(2, ink.texture, at(classify, 'uInk'));
-    gl.uniform1i(at(classify, 'uHasGenerated'), 0);
+    this.bind(3, this.model.texture, at(classify, 'uModel'));
+    gl.uniform1i(at(classify, 'uHasModel'), hasModel ? 1 : 0);
     gl.uniform2f(at(classify, 'uSize'), size.width, size.height);
     gl.uniform3f(at(classify, 'uLuminance'), ...LUMINANCE_ROW);
     gl.uniform1f(at(classify, 'uPaperLight'), setup.paperLight);
-    gl.uniform1f(at(classify, 'uKeep'), setup.keepLuma);
-    gl.uniform1f(at(classify, 'uRest'), 1 - setup.keepLuma);
+    const keep = model?.keepLuma ?? 1;
+    gl.uniform1f(at(classify, 'uKeep'), keep);
+    gl.uniform1f(at(classify, 'uRest'), 1 - keep);
     gl.uniform1fv(at(classify, 'uInkLight'), padded(setup.inkLight, MAX_INKS));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -438,9 +589,10 @@ export class GlPrinter {
 
   destroy(): void {
     const { gl } = this;
-    for (const target of [this.ink, this.planes, this.blocks]) this.dropTarget(target);
+    for (const target of [this.ink, this.model, this.planes, this.blocks]) this.dropTarget(target);
     gl.deleteTexture(this.linear);
     gl.deleteTexture(this.frameTexture);
+    for (const texture of this.models) gl.deleteTexture(texture);
     if (this.tile) gl.deleteTexture(this.tile);
     gl.deleteBuffer(this.boxes.regions);
     gl.deleteBuffer(this.boxes.images);
@@ -456,8 +608,9 @@ export class GlPrinter {
     if (canvas.width !== size.width) canvas.width = size.width;
     if (canvas.height !== size.height) canvas.height = size.height;
     if (this.planes?.size.width === size.width && this.planes.size.height === size.height) return;
-    for (const target of [this.ink, this.planes, this.blocks]) this.dropTarget(target);
+    for (const target of [this.ink, this.model, this.planes, this.blocks]) this.dropTarget(target);
     this.ink = this.target(gl.RG8, gl.RG, gl.UNSIGNED_BYTE, size);
+    this.model = this.target(gl.RG32F, gl.RG, gl.FLOAT, size);
     this.planes = this.target(gl.RGBA32F, gl.RGBA, gl.FLOAT, size);
     const cell = Math.max(1, this.setup?.cell ?? 1);
     // Room for any shift of the grid: one block more each way than the frame needs.
@@ -465,6 +618,70 @@ export class GlPrinter {
       width: Math.ceil(size.width / cell) + 1,
       height: Math.ceil(size.height / cell) + 1,
     });
+  }
+
+  /** The model pass: each layer warped and resampled, crossfaded → the model plane. */
+  private drawModel(model: ModelPrint, size: Size): void {
+    const { gl } = this;
+    const target = this.model;
+    if (!target) return;
+    const program = this.programs.model;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+    gl.viewport(0, 0, size.width, size.height);
+    gl.useProgram(program.program);
+    this.bind(0, this.linear, at(program, 'uLinear'));
+    gl.uniform3f(at(program, 'uLuminance'), ...LUMINANCE_ROW);
+    const layers = [model.current, model.previous];
+    layers.forEach((layer, index) => {
+      this.bind(1 + index, this.models[layer?.slot ?? 0], at(program, `uModel${index}`));
+    });
+    const on = new Int32Array(LAYERS);
+    const sizes = new Int32Array(LAYERS * 2);
+    const bases = new Float32Array(LAYERS * 4);
+    const baseMaps = new Float32Array(LAYERS * 4);
+    const holeCounts = new Int32Array(LAYERS);
+    const holes = new Float32Array(LAYERS * MAX_ANCHORS * 4);
+    const patchCounts = new Int32Array(LAYERS);
+    const patchTargets = new Float32Array(LAYERS * MAX_ANCHORS * 4);
+    const patchMaps = new Float32Array(LAYERS * MAX_ANCHORS * 4);
+    const rect = (r: Rect) => [r.x, r.y, r.width, r.height];
+    layers.forEach((layer, index) => {
+      if (!layer) return;
+      const modelSize = this.modelSizes[layer.slot];
+      if (modelSize.width === 0) return;
+      const { base, holes: cut, patches } = layer.warp;
+      on[index] = 1;
+      sizes.set([modelSize.width, modelSize.height], index * 2);
+      bases.set(rect(base.target), index * 4);
+      baseMaps.set([...base.origin, ...base.scale], index * 4);
+      const kept = cut.slice(0, MAX_ANCHORS);
+      holeCounts[index] = kept.length;
+      kept.forEach((hole, k) => holes.set(rect(hole), (index * MAX_ANCHORS + k) * 4));
+      const drawn = patches.slice(0, MAX_ANCHORS);
+      patchCounts[index] = drawn.length;
+      drawn.forEach((patch, k) => {
+        patchTargets.set(rect(patch.target), (index * MAX_ANCHORS + k) * 4);
+        patchMaps.set([...patch.origin, ...patch.scale], (index * MAX_ANCHORS + k) * 4);
+      });
+    });
+    gl.uniform1iv(at(program, 'uOn'), on);
+    gl.uniform2iv(at(program, 'uModelSize'), sizes);
+    gl.uniform4fv(at(program, 'uBase'), bases);
+    gl.uniform4fv(at(program, 'uBaseMap'), baseMaps);
+    gl.uniform1iv(at(program, 'uHoleCount'), holeCounts);
+    gl.uniform4fv(at(program, 'uHoles'), holes);
+    gl.uniform1iv(at(program, 'uPatchCount'), patchCounts);
+    gl.uniform4fv(at(program, 'uPatchTarget'), patchTargets);
+    gl.uniform4fv(at(program, 'uPatchMap'), patchMaps);
+    const { visible } = model;
+    gl.uniform2f(at(program, 'uVisible'), visible.x, visible.y);
+    gl.uniform2f(
+      at(program, 'uPxScale'),
+      Math.fround(visible.width / size.width),
+      Math.fround(visible.height / size.height)
+    );
+    gl.uniform1f(at(program, 'uMix'), model.previous ? Math.min(1, Math.max(0, model.mix)) : 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   private texture(filter: number): WebGLTexture {

@@ -12,6 +12,8 @@ export interface PrintMetrics {
   readonly inputLatencyMs: number | null;
   /** Where frame capture times came from: the capture's own clock, or arrival. */
   readonly latencySource: 'capture' | 'arrival' | null;
+  /** Model textures landed per second (phase B); null when none are requested. */
+  readonly textureFps: number | null;
 }
 
 /** Events per second over the trailing window. */
