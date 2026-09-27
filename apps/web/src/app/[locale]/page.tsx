@@ -19,8 +19,10 @@ import {
 import { LocalityDesk } from '@/components/press/GeoGate/LocalityDesk';
 import { LivingConsensusDesk } from '@/components/press/sections/living-consensus/LivingConsensusDesk';
 import { isLivingConsensusEnabled } from '@/lib/features/living-consensus';
+import { civicVotesVariant } from '@/lib/features/civic-votes';
+import { CivicVotesDesk } from '@/components/press/sections/civic-votes';
 import type { Metadata } from 'next';
-import type { Locale } from '@/lib/i18n';
+import { localePath, type Locale } from '@/lib/i18n';
 
 // The homepage carries live civic data, but "live" is the client's job: the
 // dashboard and the intro re-poll /api/votes and /api/stats/* every 30s, so
@@ -45,6 +47,34 @@ export async function generateMetadata({ params }: HomePageProps): Promise<Metad
       languages: { he: '/', en: '/en', 'x-default': '/' },
     },
   };
+}
+
+/**
+ * The local desk in the homepage's tabbed section: the civic votes variant when
+ * its gate names one, else the Living Consensus canvas behind its own gate,
+ * else the shipping ConsensusDesk.
+ */
+function localPanelFor(locale: Locale) {
+  const variant = civicVotesVariant();
+  if (variant) {
+    return (
+      <CivicVotesDesk
+        locale={locale}
+        variant={variant}
+        scope={null}
+        topic={null}
+        concerns={null}
+        query={null}
+        path={localePath(locale)}
+        mode="home"
+      />
+    );
+  }
+  return isLivingConsensusEnabled() ? (
+    <LivingConsensusDesk locale={locale} />
+  ) : (
+    <ConsensusDesk locale={locale} embedded />
+  );
 }
 
 export default async function HomePage({ params }: HomePageProps) {
@@ -89,13 +119,7 @@ export default async function HomePage({ params }: HomePageProps) {
           <Masthead locale={locale} overlay />
           <DeskTabs
             locale={locale}
-            localPanel={
-              isLivingConsensusEnabled() ? (
-                <LivingConsensusDesk locale={locale} />
-              ) : (
-                <ConsensusDesk locale={locale} embedded />
-              )
-            }
+            localPanel={localPanelFor(locale)}
             nationalPanel={<KnessetDesk locale={locale} embedded />}
           />
           <LocalityDesk locale={locale} />

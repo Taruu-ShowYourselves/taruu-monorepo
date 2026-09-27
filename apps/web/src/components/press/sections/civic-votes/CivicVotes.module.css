@@ -1130,3 +1130,18 @@
   block-size: 100%;
   background: var(--np-ink);
 }
+
+/* A town loading on a cached page: the old one dims, it never blanks. */
+.live {
+  transition: opacity var(--np-dur) var(--np-ease);
+}
+
+.live[data-loading] {
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live {
+    transition: none;
+  }
+}

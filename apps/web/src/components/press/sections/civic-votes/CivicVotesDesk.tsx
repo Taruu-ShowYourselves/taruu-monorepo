@@ -4,12 +4,11 @@ import { closedBallots } from '@/server/read/closed-ballots';
 import { KNESSET_SCOPE } from '@sync/shared';
 import { buildScopes } from '@/lib/living-consensus/build-scene';
 import type { VoteVariant } from '@/lib/living-consensus/civic-votes';
-import { formatCount } from '@/lib/living-consensus/civic-format';
-import { CIVIC_VOTES } from '@/lib/living-consensus/params';
-import type { CivicScope } from '@/lib/living-consensus/domain';
 import type { Locale } from '@/lib/i18n';
 import { CIVIC_VOTES_COPY } from './copy';
 import { CivicVotesClient } from './CivicVotesClient';
+import { CivicVotesLive } from './CivicVotesLive';
+import { SectionHead } from './SectionHead';
 import { ClosedRecord } from './ClosedRecord';
 import { localePrefix } from '@/lib/i18n';
 import styles from './CivicVotes.module.css';
@@ -25,38 +24,12 @@ interface CivicVotesDeskProps {
   readonly query: string | null;
   /** The path the section lives on, for the town links. */
   readonly path: string;
-}
-
-function townHref(path: string, scope: string) {
-  return `${path}?${new URLSearchParams({ scope }).toString()}`;
-}
-
-function TownLinks({
-  scopes,
-  current,
-  path,
-  locale,
-}: {
-  scopes: readonly CivicScope[];
-  current: string;
-  path: string;
-  locale: Locale;
-}) {
-  return (
-    <ul className={styles.towns}>
-      {scopes.map((scope) => (
-        <li key={scope.id}>
-          <a
-            className={styles.townLink}
-            href={townHref(path, scope.id)}
-            aria-current={scope.id === current ? 'page' : undefined}
-          >
-            {scope.id} <span className={styles.nums}>({formatCount(scope.openCount, locale)})</span>
-          </a>
-        </li>
-      ))}
-    </ul>
-  );
+  /**
+   * `preview`: towns are server links (the preview route reads `?scope=`).
+   * `home`: a cached page - the leading town ships with it, others load on
+   * demand. What Was Decided always renders as preview.
+   */
+  readonly mode?: 'preview' | 'home';
 }
 
 /**
@@ -73,6 +46,7 @@ export async function CivicVotesDesk({
   concerns,
   query,
   path,
+  mode = 'preview',
 }: CivicVotesDeskProps) {
   const t = CIVIC_VOTES_COPY[locale];
   const renderedAt = Date.now();
@@ -87,34 +61,40 @@ export async function CivicVotesDesk({
   const scopes = buildScopes(scene.value);
   const current = scopes.find((entry) => entry.id === scope)?.id ?? scopes[0]?.id ?? null;
   const headId = `civic-votes-${variant}`;
+  const townHref = (town: string) => `${path}?${new URLSearchParams({ scope: town }).toString()}`;
   const head = (town: string | null) => (
-    <header className={styles.head}>
-      <p className={styles.kicker}>{t.kicker}</p>
-      <h2 id={headId} className={styles.town}>
-        {town ?? t.allTowns}
-      </h2>
-      <p className={styles.deck}>{t.deck}</p>
-      <nav aria-label={t.townsLabel}>
-        <TownLinks
-          scopes={scopes.slice(0, CIVIC_VOTES.scopeLinks)}
-          current={town ?? ''}
-          path={path}
-          locale={locale}
-        />
-        {scopes.length > CIVIC_VOTES.scopeLinks ? (
-          <details className={styles.allTowns}>
-            <summary>{t.allTowns}</summary>
-            <TownLinks
-              scopes={scopes.slice(CIVIC_VOTES.scopeLinks)}
-              current={town ?? ''}
-              path={path}
-              locale={locale}
-            />
-          </details>
-        ) : null}
-      </nav>
-    </header>
+    <SectionHead
+      headId={headId}
+      town={town}
+      scopes={scopes}
+      locale={locale}
+      t={t}
+      hrefFor={townHref}
+    />
   );
+  if (mode === 'home' && current && variant !== 'record') {
+    const ballots = await civicBallots(current, renderedAt);
+    return (
+      <section className={styles.section} aria-labelledby={headId} data-variant={variant}>
+        {ballots.isErr() ? (
+          <>
+            {head(current)}
+            <p className={styles.notice}>{t.unavailable}</p>
+          </>
+        ) : (
+          <CivicVotesLive
+            variant={variant}
+            locale={locale}
+            headId={headId}
+            scopes={scopes}
+            initialScope={current}
+            initialBallots={ballots.value}
+            renderedAt={renderedAt}
+          />
+        )}
+      </section>
+    );
+  }
   if (variant === 'record') {
     const [city, knesset] = await Promise.all([
       current ? closedBallots(current, renderedAt) : null,

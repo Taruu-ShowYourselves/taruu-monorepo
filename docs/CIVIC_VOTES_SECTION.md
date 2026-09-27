@@ -147,7 +147,13 @@ Further variants, drawn from the inspiration pass (section 7), extend this table
 
 - `app/[locale]/votes/preview/[variant]/page.tsx` renders the Masthead, then the variant in the local slot, then the Colophon. The page is `noindex`, validates the variant, and sits behind the Living Consensus gate.
 - `VOTE_VARIANTS` and `isVoteVariant` sit beside `FRONT_VARIANTS`.
-- The winning variant replaces `LivingConsensusDesk` in `DeskTabs.localPanel`, and the other variants are then deleted.
+- `CIVIC_VOTES_VARIANT` (`lib/features/civic-votes.ts`, which requires the Living Consensus gate) names the variant that fills the homepage's local panel (`DeskTabs.localPanel`). When it is unset, the panel keeps the Living Consensus desk.
+- The homepage is ISR-cached, so there the section runs in `home` mode:
+  - the leading town ships with the page;
+  - other towns load on demand from `GET /api/civic-ballots?municipality=`, which is edge-cached on the `/api/civic-scene` window;
+  - the town is kept in `?scope=`, and a shared link opens on that town.
+- What Was Decided always renders in preview mode.
+- Once a winner is chosen, the gate names it and the other variants are deleted.
 
 ## 7. Inspiration log
 
