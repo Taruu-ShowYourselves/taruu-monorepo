@@ -3,7 +3,9 @@
 `restyle.separate_planes` is the definition of the riso print. The web client
 prints the same thing on the GPU; its CPU reference is checked against these
 fixtures stage by stage - drum, photo, knockout and screen masks exactly, RGB
-within one byte. Lossless: every array is raw bytes, base64.
+within one byte. Texture cases (print contract 2) also carry the model's own
+frame at its size and the contract's enlargement of it (`generated`), checked
+exactly. Lossless: every array is raw bytes, base64.
 
     uv run python scripts/export_print_goldens.py <out.json>
 """
@@ -18,6 +20,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from diffusion_renderer.contract import upscale_bilinear
 from diffusion_renderer.protocol import InkMap, Palette
 from diffusion_renderer.restyle import _LINEAR, lightness, separate_planes
 from diffusion_renderer.screen import screen_ranks, screen_tile
@@ -65,9 +68,29 @@ def sparse() -> Image.Image:
     return image
 
 
-def case(name, image, palette, regions, images, origin, cell, keep_luma=1.0):
+def model(width: int, height: int, seed: int) -> Image.Image:
+    """A small stand-in for the model's frame: noise over a diagonal ramp."""
+    rng = np.random.default_rng(seed)
+    ramp = np.add.outer(np.arange(height), np.arange(width)) * (255 / (width + height))
+    noise = rng.integers(-60, 60, (height, width, 3))
+    pixels = np.clip(ramp[..., None] + noise, 0, 255).astype(np.uint8)
+    return Image.fromarray(pixels, "RGB")
+
+
+def case(name, image, palette, regions, images, origin, cell, keep_luma=1.0, texture=None):
     ink_map = InkMap(regions=tuple(regions), images=tuple(images), origin=origin)
-    planes = separate_planes(image, image, palette, ink_map, cell, keep_luma)
+    generated = Image.fromarray(upscale_bilinear(texture, image.size), "RGB") if texture else image
+    planes = separate_planes(generated, image, palette, ink_map, cell, keep_luma)
+    textured = (
+        {
+            "model": b64(np.asarray(texture, dtype=np.uint8)),
+            "modelWidth": texture.width,
+            "modelHeight": texture.height,
+            "generated": b64(np.asarray(generated, dtype=np.uint8)),
+        }
+        if texture
+        else {}
+    )
     return {
         "name": name,
         "width": image.width,
@@ -85,6 +108,7 @@ def case(name, image, palette, regions, images, origin, cell, keep_luma=1.0):
         "screened": b64(planes.screened.astype(np.float32)),
         "amount": b64(planes.amount.astype(np.float32)),
         "rgb": b64(planes.rgb),
+        **textured,
     }
 
 
@@ -115,6 +139,24 @@ def main(out: str) -> None:
             [],
             (0, 0),
             6,
+        ),
+    ]
+    big = page(64, 41)
+    cases += [
+        case("texture-keep09", small, riso, regions, [plate], (5, 11), 6, 0.9, model(13, 10, 1)),
+        case("texture-keep0", small, riso, regions, [plate], (0, 0), 6, 0.0, model(9, 7, 2)),
+        # A fine screen at an even share: most pixels print differently with the model.
+        case("texture-keep05", small, riso, regions, [plate], (2, 1), 3, 0.5, model(11, 8, 4)),
+        case(
+            "texture-dpr2",
+            big,
+            riso,
+            [(1, (30, 12, 30, 12))],
+            [(50, 30, 12, 9)],
+            (0, 274),
+            6,
+            0.9,
+            model(23, 15, 3),
         ),
     ]
     tiles = {

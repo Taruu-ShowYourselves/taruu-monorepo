@@ -2,8 +2,10 @@
 
     [u32 big-endian header length][UTF-8 JSON header][image bytes]
 
-Requests carry a PNG guide sketch; responses a JPEG frame. Binary frames, not
-base64, so a frame costs its bytes and nothing more.
+Requests carry a PNG guide sketch, a JPEG page frame to restyle, or a
+model-width JPEG page frame for a texture; responses a JPEG frame, or - for a
+texture - the model's own RGB as a lossless PNG. Binary frames, not base64, so
+a frame costs its bytes and nothing more.
 """
 
 from __future__ import annotations
@@ -77,6 +79,18 @@ class RestyleRequest:
     ink_map: InkMap = field(default_factory=InkMap)
 
 
+@dataclass(frozen=True)
+class TextureRequest:
+    """Local print (docs/SITE_DIFFUSION.md §3a, phase B): a model-width page frame;
+    the answer is the model's RGB, which the client prints itself."""
+
+    revision: int
+    style: str
+    phase: float
+    contract: int
+    frame_jpeg: bytes
+
+
 def pack(header: dict[str, object], payload: bytes) -> bytes:
     encoded = json.dumps(header, separators=(",", ":")).encode()
     return HEADER.pack(len(encoded)) + encoded + payload
@@ -111,10 +125,12 @@ def _phase(header: dict[str, object]) -> float:
     return float(phase)
 
 
-def parse_request(message: bytes) -> RenderRequest | RestyleRequest:
+def parse_request(message: bytes) -> RenderRequest | RestyleRequest | TextureRequest:
     header, payload = unpack(message)
     if header.get("type") == "restyle":
         return _parse_restyle(header, payload)
+    if header.get("type") == "texture":
+        return _parse_texture(header, payload)
     if header.get("type") != "render":
         raise ProtocolError("unknown message type")
     revision = _revision(header)
@@ -193,18 +209,39 @@ def _ink_map(header: dict[str, object], spots: int) -> InkMap:
     )
 
 
-def _parse_restyle(header: dict[str, object], payload: bytes) -> RestyleRequest:
+def _style(header: dict[str, object]) -> str:
     style = header.get("style")
     if not isinstance(style, str) or not style or len(style) > 64:
         raise ProtocolError("style must be a style id")
+    return style
+
+
+def _jpeg(payload: bytes) -> bytes:
     if not payload.startswith(b"\xff\xd8"):
         raise ProtocolError("frame must be a JPEG")
+    return payload
+
+
+def _parse_texture(header: dict[str, object], payload: bytes) -> TextureRequest:
+    contract = header.get("contract")
+    if not isinstance(contract, int) or isinstance(contract, bool) or contract < 1:
+        raise ProtocolError("a texture request names its print contract")
+    return TextureRequest(
+        revision=_revision(header),
+        style=_style(header),
+        phase=_phase(header),
+        contract=contract,
+        frame_jpeg=_jpeg(payload),
+    )
+
+
+def _parse_restyle(header: dict[str, object], payload: bytes) -> RestyleRequest:
     palette = _palette(header)
     return RestyleRequest(
         revision=_revision(header),
-        style=style,
+        style=_style(header),
         phase=_phase(header),
-        frame_jpeg=payload,
+        frame_jpeg=_jpeg(payload),
         palette=palette,
         ink_map=_ink_map(header, len(palette.spots) if palette else 0),
     )

@@ -5,8 +5,10 @@ the device. Each connection is latest-wins: while the device is busy, newer
 requests replace the waiting one, so a stream never falls behind its guide -
 a slow device drops frames, it does not queue them.
 
-Two request kinds share the contract: a guide sketch for the civic field, and
-a captured page frame to restyle for Site Diffusion (docs/SITE_DIFFUSION.md).
+Three request kinds share the contract: a guide sketch for the civic field, a
+captured page frame to restyle for Site Diffusion (docs/SITE_DIFFUSION.md),
+and a model-width page frame whose model texture a client prints itself
+(§3a, phase B).
 Sessions are anonymous; nothing but an image, a style id and a revision number
 ever arrives, and nothing is stored.
 """
@@ -25,12 +27,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, UnidentifiedImageError
 
 from .config import RendererConfig
+from .contract import PRINT_CONTRACT, upscale_bilinear
 from .pipeline import GuideRenderer
-from .protocol import ProtocolError, RenderRequest, RestyleRequest, pack, parse_request
+from .protocol import (
+    ProtocolError,
+    RenderRequest,
+    RestyleRequest,
+    TextureRequest,
+    pack,
+    parse_request,
+)
 from .restyle import blend, separate, to_sketch
 from .styles import BY_ID, STYLES
 
-Request = RenderRequest | RestyleRequest
+Request = RenderRequest | RestyleRequest | TextureRequest
 
 log = logging.getLogger("diffusion_renderer")
 config = RendererConfig.from_env()
@@ -139,8 +149,22 @@ def check_request(request: Request, max_side: int, max_frame_side: int | None = 
         if BY_ID[request.style].separation and request.palette is None:
             raise ProtocolError("this style prints through a palette; none was sent")
         check_image(request.frame_jpeg, max_frame_side or max_side, "JPEG")
+    elif isinstance(request, TextureRequest):
+        if request.style not in BY_ID or not BY_ID[request.style].separation:
+            raise ProtocolError("a texture is for a style the client prints")
+        if request.contract != PRINT_CONTRACT:
+            raise ProtocolError(f"print contract {PRINT_CONTRACT} is served; update the client")
+        # The texture frame is model-sized: nothing larger ever needs the model.
+        check_image(request.frame_jpeg, max_side, "JPEG")
     else:
         check_image(request.guide_png, max_side)
+
+
+def encode_png(image: Image.Image) -> bytes:
+    """Lossless: the client prints these exact bytes (the print contract)."""
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG", compress_level=1)
+    return buffer.getvalue()
 
 
 def encode_jpeg(image: Image.Image) -> bytes:
@@ -150,14 +174,22 @@ def encode_jpeg(image: Image.Image) -> bytes:
 
 
 def render_sync(renderer: GuideRenderer, request: Request) -> tuple[bytes, float]:
+    if isinstance(request, TextureRequest):
+        style = BY_ID[request.style]
+        page = decode_image(request.frame_jpeg, config.max_side, "JPEG").convert("RGB")
+        # The texture width the catalogue publishes caps the model's size.
+        model_input = model_sized(page, config.texture_width, config.max_side)
+        frame = renderer.render(to_sketch(model_input), style.control, request.phase, style.prompt)
+        return encode_png(frame.image.convert("RGB")), frame.latency_ms
     if isinstance(request, RestyleRequest):
         style = BY_ID[request.style]
         page = decode_image(request.frame_jpeg, config.max_frame_side, "JPEG").convert("RGB")
         model_input = model_sized(page, config.model_width, config.max_side)
         frame = renderer.render(to_sketch(model_input), style.control, request.phase, style.prompt)
-        # The model paints at its own size; the page keeps its own resolution.
-        generated = frame.image.resize(page.size, Image.Resampling.BICUBIC)
         if style.separation and request.palette is not None:
+            # The model paints at its own size; a print enlarges it by the print
+            # contract's own resampling, so a client printing locally agrees.
+            generated = Image.fromarray(upscale_bilinear(frame.image, page.size), "RGB")
             # Separation reads lightness alone: the blend's colour would be discarded.
             shown = separate(
                 generated,
@@ -168,12 +200,26 @@ def render_sync(renderer: GuideRenderer, request: Request) -> tuple[bytes, float
                 style.keep_luma,
             )
         else:
+            generated = frame.image.resize(page.size, Image.Resampling.BICUBIC)
             shown = blend(generated, page, style)
         return encode_jpeg(shown), frame.latency_ms
     guide = decode_image(request.guide_png, config.max_side)
     control = request.control if request.control is not None else config.default_control
     frame = renderer.render(guide, control, request.phase)
     return encode_jpeg(frame.image), frame.latency_ms
+
+
+def answer_of(request: Request) -> dict[str, object]:
+    """A rendered request's answer header. A texture names what it is and the
+    contract it is printed under; its payload is a PNG, every other a JPEG."""
+    header: dict[str, object] = {
+        "type": "frame",
+        "revision": request.revision,
+        "promptVersion": config.prompt_version,
+    }
+    if isinstance(request, TextureRequest):
+        header.update(kind="texture", contract=PRINT_CONTRACT)
+    return header
 
 
 def notice(kind: str, **fields: object) -> bytes:
@@ -223,21 +269,11 @@ async def run_session(
                 device.release()
                 continue
             try:
-                jpeg, latency = await device.run(lambda request=request: render(request))
+                image, latency = await device.run(lambda request=request: render(request))
             except ProtocolError as error:
                 await send(notice("error", reason=str(error), revision=request.revision))
                 continue
-            await send(
-                pack(
-                    {
-                        "type": "frame",
-                        "revision": request.revision,
-                        "latencyMs": round(latency, 1),
-                        "promptVersion": config.prompt_version,
-                    },
-                    jpeg,
-                )
-            )
+            await send(pack({**answer_of(request), "latencyMs": round(latency, 1)}, image))
 
     tasks = [asyncio.create_task(receive()), asyncio.create_task(work())]
     try:
@@ -278,7 +314,7 @@ async def health() -> dict[str, object]:
 
 @app.get("/styles")
 async def styles() -> dict[str, object]:
-    return {"styles": [style.public() for style in STYLES]}
+    return {"styles": [style.public(config.texture_width) for style in STYLES]}
 
 
 @app.websocket("/ws")

@@ -46,6 +46,10 @@ class RendererConfig:
     model_width: int = 512
     # Largest restyle frame accepted, pixels per side - the page at display size.
     max_frame_side: int = 2048
+    # A local print's texture frame width (docs/SITE_DIFFUSION.md §3a, phase B):
+    # the model's texture only, so the width is chosen by texture rate, not by
+    # type fidelity - the page's own lightness prints the type.
+    texture_width: int = 256
 
     @property
     def prompt(self) -> str:
@@ -61,4 +65,5 @@ class RendererConfig:
             default_control=float(os.environ.get("DIFFUSION_CONTROL", base.default_control)),
             host=os.environ.get("DIFFUSION_HOST", base.host),
             port=int(os.environ.get("DIFFUSION_PORT", base.port)),
+            texture_width=int(os.environ.get("DIFFUSION_TEXTURE_WIDTH", base.texture_width)),
         )

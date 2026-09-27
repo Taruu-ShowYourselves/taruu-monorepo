@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .contract import PRINT_CONTRACT
 from .screen import screen_ranks
 
 
@@ -34,15 +35,22 @@ class Style:
     # page at display size, so screen px).
     halftone_cell: int = 0
 
-    def public(self) -> dict[str, object]:
+    def public(self, texture_width: int) -> dict[str, object]:
         """The catalogue row. A separated style also publishes how it prints, so a
         client that can print locally (docs/SITE_DIFFUSION.md §3a) prints the
-        same screen from this one definition."""
+        same screen from this one definition - and under which contract, at
+        which width it may ask for the model's texture."""
         label = {"he": self.label_he, "en": self.label_en}
         row: dict[str, object] = {"id": self.id, "label": label}
         if self.separation:
             ranks = screen_ranks(self.halftone_cell).ravel().tolist() if self.halftone_cell else []
-            row["print"] = {"cell": self.halftone_cell, "keepLuma": self.keep_luma, "ranks": ranks}
+            row["print"] = {
+                "cell": self.halftone_cell,
+                "keepLuma": self.keep_luma,
+                "ranks": ranks,
+                "contract": PRINT_CONTRACT,
+                "textureWidth": texture_width,
+            }
         return row
 
 

@@ -4,11 +4,13 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from diffusion_renderer.contract import PRINT_CONTRACT, upscale_bilinear
 from diffusion_renderer.protocol import (
     InkMap,
     Palette,
     ProtocolError,
     RestyleRequest,
+    TextureRequest,
     pack,
     parse_request,
 )
@@ -36,8 +38,14 @@ def test_style_table_is_well_formed():
         if style.separation:
             ranks = screen_ranks(style.halftone_cell).ravel().tolist()
             cell, keep = style.halftone_cell, style.keep_luma
-            row["print"] = {"cell": cell, "keepLuma": keep, "ranks": ranks}
-        assert style.public() == row
+            row["print"] = {
+                "cell": cell,
+                "keepLuma": keep,
+                "ranks": ranks,
+                "contract": PRINT_CONTRACT,
+                "textureWidth": 256,
+            }
+        assert style.public(256) == row
 
 
 def test_press_keeps_more_of_the_page_than_clay():
@@ -296,3 +304,77 @@ def test_knockout_moves_with_the_page():
         frame = page[shift:, :]
         moved = clear_of(frame, cell=6, origin=(0, shift))
         assert (moved == whole[shift:, :]).all()
+
+
+def texture_message(**overrides) -> bytes:
+    header = {"type": "texture", "revision": 3, "style": "riso", "phase": 0.25, "contract": 2}
+    header.update(overrides)
+    return pack(header, jpeg(256, 144))
+
+
+def test_texture_request_names_its_contract():
+    request = parse_request(texture_message())
+    assert isinstance(request, TextureRequest)
+    assert (request.revision, request.style, request.contract) == (3, "riso", 2)
+    with pytest.raises(ProtocolError):
+        parse_request(texture_message(contract=None))
+
+
+def test_texture_is_served_only_for_printed_styles_under_the_current_contract():
+    check_request(parse_request(texture_message()), max_side=768)
+    for bad in ({"style": "press"}, {"contract": PRINT_CONTRACT + 1}):
+        with pytest.raises(ProtocolError):
+            check_request(parse_request(texture_message(**bad)), max_side=768)
+    # The texture frame is model-sized: a display-sized one is refused.
+    big = pack({"type": "texture", "revision": 1, "style": "riso", "contract": 2}, jpeg(1600, 900))
+    with pytest.raises(ProtocolError):
+        check_request(parse_request(big), max_side=768)
+
+
+def test_bilinear_upscale_holds_edges_and_centres():
+    source = Image.fromarray(np.array([[[0, 0, 0], [200, 100, 50]]], dtype=np.uint8), "RGB")
+    wide = upscale_bilinear(source, (8, 3))
+    assert wide.shape == (3, 8, 3) and wide.dtype == np.uint8
+    # Edges are held, not faded to black: the first and last quarter copy the ends.
+    assert (wide[:, 0] == 0).all() and (wide[:, -1] == (200, 100, 50)).all()
+    # Monotone between the two centres, the same on every row.
+    reds = wide[0, :, 0].astype(int)
+    assert (np.diff(reds) >= 0).all() and (wide[0] == wide[2]).all()
+
+
+def test_upscale_to_the_same_size_is_the_image():
+    rng = np.random.default_rng(7)
+    image = Image.fromarray(rng.integers(0, 256, (9, 13, 3), dtype=np.uint8), "RGB")
+    assert (upscale_bilinear(image, (13, 9)) == np.asarray(image)).all()
+
+
+def test_a_texture_answer_says_what_it_is():
+    from diffusion_renderer.server import answer_of
+
+    answer = answer_of(parse_request(texture_message()))
+    assert answer["type"] == "frame" and answer["revision"] == 3
+    assert answer["kind"] == "texture" and answer["contract"] == PRINT_CONTRACT
+    restyle = pack({"type": "restyle", "revision": 4, "style": "press"}, jpeg(8, 8))
+    assert "kind" not in answer_of(parse_request(restyle))
+
+
+def test_a_texture_is_the_model_frame_at_the_texture_width_losslessly():
+    from diffusion_renderer.pipeline import Frame
+    from diffusion_renderer.server import config, render_sync
+
+    class Painter:
+        """Stands in for the model: paints the sketch it is given."""
+
+        def render(self, guide, control, phase, prompt):
+            return Frame(image=guide.convert("RGB"), latency_ms=1.0)
+
+    wide = config.texture_width * 2
+    message = pack(
+        {"type": "texture", "revision": 1, "style": "riso", "phase": 0, "contract": PRINT_CONTRACT},
+        jpeg(wide, wide * 9 // 16),
+    )
+    png, _ = render_sync(Painter(), parse_request(message))
+    texture = Image.open(io.BytesIO(png))
+    assert texture.format == "PNG" and texture.mode == "RGB"
+    assert texture.width == config.texture_width
+    assert texture.height == round(config.texture_width * 9 / 16)
