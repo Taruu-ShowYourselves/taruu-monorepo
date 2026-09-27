@@ -13,6 +13,7 @@ import { MyConcerns } from './MyConcerns';
 import { NextQuestion } from './NextQuestion';
 import { ResidentsAgenda } from './ResidentsAgenda';
 import { ThereHere } from './ThereHere';
+import { ThisOrThat } from './ThisOrThat';
 import { useBallotAnswer } from './useBallotAnswer';
 
 const TopicDialog = dynamic(() => import('../TopicDialog').then((m) => m.TopicDialog), {
@@ -84,6 +85,7 @@ export function CivicVotesClient({
           }
         />
       ) : null}
+      {variant === 'duel' ? <ThisOrThat {...shared} sheetOpen={ballot.entry !== null} /> : null}
       <TopicDialog
         entry={ballot.entry}
         intentOptionId={ballot.intentOptionId}

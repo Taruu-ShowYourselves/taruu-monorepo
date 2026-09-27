@@ -1236,6 +1236,154 @@
   font-weight: 800;
 }
 
+/* ---- V8 This or That --------------------------------------------------------------- */
+
+.duel {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.duelHead {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.duelPrompt {
+  margin: 0;
+  font-family: var(--np-font-display);
+  font-weight: 800;
+  font-size: clamp(var(--text-3xl), 4.6vw, var(--text-5xl));
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  scroll-margin-block-start: var(--np-nav-h);
+}
+
+.duelPrompt:focus {
+  outline: none;
+}
+
+.duelPrompt:focus-visible {
+  outline: var(--np-rule-heavy) solid var(--np-red);
+  outline-offset: var(--space-1);
+}
+
+/* The two stand as equals: same box, same weight, the word between them. */
+.duelPair {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.duelOr {
+  margin: 0;
+  justify-self: center;
+  font-family: var(--np-font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.duelCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  block-size: 100%;
+  padding: var(--space-6);
+  border: var(--np-rule-heavy) solid var(--np-ink);
+  background: var(--np-paper);
+}
+
+.duelTitle {
+  margin: 0;
+  font-family: var(--np-font-display);
+  font-weight: 800;
+  font-size: var(--text-2xl);
+  line-height: 1.12;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.duelSummary {
+  margin: 0;
+  font-family: var(--np-font-body);
+  font-size: var(--text-base);
+  font-weight: 300;
+  line-height: 1.55;
+  color: var(--np-ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* The pick sits on the card's floor, so both line up whatever the text above. */
+.duelPick {
+  margin-block-start: auto;
+  min-block-size: var(--space-12);
+  padding: var(--space-2) var(--space-4);
+  border: var(--np-rule-heavy) solid var(--np-ink);
+  border-radius: 0;
+  background: var(--np-ink);
+  color: var(--np-paper);
+  font-family: var(--np-font-meta);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--np-dur-snap) var(--np-ease),
+    color var(--np-dur-snap) var(--np-ease);
+}
+
+.duelPick:hover {
+  background: var(--np-paper);
+  color: var(--np-ink);
+}
+
+.duelPick:focus-visible {
+  outline: var(--np-rule-heavy) solid var(--np-red);
+  outline-offset: var(--space-1);
+}
+
+.duelPick[aria-busy='true'] {
+  cursor: progress;
+}
+
+.duelFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.duelLeft {
+  margin: 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--np-ink-soft);
+}
+
+@media (min-width: 56rem) {
+  .duelPair[data-count='2'] {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .duelPair[data-count='2'] .duelOr {
+    align-self: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .duelPick {
+    transition: none;
+  }
+}
+
 /* ---- strips ------------------------------------------------------------------ */
 
 /* Narrow screens: a row of choices is one scrolling strip, never a wall of

@@ -143,6 +143,7 @@ Each variant is a pure composition in `lib/living-consensus/civic-votes.ts`: bal
 | V5 | **כותרת = קלפי** (Headline Ballot) | "Just let me answer." | pressure | The broadsheet front, where every headline is a question. The headline stays a link, and its answers are sibling buttons set directly beneath it; briefs carry compact answer rows. |
 | V6 | **סדר היום של התושבים** (Residents' Agenda) | "What did people like me raise, and where does it stand?" | chapters by open count per category (structural), items by pressure | Every open topic was raised by residents, so the section is set as their numbered agenda: one chapter per category ("1 תשתיות · 37 open items"), items numbered 1.1, 1.2, each with its deadline, source and answers. A chapter's tail links to My Concerns filtered to that category. When no item has an answer yet, one line says so instead of a stamp on every row. |
 | V7 | **מה הוכרע** (What Was Decided) | "What happened to the last ones? Did anyone answer?" | closing time, most recent first (closed-ballot exception) | The record, for the city or for the Knesset (a scope toggle). It opens with the month's count: how many topics closed, and how many of them without a single answer. Then come the recent closures, each with its final split as equal ink bars, or "closed with no answers" (said once by the count, not on every row, when it is true of all of them), and a link to the open questions so the next ones don't close the same way. |
+| V8 | **זה או זה** (This or That) | "Which of these actually touches me?" | pressure, the day's queue as in V1; the pair alternates sides by round so the more pressing topic does not always take the first look | The day's questions two at a time, as equal cards with "או" between them. The resident picks the one that touches them more and it opens for their answer; "neither" sets both aside. A pass ends when every question has been seen, set-aside ones wait for the next pass, so "neither" never loops. The pick is a navigation, never a ranking: nothing about it is recorded, so the no-tallies invariant holds. Focus moves to the prompt with each new pair. |
 
 Further variants, drawn from the inspiration pass (section 7), extend this table.
 
@@ -174,11 +175,13 @@ Sources: Mobbin (civic, government, polling and ballot flows), Dribbble (voting,
 | 2026-09-28 | awesome-design-md: WIRED | 0 px corners, ink on paper, one accent for action | all |
 | 2026-09-28 | awesome-design-md: Vodafone | Heavy numeral over a light line; full-width spot band for the urgent group | V2, V3 |
 | 2026-09-28 | awesome-design-md: Dell 1996 | Spot red limited to two uses per screen; stamps for status | all (deadline and pressed answer only) |
+| 2026-09-28 | All Our Ideas wiki surveys (Salganik; NYC PlaNYC 2030) | Two items at a time, pick one; a choice between two is fast and needs no reading of the whole list | V8 (as navigation only; see P3) |
 
 Proposals recorded for when the ledger holds their data:
 
-- **V6 מי החליט.** Council decisions set against the answers given here. Blocked until council votes are ingested per topic.
-- **V7 פנקס ההבטחות.** A ledger that follows each topic from the answers here, to a response from the city, to work under way, to done. Blocked until `resolution_status` and an authority receipt exist.
+- **P1 מי החליט.** Council decisions set against the answers given here. Blocked until council votes are ingested per topic.
+- **P2 פנקס ההבטחות.** A ledger that follows each topic from the answers here, to a response from the city, to work under way, to done. Blocked until `resolution_status` and an authority receipt exist.
+- **P3 סדר עדיפויות.** Record V8's picks as a pairwise priority ranking of the town's open topics, the way wiki surveys rank ideas. Blocked until a schema for pairwise choices exists and a neutrality review settles how a priority ranking may be shown without steering answers.
 
 ## 8. Second-opinion log
 

@@ -5,6 +5,7 @@ import {
   composeAgenda,
   composeBoard,
   composeDocket,
+  composeDuel,
   composeHeadlines,
   composeQueue,
   nextUnanswered,
@@ -136,5 +137,36 @@ describe('civic votes compositions', () => {
     expect(nextUnanswered(queue, 0, new Set(['a', 'b']))).toBe(2);
     expect(nextUnanswered(queue, 2, new Set(['a', 'c', 'd']))).toBe(-1);
     expect(nextUnanswered(queue, 3, new Set())).toBe(-1);
+  });
+});
+
+describe('composeDuel', () => {
+  const ranked = ['a', 'b', 'c', 'd'].map((id, at) => ballot(id, at + 1));
+  const ids = (duel: { pair: readonly CivicBallot[] }) => duel.pair.map((b) => b.vote.id);
+  const none = new Set<string>();
+
+  it('pairs the two most pressing open topics', () => {
+    const duel = composeDuel(ranked, none, none, 0);
+    expect(ids(duel)).toEqual(['a', 'b']);
+    expect(duel.left).toBe(4);
+  });
+
+  it('skips answered and set-aside topics; set-aside ones still count as left', () => {
+    const duel = composeDuel(ranked, new Set(['a']), new Set(['b']), 0);
+    expect(ids(duel)).toEqual(['c', 'd']);
+    expect(duel.left).toBe(3);
+  });
+
+  it('alternates sides by round', () => {
+    expect(ids(composeDuel(ranked, none, none, 1))).toEqual(['b', 'a']);
+  });
+
+  it('narrows to one, then ends the pass while set-aside topics wait', () => {
+    expect(ids(composeDuel(ranked, new Set(['a', 'b']), new Set(['c']), 0))).toEqual(['d']);
+    expect(composeDuel(ranked, new Set(['a']), new Set(['b', 'c', 'd']), 0)).toEqual({
+      pair: [],
+      left: 3,
+    });
+    expect(composeDuel(ranked, new Set(['a', 'b', 'c', 'd']), none, 0)).toEqual({ pair: [], left: 0 });
   });
 });

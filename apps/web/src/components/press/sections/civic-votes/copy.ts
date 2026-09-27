@@ -65,6 +65,19 @@ export interface CivicVotesCopy {
   readonly closedEmpty: string;
   readonly answeredCount: (count: Count) => string;
   readonly toOpen: string;
+  readonly duelPrompt: string;
+  readonly duelDeck: string;
+  /** The pick button; the topic's title follows it for screen readers. */
+  readonly duelPick: string;
+  readonly duelOr: string;
+  readonly duelNeither: string;
+  readonly duelLeft: (count: Count) => string;
+  readonly duelLast: string;
+  readonly duelLastInPass: string;
+  readonly duelSkip: string;
+  readonly duelDone: string;
+  readonly duelAllAnswered: string;
+  readonly duelAgain: string;
 }
 
 /** "In the last 30 days", agreeing with the count - the record's window. */
@@ -148,6 +161,19 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     closedEmpty: 'נסגר בלי אף תשובה',
     answeredCount: (count) => agree('he', count, { one: 'תושב אחד ענה', other: `${count.text} ענו` }),
     toOpen: 'לשאלות שעוד פתוחות - לפני שגם הן ייסגרו',
+    duelPrompt: 'מה נוגע לך יותר?',
+    duelDeck: 'שתי שאלות שהעירייה צריכה להכריע. בחרו אחת - ונפתח אותה לתשובה שלכם.',
+    duelPick: 'זו נוגעת לי',
+    duelOr: 'או',
+    duelNeither: 'אף אחת - הבאות',
+    duelLeft: (count) =>
+      agree('he', count, { one: 'נשארה שאלה אחת להיום', other: `עוד ${count.text} שאלות להיום` }),
+    duelLast: 'נשארה שאלה אחת. מה עמדתך?',
+    duelLastInPass: 'שאלה אחרונה בסבב הזה. מה עמדתך?',
+    duelSkip: 'דלג',
+    duelDone: 'עברת על כל השאלות של היום.',
+    duelAllAnswered: 'ענית על כל השאלות של היום.',
+    duelAgain: 'לעבור עליהן שוב',
   },
   en: {
     kicker: "On the council's table",
@@ -220,5 +246,18 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     closedEmpty: 'Closed with no answers',
     answeredCount: (count) => `${count.text} answered`,
     toOpen: 'Open Questions - Before They Close Too',
+    duelPrompt: 'Which Touches You More?',
+    duelDeck: 'Two questions the city has to decide. Pick one and we will open it for your answer.',
+    duelPick: 'This One',
+    duelOr: 'or',
+    duelNeither: 'Neither - Next Two',
+    duelLeft: (count) =>
+      agree('en', count, { one: '1 question left today', other: `${count.text} questions left today` }),
+    duelLast: 'One question left. Where do you stand?',
+    duelLastInPass: 'The last question this pass. Where do you stand?',
+    duelSkip: 'Skip',
+    duelDone: "You have been through all of today's questions.",
+    duelAllAnswered: "You have answered all of today's questions.",
+    duelAgain: 'Go Through Them Again',
   },
 };

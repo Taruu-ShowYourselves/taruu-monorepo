@@ -20,6 +20,7 @@ export const VOTE_VARIANTS = [
   'headline',
   'agenda',
   'record',
+  'duel',
 ] as const;
 export type VoteVariant = (typeof VOTE_VARIANTS)[number];
 
@@ -71,6 +72,32 @@ export function nextUnanswered(
   answered: { has: (voteId: string) => boolean }
 ): number {
   return queue.findIndex((ballot, at) => at > from && !answered.has(ballot.vote.id));
+}
+
+export interface Duel {
+  /** The pair on screen: two topics, one when a single one is left in the pass, none when the pass is through. */
+  readonly pair: readonly CivicBallot[];
+  /** Open topics not yet answered, set-aside ones included. */
+  readonly left: number;
+}
+
+/**
+ * This or That: the next pair to choose between - the two most pressing open
+ * topics the resident has neither answered nor set aside in this pass. A pass
+ * ends when every open topic has been seen; set-aside topics wait for the
+ * next pass, so nothing is lost and "neither" never loops. The pair
+ * alternates sides by round, so the more pressing topic does not always hold
+ * the first place a reader looks.
+ */
+export function composeDuel(
+  ranked: readonly CivicBallot[],
+  answered: { has: (voteId: string) => boolean },
+  setAside: ReadonlySet<string>,
+  round: number
+): Duel {
+  const open = ranked.filter((ballot) => !answered.has(ballot.vote.id));
+  const pair = open.filter((ballot) => !setAside.has(ballot.vote.id)).slice(0, 2);
+  return { pair: round % 2 === 0 ? pair : [...pair].reverse(), left: open.length };
 }
 
 /** Closing Board: by deadline (the board's stated order), grouped by horizon. */
