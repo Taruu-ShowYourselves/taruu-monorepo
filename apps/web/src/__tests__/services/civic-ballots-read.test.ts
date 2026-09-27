@@ -24,6 +24,7 @@ const row = (overrides: Partial<CivicBallotRow> = {}): CivicBallotRow => ({
   municipality_id: 'תל אביב-יפו',
   category: 'traffic',
   participant_count: 0,
+  opened_at: '2026-09-20T08:00:00.000Z',
   end_date: '2026-10-10T00:00:00.000Z',
   vote_options: [
     { id: 'b', text: 'נגד', created_at: '2026-09-01T00:00:00.000Z' },
@@ -69,6 +70,11 @@ describe('toCivicBallot', () => {
     });
     expect(JSON.stringify(ballot)).not.toMatch(/"votes"/);
     expect(ballot.summary).toBe('העירייה בנתה מחסום.');
+  });
+
+  it('carries when the topic opened, as the ledger recorded it', () => {
+    expect(toCivicBallot(row()).openedAt).toBe('2026-09-20T08:00:00.000Z');
+    expect(toCivicBallot(row({ opened_at: null })).openedAt).toBeNull();
   });
 
   it('keeps a topic with no source, summary or options honest', () => {

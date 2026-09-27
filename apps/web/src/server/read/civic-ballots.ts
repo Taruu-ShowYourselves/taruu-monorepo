@@ -42,6 +42,7 @@ export function toCivicBallot(row: CivicBallotRow): CivicBallot {
   const summary = row.description?.trim() ?? '';
   return {
     vote: toSceneVote(row),
+    openedAt: row.opened_at,
     summary: summary === '' ? null : summary,
     options: (row.vote_options ?? [])
       .map((option) => ({ id: option.id, label: option.text, createdAt: option.created_at }))

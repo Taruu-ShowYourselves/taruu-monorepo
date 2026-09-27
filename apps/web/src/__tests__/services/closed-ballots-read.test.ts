@@ -23,6 +23,7 @@ const row: ClosedBallotRow = {
   municipality_id: 'רעננה',
   category: 'infrastructure',
   participant_count: 12,
+  opened_at: '2026-09-12T06:00:00.000Z',
   end_date: '2026-09-26T00:00:00.000Z',
   vote_options: [
     { id: 'b', text: 'נגד', votes: 10, created_at: '2026-09-01T00:00:00.000Z' },
@@ -38,6 +39,13 @@ describe('closedBallots', () => {
       { id: 'a', label: 'בעד', votes: 2 },
       { id: 'b', label: 'נגד', votes: 10 },
     ]);
+  });
+
+  it('carries when the topic opened beside when it closed', () => {
+    expect(toClosedBallot(row)).toMatchObject({
+      openedAt: '2026-09-12T06:00:00.000Z',
+      closedAt: '2026-09-26T00:00:00.000Z',
+    });
   });
 
   it('reads the window ending now for the scope asked', async () => {

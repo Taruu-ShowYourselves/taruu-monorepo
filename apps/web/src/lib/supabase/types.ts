@@ -735,6 +735,8 @@ export interface Database {
           hidden_by: string | null;
           flagged_at: string | null;
           flagged_by: string | null;
+          /** First transition into 'active'; database-owned (trigger), so absent from Insert/Update. */
+          opened_at: string | null;
           created_at: string;
           updated_at: string;
         };

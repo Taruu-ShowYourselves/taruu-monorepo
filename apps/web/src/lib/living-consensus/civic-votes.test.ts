@@ -33,6 +33,7 @@ const ballot = (
     participants: 0,
     endDate: new Date(NOW + hours * HOUR).toISOString(),
   },
+  openedAt: null,
   summary: null,
   options: [
     { id: `${id}-a`, label: 'בעד' },

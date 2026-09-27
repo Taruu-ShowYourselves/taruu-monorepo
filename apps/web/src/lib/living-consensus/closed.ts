@@ -20,6 +20,8 @@ export interface ClosedBallot {
   /** A town's ledger key, or the Knesset scope. */
   readonly scope: string;
   readonly category: CivicCategory | null;
+  /** When the topic became open (ISO); null when the ledger has no record of it. */
+  readonly openedAt: string | null;
   readonly closedAt: string;
   readonly participants: number;
   /** Final counts, authoring order - never sorted by result. */
@@ -39,7 +41,8 @@ export interface ClosedRecord {
 export const isUnanswered = (ballot: ClosedBallot): boolean =>
   ballot.participants === 0 && ballot.results.every((result) => result.votes === 0);
 
-const byClosing = (a: ClosedBallot, b: ClosedBallot) =>
+/** Most recent closure first; ties by id. */
+export const byClosing = (a: ClosedBallot, b: ClosedBallot) =>
   Date.parse(b.closedAt) - Date.parse(a.closedAt) || a.id.localeCompare(b.id);
 
 /** A scope's record over the read window: the counts, then the latest closures. */

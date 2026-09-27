@@ -6,6 +6,7 @@ const closed = (id: string, day: number, votes: readonly number[] = [0, 0]): Clo
   title: `נושא ${id}`,
   scope: 'רעננה',
   category: null,
+  openedAt: null,
   closedAt: new Date(Date.UTC(2026, 8, day)).toISOString(),
   participants: votes.reduce((sum, count) => sum + count, 0),
   results: votes.map((count, index) => ({

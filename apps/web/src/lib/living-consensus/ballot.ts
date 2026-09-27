@@ -27,6 +27,8 @@ export interface SourceActivity {
 
 export interface CivicBallot {
   readonly vote: SceneVote;
+  /** When the topic became open (ISO); null when the ledger has no record of it. */
+  readonly openedAt: string | null;
   readonly summary: string | null;
   readonly options: readonly BallotOption[];
   readonly source: SourceActivity | null;

@@ -27,6 +27,7 @@ export function toClosedBallot(row: ClosedBallotRow): ClosedBallot {
     title: row.title,
     scope: row.municipality_id,
     category: row.category,
+    openedAt: row.opened_at,
     closedAt: row.end_date,
     participants: Math.max(0, row.participant_count ?? 0),
     results: (row.vote_options ?? [])

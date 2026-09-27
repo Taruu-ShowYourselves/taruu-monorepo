@@ -1047,6 +1047,7 @@ export async function getCivicSceneRowsPage(
 /** The columns the civic votes section reads: the scene row, the summary, the options - never a tally. */
 export interface CivicBallotRow extends Omit<CivicSceneRow, 'vote_sources'> {
   description: string | null;
+  opened_at: string | null;
   vote_options: { id: string; text: string; created_at: string }[] | null;
   vote_sources: CivicBallotSource | CivicBallotSource[] | null;
 }
@@ -1076,7 +1077,7 @@ export async function getCivicBallotRowsPage(
   const { data, error } = await supabaseAdmin
     .from('votes')
     .select(
-      'id, title, description, municipality_id, category, participant_count, end_date, vote_options (id, text, created_at), vote_sources (comments_count, reactions, post_count, source_url, fetched_at)'
+      'id, title, description, municipality_id, category, participant_count, opened_at, end_date, vote_options (id, text, created_at), vote_sources (comments_count, reactions, post_count, source_url, fetched_at)'
     )
     .eq('status', 'active')
     .is('hidden_at', null)
@@ -1097,6 +1098,7 @@ export interface ClosedBallotRow {
   municipality_id: string;
   category: CivicCategory | null;
   participant_count: number;
+  opened_at: string | null;
   end_date: string;
   vote_options: { id: string; text: string; votes: number; created_at: string }[] | null;
 }
@@ -1117,7 +1119,7 @@ export async function getClosedBallotRowsPage(
   const { data, error } = await supabaseAdmin
     .from('votes')
     .select(
-      'id, title, municipality_id, category, participant_count, end_date, vote_options (id, text, votes, created_at)'
+      'id, title, municipality_id, category, participant_count, opened_at, end_date, vote_options (id, text, votes, created_at)'
     )
     .in('status', ['active', 'ended'])
     .is('hidden_at', null)
