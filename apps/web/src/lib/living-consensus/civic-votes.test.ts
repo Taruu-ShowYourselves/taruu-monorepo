@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import type { CivicCategory } from '@sync/shared';
+import type { CivicBallot } from './ballot';
+import {
+  composeAgenda,
+  composeBoard,
+  composeDocket,
+  composeHeadlines,
+  composeQueue,
+  concernsOf,
+  rankBallots,
+  searchBallots,
+} from './civic-votes';
+
+const NOW = Date.parse('2026-09-28T00:00:00.000Z');
+const HOUR = 3_600_000;
+
+const ballot = (
+  id: string,
+  hours: number,
+  heat = 10,
+  category: CivicCategory | null = 'traffic',
+  title = `נושא ${id}`
+): CivicBallot => ({
+  vote: {
+    id,
+    title,
+    municipality: 'רעננה',
+    category,
+    heat,
+    participants: 0,
+    endDate: new Date(NOW + hours * HOUR).toISOString(),
+  },
+  summary: null,
+  options: [
+    { id: `${id}-a`, label: 'בעד' },
+    { id: `${id}-b`, label: 'נגד' },
+  ],
+  source: null,
+});
+
+describe('civic votes compositions', () => {
+  it('never offers a topic whose deadline passed', () => {
+    const ranked = rankBallots([ballot('gone', -1, 100), ballot('open', 5)], NOW);
+    expect(ranked.map((entry) => entry.vote.id)).toEqual(['open']);
+  });
+
+  it('runs the queue in pressure order and counts the rest', () => {
+    const many = Array.from({ length: 20 }, (_, i) => ballot(`v${i}`, 100 + i, i));
+    const { queue, total } = composeQueue(many, NOW);
+    expect(total).toBe(20);
+    expect(queue).toHaveLength(12);
+    expect(queue[0]?.vote.id).toBe('v19');
+  });
+
+  it('sets the board by deadline, grouped by horizon, with the overflow counted', () => {
+    const board = composeBoard(
+      [ballot('week', 50), ballot('soon', 2), ballot('later', 400), ballot('sooner', 1)],
+      NOW
+    );
+    expect(board.map((group) => [group.horizon, group.rows.map((row) => row.vote.id)])).toEqual([
+      ['today', ['sooner', 'soon']],
+      ['week', ['week']],
+      ['later', ['later']],
+    ]);
+  });
+
+  it('lists concerns by open count and builds the docket from the selection', () => {
+    const town = [
+      ballot('a', 10, 5, 'education'),
+      ballot('b', 10, 50, 'traffic'),
+      ballot('c', 10, 9, 'education'),
+    ];
+    expect(concernsOf(town, NOW)).toEqual([
+      { category: 'education', open: 2 },
+      { category: 'traffic', open: 1 },
+    ]);
+    expect(composeDocket(town, ['education'], NOW).map((entry) => entry.vote.id)).toEqual([
+      'c',
+      'a',
+    ]);
+    expect(composeDocket(town, [], NOW)).toHaveLength(3);
+  });
+
+  it('scouts by every word, ignoring niqqud and case', () => {
+    const town = [
+      ballot('a', 10, 1, 'traffic', 'חניה בשכונה'),
+      ballot('b', 10, 1, 'traffic', 'גן ילדים'),
+    ];
+    expect(searchBallots(town, 'חֲנִיָּה', NOW).map((entry) => entry.vote.id)).toEqual(['a']);
+    expect(searchBallots(town, '   ', NOW)).toEqual([]);
+  });
+
+  it('fills the headline tiers in running order', () => {
+    const many = Array.from({ length: 12 }, (_, i) => ballot(`v${i}`, 100, i));
+    const front = composeHeadlines(many, NOW);
+    expect(front.lead.map((entry) => entry.vote.id)).toEqual(['v11']);
+    expect(front.features).toHaveLength(2);
+    expect(front.briefs).toHaveLength(6);
+    expect(front.more).toBe(3);
+  });
+
+  it('keeps each topic’s options in the order they arrived (neutrality)', () => {
+    const swapped: CivicBallot = {
+      ...ballot('x', 5),
+      options: [...ballot('x', 5).options].reverse(),
+    };
+    const [printed] = composeQueue([swapped], NOW).queue;
+    expect(printed?.options.map((option) => option.id)).toEqual(['x-b', 'x-a']);
+  });
+
+  it('sets the agenda by open count per category, unclassified last', () => {
+    const town = [
+      ballot('a', 10, 5, 'education'),
+      ballot('b', 10, 50, 'traffic'),
+      ballot('c', 10, 9, 'education'),
+      ballot('d', 10, 99, null),
+    ];
+    const agenda = composeAgenda(town, NOW);
+    expect(
+      agenda.map((chapter) => [
+        chapter.number,
+        chapter.category,
+        chapter.items.map((item) => item.vote.id),
+      ])
+    ).toEqual([
+      [1, 'education', ['c', 'a']],
+      [2, 'traffic', ['b']],
+      [3, null, ['d']],
+    ]);
+  });
+});

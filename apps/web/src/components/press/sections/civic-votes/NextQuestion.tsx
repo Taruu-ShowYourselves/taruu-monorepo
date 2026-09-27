@@ -1,0 +1,198 @@
+'use client';
+
+import {
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
+import type { Locale } from '@/lib/i18n';
+import type { CivicBallot } from '@/lib/living-consensus/ballot';
+import { composeQueue } from '@/lib/living-consensus/civic-votes';
+import { formatCount } from '@/lib/living-consensus/civic-format';
+import { CIVIC_VOTES } from '@/lib/living-consensus/params';
+import type { CivicVotesCopy } from './copy';
+import { AnswerGroup, AnsweredHere, SourceLine, TimeLeft, type Answer } from './parts';
+import styles from './CivicVotes.module.css';
+
+interface NextQuestionProps {
+  readonly ballots: readonly CivicBallot[];
+  readonly locale: Locale;
+  readonly t: CivicVotesCopy;
+  readonly now: number;
+  readonly initialTopic: string | null;
+  readonly topicHref: (voteId: string) => string;
+  readonly onAnswer: Answer;
+  readonly pendingId: string | null;
+}
+
+/** Reflect the current topic in the URL without a navigation. */
+function rememberTopic(voteId: string) {
+  const url = new URL(window.location.href);
+  url.searchParams.set('topic', voteId);
+  window.history.replaceState(window.history.state, '', url);
+}
+
+/**
+ * V1 - השאלה הבאה. One question fills the section: the question, what it is
+ * about, where it is being talked about, the deadline, and the answers on the
+ * card. Next / previous walk the running order by button, arrow key (RTL-aware)
+ * or swipe; the rail beside it lists the day's queue for scouting.
+ */
+export function NextQuestion({
+  ballots,
+  locale,
+  t,
+  now,
+  initialTopic,
+  topicHref,
+  onAnswer,
+  pendingId,
+}: NextQuestionProps) {
+  const { queue } = useMemo(() => composeQueue(ballots, now), [ballots, now]);
+  // The active topic keeps its identity while the queue re-ranks.
+  const [currentId, setCurrentId] = useState<string | null>(
+    () =>
+      queue.find((ballot) => ballot.vote.id === initialTopic)?.vote.id ?? queue[0]?.vote.id ?? null
+  );
+  const index = Math.max(
+    0,
+    queue.findIndex((ballot) => ballot.vote.id === currentId)
+  );
+  const ballot = queue[index] ?? null;
+  const titleId = useId();
+  const swipe = useRef<{ x: number; width: number } | null>(null);
+
+  const go = useCallback(
+    (to: number) => {
+      const target = queue[to];
+      if (!target) return;
+      setCurrentId(target.vote.id);
+      rememberTopic(target.vote.id);
+    },
+    [queue]
+  );
+
+  const forwardKey = locale === 'he' ? 'ArrowLeft' : 'ArrowRight';
+  const backKey = locale === 'he' ? 'ArrowRight' : 'ArrowLeft';
+
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.target instanceof HTMLInputElement) return;
+    if (event.key === forwardKey) {
+      event.preventDefault();
+      go(index + 1);
+    } else if (event.key === backKey) {
+      event.preventDefault();
+      go(index - 1);
+    }
+  };
+
+  const onPointerDown = (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerType === 'mouse') return;
+    swipe.current = { x: event.clientX, width: event.currentTarget.clientWidth };
+  };
+
+  const onPointerUp = (event: PointerEvent<HTMLElement>) => {
+    const start = swipe.current;
+    swipe.current = null;
+    if (!start || start.width === 0) return;
+    const moved = (event.clientX - start.x) / start.width;
+    if (Math.abs(moved) < CIVIC_VOTES.swipeShare) return;
+    // In RTL the next card waits on the left: a swipe to the right brings it.
+    const forward = locale === 'he' ? moved > 0 : moved < 0;
+    go(forward ? index + 1 : index - 1);
+  };
+
+  if (!ballot) return <p className={styles.notice}>{t.empty}</p>;
+
+  const position = t.ofTotal(formatCount(index + 1, locale), formatCount(queue.length, locale));
+
+  return (
+    <div className={styles.next} onKeyDown={onKeyDown}>
+      <article
+        className={styles.card}
+        aria-labelledby={titleId}
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => (swipe.current = null)}
+      >
+        <div className={styles.cardMeta}>
+          <span className={styles.progress}>{position}</span>
+          <TimeLeft ballot={ballot} locale={locale} t={t} now={now} />
+        </div>
+        <h3 id={titleId} className={styles.question}>
+          {ballot.vote.title}
+        </h3>
+        {ballot.summary ? <p className={styles.summary}>{ballot.summary}</p> : null}
+        <p className={styles.prompt}>{t.prompt}</p>
+        <AnswerGroup
+          ballot={ballot}
+          t={t}
+          titleId={titleId}
+          onAnswer={onAnswer}
+          pendingId={pendingId}
+        />
+        <div className={styles.evidence}>
+          <SourceLine ballot={ballot} locale={locale} t={t} now={now} />
+          <AnsweredHere ballot={ballot} locale={locale} t={t} />
+        </div>
+        <div className={styles.nav}>
+          <button
+            type="button"
+            className={styles.navButton}
+            onClick={() => go(index - 1)}
+            disabled={index === 0}
+          >
+            <span aria-hidden="true">{locale === 'he' ? '→' : '←'}</span>
+            {t.previous}
+          </button>
+          <a
+            className={styles.topicLink}
+            href={topicHref(ballot.vote.id)}
+            onClick={(event) => {
+              if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+              event.preventDefault();
+              onAnswer(ballot.vote.id, null, event.currentTarget);
+            }}
+          >
+            {t.readTopic}
+          </a>
+          <button
+            type="button"
+            className={styles.navButton}
+            onClick={() => go(index + 1)}
+            disabled={index >= queue.length - 1}
+          >
+            {t.next}
+            <span aria-hidden="true">{locale === 'he' ? '←' : '→'}</span>
+          </button>
+        </div>
+        <p className={styles.srOnly} role="status" aria-live="polite">
+          {position}
+        </p>
+      </article>
+
+      <nav aria-label={t.queue}>
+        <h4 className={styles.railTitle}>{t.queue}</h4>
+        <ol className={styles.rail}>
+          {queue.map((entry, at) => (
+            <li key={entry.vote.id}>
+              <button
+                type="button"
+                className={styles.railItem}
+                aria-current={at === index ? 'true' : undefined}
+                onClick={() => go(at)}
+              >
+                <span className={styles.railIndex}>{formatCount(at + 1, locale)}</span>
+                <span className={styles.railText}>{entry.vote.title}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </div>
+  );
+}

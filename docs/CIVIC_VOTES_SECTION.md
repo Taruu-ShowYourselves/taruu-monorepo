@@ -1,0 +1,156 @@
+# Civic Votes Section: the part of the front page a resident acts on
+
+**Status:** proposal. Shipped only as preview routes (`/[locale]/votes/preview/[variant]`), behind the Living Consensus gate.
+
+**Owner layers:**
+- `lib/living-consensus`: DTOs and pure compositions.
+- `server/read`: projection and mapping.
+- `components/press/sections/civic-votes`: printing.
+- `app/[locale]/votes/preview/[variant]`: the preview route.
+
+**Related:**
+- `LIVING_CONSENSUS_CANVAS.md`: neutrality §10.1 and pressure ranking.
+- `SITE_DIFFUSION.md`: every pixel of this section prints through the riso restyle.
+- Vercel Web Interface Guidelines: normative for every variant.
+
+---
+
+## 1. Problem
+
+Today the local desk shows the resident a field of category blobs ("תשתיות", "ביטחון ובטיחות") arranged around a municipality badge. Nothing on screen says what is being decided, what the resident can do, or why they should act now:
+- topic titles appear only after the resident clicks into a category;
+- the call to act appears only inside a dialog;
+- the numbers that could make a resident care are not on screen at all.
+
+A resident who arrives from a Facebook share has a few seconds, and asks in this order:
+
+1. **What is my city deciding about me right now?** They want a concrete sentence, not a category.
+2. **Can I answer, and how long do I have?** They need one obvious action and a visible deadline.
+3. **Is anyone else paying attention?** They look for evidence that the topic already drew interaction where neighbours talk.
+4. **What happens with my answer?** They want to know it is counted and public.
+
+## 2. What the ledger holds
+
+Figures measured on the production clone:
+
+| Fact | Value | Design consequence |
+|---|---|---|
+| Open municipal topics (deadline in the future) | 1,274 | Never list them all. Show one decision at a time, or a short running order, and make the rest searchable. |
+| Topics with any participation | 0 | A tally would be an empty chart everywhere. What is honest to print is the source interaction and the empty answer count beside it. |
+| Source interaction per topic | `comments_count`, `reactions` (by kind), `post_count`, `source_url`, `fetched_at` | These are interactions, not unique people. They are printed as labelled counts, with a link to the source and the time they were observed. |
+| Authority resolutions (`resolution_status`) | 0 | No accountability claim is printed. This section is Taruu's consultation and its deadline, not an official municipal decision. |
+| Options per topic | two or more, including abstain and custom answers | Render every actual option. Never assume two buttons. |
+
+## 3. Invariants (every variant)
+
+**Neutrality** (from LIVING_CONSENSUS_CANVAS §10.1):
+- Position, size, order and colour never depend on which option leads, on stance, or on any model judgement of political desirability.
+- Topics are ranked by `rankByPressure` (the weighted sum of heat and urgency, unchanged). The only exceptions are sections whose stated order is the deadline (V2) or the resident's own selection (V4).
+- Options inside a topic appear in a stable, tally-independent order: option `created_at`, then `id`. `toDeskTopic`'s vote-sorted order is never used here.
+- All option buttons of a topic share one neutral ink style and one size. Spot colour marks the action affordance (focus, press) and the deadline, never an option.
+- Neutrality tests cover every composition: permuting tallies, or flipping which option leads, leaves the output byte-identical.
+
+**No tallies in the section.** The section prints participants (a count that carries no stance), source interaction and time left, and no split. Once the dialog opens, what it shows is decided by the participation flow's own rule (`ParticipationFlow`), which this section does not change.
+
+**One participation path.** An answer button opens `TopicDialog` with the topic's real `DeskEntry` and `intentOptionId`:
+- the pair `{voteId, optionId}` travels together through request cancellation;
+- the option is validated as a member of that topic;
+- an explicit click outranks any restored choice;
+- the flow remounts when the topic changes.
+
+Guests follow `ParticipationFlow`'s existing sign-in redirect, which returns to the topic's canonical page. No variant writes a ballot or adds a gate.
+
+**Availability.** The reader returns topics with `status = 'active'`, `end_date > now()`, no `hidden_at`, and a scope other than the Knesset. The client drops a topic whose deadline passes while it is on screen.
+
+**Interaction** (Web Interface Guidelines, plus the rules below):
+- Use real `<button>` and `<a>`, never nested inside each other: a headline is a link, and its answers are sibling buttons.
+- Each topic's answers form a group labelled by the topic title (`role="group"`, `aria-labelledby`).
+- Focus returns to the invoking answer when the dialog closes.
+- Show a visible `:focus-visible` ring and keep keyboard parity for every gesture.
+- Next and previous navigation is RTL-aware: ← moves forward in Hebrew.
+- The active topic keeps its identity while the list reranks; nothing moves under a focused or hovered element.
+- There is one restrained `aria-live="polite"` status for navigation. Ticking countdowns stay outside live regions, and split-flap or other motion is decorative (`aria-hidden`) and still under `prefers-reduced-motion`.
+- Numbers use `tabular-nums` and are formatted with `Intl.NumberFormat`; deadlines use `Intl.RelativeTimeFormat`.
+- State lives in the URL (`?scope=`, `?topic=`, `?cat=`).
+- Headlines use `text-wrap: balance`; loading copy ends with `…`.
+- Never `transition: all`. Set `touch-action: manipulation`, and `overscroll-behavior: contain` in sheets.
+
+**Riso legibility.** Everything prints through the site restyle, so each variant must read as a two-drum print:
+- type size and weight carry the hierarchy;
+- spot colour is reserved for the action and the deadline;
+- no text sits on photographs;
+- no type below 13px.
+
+**Tokens only.** Sizes, colours and durations come from design tokens or a `params.ts` table.
+
+## 4. Data contract
+
+The DTO lives in `lib/living-consensus/ballot.ts`. The mapping lives in `server/read/civic-ballots.ts`. The projection is a paginated `getCivicBallotRowsPage` in `lib/supabase/db.ts`, which selects option ids and text but never tallies:
+
+```ts
+interface CivicBallot {
+  readonly vote: SceneVote;               // id, title, municipality, category, heat, participants, endDate
+  readonly summary: string | null;        // description, trimmed
+  readonly options: readonly BallotOption[];   // stable order, no counts
+  readonly source: SourceActivity | null; // null when the topic has no source row
+}
+interface BallotOption { readonly id: string; readonly label: string }
+interface SourceActivity {
+  readonly comments: number;
+  readonly reactions: number;             // total across kinds
+  readonly posts: number;
+  readonly url: string | null;
+  readonly observedAt: string;            // fetched_at
+}
+```
+
+The read fails explicitly, as `civicSceneVotes` does: a failed read renders the section's unavailable state, never an empty section. The DTO depends on no component-owned types.
+
+## 5. Variants
+
+Each variant is a pure composition in `lib/living-consensus/civic-votes.ts`: ballots plus time go in, blocks come out. Components print only what the composition returns.
+
+| # | Name | Resident's question it answers | Order | Shape |
+|---|---|---|---|---|
+| V1 | **השאלה הבאה** (Next Question) | "What is being decided about me?" | pressure | One question fills the section. It shows the headline, a one-paragraph summary, the source interaction, the deadline, and the answer buttons on the card. "Next" and "previous" step through the running order by buttons, ←/→ keys and swipe. A progress rail reads "3 of 12". |
+| V2 | **נסגר בקרוב** (Closing Board) | "How long do I have?" | deadline, then id (documented exception) | A departures board grouped by horizon (`FRONT.columnHorizonsHours`). Each row carries its time left and its answer buttons inline. The countdown is decorative; the text states the time. |
+| V3 | **שם / כאן** (There / Here) | "Is anyone paying attention?" | pressure | Each topic sets two labelled counts side by side: the interactions on its source post (comments, reactions, with a link and when observed) and the residents who answered here. No derived "gap" metric is printed; the resident reads both. |
+| V4 | **מה שחשוב לי** (My Concerns) | "What touches *my* life?" | the resident's selection, then pressure | The resident picks concern chips (the civic categories), which are kept in the URL. The section becomes a short personal docket for their town, and a search scouts every open topic. |
+| V5 | **כותרת = קלפי** (Headline Ballot) | "Just let me answer." | pressure | The broadsheet front, where every headline is a question. The headline stays a link, and its answers are sibling buttons set directly beneath it; briefs carry compact answer rows. |
+| V6 | **סדר היום של התושבים** (Residents' Agenda) | "What did people like me raise, and where does it stand?" | chapters by open count per category (structural), items by pressure | Every open topic was raised by residents, so the section is set as their numbered agenda: one chapter per category ("1 תשתיות · 37 open items"), items numbered 1.1, 1.2, each with its deadline, source and answers. A chapter's tail links to My Concerns filtered to that category. When no item has an answer yet, one line says so instead of a stamp on every row. |
+
+Further variants, drawn from the inspiration pass (section 7), extend this table.
+
+## 6. Route & rollout
+
+- `app/[locale]/votes/preview/[variant]/page.tsx` renders the Masthead, then the variant in the local slot, then the Colophon. The page is `noindex`, validates the variant, and sits behind the Living Consensus gate.
+- `VOTE_VARIANTS` and `isVoteVariant` sit beside `FRONT_VARIANTS`.
+- The winning variant replaces `LivingConsensusDesk` in `DeskTabs.localPanel`, and the other variants are then deleted.
+
+## 7. Inspiration log
+
+Sources: Mobbin (civic, government, polling and ballot flows), Dribbble (voting, civic), Pinterest (Swiss and riso newspaper layouts), getdesign.md and awesome-design-md (design-system references).
+
+| Date | Source | Pattern | Used in |
+|---|---|---|---|
+| 2026-09-28 | Pol.is (compdemocracy.org/polis) | One statement at a time; agree / disagree / pass, pass is first-class | V1 (next = pass) |
+| 2026-09-28 | Swiss federal voting booklet | "What yes means / what no means" at a glance, before the arguments | V1, V5 (candidate: per-option explainer once topics carry one) |
+| 2026-09-28 | Departures split-flap boards (Dribbble) | Time left as digit cells; the band that closes first in spot ink | V2 |
+| 2026-09-28 | Councilmatic (Chicago) | Deadline tied to the next council meeting | V2 (candidate, needs meeting dates) |
+| 2026-09-28 | Ground News blindspot | The story is what one side ignores | V3 |
+| 2026-09-28 | Apple Sports, Kinopio tags | "Yours" above a rule, everything else below; a tag opens every item carrying it | V4 |
+| 2026-09-28 | civicdesign.org ballot field guides | No centred type, one sans, instructions at the point of action, colour only with meaning | all |
+| 2026-09-28 | awesome-design-md: WIRED | 0 px corners, ink on paper, one accent for action | all |
+| 2026-09-28 | awesome-design-md: Vodafone | Heavy numeral over a light line; full-width spot band for the urgent group | V2, V3 |
+| 2026-09-28 | awesome-design-md: Dell 1996 | Spot red limited to two uses per screen; stamps for status | all (deadline and pressed answer only) |
+
+Proposals recorded for when the ledger holds their data:
+
+- **V6 מי החליט.** Council decisions set against the answers given here. Blocked until council votes are ingested per topic.
+- **V7 פנקס ההבטחות.** A ledger that follows each topic from the answers here, to a response from the city, to work under way, to done. Blocked until `resolution_status` and an authority receipt exist.
+
+## 8. Second-opinion log
+
+| Reviewer | Scope | Date | Outcome |
+|---|---|---|---|
+| Codex (gpt-5, read-only) | Read model, compositions, route, participation bridge, neutrality, a11y | 2026-09-28 | Incorporated |
