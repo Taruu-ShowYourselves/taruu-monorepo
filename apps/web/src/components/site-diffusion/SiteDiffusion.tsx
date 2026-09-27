@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { usePathname } from 'next/navigation';
+import { breakpoints } from '@sync/design-tokens/spacing';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import type { Locale } from '@/lib/i18n';
 import { parseStyles, stylesUrlOf, type RestyleStyle } from '@/lib/site-diffusion/frame';
@@ -107,12 +108,18 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
   const [style, setStyle] = useState<string | null>(null);
   const [supported, setSupported] = useState(false);
   const [debug, setDebug] = useState(false);
+  // The control folds to one button below the md breakpoint, so it never covers the page.
+  const [wide, setWide] = useState(false);
+  const [expanded, setExpanded] = useState<boolean | null>(null);
+  const open = expanded ?? wide;
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
   // Dialogs and menus portal here, inside the captured root (R2a).
   const [portalHost, setPortalHost] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setSupported(isRestyleSupported());
     setDebug(new URLSearchParams(window.location.search).has(SITE_DIFFUSION.printDebugParam));
+    setWide(window.matchMedia(`(min-width: ${breakpoints.md}px)`).matches);
   }, []);
 
   // The catalogue is what the service can render; a service still starting is asked again.
@@ -208,6 +215,8 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
 
   const choose = (next: string | null) => {
     setStyle(next);
+    // Folded, the choice closes the chips so the restyled page is in view.
+    if (!wide) setExpanded(false);
     if (next === null) restyle.stop();
     // Capture needs this click's user activation; ask only when not already sharing.
     else if (!restyle.active) void restyle.start();
@@ -258,35 +267,57 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
       {supported && allowed && catalogue.length > 0 ? (
         <div
           className={styles.control}
-          role="group"
-          aria-label={t.label}
-          aria-describedby="site-diffusion-disclosure"
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || !open) return;
+            setExpanded(false);
+            toggleRef.current?.focus();
+          }}
         >
-          <span className={styles.controlLabel} title={disclosure}>
-            {t.toggle}
-          </span>
+          <button
+            ref={toggleRef}
+            type="button"
+            className={styles.toggle}
+            aria-expanded={open}
+            aria-controls="site-diffusion-styles"
+            title={disclosure}
+            onClick={() => setExpanded(!open)}
+          >
+            <span className={styles.controlLabel}>{t.toggle}</span>
+            <span className={styles.current}>
+              {catalogue.find((entry) => entry.id === style)?.label[locale] ?? t.off}
+            </span>
+          </button>
           <span id="site-diffusion-disclosure" className={styles.disclosure}>
             {disclosure}
           </span>
-          <button
-            type="button"
-            className={styles.chip}
-            aria-pressed={style === null}
-            onClick={() => choose(null)}
+          <div
+            id="site-diffusion-styles"
+            className={styles.chips}
+            role="group"
+            aria-label={t.label}
+            aria-describedby="site-diffusion-disclosure"
+            hidden={!open}
           >
-            {t.off}
-          </button>
-          {catalogue.map((entry) => (
             <button
-              key={entry.id}
               type="button"
               className={styles.chip}
-              aria-pressed={style === entry.id}
-              onClick={() => choose(entry.id)}
+              aria-pressed={style === null}
+              onClick={() => choose(null)}
             >
-              {entry.label[locale]}
+              {t.off}
             </button>
-          ))}
+            {catalogue.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                className={styles.chip}
+                aria-pressed={style === entry.id}
+                onClick={() => choose(entry.id)}
+              >
+                {entry.label[locale]}
+              </button>
+            ))}
+          </div>
           {statusText ? (
             <span className={styles.status} role="status" data-status={status}>
               {statusText}
