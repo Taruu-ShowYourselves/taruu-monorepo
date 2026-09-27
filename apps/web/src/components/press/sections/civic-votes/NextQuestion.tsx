@@ -10,6 +10,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from 'react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import type { Locale } from '@/lib/i18n';
 import type { CivicBallot } from '@/lib/living-consensus/ballot';
 import { composeQueue, nextUnanswered } from '@/lib/living-consensus/civic-votes';
@@ -31,6 +32,20 @@ interface NextQuestionProps {
   readonly answered: ReadonlyMap<string, string>;
   /** The topic sheet is open - the card does not move under it. */
   readonly sheetOpen: boolean;
+}
+
+/**
+ * Bring a strip's item into view along the strip only - never the page - with
+ * its inline-start edge at the strip's, in either direction.
+ */
+function revealInStrip(strip: HTMLElement, item: HTMLElement, smooth: boolean) {
+  if (strip.scrollWidth <= strip.clientWidth) return;
+  const bounds = strip.getBoundingClientRect();
+  const box = item.getBoundingClientRect();
+  if (box.left >= bounds.left && box.right <= bounds.right) return;
+  const rtl = getComputedStyle(strip).direction === 'rtl';
+  const left = rtl ? box.right - bounds.right : box.left - bounds.left;
+  strip.scrollBy({ left, behavior: smooth ? 'smooth' : 'auto' });
 }
 
 /** Reflect the current topic in the URL without a navigation. */
@@ -71,6 +86,15 @@ export function NextQuestion({
   const ballot = queue[index] ?? null;
   const titleId = useId();
   const swipe = useRef<{ x: number; width: number } | null>(null);
+  const railRef = useRef<HTMLOListElement | null>(null);
+  const reducedMotion = useReducedMotion();
+
+  // The strip follows the card, so the current question is always in it.
+  useEffect(() => {
+    const rail = railRef.current;
+    const item = rail?.children[index]?.firstElementChild;
+    if (rail && item instanceof HTMLElement) revealInStrip(rail, item, !reducedMotion);
+  }, [index, reducedMotion]);
 
   const go = useCallback(
     (to: number) => {
@@ -195,7 +219,7 @@ export function NextQuestion({
 
       <nav aria-label={t.queue}>
         <h4 className={styles.railTitle}>{t.queue}</h4>
-        <ol className={styles.rail}>
+        <ol ref={railRef} className={styles.rail}>
           {queue.map((entry, at) => (
             <li key={entry.vote.id}>
               <button
