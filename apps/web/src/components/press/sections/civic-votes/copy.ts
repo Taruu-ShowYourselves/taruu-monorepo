@@ -67,6 +67,17 @@ export interface CivicVotesCopy {
   readonly toOpen: string;
 }
 
+/** "In the last 30 days", agreeing with the count - the record's window. */
+const lastDays: Record<Locale, (days: Count) => string> = {
+  he: (days) =>
+    agree('he', days, {
+      one: 'ביום האחרון',
+      two: 'ביומיים האחרונים',
+      other: `ב-${days.text} הימים האחרונים`,
+    }),
+  en: (days) => agree('en', days, { one: 'in the last day', other: `in the last ${days.text} days` }),
+};
+
 export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
   he: {
     kicker: 'על השולחן בעירייה',
@@ -128,10 +139,11 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     recordSummary: (unanswered, closed, days) =>
       [
         agree('he', closed, { one: 'מתוך נושא אחד שנסגר', other: `מתוך ${closed.text} נושאים שנסגרו` }),
-        `ב-${days.text} הימים האחרונים -`,
+        `${lastDays.he(days)} -`,
         agree('he', unanswered, { one: 'נסגר בלי אף תשובה.', other: 'נסגרו בלי אף תשובה.' }),
       ].join(' '),
-    recordEmpty: (days) => `לא נסגרו נושאים ב-${days.text} הימים האחרונים.`,
+    recordEmpty: (days) =>
+      `לא נסגרו נושאים ${lastDays.he(days)}.`,
     closedOn: (date) => `נסגר ${date}`,
     closedEmpty: 'נסגר בלי אף תשובה',
     answeredCount: (count) => agree('he', count, { one: 'תושב אחד ענה', other: `${count.text} ענו` }),
@@ -148,9 +160,9 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
         one: 'One resident answered here',
         other: `${count.text} residents answered here`,
       }),
-    comments: (count) => agree('en', count, { one: '1 comment', other: `${count.text} comments` }),
+    comments: (count) => agree('en', count, { one: `${count.text} comment`, other: `${count.text} comments` }),
     reactions: (count) =>
-      agree('en', count, { one: '1 reaction', other: `${count.text} reactions` }),
+      agree('en', count, { one: `${count.text} reaction`, other: `${count.text} reactions` }),
     onSource: (facts) => `${facts} on the source post`,
     sourceLink: 'Source post',
     counted: (ago) => `counted ${ago}`,
@@ -181,13 +193,13 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     searchLabel: 'Search topics',
     searchPlaceholder: 'e.g. parking, kindergarten…',
     searchNone: 'No open topic like that.',
-    searchCount: (count) => agree('en', count, { one: '1 topic', other: `${count.text} topics` }),
+    searchCount: (count) => agree('en', count, { one: `${count.text} topic`, other: `${count.text} topics` }),
     clearConcerns: 'All',
     agendaTitle: "The Residents' Agenda",
     agendaDeck:
       'What residents raised in the city groups, item by item. Every item is open for your answer.',
     chapterOpen: (count) =>
-      agree('en', count, { one: '1 open item', other: `${count.text} open items` }),
+      agree('en', count, { one: `${count.text} open item`, other: `${count.text} open items` }),
     unclassified: 'Other Topics',
     notHeard: 'No resident heard yet',
     noneHeard: 'No item has an answer from residents here yet. Yours can be the first.',
@@ -199,10 +211,11 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     recordKnesset: 'In the Knesset',
     recordSummary: (_unanswered, closed, days) =>
       [
-        agree('en', closed, { one: 'of 1 topic', other: `of ${closed.text} topics` }),
-        `closed in the last ${days.text} days - closed with no answer at all.`,
+        agree('en', closed, { one: `of ${closed.text} topic`, other: `of ${closed.text} topics` }),
+        `closed ${lastDays.en(days)} - closed with no answer at all.`,
       ].join(' '),
-    recordEmpty: (days) => `No topic closed in the last ${days.text} days.`,
+    recordEmpty: (days) =>
+      `No topic closed ${lastDays.en(days)}.`,
     closedOn: (date) => `Closed ${date}`,
     closedEmpty: 'Closed with no answers',
     answeredCount: (count) => `${count.text} answered`,

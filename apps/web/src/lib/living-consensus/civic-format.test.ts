@@ -40,5 +40,9 @@ describe('civic format', () => {
     expect(unitWord(28, 'hour', 'en')).toBe('hours');
     expect(unitWord(1, 'day', 'en')).toBe('day');
     expect(unitWord(28, 'hour', 'he')).toBe('שעות');
+    // The Hebrew dual fuses its number ("שעתיים"); beside digits it is the plural word.
+    expect(unitWord(2, 'hour', 'he')).toBe('שעות');
+    expect(unitWord(2, 'minute', 'he')).toBe('דקות');
+    expect(unitWord(2, 'day', 'he')).toBe('ימים');
   });
 });

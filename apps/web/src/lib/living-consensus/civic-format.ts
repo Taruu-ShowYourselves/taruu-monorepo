@@ -56,16 +56,42 @@ export type PluralForms = Partial<Record<Intl.LDMLPluralRule, string>> & {
   readonly other: string;
 };
 
+const pluralRules = new Map<Locale, Intl.PluralRules>();
+const pluralRulesOf = (locale: Locale): Intl.PluralRules => {
+  const cached = pluralRules.get(locale);
+  if (cached) return cached;
+  const rules = new Intl.PluralRules(locale);
+  pluralRules.set(locale, rules);
+  return rules;
+};
+
 /** The form that agrees with `count` in `locale`, by Intl.PluralRules. */
 export const agree = (locale: Locale, count: Count, forms: PluralForms): string =>
-  forms[new Intl.PluralRules(locale).select(count.value)] ?? forms.other;
+  forms[pluralRulesOf(locale).select(count.value)] ?? forms.other;
 
-/** The unit's own word for `value` - "שעות", "day" - as Intl spells it. */
+/**
+ * The unit's own word to set beside `value` in digits - "שעות", "day" - as
+ * Intl spells it. Some forms fuse the number into the word (Hebrew's dual
+ * "שעתיים" carries its own two); beside digits that would say the number
+ * twice, so the word is taken from the next value Intl writes with digits.
+ * Plural classes cycle within the locale's category count, so the search is
+ * bounded by it.
+ */
 export function unitWord(value: number, unit: TimeUnit, locale: Locale): string {
-  return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' })
-    .formatToParts(value)
-    .filter((part) => part.type === 'unit')
-    .map((part) => part.value)
-    .join('')
-    .trim();
+  const format = new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' });
+  const wordBesideDigits = (n: number): string | null => {
+    const parts = format.formatToParts(n);
+    if (!parts.some((part) => part.type === 'integer')) return null;
+    return parts
+      .filter((part) => part.type === 'unit')
+      .map((part) => part.value)
+      .join('')
+      .trim();
+  };
+  const reach = pluralRulesOf(locale).resolvedOptions().pluralCategories.length;
+  for (let n = value; n <= value + reach; n++) {
+    const word = wordBesideDigits(n);
+    if (word) return word;
+  }
+  return '';
 }

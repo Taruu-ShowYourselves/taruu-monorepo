@@ -347,9 +347,15 @@
   white-space: nowrap;
 }
 
+/* "Next" keeps the forward end even when a narrow row wraps it alone. */
+.nav > :last-child {
+  margin-inline-start: auto;
+}
+
 .nav {
   display: flex;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
   justify-content: space-between;
   align-items: center;
 }
@@ -1235,11 +1241,15 @@
 /* Narrow screens: a row of choices is one scrolling strip, never a wall of
    wrapped rows above the content. Inline size containment keeps the strip's
    own width out of its grid track, so it scrolls instead of widening the
-   page; the padding keeps focus outlines unclipped and the equal negative
-   margin keeps the items on the text column. Last in the file, so it wins
-   over each row's own wrapping. */
-@media (max-width: 55.99rem) {
-  .towns,
+   page - which needs a stretching parent (both are block-level grid items);
+   in a shrink-to-fit context it would collapse. The padding keeps focus
+   outlines unclipped and the equal negative margin keeps the items on the
+   text column. The full town list inside "all towns" keeps wrapping: a strip
+   of every authority is no way to find one. A strip opens on its current
+   item where the browser supports scroll-initial-target. Last in the file,
+   so it wins over each row's own wrapping. */
+@media (width < 56rem) {
+  .towns:not(.allTowns .towns),
   .chips {
     flex-wrap: nowrap;
     contain: inline-size;
@@ -1252,10 +1262,15 @@
     margin-inline: calc(var(--strip-room) * -1);
   }
 
-  .towns > li,
+  .towns:not(.allTowns .towns) > li,
   .chips > * {
     flex: none;
     scroll-snap-align: start;
     white-space: nowrap;
+  }
+
+  .towns > li:has([aria-current]),
+  .chips > [aria-pressed='true'] {
+    scroll-initial-target: nearest;
   }
 }

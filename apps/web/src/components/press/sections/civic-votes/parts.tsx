@@ -145,6 +145,7 @@ export function SourceLine({ ballot, locale, t, now }: PartProps & { now: number
   if (!source) return <p className={styles.source}>{t.noSource}</p>;
   const ago = formatAgo(source.observedAt, now, locale);
   const facts = sourceFacts(t, source, locale);
+  if (!facts && !source.url) return null;
   return (
     <p className={styles.source}>
       {facts ? <span className={styles.nums}>{facts}</span> : null}

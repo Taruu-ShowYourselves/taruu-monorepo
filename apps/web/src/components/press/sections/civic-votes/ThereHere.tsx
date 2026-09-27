@@ -43,22 +43,24 @@ function Pair(props: VariantProps & { ballot: CivicBallot }) {
                   {t.commentsUnit(countOf(source.comments, locale))}
                 </span>
               </dd>
-              <dd className={styles.figureNote}>
-                {note}
-                {source.url ? (
-                  <>
-                    {note ? ' · ' : null}
-                    <a
-                      className={styles.sourceLink}
-                      href={source.url}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                    >
-                      {t.sourceLink}
-                    </a>
-                  </>
-                ) : null}
-              </dd>
+              {note || source.url ? (
+                <dd className={styles.figureNote}>
+                  {note}
+                  {source.url ? (
+                    <>
+                      {note ? ' · ' : null}
+                      <a
+                        className={styles.sourceLink}
+                        href={source.url}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                      >
+                        {t.sourceLink}
+                      </a>
+                    </>
+                  ) : null}
+                </dd>
+              ) : null}
             </>
           ) : (
             <dd className={styles.figureNote}>{t.noSource}</dd>

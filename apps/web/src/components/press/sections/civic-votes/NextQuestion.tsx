@@ -89,12 +89,14 @@ export function NextQuestion({
   const railRef = useRef<HTMLOListElement | null>(null);
   const reducedMotion = useReducedMotion();
 
-  // The strip follows the card, so the current question is always in it.
+  // The strip follows the card when the question changes - keyed on the
+  // question, not its position, so a live re-rank never moves the strip
+  // under the resident's finger or focus.
   useEffect(() => {
     const rail = railRef.current;
-    const item = rail?.children[index]?.firstElementChild;
+    const item = rail?.querySelector('[aria-current="true"]');
     if (rail && item instanceof HTMLElement) revealInStrip(rail, item, !reducedMotion);
-  }, [index, reducedMotion]);
+  }, [currentId, reducedMotion]);
 
   const go = useCallback(
     (to: number) => {

@@ -80,7 +80,7 @@ Guests follow `ParticipationFlow`'s existing sign-in redirect, which returns to 
 - Numbers use `tabular-nums` and are formatted with `Intl.NumberFormat`; deadlines use `Intl.RelativeTimeFormat`.
 - Every counted word agrees with its number: copy receives a `Count` (value and formatted text) and picks its form with `Intl.PluralRules`, so one resident is never "1 תושבים". Unit words beside a figure come from `Intl.NumberFormat` unit parts.
 - On narrow screens a row of choices (towns, concern chips, the V1 queue) is one scrolling strip, never wrapped rows stacked above the content; the page itself never scrolls sideways.
-- A zero interaction count is left out, not printed; a line with nothing left to count drops its "counted at" time too. A count already shown as a figure is not repeated in the note beside it.
+- A zero interaction count is left out of source lines and notes, not printed; a line with nothing left to count drops its "counted at" time too, and a line with nothing at all is not rendered. A count already shown as a figure is not repeated in the note beside it. A figure that is itself the comparison (There / Here) shows its zero.
 - State lives in the URL (`?scope=`, `?topic=`, `?cat=`).
 - Headlines use `text-wrap: balance`; loading copy ends with `…`.
 - Never `transition: all`. Set `touch-action: manipulation`, and `overscroll-behavior: contain` in sheets.
