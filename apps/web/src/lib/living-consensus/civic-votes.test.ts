@@ -7,6 +7,7 @@ import {
   composeDocket,
   composeHeadlines,
   composeQueue,
+  nextUnanswered,
   concernsOf,
   rankBallots,
   searchBallots,
@@ -128,5 +129,12 @@ describe('civic votes compositions', () => {
       [2, 'traffic', ['b']],
       [3, null, ['d']],
     ]);
+  });
+
+  it('moves on to the next unanswered question, never back', () => {
+    const queue = ['a', 'b', 'c', 'd'].map((id) => ballot(id, 10));
+    expect(nextUnanswered(queue, 0, new Set(['a', 'b']))).toBe(2);
+    expect(nextUnanswered(queue, 2, new Set(['a', 'c', 'd']))).toBe(-1);
+    expect(nextUnanswered(queue, 3, new Set())).toBe(-1);
   });
 });

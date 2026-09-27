@@ -61,6 +61,18 @@ const horizonOf = (hours: number): Horizon => {
 const byDeadline = (a: CivicBallot, b: CivicBallot) =>
   Date.parse(a.vote.endDate) - Date.parse(b.vote.endDate) || a.vote.id.localeCompare(b.vote.id);
 
+/**
+ * Next Question: after an answer, the next question still unanswered after
+ * `from` in the queue; -1 when the rest are answered. Never wraps back.
+ */
+export function nextUnanswered(
+  queue: readonly CivicBallot[],
+  from: number,
+  answered: { has: (voteId: string) => boolean }
+): number {
+  return queue.findIndex((ballot, at) => at > from && !answered.has(ballot.vote.id));
+}
+
 /** Closing Board: by deadline (the board's stated order), grouped by horizon. */
 export function composeBoard(ballots: readonly CivicBallot[], now: number): BoardGroup[] {
   const open = ballots.filter((ballot) => isOpenAt(ballot, now)).sort(byDeadline);

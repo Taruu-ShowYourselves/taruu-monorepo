@@ -33,6 +33,7 @@ function Story(props: VariantProps & { ballot: CivicBallot; tier: Tier }) {
         titleId={titleId}
         onAnswer={onAnswer}
         pendingId={pendingId}
+        answered={props.answered.get(ballot.vote.id) ?? null}
         size={tier === 'lead' ? 'large' : 'compact'}
       />
       {tier === 'lead' ? (

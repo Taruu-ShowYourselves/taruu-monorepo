@@ -237,6 +237,8 @@ interface TopicDialogProps {
    * sheet is opened programmatically, with no Radix trigger to return to.
    */
   returnFocus?: HTMLElement | null;
+  /** A ballot was recorded in this sheet - the caller may move on. */
+  onCast?: (voteId: string, optionId: string) => void;
   onClose: () => void;
   locale: Locale;
 }
@@ -250,6 +252,7 @@ export function TopicDialog({
   entry,
   intentOptionId = null,
   returnFocus = null,
+  onCast,
   onClose,
   locale,
 }: TopicDialogProps) {
@@ -290,7 +293,10 @@ export function TopicDialog({
               detail={detail}
               castOption={castOption}
               intentOptionId={intentOptionId}
-              onCast={setCastOption}
+              onCast={(optionId) => {
+                setCastOption(optionId);
+                onCast?.(topic.id, optionId);
+              }}
               locale={locale}
               t={t}
             />

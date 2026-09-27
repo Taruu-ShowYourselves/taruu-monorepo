@@ -12,4 +12,6 @@ export interface VariantProps {
   readonly topicHref: (voteId: string) => string;
   readonly onAnswer: Answer;
   readonly pendingId: string | null;
+  /** Topics answered in this visit - their answers give way to the result. */
+  readonly answered: ReadonlyMap<string, string>;
 }

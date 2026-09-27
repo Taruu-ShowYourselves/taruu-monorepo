@@ -25,14 +25,36 @@ export function AnswerGroup({
   titleId,
   onAnswer,
   pendingId,
+  answered = null,
   size = 'large',
 }: Omit<PartProps, 'locale'> & {
   titleId: string;
   onAnswer: Answer;
   pendingId: string | null;
+  /** The option the resident chose in this visit; its answers give way to the result. */
+  answered?: string | null;
   size?: 'large' | 'compact';
 }) {
   const pending = pendingId === ballot.vote.id;
+  const chosen = answered
+    ? (ballot.options.find((option) => option.id === answered)?.label ?? null)
+    : null;
+  if (answered) {
+    return (
+      <div role="group" aria-labelledby={titleId} className={styles.answers} data-size={size}>
+        <button
+          type="button"
+          className={styles.answeredButton}
+          onClick={(event: MouseEvent<HTMLButtonElement>) =>
+            onAnswer(ballot.vote.id, null, event.currentTarget)
+          }
+        >
+          <span aria-hidden="true">✓ </span>
+          {t.answeredYou(chosen ?? '')}
+        </button>
+      </div>
+    );
+  }
   return (
     <div
       role="group"

@@ -62,11 +62,14 @@ export function CivicVotesClient({
     topicHref,
     onAnswer: ballot.answer,
     pendingId: ballot.pendingId,
+    answered: ballot.answered,
   };
 
   return (
     <>
-      {variant === 'next' ? <NextQuestion {...shared} initialTopic={initialTopic} /> : null}
+      {variant === 'next' ? (
+        <NextQuestion {...shared} initialTopic={initialTopic} sheetOpen={ballot.entry !== null} />
+      ) : null}
       {variant === 'closing' ? <ClosingBoard {...shared} /> : null}
       {variant === 'there-here' ? <ThereHere {...shared} /> : null}
       {variant === 'concerns' ? (
@@ -85,6 +88,7 @@ export function CivicVotesClient({
         entry={ballot.entry}
         intentOptionId={ballot.intentOptionId}
         returnFocus={ballot.returnFocus}
+        onCast={ballot.recordCast}
         onClose={ballot.close}
         locale={locale}
       />

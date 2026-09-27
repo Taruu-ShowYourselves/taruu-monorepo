@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -11,7 +12,7 @@ import {
 } from 'react';
 import type { Locale } from '@/lib/i18n';
 import type { CivicBallot } from '@/lib/living-consensus/ballot';
-import { composeQueue } from '@/lib/living-consensus/civic-votes';
+import { composeQueue, nextUnanswered } from '@/lib/living-consensus/civic-votes';
 import { formatCount } from '@/lib/living-consensus/civic-format';
 import { CIVIC_VOTES } from '@/lib/living-consensus/params';
 import type { CivicVotesCopy } from './copy';
@@ -27,6 +28,9 @@ interface NextQuestionProps {
   readonly topicHref: (voteId: string) => string;
   readonly onAnswer: Answer;
   readonly pendingId: string | null;
+  readonly answered: ReadonlyMap<string, string>;
+  /** The topic sheet is open - the card does not move under it. */
+  readonly sheetOpen: boolean;
 }
 
 /** Reflect the current topic in the URL without a navigation. */
@@ -51,6 +55,8 @@ export function NextQuestion({
   topicHref,
   onAnswer,
   pendingId,
+  answered,
+  sheetOpen,
 }: NextQuestionProps) {
   const { queue } = useMemo(() => composeQueue(ballots, now), [ballots, now]);
   // The active topic keeps its identity while the queue re-ranks.
@@ -75,6 +81,17 @@ export function NextQuestion({
     },
     [queue]
   );
+
+  // Answered, and the sheet closed: the next unanswered question comes up by
+  // itself - once per answer, so stepping back to an answered one stays put.
+  const advancedFrom = useRef<string | null>(null);
+  useEffect(() => {
+    if (sheetOpen || !currentId || !answered.has(currentId)) return;
+    if (advancedFrom.current === currentId) return;
+    advancedFrom.current = currentId;
+    const next = nextUnanswered(queue, index, answered);
+    if (next !== -1) go(next);
+  }, [sheetOpen, answered, currentId, queue, index, go]);
 
   const forwardKey = locale === 'he' ? 'ArrowLeft' : 'ArrowRight';
   const backKey = locale === 'he' ? 'ArrowRight' : 'ArrowLeft';
@@ -134,6 +151,7 @@ export function NextQuestion({
           titleId={titleId}
           onAnswer={onAnswer}
           pendingId={pendingId}
+          answered={answered.get(ballot.vote.id) ?? null}
         />
         <div className={styles.evidence}>
           <SourceLine ballot={ballot} locale={locale} t={t} now={now} />
@@ -187,7 +205,12 @@ export function NextQuestion({
                 onClick={() => go(at)}
               >
                 <span className={styles.railIndex}>{formatCount(at + 1, locale)}</span>
-                <span className={styles.railText}>{entry.vote.title}</span>
+                <span className={styles.railText}>
+                  {entry.vote.title}
+                  {answered.has(entry.vote.id) ? (
+                    <span className={styles.railDone}> · ✓ {t.answeredMark}</span>
+                  ) : null}
+                </span>
               </button>
             </li>
           ))}

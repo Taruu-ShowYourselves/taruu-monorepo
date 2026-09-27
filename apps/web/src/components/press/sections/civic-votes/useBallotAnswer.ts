@@ -32,6 +32,12 @@ export function useBallotAnswer(topicHref: (voteId: string) => string) {
     [topic, topicHref]
   );
 
+  /** What the resident answered in this visit, by topic. */
+  const [answered, setAnswered] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const recordCast = useCallback((voteId: string, optionId: string) => {
+    setAnswered((current) => new Map(current).set(voteId, optionId));
+  }, []);
+
   const close = useCallback(() => {
     topic.close();
     setIntent(null);
@@ -44,5 +50,14 @@ export function useBallotAnswer(topicHref: (voteId: string) => string) {
       : null;
 
   // The dialog hands focus back to the pressed answer itself (`returnFocus`).
-  return { entry, intentOptionId, returnFocus: trigger, pendingId: topic.pendingId, answer, close };
+  return {
+    entry,
+    intentOptionId,
+    returnFocus: trigger,
+    pendingId: topic.pendingId,
+    answered,
+    recordCast,
+    answer,
+    close,
+  };
 }

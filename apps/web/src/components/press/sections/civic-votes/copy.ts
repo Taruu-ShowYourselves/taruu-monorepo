@@ -15,6 +15,8 @@ export interface CivicVotesCopy {
   readonly noSource: string;
   readonly answersFor: (title: string) => string;
   readonly prompt: string;
+  readonly answeredYou: (label: string) => string;
+  readonly answeredMark: string;
   readonly next: string;
   readonly previous: string;
   readonly queue: string;
@@ -70,6 +72,8 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     noSource: 'אין מקור ברשת לנושא הזה',
     answersFor: (title) => `תשובות: ${title}`,
     prompt: 'העירייה צריכה להחליט. מה עמדתך?',
+    answeredYou: (label) => (label ? `ענית: ${label} · לתוצאות` : 'ענית · לתוצאות'),
+    answeredMark: 'ענית',
     next: 'השאלה הבאה',
     previous: 'הקודמת',
     queue: 'השאלות של היום',
@@ -125,6 +129,9 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     noSource: 'No online source for this topic',
     answersFor: (title) => `Answers: ${title}`,
     prompt: 'The city has to decide. Where do you stand?',
+    answeredYou: (label) =>
+      label ? `You answered: ${label} · See Results` : 'You Answered · See Results',
+    answeredMark: 'answered',
     next: 'Next Question',
     previous: 'Previous',
     queue: "Today's Questions",

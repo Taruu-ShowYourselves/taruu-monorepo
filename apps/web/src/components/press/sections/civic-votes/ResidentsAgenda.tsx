@@ -40,6 +40,7 @@ function Item(props: VariantProps & { ballot: CivicBallot; number: string; stamp
         titleId={titleId}
         onAnswer={onAnswer}
         pendingId={pendingId}
+        answered={props.answered.get(ballot.vote.id) ?? null}
         size="compact"
       />
     </li>
