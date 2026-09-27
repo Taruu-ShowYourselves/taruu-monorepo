@@ -17,6 +17,7 @@ import { composeQueue, nextUnanswered } from '@/lib/living-consensus/civic-votes
 import { countOf, formatCount } from '@/lib/living-consensus/civic-format';
 import { CIVIC_VOTES } from '@/lib/living-consensus/params';
 import type { CivicVotesCopy } from './copy';
+import { Facts } from './Facts';
 import { AnswerGroup, AnsweredHere, SourceLine, TimeLeft, type Answer } from './parts';
 import styles from './CivicVotes.module.css';
 
@@ -163,10 +164,10 @@ export function NextQuestion({
         onPointerUp={onPointerUp}
         onPointerCancel={() => (swipe.current = null)}
       >
-        <div className={styles.cardMeta}>
+        <Facts as="div" className={styles.cardMeta}>
           <span className={styles.progress}>{position}</span>
           <TimeLeft ballot={ballot} locale={locale} t={t} now={now} />
-        </div>
+        </Facts>
         <h3 id={titleId} className={styles.question}>
           {ballot.vote.title}
         </h3>

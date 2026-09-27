@@ -6,6 +6,7 @@ import { composeAgenda } from '@/lib/living-consensus/civic-votes';
 import { countOf, formatCount } from '@/lib/living-consensus/civic-format';
 import type { CivicBallot } from '@/lib/living-consensus/ballot';
 import type { VariantProps } from './ListShared';
+import { Facts } from './Facts';
 import { AnswerGroup, SourceLine, TimeLeft, TopicTitle } from './parts';
 import styles from './CivicVotes.module.css';
 
@@ -18,12 +19,12 @@ function Item(props: VariantProps & { ballot: CivicBallot; number: string; stamp
         {number}
       </span>
       <div className={styles.agendaBody}>
-        <div className={styles.agendaMeta}>
+        <Facts as="div" className={styles.agendaMeta}>
           <TimeLeft ballot={ballot} locale={locale} t={t} now={now} />
           {stamped && ballot.vote.participants === 0 ? (
             <span className={styles.stamp}>{t.notHeard}</span>
           ) : null}
-        </div>
+        </Facts>
         <TopicTitle
           ballot={ballot}
           id={titleId}

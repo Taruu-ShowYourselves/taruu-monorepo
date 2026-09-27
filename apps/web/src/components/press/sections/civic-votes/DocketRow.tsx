@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { CIVIC_CATEGORY_LABELS } from '@sync/shared';
 import type { CivicBallot } from '@/lib/living-consensus/ballot';
 import type { VariantProps } from './ListShared';
+import { Facts } from './Facts';
 import { AnswerGroup, SourceLine, TimeLeft, TopicTitle } from './parts';
 import styles from './CivicVotes.module.css';
 
@@ -17,11 +18,11 @@ export function DocketRow(
   return (
     <li className={styles.docketRow}>
       <div className={styles.docketText}>
-        <p className={styles.docketMeta}>
+        <Facts className={styles.docketMeta}>
           {ballot.vote.category ? CIVIC_CATEGORY_LABELS[ballot.vote.category][locale] : null}
           {note}
           <TimeLeft ballot={ballot} locale={locale} t={t} now={now} />
-        </p>
+        </Facts>
         <TopicTitle
           ballot={ballot}
           id={titleId}

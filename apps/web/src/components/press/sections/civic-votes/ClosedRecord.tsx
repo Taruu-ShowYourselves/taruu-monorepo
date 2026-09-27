@@ -9,6 +9,7 @@ import {
 import { countOf, formatCount } from '@/lib/living-consensus/civic-format';
 import { CIVIC_VOTES } from '@/lib/living-consensus/params';
 import type { CivicVotesCopy } from './copy';
+import { Facts } from './Facts';
 import styles from './CivicVotes.module.css';
 
 interface Column {
@@ -43,14 +44,14 @@ export function Closure({
   const shares = sharesOf(ballot);
   return (
     <li className={styles.closure}>
-      <p className={styles.closureMeta}>
+      <Facts className={styles.closureMeta}>
         <time dateTime={ballot.closedAt}>{t.closedOn(dateOf(ballot.closedAt, locale))}</time>
         {isUnanswered(ballot) ? null : (
           <span className={styles.nums}>
             {t.answeredCount(countOf(ballot.participants, locale))}
           </span>
         )}
-      </p>
+      </Facts>
       <Title className={styles.rowTitle}>{ballot.title}</Title>
       {isUnanswered(ballot) ? (
         stamped ? <p className={styles.stampLine}>{t.closedEmpty}</p> : null

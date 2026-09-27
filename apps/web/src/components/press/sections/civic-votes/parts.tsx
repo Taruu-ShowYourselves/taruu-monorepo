@@ -5,6 +5,7 @@ import type { Locale } from '@/lib/i18n';
 import type { CivicBallot, SourceActivity } from '@/lib/living-consensus/ballot';
 import { countOf, formatAgo, formatTimeLeft } from '@/lib/living-consensus/civic-format';
 import type { CivicVotesCopy } from './copy';
+import { Facts } from './Facts';
 import styles from './CivicVotes.module.css';
 
 export type Answer = (voteId: string, optionId: string | null, from: HTMLElement | null) => void;
@@ -147,7 +148,7 @@ export function SourceLine({ ballot, locale, t, now }: PartProps & { now: number
   const facts = sourceFacts(t, source, locale);
   if (!facts && !source.url) return null;
   return (
-    <p className={styles.source}>
+    <Facts className={styles.source}>
       {facts ? <span className={styles.nums}>{facts}</span> : null}
       {facts && ago ? <span className={styles.counted}>{t.counted(ago)}</span> : null}
       {source.url ? (
@@ -161,7 +162,7 @@ export function SourceLine({ ballot, locale, t, now }: PartProps & { now: number
           <span aria-hidden="true"> ↗</span>
         </a>
       ) : null}
-    </p>
+    </Facts>
   );
 }
 

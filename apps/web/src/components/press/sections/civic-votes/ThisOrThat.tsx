@@ -6,6 +6,7 @@ import { composeDuel, composeQueue } from '@/lib/living-consensus/civic-votes';
 import { countOf } from '@/lib/living-consensus/civic-format';
 import type { CivicBallot } from '@/lib/living-consensus/ballot';
 import type { VariantProps } from './ListShared';
+import { Facts } from './Facts';
 import { AnswerGroup, SourceLine, TimeLeft } from './parts';
 import styles from './CivicVotes.module.css';
 
@@ -18,10 +19,10 @@ function DuelCard(
   const titleId = useId();
   return (
     <article className={styles.duelCard} aria-labelledby={titleId}>
-      <p className={styles.docketMeta}>
+      <Facts className={styles.docketMeta}>
         {ballot.vote.category ? CIVIC_CATEGORY_LABELS[ballot.vote.category][locale] : null}
         <TimeLeft ballot={ballot} locale={locale} t={t} now={now} />
-      </p>
+      </Facts>
       <h4 id={titleId} className={styles.duelTitle}>
         {ballot.vote.title}
       </h4>
