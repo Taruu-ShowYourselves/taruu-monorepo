@@ -29,10 +29,13 @@ function Closure({
   ballot,
   locale,
   t,
+  stamped,
 }: {
   ballot: ClosedBallot;
   locale: Locale;
   t: CivicVotesCopy;
+  /** Stamp an unanswered closure; off when the summary already says every one was. */
+  stamped: boolean;
 }) {
   const shares = sharesOf(ballot);
   return (
@@ -47,7 +50,7 @@ function Closure({
       </p>
       <h4 className={styles.rowTitle}>{ballot.title}</h4>
       {isUnanswered(ballot) ? (
-        <p className={styles.stampLine}>{t.closedEmpty}</p>
+        stamped ? <p className={styles.stampLine}>{t.closedEmpty}</p> : null
       ) : (
         <ul className={styles.results}>
           {ballot.results.map((result, index) => (
@@ -95,6 +98,8 @@ export function ClosedRecord({
       <div className={styles.recordColumns}>
         {columns.map((column) => {
           const record = column.ballots ? composeRecord(column.ballots) : null;
+          // When every recent closure went unanswered the figure says so once.
+          const stamped = record ? !record.recent.every(isUnanswered) : true;
           return (
             <section key={column.key} className={styles.recordColumn} aria-label={column.heading}>
               <h3 className={styles.chapterTitle}>{column.heading}</h3>
@@ -116,7 +121,13 @@ export function ClosedRecord({
                   </div>
                   <ol className={styles.closures}>
                     {record.recent.map((ballot) => (
-                      <Closure key={ballot.id} ballot={ballot} locale={locale} t={t} />
+                      <Closure
+                        key={ballot.id}
+                        ballot={ballot}
+                        locale={locale}
+                        t={t}
+                        stamped={stamped}
+                      />
                     ))}
                   </ol>
                 </>

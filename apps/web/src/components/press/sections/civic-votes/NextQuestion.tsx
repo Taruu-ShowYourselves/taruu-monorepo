@@ -218,7 +218,7 @@ export function NextQuestion({
       </article>
 
       <nav aria-label={t.queue}>
-        <h4 className={styles.railTitle}>{t.queue}</h4>
+        <h3 className={styles.railTitle}>{t.queue}</h3>
         <ol ref={railRef} className={styles.rail}>
           {queue.map((entry, at) => (
             <li key={entry.vote.id}>
