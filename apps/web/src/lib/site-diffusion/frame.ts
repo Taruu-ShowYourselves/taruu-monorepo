@@ -37,20 +37,39 @@ export function stylesUrlOf(wsUrl: string): string | null {
   }
 }
 
+/** The model texture's terms (§3a, phase B): present when the service serves this client's contract. */
+export interface TextureTerms {
+  readonly width: number;
+}
+
 /** How a separated style prints (the service's style row): what a local print needs. */
-export interface StylePrint {
+export interface SeparatePrint {
+  readonly kind: 'separate';
   /** Distance between halftone dots, frame px; 0 = unscreened. */
   readonly cell: number;
   /** Share of the page's own lightness in the shown frame. */
   readonly keepLuma: number;
   /** The screen's order (`screen_ranks`), row-major (2·cell)²; empty when unscreened. */
   readonly ranks: readonly number[];
-  /**
-   * The model texture's terms (§3a, phase B): present when the service serves
-   * the print contract this client prints under.
-   */
-  readonly texture?: { readonly width: number };
+  readonly texture?: TextureTerms;
 }
+
+/**
+ * How a blend style prints (§3a, phase C): the page with the model's material
+ * over it. Printed locally only with the model's texture - without it the
+ * print would be the page itself.
+ */
+export interface BlendPrint {
+  readonly kind: 'blend';
+  /** Shares of the page's own lightness and colour in the style's reading. */
+  readonly keepLuma: number;
+  readonly keepChroma: number;
+  /** How much more colourful than the page a pixel may become, Lab units. */
+  readonly chromaHeadroom: number;
+  readonly texture: TextureTerms;
+}
+
+export type StylePrint = SeparatePrint | BlendPrint;
 
 /** The frame a texture request sends: `width` wide, the capture's aspect. */
 export function textureSize(source: Size, width: number): Size {
@@ -118,29 +137,42 @@ export function textureEventOf(header: unknown): TextureEvent {
 export interface RestyleStyle {
   readonly id: string;
   readonly label: { readonly he: string; readonly en: string };
-  /** Present for separated styles - those a capable client prints locally. */
+  /** How a capable client prints the style locally; absent: only the service prints it. */
   readonly print?: StylePrint;
 }
 
+const isShare = (value: unknown): value is number =>
+  typeof value === 'number' && value >= 0 && value <= 1;
+
+/**
+ * A style row's print terms. A row without a kind is a separated print (a
+ * contract 2 service); an unknown kind, or a blend this client cannot get
+ * textures for, is not printed locally - the service path prints it.
+ */
 function parsePrint(value: unknown): StylePrint | undefined {
   if (!value || typeof value !== 'object') return undefined;
-  const { cell, keepLuma, ranks, contract, textureWidth } = value as {
-    cell?: unknown;
-    keepLuma?: unknown;
-    ranks?: unknown;
-    contract?: unknown;
-    textureWidth?: unknown;
-  };
-  if (typeof cell !== 'number' || !Number.isInteger(cell) || cell < 0) return undefined;
-  if (typeof keepLuma !== 'number' || keepLuma < 0 || keepLuma > 1) return undefined;
-  if (!Array.isArray(ranks) || !ranks.every((rank) => Number.isInteger(rank))) return undefined;
-  const print = { cell, keepLuma, ranks: ranks as number[] };
-  const textured =
+  const row = value as Record<string, unknown>;
+  const { kind = 'separate', keepLuma, contract, textureWidth } = row;
+  if (!isShare(keepLuma)) return undefined;
+  const texture =
     contract === SITE_DIFFUSION.printContract &&
     typeof textureWidth === 'number' &&
     Number.isInteger(textureWidth) &&
-    textureWidth > 0;
-  return textured ? { ...print, texture: { width: textureWidth } } : print;
+    textureWidth > 0
+      ? { width: textureWidth }
+      : undefined;
+  if (kind === 'blend') {
+    const { keepChroma, chromaHeadroom } = row;
+    if (!texture || !isShare(keepChroma)) return undefined;
+    if (typeof chromaHeadroom !== 'number' || chromaHeadroom < 0) return undefined;
+    return { kind, keepLuma, keepChroma, chromaHeadroom, texture };
+  }
+  if (kind !== 'separate') return undefined;
+  const { cell, ranks } = row;
+  if (typeof cell !== 'number' || !Number.isInteger(cell) || cell < 0) return undefined;
+  if (!Array.isArray(ranks) || !ranks.every((rank) => Number.isInteger(rank))) return undefined;
+  const print: SeparatePrint = { kind, cell, keepLuma, ranks: ranks as number[] };
+  return texture ? { ...print, texture } : print;
 }
 
 export function parseStyles(body: unknown): RestyleStyle[] {

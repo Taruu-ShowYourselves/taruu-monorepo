@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captureTimeOf, inputLatency, rateWindow } from './print-metrics';
+import { captureTimeOf, inputLatency, rateWindow, spanWindow } from './print-metrics';
 
 describe('print metrics', () => {
   it('counts events per second over the trailing window', () => {
@@ -20,6 +20,13 @@ describe('print metrics', () => {
     latency.input(200);
     latency.printed(210, 220);
     expect(latency.median()).toBe(30);
+  });
+
+  it('keeps the median of the most recent spans', () => {
+    const spans = spanWindow(3);
+    expect(spans.median()).toBeNull();
+    [500, 40, 60, 50].forEach(spans.add);
+    expect(spans.median()).toBe(50);
   });
 
   it('trusts a capture stamp only on the page clock', () => {

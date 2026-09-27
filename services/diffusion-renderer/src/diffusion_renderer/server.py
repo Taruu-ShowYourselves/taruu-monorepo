@@ -8,7 +8,7 @@ a slow device drops frames, it does not queue them.
 Three request kinds share the contract: a guide sketch for the civic field, a
 captured page frame to restyle for Site Diffusion (docs/SITE_DIFFUSION.md),
 and a model-width page frame whose model texture a client prints itself
-(§3a, phase B).
+(§3a, phases B and C - any style).
 Sessions are anonymous; nothing but an image, a style id and a revision number
 ever arrives, and nothing is stored.
 """
@@ -150,8 +150,9 @@ def check_request(request: Request, max_side: int, max_frame_side: int | None = 
             raise ProtocolError("this style prints through a palette; none was sent")
         check_image(request.frame_jpeg, max_frame_side or max_side, "JPEG")
     elif isinstance(request, TextureRequest):
-        if request.style not in BY_ID or not BY_ID[request.style].separation:
-            raise ProtocolError("a texture is for a style the client prints")
+        # Every style prints on a capable client (§3a): a texture serves any of them.
+        if request.style not in BY_ID:
+            raise ProtocolError("unknown style")
         if request.contract != PRINT_CONTRACT:
             raise ProtocolError(f"print contract {PRINT_CONTRACT} is served; update the client")
         # The texture frame is model-sized: nothing larger ever needs the model.
@@ -200,8 +201,9 @@ def render_sync(renderer: GuideRenderer, request: Request) -> tuple[bytes, float
                 style.keep_luma,
             )
         else:
-            generated = frame.image.resize(page.size, Image.Resampling.BICUBIC)
-            shown = blend(generated, page, style)
+            # The blend enlarges the model's frame by the print contract itself.
+            paper = request.palette.paper if request.palette is not None else None
+            shown = blend(frame.image.convert("RGB"), page, style, paper)
         return encode_jpeg(shown), frame.latency_ms
     guide = decode_image(request.guide_png, config.max_side)
     control = request.control if request.control is not None else config.default_control

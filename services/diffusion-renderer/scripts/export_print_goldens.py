@@ -5,7 +5,9 @@ prints the same thing on the GPU; its CPU reference is checked against these
 fixtures stage by stage - drum, photo, knockout and screen masks exactly, RGB
 within one byte. Texture cases (print contract 2) also carry the model's own
 frame at its size and the contract's enlargement of it (`generated`), checked
-exactly. Lossless: every array is raw bytes, base64.
+exactly. Blend cases (print contract 3, phase C) carry each blend style's
+marks, core and page weight - checked exactly - and the print, RGB within one
+byte. Lossless: every array is raw bytes, base64.
 
     uv run python scripts/export_print_goldens.py <out.json>
 """
@@ -20,10 +22,27 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from diffusion_renderer.contract import upscale_bilinear
+from diffusion_renderer.contract import (
+    CONTRAST_PARTNERS,
+    ENCODE_EDGES,
+    ROOT_STEPS,
+    cube_root,
+    inverse_root,
+    upscale_bilinear,
+)
 from diffusion_renderer.protocol import InkMap, Palette
-from diffusion_renderer.restyle import _LINEAR, lightness, separate_planes
+from diffusion_renderer.restyle import (
+    _LINEAR,
+    _RGB_TO_XYZ,
+    _TO_WHITE,
+    _WHITE,
+    _XYZ_TO_RGB,
+    blend_planes,
+    lightness,
+    separate_planes,
+)
 from diffusion_renderer.screen import screen_ranks, screen_tile
+from diffusion_renderer.styles import BY_ID
 
 PAPER = (247, 246, 242)
 INK = (25, 24, 22)
@@ -112,6 +131,44 @@ def case(name, image, palette, regions, images, origin, cell, keep_luma=1.0, tex
     }
 
 
+def blend_case(name, image, style_id, texture, paper=PAPER):
+    style = BY_ID[style_id]
+    planes = blend_planes(texture, image, style, paper)
+    return {
+        "name": name,
+        "style": style_id,
+        "width": image.width,
+        "height": image.height,
+        "keepLuma": style.keep_luma,
+        "keepChroma": style.keep_chroma,
+        "chromaHeadroom": style.chroma_headroom,
+        "paper": list(paper) if paper else None,
+        "page": b64(np.asarray(image, dtype=np.uint8)),
+        "model": b64(np.asarray(texture, dtype=np.uint8)),
+        "modelWidth": texture.width,
+        "modelHeight": texture.height,
+        "generated": b64(planes.generated),
+        "marks": b64(planes.marks.astype(np.uint8)),
+        "core": b64(planes.core.astype(np.uint8)),
+        "weight": b64(planes.weight.astype(np.float32)),
+        "rgb": b64(planes.rgb),
+    }
+
+
+def roots() -> dict:
+    """The contract's roots over the ranges the print takes them on: every
+    f(t) of Lab (t past (6/29)^3 to past white) and chroma squares."""
+    cube_in = np.linspace((6 / 29) ** 3, 1.1, 4099, dtype=np.float32)
+    square_in = np.geomspace(1e-6, 1e5, 4099, dtype=np.float32)
+    return {
+        "steps": {str(degree): steps for degree, steps in ROOT_STEPS.items()},
+        "cubeIn": b64(cube_in),
+        "cube": b64(cube_root(cube_in)),
+        "squareIn": b64(square_in),
+        "inverseSquare": b64(inverse_root(square_in, 2)),
+    }
+
+
 def main(out: str) -> None:
     riso = Palette(paper=PAPER, ink=INK, spots=(RED, GREEN))
     small = page(37, 29)
@@ -159,6 +216,15 @@ def main(out: str) -> None:
             model(23, 15, 3),
         ),
     ]
+    blends = [
+        blend_case("blend-press", big, "press", model(16, 10, 5)),
+        blend_case("blend-clay", big, "clay", model(11, 7, 6)),
+        blend_case("blend-woodcut", sparse(), "woodcut", model(9, 7, 7)),
+        # No palette sent: edges alone mark the page.
+        blend_case("blend-no-paper", small, "clay", model(8, 6, 8), paper=None),
+        # A model as wide as the frame: the core and the feather are one pixel.
+        blend_case("blend-same-size", small, "press", model(37, 29, 9)),
+    ]
     tiles = {
         str(cell): {"ranks": screen_ranks(cell).ravel().tolist(), "tile": b64(screen_tile(cell))}
         for cell in range(1, 9)
@@ -171,6 +237,16 @@ def main(out: str) -> None:
         "greyLightness": b64(lightness(greys)[0].astype(np.float32)),
         "tiles": tiles,
         "cases": cases,
+        "encodeEdges": b64(ENCODE_EDGES.astype(np.float32)),
+        "lab": {
+            "rgbToXyz": b64(_RGB_TO_XYZ.astype(np.float32)),
+            "xyzToRgb": b64(_XYZ_TO_RGB.astype(np.float32)),
+            "white": b64(_WHITE.astype(np.float32)),
+            "toWhite": b64(_TO_WHITE.astype(np.float32)),
+        },
+        "contrastPartners": CONTRAST_PARTNERS.astype(np.int32).tolist(),
+        "roots": roots(),
+        "blends": blends,
     }
     Path(out).write_text(json.dumps(body, separators=(",", ":")) + "\n")
 

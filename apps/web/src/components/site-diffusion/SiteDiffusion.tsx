@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -11,6 +12,7 @@ import {
 } from 'react';
 import { usePathname } from 'next/navigation';
 import { breakpoints } from '@sync/design-tokens/spacing';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import type { Locale } from '@/lib/i18n';
 import { parseStyles, stylesUrlOf, type RestyleStyle } from '@/lib/site-diffusion/frame';
@@ -31,9 +33,17 @@ const COPY: Record<
     toggle: string;
     off: string;
     label: string;
-    disclosure: string;
-    /** Riso prints here, and a reduced picture goes to the style service for its texture. */
-    disclosureTextured: string;
+    /*
+     * The disclosure (R9), said before capture and composed from what the
+     * catalogue says of each style: printed on this device (with or without a
+     * reduced picture going out for the model's texture), or sent whole to
+     * the style service - as every style is on a device that cannot print it.
+     */
+    printedHere: string;
+    printedHereTextured: string;
+    servedWhereUnprinted: string;
+    servedAll: string;
+    neverCaptured: string;
     requestingLocal: string;
     requestingTextured: string;
     status: Record<RestyleStatus, string>;
@@ -43,10 +53,13 @@ const COPY: Record<
     toggle: 'עיצוב חי',
     off: 'כבוי',
     label: 'עיצוב חי של האתר',
-    disclosure:
-      'דפוס ריסו מודפס במכשיר הזה ותמונת הדף אינה יוצאת ממנו. בסגנונות האחרים תמונת הדף נשלחת לשירות העיצוב בכל רגע. דפי חשבון, תשלום וזיהוי לעולם אינם נלכדים.',
-    disclosureTextured:
-      'דפוס ריסו מודפס במכשיר הזה, ותמונה מוקטנת של הדף נשלחת לשירות העיצוב בשביל המרקם. בסגנונות האחרים תמונת הדף נשלחת לשירות העיצוב בכל רגע. דפי חשבון, תשלום וזיהוי לעולם אינם נלכדים.',
+    printedHere: 'הסגנונות מודפסים במכשיר הזה, ותמונת הדף נשארת בו.',
+    printedHereTextured:
+      'הסגנונות מודפסים במכשיר הזה, ותמונה מוקטנת של הדף נשלחת לשירות העיצוב בשביל המרקם.',
+    servedWhereUnprinted:
+      'סגנון שהמכשיר הזה אינו יכול להדפיס שולח את תמונת הדף לשירות העיצוב בכל רגע.',
+    servedAll: 'הסגנונות שולחים את תמונת הדף לשירות העיצוב בכל רגע.',
+    neverCaptured: 'דפי חשבון, תשלום וזיהוי לעולם אינם נלכדים.',
     requestingLocal: 'ממתין לאישור שיתוף הלשונית… ההדפסה נשארת במכשיר הזה.',
     requestingTextured:
       'ממתין לאישור שיתוף הלשונית… ההדפסה במכשיר הזה, ותמונה מוקטנת של הדף תישלח לשירות העיצוב.',
@@ -64,10 +77,13 @@ const COPY: Record<
     toggle: 'Live style',
     off: 'Off',
     label: 'Live site style',
-    disclosure:
-      'Riso prints on this device: the page picture never leaves it. The other styles send a picture of the page to the style service continuously. Account, payment and identity pages are never captured.',
-    disclosureTextured:
-      'Riso prints on this device, and a reduced picture of the page is sent to the style service for its texture. The other styles send a picture of the page to the style service continuously. Account, payment and identity pages are never captured.',
+    printedHere: 'Styles print on this device, and the page picture stays on it.',
+    printedHereTextured:
+      'Styles print on this device, and a reduced picture of the page goes to the style service for their texture.',
+    servedWhereUnprinted:
+      'A style this device cannot print sends a picture of the page to the style service continuously.',
+    servedAll: 'Styles send a picture of the page to the style service continuously.',
+    neverCaptured: 'Account, payment and identity pages are never captured.',
     requestingLocal: 'Waiting for tab-share permission… printing stays on this device.',
     requestingTextured:
       'Waiting for tab-share permission… printing stays on this device; a reduced picture of the page goes to the style service.',
@@ -109,17 +125,19 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
   const [supported, setSupported] = useState(false);
   const [debug, setDebug] = useState(false);
   // The control folds to one button below the md breakpoint, so it never covers the page.
-  const [wide, setWide] = useState(false);
-  const [expanded, setExpanded] = useState<boolean | null>(null);
-  const open = expanded ?? wide;
+  const wide = useMediaQuery(`(min-width: ${breakpoints.md}px)`);
+  // A reader's fold or unfold holds for the layout it was made in; a new layout starts at its own.
+  const [expanded, setExpanded] = useState<{ readonly wide: boolean; readonly open: boolean }>();
+  const open = expanded?.wide === wide ? expanded.open : wide;
   const toggleRef = useRef<HTMLButtonElement | null>(null);
+  const chipsId = useId();
+  const disclosureId = useId();
   // Dialogs and menus portal here, inside the captured root (R2a).
   const [portalHost, setPortalHost] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setSupported(isRestyleSupported());
     setDebug(new URLSearchParams(window.location.search).has(SITE_DIFFUSION.printDebugParam));
-    setWide(window.matchMedia(`(min-width: ${breakpoints.md}px)`).matches);
   }, []);
 
   // The catalogue is what the service can render; a service still starting is asked again.
@@ -159,7 +177,8 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
         : null,
     [supported]
   );
-  // A separated style prints on this device when it can (§3a); otherwise the service prints it.
+  // A printed style (separated or blended) prints on this device when it can (§3a);
+  // otherwise the service prints it.
   const printRow = catalogue.find((entry) => entry.id === style)?.print ?? null;
   const [printUnavailable, setPrintUnavailable] = useState(false);
   const local = printRow !== null && !printUnavailable;
@@ -174,12 +193,14 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
     output.dataset.captureFps = String(metrics.captureFps);
     output.dataset.latencyMs = String(metrics.inputLatencyMs ?? '');
     output.dataset.textureFps = String(metrics.textureFps ?? '');
+    output.dataset.textureLagMs = String(metrics.textureLagMs ?? '');
     output.textContent = [
       `display ${metrics.displayFps.toFixed(0)} fps`,
       `capture ${metrics.captureFps.toFixed(0)} fps`,
       `input→print ${metrics.inputLatencyMs === null ? '–' : `${metrics.inputLatencyMs.toFixed(0)} ms`}`,
       metrics.latencySource ? `(${metrics.latencySource} clock)` : '',
       metrics.textureFps === null ? '' : `texture ${metrics.textureFps.toFixed(0)} fps`,
+      metrics.textureLagMs === null ? '' : `model round trip ${metrics.textureLagMs.toFixed(0)} ms`,
     ]
       .filter(Boolean)
       .join(' · ');
@@ -218,10 +239,16 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
     }
   }, [pathname, allowed, stop, invalidate]);
 
+  // Folding hides the chip that may hold focus: focus goes back to the fold's own button.
+  const fold = () => {
+    setExpanded({ wide, open: false });
+    toggleRef.current?.focus();
+  };
+
   const choose = (next: string | null) => {
     setStyle(next);
     // Folded, the choice closes the chips so the restyled page is in view.
-    if (!wide) setExpanded(false);
+    if (!wide) fold();
     if (next === null) restyle.stop();
     // Capture needs this click's user activation; ask only when not already sharing.
     else if (!restyle.active) void restyle.start();
@@ -232,7 +259,8 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
   const localStatus: RestyleStatus =
     printStatus === 'failed' ? 'unsupported' : printing ? 'streaming' : 'connecting';
   const status = local && restyle.active ? localStatus : restyle.status;
-  // Phase B: a printed style's texture sends a reduced picture of the page - said before capture (R9).
+  // What leaves this device, said before capture (R9).
+  const printedAny = catalogue.some((entry) => entry.print !== undefined);
   const textured = catalogue.some((entry) => entry.print?.texture !== undefined);
   const statusText =
     status === 'requesting' && printRow !== null && !printUnavailable
@@ -240,7 +268,12 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
         ? t.requestingTextured
         : t.requestingLocal
       : t.status[status];
-  const disclosure = textured ? t.disclosureTextured : t.disclosure;
+  const disclosure = [
+    ...(printedAny
+      ? [textured ? t.printedHereTextured : t.printedHere, t.servedWhereUnprinted]
+      : [t.servedAll]),
+    t.neverCaptured,
+  ].join(' ');
 
   return (
     <SiteRestyleContext.Provider value={restyle.active && style !== null}>
@@ -274,8 +307,7 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
           className={styles.control}
           onKeyDown={(event) => {
             if (event.key !== 'Escape' || !open) return;
-            setExpanded(false);
-            toggleRef.current?.focus();
+            fold();
           }}
         >
           <button
@@ -283,24 +315,24 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
             type="button"
             className={styles.toggle}
             aria-expanded={open}
-            aria-controls="site-diffusion-styles"
+            aria-controls={chipsId}
             title={disclosure}
-            onClick={() => setExpanded(!open)}
+            onClick={() => setExpanded({ wide, open: !open })}
           >
             <span className={styles.controlLabel}>{t.toggle}</span>
             <span className={styles.current}>
               {catalogue.find((entry) => entry.id === style)?.label[locale] ?? t.off}
             </span>
           </button>
-          <span id="site-diffusion-disclosure" className={styles.disclosure}>
+          <span id={disclosureId} className={styles.disclosure}>
             {disclosure}
           </span>
           <div
-            id="site-diffusion-styles"
+            id={chipsId}
             className={styles.chips}
             role="group"
             aria-label={t.label}
-            aria-describedby="site-diffusion-disclosure"
+            aria-describedby={disclosureId}
             hidden={!open}
           >
             <button
@@ -317,6 +349,7 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
                 type="button"
                 className={styles.chip}
                 aria-pressed={style === entry.id}
+                data-style-id={entry.id}
                 onClick={() => choose(entry.id)}
               >
                 {entry.label[locale]}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isWanted, landed, nextSlot, noLayers, shownLayers, staled } from './model-layers';
+import { fading, isWanted, landed, nextSlot, noLayers, shownLayers, staled } from './model-layers';
 import { SITE_DIFFUSION } from './params';
 
 const size = { width: 256, height: 144 };
@@ -32,6 +32,15 @@ describe('model layers', () => {
 
     const done = shownLayers(second, 110 + SITE_DIFFUSION.crossfadeMs);
     expect(done).toEqual({ current: second.current, previous: null, mix: 1 });
+  });
+
+  it('is fading only while an outgoing layer still shows', () => {
+    const first = landed(noLayers<string>(), texture(1, 0, 50), true);
+    expect(fading(first, 50)).toBe(false);
+    const second = landed(first, texture(2, 60, 110), true);
+    expect(fading(second, 110)).toBe(true);
+    expect(fading(second, 110 + SITE_DIFFUSION.crossfadeMs)).toBe(false);
+    expect(fading(landed(first, texture(2, 60, 110), false), 110)).toBe(false);
   });
 
   it('cuts without fading when asked, and shows the first texture at once', () => {

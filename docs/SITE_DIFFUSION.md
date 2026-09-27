@@ -176,10 +176,10 @@ through `SiteRestyleContext`: the site frame already restyles their pixels.
 contributes ink and paper texture only, so the page stays the original UI (R5).
 The chroma bound caps colourfulness, not hue: grey newsprint stays near grey
 at every style, while a heavier material may shift a coloured element's hue
-within its own chroma (clay can turn the site red toward purple). The bound
-holds in Lab to within the RGB/JPEG round trip (about 2 units). Lab a/b are
-signed; Pillow's LAB buffer stores them as int8 and the blend decodes them as
-such.
+within its own chroma (clay can turn the site red toward purple). The blend
+works in float32 CIELAB as the print contract defines it (§3a, phase C), so
+the bound holds up to the final 8-bit encode, and the page's own marks print
+unchanged.
 
 **Separation** (`riso`, R5a). Each request carries two things the service
 cannot know:
@@ -237,10 +237,11 @@ Measured on the reference machine (M2 Pro, MPS, fp16), one restyle frame at
 | 256 | 69 ms | 101 ms | ≈ 6 fps |
 
 A round trip per displayed frame cannot meet R12. Separation is a
-deterministic function of the page, the ink map and the palette; only the
-model's contribution needs the model. So `riso` runs on two clocks. The other
-styles keep the service path: a scalar lightness cannot carry their generated
-chroma.
+deterministic function of the page, the ink map and the palette, and so is
+every other style's blend once the model's frame is in hand; only the model's
+contribution needs the model. So every style runs on two clocks:
+`riso` separates (phases A and B), and `press`, `clay` and `woodcut` blend the
+model's colour in Lab around the page's own marks (phase C).
 
 R12 is measured as three numbers, never as one: display fps (the print
 canvas's rAF), fresh-capture fps (new video frames consumed per second), and
@@ -298,8 +299,9 @@ mixes the model in. It runs in a dedicated GL canvas beside
 **Shared constants.** The screen's ranked tile is the one thing a GPU could
 compute differently: `Math.cos` breaks ties in the ranking differently from
 numpy for some cells. So the service owns the ranks (`screen.py`), and every
-separated style publishes `print: {cell, keepLuma, ranks, contract,
-textureWidth}` in the `/styles` catalogue. The client turns ranks into thresholds and never recomputes them.
+separated style publishes `print: {kind: 'separate', cell, keepLuma, ranks,
+contract, textureWidth}` in the `/styles` catalogue (phase C adds the blend
+row). The client turns ranks into thresholds and never recomputes them.
 The sRGB → linear table is computed in float64 and rounded once, so Python and
 JS hold identical entries.
 
@@ -310,19 +312,36 @@ GPU printer matches the same fixtures with a worst difference of 0 bytes, run
 in headless Chromium on both SwiftShader and Metal (M2 Pro).
 
 **Measured (offline).** One print at 1600 × 900, with upload and sync, takes
-5.7 ms on the M2 Pro (Metal) and 50 ms on SwiftShader.
+1.3–1.7 ms on the M2 Pro (Metal) and 34 ms on SwiftShader, with the service
+idle.
 
 **Measured (live, unattended).** `tests/e2e/site-print-rate.spec.ts` opens
 the real site in stable Chrome with `--auto-accept-this-tab-capture` standing
-in for the tab-share click, picks the printed style, moves the pointer and
-scrolls for twelve seconds after a warm-up, and asserts R12 against
-`printRateFloorFps`. It reads the `data-*` numbers `?print-debug` publishes on
-its `<output>`, and skips without a GPU or a reachable service. On the
-reference machine (Chrome 153, M2 Pro, Metal, 1600 × 900), medians:
+in for the tab-share click. For every style the catalogue prints on the
+device, it picks the style by its `data-style-id`, moves the pointer and
+scrolls for twelve seconds after a warm-up, and asserts R12:
 
-| Display | Fresh capture | Input → print | Model texture |
-|---|---|---|---|
-| 60 fps | 60 fps | 44 ms (arrival clock) | 18 / s |
+- display and fresh-capture rate at least `printRateFloorFps`;
+- a finite input-to-print latency;
+- for a textured style, material in the print (textures landing) and an
+  input-to-print latency below the model's measured round trip (a texture's
+  frame captured, to the texture landing): an input never waits for the model.
+
+It reads the `data-*` numbers `?print-debug` publishes on its `<output>`. The
+catalogue is read before any browser starts, and the run skips without
+`SITE_DIFFUSION_URL`, a reachable service, a printed style, a GPU or the
+style control. On the reference machine (Chrome 153, M2 Pro, Metal,
+1600 × 900, the service generating textures on MPS), medians:
+
+| Style | Print | Display | Fresh capture | Input → print | Textures landed | Model round trip |
+|---|---|---|---|---|---|---|
+| `riso` | separate | 60 fps | 60 fps | 35 ms | 19 / s | 130 ms |
+| `press` | blend | 60 fps | 60 fps | 36 ms | 18 / s | 133 ms |
+| `clay` | blend | 60 fps | 60 fps | 35 ms | 18 / s | 132 ms |
+| `woodcut` | blend | 60 fps | 60 fps | 32 ms | 19 / s | 131 ms |
+
+Input-to-print latency runs on the arrival clock (the capture's own stamps
+are not on the page clock in this Chrome).
 
 **Known limits.**
 - The ink map's geometry is read at print time while its pixels are from
@@ -346,10 +365,11 @@ its lightness in.
   revision, promptVersion, latencyMs}` plus a PNG of the model's RGB at the model's own size,
   unseparated. The service never sends lightness: the reference enlarges RGB
   before taking L, and enlarging L instead differs measurably.
-- **Catalogue.** Every separated style's print row carries `contract` (the
-  service's `PRINT_CONTRACT`) and `textureWidth`. A client asks for textures
-  only when `contract` equals its own `printContract`; any other client stays
-  on phase A. A request the service refuses by shape (an `error` naming no
+- **Catalogue.** Every print row carries `contract` (the service's
+  `PRINT_CONTRACT`) and `textureWidth`. A client asks for textures only when
+  `contract` equals its own `printContract`; any other client prints a
+  separation without textures (phase A) and leaves a blend to the service
+  path. A request the service refuses by shape (an `error` naming no
   revision) closes the texture channel, and the page's own lightness prints.
 - **Contract v2.** One resampling serves every implementation
   (`contract.upscale_bilinear`, `print-upscale.ts`, the GL model pass): bilinear
@@ -384,15 +404,25 @@ its lightness in.
   including those still in flight. A texture whose frame was captured more
   than `textureMaxAgeMs` (1 s) ago contributes nothing. Scrolling inside an
   element is not tracked; the age limit and the next texture bound it.
-- **Mix.** Where the model is present, classify prints
-  `shown = keepLuma · L_page + (1 − keepLuma) · L_model`. `keepLuma` is the
-  catalogue row's value (0.9 for `riso`) while a fresh texture is present, and
-  1 otherwise. Drum choice and the line plane read the page's own lightness, so
-  type, spot colour and knockout never move with the model.
+- **Mix.** The model pass writes the layers' lightness and their coverage
+  (below). Where coverage is whole, classify prints
+  `shown = keepLuma · L_page + (1 − keepLuma) · L_model`; where it is partial,
+  `shown = L_page + coverage · (mixed − L_page)`, fading toward the page's own
+  lightness. `keepLuma` is the catalogue row's value (0.9 for `riso`). Drum
+  choice and the line plane read the page's own lightness, so type, spot colour
+  and knockout never move with the model.
 - **Crossfade.** The printer holds two texture slots. A landing texture takes
-  the slot the newest one is not in and fades in over it in lightness, over
-  `crossfadeMs`, before the screen — never as whole printed frames. Under
-  reduced motion it cuts, and the noise phase holds at 0.
+  the slot the newest one is not in and fades in over it, over `crossfadeMs`,
+  before the screen — never as whole printed frames. The weights are
+  coverage-weighted: the current layer weighs `mix` where it is present, the
+  previous `1 − mix` where it is present, and their sum is the coverage, so
+  where one slot has no pixels the print fades toward the page, never toward
+  the other slot. A texture that lands while a fade runs waits for it to end
+  (the newest waiting only), so the material moves in back-to-back fades and
+  never jumps; textures land at the texture rate, the material changes at most
+  once per `crossfadeMs`. When the layers shown change with no new capture (a
+  landing, a fade, a texture growing too old), the last captured frame prints
+  again. Under reduced motion it cuts, and the noise phase holds at 0.
 - **Width.** The texture rate is the whole service cost per texture: sketch,
   one model step and PNG encode (`scripts/bench_texture.py`, a 1600 × 900 page,
   medians of 12 after 3 warm-ups, M2 Pro, MPS, fp16):
@@ -408,8 +438,8 @@ its lightness in.
   6.25 frame px, about one `riso` halftone cell (6 px). A wider texture adds
   detail finer than the screen prints, at a 10 % share, for less than half the
   rate.
-- **Privacy.** While `riso` prints with textures, a reduced picture of the page
-  (`textureWidth` px wide) leaves the device. The disclosure and the
+- **Privacy.** While a style prints with textures, a reduced picture of the
+  page (`textureWidth` px wide) leaves the device. The disclosure and the
   permission prompt say so before capture (R9). Private routes are never
   captured.
 - **Verification.** The goldens add four texture cases, each with its model
@@ -430,6 +460,148 @@ its lightness in.
 
   Live texture rate is read from `?print-debug` or the print canvas's
   `data-texture-fps`.
+
+### Phase C: blend print (every style, contract v3)
+
+`press`, `clay` and `woodcut` print on the device as `riso` does, on the same
+two clocks. The print clock composites every captured frame at display rate;
+the texture clock supplies the model's material through phase B's texture
+(same wire, `textureWidth` 256, about 18 per second, warped by `warpOf`). The
+print is not a separation: it is the page, with the model's material laid over
+everything but the page's own marks, in CIELAB.
+
+- **Composite.** Per frame pixel, with `generated` the texture enlarged by the
+  contract's bilinear and sampled through the warp:
+  - `styled` is the style's reading (`restyle.mixed_lab`):
+    `L = (1 − keepLuma) · L_model + keepLuma · L_page`,
+    `ab = (1 − keepChroma) · ab_model + keepChroma · ab_page`, with the chroma
+    bounded by the page's own chroma plus `chromaHeadroom`;
+  - in the core (below) the page's bytes print unchanged;
+  - elsewhere `page + amount · (styled − page)` in Lab, encoded to 8 bits once,
+    with `amount = coverage · (1 − weight)`.
+
+  L, a and b are the service's scale (L 0–255, a/b signed around grey); the
+  shares are the catalogue row's.
+- **Marks: what a reader is meant to see as drawn.** The threshold is WCAG
+  2.x success criterion 1.4.11, non-text contrast 3:1: below it a control's
+  outline or an icon is not expected to be seen at all. Contrast is read on
+  ITU-R 601 luma in integers (Pillow's L conversion), each luma taken as the
+  grey it prints at. `CONTRAST_PARTNERS` holds, for every luma, the least luma
+  3:1 lighter: 256 integers, float64 on the float32 linear table. A pixel is a
+  mark when either test holds:
+  - its 3 × 3 neighbourhood (edges held) spans 3:1 — both sides of every edge,
+    whatever the colours;
+  - it contrasts 3:1 with the palette's paper — the whole of a glyph, a rule or
+    a filled control, however thick.
+
+  Without a known paper the edge test alone marks the page.
+- **Reach.** One model pixel spans `s = frame / model` frame px per axis
+  (from the landed texture's own size). The enlarged model draws its version
+  of an edge within that pixel, so the page keeps half of it each side of a
+  mark and material fades in across one whole one:
+  - the core radius is `r = ⌈s / 2⌉`: every pixel within `r` of a mark (a box)
+    prints as the page, byte for byte;
+  - the feather radius is `f = ⌈s⌉`: outside the core, the page's weight is the
+    share of core pixels within `f`, an integer count times the float32
+    reciprocal of the window's area.
+
+  At 1600 × 900 over a 256 × 144 texture, `r` is 4 px and `f` is 7 px on both
+  axes. A pixel outside the core is never itself counted, so its weight stays
+  below 1.
+- **Arithmetic.** Every implementation lands on the same byte because the
+  contract leaves nothing to a device's own rounding:
+  - Lab steps are float32 sums and products in a fixed order, divisions by
+    constants are products with float32 reciprocals, and the matrices, white
+    point and reciprocals are frozen once (the inverse matrix in float64,
+    rounded once).
+  - Roots use sums and products alone. GLSL ES 3.00 (§4.5.1) bounds the error
+    of `pow`, `sqrt` and division, it does not fix their result, while a
+    float32 sum or product rounds the same way everywhere. So a root is a
+    Newton iteration for `x^(−1/n)`: the seed is the float whose bits are
+    `((n + 1) · ONE) div n − bits(x) div n`, and each step is
+    `y · ((n + 1 − x · yⁿ) · (1/n))`. The step count is derived from the
+    seed's worst error (the bit pattern read as log2 is low by at most
+    0.086), iterated until below float32's half ulp: 4 for both the cube root
+    and the inverse square root. The cube root is `(x · y) · y`, and a length
+    is `square · square^(−1/2)`, 0 below the smallest normal float. They stay
+    within 4 ulps of the true roots. `riso`'s lightness uses the same root.
+  - Linear light becomes 8 bits by table: byte `b`'s upper edge is the linear
+    value of sRGB `(b + ½)/255`, float64 rounded once to float32, and a value
+    encodes to the number of edges strictly below it (`contract.encode`, a
+    binary search on the GPU). Output dithering is off.
+- **Passes.** Five, with integer planes until the compose:
+  1. marks (R8), from the frame bytes and the partners table;
+  2. the core along rows (`r_x`), then 3. along columns (`r_y`), both R8;
+  4. core counts along rows (`f_x`, R32F);
+  5. compose onto the canvas: counts summed along columns, the model layers
+     sampled through the warp (phase B's `MODEL_WARP` chunk, shared with the
+     separation's model pass), Lab, the encode search.
+
+  Without a model layer the compose pass copies the page byte for byte.
+- **Contract v3.** `PRINT_CONTRACT` is 3, and every catalogue row carries a
+  discriminated `print`:
+  - `{kind: 'separate', cell, keepLuma, ranks, contract, textureWidth}`;
+  - `{kind: 'blend', keepLuma, keepChroma, chromaHeadroom, contract,
+    textureWidth}`.
+
+  A row without `kind` is a separation (v2's shape), and an unknown kind is
+  not printed. A blend prints on the device only with a texture under the
+  client's own contract; any other client sends it to the service path. The
+  service admits texture requests for every style. A v2 client reads contract
+  3 as foreign: it prints `riso` model-free (phase A) and sends the other
+  styles to the service path.
+- **Service path.** A device that cannot print (no WebGL2, no float render
+  targets, a shader that fails) sends the page to the service, whose `blend`
+  is the same function: the same marks, reach, Lab and encode, over its own
+  model frame. The two compositors agree byte for byte for identical decoded
+  page and model inputs. The inputs differ (the service path sends JPEG and
+  generates at the model's own width), so the two paths' prints are not
+  claimed identical end to end.
+- **Privacy.** A printed style sends only the reduced texture frame. The
+  disclosure is composed from the catalogue and said before capture (R9):
+  - styles print on this device, and a reduced picture of the page goes to the
+    style service for their texture (without textures: the picture stays);
+  - a style this device cannot print sends the page picture to the style
+    service continuously;
+  - account, payment and identity pages are never captured.
+
+  The permission prompt's status line names what the chosen style sends.
+- **Verification.**
+  - The goldens add five blend cases, each storing the page, the model frame
+    and every plane `blend_planes` exposes (generated, marks, core, weight,
+    RGB): `press` and `clay` on a page with type, rules and a filled control;
+    `woodcut` on a sparse page; `clay` without a paper; `press` with a model
+    frame the page's own size. They also store the Lab constants, the encode
+    edges, the contrast partners, and 4 099-point samples of both roots.
+  - `blendCpu` (the TS reference) matches every plane and the RGB exactly.
+    The roots match bit for bit, and so does every grey's lightness.
+  - The GL printer matches every blend case with a worst difference of 0 on
+    SwiftShader and Metal (M2 Pro). The core prints the page exactly; a print
+    without a model, or with the texture scrolled away, is the page exactly;
+    a crossfade at 0 and at 1 is each layer alone. Every separation case stays
+    exact on both.
+- **Measured (offline).** One blend print at 1600 × 900 with a 256 × 144
+  texture, with upload and sync, takes 1.7–2.0 ms on the M2 Pro (Metal) and
+  103 ms on SwiftShader, beside the separation's 1.3–1.7 ms and 34 ms on the
+  same bench.
+- **Measured (live).** Every style holds R12 (phase A's table): 60 fps
+  display and fresh capture, input-to-print 32–36 ms against a model round
+  trip of 130–133 ms. Screenshots of the site with the print off and on
+  (1600 × 900, the front page and the votes section) keep every headline,
+  body line, figure and percentage as the page's own pixels in each style; the
+  core shows as the page's paper up to `r` px around type.
+- **Known limits.**
+  - Text and controls whose pixels never reach 3:1 against their neighbours or
+    the paper — a disabled control, faint meta type — are not marks. Their
+    pixels that do reach it are protected, with material between them.
+  - Coloured text at nearly the paper's luma is not a mark: contrast is read
+    on luma alone.
+  - A glyph removed from the page keeps its generated trace in the material
+    until the next texture lands and fades in.
+  - Scrolling inside an element is not warped (phase B's limit); the age limit
+    and the next texture bound it.
+  - Material ends without a feather at warp holes and at the texture frame's
+    edge.
 
 ## 4. Model
 
@@ -455,15 +627,15 @@ Preview-only. Blockers before any hosted exposure:
 - Admission control: the service's `Origin` check is not access control. A
   hosted service needs short-lived, per-reader admission tokens issued by the
   site, plus per-connection and global request limits in front of the device.
-- Content fidelity: at 512 px with generated lightness mixed in, the model does
-  not guarantee glyphs, numbers or photographs stay faithful (§6).
 
 ## 6. Open questions
 
-- Content fidelity: `press` keeps 55 % of the page's lightness, `clay` 15 %;
-  neither guarantees faithful glyphs or figures. Candidate: composite the live
-  DOM's text and controls over generated material regions, then validate
-  Hebrew and numbers visually per style.
+- Content fidelity is held by the print's marks (§3a, phase C): every pixel
+  within reach of a mark at WCAG non-text contrast prints as the page, on both
+  print paths. Open below that threshold: faint text, disabled controls and
+  coloured text at the paper's luma. Candidate: the DOM scan's text and control
+  boxes as marks beside the pixel test — a contract change, since the service
+  path would need the same boxes.
 
 ## 7. Second-opinion log
 
@@ -472,3 +644,4 @@ Preview-only. Blockers before any hosted exposure:
 | Codex (gpt-5, read-only) | Capture, layout wrap, stream pacing, blend, gate, service endpoints | 2026-09-27 | Incorporated |
 | Codex (gpt-5, read-only) | Whole-site restyle shape: portal host, motion, riso separation, ink cursor | 2026-09-27 | Incorporated |
 | Codex (gpt-5, read-only) | Two-clock throughput: WebGL2 separation, texture contract, golden tests | 2026-09-28 | Incorporated |
+| Codex (gpt-5, read-only) | Blend print for every style: marks, reach, arithmetic, passes, crossfade and reprint, contract v3 migration, acceptance and disclosure | 2026-09-28 | Incorporated |

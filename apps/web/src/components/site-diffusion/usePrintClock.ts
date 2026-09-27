@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { frameSize, textureSize, type StylePrint } from '@/lib/site-diffusion/frame';
 import { inkMapOf, visibleArea, type Rect } from '@/lib/site-diffusion/ink-map';
 import {
+  fading,
   isWanted,
   landed,
   nextSlot,
   noLayers,
   shownLayers,
   staled,
+  type ShownLayers,
   type TextureLayer,
 } from '@/lib/site-diffusion/model-layers';
 import { warpOf } from '@/lib/site-diffusion/model-warp';
@@ -32,6 +34,7 @@ import {
   captureTimeOf,
   inputLatency,
   rateWindow,
+  spanWindow,
   type PrintMetrics,
 } from '@/lib/site-diffusion/print-metrics';
 import { tileOf } from '@/lib/site-diffusion/print-tile';
@@ -90,8 +93,16 @@ function textureFrameOf(captured: CapturedFrame, width: number): OffscreenCanvas
   return canvas;
 }
 
-/** The inks and the screen. */
+/** The print's terms: a separation's inks and screen, or a blend's shares and paper. */
 function setupOf(print: StylePrint, palette: PrintPalette): PrintSetup | null {
+  if (print.kind === 'blend') {
+    const { keepLuma, keepChroma, chromaHeadroom } = print;
+    return {
+      kind: 'blend',
+      terms: { keepLuma, keepChroma, chromaHeadroom },
+      paper: rgbOf(palette.paper),
+    };
+  }
   const tile = print.cell >= 1 ? tileOf(print.ranks, print.cell) : null;
   if (print.cell >= 1 && !tile) return null;
   const inks: PrintInks = {
@@ -100,6 +111,7 @@ function setupOf(print: StylePrint, palette: PrintPalette): PrintSetup | null {
     spots: palette.spots.slice(0, SITE_DIFFUSION.printMaxSpots).map(rgbOf),
   };
   return {
+    kind: 'separate',
     inks,
     tile,
     cell: print.cell,
@@ -107,6 +119,10 @@ function setupOf(print: StylePrint, palette: PrintPalette): PrintSetup | null {
     inkLight: [inks.ink, ...inks.spots].map((colour) => lightnessOf(...colour)),
   };
 }
+
+/** Which layers a print showed, and how far between them: a change is worth a reprint. */
+const shownKeyOf = <Pose>(shown: ShownLayers<Pose> | null): string =>
+  shown ? `${shown.current?.revision}:${shown.previous?.revision}:${shown.mix}` : '';
 
 /** What re-reads the page's semantic colours: anything that may have changed one. */
 const RESCAN_EVENTS = [
@@ -121,17 +137,21 @@ const INPUT_EVENTS = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const
 
 /**
  * The print clock (docs/SITE_DIFFUSION.md §3a): every new capture frame
- * printed on this device, at display rate, through the style's own screen and
- * the page's own ink map. Each display frame takes the newest captured frame
- * (if there is one), refreshes the ink map's geometry, and prints; the print
- * canvas covers the captured area.
+ * printed on this device, at display rate - a separated style through its own
+ * screen and the page's own ink map, a blended one as the page with the
+ * model's material over everything but the page's marks (phase C). Each
+ * display frame takes the newest captured frame (if there is one), refreshes
+ * the ink map's geometry, and prints; the print canvas covers the captured
+ * area.
  *
- * Phase B runs a second clock beside it when the service serves this client's
- * print contract: a model-width copy of a captured frame goes out whenever the
- * texture channel has room, and the model's RGB comes back as a texture. Each
- * print mixes the fresh textures' lightness in at the catalogue's `keepLuma`,
- * warped from where their frames stood to where the printed frame stands;
- * with no fresh texture the page's own lightness prints alone.
+ * Beside it runs the texture clock (phase B) when the service serves this
+ * client's print contract: a model-width copy of a captured frame goes out
+ * whenever the texture channel has room, and the model's RGB comes back as a
+ * texture, warped from where its frame stood to where the printed frame
+ * stands. A texture that lands while a fade runs waits for it (the newest
+ * waiting only). When the model's share changes - a fade, a texture landing or
+ * growing too old - with no new capture, the last frame prints again; with no
+ * fresh texture the page prints alone.
  */
 export function usePrintClock({
   stream,
@@ -188,6 +208,16 @@ export function usePrintClock({
     const requests = new Map<number, TexturePose & { readonly pixelsAt: number }>();
     let revision = 0;
     const textures = rateWindow(SITE_DIFFUSION.printMetricsMs);
+    const textureLag = spanWindow(SITE_DIFFUSION.printLatencySamples);
+    /** A decoded texture held while a fade finishes. */
+    type Waiting = Omit<TextureLayer<TexturePose>, 'slot' | 'landedAt'> & {
+      readonly bitmap: ImageBitmap;
+    };
+    let waiting: Waiting | null = null;
+    const letGo = () => {
+      waiting?.bitmap.close();
+      waiting = null;
+    };
     /* The window's scroll over time: a frame stood at the scroll its pixels were captured at. */
     let samples: ScrollSample[] = [{ at: performance.now(), x: window.scrollX, y: window.scrollY }];
     const onScroll = () => {
@@ -202,6 +232,7 @@ export function usePrintClock({
     const markStale = () => {
       layers = staled(performance.now());
       requests.clear();
+      letGo();
     };
     const onResize = () => {
       markDirty();
@@ -223,24 +254,37 @@ export function usePrintClock({
             bitmap.close();
             return;
           }
-          const size = { width: bitmap.width, height: bitmap.height };
-          printer.uploadModel(nextSlot(layers), bitmap, size);
-          bitmap.close();
           const at = performance.now();
-          layers = landed(
-            layers,
-            {
-              revision: landedRevision,
-              pose: { frame: request.frame, pinned: request.pinned },
-              size,
-              pixelsAt: request.pixelsAt,
-              landedAt: at,
-            },
-            !reducedMotion
-          );
           textures.tick(at);
+          textureLag.add(at - request.pixelsAt);
+          if (waiting && waiting.revision > landedRevision) {
+            bitmap.close();
+            return;
+          }
+          letGo();
+          waiting = {
+            bitmap,
+            revision: landedRevision,
+            pose: { frame: request.frame, pinned: request.pinned },
+            size: { width: bitmap.width, height: bitmap.height },
+            pixelsAt: request.pixelsAt,
+          };
         })
         .catch(() => undefined);
+    };
+    /** The waiting texture becomes the newest layer once no fade runs. */
+    const promote = (now: number) => {
+      if (!waiting || fading(layers, now)) return;
+      const { bitmap, ...texture } = waiting;
+      waiting = null;
+      if (
+        isWanted(layers, texture.revision, texture.pixelsAt) &&
+        now - texture.pixelsAt < SITE_DIFFUSION.textureMaxAgeMs
+      ) {
+        printer.uploadModel(nextSlot(layers), bitmap, texture.size);
+        layers = landed(layers, { ...texture, landedAt: now }, !reducedMotion);
+      }
+      bitmap.close();
     };
     const channel =
       print.texture && url && style ? openTextureChannel({ url, style, onTexture }) : null;
@@ -304,6 +348,13 @@ export function usePrintClock({
     const periodMs = 1000 / SITE_DIFFUSION.captureFps;
     let placed = '';
     let printed = false;
+    /** The frame on the printer, for a reprint when only the model's share changed. */
+    let last: {
+      origin: readonly [number, number];
+      visible: Rect;
+      pixelsAt: number;
+      shown: string;
+    } | null = null;
     let lastReport = performance.now();
     let frame = 0;
 
@@ -332,6 +383,7 @@ export function usePrintClock({
         inputLatencyMs: latency.median(),
         latencySource,
         textureFps: channel ? textures.rate(now) : null,
+        textureLagMs: channel ? textureLag.median() : null,
       };
       canvas.dataset.displayFps = metrics.displayFps.toFixed(0);
       canvas.dataset.captureFps = metrics.captureFps.toFixed(0);
@@ -340,6 +392,8 @@ export function usePrintClock({
       canvas.dataset.latencySource = metrics.latencySource ?? '';
       canvas.dataset.textureFps =
         metrics.textureFps === null ? '' : metrics.textureFps.toFixed(0);
+      canvas.dataset.textureLagMs =
+        metrics.textureLagMs === null ? '' : metrics.textureLagMs.toFixed(0);
       metricsRef.current?.(metrics);
     };
 
@@ -351,6 +405,7 @@ export function usePrintClock({
         fail();
         return;
       }
+      if (channel) promote(now);
       const captured = source.take();
       if (captured) {
         const size = frameSize(captured);
@@ -387,6 +442,12 @@ export function usePrintClock({
           fail();
           return;
         }
+        last = {
+          origin: map.origin,
+          visible,
+          pixelsAt: capturedAt.at,
+          shown: shownKeyOf(channel ? shownLayers(layers, now) : null),
+        };
         place(visible);
         fresh.tick(now);
         latencySource = capturedAt.source;
@@ -396,6 +457,15 @@ export function usePrintClock({
         if (!printed) {
           printed = true;
           setStatus('printing');
+        }
+      } else if (last && channel) {
+        const shown = shownKeyOf(shownLayers(layers, now));
+        if (shown !== last.shown) {
+          last = { ...last, shown };
+          if (!printer.print(last.origin, modelPrintOf(last.visible, last.pixelsAt, now))) {
+            fail();
+            return;
+          }
         }
       }
       if (now - lastReport >= SITE_DIFFUSION.printMetricsMs) {
@@ -414,6 +484,7 @@ export function usePrintClock({
       window.removeEventListener('scroll', onScroll);
       invalidateRef.current = () => undefined;
       channel?.close();
+      letGo();
       INPUT_EVENTS.forEach((type) => window.removeEventListener(type, onInput, { capture: true }));
       source.close();
       printer.destroy();

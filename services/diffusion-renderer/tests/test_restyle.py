@@ -4,7 +4,20 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from diffusion_renderer.contract import PRINT_CONTRACT, upscale_bilinear
+from diffusion_renderer.contract import (
+    CONTRAST_PARTNERS,
+    LINEAR,
+    MARK_CONTRAST,
+    PRINT_CONTRACT,
+    ROOT_STEPS,
+    cube_root,
+    encode,
+    inverse_root,
+    length,
+    marks,
+    reach,
+    upscale_bilinear,
+)
 from diffusion_renderer.protocol import (
     InkMap,
     Palette,
@@ -14,7 +27,14 @@ from diffusion_renderer.protocol import (
     pack,
     parse_request,
 )
-from diffusion_renderer.restyle import blend, halftone, screen_tile, separate, to_sketch
+from diffusion_renderer.restyle import (
+    blend,
+    blend_planes,
+    halftone,
+    screen_tile,
+    separate,
+    to_sketch,
+)
 from diffusion_renderer.screen import screen_ranks
 from diffusion_renderer.server import check_request
 from diffusion_renderer.styles import BY_ID, DEFAULT_STYLE, STYLES, Style
@@ -34,17 +54,20 @@ def test_style_table_is_well_formed():
         assert 0 <= style.keep_chroma <= 1
         assert style.chroma_headroom >= 0
         assert 0 < style.control <= 2
-        row = {"id": style.id, "label": {"he": style.label_he, "en": style.label_en}}
+        terms = {"contract": PRINT_CONTRACT, "textureWidth": 256}
         if style.separation:
             ranks = screen_ranks(style.halftone_cell).ravel().tolist()
             cell, keep = style.halftone_cell, style.keep_luma
-            row["print"] = {
-                "cell": cell,
-                "keepLuma": keep,
-                "ranks": ranks,
-                "contract": PRINT_CONTRACT,
-                "textureWidth": 256,
+            printed = {"kind": "separate", "cell": cell, "keepLuma": keep, "ranks": ranks}
+        else:
+            printed = {
+                "kind": "blend",
+                "keepLuma": style.keep_luma,
+                "keepChroma": style.keep_chroma,
+                "chromaHeadroom": style.chroma_headroom,
             }
+        label = {"he": style.label_he, "en": style.label_en}
+        row = {"id": style.id, "label": label, "print": {**printed, **terms}}
         assert style.public(256) == row
 
 
@@ -307,7 +330,13 @@ def test_knockout_moves_with_the_page():
 
 
 def texture_message(**overrides) -> bytes:
-    header = {"type": "texture", "revision": 3, "style": "riso", "phase": 0.25, "contract": 2}
+    header = {
+        "type": "texture",
+        "revision": 3,
+        "style": "riso",
+        "phase": 0.25,
+        "contract": PRINT_CONTRACT,
+    }
     header.update(overrides)
     return pack(header, jpeg(256, 144))
 
@@ -315,18 +344,21 @@ def texture_message(**overrides) -> bytes:
 def test_texture_request_names_its_contract():
     request = parse_request(texture_message())
     assert isinstance(request, TextureRequest)
-    assert (request.revision, request.style, request.contract) == (3, "riso", 2)
+    assert (request.revision, request.style, request.contract) == (3, "riso", PRINT_CONTRACT)
     with pytest.raises(ProtocolError):
         parse_request(texture_message(contract=None))
 
 
-def test_texture_is_served_only_for_printed_styles_under_the_current_contract():
-    check_request(parse_request(texture_message()), max_side=768)
-    for bad in ({"style": "press"}, {"contract": PRINT_CONTRACT + 1}):
+def test_texture_is_served_for_every_style_under_the_current_contract_only():
+    for style in STYLES:
+        check_request(parse_request(texture_message(style=style.id)), max_side=768)
+    older, newer = {"contract": PRINT_CONTRACT - 1}, {"contract": PRINT_CONTRACT + 1}
+    for bad in ({"style": "nope"}, older, newer):
         with pytest.raises(ProtocolError):
             check_request(parse_request(texture_message(**bad)), max_side=768)
     # The texture frame is model-sized: a display-sized one is refused.
-    big = pack({"type": "texture", "revision": 1, "style": "riso", "contract": 2}, jpeg(1600, 900))
+    header = {"type": "texture", "revision": 1, "style": "riso", "contract": PRINT_CONTRACT}
+    big = pack(header, jpeg(1600, 900))
     with pytest.raises(ProtocolError):
         check_request(parse_request(big), max_side=768)
 
@@ -378,3 +410,73 @@ def test_a_texture_is_the_model_frame_at_the_texture_width_losslessly():
     assert texture.format == "PNG" and texture.mode == "RGB"
     assert texture.width == config.texture_width
     assert texture.height == round(config.texture_width * 9 / 16)
+
+
+# Phase C: the blend print (contract 3).
+
+
+def test_encode_inverts_the_linear_table_byte_for_byte():
+    assert (encode(LINEAR) == np.arange(256)).all()
+    assert encode(np.float32([0.0, 1.0, -1.0, 2.0])).tolist() == [0, 255, 0, 255]
+
+
+def test_contract_roots_take_the_derived_steps_and_stay_within_a_few_ulps():
+    assert ROOT_STEPS == {2: 4, 3: 4}
+    cubes = np.linspace((6 / 29) ** 3, 1.1, 20001, dtype=np.float32)
+    truth = np.cbrt(cubes.astype(np.float64))
+    assert np.max(np.abs(cube_root(cubes) - truth) / (truth * 2**-23)) < 4
+    squares = np.geomspace(1e-6, 1e5, 20001, dtype=np.float32)
+    truth = 1 / np.sqrt(squares.astype(np.float64))
+    assert np.max(np.abs(inverse_root(squares, 2) - truth) / (truth * 2**-23)) < 4
+    assert length(np.array([0, 1e-40, 16], dtype=np.float32)).tolist() == [0, 0, 4]
+
+
+def test_contrast_partners_are_wcag_non_text_contrast():
+    def ratio(dark: int, light: int) -> float:
+        return (float(LINEAR[light]) + 0.05) / (float(LINEAR[dark]) + 0.05)
+
+    for dark in (0, 25, 90, 128):
+        partner = int(CONTRAST_PARTNERS[dark])
+        assert ratio(dark, partner) >= MARK_CONTRAST > ratio(dark, partner - 1)
+    assert CONTRAST_PARTNERS[200] == 256  # nothing is three times as bright
+
+
+def glyph_page() -> np.ndarray:
+    page = np.full((24, 64, 3), PAPER, dtype=np.uint8)
+    page[4:20, 4:16] = INK  # a thick stroke: its interior is a mark too
+    page[10, 22:38] = (150, 150, 150)  # a hairline under the mark contrast
+    page[4:20, 28:34] = RED
+    return page
+
+
+def test_marks_cover_whole_glyphs_and_both_sides_of_edges():
+    page = glyph_page()
+    found = marks(page, PAPER)
+    assert found[4:20, 4:16].all() and found[12, 3] and found[12, 16]
+    assert found[4:20, 28:34].all()
+    assert not found[1, 1] and not found[10, 25]
+    # Without the paper, only the edges: a thick interior is not an edge.
+    assert not marks(page, None)[12, 10]
+
+
+def test_the_core_prints_the_page_byte_for_byte_and_material_fades_in():
+    page = Image.fromarray(glyph_page(), "RGB")
+    model = Image.new("RGB", (16, 6), (90, 160, 60))
+    planes = blend_planes(model, page, BY_ID["clay"], PAPER)
+    # One model pixel is 4x4 frame px: half of it each side, then one whole one.
+    assert reach((64, 24), (16, 6)) == (2, 2, 4, 4)
+    frame = np.asarray(page)
+    assert (planes.rgb[planes.core] == frame[planes.core]).all()
+    assert planes.core[4:20, 2:18].all() and not planes.core[12, 19]
+    # Beyond the core the page's share falls off with distance, then is gone.
+    assert 1 > planes.weight[12, 19] > planes.weight[12, 21] > 0
+    far = (planes.weight == 0) & ~planes.core
+    assert far.any() and (planes.rgb[far] != frame[far]).any()
+
+
+def test_the_blend_without_marks_is_the_style_reading_everywhere():
+    page = Image.new("RGB", (16, 16), PAPER)
+    model = Image.new("RGB", (4, 4), (90, 160, 60))
+    planes = blend_planes(model, page, BY_ID["clay"], PAPER)
+    assert not planes.core.any() and (planes.weight == 0).all()
+    assert len({tuple(pixel) for pixel in planes.rgb.reshape(-1, 3)}) == 1

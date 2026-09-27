@@ -132,12 +132,15 @@
 }
 
 /* The fold: one button naming the current style. Below the md breakpoint the
-   chips start folded behind it, so the control never covers the page. */
+   chips start folded behind it, so the control never covers the page - and
+   there the control is worked by touch, so every button in it is a full touch
+   target (WCAG 2.5.5, 44 CSS px). */
 .toggle {
   appearance: none;
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-2);
+  min-block-size: var(--space-12);
   margin: 0;
   padding: var(--space-1) 0;
   cursor: pointer;
@@ -183,6 +186,7 @@
 
 .chip {
   appearance: none;
+  min-block-size: var(--space-12);
   margin: 0;
   padding: var(--space-1) var(--space-2);
   cursor: pointer;
@@ -208,4 +212,15 @@
 
 .status[data-status='streaming'] {
   color: var(--np-red);
+}
+
+@media (min-width: 768px) {
+  .toggle {
+    align-items: baseline;
+    min-block-size: auto;
+  }
+
+  .chip {
+    min-block-size: auto;
+  }
 }

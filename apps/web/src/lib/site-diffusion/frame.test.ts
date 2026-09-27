@@ -65,9 +65,22 @@ describe('parseStyles', () => {
         ],
       })
     ).toEqual([
-      { id: 'riso', label, print: { cell: 1, keepLuma: 0.9, ranks: [0, 3, 2, 1] } },
+      { id: 'riso', label, print: { kind: 'separate', cell: 1, keepLuma: 0.9, ranks: [0, 3, 2, 1] } },
       { id: 'odd', label },
     ]);
+  });
+
+  it('carries a blend style’s terms only with a texture this client can print', () => {
+    const label = { he: 'חימר', en: 'Clay' };
+    const terms = { kind: 'blend', keepLuma: 0.15, keepChroma: 0.5, chromaHeadroom: 18 };
+    const served = { contract: SITE_DIFFUSION.printContract, textureWidth: 256 };
+    const styles = (print: object) => parseStyles({ styles: [{ id: 'clay', label, print }] });
+    expect(styles({ ...terms, ...served })[0]?.print).toEqual({ ...terms, texture: { width: 256 } });
+    // An older contract, no texture width, a bad share, an unknown kind: the service prints it.
+    expect(styles({ ...terms, ...served, contract: 2 })[0]?.print).toBeUndefined();
+    expect(styles({ ...terms, contract: SITE_DIFFUSION.printContract })[0]?.print).toBeUndefined();
+    expect(styles({ ...terms, ...served, keepChroma: 2 })[0]?.print).toBeUndefined();
+    expect(styles({ ...terms, ...served, kind: 'etching' })[0]?.print).toBeUndefined();
   });
 });
 
@@ -80,11 +93,15 @@ describe('texture terms', () => {
   });
 
   it('asks for a texture only under the contract this client prints', () => {
-    expect(parseStyles(row({ contract: 2, textureWidth: 256 }))[0]?.print?.texture).toEqual({
+    const contract = SITE_DIFFUSION.printContract;
+    expect(parseStyles(row({ contract, textureWidth: 256 }))[0]?.print?.texture).toEqual({
       width: 256,
     });
-    expect(parseStyles(row({ contract: 3, textureWidth: 256 }))[0]?.print?.texture).toBeUndefined();
-    expect(parseStyles(row({ contract: 2 }))[0]?.print?.texture).toBeUndefined();
+    // A contract 2 service's riso still prints here, model-free.
+    const older = parseStyles(row({ contract: contract - 1, textureWidth: 256 }))[0]?.print;
+    expect(older).toMatchObject({ kind: 'separate', cell: 1 });
+    expect(older?.texture).toBeUndefined();
+    expect(parseStyles(row({ contract }))[0]?.print?.texture).toBeUndefined();
     expect(parseStyles(row({}))[0]?.print?.texture).toBeUndefined();
   });
 

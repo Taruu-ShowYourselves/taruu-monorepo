@@ -16,6 +16,16 @@
  *   print     3 × 3 block knockout, the screen (strict >, anchored to the
  *             document origin), coverage → paper + amount × drum
  *
+ * A blend style (phase C) is the page with the model's material over it,
+ * pass for pass `blendCpu` (`print-blend.ts`):
+ *
+ *   marks     the page's own marks (integer luma, WCAG's non-text contrast) → R8
+ *   spread    the core: marks grown by half a model pixel, a row pass and a
+ *             column pass → R8; then the core counted along rows → R32F
+ *   compose   the feather (the counts down the column), each texture layer
+ *             warped and enlarged, the style's CIELAB reading, encoded by
+ *             table - the core printed as the page, byte for byte
+ *
  * Every intermediate is kept in frame pixels, row 0 = the frame's top; only
  * the last pass flips rows for the canvas. Nothing is read back to the CPU.
  */
@@ -23,8 +33,20 @@
 import type { InkMapHeader, Rect } from './ink-map';
 import { inkInstances } from './ink-raster';
 import type { ModelWarp } from './model-warp';
+import { CONTRAST_PARTNERS, lumaOf, reachOf, type BlendTerms, type Rgb } from './print-blend';
 import type { PrintInks } from './print-cpu';
-import { L_SCALE, LUMINANCE_ROW, SRGB_LINEAR } from './print-lab';
+import {
+  ENCODE_EDGES,
+  L_SCALE,
+  LUMINANCE_ROW,
+  RGB_TO_XYZ,
+  SRGB_LINEAR,
+  TO_WHITE,
+  ROOT_STEPS,
+  rootSeedOf,
+  WHITE,
+  XYZ_TO_RGB,
+} from './print-lab';
 import { SITE_DIFFUSION } from './params';
 
 /** Black ink plus the service's most spot inks. */
@@ -68,11 +90,34 @@ void main() {
   color = vec4(vValue / 255.0, vValue, 0.0, 0.0);
 }`;
 
+/**
+ * The contract's roots (print-lab.ts `inverseRoot`): Newton steps from a bit
+ * seed, in sums and products alone - never pow, sqrt or a division, whose
+ * results differ between GPUs.
+ */
+const ROOTS = `
+const float THIRD = ${(1 / 3).toPrecision(9)};
+const float TINY = ${(2 ** -126).toPrecision(9)};
+float inverseSquareRoot(float x) {
+  float y = intBitsToFloat(${rootSeedOf(2)} - floatBitsToInt(x) / 2);
+  for (int k = 0; k < ${ROOT_STEPS[2]}; k += 1) y = y * ((3.0 - x * (y * y)) * 0.5);
+  return y;
+}
+float cubeRoot(float x) {
+  float y = intBitsToFloat(${rootSeedOf(3)} - floatBitsToInt(x) / 3);
+  for (int k = 0; k < ${ROOT_STEPS[3]}; k += 1) y = y * ((4.0 - x * (y * y * y)) * THIRD);
+  return x * y * y;
+}
+float lengthOf(float square) {
+  return square >= TINY ? square * inverseSquareRoot(square) : 0.0;
+}`;
+
 const LIGHTNESS = `
 uniform sampler2D uLinear;
 uniform vec3 uLuminance;
+${ROOTS}
 const float EPSILON = ${((6 / 29) ** 3).toPrecision(9)};
-const float SLOPE = ${(3 * (6 / 29) ** 2).toPrecision(9)};
+const float TO_SLOPE = ${(1 / (3 * (6 / 29) ** 2)).toPrecision(9)};
 const float OFFSET = ${(4 / 29).toPrecision(9)};
 const float L_SCALE = ${L_SCALE.toPrecision(9)};
 float linearOfByte(float byte) {
@@ -82,7 +127,7 @@ float linearOfByte(float byte) {
 float lightnessOfBytes(vec3 bytes) {
   float y = linearOfByte(bytes.r) * uLuminance.x + linearOfByte(bytes.g) * uLuminance.y
     + linearOfByte(bytes.b) * uLuminance.z;
-  float f = y > EPSILON ? pow(y, 1.0 / 3.0) : y / SLOPE + OFFSET;
+  float f = y > EPSILON ? cubeRoot(y) : y * TO_SLOPE + OFFSET;
   return (116.0 * f - 16.0) * L_SCALE;
 }
 float lightnessOf(vec3 rgb) {
@@ -90,13 +135,13 @@ float lightnessOf(vec3 rgb) {
 }`;
 
 /**
- * The model's lightness at each print pixel: each layer warped from where its
- * frame stood to where the page is now, sampled by the print contract's
- * bilinear (float32, edges held, rounded half to even), then crossfaded. A
- * pixel no layer maps to is absent (G = 0): the page's own lightness prints.
+ * Each texture layer warped from where its frame stood to where the page is
+ * now, and enlarged by the print contract's bilinear (float32, edges held,
+ * rounded half to even): the model's bytes at a print pixel, or nothing (w =
+ * 0) where the layer maps nothing. The layers' coverage fades toward the page
+ * where one of them is absent: `cover` weighs each by the crossfade.
  */
-const MODEL_FRAGMENT = `${HEADER}
-${LIGHTNESS}
+const MODEL_WARP = `
 const int MAX_ANCHORS = ${MAX_ANCHORS};
 uniform sampler2D uModel0;
 uniform sampler2D uModel1;
@@ -112,14 +157,13 @@ uniform vec4 uPatchMap[${LAYERS * MAX_ANCHORS}];
 uniform vec2 uVisible;
 uniform vec2 uPxScale;
 uniform float uMix;
-out vec4 model;
 bool inside(vec2 v, vec4 r) {
   return v.x >= r.x && v.y >= r.y && v.x < r.x + r.z && v.y < r.y + r.w;
 }
 vec3 texel(sampler2D s, ivec2 at) {
   return round(texelFetch(s, at, 0).rgb * 255.0);
 }
-float sampled(sampler2D s, ivec2 size, vec2 position) {
+vec3 sampledBytes(sampler2D s, ivec2 size, vec2 position) {
   position = clamp(position, vec2(0.0), vec2(size - 1));
   vec2 corner = floor(position);
   ivec2 a = ivec2(corner);
@@ -128,10 +172,10 @@ float sampled(sampler2D s, ivec2 size, vec2 position) {
   vec2 g = 1.0 - f;
   vec3 top = texel(s, a) * g.x + texel(s, ivec2(b.x, a.y)) * f.x;
   vec3 bottom = texel(s, ivec2(a.x, b.y)) * g.x + texel(s, b) * f.x;
-  return lightnessOfBytes(clamp(roundEven(top * g.y + bottom * f.y), 0.0, 255.0));
+  return clamp(roundEven(top * g.y + bottom * f.y), 0.0, 255.0);
 }
-vec2 layer(int i, sampler2D s, vec2 v) {
-  if (uOn[i] == 0) return vec2(0.0);
+vec4 layerBytes(int i, sampler2D s, vec2 v) {
+  if (uOn[i] == 0) return vec4(0.0);
   vec4 target = uBase[i];
   vec4 map = uBaseMap[i];
   bool patched = false;
@@ -144,26 +188,44 @@ vec2 layer(int i, sampler2D s, vec2 v) {
     }
   }
   if (!patched) {
-    if (!inside(v, target)) return vec2(0.0);
+    if (!inside(v, target)) return vec4(0.0);
     for (int k = 0; k < MAX_ANCHORS; k += 1) {
       if (k >= uHoleCount[i]) break;
-      if (inside(v, uHoles[i * MAX_ANCHORS + k])) return vec2(0.0);
+      if (inside(v, uHoles[i * MAX_ANCHORS + k])) return vec4(0.0);
     }
   }
   vec2 scaled = (v - target.xy) * map.zw;
   vec2 position = (map.xy + scaled) - 0.5;
-  return vec2(sampled(s, uModelSize[i], position), 1.0);
+  return vec4(sampledBytes(s, uModelSize[i], position), 1.0);
 }
+vec2 viewportOf(ivec2 p) {
+  return uVisible + (vec2(p) + 0.5) * uPxScale;
+}
+/** The crossfade's weight of each layer at a pixel: 0 where it maps nothing. */
+vec2 cover(vec4 current, vec4 previous) {
+  return vec2(current.w > 0.5 ? uMix : 0.0, previous.w > 0.5 ? 1.0 - uMix : 0.0);
+}`;
+
+/**
+ * The model's lightness at each print pixel, crossfaded between the layers →
+ * RG32F (lightness, coverage). Coverage 0: the page's own lightness prints.
+ */
+const MODEL_FRAGMENT = `${HEADER}
+${LIGHTNESS}
+${MODEL_WARP}
+out vec4 model;
 void main() {
-  ivec2 p = ivec2(gl_FragCoord.xy);
-  vec2 v = uVisible + (vec2(p) + 0.5) * uPxScale;
-  vec2 current = layer(0, uModel0, v);
-  vec2 previous = layer(1, uModel1, v);
-  if (current.y > 0.5 && previous.y > 0.5 && uMix < 1.0) {
-    model = vec4(previous.x + (current.x - previous.x) * uMix, 1.0, 0.0, 0.0);
-  } else {
-    model = vec4(current.y > 0.5 ? current : previous, 0.0, 0.0);
+  vec2 v = viewportOf(ivec2(gl_FragCoord.xy));
+  vec4 current = layerBytes(0, uModel0, v);
+  vec4 previous = layerBytes(1, uModel1, v);
+  vec2 w = cover(current, previous);
+  float coverage = w.x + w.y;
+  if (coverage <= 0.0) {
+    model = vec4(0.0);
+    return;
   }
+  float light = w.x * lightnessOfBytes(current.rgb) + w.y * lightnessOfBytes(previous.rgb);
+  model = vec4(light / coverage, coverage, 0.0, 0.0);
 }`;
 
 const CLASSIFY_FRAGMENT = `${HEADER}
@@ -187,7 +249,9 @@ void main() {
   if (drum > 0 && light < (uInkLight[drum] + uInkLight[0]) / 2.0) drum = 0;
   float span = max(uPaperLight - uInkLight[drum], 1.0);
   vec2 model = uHasModel ? texelFetch(uModel, p, 0).rg : vec2(0.0);
-  float shown = model.y > 0.5 ? uKeep * light + uRest * model.x : light;
+  // Full coverage prints the service's mix exactly; partial fades toward the page.
+  float mixed = uKeep * light + uRest * model.x;
+  float shown = model.y >= 1.0 ? mixed : light + model.y * (mixed - light);
   float tone = clamp((uPaperLight - shown) / span, 0.0, 1.0);
   float line = clamp((uPaperLight - light) / span, 0.0, 1.0);
   planes = vec4(line, tone, float(drum), ink.g > 0.5 ? 1.0 : 0.0);
@@ -254,8 +318,186 @@ void main() {
   color = vec4((uPaper + amount * (uInk[drum] - uPaper)) / 255.0, 1.0);
 }`;
 
-/** What the print needs besides the frame: the inks and the screen. */
-export interface PrintSetup {
+/** The page frame's bytes at a print pixel, edges held: as the classify pass reads them. */
+const FRAME_BYTES = `
+uniform sampler2D uFrame;
+uniform ivec2 uFrameSize;
+vec3 frameBytes(ivec2 p) {
+  p = clamp(p, ivec2(0), uFrameSize - 1);
+  return round(texture(uFrame, (vec2(p) + 0.5) / vec2(uFrameSize)).rgb * 255.0);
+}
+int lumaOf(vec3 bytes) {
+  ivec3 b = ivec3(bytes);
+  return (b.r * 19595 + b.g * 38470 + b.b * 7471 + 32768) >> 16;
+}`;
+
+/**
+ * The page's own marks (the service's `contract.marks`): the 3 × 3
+ * neighbourhood spans a mark's contrast, or the pixel contrasts with the
+ * paper that way. Integers and a table: exact.
+ */
+const MARKS_FRAGMENT = `${HEADER}
+${FRAME_BYTES}
+uniform sampler2D uPartners;
+uniform int uPaperLuma;
+out vec4 found;
+int partnerOf(int luma) {
+  return int(texelFetch(uPartners, ivec2(luma, 0), 0).r);
+}
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  int low = 255;
+  int high = 0;
+  for (int dy = -1; dy <= 1; dy += 1) {
+    for (int dx = -1; dx <= 1; dx += 1) {
+      int luma = lumaOf(frameBytes(p + ivec2(dx, dy)));
+      low = min(low, luma);
+      high = max(high, luma);
+    }
+  }
+  bool mark = high >= partnerOf(low);
+  if (uPaperLuma >= 0) {
+    int own = lumaOf(frameBytes(p));
+    mark = mark || max(own, uPaperLuma) >= partnerOf(min(own, uPaperLuma));
+  }
+  found = vec4(mark ? 1.0 : 0.0);
+}`;
+
+/**
+ * One axis of a box over a binary plane (nothing outside the frame): whether
+ * any pixel within the radius is set, or how many are.
+ */
+const SPREAD_FRAGMENT = `${HEADER}
+uniform sampler2D uSource;
+uniform ivec2 uFrameSize;
+uniform ivec2 uStep;
+uniform int uRadius;
+uniform bool uCount;
+out vec4 spread;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  float total = 0.0;
+  for (int k = -uRadius; k <= uRadius; k += 1) {
+    ivec2 s = p + uStep * k;
+    if (all(greaterThanEqual(s, ivec2(0))) && all(lessThan(s, uFrameSize))
+      && texelFetch(uSource, s, 0).r > 0.5) total += 1.0;
+  }
+  spread = vec4(uCount ? total : min(total, 1.0));
+}`;
+
+/** CIELAB as the service's `restyle.lab_of` / `rgb_of`, and the encode table. */
+const LAB = `
+uniform sampler2D uLinear;
+uniform sampler2D uEncode;
+uniform vec3 uToXyz[3];
+uniform vec3 uToRgb[3];
+uniform vec3 uWhite;
+uniform vec3 uToWhite;
+${ROOTS}
+const float EPSILON = ${((6 / 29) ** 3).toPrecision(9)};
+const float SLOPE = ${(3 * (6 / 29) ** 2).toPrecision(9)};
+const float TO_SLOPE = ${(1 / (3 * (6 / 29) ** 2)).toPrecision(9)};
+const float OFFSET = ${(4 / 29).toPrecision(9)};
+const float BREAK = ${(6 / 29).toPrecision(9)};
+const float L_SCALE = ${L_SCALE.toPrecision(9)};
+const float TO_L = ${(1 / L_SCALE).toPrecision(9)};
+const float TO_F = ${(1 / 116).toPrecision(9)};
+const float TO_A = ${(1 / 500).toPrecision(9)};
+const float TO_B = ${(1 / 200).toPrecision(9)};
+float rowOf(vec3 c, vec3 m) {
+  return (c.x * m.x + c.y * m.y) + c.z * m.z;
+}
+float labF(float t) {
+  return t > EPSILON ? cubeRoot(t) : t * TO_SLOPE + OFFSET;
+}
+float labFInverse(float f) {
+  return f > BREAK ? (f * f) * f : (f - OFFSET) * SLOPE;
+}
+vec3 labOfBytes(vec3 bytes) {
+  vec3 linear = vec3(
+    texelFetch(uLinear, ivec2(int(bytes.r), 0), 0).r,
+    texelFetch(uLinear, ivec2(int(bytes.g), 0), 0).r,
+    texelFetch(uLinear, ivec2(int(bytes.b), 0), 0).r
+  );
+  float fx = labF(rowOf(linear, uToXyz[0]) * uToWhite.x);
+  float fy = labF(rowOf(linear, uToXyz[1]) * uToWhite.y);
+  float fz = labF(rowOf(linear, uToXyz[2]) * uToWhite.z);
+  return vec3((116.0 * fy - 16.0) * L_SCALE, 500.0 * (fx - fy), 200.0 * (fy - fz));
+}
+float encodeLinear(float value) {
+  int low = 0;
+  int high = ${ENCODE_EDGES.length};
+  for (int k = 0; k < 9; k += 1) {
+    if (low >= high) break;
+    int middle = (low + high) >> 1;
+    if (texelFetch(uEncode, ivec2(middle, 0), 0).r < value) low = middle + 1;
+    else high = middle;
+  }
+  return float(low);
+}
+vec3 bytesOfLab(vec3 lab) {
+  float fy = (lab.x * TO_L + 16.0) * TO_F;
+  float fx = fy + lab.y * TO_A;
+  float fz = fy - lab.z * TO_B;
+  vec3 xyz = vec3(labFInverse(fx) * uWhite.x, labFInverse(fy) * uWhite.y, labFInverse(fz) * uWhite.z);
+  return vec3(
+    encodeLinear(clamp(rowOf(xyz, uToRgb[0]), 0.0, 1.0)),
+    encodeLinear(clamp(rowOf(xyz, uToRgb[1]), 0.0, 1.0)),
+    encodeLinear(clamp(rowOf(xyz, uToRgb[2]), 0.0, 1.0))
+  );
+}`;
+
+/**
+ * The blend print onto the canvas: the core as the page, byte for byte;
+ * elsewhere the page moved toward the style's reading of the model by the
+ * model's coverage times what the feather leaves (`print-blend.ts`).
+ */
+const COMPOSE_FRAGMENT = `${HEADER}
+${FRAME_BYTES}
+${LAB}
+${MODEL_WARP}
+uniform sampler2D uCore;
+uniform sampler2D uCounts;
+uniform bool uHasModel;
+uniform int uFeather;
+uniform float uArea;
+uniform vec3 uKeep;
+uniform vec3 uRest;
+uniform float uHeadroom;
+out vec4 color;
+vec2 bounded(vec2 ab, vec2 page) {
+  float square = ab.x * ab.x + ab.y * ab.y;
+  float limit = lengthOf(page.x * page.x + page.y * page.y) + uHeadroom;
+  return lengthOf(square) > limit ? ab * (limit * inverseSquareRoot(square)) : ab;
+}
+void main() {
+  ivec2 q = ivec2(gl_FragCoord.xy);
+  ivec2 p = ivec2(q.x, uFrameSize.y - 1 - q.y);
+  vec3 page = frameBytes(p);
+  color = vec4(page / 255.0, 1.0);
+  if (!uHasModel || texelFetch(uCore, p, 0).r > 0.5) return;
+  vec2 v = viewportOf(p);
+  vec4 current = layerBytes(0, uModel0, v);
+  vec4 previous = layerBytes(1, uModel1, v);
+  vec2 w = cover(current, previous);
+  float coverage = w.x + w.y;
+  if (coverage <= 0.0) return;
+  vec3 model = (w.x * labOfBytes(current.rgb) + w.y * labOfBytes(previous.rgb)) / coverage;
+  float count = 0.0;
+  for (int k = -uFeather; k <= uFeather; k += 1) {
+    int y = p.y + k;
+    if (y >= 0 && y < uFrameSize.y) count += texelFetch(uCounts, ivec2(p.x, y), 0).r;
+  }
+  float amount = coverage * (1.0 - count * uArea);
+  vec3 own = labOfBytes(page);
+  vec3 styled = uRest * model + uKeep * own;
+  styled.yz = bounded(styled.yz, own.yz);
+  color = vec4(bytesOfLab(own + amount * (styled - own)) / 255.0, 1.0);
+}`;
+
+/** A separated print's needs besides the frame: the inks and the screen. */
+export interface SeparateSetup {
+  readonly kind: 'separate';
   readonly inks: PrintInks;
   /** `tileOf` the published ranks; null for an unscreened print. */
   readonly tile: Float32Array | null;
@@ -263,6 +505,16 @@ export interface PrintSetup {
   readonly paperLight: number;
   readonly inkLight: readonly number[];
 }
+
+/** A blend print's needs besides the frame: the style's shares, and the paper. */
+export interface BlendSetup {
+  readonly kind: 'blend';
+  readonly terms: BlendTerms;
+  /** The palette's paper; null when none is known (edges alone mark the page). */
+  readonly paper: Rgb | null;
+}
+
+export type PrintSetup = SeparateSetup | BlendSetup;
 
 /** A model texture on one of the printer's two slots, and where it goes now. */
 export interface ModelLayer {
@@ -279,7 +531,7 @@ export interface ModelPrint {
   readonly previous: ModelLayer | null;
   /** 0 = previous only, 1 = current only. */
   readonly mix: number;
-  /** Share of the page's own lightness where the model is present. */
+  /** Share of the page's own lightness where the model is present (a separated print). */
   readonly keepLuma: number;
 }
 
@@ -293,6 +545,16 @@ interface Target {
   readonly framebuffer: WebGLFramebuffer;
   readonly size: Size;
 }
+
+type ProgramName =
+  | 'box'
+  | 'model'
+  | 'classify'
+  | 'blocks'
+  | 'print'
+  | 'marks'
+  | 'spread'
+  | 'compose';
 
 interface Program {
   readonly program: WebGLProgram;
@@ -339,7 +601,7 @@ function compile(gl: WebGL2RenderingContext, vertex: string, fragment: string): 
  */
 export class GlPrinter {
   private readonly gl: WebGL2RenderingContext;
-  private readonly programs: Record<'box' | 'model' | 'classify' | 'blocks' | 'print', Program>;
+  private readonly programs: Record<ProgramName, Program>;
   private readonly linear: WebGLTexture;
   private readonly frameTexture: WebGLTexture;
   private readonly models: readonly [WebGLTexture, WebGLTexture];
@@ -353,6 +615,13 @@ export class GlPrinter {
   private ink: Target | null = null;
   private planes: Target | null = null;
   private blocks: Target | null = null;
+  /* The blend print's planes (phase C). */
+  private readonly partners: WebGLTexture;
+  private readonly encodeEdges: WebGLTexture;
+  private marks: Target | null = null;
+  private spread: Target | null = null;
+  private core: Target | null = null;
+  private rowCounts: Target | null = null;
   private readonly boxes: {
     regions: WebGLBuffer;
     images: WebGLBuffer;
@@ -381,18 +650,30 @@ export class GlPrinter {
     const classify = compile(gl, FULL_VERTEX, CLASSIFY_FRAGMENT);
     const blocks = compile(gl, FULL_VERTEX, BLOCKS_FRAGMENT);
     const print = compile(gl, FULL_VERTEX, PRINT_FRAGMENT);
-    if (!box || !model || !classify || !blocks || !print) return null;
-    return new GlPrinter(gl, { box, model, classify, blocks, print });
+    const marks = compile(gl, FULL_VERTEX, MARKS_FRAGMENT);
+    const spread = compile(gl, FULL_VERTEX, SPREAD_FRAGMENT);
+    const compose = compile(gl, FULL_VERTEX, COMPOSE_FRAGMENT);
+    if (!box || !model || !classify || !blocks || !print || !marks || !spread || !compose) {
+      return null;
+    }
+    return new GlPrinter(gl, { box, model, classify, blocks, print, marks, spread, compose });
   }
 
-  private constructor(
-    gl: WebGL2RenderingContext,
-    programs: Record<'box' | 'model' | 'classify' | 'blocks' | 'print', Program>
-  ) {
+  private constructor(gl: WebGL2RenderingContext, programs: Record<ProgramName, Program>) {
     this.gl = gl;
     this.programs = programs;
     gl.canvas.addEventListener('webglcontextlost', this.onLost);
     this.linear = this.dataTexture(gl.R32F, gl.RED, gl.FLOAT, 256, 1, SRGB_LINEAR);
+    const partners = Float32Array.from(CONTRAST_PARTNERS);
+    this.partners = this.dataTexture(gl.R32F, gl.RED, gl.FLOAT, partners.length, 1, partners);
+    this.encodeEdges = this.dataTexture(
+      gl.R32F,
+      gl.RED,
+      gl.FLOAT,
+      ENCODE_EDGES.length,
+      1,
+      ENCODE_EDGES
+    );
     this.frameTexture = this.texture(gl.LINEAR);
     // Model textures are read texel by texel: the contract resamples, not the sampler.
     this.models = [this.texture(gl.NEAREST), this.texture(gl.NEAREST)];
@@ -410,17 +691,16 @@ export class GlPrinter {
 
   configure(setup: PrintSetup): void {
     const { gl } = this;
-    if (setup.cell !== this.setup?.cell) {
-      // The block grid is sized by the cell: rebuilt with the next frame.
-      for (const target of [this.ink, this.model, this.planes, this.blocks]) {
-        this.dropTarget(target);
-      }
-      this.ink = this.model = this.planes = this.blocks = null;
+    const previous = this.setup;
+    const cellOf = (s: PrintSetup | null) => (s?.kind === 'separate' ? s.cell : null);
+    if (setup.kind !== previous?.kind || cellOf(setup) !== cellOf(previous)) {
+      // The planes are the kind's, the block grid sized by the cell: rebuilt with the next frame.
+      this.dropTargets();
     }
     this.setup = setup;
     if (this.tile) gl.deleteTexture(this.tile);
     this.tile = null;
-    if (setup.tile && setup.cell >= 1) {
+    if (setup.kind === 'separate' && setup.tile && setup.cell >= 1) {
       const period = 2 * setup.cell;
       this.tile = this.dataTexture(gl.R32F, gl.RED, gl.FLOAT, period, period, setup.tile);
     }
@@ -495,8 +775,11 @@ export class GlPrinter {
    * frame. With `model`, the model's lightness takes its share where present.
    */
   print(origin: readonly [number, number], model: ModelPrint | null = null): boolean {
+    if (this.setup?.kind === 'blend') return this.printBlend(this.setup, model);
     const { gl, setup, ink, planes, blocks } = this;
-    if (this.failed || !setup || !ink || !planes || !blocks || !this.model) return false;
+    if (this.failed || setup?.kind !== 'separate' || !ink || !planes || !blocks || !this.model) {
+      return false;
+    }
     const size = planes.size;
 
     // ink: boxes → drum (R) and photograph (G)
@@ -589,8 +872,10 @@ export class GlPrinter {
 
   destroy(): void {
     const { gl } = this;
-    for (const target of [this.ink, this.model, this.planes, this.blocks]) this.dropTarget(target);
+    this.dropTargets();
     gl.deleteTexture(this.linear);
+    gl.deleteTexture(this.partners);
+    gl.deleteTexture(this.encodeEdges);
     gl.deleteTexture(this.frameTexture);
     for (const texture of this.models) gl.deleteTexture(texture);
     if (this.tile) gl.deleteTexture(this.tile);
@@ -607,12 +892,20 @@ export class GlPrinter {
     const canvas = gl.canvas as HTMLCanvasElement;
     if (canvas.width !== size.width) canvas.width = size.width;
     if (canvas.height !== size.height) canvas.height = size.height;
-    if (this.planes?.size.width === size.width && this.planes.size.height === size.height) return;
-    for (const target of [this.ink, this.model, this.planes, this.blocks]) this.dropTarget(target);
+    const sized = this.setup?.kind === 'blend' ? this.core : this.planes;
+    if (sized?.size.width === size.width && sized.size.height === size.height) return;
+    this.dropTargets();
+    if (this.setup?.kind === 'blend') {
+      this.marks = this.target(gl.R8, gl.RED, gl.UNSIGNED_BYTE, size);
+      this.spread = this.target(gl.R8, gl.RED, gl.UNSIGNED_BYTE, size);
+      this.core = this.target(gl.R8, gl.RED, gl.UNSIGNED_BYTE, size);
+      this.rowCounts = this.target(gl.R32F, gl.RED, gl.FLOAT, size);
+      return;
+    }
     this.ink = this.target(gl.RG8, gl.RG, gl.UNSIGNED_BYTE, size);
     this.model = this.target(gl.RG32F, gl.RG, gl.FLOAT, size);
     this.planes = this.target(gl.RGBA32F, gl.RGBA, gl.FLOAT, size);
-    const cell = Math.max(1, this.setup?.cell ?? 1);
+    const cell = Math.max(1, this.setup?.kind === 'separate' ? this.setup.cell : 1);
     // Room for any shift of the grid: one block more each way than the frame needs.
     this.blocks = this.target(gl.R8, gl.RED, gl.UNSIGNED_BYTE, {
       width: Math.ceil(size.width / cell) + 1,
@@ -631,9 +924,16 @@ export class GlPrinter {
     gl.useProgram(program.program);
     this.bind(0, this.linear, at(program, 'uLinear'));
     gl.uniform3f(at(program, 'uLuminance'), ...LUMINANCE_ROW);
+    this.bindModel(program, model, size, 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /** The texture layers and where each goes now: `MODEL_WARP`'s uniforms, from unit `unit`. */
+  private bindModel(program: Program, model: ModelPrint, size: Size, unit: number): void {
+    const { gl } = this;
     const layers = [model.current, model.previous];
     layers.forEach((layer, index) => {
-      this.bind(1 + index, this.models[layer?.slot ?? 0], at(program, `uModel${index}`));
+      this.bind(unit + index, this.models[layer?.slot ?? 0], at(program, `uModel${index}`));
     });
     const on = new Int32Array(LAYERS);
     const sizes = new Int32Array(LAYERS * 2);
@@ -681,7 +981,88 @@ export class GlPrinter {
       Math.fround(visible.height / size.height)
     );
     gl.uniform1f(at(program, 'uMix'), model.previous ? Math.min(1, Math.max(0, model.mix)) : 1);
+  }
+
+  /**
+   * The blend print (phase C): marks → core → row counts → compose onto the
+   * canvas. With no texture layer the compose pass prints the page as it is,
+   * and the mask passes are skipped.
+   */
+  private printBlend(setup: BlendSetup, model: ModelPrint | null): boolean {
+    const { gl, marks, spread, core, rowCounts } = this;
+    if (this.failed || !marks || !spread || !core || !rowCounts) return false;
+    const size = core.size;
+    const layer = model?.current ?? model?.previous ?? null;
+    const modelSize = layer ? this.modelSizes[layer.slot] : null;
+    const textured = model !== null && modelSize !== null && modelSize.width > 0;
+    const reach = textured ? reachOf(size, modelSize) : null;
+    const frameUniforms = (program: Program) => {
+      this.bind(0, this.frameTexture, at(program, 'uFrame'));
+      gl.uniform2i(at(program, 'uFrameSize'), size.width, size.height);
+    };
+
+    if (reach) {
+      // marks
+      const program = this.programs.marks;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, marks.framebuffer);
+      gl.viewport(0, 0, size.width, size.height);
+      gl.useProgram(program.program);
+      frameUniforms(program);
+      this.bind(1, this.partners, at(program, 'uPartners'));
+      gl.uniform1i(at(program, 'uPaperLuma'), setup.paper ? lumaOf(...setup.paper) : -1);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      // the core: marks grown along rows, then columns; then counted along rows
+      const box = this.programs.spread;
+      gl.useProgram(box.program);
+      gl.uniform2i(at(box, 'uFrameSize'), size.width, size.height);
+      const pass = (from: Target, to: Target, step: [number, number], radius: number, count: boolean) => {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, to.framebuffer);
+        this.bind(0, from.texture, at(box, 'uSource'));
+        gl.uniform2i(at(box, 'uStep'), ...step);
+        gl.uniform1i(at(box, 'uRadius'), radius);
+        gl.uniform1i(at(box, 'uCount'), count ? 1 : 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      };
+      pass(marks, spread, [1, 0], reach.rx, false);
+      pass(spread, core, [0, 1], reach.ry, false);
+      pass(core, rowCounts, [1, 0], reach.fx, true);
+    }
+
+    // compose onto the canvas
+    const program = this.programs.compose;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, size.width, size.height);
+    gl.disable(gl.DITHER);
+    gl.useProgram(program.program);
+    frameUniforms(program);
+    this.bind(1, this.linear, at(program, 'uLinear'));
+    this.bind(2, this.encodeEdges, at(program, 'uEncode'));
+    this.bind(3, core.texture, at(program, 'uCore'));
+    this.bind(4, rowCounts.texture, at(program, 'uCounts'));
+    gl.uniform1i(at(program, 'uHasModel'), reach ? 1 : 0);
+    if (model && reach) {
+      this.bindModel(program, model, size, 5);
+      gl.uniform3fv(at(program, 'uToXyz'), RGB_TO_XYZ.flat());
+      gl.uniform3fv(at(program, 'uToRgb'), XYZ_TO_RGB.flat());
+      gl.uniform3f(at(program, 'uWhite'), ...WHITE);
+      gl.uniform3f(at(program, 'uToWhite'), ...TO_WHITE);
+      const { keepLuma, keepChroma, chromaHeadroom } = setup.terms;
+      gl.uniform3f(at(program, 'uKeep'), keepLuma, keepChroma, keepChroma);
+      gl.uniform3f(at(program, 'uRest'), 1 - keepLuma, 1 - keepChroma, 1 - keepChroma);
+      gl.uniform1f(at(program, 'uHeadroom'), chromaHeadroom);
+      gl.uniform1i(at(program, 'uFeather'), reach.fy);
+      gl.uniform1f(at(program, 'uArea'), Math.fround(1 / ((2 * reach.fx + 1) * (2 * reach.fy + 1))));
+    }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return !this.failed;
+  }
+
+  private dropTargets(): void {
+    const all = [this.ink, this.model, this.planes, this.blocks, this.marks, this.spread];
+    for (const target of [...all, this.core, this.rowCounts]) this.dropTarget(target);
+    this.ink = this.model = this.planes = this.blocks = null;
+    this.marks = this.spread = this.core = this.rowCounts = null;
   }
 
   private texture(filter: number): WebGLTexture {

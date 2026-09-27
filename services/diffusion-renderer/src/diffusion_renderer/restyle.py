@@ -13,6 +13,17 @@ from dataclasses import dataclass
 import numpy as np
 from PIL import Image, ImageFilter, ImageOps
 
+from .contract import (
+    LINEAR,
+    cube_root,
+    encode,
+    inverse_root,
+    length,
+    marks,
+    protection,
+    reach,
+    upscale_bilinear,
+)
 from .protocol import InkMap, Palette
 from .screen import screen_tile
 from .styles import Style
@@ -29,8 +40,12 @@ def to_sketch(frame: Image.Image) -> Image.Image:
     return Image.merge("RGB", (strokes, strokes, strokes))
 
 
-# sRGB (D65) <-> CIELAB, vectorised. L is scaled to 0-255 and a/b are signed
-# around 0 (grey) - the scale the blend and separation work in.
+# sRGB (D65) <-> CIELAB. L is scaled to 0-255 and a/b are signed around 0
+# (grey) - the scale the blend and separation work in. Every step is an
+# elementwise float32 sum or product in a fixed order (no matrix products,
+# whose summation order is the library's): divisions by constants are products
+# with float32 reciprocals, and roots are the contract's (`cube_root`,
+# `length`). The client's print (print-lab.ts, print-gl.ts) repeats them.
 _RGB_TO_XYZ = np.array(
     [
         [0.4124564, 0.3575761, 0.1804375],
@@ -39,69 +54,68 @@ _RGB_TO_XYZ = np.array(
     ],
     dtype=np.float32,
 )
-_XYZ_TO_RGB = np.linalg.inv(_RGB_TO_XYZ).astype(np.float32)
-_WHITE = _RGB_TO_XYZ.sum(axis=1)
+_XYZ_TO_RGB = np.linalg.inv(_RGB_TO_XYZ.astype(np.float64)).astype(np.float32)
+_WHITE = _RGB_TO_XYZ.astype(np.float64).sum(axis=1).astype(np.float32)
+_TO_WHITE = (1 / _WHITE.astype(np.float64)).astype(np.float32)
 _EPSILON = (6 / 29) ** 3
 _L_SCALE = 255 / 100
+_F_BREAK = 6 / 29
+_F_SLOPE = 3 * (6 / 29) ** 2
+_F_OFFSET = 4 / 29
+_TO_F_SLOPE = np.float32(1 / _F_SLOPE)
 
-
-def _linear_of(srgb: np.ndarray) -> np.ndarray:
-    return np.where(srgb <= 0.04045, srgb / 12.92, ((srgb + 0.055) / 1.055) ** 2.4)
-
-
-# 8-bit sRGB -> linear light, once: every pixel is a table lookup. Computed in
-# float64 and rounded once, so any implementation with a correct pow agrees
-# with it entry for entry (the client's local print builds the same table).
-_LINEAR = _linear_of(np.arange(256, dtype=np.float64) / 255).astype(np.float32)
+_LINEAR = LINEAR
 
 
 def _f(t: np.ndarray) -> np.ndarray:
-    return np.where(t > _EPSILON, np.cbrt(t), t / (3 * (6 / 29) ** 2) + 4 / 29)
+    above = t > _EPSILON
+    root = cube_root(np.where(above, t, np.float32(1)))
+    return np.where(above, root, t * _TO_F_SLOPE + np.float32(_F_OFFSET))
 
 
-def _gamma(linear: np.ndarray) -> np.ndarray:
-    linear = np.clip(linear, 0.0, 1.0)
-    return np.where(linear <= 0.0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - 0.055)
+def _f_inverse(f: np.ndarray) -> np.ndarray:
+    return np.where(f > _F_BREAK, (f * f) * f, (f - _F_OFFSET) * np.float32(_F_SLOPE))
 
 
 def lightness(image: Image.Image) -> np.ndarray:
     """CIELAB L alone, 0..255 - all separation needs, at a fraction of the cost."""
     linear = _LINEAR[np.asarray(image.convert("RGB"))]
-    luminance = linear @ _RGB_TO_XYZ[1]
-    return (116 * _f(luminance) - 16) * _L_SCALE
+    luminance = _row(linear[..., 0], linear[..., 1], linear[..., 2], _RGB_TO_XYZ[1])
+    return (116 * _f(luminance) - 16) * np.float32(_L_SCALE)
 
 
-def _to_lab(image: Image.Image) -> np.ndarray:
-    """L in 0..255, a/b signed around 0 (grey)."""
-    linear = _LINEAR[np.asarray(image.convert("RGB"))]
-    shape = linear.shape
-    xyz = (linear.reshape(-1, 3) @ _RGB_TO_XYZ.T).reshape(shape) / _WHITE
-    f = _f(xyz)
-    lab = np.empty_like(xyz)
-    lab[..., 0] = (116 * f[..., 1] - 16) * _L_SCALE
-    lab[..., 1] = 500 * (f[..., 0] - f[..., 1])
-    lab[..., 2] = 200 * (f[..., 1] - f[..., 2])
+def _row(r: np.ndarray, g: np.ndarray, b: np.ndarray, row: np.ndarray) -> np.ndarray:
+    return (r * row[0] + g * row[1]) + b * row[2]
+
+
+def lab_of(rgb: np.ndarray) -> np.ndarray:
+    """8-bit sRGB (..., 3) -> L in 0..255, a/b signed around 0 (grey), float32."""
+    linear = _LINEAR[rgb]
+    r, g, b = linear[..., 0], linear[..., 1], linear[..., 2]
+    fx = _f(_row(r, g, b, _RGB_TO_XYZ[0]) * _TO_WHITE[0])
+    fy = _f(_row(r, g, b, _RGB_TO_XYZ[1]) * _TO_WHITE[1])
+    fz = _f(_row(r, g, b, _RGB_TO_XYZ[2]) * _TO_WHITE[2])
+    lab = np.empty(linear.shape, dtype=np.float32)
+    lab[..., 0] = (116 * fy - 16) * np.float32(_L_SCALE)
+    lab[..., 1] = 500 * (fx - fy)
+    lab[..., 2] = 200 * (fy - fz)
     return lab
 
 
-def _from_lab(lab: np.ndarray) -> Image.Image:
-    fy = (lab[..., 0] / _L_SCALE + 16) / 116
-    f = np.stack([fy + lab[..., 1] / 500, fy, fy - lab[..., 2] / 200], axis=-1)
-    xyz = np.where(f > 6 / 29, f**3, 3 * (6 / 29) ** 2 * (f - 4 / 29)) * _WHITE
-    shape = xyz.shape
-    rgb = _gamma((xyz.reshape(-1, 3) @ _XYZ_TO_RGB.T).reshape(shape))
-    return Image.fromarray(np.rint(rgb * 255).astype(np.uint8), mode="RGB")
+def rgb_of(lab: np.ndarray) -> np.ndarray:
+    """`lab_of`'s inverse, to 8-bit sRGB by the contract's encode table."""
+    fy = (lab[..., 0] * np.float32(1 / _L_SCALE) + 16) * np.float32(1 / 116)
+    fx = fy + lab[..., 1] * np.float32(1 / 500)
+    fz = fy - lab[..., 2] * np.float32(1 / 200)
+    x = _f_inverse(fx) * _WHITE[0]
+    y = _f_inverse(fy) * _WHITE[1]
+    z = _f_inverse(fz) * _WHITE[2]
+    rgb = np.stack([_row(x, y, z, _XYZ_TO_RGB[channel]) for channel in range(3)], axis=-1)
+    return encode(np.clip(rgb, np.float32(0), np.float32(1)))
 
 
-def blend(generated: Image.Image, page: Image.Image, style: Style) -> Image.Image:
-    """Mix the page's lightness and colour back into the generated frame."""
-    page = page.convert("RGB").resize(generated.size, Image.Resampling.BILINEAR)
-    g, p = _to_lab(generated), _to_lab(page)
-    out = g.copy()
-    out[..., 0] = (1 - style.keep_luma) * g[..., 0] + style.keep_luma * p[..., 0]
-    out[..., 1:] = (1 - style.keep_chroma) * g[..., 1:] + style.keep_chroma * p[..., 1:]
-    out[..., 1:] = _bound_chroma(out[..., 1:], p[..., 1:], style.chroma_headroom)
-    return _from_lab(out)
+def _square(ab: np.ndarray) -> np.ndarray:
+    return ab[..., 0] * ab[..., 0] + ab[..., 1] * ab[..., 1]
 
 
 def _bound_chroma(mixed: np.ndarray, page: np.ndarray, headroom: float) -> np.ndarray:
@@ -110,10 +124,75 @@ def _bound_chroma(mixed: np.ndarray, page: np.ndarray, headroom: float) -> np.nd
     The generated frame may tint the page but never flood it: grey newsprint
     stays near grey, the site's red stays red.
     """
-    chroma = np.hypot(mixed[..., 0], mixed[..., 1])
-    limit = np.hypot(page[..., 0], page[..., 1]) + headroom
-    scale = np.where(chroma > limit, limit / np.maximum(chroma, 1e-6), 1.0)
+    square = _square(mixed)
+    limit = length(_square(page)) + np.float32(headroom)
+    over = length(square) > limit
+    scale = np.where(
+        over, limit * inverse_root(np.where(over, square, np.float32(1)), 2), np.float32(1)
+    )
     return mixed * scale[..., None]
+
+
+def mixed_lab(model: np.ndarray, page: np.ndarray, style: Style) -> np.ndarray:
+    """The style's reading of one pixel: the page's lightness and colour kept at
+    the style's shares over the model's, colour bounded by the page's own."""
+    keep_luma, rest_luma = np.float32(style.keep_luma), np.float32(1 - style.keep_luma)
+    keep_chroma, rest_chroma = np.float32(style.keep_chroma), np.float32(1 - style.keep_chroma)
+    out = np.empty_like(page)
+    out[..., 0] = rest_luma * model[..., 0] + keep_luma * page[..., 0]
+    out[..., 1:] = rest_chroma * model[..., 1:] + keep_chroma * page[..., 1:]
+    out[..., 1:] = _bound_chroma(out[..., 1:], page[..., 1:], style.chroma_headroom)
+    return out
+
+
+@dataclass(frozen=True)
+class BlendPlanes:
+    """Every stage of one blend print, frame-sized - what the client's local
+    print (docs/SITE_DIFFUSION.md §3a, phase C) is checked against."""
+
+    marks: np.ndarray  # bool: the page's own marks
+    core: np.ndarray  # bool: printed as the page, byte for byte
+    weight: np.ndarray  # float32 0-1: the page's share (1 in the core)
+    generated: np.ndarray  # uint8 (h, w, 3): the model, enlarged by the contract
+    rgb: np.ndarray  # uint8 (h, w, 3): the print
+
+
+def blend_planes(
+    generated: Image.Image,
+    page: Image.Image,
+    style: Style,
+    paper: tuple[int, int, int] | None = None,
+) -> BlendPlanes:
+    """`blend`, stage by stage. See `blend` for what each stage means."""
+    frame = np.asarray(page.convert("RGB"))
+    height, width = frame.shape[:2]
+    enlarged = upscale_bilinear(generated, (width, height))
+    found = marks(frame, paper)
+    core, weight = protection(found, reach((width, height), generated.size))
+    page_lab = lab_of(frame)
+    styled = mixed_lab(lab_of(enlarged), page_lab, style)
+    amount = (np.float32(1) - weight)[..., None]
+    shown = rgb_of(page_lab + amount * (styled - page_lab))
+    rgb = np.where(core[..., None], frame, shown)
+    return BlendPlanes(found, core, weight, enlarged, rgb)
+
+
+def blend(
+    generated: Image.Image,
+    page: Image.Image,
+    style: Style,
+    paper: tuple[int, int, int] | None = None,
+) -> Image.Image:
+    """The page with the model's material over it, everywhere but its own marks.
+
+    `generated` is the model's frame at the model's size; it is enlarged to the
+    page by the print contract's resampling. Where the page draws - type,
+    rules, icons, filled controls, anything that contrasts as a mark does
+    (`contract.marks`, against `paper` when given) - and within half a model
+    pixel of it, the page prints byte for byte. Material fades in across the
+    next model pixel; beyond, each pixel is the style's reading (`mixed_lab`).
+    """
+    return Image.fromarray(blend_planes(generated, page, style, paper).rgb, mode="RGB")
 
 
 def _light_of(colour: tuple[int, int, int]) -> float:

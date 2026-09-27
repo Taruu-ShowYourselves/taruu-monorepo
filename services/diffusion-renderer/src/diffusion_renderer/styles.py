@@ -7,7 +7,9 @@ and colour survive into the shown frame (0 = all generated, 1 = the page as
 it is); `chroma_headroom` is how much more colourful (Lab chroma) than the page
 a pixel may become, so a material tints the page and never floods it;
 `separation` prints the result through the reader's palette (restyle.separate)
-- the house print, every pixel paper or one of the site's inks.
+- the house print, every pixel paper or one of the site's inks; every other
+style is a blend (restyle.blend): the page's own marks as they are, material
+between them.
 The faithful newspaper style keeps the site's own UI recognisable;
 the heavier materials reinvent more of it.
 """
@@ -36,22 +38,32 @@ class Style:
     halftone_cell: int = 0
 
     def public(self, texture_width: int) -> dict[str, object]:
-        """The catalogue row. A separated style also publishes how it prints, so a
-        client that can print locally (docs/SITE_DIFFUSION.md §3a) prints the
-        same screen from this one definition - and under which contract, at
-        which width it may ask for the model's texture."""
+        """The catalogue row, with how the style prints, so a client that can
+        print locally (docs/SITE_DIFFUSION.md §3a) prints it from this one
+        definition - under which contract, at which width it may ask for the
+        model's texture. A separated style prints through the palette's drums
+        (`kind: separate`); every other style is the page with the model's
+        material laid over it (`kind: blend`)."""
         label = {"he": self.label_he, "en": self.label_en}
-        row: dict[str, object] = {"id": self.id, "label": label}
+        terms = {"contract": PRINT_CONTRACT, "textureWidth": texture_width}
         if self.separation:
             ranks = screen_ranks(self.halftone_cell).ravel().tolist() if self.halftone_cell else []
-            row["print"] = {
+            print_row: dict[str, object] = {
+                "kind": "separate",
                 "cell": self.halftone_cell,
                 "keepLuma": self.keep_luma,
                 "ranks": ranks,
-                "contract": PRINT_CONTRACT,
-                "textureWidth": texture_width,
+                **terms,
             }
-        return row
+        else:
+            print_row = {
+                "kind": "blend",
+                "keepLuma": self.keep_luma,
+                "keepChroma": self.keep_chroma,
+                "chromaHeadroom": self.chroma_headroom,
+                **terms,
+            }
+        return {"id": self.id, "label": label, "print": print_row}
 
 
 STYLES: tuple[Style, ...] = (

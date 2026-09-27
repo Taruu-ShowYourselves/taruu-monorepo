@@ -2,7 +2,7 @@
  * The texture clock's layers (docs/SITE_DIFFUSION.md §3a, phase B): which
  * model textures a print mixes in, and how. The printer holds two texture
  * slots. A texture that lands goes into the slot the newest layer is not in,
- * and fades in over it in lightness, never as a whole printed frame. A layer
+ * and fades in over it before the print, never as a whole printed frame. A layer
  * contributes only while it is fresh: its pixels captured within
  * `textureMaxAgeMs`, and after the last resize or route change. Pure.
  */
@@ -95,3 +95,11 @@ export function shownLayers<Pose>(
   if (!current && !previous) return null;
   return { current, previous, mix: previous ? mix : 1 };
 }
+
+/**
+ * Whether a fade is under way at `now`. A texture that lands then waits for it
+ * to finish (the newest waiting only): a fade cut short would jump from the
+ * mixture on screen to the texture it was fading toward.
+ */
+export const fading = <Pose>(layers: TextureLayers<Pose>, now: number): boolean =>
+  (shownLayers(layers, now)?.previous ?? null) !== null;
