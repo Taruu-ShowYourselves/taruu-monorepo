@@ -46,6 +46,7 @@ const closed = (id: string, days: number, votes: readonly number[]): ClosedBallo
 
 const civic = (records = [closed('c1', 1, [5, 3, 1]), closed('c2', 2, [])]): Civic => ({
   municipality: 'רעננה',
+  unavailable: false,
   open: [
     open('today', 5, 40),
     open('week', 60, 30),
@@ -140,5 +141,14 @@ describe('composeDay', () => {
       expect(day.some(({ id }) => id === 'record')).toBe(false);
       expect(day.some(({ ballot }) => ballot)).toBe(true);
     }
+  });
+
+  it.each(variants)('%s: with nothing open, opens on a notice and keeps the record', (variant) => {
+    const none = composeDay(variant, input({ ...civic(), open: [] }));
+    expect(none[0].id).toBe('notice');
+    expect(none[0].content.body[0]).toBe(SURFACE_WORDS.he.none('רעננה'));
+    expect(none.some(({ id }) => id === 'record')).toBe(true);
+    const failed = composeDay(variant, input({ ...civic(), open: [], unavailable: true }));
+    expect(failed[0].content.body[0]).toBe(CIVIC_VOTES_COPY.he.unavailable);
   });
 });

@@ -88,6 +88,7 @@ function boot(): { canvas: HTMLCanvasElement; config: URLSearchParams } {
     height: '100%',
     display: 'block',
     touchAction: 'none',
+    webkitTapHighlightColor: 'transparent',
   });
   document.body.append(canvas);
   return { canvas, config };
@@ -110,18 +111,31 @@ async function typeMetrics(fontUrl: string): Promise<TypeMetrics> {
 async function readCivic(municipality: string): Promise<Civic> {
   const query = `municipality=${encodeURIComponent(municipality)}`;
   const [open, record] = await Promise.all([
-    fetch(`/api/civic-ballots?${query}`).then(async (response) => {
-      if (!response.ok) throw new Error(`civic ballots ${response.status}`);
-      const body = (await response.json()) as { ballots: CivicBallot[] };
-      return body.ballots;
-    }),
+    // A failed read is a screen of its own (the day's notice), never a blank canvas.
+    fetch(`/api/civic-ballots?${query}`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`civic ballots ${response.status}`);
+        const body = (await response.json()) as { ballots: CivicBallot[] };
+        return body.ballots;
+      })
+      .catch((error: unknown) => {
+        console.warn('[zero] open ballots unavailable:', error);
+        return null;
+      }),
     // The record is what was decided; the day's questions stand without it.
     fetch(`/api/civic-record?${query}`)
       .then((response) => (response.ok ? response.json() : null))
       .then((body: { record: ClosedRecord } | null) => body?.record ?? null)
       .catch(() => null),
   ]);
-  return { municipality, open, record };
+  // Only a town the reader accepted is named: the query is anyone's to write,
+  // and a name painted into the header must not be.
+  return {
+    municipality: open === null ? '' : municipality,
+    open: open ?? [],
+    unavailable: open === null,
+    record,
+  };
 }
 
 function screensOf(
@@ -241,9 +255,18 @@ async function main(): Promise<void> {
     pump();
   };
 
+  /** The canvas's size, as the resize observer last reported it. */
+  let measured = { width: canvas.clientWidth, height: canvas.clientHeight };
+  new ResizeObserver(([entry]) => {
+    if (!entry) return;
+    const { inlineSize, blockSize } = entry.contentBoxSize[0] ?? {};
+    measured = {
+      width: inlineSize ?? entry.contentRect.width,
+      height: blockSize ?? entry.contentRect.height,
+    };
+  }).observe(canvas);
   const layout = () => {
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
+    const { width, height } = measured;
     if (width === viewport.width && height === viewport.height) return;
     const current = screens[index]?.id ?? new URL(window.location.href).searchParams.get('s');
     viewport = { width, height };
@@ -450,6 +473,10 @@ async function main(): Promise<void> {
     }
   });
 
+  // Reduced motion: a step crossfades instead of sliding, and hover or focus
+  // lifts an answer at once instead of easing it up.
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
   // The frame loop: pick what is on screen, then draw it.
   const stats = { frames: 0, worstGapMs: 0, last: 0, keyframes: 0, shown: '' };
   (globalThis as { __zero?: typeof stats }).__zero = stats;
@@ -476,7 +503,7 @@ async function main(): Promise<void> {
         const from = screens.findIndex((candidate) => candidate.id === shown?.screen.id);
         transition = {
           from: shown,
-          kind: shown.screen.id === incoming.screen.id ? 'fade' : 'slide',
+          kind: shown.screen.id === incoming.screen.id || reducedMotion.matches ? 'fade' : 'slide',
           direction: from > index ? -1 : 1,
           started: now,
         };
@@ -501,7 +528,9 @@ async function main(): Promise<void> {
       ];
       lift.target = press?.answer?.optionId === target.optionId ? present.press : present.lift;
     } else lift.target = 0;
-    lift.amount += (lift.target - lift.amount) * (1 - Math.exp(-dt / present.liftMs));
+    lift.amount = reducedMotion.matches
+      ? lift.target
+      : lift.amount + (lift.target - lift.amount) * (1 - Math.exp(-dt / present.liftMs));
 
     let scene: Scene = { kind: 'blank' };
     if (shown && transition) {

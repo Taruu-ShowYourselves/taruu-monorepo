@@ -260,14 +260,24 @@ arrives, a crossfade of bounded duration (limits table); hover and press as a
 displacement that samples the same snapshot, bounded and tapered to zero at the
 element's box, destination-to-source. Each snapshot is decoded off the main
 thread (`createImageBitmap`) and uploaded once into a reused texture; per-frame
-work is transforms and draws.
+work is transforms and draws. The canvas's size comes from a `ResizeObserver`;
+the frame loop reads no layout.
+
+**Reduced motion.** Under `prefers-reduced-motion: reduce`, read live, a step
+crossfades instead of sliding, and a hover, focus or press displaces the answer
+at once instead of easing into it: the state change stays visible, the motion
+goes.
 
 **Startup and failure.** The last session's first snapshot of the entry screen is
 kept in Cache Storage and presented until a fresh one arrives; with none, the
 canvas presents nothing until the first keyframe. When the model is unreachable,
 the last snapshot stays, activation is disabled once the snapshot's screen is no
 longer the state's, and the channel reconnects on its backoff. On WebGL context
-loss, textures are rebuilt from the retained bitmaps.
+loss, textures are rebuilt from the retained bitmaps. When the town has no open
+question, or its open questions cannot be read, the day opens on one
+model-painted notice saying which (the section's `unavailable` words, or that
+nothing is open), followed by the record. Only a town the reader accepted is
+named on a screen: the query is anyone's to write.
 
 ## 7. Participation
 

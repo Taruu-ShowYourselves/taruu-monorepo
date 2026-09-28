@@ -37,6 +37,8 @@ export interface Civic {
   readonly municipality: string;
   /** Every open ballot of the town; each variant composes its own selection. */
   readonly open: readonly CivicBallot[];
+  /** The open ballots could not be read; `open` is empty for that reason, not for want of questions. */
+  readonly unavailable: boolean;
   readonly record: ClosedRecord | null;
 }
 
@@ -54,24 +56,28 @@ export interface DayScreen {
 export interface SurfaceWords {
   readonly place: (at: number, of: number) => string;
   readonly open: (count: number) => string;
+  /** The town has no open question now. */
+  readonly none: (town: string) => string;
 }
 
 export const SURFACE_WORDS: Record<Locale, SurfaceWords> = {
   he: {
-    place: (at, of) => `שאלה ${at} מתוך ${of}`,
+    place: (at, of) => `שאלה ${countOf(at, 'he').text} מתוך ${countOf(of, 'he').text}`,
     open: (count) =>
       agree('he', countOf(count, 'he'), {
         one: 'שאלה אחת פתוחה עכשיו - גללו למטה כדי לענות',
         other: `${countOf(count, 'he').text} שאלות פתוחות עכשיו - גללו למטה כדי לענות`,
       }),
+    none: (town) => `אין כרגע שאלות פתוחות ב${town}. מה שהוכרע - בהמשך.`,
   },
   en: {
-    place: (at, of) => `Question ${at} of ${of}`,
+    place: (at, of) => `Question ${countOf(at, 'en').text} of ${countOf(of, 'en').text}`,
     open: (count) =>
       agree('en', countOf(count, 'en'), {
         one: 'One question is open now - scroll down to answer',
         other: `${countOf(count, 'en').text} questions are open now - scroll down to answer`,
       }),
+    none: (town) => `${town} has no open question right now. What was decided follows.`,
   },
 };
 
@@ -334,6 +340,22 @@ const COMPOSERS: Record<DayVariant, (input: DayInput) => DayScreen[]> = {
   duel,
 };
 
-/** The day of a variant, in the order it is stepped through. */
-export const composeDay = (variant: DayVariant, input: DayInput): DayScreen[] =>
-  COMPOSERS[variant](input);
+/**
+ * The day of a variant, in the order it is stepped through. With nothing open -
+ * none now, or none readable - every variant opens on one notice saying which,
+ * followed by the record.
+ */
+export function composeDay(variant: DayVariant, input: DayInput): DayScreen[] {
+  const { civic, copy, words } = input;
+  if (civic.open.length > 0) return COMPOSERS[variant](input);
+  const notice: DayScreen = {
+    id: 'notice',
+    ballot: null,
+    content: {
+      header: joined(copy.kicker, civic.municipality),
+      body: [civic.unavailable ? copy.unavailable : words.none(civic.municipality)],
+    },
+    opens: {},
+  };
+  return [notice, ...record(input, null)];
+}
