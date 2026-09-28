@@ -1,8 +1,4 @@
-import {
-  EventDashboard,
-  HomepageExperience,
-  Masthead,
-} from '@/components/press';
+import { EventDashboard, HomepageExperience, Masthead } from '@/components/press';
 import {
   KnessetDesk,
   ConsensusDesk,
@@ -16,6 +12,7 @@ import {
   BeatScoresStage,
   OpeningMandateSheet,
 } from '@/components/press/CinematicIntro/stages/BeatStages';
+import { FRONT_PAGE_CHAPTERS } from '@/components/press/CinematicIntro/thesisBeats';
 import { LocalityDesk } from '@/components/press/GeoGate/LocalityDesk';
 import { LivingConsensusDesk } from '@/components/press/sections/living-consensus/LivingConsensusDesk';
 import { isLivingConsensusEnabled } from '@/lib/features/living-consensus';
@@ -135,7 +132,7 @@ export default async function HomePage({ params }: HomePageProps) {
               on /how-it-works, where the argument runs in full. */}
           <ThesisChapters
             locale={locale}
-            chapters={[2]}
+            chapters={FRONT_PAGE_CHAPTERS}
             backdrops={[
               {
                 node: <BeatScoresStage key="scores" locale={locale} />,

@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { NextRequest } from 'next/server';
 import { KNESSET_SCOPE } from '@sync/shared';
 
-vi.mock('@/lib/supabase/db', () => ({ getCivicBallotRowsPage: vi.fn() }));
+vi.mock('@/lib/supabase/db', () => ({
+  getCivicBallotRowsPage: vi.fn(),
+  getKnessetRankingsByVoteIds: vi.fn(async () => new Map()),
+}));
 
 import { GET } from '@/app/api/civic-ballots/route';
 import { getCivicBallotRowsPage } from '@/lib/supabase/db';

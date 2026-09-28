@@ -54,6 +54,8 @@ export interface DayScreen {
   readonly opens: Readonly<Record<string, string>>;
   /** A choice's id to the readable site's page it leaves for (locale-relative). */
   readonly leaves?: Readonly<Record<string, string>>;
+  /** A choice's id to what it does on the surface itself. */
+  readonly acts?: Readonly<Record<string, SurfaceAct>>;
   /**
    * An off-run screen, reached only through a choice, and the screens a step
    * forward or back leads to from it; a screen without steps is on the day's
@@ -122,7 +124,7 @@ export function question(
   ballot: CivicBallot,
   header: string | null,
   scale: number,
-  line: string
+  line: string | null
 ): DayScreen {
   const { copy, locale, now } = input;
   const left = formatTimeLeft(ballot.vote.endDate, now, locale);
@@ -138,19 +140,31 @@ export function question(
       ),
       title: ballot.vote.title,
       titleScale: scale,
-      body: [line],
+      body: line ? [line] : [],
       answers: ballot.options,
     },
     opens: {},
   };
 }
 
-/** A choice: it opens a screen of the site, or leaves for a page of the readable site. */
+/**
+ * What a choice does on the surface itself: read the day of another town, or
+ * ask the device where it is (the answer stays on the device).
+ */
+export type SurfaceAct =
+  | { readonly kind: 'town'; readonly town: string }
+  | { readonly kind: 'locate' };
+
+/**
+ * A choice: it opens a screen of the site, leaves for a page of the readable
+ * site, or acts on the surface - exactly one of them.
+ */
 export type Pick =
   | { readonly id: string; readonly label: string; readonly opens: string }
-  | { readonly id: string; readonly label: string; readonly leaves: string };
+  | { readonly id: string; readonly label: string; readonly leaves: string }
+  | { readonly id: string; readonly label: string; readonly acts: SurfaceAct };
 
-/** A screen of choices, each opening the screen - or leaving for the page - it names. */
+/** A screen of choices, each opening the screen, leaving for the page, or acting as it names. */
 export function choices(
   id: string,
   content: Omit<ScreenContent, 'answers'>,
@@ -158,12 +172,14 @@ export function choices(
 ): DayScreen {
   const opens = picks.flatMap((pick) => ('opens' in pick ? [[pick.id, pick.opens]] : []));
   const leaves = picks.flatMap((pick) => ('leaves' in pick ? [[pick.id, pick.leaves]] : []));
+  const acts = picks.flatMap((pick) => ('acts' in pick ? [[pick.id, pick.acts] as const] : []));
   return {
     id,
     ballot: null,
     content: { ...content, answers: picks.map(({ id: pick, label }) => ({ id: pick, label })) },
     opens: Object.fromEntries(opens),
     ...(leaves.length ? { leaves: Object.fromEntries(leaves) } : {}),
+    ...(acts.length ? { acts: Object.fromEntries(acts) } : {}),
   };
 }
 
@@ -434,6 +450,41 @@ export function destinationOf(
   if (laidOut.has(target)) return { kind: 'screen', root: target };
   if (questions.has(target)) return { kind: 'readable', voteId: target };
   return null;
+}
+
+/**
+ * The steps of off-run screens once the site is laid out: a step that leads to
+ * a screen no page could hold goes on to where that screen's own step leads -
+ * its steps off the run, its neighbour on it - so no step goes nowhere.
+ */
+export function laidOutSteps(
+  site: readonly DayScreen[],
+  laidOut: ReadonlySet<string>
+): DayScreen[] {
+  const byId = new Map(site.map((screen) => [screen.id, screen]));
+  const run = site.filter(({ steps }) => !steps).map(({ id }) => id);
+  const onward = (target: string, way: 'forward' | 'back'): string => {
+    const seen = new Set<string>();
+    let at: string | undefined = target;
+    while (at && !laidOut.has(at) && !seen.has(at)) {
+      seen.add(at);
+      const screen = byId.get(at);
+      if (!screen) break;
+      at = screen.steps ? screen.steps[way] : run[run.indexOf(at) + (way === 'forward' ? 1 : -1)];
+    }
+    return at && laidOut.has(at) ? at : target;
+  };
+  return site.map((screen) =>
+    screen.steps
+      ? {
+          ...screen,
+          steps: {
+            forward: onward(screen.steps.forward, 'forward'),
+            back: onward(screen.steps.back, 'back'),
+          },
+        }
+      : screen
+  );
 }
 
 const COMPOSERS: Record<DayVariant, (input: DayInput) => DayScreen[]> = {

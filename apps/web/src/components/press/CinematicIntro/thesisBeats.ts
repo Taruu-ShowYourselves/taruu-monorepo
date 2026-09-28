@@ -15,6 +15,13 @@ export interface ThesisBeat {
   note?: string;
 }
 
+/**
+ * The claims the front page prints, as indices into the thesis: only the score -
+ * the one claim the desks cannot make themselves. The whole argument prints on
+ * /how-it-works.
+ */
+export const FRONT_PAGE_CHAPTERS: readonly number[] = [2];
+
 export const THESIS_BEATS: Record<Locale, readonly ThesisBeat[]> = {
   he: [
     {

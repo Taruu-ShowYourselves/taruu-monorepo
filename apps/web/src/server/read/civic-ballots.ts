@@ -1,9 +1,11 @@
 import 'server-only';
 import { cache } from 'react';
 import { ResultAsync } from 'neverthrow';
-import { reactionsTotalOf } from '@sync/shared';
+import { KNESSET_SCOPE, reactionsTotalOf } from '@sync/shared';
+import { knessetHeat } from '@/lib/knesset/printRun';
 import {
   getCivicBallotRowsPage,
+  getKnessetRankingsByVoteIds,
   type CivicBallotRow,
   type CivicBallotSource,
 } from '@/lib/supabase/db';
@@ -53,13 +55,30 @@ export function toCivicBallot(row: CivicBallotRow): CivicBallot {
 }
 
 /**
+ * The Knesset's ballots carry the national desk's heat - the ranker's where it
+ * ranked them (`knessetHeat`) - so every reader of the desk sets one order. The
+ * rankings read degrades to none, leaving the source's heat.
+ */
+async function withKnessetHeat(ballots: CivicBallot[]): Promise<CivicBallot[]> {
+  const rankings = await getKnessetRankingsByVoteIds(ballots.map(({ vote }) => vote.id));
+  return ballots.map((ballot) => ({
+    ...ballot,
+    vote: { ...ballot.vote, heat: knessetHeat(rankings.get(ballot.vote.id), ballot.vote.heat) },
+  }));
+}
+
+/**
  * Every open ballot of one scope - a municipality, or the Knesset - complete. A
  * failure is a failure: the section renders "unavailable", never an empty desk.
  * Memoised per request.
  */
 export const civicBallots = cache(
   (scope: string, now: number): ResultAsync<CivicBallot[], AppError> =>
-    ResultAsync.fromPromise(readAllRows(scope, new Date(now).toISOString()), (cause) =>
-      dbError('civicBallots.read', cause)
-    ).map((rows) => rows.map(toCivicBallot))
+    ResultAsync.fromPromise(
+      readAllRows(scope, new Date(now).toISOString()).then((rows) => {
+        const ballots = rows.map(toCivicBallot);
+        return scope === KNESSET_SCOPE ? withKnessetHeat(ballots) : ballots;
+      }),
+      (cause) => dbError('civicBallots.read', cause)
+    )
 );

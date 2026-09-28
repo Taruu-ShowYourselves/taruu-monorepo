@@ -162,8 +162,11 @@ A screen is one viewport: the surface has no continuous scroll. Moving between
 screens is a step (swipe, wheel gesture, arrow key, a link), presented as a slide
 between two keyframes.
 
-**Identity.** A screen is `<vote id>.<page>`: the query's `s`, the history entry a
-step pushes, and the root of its keyframe's key. A keyframe's key adds everything
+**Identity.** A screen is `<root>.<page>` - the root a vote id or a screen of the
+site (`opening`, `knesset`, `locality`, `claim-2`...): the query's `s`, the history
+entry a step pushes, and the root of its keyframe's key. Roots are unique across
+the site: the day's town is always a municipality (`isTown`), never the national
+scope, so a town's ballots and the Knesset's never share an id. A keyframe's key adds everything
 the frame depends on - the model frame's size, the limits table's version and a
 digest of the page's content - so a changed question, locale, viewport or table
 makes a held keyframe stale and the screen is asked for again.
@@ -253,13 +256,18 @@ the readable site prints (`src/zero/site.ts`), none written for the canvas.
 |---|---|---|
 | Opening | the purpose line at the headline's size and the mechanism; no choice - a step down starts the day - so nothing makes the headline give way | `OPENING_COPY` |
 | The day | the version's variant (above) | the civic section |
-| The national desk | the homepage's second tab: its print run (`printRun`, the readable desk's order and cut, by each ballot's own heat) as choices, no more than there are marks; each question a screen off the run, a bill's citation set as the desk sets it - instrument over subject, the clause under it - stepping on through the run and back to the desk; then what the Knesset decided, as the section's record sets it. Without open questions the desk says why and leaves for its page | `KNESSET_DESK_COPY`, the civic section |
+| The national desk | the homepage's second tab: its print run as choices - the readable desk's order (`printRun` over `knessetHeat`, the ranker's hotness where it ranked a topic, a tie by id), cut to no more than there are marks. Each question is a screen off the run, a bill's citation set as the desk sets it: instrument over subject, the clause under it and no prompt (an agenda item was not raised by residents); two amendments to one law are told apart by their clauses. A step goes on through the run and back to the desk. Then what the Knesset decided, as the section's record sets it. Without open questions the desk says why and leaves for its page | `KNESSET_DESK_COPY`, the civic section |
+| The locality desk | whose day this is: it asks for the reader's town - or names it once chosen - and offers the device's position and the largest towns (`quickPicksFor`) as choices, each reading that town's day and landing on its start. A position is matched to a town on the device and asked about on a screen off the run before it counts; a failed match says why. The town is the reader's standing choice (`setStoredMunicipality`, shared with the readable desk) and travels in the link as `?m=` | `LOCALITY_DESK_COPY` |
 | How to join | the ask and its three routes as choices; each route a screen of its own, off the run, whose one choice leaves for the page the route starts on | `HOW_TO_JOIN_COPY` |
-| The argument | the four claims, one screen each - listened to, a civilian majority, a score, a court | `THESIS_BEATS` |
-| Colophon | the ask to stay and the tagline; choices leaving for about, questions, privacy and terms | `COLOPHON_COPY` |
+| The argument | the claims the front page prints (`FRONT_PAGE_CHAPTERS`: the score), one screen each, with the chapter's door - the reader's own town's page where they chose one (`chapterDoor`) | `THESIS_BEATS`, `CHAPTER_CTA_COPY` |
+| Colophon | the ask not to miss the first vote - the next, once the national launch has passed (`hasLaunched`, the readable colophon's rule) - and the tagline; choices leaving for about, questions, privacy and terms | `COLOPHON_COPY` |
 
-A choice either opens a screen of the site or leaves for a page of the readable
-site - never both. Copy emphasis (`*text*`) is one grammar, parsed once
+The homepage's live map, its opening's mandate sheet and its live dashboard are
+not on the canvas: each is a live visualisation of its own, not copy and choices.
+
+A choice does exactly one thing: it opens a screen of the site, leaves for a page
+of the readable site, or acts on the surface itself - reads another town's day,
+or asks the device where it is. Copy emphasis (`*text*`) is one grammar, parsed once
 (`emphasisParts`); the canvas sets the stressed words in the line's own ink.
 
 **The run.** A day is a run of screens stepped through in order, and screens off
@@ -267,7 +275,9 @@ the run, reached only through a choice, each naming where a step forward and a
 step back lead. A duel's picked question is off the run: forward goes on to the
 next round, back returns to its pair, so the pass is never broken by the topic
 that was not picked. The rail counts the run; an off-run screen stands at the
-place of the screen it steps back to. A
+place of the screen it steps back to. A step into a screen no page could hold
+goes on to where that screen's own step leads (`laidOutSteps`), so no step goes
+nowhere. A
 version changes emphasis, order and material, never legibility: a headline
 never sets below the floor.
 
@@ -368,9 +378,10 @@ keeps one look across renders and sizes.
 inline-styled `html` and `body`, and one module script whose URL carries the
 service address and the bundle's content hash. Hebrew is served at `/zero` (the
 middleware's bare-path rewrite) and English at `/en/zero`; the screen is query
-state (`?s=<vote id>.<page>`), so reload, Back and Forward need one route. The
-municipality is the civic section's first scope (`buildScopes`), `?m=` naming
-another. Boot removes the script, sets the elements' styles through the CSSOM and
+state (`?s=<root>.<page>`), so reload, Back and Forward need one route. The
+municipality is the reader's town - `?m=`, else their standing choice - and the
+civic section's first scope (`buildScopes`) without one; a name that is not a
+municipality is no town. Boot removes the script, sets the elements' styles through the CSSOM and
 appends the canvas; `touch-action: none` on the canvas hands every gesture to the
 surface. There is no viewport meta: the canvas fills the layout viewport and the
 surface lays out from its client size, so a phone that zooms the page out scales
@@ -457,3 +468,4 @@ additional way in, never the only one.
 | Codex (gpt-6-astra, read-only) | The zero-DOM shape: reuse of the living-consensus core, host and deploy, presentation and pixel provenance, model contract, answer identity and civic invariants, type scale, rate budget, literals | 2026-09-28 | Incorporated |
 | Codex (gpt-6-astra, read-only) | Re-review: screen identity and history, prefetch and cache misses, marks for every option index, keyframe invalidation, uniform transform, pagination, input precedence, viewport and CSP, model-output tests | 2026-09-28 | Incorporated |
 | Codex (gpt-6-astra, read-only) | The versions: the section's variants as days (duel pass semantics, navigation choices and omitted screens), the settings chain and headline scale, reuse of the section's compositions, surface prompts, test coverage | 2026-09-28 | Incorporated |
+| Claude architect agent (fresh context, read-only) | The site around the day and the national desk: navigation graph, id uniqueness across scopes, the widened open-ballot reader, the desk's order, bill lines, parity with the homepage (claims, colophon), layering, tests | 2026-09-28 | Incorporated |

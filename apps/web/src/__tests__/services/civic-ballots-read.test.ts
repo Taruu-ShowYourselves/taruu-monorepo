@@ -12,9 +12,17 @@ vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react')>()),
   cache: <T>(fn: T) => fn,
 }));
-vi.mock('@/lib/supabase/db', () => ({ getCivicBallotRowsPage: vi.fn() }));
+vi.mock('@/lib/supabase/db', () => ({
+  getCivicBallotRowsPage: vi.fn(),
+  getKnessetRankingsByVoteIds: vi.fn(),
+}));
 
-import { getCivicBallotRowsPage, type CivicBallotRow } from '@/lib/supabase/db';
+import { KNESSET_SCOPE } from '@sync/shared';
+import {
+  getCivicBallotRowsPage,
+  getKnessetRankingsByVoteIds,
+  type CivicBallotRow,
+} from '@/lib/supabase/db';
 import { civicBallots, toCivicBallot } from '@/server/read/civic-ballots';
 
 const row = (overrides: Partial<CivicBallotRow> = {}): CivicBallotRow => ({
@@ -86,7 +94,10 @@ describe('toCivicBallot', () => {
 });
 
 describe('civicBallots', () => {
-  beforeEach(() => (getCivicBallotRowsPage as Mock).mockReset());
+  beforeEach(() => {
+    (getCivicBallotRowsPage as Mock).mockReset();
+    (getKnessetRankingsByVoteIds as Mock).mockReset();
+  });
 
   it('reads every page and asks only for deadlines still ahead', async () => {
     const full = Array.from({ length: 1000 }, (_, i) => row({ id: `v${i}` }));
@@ -100,6 +111,18 @@ describe('civicBallots', () => {
       'תל אביב-יפו',
       '2026-09-28T00:00:00.000Z'
     );
+  });
+
+  it("gives the Knesset's ballots the national desk's heat, a town's their source's", async () => {
+    (getKnessetRankingsByVoteIds as Mock).mockResolvedValue(new Map([['k1', { hotness: 91 }]]));
+    const source = toCivicBallot(row()).vote.heat;
+    (getCivicBallotRowsPage as Mock).mockResolvedValueOnce([row({ id: 'k1' }), row({ id: 'k2' })]);
+    const national = (await civicBallots(KNESSET_SCOPE, 0))._unsafeUnwrap();
+    expect(national.map(({ vote }) => vote.heat)).toEqual([91, source]);
+    (getCivicBallotRowsPage as Mock).mockResolvedValueOnce([row({ id: 'k1' })]);
+    const town = (await civicBallots('תל אביב-יפו', 0))._unsafeUnwrap();
+    expect(town[0].vote.heat).toBe(source);
+    expect(getKnessetRankingsByVoteIds).toHaveBeenCalledTimes(1);
   });
 
   it('turns an outage into an error, never an empty list', async () => {

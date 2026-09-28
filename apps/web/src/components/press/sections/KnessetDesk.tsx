@@ -9,7 +9,7 @@ import { DeskStream } from './DeskStream';
 import { toDeskTopic } from './deskData';
 import styles from './ConsensusDesk.module.css';
 import { localePrefix } from '@/lib/i18n';
-import { printRun } from '@/lib/knesset/printRun';
+import { knessetHeat, printRun } from '@/lib/knesset/printRun';
 import { KNESSET_DESK_COPY } from './KnessetDesk.copy';
 
 interface KnessetDeskProps {
@@ -57,8 +57,6 @@ export async function KnessetDesk({ locale = 'he', embedded = false }: KnessetDe
     // Request-memoised across every desk on the page - see card-art.ts.
     activeVoteCardArt(),
   ]);
-  const heatOf = (topicId: string, sourceHotness: number) =>
-    rankings.get(topicId)?.hotness ?? sourceHotness;
   // The print run: hottest first, so the slice is the front page.
   const topics = printRun(
     // Agenda titles arrive as legal citations (`הצעת חוק X (תיקון מס' N), התשפ"ו-2026`),
@@ -68,7 +66,10 @@ export async function KnessetDesk({ locale = 'he', embedded = false }: KnessetDe
       const topic = toDeskTopic(vote, art.get(vote.id) ?? null);
       return { ...topic, titleParts: formatBillTitle(topic.title) };
     }),
-    (topic) => heatOf(topic.id, topic.source?.hotness ?? 0)
+    {
+      heat: (topic) => knessetHeat(rankings.get(topic.id), topic.source?.hotness ?? 0),
+      id: (topic) => topic.id,
+    }
   );
 
   // Ranked topics carry the editorial evidence strip; heat rank is their

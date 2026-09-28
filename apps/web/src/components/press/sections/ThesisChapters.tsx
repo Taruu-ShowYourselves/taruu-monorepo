@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { emphasisParts, THESIS_BEATS } from '@/components/press/CinematicIntro/thesisBeats';
-import { ChapterCta, type ChapterCtaKind } from './ChapterCta';
+import { ChapterCta } from './ChapterCta';
+import { CHAPTER_DOORS } from './ChapterCta.copy';
 import { Reveal } from './Reveal';
 import type { Locale } from '@/lib/i18n';
 import styles from './ThesisChapters.module.css';
@@ -74,12 +75,6 @@ function resolveBackdrop(entry: ChapterBackdrop) {
   return { node: entry as ReactNode, washed: false, stacked: false };
 }
 
-/* Each claim ends with the door to the part of the product that makes it
-   true, in beat order: the listening claim opens the desks, the majority
-   claim opens the ballots, the score claim opens the score sheet, the court
-   claim opens the mandate. Location-aware inside ChapterCta. */
-const CTA_KINDS: readonly ChapterCtaKind[] = ['desk', 'vote', 'score', 'mandate'];
-
 export function ThesisChapters({
   locale = 'he',
   backdrops = [],
@@ -127,7 +122,7 @@ export function ThesisChapters({
             <div className={styles.copy}>
               <h2 className={styles.head}>{withEmphasis(beat.head)}</h2>
               {beat.note ? <p className={styles.note}>{withEmphasis(beat.note)}</p> : null}
-              <ChapterCta kind={CTA_KINDS[beatIndex]} locale={locale} />
+              <ChapterCta kind={CHAPTER_DOORS[beatIndex]} locale={locale} />
             </div>
           </section>
         );

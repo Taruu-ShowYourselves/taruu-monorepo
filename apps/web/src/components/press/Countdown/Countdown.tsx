@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useState } from 'react';
 import type { Locale } from '@/lib/i18n';
+import { LAUNCH_AT } from '@/lib/launch';
 import styles from './Countdown.module.css';
 
 interface CountdownCopy {
@@ -35,9 +36,6 @@ const COPY: Record<Locale, CountdownCopy> = {
     liveFlag: 'Voting is open · LIVE',
   },
 };
-
-/** National grand opening - 04.08.26, midnight Israel time (IDT, UTC+3). */
-const LAUNCH_AT = Date.parse('2026-08-04T00:00:00+03:00');
 
 interface Remaining {
   days: number;

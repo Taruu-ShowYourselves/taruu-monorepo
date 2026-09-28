@@ -4,7 +4,16 @@ import type { CivicBallot } from '@/lib/living-consensus/ballot';
 import type { ClosedBallot } from '@/lib/living-consensus/closed';
 import { composeRecord } from '@/lib/living-consensus/closed';
 import { VERSIONS } from '@/lib/zero-dom/limits';
-import { composeDay, destinationOf, SURFACE_WORDS, type Civic, type DayInput } from './day';
+import {
+  choices,
+  composeDay,
+  destinationOf,
+  laidOutSteps,
+  SURFACE_WORDS,
+  type Civic,
+  type DayInput,
+  type DayScreen,
+} from './day';
 
 const NOW = Date.parse('2026-09-28T00:00:00.000Z');
 const HOUR = 3_600_000;
@@ -229,6 +238,37 @@ describe('composeDay', () => {
 
     it('goes nowhere for anything else', () => {
       expect(destinationOf('pair-9', laidOut, questions)).toBeNull();
+    });
+  });
+
+  describe('laidOutSteps', () => {
+    const screen = (id: string, steps?: DayScreen['steps']): DayScreen => ({
+      ...choices(id, { header: id, body: [] }, []),
+      ...(steps ? { steps } : {}),
+    });
+    const site = [
+      screen('a'),
+      screen('b'),
+      screen('c'),
+      screen('x', { forward: 'y', back: 'a' }),
+      screen('y', { forward: 'b', back: 'a' }),
+      screen('z', { forward: 'b', back: 'b' }),
+    ];
+    const stepsOf = (laidOut: readonly string[]) =>
+      Object.fromEntries(
+        laidOutSteps(site, new Set(laidOut)).map(({ id, steps }) => [id, steps ?? null])
+      );
+
+    it('keeps every step whose screen is laid out', () => {
+      expect(laidOutSteps(site, new Set(site.map(({ id }) => id)))).toEqual(site);
+    });
+
+    it('goes on past a dropped off-run screen to where its own step leads', () => {
+      expect(stepsOf(['a', 'b', 'c', 'x']).x).toEqual({ forward: 'b', back: 'a' });
+    });
+
+    it('goes on past a dropped run screen to its neighbour on the run', () => {
+      expect(stepsOf(['a', 'c', 'z']).z).toEqual({ forward: 'c', back: 'a' });
     });
   });
 

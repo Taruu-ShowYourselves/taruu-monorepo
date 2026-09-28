@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { municipalityHref } from '@/components/uikit/municipality-link';
 import { getStoredMunicipality, LOCALITY_EVENT } from '@/lib/locality';
 import { localePrefix } from '@/lib/i18n';
 import type { Locale } from '@/lib/i18n';
+import { CHAPTER_CTA_COPY, chapterDoor, type ChapterCtaKind } from './ChapterCta.copy';
 import styles from './ThesisChapters.module.css';
 
 /**
@@ -19,41 +19,8 @@ import styles from './ThesisChapters.module.css';
  * after mount and follows the locality desk live.
  */
 
-export type ChapterCtaKind = 'desk' | 'vote' | 'score' | 'mandate';
-
-interface CtaCopy {
-  desk: (town: string | null) => string;
-  vote: string;
-  score: (town: string | null) => string;
-  mandate: string;
-  glyph: string;
-}
-
-const COPY: Record<Locale, CtaCopy> = {
-  he: {
-    desk: (town) => (town ? `לדסק של ${town}` : 'לקרוא את כל הארץ'),
-    vote: 'להצביע עכשיו',
-    score: (town) => (town ? `הציון של ${town}` : 'ציון הממשלה'),
-    mandate: 'למנדט האזרחי',
-    glyph: '←',
-  },
-  en: {
-    desk: (town) => (town ? `To the ${town} desk` : 'Read the whole country'),
-    vote: 'Vote now',
-    score: (town) => (town ? `${town}'s score` : "The government's score"),
-    mandate: 'To the civic mandate',
-    glyph: '→',
-  },
-};
-
-export function ChapterCta({
-  kind,
-  locale = 'he',
-}: {
-  kind: ChapterCtaKind;
-  locale?: Locale;
-}) {
-  const t = COPY[locale];
+export function ChapterCta({ kind, locale = 'he' }: { kind: ChapterCtaKind; locale?: Locale }) {
+  const t = CHAPTER_CTA_COPY[locale];
   const [town, setTown] = useState<string | null>(null);
 
   useEffect(() => {
@@ -63,31 +30,12 @@ export function ChapterCta({
     return () => window.removeEventListener(LOCALITY_EVENT, read);
   }, []);
 
-  const prefix = localePrefix(locale);
-  let href: string;
-  let label: string;
-  switch (kind) {
-    case 'desk':
-      href = town ? municipalityHref(town, locale) : `${prefix}/explore`;
-      label = t.desk(town);
-      break;
-    case 'vote':
-      href = `${prefix}/feed`;
-      label = t.vote;
-      break;
-    case 'score':
-      href = town ? municipalityHref(town, locale) : `${prefix}/knesset`;
-      label = t.score(town);
-      break;
-    case 'mandate':
-      href = `${prefix}/mandate`;
-      label = t.mandate;
-      break;
-  }
+  const door = chapterDoor(kind, town, locale);
+  const href = `${localePrefix(locale)}/${door.path}`;
 
   return (
     <Link className={styles.cta} href={href}>
-      {label} <span aria-hidden>{t.glyph}</span>
+      {door.label} <span aria-hidden>{t.glyph}</span>
     </Link>
   );
 }

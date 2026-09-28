@@ -4,11 +4,40 @@
  * anywhere by itself. Components listen for LOCALITY_EVENT to react live.
  */
 
+import { MUNICIPALITIES, MUNICIPALITY_GEO, type MunicipalityGeo } from '@sync/shared';
+
 const STORAGE_KEY = 'taruu.municipality';
 const COOKIE_KEY = 'taruu_muni';
 const DISMISS_KEY = 'taruu.muni.dismissed';
 
 export const LOCALITY_EVENT = 'taruu:municipality';
+
+/**
+ * Asking the device where it is: coarse, bounded, and a recent fix is good
+ * enough - a town, not a street, is the question.
+ */
+export const LOCATE_OPTIONS: PositionOptions = {
+  enableHighAccuracy: false,
+  timeout: 8000,
+  maximumAge: 600000,
+};
+
+/**
+ * A town a reader can stand in: one of the municipalities - never the national
+ * scope, and never a name only a link wrote.
+ */
+export const isTown = (name: string | null): name is string =>
+  name !== null && (MUNICIPALITIES as readonly string[]).includes(name);
+
+/** How many towns the locality desk offers at a tap. */
+export const QUICK_PICKS = 6;
+
+/**
+ * The towns offered at a tap: the largest first (the geo table's own order),
+ * the reader's current town sitting the list out - it would be a dead choice.
+ */
+export const quickPicksFor = (home: string | null): MunicipalityGeo[] =>
+  MUNICIPALITY_GEO.filter(({ name }) => name !== home).slice(0, QUICK_PICKS);
 
 export function getStoredMunicipality(): string | null {
   if (typeof window === 'undefined') return null;

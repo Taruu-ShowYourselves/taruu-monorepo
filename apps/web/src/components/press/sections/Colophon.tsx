@@ -6,14 +6,10 @@ import type { Locale } from '@/lib/i18n';
 import styles from './Colophon.module.css';
 import { CONTACT_EMAIL, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { localePath, localePrefix } from '@/lib/i18n';
+import { hasLaunched } from '@/lib/launch';
 import { COLOPHON_COPY } from './Colophon.copy';
 
 const WHATSAPP_LINK = WHATSAPP_FOUNDERS_LINK;
-
-/* Mirrors LAUNCH_AT in Countdown.tsx - the fixed national launch moment
-   (04.08.26, midnight Israel time). A fixed date means server and client
-   reach the same verdict, so SSR never flashes the wrong composition. */
-const LAUNCH_AT = Date.parse('2026-08-04T00:00:00+03:00');
 
 interface ColophonProps {
   locale?: Locale;
@@ -21,7 +17,7 @@ interface ColophonProps {
 
 export function Colophon({ locale = 'he' }: ColophonProps) {
   const t = COLOPHON_COPY[locale];
-  const launched = Date.now() >= LAUNCH_AT;
+  const launched = hasLaunched(Date.now());
   return (
     <footer id="subscribe" className={styles.colophon}>
       {/* Subscribe */}

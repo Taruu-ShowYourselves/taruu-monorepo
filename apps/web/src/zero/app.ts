@@ -7,12 +7,18 @@
  *   -> presenter (resampling only); input -> screen, lift, activation.
  */
 
-import { KNESSET_SCOPE } from '@sync/shared';
+import { KNESSET_SCOPE, municipalityFromCoords } from '@sync/shared';
 import { CIVIC_VOTES_COPY } from '@/components/press/sections/civic-votes/copy';
 import type { Locale } from '@/lib/i18n';
 import { localePath } from '@/lib/i18n/config';
 import { isOpenAt, type CivicBallot } from '@/lib/living-consensus/ballot';
 import type { ClosedRecord } from '@/lib/living-consensus/closed';
+import {
+  getStoredMunicipality,
+  isTown,
+  LOCATE_OPTIONS,
+  setStoredMunicipality,
+} from '@/lib/locality';
 import { drawPage, fontOf } from '@/lib/zero-dom/guide';
 import {
   answerAt,
@@ -26,8 +32,15 @@ import {
 } from '@/lib/zero-dom/layout';
 import { VERSIONS, ZERO_DOM_LIMITS, type Version } from '@/lib/zero-dom/limits';
 import { openFrameChannel } from './channel';
-import { destinationOf, SURFACE_WORDS, type Civic, type DayScreen } from './day';
-import { composeSite, type National } from './site';
+import {
+  destinationOf,
+  laidOutSteps,
+  SURFACE_WORDS,
+  type Civic,
+  type DayScreen,
+  type SurfaceAct,
+} from './day';
+import { composeSite, OPENING, type Locality, type National } from './site';
 import { createPresenter, type Keyframe, type Lift, type Scene } from './present';
 
 const { type, present, input } = ZERO_DOM_LIMITS;
@@ -43,6 +56,8 @@ interface Screen {
   readonly opens: Readonly<Record<string, string>>;
   /** A choice's id to the readable site's page it leaves for. */
   readonly leaves: DayScreen['leaves'];
+  /** A choice's id to what it does on the surface itself. */
+  readonly acts: DayScreen['acts'];
   /** Off the day's run: where a step forward or back leads (`DayScreen.steps`). */
   readonly steps: DayScreen['steps'];
   readonly page: Page;
@@ -161,31 +176,40 @@ async function readNational(): Promise<National> {
 function screensOf(
   civic: Civic,
   national: National,
+  locality: Locality,
   frame: ModelFrame,
   metrics: TypeMetrics,
   locale: Locale,
   version: Version
 ): Screen[] {
-  const day = composeSite(version.variant, {
+  const site = composeSite(version.variant, {
     civic,
     national,
+    locality,
     locale,
     copy: CIVIC_VOTES_COPY[locale],
     words: SURFACE_WORDS[locale],
     titleScale: version.titleScale,
     now: Date.now(),
   });
-  return day.flatMap(({ id: root, ballot, content, opens, leaves, steps }) => {
-    let pages: Page[];
+  const paged = site.flatMap((screen) => {
     try {
-      pages = screenPages(content, frame, metrics);
+      return [{ screen, pages: screenPages(screen.content, frame, metrics) }];
     } catch (error) {
       // A question no screen can hold at the type floor stays on the readable site.
       if (!(error instanceof DoesNotFit)) throw error;
-      console.warn('[zero] left to the readable site:', root, error.message);
+      console.warn('[zero] left to the readable site:', screen.id, error.message);
       return [];
     }
-    return pages.map((page, at) => {
+  });
+  const steps = new Map(
+    laidOutSteps(site, new Set(paged.map(({ screen }) => screen.id))).map(({ id, steps }) => [
+      id,
+      steps,
+    ])
+  );
+  return paged.flatMap(({ screen: { id: root, ballot, opens, leaves, acts }, pages }) =>
+    pages.map((page, at) => {
       const id = `${root}.${at}`;
       const drawn = JSON.stringify([page.lines, page.answers, page.bars, page.rail]);
       return {
@@ -194,7 +218,8 @@ function screensOf(
         ballot,
         opens,
         leaves,
-        steps,
+        acts,
+        steps: steps.get(root),
         page,
         key: [
           `${id}@${frame.width}x${frame.height}`,
@@ -202,8 +227,8 @@ function screensOf(
           `${version.style}v${ZERO_DOM_LIMITS.version}#${digest(drawn).toString(36)}`,
         ].join(':'),
       };
-    });
-  });
+    })
+  );
 }
 
 async function guidePng(screen: Screen, frame: ModelFrame, fontPx: number): Promise<Uint8Array> {
@@ -219,13 +244,23 @@ async function main(): Promise<void> {
   const { canvas, config } = boot();
   const locale: Locale = config.get('locale') === 'en' ? 'en' : 'he';
   const query = new URL(window.location.href).searchParams;
-  const municipality = query.get('m') ?? config.get('municipality') ?? '';
+  // The reader's town: the link's, else their standing choice; without either,
+  // the busiest town's day, and the locality desk asks for theirs.
+  const linked = query.get('m');
+  const stored = getStoredMunicipality();
+  const standing = isTown(linked) ? linked : isTown(stored) ? stored : null;
   const version = VERSIONS.find(({ id }) => id === query.get('v')) ?? VERSIONS[0];
-  const [metrics, civic, national] = await Promise.all([
+  const [metrics, first, national] = await Promise.all([
     typeMetrics(config.get('font') ?? ''),
-    readCivic(municipality),
+    readCivic(standing ?? config.get('municipality') ?? ''),
     readNational(),
   ]);
+  let civic = first;
+  let locality: Locality = {
+    home: standing && civic.municipality ? civic.municipality : null,
+    detected: null,
+    failed: null,
+  };
   let presenter = createPresenter(canvas);
   let lost = false;
 
@@ -273,8 +308,10 @@ async function main(): Promise<void> {
     press = null;
     const url = new URL(window.location.href);
     const id = screens[index]?.id;
-    if (id && url.searchParams.get('s') !== id && record !== 'none') {
-      url.searchParams.set('s', id);
+    if (id) url.searchParams.set('s', id);
+    // Only the reader's own town travels in the link.
+    if (locality.home) url.searchParams.set('m', locality.home);
+    if (url.href !== window.location.href && record !== 'none') {
       if (record === 'push') window.history.pushState(null, '', url);
       else window.history.replaceState(window.history.state, '', url);
     }
@@ -299,10 +336,14 @@ async function main(): Promise<void> {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     presenter.resize(Math.round(width * ratio), Math.round(height * ratio));
     frame = modelFrame(width, height);
-    generation += 1;
-    screens = screensOf(civic, national, frame, metrics, locale, version);
+    recompose();
     show(resolve(current), 'replace');
   };
+  /** The site again, from what is now known; unchanged pages keep their keys and keyframes. */
+  function recompose() {
+    generation += 1;
+    screens = screensOf(civic, national, locality, frame, metrics, locale, version);
+  }
 
   const pinned = () => new Set([shown?.key, transition?.from.key].filter(Boolean));
   const release = (snapshot: Snapshot) => {
@@ -422,8 +463,54 @@ async function main(): Promise<void> {
     while (screens[at]?.steps) at += by;
     if (at >= 0 && at < screens.length) show(at, 'push');
   };
+  /** A town's day: read, then the site again, landing where `land` names. */
+  let reading = false;
+  const readTown = async (town: string, land: () => number, record: 'push' | 'none') => {
+    if (reading) return;
+    reading = true;
+    civic = await readCivic(town);
+    reading = false;
+    locality = { home: town, detected: null, failed: null };
+    recompose();
+    show(land(), record);
+  };
+  /** The day's first screen: the run's next after the opening. */
+  const dayStart = () =>
+    Math.max(
+      0,
+      screens.findIndex(({ root, steps }) => root !== OPENING && !steps)
+    );
+  const settle = (next: Locality, root: string, record: 'push' | 'replace') => {
+    locality = next;
+    recompose();
+    show(Math.max(0, firstPage(root)), record);
+  };
+  const perform = (act: SurfaceAct) => {
+    if (act.kind === 'town') {
+      setStoredMunicipality(act.town);
+      void readTown(act.town, dayStart, 'push');
+      return;
+    }
+    const unmatched = (failed: Locality['failed']) =>
+      settle({ ...locality, detected: null, failed }, 'locality', 'replace');
+    if (!('geolocation' in navigator)) return unmatched('unsupported');
+    // The position is matched to a town here, on the device, and goes no further.
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const town = municipalityFromCoords(coords.latitude, coords.longitude)?.name;
+        if (town) settle({ ...locality, detected: town, failed: null }, 'locality-confirm', 'push');
+        else unmatched('nearby');
+      },
+      () => unmatched('permission'),
+      LOCATE_OPTIONS
+    );
+  };
   window.addEventListener('popstate', () => {
-    show(resolve(new URL(window.location.href).searchParams.get('s')), 'none');
+    const params = new URL(window.location.href).searchParams;
+    const town = params.get('m');
+    const land = () => resolve(params.get('s'));
+    if (isTown(town) && town !== locality.home) void readTown(town, land, 'none');
+    else show(land(), 'none');
   });
 
   /** On screen, settled, and the screen the state asks for. */
@@ -436,10 +523,15 @@ async function main(): Promise<void> {
       window.location.assign(localePath(locale, `/${leaves}`));
       return;
     }
+    const act = screen?.acts?.[answer.optionId];
+    if (act) {
+      perform(act);
+      return;
+    }
     const opens = screen?.opens[answer.optionId];
     if (opens) {
       const laidOut = new Set(screens.map(({ root }) => root));
-      const questions = new Set(civic.open.map(({ vote }) => vote.id));
+      const questions = new Set([...civic.open, ...national.open].map(({ vote }) => vote.id));
       const to = destinationOf(opens, laidOut, questions);
       if (to?.kind === 'screen') show(firstPage(to.root), 'push');
       else if (to?.kind === 'readable') {
