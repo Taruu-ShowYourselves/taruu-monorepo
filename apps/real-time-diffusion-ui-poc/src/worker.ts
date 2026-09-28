@@ -10,7 +10,7 @@ import { openFrameChannel, type FrameChannel } from './runtime/channel';
 import { browserMeasurer } from './runtime/measure';
 import type { FromPainter, PainterInit, PainterOrder, ToPainter } from './runtime/painter';
 import { cached, type Direction, type Measurer } from './text';
-import { press } from './tokens';
+import { fontFaces } from './tokens';
 
 // A module worker: the DOM lib types the global as a Window, so the worker scope is named here.
 declare const self: Worker & { readonly fonts: FontFaceSet };
@@ -27,11 +27,7 @@ let channel: FrameChannel | null = null;
 const inFlight = new Map<string, PainterOrder>();
 
 async function loadFonts(fonts: PainterInit['fonts']): Promise<void> {
-  const faces = [
-    new FontFace(press.fonts.display, `url(${fonts.heebo})`, { weight: '100 900' }),
-    new FontFace(press.fonts.body, `url(${fonts.assistant})`, { weight: '200 800' }),
-  ];
-  for (const face of faces) self.fonts.add(await face.load());
+  for (const face of fontFaces(fonts)) self.fonts.add(await face.load());
 }
 
 async function init(message: PainterInit): Promise<void> {
@@ -68,10 +64,12 @@ async function paint(order: PainterOrder): Promise<void> {
     send({ type: 'failed', key: order.frame.key });
     return;
   }
-  const { rect } = order.frame;
-  const sheet = new OffscreenCanvas(rect.width, rect.height);
+  const { rect, paint: size } = order.frame;
+  const sheet = new OffscreenCanvas(size.width, size.height);
   const context = sheet.getContext('2d');
   if (!context) throw new Error('2D canvas is unavailable');
+  // A frame at a lower scale: the sketch is drawn smaller than its rect.
+  context.scale(size.width / rect.width, size.height / rect.height);
   drawGuide(context, page.laid, rect, { measurer, direction, zoom });
   const blob = await sheet.convertToBlob({ type: 'image/png' });
   const png = new Uint8Array(await blob.arrayBuffer());
@@ -79,7 +77,7 @@ async function paint(order: PainterOrder): Promise<void> {
   channel.send({
     scene: order.frame.key,
     style: order.style,
-    size: [rect.width, rect.height],
+    size: [size.width, size.height],
     offset: [rect.x, rect.y],
     phase: order.phase,
     png,

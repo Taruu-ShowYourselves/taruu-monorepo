@@ -14,7 +14,14 @@ import * as esbuild from 'esbuild';
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const out = path.join(root, 'dist');
 const fonts = path.resolve(root, '..', '..', 'packages', 'design-tokens', 'fonts');
-const FONT_FILES = { heebo: 'Heebo[wght].ttf', assistant: 'Assistant[wght].ttf' };
+// The site's three faces (packages/design-tokens press.fonts): the display and
+// body faces as variable files, the meta face as its regular and bold cuts.
+const FONT_FILES = {
+  heebo: 'Heebo[wght].ttf',
+  assistant: 'Assistant[wght].ttf',
+  plex: 'IBMPlexSansHebrew-Regular.ttf',
+  plexBold: 'IBMPlexSansHebrew-Bold.ttf',
+};
 
 const hashOf = (bytes) => createHash('sha256').update(bytes).digest('hex').slice(0, 12);
 

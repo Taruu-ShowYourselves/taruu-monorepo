@@ -79,6 +79,8 @@ function document(locale) {
     locale,
     heebo: `/zero-dom/${manifest.fonts.heebo}`,
     assistant: `/zero-dom/${manifest.fonts.assistant}`,
+    plex: `/zero-dom/${manifest.fonts.plex}`,
+    plexBold: `/zero-dom/${manifest.fonts.plexBold}`,
     worker: `/zero-dom/${manifest.worker}`,
   });
   const src = `/zero-dom/${manifest.app}?${config.toString()}`;

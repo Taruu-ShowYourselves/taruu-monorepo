@@ -35,7 +35,8 @@ export interface Theme {
   readonly zoom: number;
   /** The font size at the floor, model px. */
   readonly floor: number;
-  font(step: TypeStep | number, role?: FontRole): FontSpec;
+  /** A font at a step: the role's face at the role's weight, or the weight named. */
+  font(step: TypeStep | number, role?: FontRole, weight?: number): FontSpec;
   /** Line pitch for a font, from the site's leading table. */
   lineHeight(font: FontSpec, key?: keyof typeof typography.lineHeights): number;
   /** A spacing row, model px. */
@@ -56,9 +57,9 @@ export function theme(locale: Locale, inkRatio: number): Theme {
   // The meta face falls back to the body face: the canvas carries two font files.
   const family = (role: FontRole) =>
     role === 'meta' ? `${press.fonts.meta}, ${press.fonts.body}` : press.fonts[role];
-  const font = (step: TypeStep | number, role: FontRole = 'body'): FontSpec => ({
+  const font = (step: TypeStep | number, role: FontRole = 'body', weight?: number): FontSpec => ({
     family: family(role),
-    weight: MODEL.weight,
+    weight: weight ?? MODEL.weights[role],
     // Steps under the base clamp to the floor, as the site clamps its smallest print.
     sizePx: Math.max(floor, fontAtStep(step, inkRatio)),
   });

@@ -8,12 +8,13 @@
 
 import type { Laid } from '../layout';
 import type { Direction } from '../text';
+import type { FontFile } from '../tokens';
 import type { PlannedFrame } from './frames';
 
 export interface PainterInit {
   readonly type: 'init';
   readonly service: string;
-  readonly fonts: Readonly<Record<'heebo' | 'assistant', string>>;
+  readonly fonts: Readonly<Record<FontFile, string>>;
   readonly direction: Direction;
   readonly zoom: number;
 }
