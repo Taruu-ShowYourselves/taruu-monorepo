@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { animate, createScope, stagger } from 'animejs';
+import { CIVIC_TIME_ZONE } from '@sync/shared';
 import type { Locale } from '@/lib/i18n';
 import styles from './EventDashboard.module.css';
 import { localePrefix } from '@/lib/i18n';
@@ -190,7 +191,7 @@ const CLOCK_FORMAT = new Intl.DateTimeFormat('he-IL', {
   minute: '2-digit',
   second: '2-digit',
   hour12: false,
-  timeZone: 'Asia/Jerusalem',
+  timeZone: CIVIC_TIME_ZONE,
 });
 
 function formatClock(date: Date) {

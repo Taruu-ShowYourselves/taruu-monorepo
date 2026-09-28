@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { CIVIC_TIME_ZONE } from '@sync/shared';
 import { Masthead, NewsButton } from '@/components/press';
 import { Colophon } from '@/components/press/sections';
 import { GOV_COPY } from '@/components/press/government/copy';
@@ -59,7 +60,7 @@ export default async function KnessetMemberPage({ params }: PageProps) {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
-    timeZone: 'Asia/Jerusalem',
+    timeZone: CIVIC_TIME_ZONE,
   });
 
   return (

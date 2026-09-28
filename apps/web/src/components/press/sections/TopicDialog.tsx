@@ -9,6 +9,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import * as Dialog from '@radix-ui/react-dialog';
+import { CIVIC_TIME_ZONE } from '@sync/shared';
 import { NewsButton } from '@/components/press/NewsButton';
 import { useLockPageScroll } from '@/hooks';
 import { isMunicipality, municipalityHref } from '@/components/uikit/municipality-link';
@@ -179,7 +180,7 @@ function formatDate(iso: string | null): string {
     day: '2-digit',
     month: '2-digit',
     year: '2-digit',
-    timeZone: 'Asia/Jerusalem',
+    timeZone: CIVIC_TIME_ZONE,
   }).format(date);
 }
 

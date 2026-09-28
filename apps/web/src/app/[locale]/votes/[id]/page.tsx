@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
+import { CIVIC_TIME_ZONE } from '@sync/shared';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { useReducedMotion } from '@/hooks';
@@ -270,7 +271,7 @@ function formatDate(iso: string | null): string {
     day: '2-digit',
     month: '2-digit',
     year: '2-digit',
-    timeZone: 'Asia/Jerusalem',
+    timeZone: CIVIC_TIME_ZONE,
   }).format(date);
 }
 

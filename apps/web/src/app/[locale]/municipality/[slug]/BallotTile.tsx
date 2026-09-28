@@ -1,3 +1,4 @@
+import { CIVIC_TIME_ZONE } from '@sync/shared';
 import { NewsButton } from '@/components/press';
 import type { MunicipalityVoteSummary } from '@/lib/supabase/db';
 import { localePrefix, type Locale } from '@/lib/i18n';
@@ -28,7 +29,7 @@ function formatDate(t: MunicipalityCopy, iso: string | null): string {
     day: '2-digit',
     month: '2-digit',
     year: '2-digit',
-    timeZone: 'Asia/Jerusalem',
+    timeZone: CIVIC_TIME_ZONE,
   }).format(new Date(iso));
 }
 

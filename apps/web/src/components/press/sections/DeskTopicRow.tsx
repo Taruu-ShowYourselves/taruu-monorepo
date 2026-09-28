@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { CIVIC_TIME_ZONE } from '@sync/shared';
 import {
   isMunicipality,
   municipalityHref,
@@ -541,7 +542,7 @@ export function SourceMetrics({
     ? new Intl.DateTimeFormat('he-IL', {
         day: '2-digit',
         month: '2-digit',
-        timeZone: 'Asia/Jerusalem',
+        timeZone: CIVIC_TIME_ZONE,
       }).format(new Date(source.fetchedAt))
     : null;
 
@@ -611,7 +612,7 @@ export function RankingMetrics({
     ? new Intl.DateTimeFormat('he-IL', {
         day: '2-digit',
         month: '2-digit',
-        timeZone: 'Asia/Jerusalem',
+        timeZone: CIVIC_TIME_ZONE,
       }).format(new Date(ranking.rankedAt))
     : null;
 

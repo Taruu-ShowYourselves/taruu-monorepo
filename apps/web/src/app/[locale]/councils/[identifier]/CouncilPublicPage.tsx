@@ -7,6 +7,7 @@ import type {
   CouncilMetric,
   PublicCouncilProfile,
 } from '@sync/shared/contracts';
+import { CIVIC_TIME_ZONE } from '@sync/shared';
 import type { Locale } from '@/lib/i18n';
 import { localePath } from '@/lib/i18n';
 import styles from './page.module.css';
@@ -154,7 +155,7 @@ function dateFormatter(t: CouncilCopy) {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
-    timeZone: 'Asia/Jerusalem',
+    timeZone: CIVIC_TIME_ZONE,
   });
 }
 

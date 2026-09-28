@@ -1,4 +1,5 @@
 import type { MatchedVote } from '@sync/shared/contracts';
+import { CIVIC_TIME_ZONE } from '@sync/shared';
 import { localePrefix, type Locale } from '@/lib/i18n';
 import type { GovernmentCopy } from './copy';
 import styles from './Government.module.css';
@@ -27,7 +28,7 @@ function formatDate(t: GovernmentCopy, iso: string | null): string {
     day: '2-digit',
     month: '2-digit',
     year: '2-digit',
-    timeZone: 'Asia/Jerusalem',
+    timeZone: CIVIC_TIME_ZONE,
   }).format(new Date(iso));
 }
 

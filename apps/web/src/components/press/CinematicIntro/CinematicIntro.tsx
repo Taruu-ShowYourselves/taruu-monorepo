@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { animate, createScope, stagger } from "animejs";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { CIVIC_TIME_ZONE } from "@sync/shared";
 import { localePath, localePrefix } from "@/lib/i18n/config";
 import type { Locale } from "@/lib/i18n";
 import { topReactions } from "@/components/press/reactions";
@@ -686,7 +687,7 @@ function sourceDate(value: string): string {
   return new Intl.DateTimeFormat("he-IL", {
     day: "2-digit",
     month: "2-digit",
-    timeZone: "Asia/Jerusalem",
+    timeZone: CIVIC_TIME_ZONE,
   }).format(new Date(value));
 }
 
@@ -696,7 +697,7 @@ function officialDate(value: string): string {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
-    timeZone: "Asia/Jerusalem",
+    timeZone: CIVIC_TIME_ZONE,
   }).format(new Date(value));
 }
 

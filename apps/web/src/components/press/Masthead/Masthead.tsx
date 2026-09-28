@@ -9,7 +9,7 @@ import { MunicipalityLink } from '@/components/uikit/municipality-link';
 import { useAuth } from '@/providers/AuthProvider';
 import type { Locale } from '@/lib/i18n';
 import styles from './Masthead.module.css';
-import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
+import { CIVIC_TIME_ZONE, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { localeDirections, localePath, localePrefix, localeSwitchPath } from '@/lib/i18n';
 import { usePortalContainer } from '@/components/site-diffusion/SiteDiffusionContext';
 
@@ -404,13 +404,13 @@ function formatDateline(date: Date, locale: Locale): string {
   const intlLocale = locale === 'he' ? 'he-IL' : 'en-GB';
   const weekday = new Intl.DateTimeFormat(intlLocale, {
     weekday: 'long',
-    timeZone: 'Asia/Jerusalem',
+    timeZone: CIVIC_TIME_ZONE,
   }).format(date);
   const dmy = new Intl.DateTimeFormat(intlLocale, {
     day: '2-digit',
     month: '2-digit',
     year: '2-digit',
-    timeZone: 'Asia/Jerusalem',
+    timeZone: CIVIC_TIME_ZONE,
   }).format(date);
   const dmyDotted = dmy.replace(/\//g, '.');
   return locale === 'he'
