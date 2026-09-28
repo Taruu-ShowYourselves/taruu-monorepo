@@ -263,9 +263,9 @@ export function createSocialProof(
     platform,
     providerId,
     displayName,
-    profileUrl: options?.profileUrl,
-    profileImage: options?.profileImage,
-    email: options?.email,
+    ...(options?.profileUrl !== undefined ? { profileUrl: options.profileUrl } : {}),
+    ...(options?.profileImage !== undefined ? { profileImage: options.profileImage } : {}),
+    ...(options?.email !== undefined ? { email: options.email } : {}),
     connectedAt: new Date(),
     stampWeight: IDENTITY_SCORE_WEIGHTS[platform],
   };
