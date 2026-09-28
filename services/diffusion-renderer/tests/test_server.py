@@ -10,8 +10,15 @@ from collections.abc import Callable
 import pytest
 from PIL import Image
 
-from diffusion_renderer.protocol import ProtocolError, RenderRequest, pack, unpack
-from diffusion_renderer.server import Device, check_image, decode_image, run_session
+from diffusion_renderer.protocol import (
+    MAX_HEADER_BYTES,
+    MAX_MAP_BOXES,
+    ProtocolError,
+    RenderRequest,
+    pack,
+    unpack,
+)
+from diffusion_renderer.server import Device, check_image, decode_image, run_session, styles
 
 MAX_SIDE = 64
 
@@ -161,3 +168,12 @@ def test_a_cancelled_session_keeps_the_device_until_its_render_finishes():
         assert next_client.replies() == [("frame", 2)]
 
     asyncio.run(scenario())
+
+
+def test_the_catalogue_says_what_a_restyle_request_may_carry():
+    body = asyncio.run(styles())
+    assert body["requests"] == {
+        "maxHeaderBytes": MAX_HEADER_BYTES,
+        "maxMapBoxes": MAX_MAP_BOXES,
+        "marks": True,
+    }

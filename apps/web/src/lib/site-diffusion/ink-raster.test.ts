@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inkInstances, rasteriseInk } from './ink-raster';
+import { inkInstances, markInstances, rasteriseInk, rasteriseMarks } from './ink-raster';
 
 describe('rasteriseInk', () => {
   it('paints regions in order, later over earlier, clipped to the frame', () => {
@@ -25,5 +25,34 @@ describe('rasteriseInk', () => {
     });
     expect(Array.from(regions)).toEqual([1, 2, 3, 4, 3]);
     expect(Array.from(images)).toEqual([5, 6, 7, 8, 1]);
+  });
+});
+
+describe('rasteriseMarks', () => {
+  it('sets marks and clears under occluders, in paint order, as the service does', () => {
+    const plane = rasteriseMarks(
+      [
+        [1, 0, 0, 8, 4],
+        [0, 2, 0, 4, 4],
+        [1, 3, 1, 1, 1],
+        [1, 6, -2, 9, 3],
+      ],
+      8,
+      4
+    );
+    const at = (x: number, y: number) => plane[y * 8 + x];
+    expect([at(0, 0), at(1, 3), at(2, 0), at(5, 3)]).toEqual([1, 1, 0, 0]);
+    expect([at(3, 1), at(7, 0), at(3, 2)]).toEqual([1, 1, 0]);
+  });
+
+  it('hands the GPU full-scale values: a mark writes 1 into an R8 plane', () => {
+    expect(
+      Array.from(
+        markInstances([
+          [1, 1, 2, 3, 4],
+          [0, 5, 6, 7, 8],
+        ])
+      )
+    ).toEqual([1, 2, 3, 4, 255, 5, 6, 7, 8, 0]);
   });
 });

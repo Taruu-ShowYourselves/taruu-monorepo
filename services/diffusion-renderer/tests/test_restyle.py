@@ -11,6 +11,7 @@ from diffusion_renderer.contract import (
     PRINT_CONTRACT,
     ROOT_STEPS,
     cube_root,
+    dom_marks,
     encode,
     inverse_root,
     length,
@@ -19,6 +20,8 @@ from diffusion_renderer.contract import (
     upscale_bilinear,
 )
 from diffusion_renderer.protocol import (
+    MAX_HEADER_BYTES,
+    MAX_MAP_BOXES,
     InkMap,
     Palette,
     ProtocolError,
@@ -308,6 +311,9 @@ def test_parses_a_palette_and_an_ink_map():
         {"inkMap": {"regions": [[0, 0, 0, 1]]}},
         {"inkMap": {"images": [[0, 0, 1, 1]] * 2000}},
         {"inkMap": {"origin": [-1, 0]}},
+        {"inkMap": {"marks": [[2, 0, 0, 1, 1]]}},  # a mark is on (1) or an occluder (0)
+        {"inkMap": {"marks": [[1, 0, 0, 1]]}},
+        {"inkMap": {"marks": [[1, 0, 0, 1, 1]] * (MAX_MAP_BOXES + 1)}},
     ],
 )
 def test_refuses_bad_palettes_and_ink_maps(extra):
@@ -480,3 +486,55 @@ def test_the_blend_without_marks_is_the_style_reading_everywhere():
     planes = blend_planes(model, page, BY_ID["clay"], PAPER)
     assert not planes.core.any() and (planes.weight == 0).all()
     assert len({tuple(pixel) for pixel in planes.rgb.reshape(-1, 3)}) == 1
+
+
+def test_parses_the_doms_marks_in_paint_order():
+    marks = [[1, 0, 0, 10, 4], [0, 2, 0, 4, 4], [1, 3, 1, 1, 1]]
+    request = parse_request(pack(restyle_header(inkMap={"marks": marks}), jpeg(8, 8)))
+    assert isinstance(request, RestyleRequest)
+    assert request.ink_map.marks == ((1, (0, 0, 10, 4)), (0, (2, 0, 4, 4)), (1, (3, 1, 1, 1)))
+    # A header without them: none.
+    assert parse_request(pack(restyle_header(), jpeg(8, 8))).ink_map.marks == ()
+
+
+def test_the_header_limit_admits_every_list_full_of_its_longest_box():
+    corner = [-(2**15)] * 4
+    header = restyle_header(
+        style="x" * 64,
+        palette={"paper": "#ffffff", "ink": "#ffffff", "spots": ["#ffffff"] * 8},
+        inkMap={
+            "regions": [[8, *corner]] * MAX_MAP_BOXES,
+            "marks": [[1, *corner]] * MAX_MAP_BOXES,
+            "origin": [2**31, 2**31],
+        },
+    )
+    unpack_ok = pack(header, jpeg(8, 8))
+    length = int.from_bytes(unpack_ok[:4], "big")
+    assert length <= MAX_HEADER_BYTES
+
+
+def test_dom_marks_paint_in_order_an_occluder_clearing_what_it_covers():
+    plane = dom_marks(
+        (4, 8), [(1, (0, 0, 8, 4)), (0, (2, 0, 4, 4)), (1, (3, 1, 1, 1)), (1, (6, -2, 9, 3))]
+    )
+    assert plane[0, 0] and plane[3, 1] and not plane[0, 2] and not plane[3, 5]
+    assert plane[1, 3] and plane[0, 7] and not plane[2, 3]
+
+
+def test_the_doms_marks_keep_what_the_pixel_test_cannot_see():
+    """Faint type and coloured text at the paper's luma: under 3:1, yet the page's."""
+    frame = np.full((24, 64, 3), PAPER, dtype=np.uint8)
+    frame[8:12, 4:30] = (205, 204, 200)  # faint meta type
+    frame[14:18, 34:60] = (250, 238, 170)  # a pale yellow word near the paper's luma
+    page = Image.fromarray(frame, "RGB")
+    model = Image.new("RGB", (16, 6), (90, 160, 60))
+    assert not marks(frame, PAPER)[8:12, 4:30].any()
+    bare = blend_planes(model, page, BY_ID["clay"], PAPER)
+    marked = blend_planes(
+        model, page, BY_ID["clay"], PAPER, ((1, (4, 8, 26, 4)), (1, (34, 14, 26, 4)))
+    )
+    assert not bare.core[10, 10] and marked.core[10, 10] and marked.core[16, 40]
+    assert (marked.rgb[8:12, 4:30] == frame[8:12, 4:30]).all()
+    assert (marked.rgb[14:18, 34:60] == frame[14:18, 34:60]).all()
+    # An empty list is the phase C blend.
+    assert (blend_planes(model, page, BY_ID["clay"], PAPER, ()).rgb == bare.rgb).all()

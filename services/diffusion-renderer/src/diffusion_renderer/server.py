@@ -30,6 +30,8 @@ from .config import RendererConfig
 from .contract import PRINT_CONTRACT, upscale_bilinear
 from .pipeline import GuideRenderer
 from .protocol import (
+    MAX_HEADER_BYTES,
+    MAX_MAP_BOXES,
     ProtocolError,
     RenderRequest,
     RestyleRequest,
@@ -203,7 +205,7 @@ def render_sync(renderer: GuideRenderer, request: Request) -> tuple[bytes, float
         else:
             # The blend enlarges the model's frame by the print contract itself.
             paper = request.palette.paper if request.palette is not None else None
-            shown = blend(frame.image.convert("RGB"), page, style, paper)
+            shown = blend(frame.image.convert("RGB"), page, style, paper, request.ink_map.marks)
         return encode_jpeg(shown), frame.latency_ms
     guide = decode_image(request.guide_png, config.max_side)
     control = request.control if request.control is not None else config.default_control
@@ -316,7 +318,13 @@ async def health() -> dict[str, object]:
 
 @app.get("/styles")
 async def styles() -> dict[str, object]:
-    return {"styles": [style.public(config.texture_width) for style in STYLES]}
+    # What a restyle request may carry: a client sends the DOM's marks (phase D)
+    # only to a service that names them, within its header limit.
+    requests = {"maxHeaderBytes": MAX_HEADER_BYTES, "maxMapBoxes": MAX_MAP_BOXES, "marks": True}
+    return {
+        "styles": [style.public(config.texture_width) for style in STYLES],
+        "requests": requests,
+    }
 
 
 @app.websocket("/ws")

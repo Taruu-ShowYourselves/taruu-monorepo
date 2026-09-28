@@ -3,19 +3,13 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { packMessage, unpackMessage } from '@/lib/living-consensus/frame-protocol';
 import { reconnectDelayMs } from '@/lib/living-consensus/live';
-import { frameSize } from '@/lib/site-diffusion/frame';
-import { inkMapOf, visibleArea, type Rect } from '@/lib/site-diffusion/ink-map';
-import {
-  placementOf,
-  pruneSamples,
-  scrollAt,
-  type FramePose,
-  type ScrollSample,
-} from '@/lib/site-diffusion/motion';
+import { frameSize, type RequestTerms } from '@/lib/site-diffusion/frame';
+import { withinHeaderBytes } from '@/lib/site-diffusion/ink-map';
+import { drawnOf, placementOf } from '@/lib/site-diffusion/motion';
 import { readPalette } from '@/lib/site-diffusion/palette';
 import { SITE_DIFFUSION } from '@/lib/site-diffusion/params';
 import { DiffusionLayer, type FrameDraw } from '../press/sections/living-consensus/diffusion-layer';
-import { marksOf, rectOf, scanDom, type DomInkCandidate } from './ink-scan';
+import { PageMotion, type TrackedPose } from './page-motion';
 
 export type RestyleStatus =
   | 'off'
@@ -67,6 +61,8 @@ interface SiteRestyleOptions {
    * capture is kept for the print clock and nothing is sent to the service.
    */
   readonly local: boolean;
+  /** What the service says a restyle request may carry; null: what it always did. */
+  readonly requests: RequestTerms | null;
 }
 
 /**
@@ -85,7 +81,9 @@ interface SiteRestyleOptions {
  * presentation time, not the request number. A frame the
  * service does not answer in time is given up for good, so a stalled service
  * shows the live page. Each request carries the print palette (from the
- * tokens) and the ink map (from the DOM), for styles that separate.
+ * tokens) and the ink map (from the DOM), for styles that separate - and, to
+ * a service that takes them, the DOM's own marks for styles that blend (§3a,
+ * phase D), trimmed to its header limit.
  */
 export function useSiteRestyle({
   url,
@@ -94,6 +92,7 @@ export function useSiteRestyle({
   style,
   reducedMotion,
   local,
+  requests,
 }: SiteRestyleOptions) {
   const [status, setStatus] = useState<RestyleStatus>('off');
   const [stream, setStream] = useState<MediaStream | null>(null);
@@ -208,76 +207,37 @@ export function useSiteRestyle({
       ? { paper: palette.paper, ink: palette.ink, spots: palette.spots }
       : undefined;
 
-    /* The ink map's candidates: re-read when the DOM changes, at most once per scan period. */
-    let candidates: DomInkCandidate[] = [];
-    let anchors: Element[] = [];
-    let scanDirty = true;
-    let lastScan = -Infinity;
-    const observer = new MutationObserver(() => {
-      scanDirty = true;
-    });
-    if (root) {
-      observer.observe(root, {
-        subtree: true,
-        childList: true,
-        characterData: true,
-        attributes: true,
-        attributeFilter: ['class', 'style', 'hidden', 'open', 'data-state'],
-      });
-    }
-    /* The window's scroll over time: a frame is placed by the scroll its pixels were captured at. */
-    let samples: ScrollSample[] = [{ at: performance.now(), x: window.scrollX, y: window.scrollY }];
+    /* The page's motion: the ink map's walk, scroll and surface histories (phase D). */
+    const motion = root ? new PageMotion(root, palette) : null;
+    // The DOM's marks go only to a service that takes them, within its limits.
+    const wants = { regions: true, marks: requests?.marks === true };
+    const maxBoxes = Math.min(
+      SITE_DIFFUSION.inkMapMaxBoxes,
+      requests?.maxMapBoxes ?? SITE_DIFFUSION.inkMapMaxBoxes
+    );
 
     /** What a snapshot sends (the ink map) and keeps (how the page stood: its pose). */
     const survey = (size: { width: number; height: number }, pixelsAt: number) => {
-      if (!root) return null;
-      const now = performance.now();
-      if (palette && scanDirty && now - lastScan >= SITE_DIFFUSION.inkMapScanMs) {
-        ({ ink: candidates, anchors } = scanDom(root, palette));
-        scanDirty = false;
-        lastScan = now;
-      }
-      const visible = visibleArea(rectOf(root), {
-        width: document.documentElement.clientWidth,
-        height: window.innerHeight,
-      });
-      const scroll = scrollAt(samples, pixelsAt);
-      const pinned = anchors.filter((element) => element.isConnected);
-      const pose: FramePose = { visible, scroll, anchors: pinned.map(rectOf) };
+      if (!motion) return null;
+      motion.sample(performance.now(), SITE_DIFFUSION.inkMapScanMs);
+      const placer = motion.placerAt(pixelsAt);
+      const visible = motion.visibleAt(placer);
       const map = palette
-        ? inkMapOf(
-            marksOf(candidates),
-            { visible, frame: size, scroll },
-            SITE_DIFFUSION.inkMapMaxBoxes
-          )
+        ? motion.inkMap(placer, pixelsAt, visible, size, wants, maxBoxes)
         : undefined;
-      return { map, pose, pinned };
+      return { map, pose: motion.poseAt(placer, pixelsAt, visible) };
     };
 
-    /** Draws a frame against the page as it stands at paint time. */
+    /** Draws a frame against the page as it stands at paint time, part by part. */
     const placed =
-      (pose: FramePose, pinned: readonly Element[]): FrameDraw =>
-      (context, image, width, height) => {
-        const now = {
-          scroll: { x: window.scrollX, y: window.scrollY },
-          anchors: pinned.map((element): Rect | null =>
-            element.isConnected ? rectOf(element) : null
-          ),
-        };
-        const { base, holes, patches } = placementOf(pose, now, {
-          width: image.width,
-          height: image.height,
-        });
-        // The flow, minus where anchored surfaces were: they are drawn where they are.
-        context.save();
-        context.beginPath();
-        context.rect(0, 0, width, height);
-        for (const hole of holes) context.rect(hole.x, hole.y, hole.width, hole.height);
-        context.clip('evenodd');
-        context.drawImage(image, base.x, base.y, base.width, base.height);
-        context.restore();
-        for (const { source, target } of patches) {
-          if (source.width <= 0 || source.height <= 0) continue;
+      (pose: TrackedPose): FrameDraw =>
+      (context, image) => {
+        if (!motion) return;
+        const now = performance.now();
+        motion.track(now);
+        const frame = { width: image.width, height: image.height };
+        const placement = placementOf(pose.frame, motion.nowFor(pose, now), frame);
+        for (const { source, target } of drawnOf(placement, frame)) {
           context.drawImage(
             image,
             source.x,
@@ -319,7 +279,7 @@ export function useSiteRestyle({
     let shownRevision = 0;
     /** When each sent revision's pixels were presented by the capture. */
     const capturedAt = new Map<number, number>();
-    const poses = new Map<number, { pose: FramePose; pinned: Element[] }>();
+    const poses = new Map<number, TrackedPose>();
     /** Pixels presented before this moment show a page that has since moved. */
     let staleAt = -Infinity;
     let fresh = false;
@@ -398,14 +358,19 @@ export function useSiteRestyle({
         if (!live(ws, of) || mine < sentRevision) return;
         sentRevision = mine;
         const phase = reducedMotion ? 0 : performance.now() / 1000 / SITE_DIFFUSION.driftPeriodS;
-        ws.send(
-          packMessage(
-            { type: 'restyle', revision: mine, style, phase, palette: header, inkMap: map },
-            jpeg
-          )
-        );
+        const request = {
+          type: 'restyle',
+          revision: mine,
+          style,
+          phase,
+          palette: header,
+          inkMap: map,
+        };
+        // Within the service's header limit: the DOM's marks give way from the head.
+        const fitted = requests ? withinHeaderBytes(request, requests.maxHeaderBytes) : request;
+        ws.send(packMessage(fitted ?? { ...request, inkMap: undefined }, jpeg));
         capturedAt.set(mine, pixelsAt);
-        if (surveyed) poses.set(mine, { pose: surveyed.pose, pinned: surveyed.pinned });
+        if (surveyed) poses.set(mine, surveyed.pose);
         pending.set(
           mine,
           setTimeout(() => {
@@ -490,7 +455,7 @@ export function useSiteRestyle({
           layerRef.current?.show(
             bitmap,
             first || reducedMotion || !fresh,
-            posed ? placed(posed.pose, posed.pinned) : undefined
+            posed ? placed(posed) : undefined
           );
           first = false;
           fresh = true;
@@ -526,15 +491,10 @@ export function useSiteRestyle({
     };
 
     // The page moved: what is on the overlay no longer matches what is under it.
-    // Scrolling moves the frame with the page, once per display frame.
+    // Scrolling - the window's or a container's - moves the frame with the page,
+    // once per display frame.
     let repaint = 0;
     const onScroll = () => {
-      const at = performance.now();
-      samples = pruneSamples(
-        [...samples, { at, x: window.scrollX, y: window.scrollY }],
-        at,
-        SITE_DIFFUSION.frameTimeoutMs
-      );
       if (!repaint) {
         repaint = requestAnimationFrame(() => {
           repaint = 0;
@@ -542,15 +502,18 @@ export function useSiteRestyle({
         });
       }
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('scroll', onScroll, {
+      passive: true,
+      capture: true,
+    });
     window.addEventListener('resize', markStale, { passive: true });
 
     connect();
 
     return () => {
       disposed = true;
-      observer.disconnect();
-      window.removeEventListener('scroll', onScroll);
+      motion?.stop();
+      document.removeEventListener('scroll', onScroll, { capture: true });
       window.removeEventListener('resize', markStale);
       if (repaint) cancelAnimationFrame(repaint);
       invalidateRef.current = () => undefined;
@@ -562,7 +525,7 @@ export function useSiteRestyle({
       setFresh(false);
       layerRef.current?.clear();
     };
-  }, [stream, style, url, reducedMotion, local, setFresh, rootRef]);
+  }, [stream, style, url, reducedMotion, local, requests, setFresh, rootRef]);
 
   // The capture ends with the component, and so does any acquisition still in the picker.
   useEffect(() => () => stream?.getTracks().forEach((track) => track.stop()), [stream]);

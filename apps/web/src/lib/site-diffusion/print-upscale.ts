@@ -8,8 +8,8 @@
 
 const f32 = Math.fround;
 
-/** numpy's `rint`: halves to even. */
-const rint = (value: number): number => {
+/** numpy's `rint` (GLSL's `roundEven`): halves to even. */
+export const rint = (value: number): number => {
   const floor = Math.floor(value);
   if (value - floor !== 0.5) return Math.round(value);
   return floor % 2 === 0 ? floor : floor + 1;

@@ -1,15 +1,20 @@
 /**
- * The DOM side of the ink map: the adapter `scanInk` walks the site root with,
- * and the per-snapshot measurement of what it found.
+ * The DOM side of the ink map: the adapter `scanPage` walks the site root
+ * with, and the per-print measurement of what it found - every box read now
+ * and placed where it stood when the printed frame was captured
+ * (docs/SITE_DIFFUSION.md §3a, phase D).
  */
 
-import type { InkMark } from '@/lib/site-diffusion/ink-map';
+import type { InkMark, Rect } from '@/lib/site-diffusion/ink-map';
 import {
+  clippedAway,
   scanPage,
   type InkCandidate,
   type InkNode,
+  type MarkCandidate,
   type PageScan,
 } from '@/lib/site-diffusion/ink-scan';
+import type { Placer } from '@/lib/site-diffusion/motion';
 import type { PrintPalette } from '@/lib/site-diffusion/palette';
 
 /**
@@ -20,11 +25,39 @@ import type { PrintPalette } from '@/lib/site-diffusion/palette';
 const PHOTOGRAPHIC = new Set(['IMG', 'VIDEO', 'CANVAS', 'PICTURE']);
 const LIFTED = new Set(['fixed', 'absolute', 'sticky']);
 const ANCHORED = new Set(['fixed', 'sticky']);
+/** Positions `clip` applies to: absolutely positioned boxes. */
+const CLIPPED = new Set(['absolute', 'fixed']);
+/** Native controls a reader operates (an `input` unless hidden). */
+const CONTROLS = new Set(['BUTTON', 'SELECT', 'TEXTAREA']);
+/** ARIA widget roles a reader operates. */
+const CONTROL_ROLES = new Set([
+  'button',
+  'checkbox',
+  'radio',
+  'switch',
+  'slider',
+  'tab',
+  'option',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'combobox',
+  'textbox',
+  'searchbox',
+  'spinbutton',
+]);
+const EDITABLE = new Set(['true', 'plaintext-only']);
 
-const hasOwnText = (element: Element): boolean =>
-  Array.from(element.childNodes).some(
-    (node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== ''
-  );
+const isOwnText = (node: ChildNode): node is Text =>
+  node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== '';
+
+const hasOwnText = (element: Element): boolean => Array.from(element.childNodes).some(isOwnText);
+
+const isControl = (element: Element): boolean =>
+  CONTROLS.has(element.tagName) ||
+  (element instanceof HTMLInputElement && element.type !== 'hidden') ||
+  CONTROL_ROLES.has(element.getAttribute('role') ?? '') ||
+  (element instanceof HTMLElement && EDITABLE.has(element.contentEditable));
 
 /** Reads each element's computed style once per scan. */
 function domAdapter(): InkNode<Element> {
@@ -46,6 +79,7 @@ function domAdapter(): InkNode<Element> {
     photographic: (element) => PHOTOGRAPHIC.has(element.tagName),
     lifted: (element) => LIFTED.has(style(element).position),
     anchored: (element) => ANCHORED.has(style(element).position),
+    fixed: (element) => style(element).position === 'fixed',
     background: (element) => style(element).backgroundColor,
     marks: (element) => {
       const { fill, stroke, color } = style(element);
@@ -54,29 +88,98 @@ function domAdapter(): InkNode<Element> {
       }
       return hasOwnText(element) ? [color] : [];
     },
+    clips: (element) => {
+      const { overflowX, overflowY } = style(element);
+      return overflowX !== 'visible' || overflowY !== 'visible';
+    },
+    text: hasOwnText,
+    control: isControl,
+    unseen: (element) => {
+      const { opacity, clipPath, clip, position } = style(element);
+      if (opacity === '0') return true;
+      if (clipPath === 'none' && clip === 'auto') return false;
+      return clippedAway(clipPath, clip, rectOf(element), CLIPPED.has(position));
+    },
   };
 }
 
 export type DomInkCandidate = InkCandidate<Element>;
+export type DomPageScan = PageScan<Element>;
 
-/** The site root's ink candidates and anchored surfaces, in one walk. */
-export const scanDom = (root: Element, palette: PrintPalette): PageScan<Element> =>
+/** The site root's ink candidates, anchored surfaces, marks and scrollers, in one walk. */
+export const scanDom = (root: Element, palette: PrintPalette): DomPageScan =>
   scanPage(root, domAdapter(), palette);
 
-export const rectOf = (element: Element) => {
+/** A layout box as plain data: a DOMRect's fields are accessors, lost to a spread. */
+const plain = (box: DOMRect): Rect => ({
+  x: box.x,
+  y: box.y,
+  width: box.width,
+  height: box.height,
+});
+
+export const rectOf = (element: Element): Rect => plain(element.getBoundingClientRect());
+
+/** An element's scrollport now: its padding box, viewport px. */
+export const scrollportOf = (element: Element): Rect | null => {
+  if (!element.isConnected) return null;
   const box = element.getBoundingClientRect();
-  return { x: box.x, y: box.y, width: box.width, height: box.height };
+  return {
+    x: box.x + element.clientLeft,
+    y: box.y + element.clientTop,
+    width: element.clientWidth,
+    height: element.clientHeight,
+  };
 };
 
-/** The candidates' boxes as they are on screen now. */
-export function marksOf(candidates: readonly DomInkCandidate[]): InkMark[] {
+const sized = (box: Rect) => box.width > 0 && box.height > 0;
+
+/** The ink map's boxes where they stood when the printed frame was captured. */
+export function inkMarksOf(
+  candidates: readonly DomInkCandidate[],
+  placer: Placer<Element>
+): InkMark[] {
   return candidates.flatMap((candidate): InkMark[] => {
     if (!candidate.node.isConnected) return [];
-    const box = candidate.node.getBoundingClientRect();
-    if (box.width === 0 || box.height === 0) return [];
-    const rect = { x: box.x, y: box.y, width: box.width, height: box.height };
+    const box = rectOf(candidate.node);
+    const rect = sized(box) ? placer.placed(candidate.carrier, box) : null;
+    if (!rect) return [];
     return candidate.kind === 'drum'
       ? [{ kind: 'drum', drum: candidate.drum, rect }]
       : [{ kind: 'image', rect }];
   });
+}
+
+/**
+ * The DOM's marks where they stood then, in paint order: a text node's line
+ * boxes (one reused `Range`), a control's or an occluder's border box.
+ */
+export function domMarksOf(
+  candidates: readonly MarkCandidate<Element>[],
+  placer: Placer<Element>
+): InkMark[] {
+  const range = document.createRange();
+  const out: InkMark[] = [];
+  const add = (
+    kind: 'mark' | 'occluder',
+    carrier: MarkCandidate<Element>['carrier'],
+    box: DOMRect
+  ) => {
+    if (!sized(box)) return;
+    const rect = placer.placed(carrier, plain(box));
+    if (rect) out.push({ kind, rect });
+  };
+  for (const { node, kind, carrier } of candidates) {
+    if (!node.isConnected) continue;
+    if (kind !== 'text') {
+      add(kind === 'control' ? 'mark' : 'occluder', carrier, node.getBoundingClientRect());
+      continue;
+    }
+    for (const child of Array.from(node.childNodes)) {
+      if (!isOwnText(child)) continue;
+      range.selectNodeContents(child);
+      for (const line of Array.from(range.getClientRects())) add('mark', carrier, line);
+    }
+  }
+  return out;
 }

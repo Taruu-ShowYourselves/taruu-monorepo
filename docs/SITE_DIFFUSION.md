@@ -89,21 +89,26 @@ given up.
 
 **Motion** (R10, `lib/site-diffusion/motion.ts`). Each sent revision keeps
 its pose: the captured area, the window scroll its pixels were captured at
-(looked up in a short scroll history at the frame's presentation time), and
-the boxes of the outermost anchored surfaces — `position: fixed` or `sticky`,
-found by the same walk as the ink map. At every paint, and once per display
+(looked up in a short scroll history at the frame's presentation time), the
+boxes of the outermost anchored surfaces — `position: fixed` or `sticky`,
+found by the same walk as the ink map — and every scroll container's
+scrollport and scroll (§3a, phase D). At every paint, and once per display
 frame while the window scrolls, the frame is drawn in pieces:
 
 - the flow: the whole frame shifted by the scroll since capture, clipped
   around where each anchored surface was;
+- each scroll container that scrolled since: nothing over its scrollport now,
+  then its content from the frame, moved by its own scroll and its box's
+  motion — content scrolled into view shows live;
 - each anchored surface: its pixels from the frame, drawn at its box now —
   a fixed dock stays put, a sticky masthead moves as it moves;
 - content scrolled into view past the frame's edge shows live until the next
   frame covers it (within one render).
 
-Hit targets stay aligned with what is drawn for the window and every anchored
-surface; inner scrollers (the dock slider, a dialog body) catch up with the
-next frame.
+Pieces are drawn in paint order: containers in the flow, then each anchored
+surface followed by the containers inside it. Hit targets stay aligned with
+what is drawn for the window, every anchored surface and every scroll
+container.
 
 **Freshness** (R10). A snapshot is taken only of a new captured video frame
 when the engine reports them (`requestVideoFrameCallback`, which fires only
@@ -335,18 +340,15 @@ style control. On the reference machine (Chrome 153, M2 Pro, Metal,
 
 | Style | Print | Display | Fresh capture | Input → print | Textures landed | Model round trip |
 |---|---|---|---|---|---|---|
-| `riso` | separate | 60 fps | 60 fps | 35 ms | 19 / s | 130 ms |
-| `press` | blend | 60 fps | 60 fps | 36 ms | 18 / s | 133 ms |
-| `clay` | blend | 60 fps | 60 fps | 35 ms | 18 / s | 132 ms |
-| `woodcut` | blend | 60 fps | 60 fps | 32 ms | 19 / s | 131 ms |
+| `riso` | separate | 60 fps | 60 fps | 38 ms | 18 / s | 130 ms |
+| `press` | blend | 60 fps | 60 fps | 38 ms | 18 / s | 133 ms |
+| `clay` | blend | 60 fps | 60 fps | 36 ms | 18 / s | 132 ms |
+| `woodcut` | blend | 60 fps | 60 fps | 33 ms | 19 / s | 128 ms |
 
 Input-to-print latency runs on the arrival clock (the capture's own stamps
 are not on the page clock in this Chrome).
 
 **Known limits.**
-- The ink map's geometry is read at print time while its pixels are from
-  capture time, so during a fast scroll colour regions can lead the content by
-  one frame's scroll.
 - Semantic colours are re-read on hover, focus, transition end and mutation,
   at most once per frame. The cost on very large DOMs is unmeasured.
 - Frames come from `MediaStreamTrackProcessor` where present; the video-element
@@ -386,24 +388,26 @@ its lightness in.
   `frameTimeoutMs` is given up for good. Reconnects back off as on the service
   path.
 - **Placement.** Each texture keeps its frame's pose: the visible area, the
-  scroll at capture, and the anchored surfaces. At print time `warpOf`
-  (`model-warp.ts`) turns `placementOf` into viewport → model mappings for the
-  frame being printed, at that frame's capture scroll with anchored surfaces
-  where they are now:
+  scroll, the anchored surfaces and the scroll containers, all as they stood
+  when its frame was captured. At print time `warpOf` (`model-warp.ts`) turns
+  `placementOf` into viewport → model mappings for the frame being printed, as
+  the page stood when that frame was captured (phase D):
   - the flow is shifted by the scroll since;
+  - each scroll container that scrolled since maps its content where it was,
+    and nothing where content scrolled into view;
   - each anchored surface is sampled from where it was;
   - the places those surfaces left are excluded.
 
   The GL model pass samples every print pixel through those mappings with the
   contract's bilinear and writes an RG32F plane (lightness, present). A frame
-  with more than `printMaxAnchors` (8) anchored surfaces contributes no model
-  lightness.
+  with more than `printMaxAnchors` (8) anchored surfaces, or more than
+  `printMaxScrolled` (4) scroll containers scrolled since, contributes no
+  model lightness.
 - **Zero contribution.** Where no mapping lands (past the texture frame's
   edge, or where an anchored surface was), the page's own lightness prints. A
   resize or a route change makes every texture captured before it stale,
   including those still in flight. A texture whose frame was captured more
-  than `textureMaxAgeMs` (1 s) ago contributes nothing. Scrolling inside an
-  element is not tracked; the age limit and the next texture bound it.
+  than `textureMaxAgeMs` (1 s) ago contributes nothing.
 - **Mix.** The model pass writes the layers' lightness and their coverage
   (below). Where coverage is whole, classify prints
   `shown = keepLuma · L_page + (1 − keepLuma) · L_model`; where it is partial,
@@ -581,27 +585,175 @@ everything but the page's own marks, in CIELAB.
     a crossfade at 0 and at 1 is each layer alone. Every separation case stays
     exact on both.
 - **Measured (offline).** One blend print at 1600 × 900 with a 256 × 144
-  texture, with upload and sync, takes 1.7–2.0 ms on the M2 Pro (Metal) and
-  103 ms on SwiftShader, beside the separation's 1.3–1.7 ms and 34 ms on the
-  same bench.
+  texture, with upload and sync, takes 1.9–2.3 ms on the M2 Pro (Metal) and
+  145–153 ms on SwiftShader (phase D's passes included), beside the
+  separation's 1.2–1.3 ms and 38 ms on the same bench.
 - **Measured (live).** Every style holds R12 (phase A's table): 60 fps
-  display and fresh capture, input-to-print 32–36 ms against a model round
-  trip of 130–133 ms. Screenshots of the site with the print off and on
+  display and fresh capture, input-to-print 33–38 ms against a model round
+  trip of 128–133 ms. Screenshots of the site with the print off and on
   (1600 × 900, the front page and the votes section) keep every headline,
   body line, figure and percentage as the page's own pixels in each style; the
   core shows as the page's paper up to `r` px around type.
 - **Known limits.**
-  - Text and controls whose pixels never reach 3:1 against their neighbours or
-    the paper — a disabled control, faint meta type — are not marks. Their
-    pixels that do reach it are protected, with material between them.
-  - Coloured text at nearly the paper's luma is not a mark: contrast is read
-    on luma alone.
+  - What the page draws without holding it as text or a control — lettering
+    in a picture or a canvas, generated content (`::before`, `::after`) —
+    is a mark only where its pixels reach 3:1 against their neighbours or the
+    paper; contrast is read on luma alone. Phase D adds the DOM's own text and
+    controls.
   - A glyph removed from the page keeps its generated trace in the material
     until the next texture lands and fades in.
-  - Scrolling inside an element is not warped (phase B's limit); the age limit
-    and the next texture bound it.
-  - Material ends without a feather at warp holes and at the texture frame's
-    edge.
+
+### Phase D: DOM marks and nested motion
+
+The pixel test finds what contrasts; the DOM knows what is text and what is a
+control. Phase D prints both as marks, reads every box where it stood when the
+printed frame's pixels were captured, follows scrolling inside elements, and
+fades material in at every edge where a texture maps nothing. Marks and the
+feather apply to every blend style on both print paths; a separation gains the
+capture-time ink map and the nested-scroll warp of its model lightness.
+
+- **DOM marks.** The ink map's walk (`ink-scan.ts`) also collects:
+  - text: each element's own non-blank text nodes, measured per print as the
+    text's line boxes — `Range.getClientRects()` over the node's contents,
+    through one reused `Range`. These are the font's advance boxes, not glyph
+    ink: a mark covers the line's letters, not only their strokes;
+  - controls: native `button`, `input` (not hidden), `select`, `textarea`,
+    the ARIA widget roles a reader operates (button, checkbox, radio, switch,
+    slider, tab, option, menuitem, menuitemcheckbox, menuitemradio, combobox,
+    textbox, searchbox, spinbutton) and editable content, measured as their
+    border box — a disabled control prints as the page whatever its contrast;
+  - occluders: every element inside an anchored surface (fixed or sticky)
+    with an opaque background, measured as its border box.
+
+  A subtree that paints nothing is not read at all — no ink, marks,
+  scrollers or anchored surfaces: `opacity: 0`, or a clip that leaves no
+  area of its border box (`clippedAway`: an `inset()` clip-path whose
+  opposite edges meet — `inset(50%)`, a collapsed reveal — or `clip: rect()`
+  with no area on an absolutely positioned box). Any other clip shape counts
+  as showing. Each box is clipped by the scrollports of its overflow-clipping
+  ancestors — a text's own element among them; a fixed surface starts afresh.
+  Boxes are read field by field: a `DOMRect`'s fields are accessors.
+- **Paint order.** The boxes form one list: the page's flow first, then each
+  anchored surface in document order, within it in document order (a
+  surface's occluder precedes the marks inside it). Rasterised in that order —
+  a mark box sets 1, an occluder box sets 0 — the plane is OR'd into the pixel
+  marks before the core grows. Text behind a dialog or under a sticky
+  masthead leaves no protected shape on it, and the dialog's own text is
+  protected again. z-index is not read.
+- **Budget.** Marks are a list of their own, at most `inkMapMaxBoxes` after
+  culling to the frame; over it the list keeps its tail, the topmost surfaces.
+  A box keeps the page's pixels, so a wrong box is never a wrong reading of
+  the page, but it is material the print does not show.
+- **Geometry at capture time** (`motion.ts`, `page-motion.ts`). Every box —
+  ink map regions, photographs, DOM marks, the clips around them, anchored
+  surfaces and scrollports — is measured at print time and moved back to where
+  it stood when the printed frame's pixels were captured:
+  - the walk records the chain each node moves with: the window's scroll, or
+    the outermost anchored surface it is in, then every overflow-clipping
+    element between (a text's own element included);
+  - a capture-phase `scroll` listener keeps a short history of the window's
+    scroll and of every element's (programmatic scrolls of `overflow: hidden`
+    included), and each print samples the anchored surfaces' boxes;
+  - a box's displacement between two times is its anchored surface's (or the
+    window scroll's), plus every element's scroll change along its chain.
+
+  Corrections apply to raw boxes, before clipping and culling; the ink map's
+  origin uses the capture-time scroll. History recovers scrolling and an
+  anchored surface's own motion — stuck or not, sticking and unsticking — but
+  not a change of layout or text, which leads by at most one frame. A frame's
+  capture time is its capture stamp when the engine gives one on the page
+  clock, else its arrival less one capture period (`captureTimeOf`), so
+  geometry is as exact as that time. Scroll deltas are CSS px: a transform on
+  a scroll container is not read.
+- **Nested scroll in the warp.** A texture layer is warped from its frame's
+  capture time to the printed frame's. `placementOf` adds pieces for every
+  scroll container whose scroll changed between the two, in paint order with
+  the anchored surfaces' patches — a container in the flow before them, one
+  inside a surface after that surface's patch; the last piece a pixel falls in
+  decides it:
+  - a blank piece over the container's scrollport now, clipped by its
+    ancestors' scrollports, which maps nothing;
+  - a piece over that scrollport now ∩ the scrollport then moved by the
+    content's displacement (its box's displacement less its scroll change),
+    sampling the content where it was. Content scrolled into view stays
+    unmapped.
+
+  A container that had an anchored surface over or inside its scrollport when
+  the texture's frame was captured gets the blank piece only. A frame with more
+  than `printMaxScrolled` (4) containers scrolled since contributes no
+  material. The service path draws its frames with the same pieces.
+- **Feather at unmapped edges.** A layer's support is where it maps a pixel
+  after every piece. Per layer, `keep = core ∪ (unmapped grown by f)`, and the
+  page's weight is the share of `keep` within `f`, as at marks. So material
+  rises from 1/(2f + 1) beside an unmapped pixel to whole 2f + 1 px in, at
+  warp holes, blank pieces and the texture frame's edge alike. Each layer
+  contributes its crossfade weight times what its own feather leaves, and the
+  colour mixes by crossfade weight: a layer fading in over a hole changes the
+  print in proportion to its weight. An identity warp maps every frame pixel,
+  so `keep` is the core and phase C's definition holds unchanged.
+- **Passes (blend).** Eight: DOM boxes (R8) → marks (pixel test OR boxes) →
+  core rows → core columns → unmapped (RG8, a channel per layer) → grown rows
+  → grown columns OR core (`keep`) → counts along rows (RG32F) → compose.
+- **Exactness.** Every boundary is an integer: a warp rectangle becomes the
+  range of frame pixels whose centres fall in it, computed once in float64 on
+  the CPU (`rangeOf`), and the GPU and the CPU reference (`print-warp.ts`)
+  compare integers. Marks, the core, presence and `keep` are exact on every
+  backend. Sampling positions and the Lab compose stay float32, and the CPU
+  reference rounds every step as written; GLSL ES 3.00 (§4.5.1) lets a
+  compiler fuse and reorder float operations. SwiftShader does neither and
+  equals the reference on every case; Metal (through ANGLE) folds uniform
+  subexpressions, so a non-dyadic warp can land a bilinear value on the
+  other side of a half and print one byte apart at an isolated pixel.
+- **Service path.** The catalogue says what a restyle request may carry:
+  `requests: {maxHeaderBytes, maxMapBoxes, marks}`. A client sends
+  `inkMap.marks` (`[on, x, y, width, height]`, paint order) only to a service
+  that advertises them, trimmed from the head to fit `maxHeaderBytes`; a
+  service that advertises nothing gets the header it always did.
+  `maxHeaderBytes` is derived from the parser's own bounds: the envelope plus
+  every list full of its longest box. `PRINT_CONTRACT` stays 3: the texture
+  wire and every phase C case are unchanged, marks are an additive request
+  field, and a blend with no mark boxes is phase C's blend.
+- **Verification.**
+  - The goldens add a blend case with DOM marks over faint meta type, a
+    disabled control and coloured text at the paper's luma, with an occluder
+    clearing part of them; `blendCpu` matches every plane exactly.
+  - The GL harness adds warped cases against the CPU reference: the base
+    shifted past the frame's edge, a hole, a scroll container's blank and
+    content pieces overlapping, non-dyadic scales and offsets, a partial
+    crossfade; it compares the presence, `keep` and core planes on their own
+    and the RGB. On SwiftShader all 185 comparisons have a worst difference
+    of 0. On Metal (M2 Pro) presence, `keep`, core and every golden and
+    dyadic case are 0; two non-dyadic warped RGB cases differ by one byte at
+    one pixel of 7,872 — one a sampling position folded by the compiler, one
+    in the Lab compose.
+  - Live (the site in Chrome, 1600 × 900 and 390 × 844): in view, the front
+    page holds 103 mark boxes and the votes previews 308–333; scrolling the
+    `.towns` strip by 87 px places every mark inside it back by exactly
+    87 px at the earlier capture time. With `press`, text line boxes print
+    97–99 % of their pixels within 8/255 of the page on the votes preview
+    (95–97 % on the front page, whose intro animates between shots); the rest
+    are coloured-type fringes of the capture format (below).
+
+  **Measured.** On the phase C bench (M2 Pro, Metal) a blend print with a
+  full list of 1,024 mark boxes takes 1.9 ms, and one crossfading two layers
+  warped around a hole and two scrolled strips (five pieces) 2.0 ms, within
+  the plain blend's 1.9–2.3 ms. On the page, the walk takes 6–11 ms (at most
+  every `inkMapScanMs`) and measuring the marks about 1 ms per print. R12
+  holds for every style (phase A's table).
+- **Known limits.**
+  - Paint order is the flow, then anchored surfaces; z-index, negative
+    stacking and `position: absolute` surfaces are not read, so an absolute
+    panel over text does not clear that text's marks.
+  - Occlusion is by opaque background only; a translucent backdrop over text
+    leaves the text protected, as it is still seen.
+  - A container with an anchored surface over it gets no material while it
+    scrolls, until the next texture.
+  - A mark keeps the captured frame's pixels. Chrome's tab capture delivers
+    I420 (BT.709, limited range): chroma at half resolution, so saturated
+    type — red meta text, white on a red button — keeps a coloured fringe the
+    page does not have.
+  - Rules, borders and icons are marks only through the pixel test: dimmed
+    below 3:1 (under a modal backdrop, say) they become material.
 
 ## 4. Model
 
@@ -630,12 +782,30 @@ Preview-only. Blockers before any hosted exposure:
 
 ## 6. Open questions
 
-- Content fidelity is held by the print's marks (§3a, phase C): every pixel
-  within reach of a mark at WCAG non-text contrast prints as the page, on both
-  print paths. Open below that threshold: faint text, disabled controls and
-  coloured text at the paper's luma. Candidate: the DOM scan's text and control
-  boxes as marks beside the pixel test — a contract change, since the service
-  path would need the same boxes.
+- Content fidelity is held by the print's marks (§3a, phases C and D): every
+  pixel within reach of a mark prints as the page — a pixel at WCAG non-text
+  contrast, or the DOM's own text and controls — on both print paths. Open:
+  a paint order that reads z-index and absolute surfaces, if a page turns up
+  where the flow-then-anchors order clears the wrong marks.
+- Material on blank paper. A text mark is its line box, so a line of text
+  never shows material; but the model reads the whole frame and invents
+  lettering-like strokes, rules and cells where the page is blank, and those
+  print at full material weight in the gaps between lines and in margins,
+  where they read as ghosted copies of the type. Measured on the live prints
+  (`press`, 1600 × 900 and 390 × 844): of the pixels the print darkens by
+  more than 24/255, under 0.5 % fall inside text line boxes and under 6 %
+  inside the text nodes' whole boxes; the model's frame is registered to
+  the page (its ink correlates best within one model px of no shift) but
+  follows the page's ink weakly (correlation 0.10–0.19). Open: whether
+  material on blank paper should carry the model's tone and not its
+  structure (a rule on the material, in the contract, beside the marks), and
+  whether element borders, rules and SVG strokes join the DOM marks so they
+  hold under a backdrop as text does.
+- Exact warped bytes on every GPU. A sampling position in fixed point and
+  bilinear weights on a 1/256 grid make every sampling step exact in float32,
+  whatever a compiler fuses or reorders; the contract's upscale in numpy and
+  TS would adopt the same grid (a contract version). The Lab compose has no
+  such form.
 
 ## 7. Second-opinion log
 
@@ -645,3 +815,4 @@ Preview-only. Blockers before any hosted exposure:
 | Codex (gpt-5, read-only) | Whole-site restyle shape: portal host, motion, riso separation, ink cursor | 2026-09-27 | Incorporated |
 | Codex (gpt-5, read-only) | Two-clock throughput: WebGL2 separation, texture contract, golden tests | 2026-09-28 | Incorporated |
 | Codex (gpt-5, read-only) | Blend print for every style: marks, reach, arithmetic, passes, crossfade and reprint, contract v3 migration, acceptance and disclosure | 2026-09-28 | Incorporated |
+| Codex (gpt-5, read-only) | DOM marks, capture-time geometry, nested-scroll warp, feather at unmapped edges, service negotiation, exactness scope | 2026-09-28 | Incorporated |

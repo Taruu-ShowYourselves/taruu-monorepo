@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   frameSize,
+  parseRequests,
   parseStyles,
   stylesUrlOf,
   textureEventOf,
@@ -153,5 +154,22 @@ describe('texture wire', () => {
     });
     expect(textureEventOf({ type: 'frame' })).toEqual({ kind: 'ignored' });
     expect(textureEventOf(null)).toEqual({ kind: 'ignored' });
+  });
+});
+
+describe('parseRequests', () => {
+  it('reads what a restyle request may carry', () => {
+    expect(
+      parseRequests({
+        styles: [],
+        requests: { maxHeaderBytes: 65_895, maxMapBoxes: 1024, marks: true },
+      })
+    ).toEqual({ maxHeaderBytes: 65_895, maxMapBoxes: 1024, marks: true });
+  });
+
+  it('answers null for a service that says nothing, or nonsense', () => {
+    expect(parseRequests({ styles: [] })).toBeNull();
+    expect(parseRequests({ requests: { maxHeaderBytes: -1, maxMapBoxes: 1024 } })).toBeNull();
+    expect(parseRequests(null)).toBeNull();
   });
 });

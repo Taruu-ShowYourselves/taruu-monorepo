@@ -8,6 +8,7 @@ generated texture over the page's reading, never a new reading.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -16,6 +17,7 @@ from PIL import Image, ImageFilter, ImageOps
 from .contract import (
     LINEAR,
     cube_root,
+    dom_marks,
     encode,
     inverse_root,
     length,
@@ -24,7 +26,7 @@ from .contract import (
     reach,
     upscale_bilinear,
 )
-from .protocol import InkMap, Palette
+from .protocol import Box, InkMap, Palette
 from .screen import screen_tile
 from .styles import Style
 
@@ -162,12 +164,15 @@ def blend_planes(
     page: Image.Image,
     style: Style,
     paper: tuple[int, int, int] | None = None,
+    dom: Sequence[tuple[int, Box]] = (),
 ) -> BlendPlanes:
     """`blend`, stage by stage. See `blend` for what each stage means."""
     frame = np.asarray(page.convert("RGB"))
     height, width = frame.shape[:2]
     enlarged = upscale_bilinear(generated, (width, height))
     found = marks(frame, paper)
+    if dom:
+        found |= dom_marks((height, width), dom)
     core, weight = protection(found, reach((width, height), generated.size))
     page_lab = lab_of(frame)
     styled = mixed_lab(lab_of(enlarged), page_lab, style)
@@ -182,17 +187,19 @@ def blend(
     page: Image.Image,
     style: Style,
     paper: tuple[int, int, int] | None = None,
+    dom: Sequence[tuple[int, Box]] = (),
 ) -> Image.Image:
     """The page with the model's material over it, everywhere but its own marks.
 
     `generated` is the model's frame at the model's size; it is enlarged to the
     page by the print contract's resampling. Where the page draws - type,
     rules, icons, filled controls, anything that contrasts as a mark does
-    (`contract.marks`, against `paper` when given) - and within half a model
-    pixel of it, the page prints byte for byte. Material fades in across the
-    next model pixel; beyond, each pixel is the style's reading (`mixed_lab`).
+    (`contract.marks`, against `paper` when given), and the DOM's own text and
+    controls (`dom`, `contract.dom_marks`) - and within half a model pixel of
+    it, the page prints byte for byte. Material fades in across the next model
+    pixel; beyond, each pixel is the style's reading (`mixed_lab`).
     """
-    return Image.fromarray(blend_planes(generated, page, style, paper).rgb, mode="RGB")
+    return Image.fromarray(blend_planes(generated, page, style, paper, dom).rgb, mode="RGB")
 
 
 def _light_of(colour: tuple[int, int, int]) -> float:

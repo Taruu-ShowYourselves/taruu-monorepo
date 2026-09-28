@@ -17,11 +17,17 @@
  *             document origin), coverage → paper + amount × drum
  *
  * A blend style (phase C) is the page with the model's material over it,
- * pass for pass `blendCpu` (`print-blend.ts`):
+ * pass for pass `blendCpu` / `blendLayersCpu` (`print-blend.ts`):
  *
- *   marks     the page's own marks (integer luma, WCAG's non-text contrast) → R8
+ *   dom       the DOM's own marks (phase D): text lines and controls, cleared
+ *             by the opaque surfaces over them, boxes in paint order → R8
+ *   marks     the page's own marks (integer luma, WCAG's non-text contrast),
+ *             OR the DOM's → R8
  *   spread    the core: marks grown by half a model pixel, a row pass and a
- *             column pass → R8; then the core counted along rows → R32F
+ *             column pass → R8
+ *   unmapped  per texture layer, where it maps nothing → RG8; grown by the
+ *             feather along rows and columns, OR the core: what each layer's
+ *             feather keeps → RG8; counted along rows → RG32F
  *   compose   the feather (the counts down the column), each texture layer
  *             warped and enlarged, the style's CIELAB reading, encoded by
  *             table - the core printed as the page, byte for byte
@@ -31,8 +37,8 @@
  */
 
 import type { InkMapHeader, Rect } from './ink-map';
-import { inkInstances } from './ink-raster';
-import type { ModelWarp } from './model-warp';
+import { inkInstances, markInstances } from './ink-raster';
+import { isBlank, MAX_PIECES, pxScaleOf, rangeOf, type ModelWarp } from './model-warp';
 import { CONTRAST_PARTNERS, lumaOf, reachOf, type BlendTerms, type Rgb } from './print-blend';
 import type { PrintInks } from './print-cpu';
 import {
@@ -138,27 +144,33 @@ float lightnessOf(vec3 rgb) {
  * Each texture layer warped from where its frame stood to where the page is
  * now, and enlarged by the print contract's bilinear (float32, edges held,
  * rounded half to even): the model's bytes at a print pixel, or nothing (w =
- * 0) where the layer maps nothing. The layers' coverage fades toward the page
- * where one of them is absent: `cover` weighs each by the crossfade.
+ * 0) where the layer maps nothing. Presence is decided on integer pixel
+ * ranges (`rangeOf`): the last piece a pixel is in decides it - a blank piece
+ * (scale 0) maps nothing - and outside every piece the base does, except in
+ * a hole. The layers' coverage fades toward the page where one of them is
+ * absent: `cover` weighs each by the crossfade.
  */
 const MODEL_WARP = `
 const int MAX_ANCHORS = ${MAX_ANCHORS};
+const int MAX_PIECES = ${MAX_PIECES};
 uniform sampler2D uModel0;
 uniform sampler2D uModel1;
 uniform int uOn[${LAYERS}];
 uniform ivec2 uModelSize[${LAYERS}];
 uniform vec4 uBase[${LAYERS}];
 uniform vec4 uBaseMap[${LAYERS}];
+uniform ivec4 uBaseRange[${LAYERS}];
 uniform int uHoleCount[${LAYERS}];
-uniform vec4 uHoles[${LAYERS * MAX_ANCHORS}];
-uniform int uPatchCount[${LAYERS}];
-uniform vec4 uPatchTarget[${LAYERS * MAX_ANCHORS}];
-uniform vec4 uPatchMap[${LAYERS * MAX_ANCHORS}];
+uniform ivec4 uHoles[${LAYERS * MAX_ANCHORS}];
+uniform int uPieceCount[${LAYERS}];
+uniform ivec4 uPieceRange[${LAYERS * MAX_PIECES}];
+uniform vec4 uPieceTarget[${LAYERS * MAX_PIECES}];
+uniform vec4 uPieceMap[${LAYERS * MAX_PIECES}];
 uniform vec2 uVisible;
 uniform vec2 uPxScale;
 uniform float uMix;
-bool inside(vec2 v, vec4 r) {
-  return v.x >= r.x && v.y >= r.y && v.x < r.x + r.z && v.y < r.y + r.w;
+bool within(ivec2 p, ivec4 r) {
+  return p.x >= r.x && p.y >= r.y && p.x < r.z && p.y < r.w;
 }
 vec3 texel(sampler2D s, ivec2 at) {
   return round(texelFetch(s, at, 0).rgb * 255.0);
@@ -174,32 +186,35 @@ vec3 sampledBytes(sampler2D s, ivec2 size, vec2 position) {
   vec3 bottom = texel(s, ivec2(a.x, b.y)) * g.x + texel(s, b) * f.x;
   return clamp(roundEven(top * g.y + bottom * f.y), 0.0, 255.0);
 }
-vec4 layerBytes(int i, sampler2D s, vec2 v) {
-  if (uOn[i] == 0) return vec4(0.0);
-  vec4 target = uBase[i];
-  vec4 map = uBaseMap[i];
-  bool patched = false;
+const int NOTHING = -2;
+const int BASE = -1;
+/** The region layer i samples pixel p through: BASE, a piece, or NOTHING. */
+int regionOf(int i, ivec2 p) {
+  if (uOn[i] == 0) return NOTHING;
+  int found = NOTHING;
+  for (int k = 0; k < MAX_PIECES; k += 1) {
+    if (k >= uPieceCount[i]) break;
+    if (within(p, uPieceRange[i * MAX_PIECES + k])) found = k;
+  }
+  if (found != NOTHING) return uPieceMap[i * MAX_PIECES + found].z > 0.0 ? found : NOTHING;
+  if (!within(p, uBaseRange[i])) return NOTHING;
   for (int k = 0; k < MAX_ANCHORS; k += 1) {
-    if (k >= uPatchCount[i]) break;
-    if (inside(v, uPatchTarget[i * MAX_ANCHORS + k])) {
-      target = uPatchTarget[i * MAX_ANCHORS + k];
-      map = uPatchMap[i * MAX_ANCHORS + k];
-      patched = true;
-    }
+    if (k >= uHoleCount[i]) break;
+    if (within(p, uHoles[i * MAX_ANCHORS + k])) return NOTHING;
   }
-  if (!patched) {
-    if (!inside(v, target)) return vec4(0.0);
-    for (int k = 0; k < MAX_ANCHORS; k += 1) {
-      if (k >= uHoleCount[i]) break;
-      if (inside(v, uHoles[i * MAX_ANCHORS + k])) return vec4(0.0);
-    }
-  }
-  vec2 scaled = (v - target.xy) * map.zw;
-  vec2 position = (map.xy + scaled) - 0.5;
-  return vec4(sampledBytes(s, uModelSize[i], position), 1.0);
+  return BASE;
 }
 vec2 viewportOf(ivec2 p) {
   return uVisible + (vec2(p) + 0.5) * uPxScale;
+}
+vec4 layerBytes(int i, sampler2D s, ivec2 p) {
+  int region = regionOf(i, p);
+  if (region == NOTHING) return vec4(0.0);
+  vec4 target = region == BASE ? uBase[i] : uPieceTarget[i * MAX_PIECES + region];
+  vec4 map = region == BASE ? uBaseMap[i] : uPieceMap[i * MAX_PIECES + region];
+  vec2 scaled = (viewportOf(p) - target.xy) * map.zw;
+  vec2 position = (map.xy + scaled) - 0.5;
+  return vec4(sampledBytes(s, uModelSize[i], position), 1.0);
 }
 /** The crossfade's weight of each layer at a pixel: 0 where it maps nothing. */
 vec2 cover(vec4 current, vec4 previous) {
@@ -215,17 +230,20 @@ ${LIGHTNESS}
 ${MODEL_WARP}
 out vec4 model;
 void main() {
-  vec2 v = viewportOf(ivec2(gl_FragCoord.xy));
-  vec4 current = layerBytes(0, uModel0, v);
-  vec4 previous = layerBytes(1, uModel1, v);
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 current = layerBytes(0, uModel0, p);
+  vec4 previous = layerBytes(1, uModel1, p);
   vec2 w = cover(current, previous);
   float coverage = w.x + w.y;
   if (coverage <= 0.0) {
     model = vec4(0.0);
     return;
   }
-  float light = w.x * lightnessOfBytes(current.rgb) + w.y * lightnessOfBytes(previous.rgb);
-  model = vec4(light / coverage, coverage, 0.0, 0.0);
+  // One layer: its own lightness. Two: their crossfade, whose weights sum to one.
+  float light = w.y == 0.0 ? lightnessOfBytes(current.rgb)
+    : w.x == 0.0 ? lightnessOfBytes(previous.rgb)
+    : w.x * lightnessOfBytes(current.rgb) + w.y * lightnessOfBytes(previous.rgb);
+  model = vec4(light, coverage, 0.0, 0.0);
 }`;
 
 const CLASSIFY_FRAGMENT = `${HEADER}
@@ -334,11 +352,12 @@ int lumaOf(vec3 bytes) {
 /**
  * The page's own marks (the service's `contract.marks`): the 3 × 3
  * neighbourhood spans a mark's contrast, or the pixel contrasts with the
- * paper that way. Integers and a table: exact.
+ * paper that way - or the DOM names it (phase D). Integers and a table: exact.
  */
 const MARKS_FRAGMENT = `${HEADER}
 ${FRAME_BYTES}
 uniform sampler2D uPartners;
+uniform sampler2D uDom;
 uniform int uPaperLuma;
 out vec4 found;
 int partnerOf(int luma) {
@@ -360,15 +379,18 @@ void main() {
     int own = lumaOf(frameBytes(p));
     mark = mark || max(own, uPaperLuma) >= partnerOf(min(own, uPaperLuma));
   }
-  found = vec4(mark ? 1.0 : 0.0);
+  found = vec4(mark || texelFetch(uDom, p, 0).r > 0.5 ? 1.0 : 0.0);
 }`;
 
 /**
- * One axis of a box over a binary plane (nothing outside the frame): whether
- * any pixel within the radius is set, or how many are.
+ * One axis of a box over one or two binary planes (R, G; nothing outside the
+ * frame): whether any pixel within the radius is set, or how many are - and,
+ * for a grown plane, set wherever `uAlso` (the core) is.
  */
 const SPREAD_FRAGMENT = `${HEADER}
 uniform sampler2D uSource;
+uniform sampler2D uAlso;
+uniform bool uHasAlso;
 uniform ivec2 uFrameSize;
 uniform ivec2 uStep;
 uniform int uRadius;
@@ -376,13 +398,25 @@ uniform bool uCount;
 out vec4 spread;
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
-  float total = 0.0;
+  vec2 total = vec2(0.0);
   for (int k = -uRadius; k <= uRadius; k += 1) {
     ivec2 s = p + uStep * k;
-    if (all(greaterThanEqual(s, ivec2(0))) && all(lessThan(s, uFrameSize))
-      && texelFetch(uSource, s, 0).r > 0.5) total += 1.0;
+    if (all(greaterThanEqual(s, ivec2(0))) && all(lessThan(s, uFrameSize))) {
+      total += vec2(greaterThan(texelFetch(uSource, s, 0).rg, vec2(0.5)));
+    }
   }
-  spread = vec4(uCount ? total : min(total, 1.0));
+  if (!uCount) total = min(total, vec2(1.0));
+  if (uHasAlso && texelFetch(uAlso, p, 0).r > 0.5) total = vec2(1.0);
+  spread = vec4(total, 0.0, 0.0);
+}`;
+
+/** Per texture layer, 1 where it maps nothing (R: current, G: previous). */
+const UNMAPPED_FRAGMENT = `${HEADER}
+${MODEL_WARP}
+out vec4 unmapped;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  unmapped = vec4(regionOf(0, p) == NOTHING ? 1.0 : 0.0, regionOf(1, p) == NOTHING ? 1.0 : 0.0, 0.0, 0.0);
 }`;
 
 /** CIELAB as the service's `restyle.lab_of` / `rgb_of`, and the encode table. */
@@ -449,8 +483,8 @@ vec3 bytesOfLab(vec3 lab) {
 
 /**
  * The blend print onto the canvas: the core as the page, byte for byte;
- * elsewhere the page moved toward the style's reading of the model by the
- * model's coverage times what the feather leaves (`print-blend.ts`).
+ * elsewhere the page moved toward the style's reading of the model by each
+ * layer's crossfade weight times what its feather leaves (`print-blend.ts`).
  */
 const COMPOSE_FRAGMENT = `${HEADER}
 ${FRAME_BYTES}
@@ -476,19 +510,22 @@ void main() {
   vec3 page = frameBytes(p);
   color = vec4(page / 255.0, 1.0);
   if (!uHasModel || texelFetch(uCore, p, 0).r > 0.5) return;
-  vec2 v = viewportOf(p);
-  vec4 current = layerBytes(0, uModel0, v);
-  vec4 previous = layerBytes(1, uModel1, v);
+  vec4 current = layerBytes(0, uModel0, p);
+  vec4 previous = layerBytes(1, uModel1, p);
   vec2 w = cover(current, previous);
   float coverage = w.x + w.y;
   if (coverage <= 0.0) return;
-  vec3 model = (w.x * labOfBytes(current.rgb) + w.y * labOfBytes(previous.rgb)) / coverage;
-  float count = 0.0;
+  // One layer: its own reading. Two: their crossfade, whose weights sum to one - no division.
+  vec3 model = w.y == 0.0 ? labOfBytes(current.rgb)
+    : w.x == 0.0 ? labOfBytes(previous.rgb)
+    : w.x * labOfBytes(current.rgb) + w.y * labOfBytes(previous.rgb);
+  vec2 count = vec2(0.0);
   for (int k = -uFeather; k <= uFeather; k += 1) {
     int y = p.y + k;
-    if (y >= 0 && y < uFrameSize.y) count += texelFetch(uCounts, ivec2(p.x, y), 0).r;
+    if (y >= 0 && y < uFrameSize.y) count += texelFetch(uCounts, ivec2(p.x, y), 0).rg;
   }
-  float amount = coverage * (1.0 - count * uArea);
+  // Each layer: its crossfade weight times what its own feather leaves.
+  float amount = w.x * (1.0 - count.x * uArea) + w.y * (1.0 - count.y * uArea);
   vec3 own = labOfBytes(page);
   vec3 styled = uRest * model + uKeep * own;
   styled.yz = bounded(styled.yz, own.yz);
@@ -554,6 +591,7 @@ type ProgramName =
   | 'print'
   | 'marks'
   | 'spread'
+  | 'unmapped'
   | 'compose';
 
 interface Program {
@@ -618,16 +656,21 @@ export class GlPrinter {
   /* The blend print's planes (phase C). */
   private readonly partners: WebGLTexture;
   private readonly encodeEdges: WebGLTexture;
+  private dom: Target | null = null;
   private marks: Target | null = null;
   private spread: Target | null = null;
   private core: Target | null = null;
+  private unmapped: Target | null = null;
+  private grown: Target | null = null;
+  private keep: Target | null = null;
   private rowCounts: Target | null = null;
   private readonly boxes: {
     regions: WebGLBuffer;
     images: WebGLBuffer;
+    marks: WebGLBuffer;
     vao: WebGLVertexArrayObject;
   };
-  private counts = { regions: 0, images: 0 };
+  private counts = { regions: 0, images: 0, marks: 0 };
   private setup: PrintSetup | null = null;
   private lost = false;
   private readonly onLost = () => {
@@ -652,11 +695,21 @@ export class GlPrinter {
     const print = compile(gl, FULL_VERTEX, PRINT_FRAGMENT);
     const marks = compile(gl, FULL_VERTEX, MARKS_FRAGMENT);
     const spread = compile(gl, FULL_VERTEX, SPREAD_FRAGMENT);
+    const unmapped = compile(gl, FULL_VERTEX, UNMAPPED_FRAGMENT);
     const compose = compile(gl, FULL_VERTEX, COMPOSE_FRAGMENT);
-    if (!box || !model || !classify || !blocks || !print || !marks || !spread || !compose) {
-      return null;
-    }
-    return new GlPrinter(gl, { box, model, classify, blocks, print, marks, spread, compose });
+    const programs = {
+      box,
+      model,
+      classify,
+      blocks,
+      print,
+      marks,
+      spread,
+      unmapped,
+      compose,
+    };
+    if (Object.values(programs).some((program) => program === null)) return null;
+    return new GlPrinter(gl, programs as Record<ProgramName, Program>);
   }
 
   private constructor(gl: WebGL2RenderingContext, programs: Record<ProgramName, Program>) {
@@ -679,9 +732,10 @@ export class GlPrinter {
     this.models = [this.texture(gl.NEAREST), this.texture(gl.NEAREST)];
     const regions = gl.createBuffer();
     const images = gl.createBuffer();
+    const marks = gl.createBuffer();
     const vao = gl.createVertexArray();
-    if (!regions || !images || !vao) throw new Error('WebGL buffers unavailable');
-    this.boxes = { regions, images, vao };
+    if (!regions || !images || !marks || !vao) throw new Error('WebGL buffers unavailable');
+    this.boxes = { regions, images, marks, vao };
   }
 
   /** The context is gone: nothing more will print. */
@@ -759,15 +813,25 @@ export class GlPrinter {
     this.modelSizes[slot] = size;
   }
 
-  /** The ink map for the frame now on the texture: boxes in frame px, paint order. */
-  inkMap(header: Pick<InkMapHeader, 'regions' | 'images'>): void {
+  /**
+   * The ink map for the frame now on the texture: boxes in frame px, paint
+   * order - a separation's drums and photographs, a blend's DOM marks.
+   */
+  inkMap(header: Pick<InkMapHeader, 'regions' | 'images' | 'marks'>): void {
     const { gl } = this;
     const { regions, images } = inkInstances(header);
+    const marks = header.marks ?? [];
     gl.bindBuffer(gl.ARRAY_BUFFER, this.boxes.regions);
     gl.bufferData(gl.ARRAY_BUFFER, regions, gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.boxes.images);
     gl.bufferData(gl.ARRAY_BUFFER, images, gl.DYNAMIC_DRAW);
-    this.counts = { regions: header.regions.length, images: header.images.length };
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.boxes.marks);
+    gl.bufferData(gl.ARRAY_BUFFER, markInstances(marks), gl.DYNAMIC_DRAW);
+    this.counts = {
+      regions: header.regions.length,
+      images: header.images.length,
+      marks: marks.length,
+    };
   }
 
   /**
@@ -788,27 +852,11 @@ export class GlPrinter {
     gl.colorMask(true, true, true, true);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    const box = this.programs.box;
-    gl.useProgram(box.program);
-    gl.uniform2f(at(box, 'uSize'), size.width, size.height);
-    gl.bindVertexArray(this.boxes.vao);
-    const drawBoxes = (buffer: WebGLBuffer, count: number) => {
-      if (count === 0) return;
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 20, 0);
-      gl.vertexAttribDivisor(0, 1);
-      gl.enableVertexAttribArray(1);
-      gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 20, 16);
-      gl.vertexAttribDivisor(1, 1);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
-    };
     gl.colorMask(true, false, false, false);
-    drawBoxes(this.boxes.regions, this.counts.regions);
+    this.drawBoxes(this.boxes.regions, this.counts.regions, size);
     gl.colorMask(false, true, false, false);
-    drawBoxes(this.boxes.images, this.counts.images);
+    this.drawBoxes(this.boxes.images, this.counts.images, size);
     gl.colorMask(true, true, true, true);
-    gl.bindVertexArray(null);
 
     const hasModel = model !== null && (model.current !== null || model.previous !== null);
     if (model && hasModel) this.drawModel(model, size);
@@ -870,6 +918,25 @@ export class GlPrinter {
     return !this.failed;
   }
 
+  /** Instanced boxes (frame px, one value each) into the bound target, in order. */
+  private drawBoxes(buffer: WebGLBuffer, count: number, size: Size): void {
+    if (count === 0) return;
+    const { gl } = this;
+    const box = this.programs.box;
+    gl.useProgram(box.program);
+    gl.uniform2f(at(box, 'uSize'), size.width, size.height);
+    gl.bindVertexArray(this.boxes.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 20, 0);
+    gl.vertexAttribDivisor(0, 1);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 20, 16);
+    gl.vertexAttribDivisor(1, 1);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
+    gl.bindVertexArray(null);
+  }
+
   destroy(): void {
     const { gl } = this;
     this.dropTargets();
@@ -881,6 +948,7 @@ export class GlPrinter {
     if (this.tile) gl.deleteTexture(this.tile);
     gl.deleteBuffer(this.boxes.regions);
     gl.deleteBuffer(this.boxes.images);
+    gl.deleteBuffer(this.boxes.marks);
     gl.deleteVertexArray(this.boxes.vao);
     for (const { program } of Object.values(this.programs)) gl.deleteProgram(program);
     // The context itself stays with the canvas: a later printer reuses it.
@@ -896,10 +964,16 @@ export class GlPrinter {
     if (sized?.size.width === size.width && sized.size.height === size.height) return;
     this.dropTargets();
     if (this.setup?.kind === 'blend') {
-      this.marks = this.target(gl.R8, gl.RED, gl.UNSIGNED_BYTE, size);
-      this.spread = this.target(gl.R8, gl.RED, gl.UNSIGNED_BYTE, size);
-      this.core = this.target(gl.R8, gl.RED, gl.UNSIGNED_BYTE, size);
-      this.rowCounts = this.target(gl.R32F, gl.RED, gl.FLOAT, size);
+      const plane = () => this.target(gl.R8, gl.RED, gl.UNSIGNED_BYTE, size);
+      const pair = () => this.target(gl.RG8, gl.RG, gl.UNSIGNED_BYTE, size);
+      this.dom = plane();
+      this.marks = plane();
+      this.spread = plane();
+      this.core = plane();
+      this.unmapped = pair();
+      this.grown = pair();
+      this.keep = pair();
+      this.rowCounts = this.target(gl.RG32F, gl.RG, gl.FLOAT, size);
       return;
     }
     this.ink = this.target(gl.RG8, gl.RG, gl.UNSIGNED_BYTE, size);
@@ -935,62 +1009,73 @@ export class GlPrinter {
     layers.forEach((layer, index) => {
       this.bind(unit + index, this.models[layer?.slot ?? 0], at(program, `uModel${index}`));
     });
+    const { visible } = model;
+    const pxScale = pxScaleOf(visible, size);
+    const range = (r: Rect) => rangeOf(r, visible, pxScale, size);
+    const rect = (r: Rect) => [r.x, r.y, r.width, r.height];
     const on = new Int32Array(LAYERS);
     const sizes = new Int32Array(LAYERS * 2);
     const bases = new Float32Array(LAYERS * 4);
     const baseMaps = new Float32Array(LAYERS * 4);
+    const baseRanges = new Int32Array(LAYERS * 4);
     const holeCounts = new Int32Array(LAYERS);
-    const holes = new Float32Array(LAYERS * MAX_ANCHORS * 4);
-    const patchCounts = new Int32Array(LAYERS);
-    const patchTargets = new Float32Array(LAYERS * MAX_ANCHORS * 4);
-    const patchMaps = new Float32Array(LAYERS * MAX_ANCHORS * 4);
-    const rect = (r: Rect) => [r.x, r.y, r.width, r.height];
+    const holes = new Int32Array(LAYERS * MAX_ANCHORS * 4);
+    const pieceCounts = new Int32Array(LAYERS);
+    const pieceRanges = new Int32Array(LAYERS * MAX_PIECES * 4);
+    const pieceTargets = new Float32Array(LAYERS * MAX_PIECES * 4);
+    const pieceMaps = new Float32Array(LAYERS * MAX_PIECES * 4);
     layers.forEach((layer, index) => {
       if (!layer) return;
       const modelSize = this.modelSizes[layer.slot];
       if (modelSize.width === 0) return;
-      const { base, holes: cut, patches } = layer.warp;
+      const { base, holes: cut, pieces } = layer.warp;
       on[index] = 1;
       sizes.set([modelSize.width, modelSize.height], index * 2);
       bases.set(rect(base.target), index * 4);
       baseMaps.set([...base.origin, ...base.scale], index * 4);
+      baseRanges.set(range(base.target), index * 4);
       const kept = cut.slice(0, MAX_ANCHORS);
       holeCounts[index] = kept.length;
-      kept.forEach((hole, k) => holes.set(rect(hole), (index * MAX_ANCHORS + k) * 4));
-      const drawn = patches.slice(0, MAX_ANCHORS);
-      patchCounts[index] = drawn.length;
-      drawn.forEach((patch, k) => {
-        patchTargets.set(rect(patch.target), (index * MAX_ANCHORS + k) * 4);
-        patchMaps.set([...patch.origin, ...patch.scale], (index * MAX_ANCHORS + k) * 4);
+      kept.forEach((hole, k) => holes.set(range(hole), (index * MAX_ANCHORS + k) * 4));
+      const drawn = pieces.slice(0, MAX_PIECES);
+      pieceCounts[index] = drawn.length;
+      drawn.forEach((piece, k) => {
+        const slot = (index * MAX_PIECES + k) * 4;
+        pieceRanges.set(range(piece.target), slot);
+        pieceTargets.set(rect(piece.target), slot);
+        // A blank piece maps nothing: scale 0.
+        pieceMaps.set(isBlank(piece) ? [0, 0, 0, 0] : [...piece.origin, ...piece.scale], slot);
       });
     });
     gl.uniform1iv(at(program, 'uOn'), on);
     gl.uniform2iv(at(program, 'uModelSize'), sizes);
     gl.uniform4fv(at(program, 'uBase'), bases);
     gl.uniform4fv(at(program, 'uBaseMap'), baseMaps);
+    gl.uniform4iv(at(program, 'uBaseRange'), baseRanges);
     gl.uniform1iv(at(program, 'uHoleCount'), holeCounts);
-    gl.uniform4fv(at(program, 'uHoles'), holes);
-    gl.uniform1iv(at(program, 'uPatchCount'), patchCounts);
-    gl.uniform4fv(at(program, 'uPatchTarget'), patchTargets);
-    gl.uniform4fv(at(program, 'uPatchMap'), patchMaps);
-    const { visible } = model;
+    gl.uniform4iv(at(program, 'uHoles'), holes);
+    gl.uniform1iv(at(program, 'uPieceCount'), pieceCounts);
+    gl.uniform4iv(at(program, 'uPieceRange'), pieceRanges);
+    gl.uniform4fv(at(program, 'uPieceTarget'), pieceTargets);
+    gl.uniform4fv(at(program, 'uPieceMap'), pieceMaps);
     gl.uniform2f(at(program, 'uVisible'), visible.x, visible.y);
-    gl.uniform2f(
-      at(program, 'uPxScale'),
-      Math.fround(visible.width / size.width),
-      Math.fround(visible.height / size.height)
-    );
-    gl.uniform1f(at(program, 'uMix'), model.previous ? Math.min(1, Math.max(0, model.mix)) : 1);
+    gl.uniform2f(at(program, 'uPxScale'), ...pxScale);
+    // A layer that maps nothing weighs nothing; the other keeps its crossfade weight.
+    gl.uniform1f(at(program, 'uMix'), Math.min(1, Math.max(0, model.mix)));
   }
 
   /**
-   * The blend print (phase C): marks → core → row counts → compose onto the
-   * canvas. With no texture layer the compose pass prints the page as it is,
-   * and the mask passes are skipped.
+   * The blend print (phases C, D): DOM marks → marks → core → per layer,
+   * what its feather keeps → row counts → compose onto the canvas. With no
+   * texture layer the compose pass prints the page as it is, and the mask
+   * passes are skipped.
    */
   private printBlend(setup: BlendSetup, model: ModelPrint | null): boolean {
-    const { gl, marks, spread, core, rowCounts } = this;
-    if (this.failed || !marks || !spread || !core || !rowCounts) return false;
+    const { gl, dom, marks, spread, core, unmapped, grown, keep, rowCounts } = this;
+    if (this.failed || !dom || !marks || !spread || !core || !unmapped || !grown || !keep) {
+      return false;
+    }
+    if (!rowCounts) return false;
     const size = core.size;
     const layer = model?.current ?? model?.previous ?? null;
     const modelSize = layer ? this.modelSizes[layer.slot] : null;
@@ -1001,24 +1086,48 @@ export class GlPrinter {
       gl.uniform2i(at(program, 'uFrameSize'), size.width, size.height);
     };
 
-    if (reach) {
+    if (model && reach) {
+      gl.viewport(0, 0, size.width, size.height);
+      // the DOM's marks, in paint order: a mark sets, an occluder clears
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dom.framebuffer);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      this.drawBoxes(this.boxes.marks, this.counts.marks, size);
+
       // marks
       const program = this.programs.marks;
       gl.bindFramebuffer(gl.FRAMEBUFFER, marks.framebuffer);
-      gl.viewport(0, 0, size.width, size.height);
       gl.useProgram(program.program);
       frameUniforms(program);
       this.bind(1, this.partners, at(program, 'uPartners'));
+      this.bind(2, dom.texture, at(program, 'uDom'));
       gl.uniform1i(at(program, 'uPaperLuma'), setup.paper ? lumaOf(...setup.paper) : -1);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-      // the core: marks grown along rows, then columns; then counted along rows
+      // where each layer maps nothing
+      const presence = this.programs.unmapped;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, unmapped.framebuffer);
+      gl.useProgram(presence.program);
+      this.bindModel(presence, model, size, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      // the core: marks grown along rows, then columns; each layer's kept
+      // pixels: its unmapped grown by the feather, OR the core; counted along rows
       const box = this.programs.spread;
       gl.useProgram(box.program);
       gl.uniform2i(at(box, 'uFrameSize'), size.width, size.height);
-      const pass = (from: Target, to: Target, step: [number, number], radius: number, count: boolean) => {
+      const pass = (
+        from: Target,
+        to: Target,
+        step: [number, number],
+        radius: number,
+        count: boolean,
+        also: Target | null = null
+      ) => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, to.framebuffer);
         this.bind(0, from.texture, at(box, 'uSource'));
+        this.bind(1, (also ?? from).texture, at(box, 'uAlso'));
+        gl.uniform1i(at(box, 'uHasAlso'), also ? 1 : 0);
         gl.uniform2i(at(box, 'uStep'), ...step);
         gl.uniform1i(at(box, 'uRadius'), radius);
         gl.uniform1i(at(box, 'uCount'), count ? 1 : 0);
@@ -1026,7 +1135,9 @@ export class GlPrinter {
       };
       pass(marks, spread, [1, 0], reach.rx, false);
       pass(spread, core, [0, 1], reach.ry, false);
-      pass(core, rowCounts, [1, 0], reach.fx, true);
+      pass(unmapped, grown, [1, 0], reach.fx, false);
+      pass(grown, keep, [0, 1], reach.fy, false, core);
+      pass(keep, rowCounts, [1, 0], reach.fx, true);
     }
 
     // compose onto the canvas
@@ -1059,10 +1170,12 @@ export class GlPrinter {
   }
 
   private dropTargets(): void {
-    const all = [this.ink, this.model, this.planes, this.blocks, this.marks, this.spread];
-    for (const target of [...all, this.core, this.rowCounts]) this.dropTarget(target);
+    const all = [this.ink, this.model, this.planes, this.blocks, this.dom, this.marks, this.spread];
+    const blend = [this.core, this.unmapped, this.grown, this.keep, this.rowCounts];
+    for (const target of [...all, ...blend]) this.dropTarget(target);
     this.ink = this.model = this.planes = this.blocks = null;
-    this.marks = this.spread = this.core = this.rowCounts = null;
+    this.dom = this.marks = this.spread = this.core = null;
+    this.unmapped = this.grown = this.keep = this.rowCounts = null;
   }
 
   private texture(filter: number): WebGLTexture {

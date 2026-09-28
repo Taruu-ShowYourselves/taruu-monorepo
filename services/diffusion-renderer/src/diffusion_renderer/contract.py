@@ -10,7 +10,9 @@ Version 3 adds the blend print (phase C): the styles that are not separated
 print on the client too, as the page with the model's material laid over it
 everywhere but the page's own marks. What a mark is, how far its protection
 reaches, and how a colour becomes 8 bits again are defined here, in integers
-and tables, so every implementation draws the same boundary.
+and tables, so every implementation draws the same boundary. The DOM's own
+marks (phase D) are boxes the client measures and sends; with none, the blend
+is version 3's.
 
 Published with each locally printed style (`Style.public`), so an older client
 never asks for a texture it would print differently.
@@ -19,6 +21,7 @@ never asks for a texture it would print differently.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 
 import numpy as np
 from PIL import Image
@@ -190,6 +193,25 @@ def marks(rgb: np.ndarray, paper: tuple[int, int, int] | None) -> np.ndarray:
         dark, bright = np.minimum(values, ground), np.maximum(values, ground)
         found |= bright >= CONTRAST_PARTNERS[dark]
     return found
+
+
+def dom_marks(
+    shape: tuple[int, int], boxes: Sequence[tuple[int, tuple[int, int, int, int]]]
+) -> np.ndarray:
+    """The DOM's own marks (phase D) as pixels: its text lines and controls.
+
+    `boxes` are (on, (x, y, width, height)) in paint order: a mark (1) sets its
+    box, an occluder (0) - an opaque surface over the flow - clears it, so what
+    a dialog or a sticky masthead covers is not marked and what it holds is
+    marked again. Clipped to the frame; OR'd into `marks` by the blend.
+    """
+    height, width = shape
+    plane = np.zeros(shape, dtype=bool)
+    for on, (x, y, w, h) in boxes:
+        rows = slice(max(0, y), max(0, min(height, y + h)))
+        cols = slice(max(0, x), max(0, min(width, x + w)))
+        plane[rows, cols] = bool(on)
+    return plane
 
 
 def reach(frame: tuple[int, int], model: tuple[int, int]) -> tuple[int, int, int, int]:

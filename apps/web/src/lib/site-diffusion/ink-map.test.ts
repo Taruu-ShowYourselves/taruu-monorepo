@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { inkMapOf, visibleArea, type CaptureGeometry, type InkMark } from './ink-map';
+import {
+  inkMapOf,
+  visibleArea,
+  withinHeaderBytes,
+  type CaptureGeometry,
+  type InkMark,
+} from './ink-map';
 
 const capture: CaptureGeometry = {
   visible: { x: 0, y: 0, width: 1024, height: 512 },
@@ -55,5 +61,59 @@ describe('inkMapOf', () => {
     const map = inkMapOf(marks, capture, 2);
     expect(map.regions).toHaveLength(2);
     expect(map.images).toHaveLength(0);
+  });
+});
+
+describe("inkMapOf, the DOM's marks", () => {
+  const rect = (x: number) => ({ x, y: 0, width: 10, height: 10 });
+
+  it('lists marks and occluders in paint order, dropping occluders that cover nothing', () => {
+    const marks: InkMark[] = [
+      { kind: 'occluder', rect: rect(0) },
+      { kind: 'mark', rect: rect(20) },
+      { kind: 'occluder', rect: rect(40) },
+      { kind: 'mark', rect: rect(60) },
+    ];
+    expect(inkMapOf(marks, capture, 100).marks).toEqual([
+      [1, 10, 0, 5, 5],
+      [0, 20, 0, 5, 5],
+      [1, 30, 0, 5, 5],
+    ]);
+  });
+
+  it('keeps the tail - the topmost surfaces - over budget, and says nothing without marks', () => {
+    const marks: InkMark[] = [0, 20, 40].map((x) => ({
+      kind: 'mark',
+      rect: rect(x),
+    }));
+    expect(inkMapOf(marks, capture, 2).marks).toEqual([
+      [1, 10, 0, 5, 5],
+      [1, 20, 0, 5, 5],
+    ]);
+    expect(inkMapOf([{ kind: 'occluder', rect: rect(0) }], capture, 2)).not.toHaveProperty('marks');
+  });
+});
+
+describe('withinHeaderBytes', () => {
+  const inkMap = inkMapOf(
+    [0, 20, 40, 60].map((x) => ({
+      kind: 'mark',
+      rect: { x, y: 0, width: 10, height: 10 },
+    })),
+    capture,
+    100
+  );
+  const header = { type: 'restyle', revision: 1, inkMap };
+  const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+
+  it('drops marks from the head until the header fits', () => {
+    const fitted = withinHeaderBytes(header, bytes(header) - 10);
+    expect(fitted?.inkMap.marks).toEqual(inkMap.marks?.slice(-3));
+    expect(bytes(fitted)).toBeLessThanOrEqual(bytes(header) - 10);
+    expect(withinHeaderBytes(header, bytes(header))).toEqual(header);
+  });
+
+  it('refuses a header that cannot fit even without marks', () => {
+    expect(withinHeaderBytes(header, 10)).toBeNull();
   });
 });

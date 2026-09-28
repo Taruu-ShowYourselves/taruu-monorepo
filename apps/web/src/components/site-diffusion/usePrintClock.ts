@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { frameSize, textureSize, type StylePrint } from '@/lib/site-diffusion/frame';
-import { inkMapOf, visibleArea, type Rect } from '@/lib/site-diffusion/ink-map';
+import type { Rect } from '@/lib/site-diffusion/ink-map';
 import {
   fading,
   isWanted,
@@ -15,12 +15,7 @@ import {
   type TextureLayer,
 } from '@/lib/site-diffusion/model-layers';
 import { warpOf } from '@/lib/site-diffusion/model-warp';
-import {
-  pruneSamples,
-  scrollAt,
-  type FramePose,
-  type ScrollSample,
-} from '@/lib/site-diffusion/motion';
+import type { Placer } from '@/lib/site-diffusion/motion';
 import type { PrintPalette } from '@/lib/site-diffusion/palette';
 import type { PrintInks, Rgb } from '@/lib/site-diffusion/print-cpu';
 import {
@@ -40,7 +35,7 @@ import {
 import { tileOf } from '@/lib/site-diffusion/print-tile';
 import { SITE_DIFFUSION } from '@/lib/site-diffusion/params';
 import { frameSourceOf, type CapturedFrame } from './capture-frames';
-import { marksOf, rectOf, scanDom, type DomInkCandidate } from './ink-scan';
+import { PageMotion, type TrackedPose } from './page-motion';
 import { openTextureChannel } from './texture-channel';
 
 /**
@@ -74,12 +69,6 @@ const rgbOf = (hex: string): Rgb => [
 export interface PrintClock {
   readonly status: PrintStatus;
   readonly invalidate: () => void;
-}
-
-/** A texture's frame: how the page stood, and the anchored surfaces to find again now. */
-interface TexturePose {
-  readonly frame: FramePose;
-  readonly pinned: readonly Element[];
 }
 
 /** The frame a texture request sends: the capture at the texture width. */
@@ -124,14 +113,6 @@ function setupOf(print: StylePrint, palette: PrintPalette): PrintSetup | null {
 const shownKeyOf = <Pose>(shown: ShownLayers<Pose> | null): string =>
   shown ? `${shown.current?.revision}:${shown.previous?.revision}:${shown.mix}` : '';
 
-/** What re-reads the page's semantic colours: anything that may have changed one. */
-const RESCAN_EVENTS = [
-  'pointerover',
-  'focusin',
-  'focusout',
-  'transitionend',
-  'animationend',
-] as const;
 /** What counts as an input for the latency number. */
 const INPUT_EVENTS = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const;
 
@@ -139,10 +120,10 @@ const INPUT_EVENTS = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const
  * The print clock (docs/SITE_DIFFUSION.md §3a): every new capture frame
  * printed on this device, at display rate - a separated style through its own
  * screen and the page's own ink map, a blended one as the page with the
- * model's material over everything but the page's marks (phase C). Each
- * display frame takes the newest captured frame (if there is one), refreshes
- * the ink map's geometry, and prints; the print canvas covers the captured
- * area.
+ * model's material over everything but the page's marks (phase C) and the
+ * DOM's (phase D). Each display frame takes the newest captured frame (if
+ * there is one), measures the ink map and the DOM's marks where they stood
+ * when it was captured, and prints; the print canvas covers the captured area.
  *
  * Beside it runs the texture clock (phase B) when the service serves this
  * client's print contract: a model-width copy of a captured frame goes out
@@ -185,32 +166,23 @@ export function usePrintClock({
       return;
     }
     printer.configure(setup);
+    // A separation reads the drums and photographs; a blend, the DOM's own marks.
+    const wants = {
+      regions: setup.kind === 'separate',
+      marks: setup.kind === 'blend',
+    };
 
     let stopped = false;
-    let candidates: DomInkCandidate[] = [];
-    let anchors: Element[] = [];
-    let dirty = true;
-    const markDirty = () => {
-      dirty = true;
-    };
-    const observer = new MutationObserver(markDirty);
-    observer.observe(root, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: ['class', 'style', 'hidden', 'open', 'data-state'],
-    });
-    RESCAN_EVENTS.forEach((type) => root.addEventListener(type, markDirty, { passive: true }));
+    const motion = new PageMotion(root, palette);
 
     /* Phase B: the texture clock. */
-    let layers = noLayers<TexturePose>();
-    const requests = new Map<number, TexturePose & { readonly pixelsAt: number }>();
+    let layers = noLayers<TrackedPose>();
+    const requests = new Map<number, TrackedPose>();
     let revision = 0;
     const textures = rateWindow(SITE_DIFFUSION.printMetricsMs);
     const textureLag = spanWindow(SITE_DIFFUSION.printLatencySamples);
     /** A decoded texture held while a fade finishes. */
-    type Waiting = Omit<TextureLayer<TexturePose>, 'slot' | 'landedAt'> & {
+    type Waiting = Omit<TextureLayer<TrackedPose>, 'slot' | 'landedAt'> & {
       readonly bitmap: ImageBitmap;
     };
     let waiting: Waiting | null = null;
@@ -218,45 +190,31 @@ export function usePrintClock({
       waiting?.bitmap.close();
       waiting = null;
     };
-    /* The window's scroll over time: a frame stood at the scroll its pixels were captured at. */
-    let samples: ScrollSample[] = [{ at: performance.now(), x: window.scrollX, y: window.scrollY }];
-    const onScroll = () => {
-      const at = performance.now();
-      samples = pruneSamples(
-        [...samples, { at, x: window.scrollX, y: window.scrollY }],
-        at,
-        SITE_DIFFUSION.frameTimeoutMs
-      );
-    };
     // The layout changed: no texture of the old one prints, nor one still on its way.
     const markStale = () => {
       layers = staled(performance.now());
       requests.clear();
       letGo();
     };
-    const onResize = () => {
-      markDirty();
-      markStale();
-    };
     invalidateRef.current = markStale;
-    window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('resize', markStale, { passive: true });
 
     const onTexture = (landedRevision: number, png: Uint8Array) => {
       const request = requests.get(landedRevision);
       for (const key of requests.keys()) if (key <= landedRevision) requests.delete(key);
-      if (!request || !isWanted(layers, landedRevision, request.pixelsAt)) return;
+      if (!request || !isWanted(layers, landedRevision, request.at)) return;
       void createImageBitmap(new Blob([png as BlobPart], { type: 'image/png' }), {
         colorSpaceConversion: 'none',
         premultiplyAlpha: 'none',
       })
         .then((bitmap) => {
-          if (stopped || !isWanted(layers, landedRevision, request.pixelsAt)) {
+          if (stopped || !isWanted(layers, landedRevision, request.at)) {
             bitmap.close();
             return;
           }
           const at = performance.now();
           textures.tick(at);
-          textureLag.add(at - request.pixelsAt);
+          textureLag.add(at - request.at);
           if (waiting && waiting.revision > landedRevision) {
             bitmap.close();
             return;
@@ -265,9 +223,9 @@ export function usePrintClock({
           waiting = {
             bitmap,
             revision: landedRevision,
-            pose: { frame: request.frame, pinned: request.pinned },
+            pose: request,
             size: { width: bitmap.width, height: bitmap.height },
-            pixelsAt: request.pixelsAt,
+            pixelsAt: request.at,
           };
         })
         .catch(() => undefined);
@@ -289,18 +247,16 @@ export function usePrintClock({
     const channel =
       print.texture && url && style ? openTextureChannel({ url, style, onTexture }) : null;
     const textureWidth = print.texture?.width ?? 0;
-    if (channel) window.addEventListener('scroll', onScroll, { passive: true });
 
-    const requestTexture = (frame: OffscreenCanvas, visible: Rect, pixelsAt: number) => {
+    const requestTexture = (
+      frame: OffscreenCanvas,
+      placer: Placer<Element>,
+      visible: Rect,
+      pixelsAt: number
+    ) => {
       if (!channel) return;
-      const pinned = anchors.filter((element) => element.isConnected);
-      const pose: FramePose = {
-        visible,
-        scroll: scrollAt(samples, pixelsAt),
-        anchors: pinned.map(rectOf),
-      };
       const mine = ++revision;
-      requests.set(mine, { frame: pose, pinned, pixelsAt });
+      requests.set(mine, motion.poseAt(placer, pixelsAt, visible));
       const phase = reducedMotion ? 0 : performance.now() / 1000 / SITE_DIFFUSION.driftPeriodS;
       channel.request(mine, phase, async () => {
         const blob = await frame.convertToBlob({
@@ -315,19 +271,10 @@ export function usePrintClock({
     const modelPrintOf = (visible: Rect, pixelsAt: number, now: number): ModelPrint | null => {
       const shown = channel ? shownLayers(layers, now) : null;
       if (!shown) return null;
-      const scroll = scrollAt(samples, pixelsAt);
-      const layerOf = (layer: TextureLayer<TexturePose> | null): ModelLayer | null => {
+      // Each texture's frame placed as the page stood when the printed frame was captured.
+      const layerOf = (layer: TextureLayer<TrackedPose> | null): ModelLayer | null => {
         if (!layer) return null;
-        const warp = warpOf(
-          layer.pose.frame,
-          {
-            scroll,
-            anchors: layer.pose.pinned.map((element) =>
-              element.isConnected ? rectOf(element) : null
-            ),
-          },
-          layer.size
-        );
+        const warp = warpOf(layer.pose.frame, motion.nowFor(layer.pose, pixelsAt), layer.size);
         return warp ? { slot: layer.slot, warp } : null;
       };
       const current = layerOf(shown.current);
@@ -423,18 +370,17 @@ export function usePrintClock({
         } finally {
           captured.done();
         }
-        if (dirty) {
-          ({ ink: candidates, anchors } = scanDom(root, palette));
-          dirty = false;
-        }
-        const visible = visibleArea(rectOf(root), {
-          width: document.documentElement.clientWidth,
-          height: window.innerHeight,
-        });
-        if (textureFrame) requestTexture(textureFrame, visible, capturedAt.at);
-        const map = inkMapOf(
-          marksOf(candidates),
-          { visible, frame: size, scroll: { x: window.scrollX, y: window.scrollY } },
+        motion.sample(performance.now());
+        // Every box where it stood when this frame's pixels were captured.
+        const placer = motion.placerAt(capturedAt.at);
+        const visible = motion.visibleAt(placer);
+        if (textureFrame) requestTexture(textureFrame, placer, visible, capturedAt.at);
+        const map = motion.inkMap(
+          placer,
+          capturedAt.at,
+          visible,
+          size,
+          wants,
           SITE_DIFFUSION.inkMapMaxBoxes
         );
         printer.inkMap(map);
@@ -478,10 +424,8 @@ export function usePrintClock({
     return () => {
       stopped = true;
       cancelAnimationFrame(frame);
-      observer.disconnect();
-      RESCAN_EVENTS.forEach((type) => root.removeEventListener(type, markDirty));
-      window.removeEventListener('resize', onResize);
-      window.removeEventListener('scroll', onScroll);
+      motion.stop();
+      window.removeEventListener('resize', markStale);
       invalidateRef.current = () => undefined;
       channel?.close();
       letGo();

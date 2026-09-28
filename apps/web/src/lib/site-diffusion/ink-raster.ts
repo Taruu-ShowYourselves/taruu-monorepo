@@ -6,7 +6,7 @@
  * the same boxes from.
  */
 
-import type { InkMapHeader } from './ink-map';
+import type { InkMapHeader, MarkBox } from './ink-map';
 
 export interface InkRaster {
   readonly width: number;
@@ -56,3 +56,25 @@ export function inkInstances(header: Pick<InkMapHeader, 'regions' | 'images'>): 
   header.images.forEach(([x, y, w, h], at) => images.set([x, y, w, h, 1], at * 5));
   return { regions, images };
 }
+
+/**
+ * The DOM's own marks as pixels (phase D; the service's `contract.dom_marks`):
+ * boxes in paint order, a mark setting 1 and an occluder 0 - so what an
+ * opaque surface covers is not marked, and what it holds is marked again.
+ */
+export function rasteriseMarks(
+  marks: readonly MarkBox[],
+  width: number,
+  height: number
+): Uint8Array {
+  const plane = new Uint8Array(width * height);
+  for (const [on, ...box] of marks) fill(plane, width, height, box, on);
+  return plane;
+}
+
+/** The same boxes as GPU instances, in paint order: value 255 for a mark, 0 for an occluder. */
+export const markInstances = (marks: readonly MarkBox[]): Float32Array => {
+  const out = new Float32Array(marks.length * 5);
+  marks.forEach(([on, x, y, w, h], at) => out.set([x, y, w, h, on ? 255 : 0], at * 5));
+  return out;
+};

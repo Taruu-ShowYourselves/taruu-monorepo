@@ -46,6 +46,11 @@ export const SITE_DIFFUSION = {
    * frame with more contributes no model lightness rather than a wrong one.
    */
   printMaxAnchors: 8,
+  /**
+   * Scroll containers scrolled since a texture's frame that its warp follows
+   * (phase D: two pieces each); a frame with more contributes no material.
+   */
+  printMaxScrolled: 4,
   /** A model texture older than this contributes nothing: the page's own lightness prints. */
   textureMaxAgeMs: 1000,
   /** Model textures requested in flight at once; the service keeps only the newest waiting. */

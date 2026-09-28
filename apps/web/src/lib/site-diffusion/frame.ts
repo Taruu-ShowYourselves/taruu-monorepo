@@ -189,3 +189,26 @@ export function parseStyles(body: unknown): RestyleStyle[] {
     return [printed ? { id, label: { he, en }, print: printed } : { id, label: { he, en } }];
   });
 }
+
+/**
+ * What a restyle request may carry (the catalogue's `requests`, phase D): the
+ * header's byte limit, the boxes per ink map list, and whether the service
+ * prints the DOM's marks.
+ */
+export interface RequestTerms {
+  readonly maxHeaderBytes: number;
+  readonly maxMapBoxes: number;
+  readonly marks: boolean;
+}
+
+/** The catalogue's request terms; null from a service that names none - it gets the header it always did. */
+export function parseRequests(body: unknown): RequestTerms | null {
+  if (!body || typeof body !== 'object') return null;
+  const terms = (body as { requests?: unknown }).requests;
+  if (!terms || typeof terms !== 'object') return null;
+  const { maxHeaderBytes, maxMapBoxes, marks } = terms as Record<string, unknown>;
+  const count = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isInteger(value) && value > 0;
+  if (!count(maxHeaderBytes) || !count(maxMapBoxes)) return null;
+  return { maxHeaderBytes, maxMapBoxes, marks: marks === true };
+}

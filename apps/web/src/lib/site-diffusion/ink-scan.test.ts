@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scanInk, scanPage, type InkNode } from './ink-scan';
+import { clippedAway, scanInk, scanPage, type InkNode } from './ink-scan';
 import type { PrintPalette } from './palette';
 
 interface FakeNode {
@@ -8,8 +8,13 @@ interface FakeNode {
   readonly marks?: readonly string[];
   readonly lifted?: boolean;
   readonly anchored?: boolean;
+  readonly fixed?: boolean;
   readonly hidden?: boolean;
   readonly photo?: boolean;
+  readonly clips?: boolean;
+  readonly text?: boolean;
+  readonly control?: boolean;
+  readonly unseen?: boolean;
   readonly children?: readonly FakeNode[];
 }
 
@@ -19,8 +24,13 @@ const adapter: InkNode<FakeNode> = {
   photographic: (node) => node.photo === true,
   lifted: (node) => node.lifted === true,
   anchored: (node) => node.anchored === true,
+  fixed: (node) => node.fixed === true,
   background: (node) => node.background ?? 'rgba(0, 0, 0, 0)',
   marks: (node) => node.marks ?? [],
+  clips: (node) => node.clips === true,
+  text: (node) => node.text === true,
+  control: (node) => node.control === true,
+  unseen: (node) => node.unseen === true,
 };
 
 const RED = '#e0301e';
@@ -108,5 +118,118 @@ describe('scanPage', () => {
       'masthead',
       'dock',
     ]);
+  });
+});
+
+describe("scanPage, the DOM's marks", () => {
+  const page: FakeNode = {
+    id: 'page',
+    background: PAPER,
+    children: [
+      { id: 'meta', text: true },
+      { id: 'disabled', control: true, text: true },
+      {
+        id: 'sr-only',
+        unseen: true,
+        clips: true,
+        background: RED,
+        children: [{ id: 'label', text: true }],
+      },
+      {
+        id: 'strip',
+        clips: true,
+        children: [{ id: 'town', control: true }],
+      },
+      {
+        id: 'dialog',
+        anchored: true,
+        fixed: true,
+        lifted: true,
+        background: PAPER,
+        children: [{ id: 'title', text: true }],
+      },
+      { id: 'after', text: true },
+    ],
+  };
+  const scanned = scanPage(page, adapter, palette);
+
+  it('lists text and controls, the flow first, then each anchored surface after its occluder', () => {
+    expect(scanned.marks.map((mark) => `${mark.node.id}:${mark.kind}`)).toEqual([
+      'meta:text',
+      'disabled:control',
+      'disabled:text',
+      'town:control',
+      'after:text',
+      'dialog:occluder',
+      'title:text',
+    ]);
+  });
+
+  it('carries each box with what moves it', () => {
+    const carrierOf = (id: string) => scanned.marks.find((mark) => mark.node.id === id)?.carrier;
+    expect(carrierOf('meta')?.kind).toBe('window');
+    expect(carrierOf('town')?.node?.id).toBe('strip');
+    const title = carrierOf('title');
+    expect(title?.kind).toBe('anchor');
+    expect(title?.escapes).toBe(true);
+    expect(carrierOf('dialog')).toBe(title);
+  });
+
+  it('lists every clipping element with the surface it rides in', () => {
+    expect(scanned.scrollers.map((scroller) => [scroller.node.id, scroller.anchor])).toEqual([
+      ['strip', null],
+    ]);
+    expect(scanned.scrollers[0]?.outside.kind).toBe('window');
+  });
+});
+
+describe('an unseen subtree', () => {
+  it('is not read: no ink, no marks, no scroller, no anchored surface', () => {
+    const scanned = scanPage(
+      {
+        id: 'page',
+        background: PAPER,
+        children: [
+          {
+            id: 'faded',
+            unseen: true,
+            clips: true,
+            background: RED,
+            children: [{ id: 'panel', anchored: true, fixed: true, text: true }],
+          },
+        ],
+      },
+      adapter,
+      palette
+    );
+    expect(scanned.ink.map((candidate) => candidate.node.id)).toEqual([]);
+    expect(scanned.marks).toEqual([]);
+    expect(scanned.scrollers).toEqual([]);
+    expect(scanned.anchors).toEqual([]);
+  });
+});
+
+describe('clippedAway', () => {
+  const box = { width: 200, height: 40 };
+
+  it('reads the visually-hidden idioms as no area', () => {
+    expect(clippedAway('inset(50%)', 'auto', box, false)).toBe(true);
+    expect(clippedAway('inset(0px 0px 100%)', 'auto', box, false)).toBe(true);
+    expect(clippedAway('none', 'rect(0px, 0px, 0px, 0px)', box, true)).toBe(true);
+    expect(clippedAway('none', 'rect(0px 0px 0px 0px)', box, true)).toBe(true);
+  });
+
+  it('reads a revealed or rounded inset as showing', () => {
+    expect(clippedAway('inset(0px)', 'auto', box, false)).toBe(false);
+    expect(clippedAway('inset(0px 0px 0px 0px)', 'auto', box, false)).toBe(false);
+    expect(clippedAway('inset(0px round 8px)', 'auto', box, false)).toBe(false);
+    expect(clippedAway('inset(10px 20px)', 'auto', box, false)).toBe(false);
+  });
+
+  it('takes any other shape, and clip on a box it does not apply to, as showing', () => {
+    expect(clippedAway('circle(0px)', 'auto', box, false)).toBe(false);
+    expect(clippedAway('inset(calc(50% + 1px))', 'auto', box, false)).toBe(false);
+    expect(clippedAway('none', 'rect(0px, 0px, 0px, 0px)', box, false)).toBe(false);
+    expect(clippedAway('none', 'rect(auto, auto, auto, auto)', box, true)).toBe(false);
   });
 });

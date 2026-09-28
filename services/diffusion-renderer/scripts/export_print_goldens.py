@@ -7,7 +7,8 @@ within one byte. Texture cases (print contract 2) also carry the model's own
 frame at its size and the contract's enlargement of it (`generated`), checked
 exactly. Blend cases (print contract 3, phase C) carry each blend style's
 marks, core and page weight - checked exactly - and the print, RGB within one
-byte. Lossless: every array is raw bytes, base64.
+byte; a phase D case adds the DOM's own marks, boxes in paint order. Lossless:
+every array is raw bytes, base64.
 
     uv run python scripts/export_print_goldens.py <out.json>
 """
@@ -87,6 +88,31 @@ def sparse() -> Image.Image:
     return image
 
 
+def quiet() -> Image.Image:
+    """What the pixel test cannot see: faint meta type, a disabled control, a
+    pale coloured word at nearly the paper's luma - and a panel over the flow,
+    with its own title, covering part of the meta line."""
+    image = Image.new("RGB", (64, 41), PAPER)
+    draw = ImageDraw.Draw(image)
+    draw.text((2, 1), "לפני יומיים", fill=(206, 205, 201), font=font(9))
+    draw.rectangle((2, 14, 30, 24), outline=(222, 221, 217), fill=(240, 239, 235))
+    draw.text((6, 15), "שלח", fill=(196, 195, 191), font=font(8))
+    draw.text((34, 15), "בעד", fill=(250, 238, 170), font=font(9))
+    draw.rectangle((40, 0, 63, 12), fill=(236, 235, 231))
+    draw.text((44, 2), "כותרת", fill=(214, 213, 209), font=font(8))
+    return image
+
+
+# The quiet page's DOM, in paint order: the flow's marks, then the panel over it.
+QUIET_MARKS = (
+    (1, (1, 1, 50, 11)),  # the meta line runs under the panel
+    (1, (2, 14, 29, 11)),  # the disabled control's box
+    (1, (33, 15, 20, 10)),  # the pale word's line box
+    (0, (40, 0, 24, 13)),  # the panel: an occluder
+    (1, (43, 2, 20, 9)),  # its title
+)
+
+
 def model(width: int, height: int, seed: int) -> Image.Image:
     """A small stand-in for the model's frame: noise over a diagonal ramp."""
     rng = np.random.default_rng(seed)
@@ -131,9 +157,10 @@ def case(name, image, palette, regions, images, origin, cell, keep_luma=1.0, tex
     }
 
 
-def blend_case(name, image, style_id, texture, paper=PAPER):
+def blend_case(name, image, style_id, texture, paper=PAPER, dom=()):
     style = BY_ID[style_id]
-    planes = blend_planes(texture, image, style, paper)
+    planes = blend_planes(texture, image, style, paper, dom)
+    marked = {"domMarks": [[on, *box] for on, box in dom]} if dom else {}
     return {
         "name": name,
         "style": style_id,
@@ -152,6 +179,7 @@ def blend_case(name, image, style_id, texture, paper=PAPER):
         "core": b64(planes.core.astype(np.uint8)),
         "weight": b64(planes.weight.astype(np.float32)),
         "rgb": b64(planes.rgb),
+        **marked,
     }
 
 
@@ -224,6 +252,8 @@ def main(out: str) -> None:
         blend_case("blend-no-paper", small, "clay", model(8, 6, 8), paper=None),
         # A model as wide as the frame: the core and the feather are one pixel.
         blend_case("blend-same-size", small, "press", model(37, 29, 9)),
+        # Phase D: the DOM names what the pixel test cannot see.
+        blend_case("blend-dom-marks", quiet(), "clay", model(16, 10, 10), dom=QUIET_MARKS),
     ]
     tiles = {
         str(cell): {"ranks": screen_ranks(cell).ravel().tolist(), "tile": b64(screen_tile(cell))}

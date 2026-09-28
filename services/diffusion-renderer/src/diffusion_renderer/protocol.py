@@ -16,13 +16,42 @@ import struct
 from dataclasses import dataclass, field
 
 HEADER = struct.Struct(">I")
-# Room for an ink map: a few hundred boxes of a restyle frame.
-MAX_HEADER_BYTES = 32_768
 # A palette's spot inks: the site's meaningful colours, not a gradient.
 MAX_SPOT_INKS = 8
-# Boxes in one ink map (drum regions plus image regions).
+# Boxes in one ink map (drum regions plus image regions); the DOM's marks
+# (phase D) are a list of their own, of at most as many.
 MAX_MAP_BOXES = 1024
+# A box coordinate's bound, either sign.
+_BOX_BOUND = 2**15
+_STYLE_ID_CHARS = 64
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _json_bytes(value: object) -> int:
+    return len(json.dumps(value, separators=(",", ":")).encode())
+
+
+def _longest_header() -> int:
+    """The largest header the parser admits, as the client encodes it: every
+    field at its bound, every list full of its longest item."""
+    corner = [-_BOX_BOUND] * 4
+    colour = "#ffffff"
+    bare = {
+        "type": "restyle",
+        "revision": 2**53,
+        "style": "x" * _STYLE_ID_CHARS,
+        "phase": -1e9,
+        "palette": {"paper": colour, "ink": colour, "spots": [colour] * MAX_SPOT_INKS},
+        "inkMap": {"regions": [], "images": [], "marks": [], "origin": [2**31, 2**31]},
+    }
+    # Each item past the first in a list adds a comma.
+    region = _json_bytes([MAX_SPOT_INKS, *corner]) + 1
+    mark = _json_bytes([1, *corner]) + 1
+    return _json_bytes(bare) + MAX_MAP_BOXES * region + MAX_MAP_BOXES * mark
+
+
+# Room for a restyle header at the parser's own limits (phase D's marks included).
+MAX_HEADER_BYTES = _longest_header()
 
 RGB = tuple[int, int, int]
 
@@ -59,12 +88,15 @@ class InkMap:
     palette's spot i-1 - so a later box (a dialog's panel) overrides an earlier
     one. `images` are boxes of photographic content, printed through the
     screen. `origin` is the frame's offset in the document, so the screen is
-    anchored to the page and does not crawl as it scrolls.
+    anchored to the page and does not crawl as it scrolls. `marks` (phase D)
+    are the DOM's own text lines and controls (1) and the opaque surfaces over
+    them (0), in paint order: a blend prints them as the page.
     """
 
     regions: tuple[tuple[int, Box], ...] = ()
     images: tuple[Box, ...] = ()
     origin: tuple[int, int] = (0, 0)
+    marks: tuple[tuple[int, Box], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -179,8 +211,20 @@ def _int(value: object, low: int, high: int, what: str) -> int:
 def _box(value: object) -> Box:
     if not isinstance(value, list) or len(value) != 4:
         raise ProtocolError("a box is [x, y, width, height]")
-    x, y, width, height = (_int(v, -(2**15), 2**15, "box coordinate") for v in value)
+    x, y, width, height = (_int(v, -_BOX_BOUND, _BOX_BOUND, "box coordinate") for v in value)
     return (x, y, width, height)
+
+
+def _marks(raw: dict[str, object]) -> tuple[tuple[int, Box], ...]:
+    marks = raw.get("marks", [])
+    if not isinstance(marks, list) or len(marks) > MAX_MAP_BOXES:
+        raise ProtocolError(f"inkMap marks must be a list of at most {MAX_MAP_BOXES}")
+    parsed: list[tuple[int, Box]] = []
+    for mark in marks:
+        if not isinstance(mark, list) or len(mark) != 5:
+            raise ProtocolError("a mark is [on, x, y, width, height]")
+        parsed.append((_int(mark[0], 0, 1, "a mark's on"), _box(mark[1:])))
+    return tuple(parsed)
 
 
 def _ink_map(header: dict[str, object], spots: int) -> InkMap:
@@ -206,12 +250,13 @@ def _ink_map(header: dict[str, object], spots: int) -> InkMap:
         regions=tuple(parsed),
         images=tuple(_box(image) for image in images),
         origin=(_int(origin[0], 0, 2**31, "origin"), _int(origin[1], 0, 2**31, "origin")),
+        marks=_marks(raw),
     )
 
 
 def _style(header: dict[str, object]) -> str:
     style = header.get("style")
-    if not isinstance(style, str) or not style or len(style) > 64:
+    if not isinstance(style, str) or not style or len(style) > _STYLE_ID_CHARS:
         raise ProtocolError("style must be a style id")
     return style
 

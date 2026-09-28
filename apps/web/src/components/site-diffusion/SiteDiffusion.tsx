@@ -15,7 +15,13 @@ import { breakpoints } from '@sync/design-tokens/spacing';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import type { Locale } from '@/lib/i18n';
-import { parseStyles, stylesUrlOf, type RestyleStyle } from '@/lib/site-diffusion/frame';
+import {
+  parseRequests,
+  parseStyles,
+  stylesUrlOf,
+  type RequestTerms,
+  type RestyleStyle,
+} from '@/lib/site-diffusion/frame';
 import type { PrintMetrics } from '@/lib/site-diffusion/print-metrics';
 import { reconnectDelayMs } from '@/lib/living-consensus/live';
 import { readPalette } from '@/lib/site-diffusion/palette';
@@ -121,6 +127,8 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
   const debugRef = useRef<HTMLOutputElement | null>(null);
   const reducedMotion = useReducedMotion();
   const [catalogue, setCatalogue] = useState<RestyleStyle[]>([]);
+  // What a restyle request may carry (phase D); null until a service names it.
+  const [requests, setRequests] = useState<RequestTerms | null>(null);
   const [style, setStyle] = useState<string | null>(null);
   const [supported, setSupported] = useState(false);
   const [debug, setDebug] = useState(false);
@@ -150,7 +158,9 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
       fetch(endpoint)
         .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
         .then((body: unknown) => {
-          if (!cancelled) setCatalogue(parseStyles(body));
+          if (cancelled) return;
+          setCatalogue(parseStyles(body));
+          setRequests(parseRequests(body));
         })
         .catch(() => {
           if (cancelled) return;
@@ -183,7 +193,15 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
   const [printUnavailable, setPrintUnavailable] = useState(false);
   const local = printRow !== null && !printUnavailable;
 
-  const restyle = useSiteRestyle({ url, rootRef, displayRef, style, reducedMotion, local });
+  const restyle = useSiteRestyle({
+    url,
+    rootRef,
+    displayRef,
+    style,
+    reducedMotion,
+    local,
+    requests,
+  });
   const { stop, invalidate: invalidateService } = restyle;
   const showMetrics = useCallback((metrics: PrintMetrics) => {
     const output = debugRef.current;
