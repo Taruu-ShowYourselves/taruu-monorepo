@@ -415,9 +415,12 @@ the whole frame together.
   unknown style before the device; legacy requests unchanged.
 - **Browser (Playwright, headed, the reference machine;
   `apps/web/tests/e2e/zero-dom.spec.ts`).** The census after boot
-  and after every interaction step; A2 with two distinguishable marker keyframes
-  through the production shader against a reference sampler, and no texture upload
-  but keyframes; the rate workload of A3 with frame gaps and input-to-visible
+  and after every interaction step; A2 against a stand-in service answering with
+  two flat marker keyframes: before the first one the page is a single colour,
+  every pixel presented still or mid-step through the production shader is a mix
+  of the two markers - within the markers' own spread and one level of rounding
+  per channel - and the only texture uploads are the keyframes, as ImageBitmaps;
+  the rate workload of A3 with frame gaps and input-to-visible
   latency; reload, Back and Forward in both locales; the locality desk's device
   position asked about, confirmed, and the town's day read, kept in the link and
   in the reader's standing choice; timing and readbacks in separate runs. The
