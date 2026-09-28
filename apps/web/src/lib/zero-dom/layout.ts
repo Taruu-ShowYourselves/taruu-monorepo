@@ -68,6 +68,12 @@ export interface Page {
   readonly answers: readonly AnswerPlace[];
   /** Result bars, drawn in layout ink: the model paints them. */
   readonly bars: readonly Box[];
+  /**
+   * The day's rail, drawn in glyph ink: printed like the words, never a shape
+   * for the model to follow - a line across the frame reads to it as an edge
+   * and splits the scene (docs/ZERO_DOM.md §2).
+   */
+  readonly rail: readonly Box[];
 }
 
 export interface AnswerOption {
@@ -93,6 +99,8 @@ export interface ScreenContent {
   readonly body: readonly string[];
   readonly answers?: readonly AnswerOption[];
   readonly results?: readonly ResultRow[];
+  /** The screen's 1-based place in the day, drawn as the rail over each page. */
+  readonly progress?: { readonly at: number; readonly of: number };
 }
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
@@ -221,22 +229,35 @@ function setPages(content: ScreenContent, frame: ModelFrame, metrics: TypeMetric
   // The baseline sits one ink height below the line's top, centred in its pitch.
   const baselineIn = (pitch + ink) / 2;
 
+  // The rail: a track across the measure, filled from the reading side as far
+  // as the screen's place in the day.
+  const rail: Box[] = [];
+  if (content.progress) {
+    const { at, of } = content.progress;
+    const fill = ink * layout.rail.fill;
+    const track = ink * layout.rail.track;
+    const width = inner * Math.min(1, Math.max(0, at / Math.max(1, of)));
+    rail.push({ x: margin, y: margin + (fill - track) / 2, width: inner, height: track });
+    if (width > 0) rail.push({ x: right - width, y: margin, width, height: fill });
+  }
+  const top = rail.length ? margin + ink * layout.rail.fill + gap : margin;
+
   const pages: Page[] = [];
   let lines: TextLine[] = [];
   let answers: AnswerPlace[] = [];
   let bars: Box[] = [];
-  let y = margin;
+  let y = top;
   const line = (text: string, scale = 1) => {
     lines.push({ text, right, baseline: y + baselineIn * scale, scale });
     y += pitch * scale;
   };
   const header = wrap(content.header, inner, metrics.width);
   const turn = () => {
-    pages.push({ lines, answers, bars });
+    pages.push({ lines, answers, bars, rail });
     lines = [];
     answers = [];
     bars = [];
-    y = margin;
+    y = top;
     header.forEach((text) => line(text));
   };
   /** Room for `height` more, turning the page when this one holds more than its header. */
@@ -244,7 +265,7 @@ function setPages(content: ScreenContent, frame: ModelFrame, metrics: TypeMetric
     if (y + height > bottom && lines.length + answers.length > header.length) turn();
   };
 
-  if (margin + (header.length + 1) * pitch > bottom) {
+  if (top + (header.length + 1) * pitch > bottom) {
     throw new DoesNotFit('the header leaves no room on a page at the type floor');
   }
   header.forEach((text) => line(text));
@@ -317,7 +338,7 @@ function setPages(content: ScreenContent, frame: ModelFrame, metrics: TypeMetric
     y += bar + gap;
   }
 
-  pages.push({ lines, answers, bars });
+  pages.push({ lines, answers, bars, rail });
   return pages;
 }
 

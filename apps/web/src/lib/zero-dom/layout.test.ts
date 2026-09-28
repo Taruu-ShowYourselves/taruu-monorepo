@@ -229,3 +229,37 @@ describe('screenPages headline and answers', () => {
     expect(pages[0].lines.find(({ text }) => text === 'קצר')?.scale).toBe(1.5);
   });
 });
+
+describe('screenPages rail', () => {
+  const { layout } = ZERO_DOM_LIMITS;
+
+  it.each([
+    [1, 12],
+    [6, 12],
+    [12, 12],
+  ])('fills %i of %i from the reading side, over every page, above the header', (at, of) => {
+    const frame = modelFrame(390, 844);
+    const long = Array.from({ length: 40 }, (_, index) => `מילה${index}`).join(' ');
+    const pages = screenPages(
+      { header: 'שאלה', body: [long], progress: { at, of } },
+      frame,
+      metrics
+    );
+    expect(pages.length).toBeGreaterThan(1);
+    const margin = type.inkFloor * layout.margin;
+    const inner = frame.content.width - 2 * margin;
+    for (const page of pages) {
+      const [track, fill] = page.rail;
+      expect(track).toMatchObject({ x: margin, width: inner });
+      expect(fill.x + fill.width).toBeCloseTo(frame.content.width - margin, 6);
+      expect(fill.width).toBeCloseTo((inner * at) / of, 6);
+      const railEnds = Math.max(track.y + track.height, fill.y + fill.height);
+      expect(page.lines[0].baseline - type.inkFloor).toBeGreaterThan(railEnds);
+    }
+  });
+
+  it('draws no rail without a place in the day', () => {
+    const [page] = screenPages({ header: 'שאלה', body: ['קצר'] }, modelFrame(1440, 900), metrics);
+    expect(page.rail).toEqual([]);
+  });
+});

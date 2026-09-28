@@ -151,4 +151,11 @@ describe('composeDay', () => {
     const failed = composeDay(variant, input({ ...civic(), open: [], unavailable: true }));
     expect(failed[0].content.body[0]).toBe(CIVIC_VOTES_COPY.he.unavailable);
   });
+
+  it.each(variants)('%s: every screen knows its place in the day', (variant) => {
+    const day = composeDay(variant, input());
+    day.forEach(({ content }, at) => {
+      expect(content.progress).toEqual({ at: at + 1, of: day.length });
+    });
+  });
 });

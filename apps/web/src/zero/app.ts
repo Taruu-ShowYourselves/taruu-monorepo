@@ -165,7 +165,7 @@ function screensOf(
     }
     return pages.map((page, at) => {
       const id = `${root}.${at}`;
-      const drawn = JSON.stringify([page.lines, page.answers, page.bars]);
+      const drawn = JSON.stringify([page.lines, page.answers, page.bars, page.rail]);
       return {
         id,
         ballot,

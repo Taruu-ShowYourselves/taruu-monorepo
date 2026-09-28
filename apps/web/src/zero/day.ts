@@ -341,11 +341,20 @@ const COMPOSERS: Record<DayVariant, (input: DayInput) => DayScreen[]> = {
 };
 
 /**
- * The day of a variant, in the order it is stepped through. With nothing open -
+ * The day of a variant, in the order it is stepped through, each screen knowing
+ * its place in it (the rail). With nothing open -
  * none now, or none readable - every variant opens on one notice saying which,
  * followed by the record.
  */
 export function composeDay(variant: DayVariant, input: DayInput): DayScreen[] {
+  const day = dayOf(variant, input);
+  return day.map((screen, at) => ({
+    ...screen,
+    content: { ...screen.content, progress: { at: at + 1, of: day.length } },
+  }));
+}
+
+function dayOf(variant: DayVariant, input: DayInput): DayScreen[] {
   const { civic, copy, words } = input;
   if (civic.open.length > 0) return COMPOSERS[variant](input);
   const notice: DayScreen = {

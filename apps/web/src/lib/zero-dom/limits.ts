@@ -41,7 +41,7 @@ export type Version = (typeof VERSIONS)[number];
 
 export const ZERO_DOM_LIMITS = {
   /** Bumped when any row changes: a snapshot made under another version is stale. */
-  version: 3,
+  version: 4,
   model: {
     /**
      * Pixels per model frame. bench6: 304 x 656 (199 424 px) renders in 202 ms
@@ -90,6 +90,12 @@ export const ZERO_DOM_LIMITS = {
     stroke: 0.1,
     /** A result bar's thickness, in ink heights. */
     bar: 0.5,
+    /**
+     * The day's rail, over every page: how far through the day this screen
+     * is, as a filled part over a track, in ink heights - the fill half a
+     * result bar, the track the marks' stroke (bench7), which the model keeps.
+     */
+    rail: { fill: 0.25, track: 0.1 },
   },
   present: {
     /** A step between screens slides for this long. */

@@ -86,6 +86,10 @@ What it draws from a UI guide (Hebrew headline, a line, outlined answers):
   tabletop). Asking for the texture edge to edge, top-down, keeps the whole frame
   one material (bench13, bench14). A dark material (chalkboard) loses the glyph
   difference, which is ink on light paper (bench12).
+- Rules: a line across the frame in the layout layer reads to the ControlNet
+  as an edge, and the model splits the scene along it (a band of another
+  material above a rule near the top). A rule the model has no business
+  shaping - the day's rail - prints through the glyph layer, like the words.
 - Marks: ten neutral marks classify as themselves in every panel position across
   eight noise phases when drawn without a panel outline at two thirds of the
   answer's line (bench7: circle, triangle, diamond, hexagon, double bar,
@@ -194,7 +198,10 @@ longest word fits beside its mark and the tallest label still fits a page. A
 page never splits an answer; answers are never dropped, shrunk below the floor or
 scrolled. A screen's answers are all in view as early as any setting allows:
 its headline steps down to the floor, then its body (the prompt) gives way,
-before either would push an answer a page later. A question whose answer no page can hold at the floor is left out of
+before either would push an answer a page later. Over every page runs the day's
+rail: a track across the measure, filled from the reading side as far as the
+screen's place in the day - how much of the day is behind, how much ahead;
+it says nothing about any answer. A question whose answer no page can hold at the floor is left out of
 the surface and stays on the readable site - never cropped.
 
 **The day.** A cover (what is on the table in the town, how many questions are
