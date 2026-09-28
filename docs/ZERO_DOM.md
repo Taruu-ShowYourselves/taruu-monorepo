@@ -374,7 +374,8 @@ the whole frame together.
   handoff contract, guide goldens with pinned font files.
 - **Service tests.** `style`, `scene` and `size` on a render request; refusal of an
   unknown style before the device; legacy requests unchanged.
-- **Browser (Playwright, headed, the reference machine).** The census after boot
+- **Browser (Playwright, headed, the reference machine;
+  `apps/web/tests/e2e/zero-dom.spec.ts`).** The census after boot
   and after every interaction step; A2 with two distinguishable marker keyframes
   through the production shader against a reference sampler, and no texture upload
   but keyframes; the rate workload of A3 with frame gaps and input-to-visible
