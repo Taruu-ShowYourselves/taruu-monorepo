@@ -447,7 +447,8 @@ export function ParticipationFlow({
             </span>
             <h2 className={styles.panelTitle}>{t.choiceTitle}</h2>
 
-            <ul className={styles.options}>
+            {/* Presses are counted as the ballot's, never by the option's text. */}
+            <ul className={styles.options} data-ga="ballot-option">
               {options.map((o) => {
                 const isSel = selectedOption === o.id;
                 const pct = totalVotes > 0 ? Math.round((o.votes / totalVotes) * 100) : 0;

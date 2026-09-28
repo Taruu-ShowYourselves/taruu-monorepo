@@ -1,6 +1,7 @@
 import type { Locale } from '@/lib/i18n';
 import { agree, type Count } from '@/lib/living-consensus/civic-format';
 import type { Horizon } from '@/lib/living-consensus/civic-votes';
+import type { NoticeWords } from '@/lib/living-consensus/notice';
 
 /**
  * The civic votes section's words, per locale. Positions arrive formatted;
@@ -97,6 +98,23 @@ export interface CivicVotesCopy {
   readonly toQueue: string;
   readonly toRecord: string;
   readonly unavailableClosed: string;
+  readonly noticeTitle: string;
+  readonly noticeDeck: string;
+  /** A notice's heading line: whom it is addressed to. */
+  readonly noticeTo: (town: string) => string;
+  /** Above the answers: what a tab does. */
+  readonly noticeHow: string;
+  readonly noticeAsk: string;
+  readonly noticeForward: string;
+  readonly noticeWhatsapp: string;
+  readonly noticeCopy: string;
+  readonly noticeCopied: string;
+  readonly noticeCopyFailed: string;
+  readonly noticeLink: string;
+  /** A question that closed while on screen is not passed on. */
+  readonly noticeClosed: string;
+  /** What a forwarded notice says, beside the question and its link. */
+  readonly noticeWords: NoticeWords;
 }
 
 /** "In the last 30 days", agreeing with the count - the record's window. */
@@ -224,6 +242,24 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     toQueue: 'לשאלות של היום',
     toRecord: 'למה שהוכרע',
     unavailableClosed: 'לא הצלחנו לקרוא מה נסגר מאז. נסו לרענן בעוד רגע.',
+    noticeTitle: 'לוח המודעות',
+    noticeDeck:
+      'השאלות של היום, תלויות כמו בלובי. ענו על מה שנוגע לכם - והעבירו הלאה את מה שנוגע לשכנים.',
+    noticeTo: (town) => `לתושבי ${town}`,
+    noticeHow: 'מה דעתך? בחרו תשובה להמשך ולאישור.',
+    noticeAsk: 'מכירים שכנים שהנושא נוגע להם?',
+    noticeForward: 'העבירו לשכנים',
+    noticeWhatsapp: 'פתיחה ב־WhatsApp',
+    noticeCopy: 'העתקת קישור',
+    noticeCopied: 'הקישור הועתק.',
+    noticeCopyFailed: 'לא הצלחנו להעתיק. הקישור כאן - סמנו והעתיקו:',
+    noticeLink: 'קישור לנושא',
+    noticeClosed: 'השאלה הזו כבר נסגרה.',
+    noticeWords: {
+      byline: (town) => `שאלה לתושבי ${town} · תַּרְאוּ`,
+      closes: (left, at) => `נסגרת ${left} (${at})`,
+      invite: 'מה דעתכם? עונים כאן:',
+    },
   },
   en: {
     kicker: "On the town's table",
@@ -333,5 +369,23 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     toQueue: "Today's Questions",
     toRecord: 'What Was Decided',
     unavailableClosed: 'What closed since could not be read right now. Refresh in a moment.',
+    noticeTitle: 'The Noticeboard',
+    noticeDeck:
+      "Today's questions, pinned up as in the lobby. Answer what touches you - and pass on what touches your neighbours.",
+    noticeTo: (town) => `To the residents of ${town}`,
+    noticeHow: 'What do you think? Pick an answer to continue and confirm.',
+    noticeAsk: 'Know neighbours this touches?',
+    noticeForward: 'Pass It to the Neighbours',
+    noticeWhatsapp: 'Open in WhatsApp',
+    noticeCopy: 'Copy Link',
+    noticeCopied: 'Link copied.',
+    noticeCopyFailed: 'The link could not be copied. Here it is - select and copy:',
+    noticeLink: 'Link to the topic',
+    noticeClosed: 'This question has already closed.',
+    noticeWords: {
+      byline: (town) => `A question for the residents of ${town} · Taruu`,
+      closes: (left, at) => `Closes ${left} (${at})`,
+      invite: 'What do you think? Answer here:',
+    },
   },
 };

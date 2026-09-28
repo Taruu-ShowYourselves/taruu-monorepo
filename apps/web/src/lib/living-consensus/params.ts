@@ -237,6 +237,14 @@ export const CIVIC_VOTES = {
    * previewed per band (new, closed). The rest is counted, one step away.
    */
   since: { firstVisitDays: 7, preview: 3 },
+  /**
+   * The Noticeboard: notices pinned from the head of the day's queue, and at
+   * most this many side by side - a divisor of `notices`, so a full board
+   * fills its rows.
+   */
+  noticeboard: { notices: 6, columns: 3 },
+  /** The civic clock a forwarded deadline is written in - the ledger's towns are Israel's. */
+  timeZone: 'Asia/Jerusalem',
   /** Search: results shown for a query. */
   searchResults: 20,
   /** Towns set as direct links in the scope bar; the rest open from "all". */

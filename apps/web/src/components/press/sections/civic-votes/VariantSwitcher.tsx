@@ -14,6 +14,7 @@ export const VARIANT_NAMES: Record<Locale, Record<VoteVariant, string>> = {
     record: 'מה הוכרע',
     duel: 'זה או זה',
     since: 'מאז שביקרת',
+    noticeboard: 'לוח המודעות',
   },
   en: {
     next: 'Next Question',
@@ -25,6 +26,7 @@ export const VARIANT_NAMES: Record<Locale, Record<VoteVariant, string>> = {
     record: 'What Was Decided',
     duel: 'This or That',
     since: 'Since You Were Here',
+    noticeboard: 'The Noticeboard',
   },
 };
 

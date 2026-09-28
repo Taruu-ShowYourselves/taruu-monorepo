@@ -63,8 +63,12 @@ export function AnalyticsEvents() {
     const onClick = (e: MouseEvent) => {
       const t = e.target as HTMLElement | null;
       const a = t?.closest?.('a,button,[data-ga]') as HTMLElement | null;
-      if (!a) return;
-      const ga = a.getAttribute('data-ga');
+      // A control that carries what the resident composes or forwards (a
+      // share link holds the whole message) is never recorded.
+      if (!a || a.closest('[data-no-analytics]')) return;
+      // The label is the nearest `data-ga`: a ballot names itself, so an
+      // option's text - a resident's stance - is never sent as a label.
+      const ga = a.closest('[data-ga]')?.getAttribute('data-ga');
       const href = a.getAttribute('href') || '';
       const text = (a.textContent || '').trim().slice(0, 80);
       if (ga) {

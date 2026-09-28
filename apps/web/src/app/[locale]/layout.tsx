@@ -12,8 +12,7 @@ import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { AnalyticsEvents } from '@/components/AnalyticsEvents';
 import { SiteDiffusion } from '@/components/site-diffusion/SiteDiffusion';
 import { siteDiffusionUrl } from '@/lib/features/site-diffusion';
-
-const SITE_URL = 'https://taruu.co.il';
+import { SITE_URL } from '@/lib/site';
 
 const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA4_ID ?? 'G-GK4P43N66X';
 

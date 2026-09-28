@@ -17,6 +17,12 @@ interface PartProps {
 }
 
 /**
+ * The click label a ballot's answers report: the press is counted, never
+ * which option it was - no tally before a ballot closes (§2).
+ */
+const ANSWERS_EVENT = 'civic-answer';
+
+/**
  * A topic's answers: every actual option, in the ballot's order, one neutral
  * style and one size (docs/CIVIC_VOTES_SECTION.md §3). Labelled by the topic.
  */
@@ -53,6 +59,7 @@ export function AnswerGroup({
         aria-describedby={describedBy}
         className={styles.answers}
         data-size={size}
+        data-ga={ANSWERS_EVENT}
       >
         <button
           type="button"
@@ -75,6 +82,7 @@ export function AnswerGroup({
       aria-busy={pending || undefined}
       className={styles.answers}
       data-size={size}
+      data-ga={ANSWERS_EVENT}
       // One row for the topic's own options: the column count is the data's.
       style={{ '--answers': ballot.options.length } as CSSProperties}
     >

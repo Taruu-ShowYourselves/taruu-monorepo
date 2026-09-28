@@ -2,8 +2,7 @@ import { MERCH_CATALOG } from '@/lib/merch/catalog';
 import { getActiveVotes } from '@/lib/supabase/db';
 import { i18n, localePath } from '@/lib/i18n/config';
 import type { Locale } from '@/lib/i18n/config';
-
-const SITE_URL = 'https://taruu.co.il';
+import { SITE_URL } from '@/lib/site';
 
 /**
  * The sitemap robots.txt advertises, both editions in one file.

@@ -22,6 +22,7 @@ export const VOTE_VARIANTS = [
   'record',
   'duel',
   'since',
+  'noticeboard',
 ] as const;
 export type VoteVariant = (typeof VOTE_VARIANTS)[number];
 

@@ -12,6 +12,7 @@ import { ClosingBoard } from './ClosingBoard';
 import { HeadlineBallot } from './HeadlineBallot';
 import { MyConcerns } from './MyConcerns';
 import { NextQuestion } from './NextQuestion';
+import { Noticeboard } from './Noticeboard';
 import { ResidentsAgenda } from './ResidentsAgenda';
 import { SinceYouWereHere } from './SinceYouWereHere';
 import { ThereHere } from './ThereHere';
@@ -101,6 +102,13 @@ export function CivicVotesClient({
           town={scope}
           queueHref={variantHref('next')}
           recordHref={variantHref('record')}
+        />
+      ) : null}
+      {variant === 'noticeboard' ? (
+        <Noticeboard
+          {...shared}
+          queueHref={variantHref('next')}
+          sheetOpen={ballot.entry !== null}
         />
       ) : null}
       <TopicDialog
