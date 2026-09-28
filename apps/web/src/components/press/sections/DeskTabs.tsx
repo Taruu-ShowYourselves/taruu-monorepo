@@ -1,5 +1,6 @@
 'use client';
 
+import { DESK_TABS_COPY } from '@sync/civic/press/DeskTabs.copy';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Locale } from '@/lib/i18n';
@@ -25,27 +26,7 @@ import styles from './DeskTabs.module.css';
 
 type DeskTab = 'local' | 'national';
 
-interface DeskTabsCopy {
-  sectionLabel: string;
-  tablistLabel: string;
-  localTab: string;
-  nationalTab: string;
-}
-
-const COPY: Record<Locale, DeskTabsCopy> = {
-  he: {
-    sectionLabel: 'נושאי ההצבעה',
-    tablistLabel: 'בחירת מהדורה',
-    localTab: 'מועצות מקומיות',
-    nationalTab: 'ממשלה',
-  },
-  en: {
-    sectionLabel: 'The open ballots',
-    tablistLabel: 'Choose an edition',
-    localTab: 'Local councils',
-    nationalTab: 'Government',
-  },
-};
+const COPY = DESK_TABS_COPY;
 
 const TABS: DeskTab[] = ['local', 'national'];
 

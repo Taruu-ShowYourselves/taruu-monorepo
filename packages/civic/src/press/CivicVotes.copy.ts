@@ -39,6 +39,12 @@ export interface CivicVotesCopy {
   readonly unavailable: string;
   readonly empty: string;
   readonly opening: string;
+  /** Over the day's first question: how an answer is given, and that passing is fine. */
+  readonly teach: string;
+  /** How many questions the town has open now, agreeing with the count. */
+  readonly openNow: (count: Count) => string;
+  /** The town has no open question; what was decided follows. */
+  readonly noneOpen: (town: string) => string;
   readonly horizons: Record<Horizon, string>;
   readonly more: (count: string) => string;
   readonly there: string;
@@ -136,7 +142,8 @@ const lastDays: Record<Locale, (days: Count) => string> = {
       two: 'ביומיים האחרונים',
       other: `ב-${days.text} הימים האחרונים`,
     }),
-  en: (days) => agree('en', days, { one: 'in the last day', other: `in the last ${days.text} days` }),
+  en: (days) =>
+    agree('en', days, { one: 'in the last day', other: `in the last ${days.text} days` }),
 };
 
 export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
@@ -174,6 +181,13 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     unavailable: 'לא הצלחנו לקרוא את הנושאים הפתוחים כרגע. נסו לרענן בעוד רגע.',
     empty: 'אין כרגע נושאים פתוחים ברשות הזו. בחרו רשות אחרת.',
     opening: 'פותח…',
+    teach: 'לחצו על צורה כדי לענות · לא נוגע לכם? גללו הלאה',
+    openNow: (count) =>
+      agree('he', count, {
+        one: 'שאלה אחת פתוחה עכשיו. גללו כדי להתחיל.',
+        other: `${count.text} שאלות פתוחות עכשיו. גללו כדי להתחיל.`,
+      }),
+    noneOpen: (town) => `אין כרגע שאלות פתוחות ב${town}. מה שהוכרע - בהמשך.`,
     horizons: { today: 'נסגר היום', week: 'נסגר השבוע', later: 'בהמשך' },
     more: (count) => `ועוד ${count}`,
     there: 'שם - ברשת',
@@ -201,15 +215,18 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     recordKnesset: 'בכנסת',
     recordSummary: (unanswered, closed, days) =>
       [
-        agree('he', closed, { one: 'מתוך נושא אחד שנסגר', other: `מתוך ${closed.text} נושאים שנסגרו` }),
+        agree('he', closed, {
+          one: 'מתוך נושא אחד שנסגר',
+          other: `מתוך ${closed.text} נושאים שנסגרו`,
+        }),
         `${lastDays.he(days)} -`,
         agree('he', unanswered, { one: 'נסגר בלי אף תשובה.', other: 'נסגרו בלי אף תשובה.' }),
       ].join(' '),
-    recordEmpty: (days) =>
-      `לא נסגרו נושאים ${lastDays.he(days)}.`,
+    recordEmpty: (days) => `לא נסגרו נושאים ${lastDays.he(days)}.`,
     closedOn: (date) => `נסגר ${date}`,
     closedEmpty: 'נסגר בלי אף תשובה',
-    answeredCount: (count) => agree('he', count, { one: 'תושב אחד ענה', other: `${count.text} ענו` }),
+    answeredCount: (count) =>
+      agree('he', count, { one: 'תושב אחד ענה', other: `${count.text} ענו` }),
     toOpen: 'לשאלות שעוד פתוחות - לפני שגם הן ייסגרו',
     duelPrompt: 'מה נוגע לך יותר?',
     duelDeck: 'שתי שאלות שתושבי העיר העלו. בחרו אחת - ונפתח אותה לתשובה שלכם.',
@@ -291,7 +308,8 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
         one: 'One resident answered here',
         other: `${count.text} residents answered here`,
       }),
-    comments: (count) => agree('en', count, { one: `${count.text} comment`, other: `${count.text} comments` }),
+    comments: (count) =>
+      agree('en', count, { one: `${count.text} comment`, other: `${count.text} comments` }),
     reactions: (count) =>
       agree('en', count, { one: `${count.text} reaction`, other: `${count.text} reactions` }),
     onSource: (facts) => `${facts} on the source post`,
@@ -315,6 +333,13 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     unavailable: 'The open topics could not be read right now. Refresh in a moment.',
     empty: 'No open topics in this authority right now. Choose another.',
     opening: 'Opening…',
+    teach: 'Tap a shape to answer · Not your concern? Scroll on',
+    openNow: (count) =>
+      agree('en', count, {
+        one: 'One question is open now. Scroll to start.',
+        other: `${count.text} questions are open now. Scroll to start.`,
+      }),
+    noneOpen: (town) => `${town} has no open question right now. What was decided follows.`,
     horizons: { today: 'Closes Today', week: 'Closes This Week', later: 'Later' },
     more: (count) => `and ${count} more`,
     there: 'There - online',
@@ -326,7 +351,8 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     searchLabel: 'Search topics',
     searchPlaceholder: 'e.g. parking, kindergarten…',
     searchNone: 'No open topic like that.',
-    searchCount: (count) => agree('en', count, { one: `${count.text} topic`, other: `${count.text} topics` }),
+    searchCount: (count) =>
+      agree('en', count, { one: `${count.text} topic`, other: `${count.text} topics` }),
     clearConcerns: 'All',
     agendaTitle: "The Residents' Agenda",
     agendaDeck:
@@ -347,8 +373,7 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
         agree('en', closed, { one: `of ${closed.text} topic`, other: `of ${closed.text} topics` }),
         `closed ${lastDays.en(days)} - closed with no answer at all.`,
       ].join(' '),
-    recordEmpty: (days) =>
-      `No topic closed ${lastDays.en(days)}.`,
+    recordEmpty: (days) => `No topic closed ${lastDays.en(days)}.`,
     closedOn: (date) => `Closed ${date}`,
     closedEmpty: 'Closed with no answers',
     answeredCount: (count) => `${count.text} answered`,
@@ -359,7 +384,10 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     duelOr: 'or',
     duelNeither: 'Neither - Next Two',
     duelLeft: (count) =>
-      agree('en', count, { one: '1 question left today', other: `${count.text} questions left today` }),
+      agree('en', count, {
+        one: '1 question left today',
+        other: `${count.text} questions left today`,
+      }),
     duelLast: 'One question left. Where do you stand?',
     duelLastInPass: 'The last question this pass. Where do you stand?',
     duelSkip: 'Skip',
@@ -376,7 +404,10 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
       unanswered.value === 0
         ? 'closed'
         : unanswered.value === count.value
-          ? agree('en', count, { one: 'closed with no answers', other: 'closed, all with no answers' })
+          ? agree('en', count, {
+              one: 'closed with no answers',
+              other: 'closed, all with no answers',
+            })
           : `closed, ${unanswered.text} with no answers`,
     sinceStillOpen: () => 'still open',
     sinceFresh: 'Just Opened',
