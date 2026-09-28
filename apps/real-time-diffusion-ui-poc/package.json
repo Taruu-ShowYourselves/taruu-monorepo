@@ -1,0 +1,33 @@
+{
+  "name": "@sync/real-time-diffusion-ui-poc",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Real-time diffusion UI: web components, layout and tokens on one canvas, every pixel painted by the model (docs/REAL_TIME_DIFFUSION_UI.md).",
+  "scripts": {
+    "dev": "node server/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@sync/civic": "workspace:*",
+    "@sync/design-tokens": "workspace:*",
+    "@sync/shared": "workspace:*",
+    "bidi-js": "^1.1.0",
+    "linebreak": "^1.1.0",
+    "yoga-layout": "^3.2.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^22.10.2",
+    "esbuild": "0.27.3",
+    "eslint": "^9.0.0",
+    "opentype.js": "^2.0.0",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8",
+    "vitest": "^1.0.0"
+  }
+}

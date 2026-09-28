@@ -176,6 +176,9 @@ importers:
 
   apps/real-time-diffusion-ui-poc:
     dependencies:
+      '@sync/civic':
+        specifier: workspace:*
+        version: link:../../packages/civic
       '@sync/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
@@ -273,6 +276,9 @@ importers:
       '@sync/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@sync/civic':
+        specifier: workspace:*
+        version: link:../../packages/civic
       '@sync/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
@@ -442,6 +448,25 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^1.6.0
+        version: 1.6.1(@types/node@22.19.3)(jsdom@20.0.3(bufferutil@4.1.0)(utf-8-validate@6.0.6))(lightningcss@1.32.0)(terser@5.44.1)
+
+  packages/civic:
+    dependencies:
+      '@sync/design-tokens':
+        specifier: workspace:*
+        version: link:../design-tokens
+      '@sync/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.19.3
+      typescript:
+        specifier: ^5.7.0
+        version: 5.9.3
+      vitest:
+        specifier: ^1.0.0
         version: 1.6.1(@types/node@22.19.3)(jsdom@20.0.3(bufferutil@4.1.0)(utf-8-validate@6.0.6))(lightningcss@1.32.0)(terser@5.44.1)
 
   packages/design-tokens:
@@ -2296,7 +2321,7 @@ packages:
 
   '@expo/bunyan@4.0.1':
     resolution: {integrity: sha512-+Lla7nYSiHZirgK+U/uYzsLv/X+HaJienbD5AKX1UQZHYfWaP+9uuQluRB4GrEVWF0GZ7vEVp/jzaOT9k/SQlg==}
-    engines: {node: '>=0.10.0'}
+    engines: {'0': node >=0.10.0}
 
   '@expo/cli@0.22.27':
     resolution: {integrity: sha512-MZ3s68+OFQZWljAiCdwL+dL+xZudpkmhq0A2Qb4+p6MNp386WJyAYineXtiLJVww/8ohIfUxOL10vnaPdDVl4w==}

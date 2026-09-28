@@ -2,7 +2,10 @@
   "name": "@sync/web",
   "version": "1.0.0",
   "private": true,
-  "sideEffects": ["*.css", "**/*.css"],
+  "sideEffects": [
+    "*.css",
+    "**/*.css"
+  ],
   "scripts": {
     "predev": "node scripts/copy-ocr-assets.mjs && node scripts/build-zero.mjs",
     "dev:zero": "node scripts/build-zero.mjs --watch",
@@ -40,6 +43,7 @@
     "@studio-freight/lenis": "^1.0.42",
     "@supabase/supabase-js": "^2.39.0",
     "@sync/api-client": "workspace:*",
+    "@sync/civic": "workspace:*",
     "@sync/design-tokens": "workspace:*",
     "@sync/shared": "workspace:*",
     "@tailwindcss/postcss": "^4.3.3",
