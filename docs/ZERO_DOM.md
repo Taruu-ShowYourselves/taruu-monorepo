@@ -198,7 +198,9 @@ longest word fits beside its mark and the tallest label still fits a page. A
 page never splits an answer; answers are never dropped, shrunk below the floor or
 scrolled. A screen's answers are all in view as early as any setting allows:
 its headline steps down to the floor, then its body (the prompt) gives way,
-before either would push an answer a page later. Over every page runs the day's
+before either would push an answer a page later. A headline too tall for a page
+at its scale sets at the floor; a screen no setting fits is left to the readable
+site. Over every page runs the day's
 rail: a track across the measure, filled from the reading side as far as the
 screen's place in the day - how much of the day is behind, how much ahead;
 it says nothing about any answer. A question whose answer no page can hold at the floor is left out of
@@ -226,10 +228,18 @@ the limits table's `VERSIONS`; `?v=` picks one, the first is the default.
 | front | V7 What Was Decided | the month's count and a choice into the open questions, the latest closures, then the queue | grey newsprint | 1.25 |
 | receipt | V2 Closing Board | one screen per horizon listing its questions with their time left, then each question by deadline | cool white paper | 1 |
 | wall | V10 The Noticeboard | the board's cover, then the head of the queue as notices to the town | weathered concrete | 1.5 |
-| pick | V8 This or That | the queue two at a time; a pick opens its question, "neither" the next pair | pale risograph paper | 1 |
+| pick | V8 This or That | one pass through the queue two at a time, sides alternating by round; a round of one asks outright; the pass ends on a screen offering it again | pale risograph paper | 1 |
 
 A screen's choices either answer its ballot (a question screen, §7) or open
-another screen of the day; a pick is navigation and is never recorded. A
+another screen of the day; a pick is navigation and is never recorded. A choice
+into a question left out of the canvas opens that question's readable page.
+
+**The run.** A day is a run of screens stepped through in order, and screens off
+the run, reached only through a choice, each naming where a step forward and a
+step back lead. A duel's picked question is off the run: forward goes on to the
+next round, back returns to its pair, so the pass is never broken by the topic
+that was not picked. The rail counts the run; an off-run screen stands at the
+place of the screen it steps back to. A
 version changes emphasis, order and material, never legibility: a headline
 never sets below the floor.
 
@@ -417,3 +427,4 @@ additional way in, never the only one.
 |----------|-------|------|---------|
 | Codex (gpt-6-astra, read-only) | The zero-DOM shape: reuse of the living-consensus core, host and deploy, presentation and pixel provenance, model contract, answer identity and civic invariants, type scale, rate budget, literals | 2026-09-28 | Incorporated |
 | Codex (gpt-6-astra, read-only) | Re-review: screen identity and history, prefetch and cache misses, marks for every option index, keyframe invalidation, uniform transform, pagination, input precedence, viewport and CSP, model-output tests | 2026-09-28 | Incorporated |
+| Codex (gpt-6-astra, read-only) | The versions: the section's variants as days (duel pass semantics, navigation choices and omitted screens), the settings chain and headline scale, reuse of the section's compositions, surface prompts, test coverage | 2026-09-28 | Incorporated |

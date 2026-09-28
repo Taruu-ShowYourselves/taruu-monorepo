@@ -288,33 +288,36 @@ def test_an_unknown_surface_style_is_refused_before_the_device():
     asyncio.run(scenario())
 
 
-def test_a_surface_is_painted_with_its_styles_prompt_and_control():
-    letterpress = SURFACE_BY_ID["letterpress"]
+EVERY_SURFACE = pytest.mark.parametrize("surface", SURFACE_STYLES, ids=lambda row: row.id)
+
+
+@EVERY_SURFACE
+def test_a_surface_is_painted_with_its_styles_prompt_and_control(surface):
     recorder = Recorder()
     for fields in ({}, {"control": 0}):
-        sent = parse_request(surface_request(1, phase=0.25, **fields))
+        sent = parse_request(surface_request(1, phase=0.25, style=surface.id, **fields))
         payload, _, added = render_sync(recorder, sent)
         assert Image.open(io.BytesIO(payload)).format == "JPEG" and added == {}
     # The request's control, even zero, else the style's.
     assert recorder.calls == [
-        (letterpress.control, 0.25, letterpress.prompt),
-        (0.0, 0.25, letterpress.prompt),
+        (surface.control, 0.25, surface.prompt),
+        (0.0, 0.25, surface.prompt),
     ]
 
 
-def test_a_glyph_surface_reads_its_layout_and_glyphs_from_two_channels():
-    letterpress = SURFACE_BY_ID["letterpress"]
-    assert letterpress.glyph_gain > 0
+@EVERY_SURFACE
+def test_a_glyph_surface_reads_its_layout_and_glyphs_from_two_channels(surface):
+    assert surface.glyph_gain > 0
     guide = Image.new("RGB", (16, 8), (0, 255, 255))
     buffer = io.BytesIO()
     guide.save(buffer, format="PNG")
-    header = {"type": "render", "revision": 1, "phase": 0.0, "style": "letterpress"}
+    header = {"type": "render", "revision": 1, "phase": 0.0, "style": surface.id}
     recorder = Recorder()
     render_sync(recorder, parse_request(pack(header, buffer.getvalue())))
     [(layout, glyphs, gain)] = recorder.layers
     # Red is the layout the ControlNet follows, green the glyphs.
     assert layout.getpixel((0, 0)) == 0 and glyphs.getpixel((0, 0)) == 255
-    assert gain == letterpress.glyph_gain
+    assert gain == surface.glyph_gain
 
 
 def test_a_civic_field_guide_renders_as_before():
@@ -326,14 +329,16 @@ def test_a_civic_field_guide_renders_as_before():
     assert recorder.calls == [(config.default_control, 0.0, None), (0.5, 0.0, None)]
 
 
-def test_a_surface_answer_names_its_style_and_echoes_its_scene():
-    letterpress = SURFACE_BY_ID["letterpress"]
-    sent = parse_request(surface_request(4, scene="question:42:he:0", size=[264, 568]))
+@EVERY_SURFACE
+def test_a_surface_answer_names_its_style_and_echoes_its_scene(surface):
+    sent = parse_request(
+        surface_request(4, style=surface.id, scene="question:42:he:0", size=[264, 568])
+    )
     assert answer_of(sent) == {
         "type": "frame",
         "revision": 4,
-        "style": "letterpress",
-        "promptVersion": letterpress.prompt_version,
+        "style": surface.id,
+        "promptVersion": surface.prompt_version,
         "format": "jpeg",
         "scene": "question:42:he:0",
         "size": [264, 568],

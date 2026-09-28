@@ -190,7 +190,8 @@ function answerGrid(
  * pages. Results print in authoring order too, each with a bar as long as its
  * share - no winner is marked.
  *
- * A screen's answers are all in view as early as any setting of it allows: its
+ * A headline too tall for a page at its scale sets at the floor. A screen's
+ * answers are all in view as early as any setting of it allows: its
  * headline steps down to the floor, and then its body gives way, before either
  * would push an answer a page later - emphasis first, then instructions, never
  * the answers. Among settings that complete the answers equally early, the
@@ -201,13 +202,25 @@ export function screenPages(
   frame: ModelFrame,
   metrics: TypeMetrics
 ): Page[] {
-  if (!content.answers?.length) return setPages(content, frame, metrics);
-  const settings = [
+  const answered = Boolean(content.answers?.length);
+  const settings: ScreenContent[] = [
     content,
     { ...content, titleScale: 1 },
-    { ...content, titleScale: 1, body: [] },
+    ...(answered ? [{ ...content, titleScale: 1, body: [] }] : []),
   ];
-  const set = settings.map((setting) => setPages(setting, frame, metrics));
+  // A setting no page can hold is passed over; with none left, the refusal stands.
+  const set: Page[][] = [];
+  let refusal: DoesNotFit | null = null;
+  for (const setting of settings) {
+    try {
+      set.push(setPages(setting, frame, metrics));
+    } catch (error) {
+      if (!(error instanceof DoesNotFit)) throw error;
+      refusal ??= error;
+    }
+  }
+  if (!set.length) throw refusal ?? new DoesNotFit('no setting of the screen fits a page');
+  if (!answered) return set[0];
   const complete = (pages: Page[]) =>
     pages.reduce((last, { answers }, at) => (answers.length ? at : last), -1);
   const earliest = Math.min(...set.map(complete));
@@ -275,6 +288,9 @@ function setPages(content: ScreenContent, frame: ModelFrame, metrics: TypeMetric
     const scaled = (text: string) => metrics.width(text) * scale;
     for (const text of wrap(content.title, inner, scaled)) {
       room(pitch * scale);
+      if (y + pitch * scale > bottom) {
+        throw new DoesNotFit('a headline line is taller than a page holds at its scale');
+      }
       line(text, scale);
     }
   }

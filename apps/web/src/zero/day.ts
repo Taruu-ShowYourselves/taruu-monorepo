@@ -25,10 +25,11 @@ import {
   composeHeadlines,
   composeQueue,
 } from '@/lib/living-consensus/civic-votes';
+import { composeNotices } from '@/lib/living-consensus/notice';
 import { isUnanswered, sharesOf, type ClosedRecord } from '@/lib/living-consensus/closed';
 import { CIVIC_VOTES } from '@/lib/living-consensus/params';
 import type { ScreenContent } from '@/lib/zero-dom/layout';
-import type { Version } from '@/lib/zero-dom/limits';
+import { ZERO_DOM_LIMITS, type Version } from '@/lib/zero-dom/limits';
 
 /** The section's variants the surface sets as a day, named by the versions table. */
 export type DayVariant = Version['variant'];
@@ -50,6 +51,12 @@ export interface DayScreen {
   readonly content: ScreenContent;
   /** A choice's id to the root of the screen it opens. */
   readonly opens: Readonly<Record<string, string>>;
+  /**
+   * An off-run screen, reached only through a choice, and the screens a step
+   * forward or back leads to from it; a screen without steps is on the day's
+   * run, stepped through in order.
+   */
+  readonly steps?: { readonly forward: string; readonly back: string };
 }
 
 /** The surface's own words; everything else is the civic section's copy. */
@@ -208,16 +215,17 @@ function next(input: DayInput): DayScreen[] {
 
 /**
  * V5 Headline Ballot: the lead at the version's headline size, the features
- * halfway between it and the floor, the briefs as one screen of choices, each
- * opening its question at the floor.
+ * with `featureLift` of its lift above the floor, the briefs as one screen of
+ * choices, each opening its question at the floor.
  */
 function headline(input: DayInput): DayScreen[] {
   const { civic, copy, titleScale, now } = input;
+  const { featureLift } = ZERO_DOM_LIMITS.layout;
   const { lead, features, briefs } = composeHeadlines(civic.open, now);
   const told = [
     ...lead.map((ballot) => question(input, ballot, copy.kicker, titleScale, copy.prompt)),
     ...features.map((ballot) =>
-      question(input, ballot, copy.kicker, (1 + titleScale) / 2, copy.prompt)
+      question(input, ballot, copy.kicker, 1 + (titleScale - 1) * featureLift, copy.prompt)
     ),
   ];
   if (!briefs.length) return [...told, ...record(input, null)];
@@ -282,8 +290,7 @@ function closing(input: DayInput): DayScreen[] {
 /** V10 The Noticeboard: the head of the queue as notices addressed to the town. */
 function noticeboard(input: DayInput): DayScreen[] {
   const { civic, copy, titleScale, now } = input;
-  const { queue } = composeQueue(civic.open, now);
-  const pinned = queue.slice(0, CIVIC_VOTES.noticeboard.notices);
+  const pinned = composeNotices(civic.open, now).notices;
   const cover: DayScreen = {
     id: 'cover',
     ballot: null,
@@ -297,38 +304,77 @@ function noticeboard(input: DayInput): DayScreen[] {
 }
 
 /**
- * V8 This or That: the queue two at a time; a pick opens its question,
- * "neither" sets both aside and opens the next pair. The pass runs through the
- * queue once, as the section's first pass does.
+ * V8 This or That: one pass through the queue, two at a time, as the section's
+ * first pass runs it (`composeDuel`, sides alternating by round). A pick opens
+ * its question off the day's run: a step forward from it goes on to the next
+ * round, a step back returns to its pair. "Neither" goes on to the next round;
+ * a round of one asks its question outright. The pass ends on a screen that
+ * says so and offers it again, then the record.
  */
 function duel(input: DayInput): DayScreen[] {
   const { civic, copy, now } = input;
   const ranked = composeQueue(civic.open, now).queue;
   const none = { has: () => false };
-  const pairs: (readonly CivicBallot[])[] = [];
+  const rounds: (readonly CivicBallot[])[] = [];
   const seen = new Set<string>();
   for (let round = 0; ; round += 1) {
     const { pair } = composeDuel(ranked, none, seen, round);
     if (!pair.length) break;
-    pairs.push(pair);
+    rounds.push(pair);
     pair.forEach((ballot) => seen.add(ballot.vote.id));
   }
-  const after = civic.record ? 'record' : null;
-  const rounds = pairs.map((pair, round) => {
-    const onward = round + 1 < pairs.length ? `pair-${round + 1}` : after;
+  const roundId = (round: number) => {
+    const pair = rounds[round];
+    if (!pair) return 'pass-end';
+    return pair.length === 1 ? pair[0].vote.id : `pair-${round}`;
+  };
+  const run = rounds.map((pair, round): DayScreen => {
+    const [only] = pair;
+    if (pair.length === 1 && only) {
+      return question(input, only, copy.duelLastInPass, 1, copy.prompt);
+    }
     return choices(`pair-${round}`, { header: copy.duelPrompt, body: [] }, [
       ...pair.map((ballot) => ({
         id: ballot.vote.id,
         label: ballot.vote.title,
         opens: ballot.vote.id,
       })),
-      ...(onward && pair.length > 1
-        ? [{ id: 'neither', label: copy.duelNeither, opens: onward }]
-        : []),
+      { id: 'neither', label: copy.duelNeither, opens: roundId(round + 1) },
     ]);
   });
-  const asked = pairs.flat().map((ballot) => question(input, ballot, null, 1, copy.prompt));
-  return [...rounds, ...asked, ...record(input, null)];
+  const end = choices('pass-end', { header: copy.duelPrompt, body: [copy.duelDone] }, [
+    { id: 'again', label: copy.duelAgain, opens: roundId(0) },
+  ]);
+  const picked = rounds.flatMap((pair, round) =>
+    pair.length === 1
+      ? []
+      : pair.map(
+          (ballot): DayScreen => ({
+            ...question(input, ballot, null, 1, copy.prompt),
+            steps: { forward: roundId(round + 1), back: `pair-${round}` },
+          })
+        )
+  );
+  return [...run, end, ...record(input, null), ...picked];
+}
+
+/**
+ * Where a choice leads once the day is laid out: its screen, or - when that
+ * screen was left out because no page holds it at the floor - the readable
+ * site's page for the question it asks.
+ */
+export type Destination =
+  | { readonly kind: 'screen'; readonly root: string }
+  | { readonly kind: 'readable'; readonly voteId: string };
+
+export function destinationOf(
+  target: string,
+  laidOut: ReadonlySet<string>,
+  questions: ReadonlySet<string>
+): Destination | null {
+  if (laidOut.has(target)) return { kind: 'screen', root: target };
+  if (questions.has(target)) return { kind: 'readable', voteId: target };
+  return null;
 }
 
 const COMPOSERS: Record<DayVariant, (input: DayInput) => DayScreen[]> = {
@@ -341,16 +387,19 @@ const COMPOSERS: Record<DayVariant, (input: DayInput) => DayScreen[]> = {
 };
 
 /**
- * The day of a variant, in the order it is stepped through, each screen knowing
- * its place in it (the rail). With nothing open -
+ * The day of a variant: its run in the order it is stepped through, then its
+ * off-run screens, each screen knowing its place in the run (the rail). With nothing open -
  * none now, or none readable - every variant opens on one notice saying which,
  * followed by the record.
  */
 export function composeDay(variant: DayVariant, input: DayInput): DayScreen[] {
   const day = dayOf(variant, input);
-  return day.map((screen, at) => ({
+  const run = day.filter(({ steps }) => !steps).map(({ id }) => id);
+  // An off-run screen stands at the place of the screen it steps back to.
+  const place = (screen: DayScreen) => run.indexOf(screen.steps?.back ?? screen.id) + 1;
+  return day.map((screen) => ({
     ...screen,
-    content: { ...screen.content, progress: { at: at + 1, of: day.length } },
+    content: { ...screen.content, progress: { at: place(screen), of: run.length } },
   }));
 }
 

@@ -4,7 +4,7 @@ import type { CivicBallot } from '@/lib/living-consensus/ballot';
 import type { ClosedBallot } from '@/lib/living-consensus/closed';
 import { composeRecord } from '@/lib/living-consensus/closed';
 import { VERSIONS } from '@/lib/zero-dom/limits';
-import { composeDay, SURFACE_WORDS, type Civic, type DayInput } from './day';
+import { composeDay, destinationOf, SURFACE_WORDS, type Civic, type DayInput } from './day';
 
 const NOW = Date.parse('2026-09-28T00:00:00.000Z');
 const HOUR = 3_600_000;
@@ -114,12 +114,70 @@ describe('composeDay', () => {
     expect(day[0].opens['to-open']).toBe(first?.id);
   });
 
-  it('pairs the duel two at a time, and "neither" opens the next pair', () => {
-    const day = composeDay('duel', input());
-    const pairs = day.filter(({ id }) => id.startsWith('pair-'));
-    expect(pairs.length).toBeGreaterThan(1);
-    expect(pairs[0].content.answers?.filter(({ id }) => id !== 'neither')).toHaveLength(2);
-    expect(pairs[0].opens.neither).toBe('pair-1');
+  describe('the duel pass', () => {
+    const ballots = (count: number) =>
+      Array.from({ length: count }, (_, index) => open(`q${index}`, 30 + index * 50, 50 - index));
+    const day = (count: number, record = civic().record) =>
+      composeDay('duel', input({ ...civic(), open: ballots(count), record }));
+    const byId = (screens: ReturnType<typeof day>, id: string) =>
+      screens.find((screen) => screen.id === id);
+
+    it('asks two at a time; a pick opens its question off the run, back to its pair, on to the next', () => {
+      const screens = day(4);
+      const pair = byId(screens, 'pair-0');
+      const picks = pair?.content.answers?.filter(({ id }) => id !== 'neither') ?? [];
+      expect(picks).toHaveLength(2);
+      for (const { id } of picks) {
+        const picked = byId(screens, pair?.opens[id] ?? '');
+        expect(picked?.ballot?.vote.id).toBe(id);
+        expect(picked?.steps).toEqual({ forward: 'pair-1', back: 'pair-0' });
+      }
+      expect(pair?.opens.neither).toBe('pair-1');
+    });
+
+    it('ends the pass on a screen that offers it again, with or without a record', () => {
+      for (const record of [civic().record, null]) {
+        const screens = day(4, record);
+        expect(byId(screens, 'pair-1')?.opens.neither).toBe('pass-end');
+        expect(byId(screens, 'pass-end')?.opens.again).toBe('pair-0');
+        const picked = screens.filter(({ steps }) => steps?.back === 'pair-1');
+        expect(picked.map(({ steps }) => steps?.forward)).toEqual(['pass-end', 'pass-end']);
+      }
+    });
+
+    it('asks a round of one outright, on the run', () => {
+      const screens = day(5);
+      const single = screens.find(({ ballot, steps }) => ballot && !steps);
+      expect(single?.content.header.startsWith(CIVIC_VOTES_COPY.he.duelLastInPass)).toBe(true);
+      expect(byId(screens, 'pair-1')?.opens.neither).toBe(single?.id);
+      expect(
+        screens.filter(({ steps }) => steps?.back === 'pair-1').map(({ steps }) => steps?.forward)
+      ).toEqual([single?.id, single?.id]);
+    });
+
+    it('alternates sides by round, as the section does', () => {
+      const screens = day(4);
+      const firstOf = (id: string) => byId(screens, id)?.content.answers?.[0]?.id;
+      expect(firstOf('pair-0')).toBe('q0');
+      expect(firstOf('pair-1')).toBe('q3');
+    });
+  });
+
+  describe('destinationOf', () => {
+    const laidOut = new Set(['pair-0', 'q1']);
+    const questions = new Set(['q1', 'q2']);
+
+    it('opens a laid-out screen', () => {
+      expect(destinationOf('q1', laidOut, questions)).toEqual({ kind: 'screen', root: 'q1' });
+    });
+
+    it('sends a question left out of the canvas to the readable site', () => {
+      expect(destinationOf('q2', laidOut, questions)).toEqual({ kind: 'readable', voteId: 'q2' });
+    });
+
+    it('goes nowhere for anything else', () => {
+      expect(destinationOf('pair-9', laidOut, questions)).toBeNull();
+    });
   });
 
   it('boards the closing variant by horizon, soonest first', () => {
@@ -152,10 +210,32 @@ describe('composeDay', () => {
     expect(failed[0].content.body[0]).toBe(CIVIC_VOTES_COPY.he.unavailable);
   });
 
-  it.each(variants)('%s: every screen knows its place in the day', (variant) => {
-    const day = composeDay(variant, input());
-    day.forEach(({ content }, at) => {
-      expect(content.progress).toEqual({ at: at + 1, of: day.length });
-    });
-  });
+  it.each(variants)(
+    '%s: the rail counts the run; an off-run screen stands at its pair',
+    (variant) => {
+      const day = composeDay(variant, input());
+      const run = day.filter(({ steps }) => !steps);
+      run.forEach(({ content }, at) => {
+        expect(content.progress).toEqual({ at: at + 1, of: run.length });
+      });
+      for (const screen of day.filter(({ steps }) => steps)) {
+        const back = run.findIndex(({ id }) => id === screen.steps?.back);
+        expect(back).toBeGreaterThanOrEqual(0);
+        expect(screen.content.progress).toEqual({ at: back + 1, of: run.length });
+      }
+    }
+  );
+
+  it.each(variants)(
+    '%s: every step of an off-run screen leads to a screen of the day',
+    (variant) => {
+      const day = composeDay(variant, input());
+      const ids = new Set(day.map(({ id }) => id));
+      for (const { steps } of day) {
+        if (!steps) continue;
+        expect(ids.has(steps.forward)).toBe(true);
+        expect(ids.has(steps.back)).toBe(true);
+      }
+    }
+  );
 });

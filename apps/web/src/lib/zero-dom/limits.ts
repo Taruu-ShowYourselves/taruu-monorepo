@@ -96,6 +96,11 @@ export const ZERO_DOM_LIMITS = {
      * result bar, the track the marks' stroke (bench7), which the model keeps.
      */
     rail: { fill: 0.25, track: 0.1 },
+    /**
+     * V5's tiers: a feature carries this share of the lead's lift above the
+     * floor, the lead all of it, a brief none (docs/ZERO_DOM.md §4 Versions).
+     */
+    featureLift: 0.5,
   },
   present: {
     /** A step between screens slides for this long. */

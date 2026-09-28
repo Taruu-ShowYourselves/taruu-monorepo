@@ -25,7 +25,7 @@ import {
 } from '@/lib/zero-dom/layout';
 import { VERSIONS, ZERO_DOM_LIMITS, type Version } from '@/lib/zero-dom/limits';
 import { openFrameChannel } from './channel';
-import { composeDay, SURFACE_WORDS, type Civic } from './day';
+import { composeDay, destinationOf, SURFACE_WORDS, type Civic, type DayScreen } from './day';
 import { createPresenter, type Keyframe, type Lift, type Scene } from './present';
 
 const { type, present, input } = ZERO_DOM_LIMITS;
@@ -35,8 +35,12 @@ interface Screen {
   readonly id: string;
   /** The open ballot a question screen asks; null on every other screen. */
   readonly ballot: CivicBallot | null;
+  /** The screen's root identity: the day's screen this page belongs to. */
+  readonly root: string;
   /** A choice's id to the root of the screen it opens. */
   readonly opens: Readonly<Record<string, string>>;
+  /** Off the day's run: where a step forward or back leads (`DayScreen.steps`). */
+  readonly steps: DayScreen['steps'];
   readonly page: Page;
   /** Everything the keyframe depends on; a keyframe under another key is stale. */
   readonly key: string;
@@ -153,7 +157,7 @@ function screensOf(
     titleScale: version.titleScale,
     now: Date.now(),
   });
-  return day.flatMap(({ id: root, ballot, content, opens }) => {
+  return day.flatMap(({ id: root, ballot, content, opens, steps }) => {
     let pages: Page[];
     try {
       pages = screenPages(content, frame, metrics);
@@ -168,8 +172,10 @@ function screensOf(
       const drawn = JSON.stringify([page.lines, page.answers, page.bars, page.rail]);
       return {
         id,
+        root,
         ballot,
         opens,
+        steps,
         page,
         key: [
           `${id}@${frame.width}x${frame.height}`,
@@ -373,9 +379,28 @@ async function main(): Promise<void> {
     pump();
   });
 
+  /** The first page of a day's screen, when it was laid out. */
+  const firstPage = (root: string) => screens.findIndex((screen) => screen.root === root);
+  /**
+   * A step: to the next page of the same screen; from an off-run screen, where
+   * its steps lead; otherwise along the day's run, past off-run screens.
+   */
   const step = (by: 1 | -1) => {
-    const next = index + by;
-    if (next >= 0 && next < screens.length) show(next, 'push');
+    const here = screens[index];
+    if (!here) return;
+    const next = screens[index + by];
+    if (next?.root === here.root) {
+      show(index + by, 'push');
+      return;
+    }
+    if (here.steps) {
+      const at = firstPage(by > 0 ? here.steps.forward : here.steps.back);
+      if (at >= 0) show(at, 'push');
+      return;
+    }
+    let at = index + by;
+    while (screens[at]?.steps) at += by;
+    if (at >= 0 && at < screens.length) show(at, 'push');
   };
   window.addEventListener('popstate', () => {
     show(resolve(new URL(window.location.href).searchParams.get('s')), 'none');
@@ -388,8 +413,13 @@ async function main(): Promise<void> {
     const screen = settled()?.screen;
     const opens = screen?.opens[answer.optionId];
     if (opens) {
-      // A screen left to the readable site opens nothing.
-      if (screens.some(({ id }) => id.startsWith(`${opens}.`))) show(resolve(`${opens}.0`), 'push');
+      const laidOut = new Set(screens.map(({ root }) => root));
+      const questions = new Set(civic.open.map(({ vote }) => vote.id));
+      const to = destinationOf(opens, laidOut, questions);
+      if (to?.kind === 'screen') show(firstPage(to.root), 'push');
+      else if (to?.kind === 'readable') {
+        window.location.assign(localePath(locale, `/votes/${to.voteId}`));
+      }
       return;
     }
     const ballot = screen?.ballot;

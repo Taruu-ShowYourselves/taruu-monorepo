@@ -263,3 +263,34 @@ describe('screenPages rail', () => {
     expect(page.rail).toEqual([]);
   });
 });
+
+describe('screenPages on a short frame', () => {
+  // Wide enough that the service's longest side sets the scale: 128 model px
+  // tall at 1200 x 200, 153.6 at 1200 x 240 - a floor headline fits, a 1.5 one does not.
+  const frame = modelFrame(1200, 240);
+
+  it('refuses a screen whose headline fits no page even at the floor', () => {
+    expect(() =>
+      screenPages(
+        { header: 'שאלה', title: 'כותרת', titleScale: 1.5, body: [] },
+        modelFrame(1200, 200),
+        metrics
+      )
+    ).toThrow(DoesNotFit);
+  });
+
+  it('sets a headline too tall for its scale at the floor', () => {
+    const pages = screenPages(
+      { header: 'שאלה', title: 'כותרת', titleScale: 1.5, body: [] },
+      frame,
+      metrics
+    );
+    for (const page of pages) {
+      for (const line of page.lines) {
+        expect(line.baseline).toBeLessThanOrEqual(frame.content.height);
+      }
+    }
+    const headline = pages.flatMap(({ lines }) => lines).find(({ text }) => text === 'כותרת');
+    expect(headline?.scale).toBe(1);
+  });
+});
