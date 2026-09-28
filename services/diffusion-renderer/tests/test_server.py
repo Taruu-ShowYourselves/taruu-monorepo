@@ -11,6 +11,7 @@ import pytest
 from PIL import Image
 
 from diffusion_renderer.config import PROMPTS as FIELD_PROMPTS
+from diffusion_renderer.inks import Gain, Inks, Planes, look_of
 from diffusion_renderer.pipeline import Frame
 from diffusion_renderer.protocol import (
     MAX_HEADER_BYTES,
@@ -108,7 +109,7 @@ class Recorder:
 
     def __init__(self) -> None:
         self.calls: list[tuple[float, float, str | None]] = []
-        self.layers: list[tuple[Image.Image, Image.Image, float]] = []
+        self.layers: list[tuple[Planes, Gain, Gain, Inks]] = []
         self.origins: list[tuple[int, int]] = []
 
     def render(
@@ -125,19 +126,20 @@ class Recorder:
 
     def render_glyphs(
         self,
-        layout: Image.Image,
-        glyphs: Image.Image,
+        planes: Planes,
         control: float,
         phase: float,
         prompt: str,
-        gain: float,
-        paper: tuple[int, int, int],
+        glyph_gain: Gain,
+        red_gain: Gain,
+        inks: Inks,
         origin: tuple[int, int] = (0, 0),
     ) -> Frame:
         self.calls.append((control, phase, prompt))
-        self.layers.append((layout, glyphs, gain))
+        self.layers.append((planes, glyph_gain, red_gain, inks))
         self.origins.append(origin)
-        return Frame(image=layout.convert("RGB"), latency_ms=1.0)
+        # Paints the look itself: the paper, the inks where the guide lays them.
+        return Frame(image=look_of(planes, inks, planes.size), latency_ms=1.0)
 
 
 def session(
@@ -314,19 +316,85 @@ def test_a_surface_is_painted_with_its_styles_prompt_and_control(surface):
     ]
 
 
-@EVERY_SURFACE
-def test_a_glyph_surface_reads_its_layout_and_glyphs_from_two_channels(surface):
-    assert surface.glyph_gain > 0
-    guide = Image.new("RGB", (16, 8), (0, 255, 255))
+def sheet(pixels: dict[tuple[int, int], tuple[int, int, int]], size=(16, 8)) -> bytes:
+    """A white guide with the given pixels set."""
+    guide = Image.new("RGB", size, (255, 255, 255))
+    for at, colour in pixels.items():
+        guide.putpixel(at, colour)
     buffer = io.BytesIO()
     guide.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def surface_frame(recorder: Recorder, header: dict[str, object], guide: bytes) -> Image.Image:
+    payload, _, _ = render_sync(recorder, parse_request(pack(header, guide)))
+    return Image.open(io.BytesIO(payload)).convert("RGB")
+
+
+@EVERY_SURFACE
+def test_a_glyph_surface_reads_its_layers_from_three_channels_at_the_rows_gains(surface):
+    assert surface.glyph_gain.stroke > 0 and surface.red_gain.stroke > 0
     header = {"type": "render", "revision": 1, "phase": 0.0, "style": surface.id}
     recorder = Recorder()
-    render_sync(recorder, parse_request(pack(header, buffer.getvalue())))
-    [(layout, glyphs, gain)] = recorder.layers
-    # Red is the layout the ControlNet follows, green the glyphs.
-    assert layout.getpixel((0, 0)) == 0 and glyphs.getpixel((0, 0)) == 255
-    assert gain == surface.glyph_gain
+    # A glyph (G cleared), a red mark (B cleared), a layout mark (R cleared).
+    guide = sheet({(0, 0): (255, 0, 255), (1, 0): (255, 255, 0), (2, 0): (0, 255, 255)})
+    render_sync(recorder, parse_request(pack(header, guide)))
+    [(planes, glyph_gain, red_gain, inks)] = recorder.layers
+    assert planes.glyphs.getpixel((0, 0)) == 255 and planes.red.getpixel((0, 0)) == 0
+    assert planes.red.getpixel((1, 0)) == 255 and planes.glyphs.getpixel((1, 0)) == 0
+    assert planes.layout.getpixel((2, 0)) == 0 and planes.bare.getpixel((3, 0)) == 255
+    assert (glyph_gain, red_gain, inks) == (surface.glyph_gain, surface.red_gain, surface.inks)
+
+
+def test_a_surface_prints_with_the_requests_palette_else_the_rows_inks():
+    surface = SURFACE_BY_ID["letterpress"]
+    header: dict[str, object] = {"type": "render", "revision": 1, "style": surface.id}
+    palette = {"paper": "#fdfdfc", "ink": "#191816", "spots": ["#e0301e"]}
+    recorder = Recorder()
+    render_sync(recorder, parse_request(pack({**header, "palette": palette}, sheet({}))))
+    render_sync(
+        recorder, parse_request(pack({**header, "palette": {**palette, "spots": []}}, sheet({})))
+    )
+    render_sync(recorder, parse_request(pack(header, sheet({}))))
+    assert [layer[3] for layer in recorder.layers] == [
+        Inks(paper=(253, 253, 252), ink=(25, 24, 22), red=(224, 48, 30)),
+        Inks(paper=(253, 253, 252), ink=(25, 24, 22), red=surface.inks.red),
+        surface.inks,
+    ]
+
+
+def test_a_surface_frames_bare_paper_settles_to_the_paper_it_prints_on():
+    # The double paints the look on the row's paper; the request asks for the
+    # site's. The bare pixels land on the site's paper, the inks stay. Each
+    # ink fills a JPEG block, so the codec does not smear it into the paper.
+    surface = SURFACE_BY_ID["letterpress"]
+    palette = {"paper": "#fdfdfc", "ink": "#191816", "spots": ["#e0301e"]}
+    header = {"type": "render", "revision": 1, "style": surface.id, "palette": palette}
+    guide = Image.new("RGB", (32, 8), (255, 255, 255))
+    guide.paste((255, 0, 255), (0, 0, 8, 8))
+    guide.paste((255, 255, 0), (8, 0, 16, 8))
+    buffer = io.BytesIO()
+    guide.save(buffer, format="PNG")
+    frame = surface_frame(Recorder(), header, buffer.getvalue())
+
+    def near(at: tuple[int, int], colour: tuple[int, int, int], within: int) -> bool:
+        return max(abs(a - b) for a, b in zip(frame.getpixel(at), colour, strict=True)) <= within
+
+    assert near((24, 4), (253, 253, 252), 3)
+    assert near((4, 4), (25, 24, 22), 6)
+    assert near((12, 4), (224, 48, 30), 8)
+
+
+def test_the_look_rows_print_the_sites_styles_as_blank_materials():
+    looks = {row.id: row.prompt_version for row in SURFACE_STYLES if row.id.endswith("-look")}
+    assert looks == {
+        "riso-look": "riso-v1",
+        "press-look": "press-v1",
+        "clay-look": "clay-v1",
+        "woodcut-look": "woodcut-v1",
+    }
+    for row in SURFACE_STYLES:
+        assert "blank" in row.prompt and "letters" not in row.prompt
 
 
 def test_a_civic_field_guide_renders_as_before():

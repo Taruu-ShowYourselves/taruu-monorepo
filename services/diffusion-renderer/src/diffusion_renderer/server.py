@@ -29,6 +29,7 @@ from PIL import Image, UnidentifiedImageError
 
 from .config import RendererConfig
 from .contract import PRINT_CONTRACT, upscale_bilinear
+from .inks import Inks, planes_of, settle
 from .pipeline import SNAP_GRID, SNAP_MIN, GuideRenderer
 from .protocol import (
     MAX_HEADER_BYTES,
@@ -42,7 +43,7 @@ from .protocol import (
 )
 from .restyle import blend, material, separate, to_sketch
 from .styles import BY_ID, STYLES
-from .surfaces import SURFACE_BY_ID
+from .surfaces import SURFACE_BY_ID, SurfaceStyle
 
 Request = RenderRequest | RestyleRequest | TextureRequest
 
@@ -254,21 +255,34 @@ def render_sync(renderer: GuideRenderer, request: Request) -> Rendered:
     guide = decode_image(request.guide_png, config.max_side)
     control, prompt = guide_terms(request)
     surface = SURFACE_BY_ID[request.style] if request.style is not None else None
-    if surface is not None and surface.glyph_gain > 0:
-        layout, glyphs, _ = guide.convert("RGB").split()
+    if surface is not None and surface.glyph_gain.stroke > 0:
+        planes = planes_of(guide)
+        inks = surface_inks(surface, request)
         frame = renderer.render_glyphs(
-            layout,
-            glyphs,
+            planes,
             control,
             request.phase,
             surface.prompt,
             surface.glyph_gain,
-            surface.paper,
+            surface.red_gain,
+            inks,
             request.offset,
         )
-    else:
-        frame = renderer.render(guide, control, request.phase, prompt, request.offset)
+        # Every surface frame's bare paper settles to the paper it prints on,
+        # so frames agree at a join (docs/REAL_TIME_DIFFUSION_UI.md §13.1).
+        return encode_jpeg(settle(frame.image, planes.bare, inks.paper)), frame.latency_ms, {}
+    frame = renderer.render(guide, control, request.phase, prompt, request.offset)
     return encode_jpeg(frame.image), frame.latency_ms, {}
+
+
+def surface_inks(surface: SurfaceStyle, request: RenderRequest) -> Inks:
+    """What a surface prints with: the request's palette - the client's design
+    tokens, its paper, its ink, its first spot the red - else the row's own."""
+    palette = request.palette
+    if palette is None:
+        return surface.inks
+    red = palette.spots[0] if palette.spots else surface.inks.red
+    return Inks(paper=palette.paper, ink=palette.ink, red=red)
 
 
 def echoes_of(request: RenderRequest) -> dict[str, object]:

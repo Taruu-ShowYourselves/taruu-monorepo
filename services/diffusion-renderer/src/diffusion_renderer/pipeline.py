@@ -25,6 +25,7 @@ from PIL import Image, ImageOps
 
 from . import noise
 from .config import RendererConfig
+from .inks import Gain, Inks, Planes, gain_of, look_of
 
 
 @dataclass(frozen=True)
@@ -142,28 +143,32 @@ class GuideRenderer:
     @torch.inference_mode()
     def render_glyphs(
         self,
-        layout: Image.Image,
-        glyphs: Image.Image,
+        planes: Planes,
         control_scale: float,
         phase: float,
         prompt: str,
-        gain: float,
-        paper: tuple[int, int, int],
+        glyph_gain: Gain,
+        red_gain: Gain,
+        inks: Inks,
         origin: tuple[int, int] = (0, 0),
     ) -> Frame:
-        """A surface whose letters the model keeps (docs/ZERO_DOM.md §2).
+        """A surface whose letters and red the model keeps (docs/ZERO_DOM.md §2,
+        docs/REAL_TIME_DIFFUSION_UI.md §13.3).
 
         The one-step model does not draw legible Hebrew from a sketch at any
         size: its ControlNet reads rows of glyphs as slabs. So the ControlNet
-        follows `layout` alone - marks, rules, no text - and the glyphs enter as
-        their own latent difference, E(ink on paper) - E(paper), added to the
-        model's denoised latent before its decoder. The letters keep their
-        strokes; the paper, the marks and the print around them are the model's,
-        and every pixel is the model's decoder output.
+        follows the layout layer alone - marks, rules, no text - and the inks
+        enter as their own latent difference, E(look) - E(paper), the look
+        being the paper with the glyph ink and the red drum where the guide
+        lays them, added to the model's denoised latent before its decoder,
+        each ink at its own gain by latent cell. One encoder pass. The letters
+        keep their strokes and the red its hue; the paper, the marks and the
+        print around them are the model's, and every pixel is the model's
+        decoder output.
         """
         started = time.perf_counter()
-        width, height = snap(layout.width), snap(layout.height)
-        control = to_control(layout).resize((width, height), Image.Resampling.BILINEAR)
+        width, height = snap(planes.size[0]), snap(planes.size[1])
+        control = to_control(planes.layout).resize((width, height), Image.Resampling.BILINEAR)
         latents = self.pipe(
             prompt_embeds=self.embeds_for(prompt),
             image=control,
@@ -175,10 +180,13 @@ class GuideRenderer:
             latents=self._noise_at(width, height, phase, origin),
             output_type="latent",
         ).images
-        ink = ImageOps.grayscale(glyphs).resize((width, height), Image.Resampling.BILINEAR)
-        look = Image.new("RGB", (width, height), paper)
-        look.paste((0, 0, 0), mask=ImageOps.invert(ink))
-        delta = self._encode(look) - self._paper_latent(width, height, paper)
+        delta = self._encode(look_of(planes, inks, (width, height))) - self._paper_latent(
+            width, height, inks.paper
+        )
+        cell = self.pipe.vae_scale_factor
+        gain = torch.from_numpy(
+            gain_of(planes, glyph_gain, red_gain, (width // cell, height // cell))
+        ).to(self.device, self.dtype)[None, None]
         pixels = self.pipe.vae.decode(
             (latents + gain * delta) / self.pipe.vae.config.scaling_factor, return_dict=False
         )[0]

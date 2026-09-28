@@ -369,12 +369,14 @@ prompt version. The payload stays JPEG, named in the header. A zero-DOM style is
 row of its own (`surfaces.py`) and never passes through Site Diffusion's blend or
 separation.
 
-**Two-layer guide.** A surface row with a glyph gain reads its guide as two
+**Three-layer guide.** A surface row with a glyph gain reads its guide as three
 layers on one white sheet: the red channel is the layout the ControlNet follows,
-the green channel the glyphs injected as their latent difference (§2). The
-client prints the layout in cyan and the glyphs in magenta, multiplied onto
-white, so each clears only its own channel. The row names its gain and the paper
-its glyphs are encoded on.
+the green channel the glyphs and the blue channel the red drum, both injected
+as one latent difference at their own gains (§2; docs/REAL_TIME_DIFFUSION_UI.md
+§13.3). The client prints the layout in blue, the glyphs in magenta and the red
+in yellow, multiplied onto white, so each clears only its own channels. The row
+names its gains; the paper the glyphs are encoded on, the ink and the red ride
+the request's `palette` (the client's design tokens), else the row's own.
 
 **Phase.** A screen's noise phase is a digest of its identity, so each screen
 keeps one look across renders and sizes.

@@ -27,7 +27,10 @@ URL = "ws://127.0.0.1:8790/ws"
 ORIGIN = "http://localhost:3100"
 FONT = pathlib.Path(__file__).resolve().parents[3] / "packages/design-tokens/fonts/Heebo[wght].ttf"
 FRAME = (1024, 512)
-LINES = ("אנחנו כאן כדי להזכיר לרשויות שהן בשירות הציבור, ותושבים מצביעים", "צמחים רעילים שתולים על מדרכות ציבוריות בעיר רעננה ובחולון")
+LINES = (
+    "אנחנו כאן כדי להזכיר לרשויות שהן בשירות הציבור, ותושבים מצביעים",
+    "צמחים רעילים שתולים על מדרכות ציבוריות בעיר רעננה ובחולון",
+)
 
 
 def document(width: int, height: int) -> Image.Image:
@@ -39,7 +42,12 @@ def document(width: int, height: int) -> Image.Image:
     y = 60
     for line in LINES:
         box = draw.textbbox((0, 0), line, font=font)
-        draw.text((width - 40 - (box[2] - box[0]) - box[0], y - box[1]), line, font=font, fill=(255, 0, 255))
+        draw.text(
+            (width - 40 - (box[2] - box[0]) - box[0], y - box[1]),
+            line,
+            font=font,
+            fill=(255, 0, 255),
+        )
         y += (box[3] - box[1]) + 60
     draw.rectangle((40, height - 60, width - 40, height - 56), fill=(255, 0, 255))
     draw.rectangle((width // 2 - 100, 300, width // 2 + 100, 420), fill=(0, 0, 255))
@@ -65,8 +73,18 @@ def mean_abs(a: Image.Image, b: Image.Image) -> float:
     return sum(diff.getdata()) / (a.width * a.height)
 
 
-async def render(socket, revision: int, guide: Image.Image, offset: tuple[int, int], style: str) -> Image.Image:
-    header = {"type": "render", "revision": revision, "style": style, "scene": f"bench23c:{revision}", "size": list(guide.size), "phase": 0.0, "offset": list(offset)}
+async def render(
+    socket, revision: int, guide: Image.Image, offset: tuple[int, int], style: str
+) -> Image.Image:
+    header = {
+        "type": "render",
+        "revision": revision,
+        "style": style,
+        "scene": f"bench23c:{revision}",
+        "size": list(guide.size),
+        "phase": 0.0,
+        "offset": list(offset),
+    }
     await socket.send(pack(header, png_of(guide)))
     answer, payload = unpack(await socket.recv())
     if answer.get("type") != "frame":
@@ -99,10 +117,22 @@ async def main() -> None:
         b_own_noise = await render(socket, 3, right, (0, 0), args.style)
         # Hard join at x = width with bleed: A painted to width + bleed, B from width - bleed.
         bleed = args.bleed
-        a_bled = (await render(socket, 4, sheet.crop((0, 0, width + bleed, height)), (0, 0), args.style)).crop((0, 0, width, height))
-        b_bled = (await render(socket, 5, sheet.crop((width - bleed, 0, width - bleed + width, height)), (width - bleed, 0), args.style)).crop((bleed, 0, width, height))
+        a_bled = (
+            await render(socket, 4, sheet.crop((0, 0, width + bleed, height)), (0, 0), args.style)
+        ).crop((0, 0, width, height))
+        b_bled = (
+            await render(
+                socket,
+                5,
+                sheet.crop((width - bleed, 0, width - bleed + width, height)),
+                (width - bleed, 0),
+                args.style,
+            )
+        ).crop((bleed, 0, width, height))
         a_hard = a
-        b_hard = (await render(socket, 6, sheet.crop((width, 0, width + width - band, height)), (width, 0), args.style))
+        b_hard = await render(
+            socket, 6, sheet.crop((width, 0, width + width - band, height)), (width, 0), args.style
+        )
     band_a = a.crop((second_x, 0, width, height))
     band_b = b.crop((0, 0, band, height))
     band_c = b_own_noise.crop((0, 0, band, height))
@@ -116,9 +146,12 @@ async def main() -> None:
     joined.paste(b.crop((band, 0, width, height)), (width, 0))
     joined.paste(blend, (second_x, 0))
     joined.save(out / f"{args.style}-joined.png")
+
     def seam(left_frame: Image.Image, right_frame: Image.Image, columns: int = 8) -> float:
         """Tone step across a hard join: the mean of the columns each side, on grey."""
-        lg = ImageOps.grayscale(left_frame.crop((left_frame.width - columns, 0, left_frame.width, height)))
+        lg = ImageOps.grayscale(
+            left_frame.crop((left_frame.width - columns, 0, left_frame.width, height))
+        )
         rg = ImageOps.grayscale(right_frame.crop((0, 0, columns, height)))
         return abs(sum(lg.getdata()) / (columns * height) - sum(rg.getdata()) / (columns * height))
 
@@ -130,16 +163,26 @@ async def main() -> None:
     bled.paste(a_bled, (0, 0))
     bled.paste(b_bled, (width, 0))
     bled.save(out / f"{args.style}-bled.png")
-    print(json.dumps({
-        "seamHard": round(seam(a_hard, b_hard), 1),
-        "seamBled": round(seam(a_bled, b_bled), 1),
-        "interiorStep": round(seam(a.crop((0, 0, width // 2, height)), a.crop((width // 2, 0, width, height))), 1),
-        "style": args.style,
-        "band": band,
-        "sharedField": round(mean_abs(band_a, band_b), 1),
-        "ownNoise": round(mean_abs(band_a, band_c), 1),
-        "texture": round(texture(a), 1),
-    }, indent=1))
+    print(
+        json.dumps(
+            {
+                "seamHard": round(seam(a_hard, b_hard), 1),
+                "seamBled": round(seam(a_bled, b_bled), 1),
+                "interiorStep": round(
+                    seam(
+                        a.crop((0, 0, width // 2, height)), a.crop((width // 2, 0, width, height))
+                    ),
+                    1,
+                ),
+                "style": args.style,
+                "band": band,
+                "sharedField": round(mean_abs(band_a, band_b), 1),
+                "ownNoise": round(mean_abs(band_a, band_c), 1),
+                "texture": round(texture(a), 1),
+            },
+            indent=1,
+        )
+    )
 
 
 if __name__ == "__main__":

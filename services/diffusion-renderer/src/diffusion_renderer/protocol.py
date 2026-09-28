@@ -91,6 +91,10 @@ class RenderRequest:
     # starting noise is the document's field cropped there (noise.py), so
     # neighbouring frames of one material agree across their join.
     offset: tuple[int, int] = (0, 0)
+    # A surface's inks - the client's design tokens: its paper, its ink, its
+    # first spot the red drum (docs/REAL_TIME_DIFFUSION_UI.md §13.3). Without
+    # one the surface row's own inks print.
+    palette: Palette | None = None
 
 
 @dataclass(frozen=True)
@@ -216,6 +220,7 @@ def parse_request(message: bytes) -> RenderRequest | RestyleRequest | TextureReq
         scene=_scene(header),
         size=_size(header),
         offset=_offset(header),
+        palette=_palette(header),
     )
 
 

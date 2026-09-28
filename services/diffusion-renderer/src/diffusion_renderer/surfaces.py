@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .inks import Gain, Inks
+
 PROMPTS: dict[str, str] = {
     "letterpress-v1": (
         "bold black hebrew letters printed on cream paper, letterpress poster typography, "
@@ -77,7 +79,36 @@ PROMPTS: dict[str, str] = {
         "rough grey concrete wall texture, weathered, blank, full frame, top-down flat lay, "
         "edge to edge texture, no objects, no edges, no shadows"
     ),
+    # The looks (docs/REAL_TIME_DIFFUSION_UI.md §13.2): the site's live-style
+    # prompts (styles.py) restated as blank materials edge to edge, as the v2
+    # materials are - the words and the red are the guide's, never the prompt's.
+    "riso-v1": (
+        "risograph screenprint newsprint cream paper texture, coarse halftone dot grain, "
+        "grainy, blank, full frame, top-down flat lay, edge to edge texture, no objects, "
+        "no edges, no shadows"
+    ),
+    "press-v1": (
+        "warm off-white newsprint paper texture, fine paper grain, letterpress impression, "
+        "editorial print, blank, full frame, top-down flat lay, edge to edge texture, "
+        "no objects, no edges, no shadows"
+    ),
+    "clay-v1": (
+        "pale plasticine clay surface texture, soft handmade, fingerprints, pastel, studio "
+        "light, blank, full frame, top-down flat lay, edge to edge texture, no objects, "
+        "no edges, no shadows"
+    ),
+    "woodcut-v1": (
+        "cream paper texture with faint woodcut relief print grain, hand-carved texture, "
+        "blank, full frame, top-down flat lay, edge to edge texture, no objects, no edges, "
+        "no shadows"
+    ),
 }
+
+
+NO_GAIN = Gain(stroke=0.0, fill=0.0)
+# The cream the glyph difference was benched on (bench11), black ink, and the
+# site's press red (packages/design-tokens/src/press.ts `red`).
+DEFAULT_INKS = Inks(paper=(238, 232, 218), ink=(0, 0, 0), red=(224, 48, 30))
 
 
 @dataclass(frozen=True)
@@ -85,12 +116,17 @@ class SurfaceStyle:
     id: str
     prompt_version: str
     control: float
-    # How strongly the guide's glyphs enter the model's latent (0: none, the
-    # guide is one sketch). Above 0 the guide is two layers: its red channel the
-    # layout the ControlNet follows, its green channel the glyphs.
-    glyph_gain: float = 0.0
-    # The paper the glyphs are encoded on; only their difference from it is added.
-    paper: tuple[int, int, int] = (238, 232, 218)
+    # How strongly the guide's glyphs enter the model's latent (stroke 0: none,
+    # the guide is one sketch). Above 0 the guide is three layers: its red
+    # channel the layout the ControlNet follows, its green channel the glyphs,
+    # its blue channel the red drum (inks.py), each ink at its own gain.
+    glyph_gain: Gain = NO_GAIN
+    red_gain: Gain = NO_GAIN
+    # What the row prints with when the request sends no palette: the paper
+    # its glyphs are encoded on and its bare pixels settle to, its glyph ink,
+    # its red. The site's tokens ride the request's palette (paper, ink,
+    # spots[0]) and take precedence, so the canvas prints the client's colours.
+    inks: Inks = DEFAULT_INKS
 
     @property
     def prompt(self) -> str:
@@ -103,16 +139,37 @@ class SurfaceStyle:
 # sheet, fold or envelope into the empty space, at 2.0 none, and the ten marks
 # still read as themselves (bench20, bench21, bench22).
 SURFACE_CONTROL = 2.0
+# The model draws no legible Hebrew from a sketch (docs/ZERO_DOM.md §2, bench8);
+# its glyph difference at gain 1.3 keeps the letters readable at an ink height
+# of 32 model px on a paper-only prompt (bench11), at every weight (bench24).
+# The glyph ink is strokes and rules; a fill of it is not drawn.
+GLYPH_GAIN = Gain(stroke=1.3, fill=1.3)
+# The red drum (bench26, the site's palette): a stroke decodes to the
+# palette's red at 1.0 as at 1.3; a fill at 1.3 decodes to (100, 2, 0), at 0.8
+# to (174, 37, 5), at 0.65 to (200, 73, 20) against the red (224, 48, 30) - the
+# nearest hue at 0.7, (192, 60, 14).
+RED_GAIN = Gain(stroke=1.0, fill=0.7)
+
+
+def _row(style_id: str, prompt_version: str) -> SurfaceStyle:
+    return SurfaceStyle(
+        style_id, prompt_version, SURFACE_CONTROL, glyph_gain=GLYPH_GAIN, red_gain=RED_GAIN
+    )
+
 
 SURFACE_STYLES: tuple[SurfaceStyle, ...] = (
-    # The model draws no legible Hebrew from a sketch (docs/ZERO_DOM.md §2,
-    # bench8); its glyph difference at gain 1.3 keeps the letters readable at an
-    # ink height of 32 model px on a paper-only prompt (bench11).
-    SurfaceStyle("letterpress", "paper-v4", control=SURFACE_CONTROL, glyph_gain=1.3),
-    SurfaceStyle("poster", "poster-v2", control=SURFACE_CONTROL, glyph_gain=1.3),
-    SurfaceStyle("newsprint", "newsprint-v2", control=SURFACE_CONTROL, glyph_gain=1.3),
-    SurfaceStyle("receipt", "receipt-v2", control=SURFACE_CONTROL, glyph_gain=1.3),
-    SurfaceStyle("wall", "wall-v2", control=SURFACE_CONTROL, glyph_gain=1.3),
+    _row("letterpress", "paper-v4"),
+    _row("poster", "poster-v2"),
+    _row("newsprint", "newsprint-v2"),
+    _row("receipt", "receipt-v2"),
+    _row("wall", "wall-v2"),
+    # The looks. Their ids end in "-look" because a surface id and a site style
+    # id each mean one thing on the wire, and the site's are riso, press, clay,
+    # woodcut.
+    _row("riso-look", "riso-v1"),
+    _row("press-look", "press-v1"),
+    _row("clay-look", "clay-v1"),
+    _row("woodcut-look", "woodcut-v1"),
 )
 
 SURFACE_BY_ID: dict[str, SurfaceStyle] = {style.id: style for style in SURFACE_STYLES}
