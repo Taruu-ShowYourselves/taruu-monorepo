@@ -1,0 +1,36 @@
+/**
+ * Materials (docs/REAL_TIME_DIFFUSION_UI.md §4): what a surface token means
+ * on the canvas. A component asks for a surface and an ink by name; the paint
+ * layer resolves the surface to a renderer style row and the ink to a colour
+ * from the press palette. Style ids are the `SurfaceStyle` rows of
+ * services/diffusion-renderer surfaces.py.
+ */
+
+import { press, type PressColor } from '@sync/design-tokens';
+
+export const RENDERER_STYLES = ['letterpress', 'poster', 'newsprint', 'receipt', 'wall'] as const;
+export type RendererStyle = (typeof RENDERER_STYLES)[number];
+
+/** The site's surfaces, each painted as one of the renderer's materials. */
+export const SURFACES = {
+  paper: 'letterpress',
+  'paper-2': 'newsprint',
+  desk: 'wall',
+  poster: 'poster',
+  receipt: 'receipt',
+} as const satisfies Record<string, RendererStyle>;
+export type Surface = keyof typeof SURFACES;
+
+/** The inks a glyph run can print in: press colours by role. */
+export const INKS = {
+  ink: 'ink',
+  soft: 'ink-soft',
+  faint: 'ink-faint',
+  red: 'red-dark',
+  blue: 'blue-ink',
+  green: 'green-ink',
+} as const satisfies Record<string, PressColor>;
+export type Ink = keyof typeof INKS;
+
+export const inkColor = (ink: Ink): string => press.colors[INKS[ink]];
+export const rendererStyle = (surface: Surface): RendererStyle => SURFACES[surface];
