@@ -12,6 +12,7 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import { packMessage } from '@sync/civic/living-consensus/frame-protocol';
+import { TOWN } from '../fixtures/towns';
 import { WebSocketServer } from 'ws';
 import { RUNTIME } from '../../src/runtime/limits';
 
@@ -502,6 +503,68 @@ test.describe('the canvas homepage', () => {
         before.keyframes
       );
       await expectCensus(page);
+    });
+
+    test.describe('a town from the device', () => {
+      const town = TOWN;
+      test.use({
+        geolocation: { latitude: town.lat, longitude: town.lng },
+        permissions: ['geolocation'],
+      });
+
+      /** Scrolls a choice into the viewport's upper third and presses it. */
+      const press = async (page: Page, id: string) => {
+        const before = (await stats(page))!;
+        const choice = before.choices.find((candidate) => candidate.id === id)!;
+        const viewportHeight = (page.viewportSize()?.height ?? 0) / before.scale;
+        await wheelTo(page, Math.max(0, choice.rect.y - viewportHeight / 3));
+        const rtd = (await stats(page))!;
+        const centre = centreOf(choice, rtd);
+        await page.mouse.click(centre.x, centre.y);
+      };
+
+      test('A4: locate asks before it counts; yes names the town, opens its desk, and it keeps', async ({
+        page,
+      }) => {
+        test.setTimeout(KEYFRAME_MS * 8);
+        await page.goto('/zero');
+        await allFrames(page);
+        const asked = (await stats(page))!;
+        // No town: no town desk, and the locality desk asks.
+        expect(asked.choices.some(({ id }) => id === 'local:ballot:title')).toBe(false);
+        expect(asked.choices.some(({ id }) => id === 'locality:locate')).toBe(true);
+
+        await page.mouse.move(720, 450);
+        await press(page, 'locality:locate');
+        // The match waits for the reader: a confirm appears, nothing is named yet.
+        await page.waitForFunction(
+          () =>
+            (globalThis as { __rtd?: Stats }).__rtd?.choices.some(
+              ({ id }) => id === 'locality:confirm'
+            ) ?? false,
+          undefined,
+          { timeout: KEYFRAME_MS }
+        );
+        expect(await page.evaluate(() => new URL(location.href).searchParams.get('m'))).toBeNull();
+
+        await press(page, 'locality:confirm');
+        // The URL names the town (Playwright learns of a replaceState a beat later).
+        await page.waitForURL((url) => url.searchParams.get('m') === town.name, {
+          timeout: RUNTIME.input.urlIdleMs * 4,
+        });
+        await allFrames(page);
+        const settled = (await stats(page))!;
+        expect(settled.choices.some(({ id }) => id === 'local:ballot:title')).toBe(true);
+        expect(settled.choices.some(({ id }) => id === 'locality:confirm')).toBe(false);
+        await expectCensus(page);
+
+        // The choice keeps on the device: a fresh visit without the URL's town opens its desk.
+        await page.goto('/zero');
+        await allFrames(page);
+        expect((await stats(page))!.choices.some(({ id }) => id === 'local:ballot:title')).toBe(
+          true
+        );
+      });
     });
   });
 });
