@@ -25,7 +25,8 @@ import {
 } from '@/lib/zero-dom/layout';
 import { VERSIONS, ZERO_DOM_LIMITS, type Version } from '@/lib/zero-dom/limits';
 import { openFrameChannel } from './channel';
-import { composeDay, destinationOf, SURFACE_WORDS, type Civic, type DayScreen } from './day';
+import { destinationOf, SURFACE_WORDS, type Civic, type DayScreen } from './day';
+import { composeSite } from './site';
 import { createPresenter, type Keyframe, type Lift, type Scene } from './present';
 
 const { type, present, input } = ZERO_DOM_LIMITS;
@@ -39,6 +40,8 @@ interface Screen {
   readonly root: string;
   /** A choice's id to the root of the screen it opens. */
   readonly opens: Readonly<Record<string, string>>;
+  /** A choice's id to the readable site's page it leaves for. */
+  readonly leaves: DayScreen['leaves'];
   /** Off the day's run: where a step forward or back leads (`DayScreen.steps`). */
   readonly steps: DayScreen['steps'];
   readonly page: Page;
@@ -149,7 +152,7 @@ function screensOf(
   locale: Locale,
   version: Version
 ): Screen[] {
-  const day = composeDay(version.variant, {
+  const day = composeSite(version.variant, {
     civic,
     locale,
     copy: CIVIC_VOTES_COPY[locale],
@@ -157,7 +160,7 @@ function screensOf(
     titleScale: version.titleScale,
     now: Date.now(),
   });
-  return day.flatMap(({ id: root, ballot, content, opens, steps }) => {
+  return day.flatMap(({ id: root, ballot, content, opens, leaves, steps }) => {
     let pages: Page[];
     try {
       pages = screenPages(content, frame, metrics);
@@ -175,6 +178,7 @@ function screensOf(
         root,
         ballot,
         opens,
+        leaves,
         steps,
         page,
         key: [
@@ -411,6 +415,11 @@ async function main(): Promise<void> {
     shown && transition === null && shown.key === screens[index]?.key ? shown : null;
   const activate = (answer: AnswerPlace) => {
     const screen = settled()?.screen;
+    const leaves = screen?.leaves?.[answer.optionId];
+    if (leaves) {
+      window.location.assign(localePath(locale, `/${leaves}`));
+      return;
+    }
     const opens = screen?.opens[answer.optionId];
     if (opens) {
       const laidOut = new Set(screens.map(({ root }) => root));

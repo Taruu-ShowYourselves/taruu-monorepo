@@ -6,6 +6,7 @@ import type { Locale } from '@/lib/i18n';
 import styles from './Colophon.module.css';
 import { CONTACT_EMAIL, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { localePath, localePrefix } from '@/lib/i18n';
+import { COLOPHON_COPY } from './Colophon.copy';
 
 const WHATSAPP_LINK = WHATSAPP_FOUNDERS_LINK;
 
@@ -18,104 +19,22 @@ interface ColophonProps {
   locale?: Locale;
 }
 
-interface ColophonCopy {
-  kicker: string;
-  subHead: string;
-  subHeadRed: string;
-  subHeadRedLive: string;
-  liveFlag: string;
-  wordmark: string;
-  tagline: string;
-  foundersCta: string;
-  contactLabel: string;
-  arrow: string;
-  navLabel: string;
-  productHead: string;
-  about: string;
-  votes: string;
-  economics: string;
-  treasury: string;
-  supportHead: string;
-  faq: string;
-  pricing: string;
-  contact: string;
-  legalHead: string;
-  privacy: string;
-  terms: string;
-  refund: string;
-  copyright: string;
-  credit: string;
-}
-
-const COPY: Record<Locale, ColophonCopy> = {
-  he: {
-    kicker: 'הישארו מעודכנים · SUBSCRIBE',
-    subHead: 'אל תפספסו את',
-    subHeadRed: 'ההצבעה הראשונה.',
-    subHeadRedLive: 'ההצבעה הבאה.',
-    liveFlag: 'ההצבעה פתוחה · LIVE',
-    wordmark: 'תַּרְאוּ',
-    tagline: 'פלטפורמה אזרחית. מודדים, מאמתים, מנגישים.',
-    foundersCta: 'קבוצת המייסדים',
-    contactLabel: 'כתבו לנו',
-    arrow: '←',
-    navLabel: 'ניווט תחתון',
-    productHead: 'המוצר',
-    about: 'אודות',
-    votes: 'הצבעות',
-    economics: 'כלכלה אזרחית',
-    treasury: 'שקיפות הקרן',
-    supportHead: 'תמיכה',
-    faq: 'שאלות נפוצות',
-    pricing: 'תמחור',
-    contact: 'יצירת קשר',
-    legalHead: 'משפטי',
-    privacy: 'מדיניות פרטיות',
-    terms: 'תנאי שימוש',
-    refund: 'מדיניות החזרים',
-    copyright: '© 2026 תַּרְאוּ · כל הזכויות שמורות',
-    credit: 'נבנה באהבה · saharbarak.dev',
-  },
-  en: {
-    kicker: 'Stay updated · הישארו מעודכנים',
-    subHead: 'Don’t miss',
-    subHeadRed: 'the first vote.',
-    subHeadRedLive: 'the next vote.',
-    liveFlag: 'Voting is open · LIVE',
-    wordmark: 'Taruu',
-    tagline: 'A civic platform. We measure, we verify, we make it public.',
-    foundersCta: 'The founders’ group',
-    contactLabel: 'Write to us',
-    arrow: '→',
-    navLabel: 'Footer navigation',
-    productHead: 'Product',
-    about: 'About',
-    votes: 'Votes',
-    economics: 'Civic economics',
-    treasury: 'Treasury transparency',
-    supportHead: 'Support',
-    faq: 'FAQ',
-    pricing: 'Pricing',
-    contact: 'Contact',
-    legalHead: 'Legal',
-    privacy: 'Privacy policy',
-    terms: 'Terms of use',
-    refund: 'Refund policy',
-    copyright: '© 2026 Taruu · All rights reserved',
-    credit: 'Built with love · saharbarak.dev',
-  },
-};
-
 export function Colophon({ locale = 'he' }: ColophonProps) {
-  const t = COPY[locale];
+  const t = COLOPHON_COPY[locale];
   const launched = Date.now() >= LAUNCH_AT;
   return (
     <footer id="subscribe" className={styles.colophon}>
       {/* Subscribe */}
       <div className={styles.subscribe}>
         <div className={styles.subLeft}>
-          <span className={styles.kicker}><span aria-hidden className={styles.tick} />{t.kicker}</span>
-          <h2 className={styles.subHead}>{t.subHead} <span className={styles.red}>{launched ? t.subHeadRedLive : t.subHeadRed}</span></h2>
+          <span className={styles.kicker}>
+            <span aria-hidden className={styles.tick} />
+            {t.kicker}
+          </span>
+          <h2 className={styles.subHead}>
+            {t.subHead}{' '}
+            <span className={styles.red}>{launched ? t.subHeadRedLive : t.subHeadRed}</span>
+          </h2>
         </div>
         <div className={styles.subRight}>
           {launched ? (
@@ -132,7 +51,9 @@ export function Colophon({ locale = 'he' }: ColophonProps) {
       {/* Colophon / imprint */}
       <div className={styles.imprint}>
         <div className={styles.brand}>
-          <Link href={localePath(locale)} className={styles.wordmark}>{t.wordmark}</Link>
+          <Link href={localePath(locale)} className={styles.wordmark}>
+            {t.wordmark}
+          </Link>
           <p className={styles.tagline}>{t.tagline}</p>
           <NewsButton
             href={WHATSAPP_LINK}

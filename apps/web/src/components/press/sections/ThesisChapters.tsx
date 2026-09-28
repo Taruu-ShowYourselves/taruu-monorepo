@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { THESIS_BEATS } from '@/components/press/CinematicIntro/thesisBeats';
+import { emphasisParts, THESIS_BEATS } from '@/components/press/CinematicIntro/thesisBeats';
 import { ChapterCta, type ChapterCtaKind } from './ChapterCta';
 import { Reveal } from './Reveal';
 import type { Locale } from '@/lib/i18n';
@@ -39,8 +39,8 @@ const COPY: Record<Locale, ChapterCopy> = {
 
 /** `*text*` marks emphasis in the shared copy; set it in the house stress. */
 function withEmphasis(text: string): ReactNode[] {
-  return text.split(/\*([^*]+)\*/g).map((part, index) =>
-    index % 2 === 1 ? (
+  return emphasisParts(text).map(({ text: part, stressed }, index) =>
+    stressed ? (
       <b key={index} className={styles.stress}>
         {part}
       </b>
@@ -106,36 +106,30 @@ export function ThesisChapters({
         const beat = beats[beatIndex];
         const { node, washed, stacked } = resolveBackdrop(backdrops[index] ?? null);
         return (
-        <section
-          key={beat.head}
-          className={`${styles.chapter}${stacked ? ` ${styles.chapterStacked}` : ''}`}
-          /* "hold": the pinned dock stands over the chapters while they are
+          <section
+            key={beat.head}
+            className={`${styles.chapter}${stacked ? ` ${styles.chapterStacked}` : ''}`}
+            /* "hold": the pinned dock stands over the chapters while they are
              on screen and tucks away elsewhere - see Masthead. */
-          data-nav-reveal="hold"
-          aria-label={`${t.sectionAria} - ${t.chapterUnit} ${index + 1}`}
-        >
-          <Reveal />
-          {node ? (
-            <div
-              className={`${styles.backdrop} ${washed ? styles.washed : ''}`}
-              aria-hidden
-              inert
-            >
-              {washed ? (
-                <div className={styles.washInner}>{node}</div>
-              ) : (
-                node
-              )}
-            </div>
-          ) : null}
-          <div className={styles.copy}>
-            <h2 className={styles.head}>{withEmphasis(beat.head)}</h2>
-            {beat.note ? (
-              <p className={styles.note}>{withEmphasis(beat.note)}</p>
+            data-nav-reveal="hold"
+            aria-label={`${t.sectionAria} - ${t.chapterUnit} ${index + 1}`}
+          >
+            <Reveal />
+            {node ? (
+              <div
+                className={`${styles.backdrop} ${washed ? styles.washed : ''}`}
+                aria-hidden
+                inert
+              >
+                {washed ? <div className={styles.washInner}>{node}</div> : node}
+              </div>
             ) : null}
-            <ChapterCta kind={CTA_KINDS[beatIndex]} locale={locale} />
-          </div>
-        </section>
+            <div className={styles.copy}>
+              <h2 className={styles.head}>{withEmphasis(beat.head)}</h2>
+              {beat.note ? <p className={styles.note}>{withEmphasis(beat.note)}</p> : null}
+              <ChapterCta kind={CTA_KINDS[beatIndex]} locale={locale} />
+            </div>
+          </section>
         );
       })}
     </>

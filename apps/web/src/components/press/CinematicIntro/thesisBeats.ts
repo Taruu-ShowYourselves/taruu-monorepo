@@ -70,10 +70,32 @@ export const OPENING_COPY: Record<Locale, OpeningCopy> = {
     cta: 'תראו להם',
   },
   en: {
-    headline:
-      'We are here to remind the authorities that they are *in the service of the public*.',
+    headline: 'We are here to remind the authorities that they are *in the service of the public*.',
     standfirst:
       'Civilians vote on the topics that concern them, form civilian majorities, and build a mandate - one the authorities must honour, or lose their legitimacy.',
     cta: 'Show them',
   },
 };
+
+/** A run of copy, stressed or not. */
+export interface EmphasisPart {
+  readonly text: string;
+  readonly stressed: boolean;
+}
+
+/**
+ * The copy's emphasis grammar, parsed once: `*text*` is stressed. Every
+ * renderer - the intro, the chapters, the zero-DOM canvas - sets the parts in
+ * its own stress style.
+ */
+export const emphasisParts = (text: string): EmphasisPart[] =>
+  text
+    .split(/\*([^*]+)\*/g)
+    .map((part, index) => ({ text: part, stressed: index % 2 === 1 }))
+    .filter(({ text: part }) => part.length > 0);
+
+/** The copy without its emphasis marks. */
+export const plainOf = (text: string): string =>
+  emphasisParts(text)
+    .map(({ text: part }) => part)
+    .join('');

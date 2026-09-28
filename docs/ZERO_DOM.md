@@ -245,6 +245,22 @@ A screen's choices either answer its ballot (a question screen, §7) or open
 another screen of the day; a pick is navigation and is never recorded. A choice
 into a question left out of the canvas opens that question's readable page.
 
+**The site around the day.** The surface is the site, not only its votes: a
+version's day stands inside the homepage's own order, every word from the copy
+the readable site prints (`src/zero/site.ts`), none written for the canvas.
+
+| Part | Screens | Copy |
+|---|---|---|
+| Opening | the purpose line at the headline's size and the mechanism; no choice - a step down starts the day - so nothing makes the headline give way | `OPENING_COPY` |
+| The day | the version's variant (above) | the civic section |
+| How to join | the ask and its three routes as choices; each route a screen of its own, off the run, whose one choice leaves for the page the route starts on | `HOW_TO_JOIN_COPY` |
+| The argument | the four claims, one screen each - listened to, a civilian majority, a score, a court | `THESIS_BEATS` |
+| Colophon | the ask to stay and the tagline; choices leaving for about, questions, privacy and terms | `COLOPHON_COPY` |
+
+A choice either opens a screen of the site or leaves for a page of the readable
+site - never both. Copy emphasis (`*text*`) is one grammar, parsed once
+(`emphasisParts`); the canvas sets the stressed words in the line's own ink.
+
 **The run.** A day is a run of screens stepped through in order, and screens off
 the run, reached only through a choice, each naming where a step forward and a
 step back lead. A duel's picked question is off the run: forward goes on to the

@@ -25,7 +25,7 @@ import {
 } from "./israel-map";
 import { structureKnessetTitle } from "./knesset-title";
 import { LedgerMark, type LedgerMarkKind } from "./ledgerMarks";
-import { OPENING_COPY, THESIS_BEATS } from "./thesisBeats";
+import { emphasisParts, OPENING_COPY, THESIS_BEATS } from "./thesisBeats";
 import styles from "./CinematicIntro.module.css";
 import { easings } from "@sync/design-tokens/animations";
 
@@ -337,8 +337,8 @@ const KNESSET_SCOPE = /כנסת|ארצי|ישראל/;
  * emphasis impossible to move without touching the component.
  */
 function withEmphasis(text: string): ReactNode[] {
-  return text.split(/\*([^*]+)\*/g).map((part, index) =>
-    index % 2 === 1 ? (
+  return emphasisParts(text).map(({ text: part, stressed }, index) =>
+    stressed ? (
       <b key={index} className={styles.stress}>
         {part}
       </b>

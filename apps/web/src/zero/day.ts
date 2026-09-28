@@ -52,6 +52,8 @@ export interface DayScreen {
   readonly content: ScreenContent;
   /** A choice's id to the root of the screen it opens. */
   readonly opens: Readonly<Record<string, string>>;
+  /** A choice's id to the readable site's page it leaves for (locale-relative). */
+  readonly leaves?: Readonly<Record<string, string>>;
   /**
    * An off-run screen, reached only through a choice, and the screens a step
    * forward or back leads to from it; a screen without steps is on the day's
@@ -100,7 +102,8 @@ export interface DayInput {
   readonly now: number;
 }
 
-const joined = (...parts: readonly (string | null | false)[]) => parts.filter(Boolean).join(' · ');
+export const joined = (...parts: readonly (string | null | false)[]) =>
+  parts.filter(Boolean).join(' · ');
 
 /**
  * A question's line under its headline: on the day's first question, how to
@@ -143,16 +146,25 @@ function question(
 }
 
 /** A screen of choices, each opening the screen named by its id. */
-function choices(
+/** A choice: it opens a screen of the site, or leaves for a page of the readable site. */
+export type Pick =
+  | { readonly id: string; readonly label: string; readonly opens: string }
+  | { readonly id: string; readonly label: string; readonly leaves: string };
+
+/** A screen of choices, each opening the screen - or leaving for the page - it names. */
+export function choices(
   id: string,
   content: Omit<ScreenContent, 'answers'>,
-  picks: readonly { id: string; label: string; opens: string }[]
+  picks: readonly Pick[]
 ): DayScreen {
+  const opens = picks.flatMap((pick) => ('opens' in pick ? [[pick.id, pick.opens]] : []));
+  const leaves = picks.flatMap((pick) => ('leaves' in pick ? [[pick.id, pick.leaves]] : []));
   return {
     id,
     ballot: null,
     content: { ...content, answers: picks.map(({ id: pick, label }) => ({ id: pick, label })) },
-    opens: Object.fromEntries(picks.map((pick) => [pick.id, pick.opens])),
+    opens: Object.fromEntries(opens),
+    ...(leaves.length ? { leaves: Object.fromEntries(leaves) } : {}),
   };
 }
 
@@ -423,12 +435,17 @@ const COMPOSERS: Record<DayVariant, (input: DayInput) => DayScreen[]> = {
  * none now, or none readable - every variant opens on one notice saying which,
  * followed by the record.
  */
-export function composeDay(variant: DayVariant, input: DayInput): DayScreen[] {
-  const day = dayOf(variant, input);
-  const run = day.filter(({ steps }) => !steps).map(({ id }) => id);
-  // An off-run screen stands at the place of the screen it steps back to.
+export const composeDay = (variant: DayVariant, input: DayInput): DayScreen[] =>
+  placed(dayOf(variant, input));
+
+/**
+ * Each screen's place in the run (the rail); an off-run screen stands at the
+ * place of the screen it steps back to.
+ */
+export function placed(screens: readonly DayScreen[]): DayScreen[] {
+  const run = screens.filter(({ steps }) => !steps).map(({ id }) => id);
   const place = (screen: DayScreen) => run.indexOf(screen.steps?.back ?? screen.id) + 1;
-  return day.map((screen) => ({
+  return screens.map((screen) => ({
     ...screen,
     content: { ...screen.content, progress: { at: place(screen), of: run.length } },
   }));
