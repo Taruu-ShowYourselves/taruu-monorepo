@@ -4,6 +4,38 @@
  * Base: 16px
  */
 
+/**
+ * The type scale's rule: every size below is `base * ratio ** step`, rounded
+ * to a tenth. `steps` names each size's exponent; a consumer that sets type at
+ * another base (the canvas anchors step 0 at the model's ink floor) derives
+ * from the rule, never from the px table.
+ */
+export const typeScale = {
+  ratio: 1.2,
+  base: 16,
+  steps: {
+    xs: -2,
+    sm: -1,
+    base: 0,
+    lg: 1,
+    xl: 2,
+    '2xl': 3,
+    '3xl': 4,
+    '4xl': 5,
+    '5xl': 6,
+    '6xl': 7,
+    '7xl': 8,
+    '8xl': 9,
+    '9xl': 10,
+  },
+} as const;
+
+export type TypeStep = keyof typeof typeScale.steps;
+
+/** A size on the scale at `base` px: step 0 is `base`, each step `ratio` times the one below. */
+export const sizeAtStep = (step: number, base: number = typeScale.base): number =>
+  base * typeScale.ratio ** step;
+
 export const typography = {
   // Font Families
   fonts: {
