@@ -66,4 +66,5 @@ class RendererConfig:
             host=os.environ.get("DIFFUSION_HOST", base.host),
             port=int(os.environ.get("DIFFUSION_PORT", base.port)),
             texture_width=int(os.environ.get("DIFFUSION_TEXTURE_WIDTH", base.texture_width)),
+            max_side=int(os.environ.get("DIFFUSION_MAX_SIDE", base.max_side)),
         )

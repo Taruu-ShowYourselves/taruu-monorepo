@@ -17,3 +17,9 @@ def test_an_unknown_prompt_version_fails_loudly(monkeypatch):
     monkeypatch.setenv("DIFFUSION_PROMPT", "nope")
     with pytest.raises(KeyError):
         _ = RendererConfig.from_env().prompt
+
+
+def test_the_largest_guide_side_comes_from_the_environment(monkeypatch):
+    assert RendererConfig.from_env().max_side == RendererConfig().max_side
+    monkeypatch.setenv("DIFFUSION_MAX_SIDE", "1536")
+    assert RendererConfig.from_env().max_side == 1536
