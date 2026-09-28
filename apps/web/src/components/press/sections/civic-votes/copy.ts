@@ -113,6 +113,13 @@ export interface CivicVotesCopy {
   readonly noticeLink: string;
   /** A question that closed while on screen is not passed on. */
   readonly noticeClosed: string;
+  /** V1's path: what happens with an answer, asked as the resident would. */
+  readonly pathAsk: string;
+  readonly pathRaised: string;
+  readonly pathOpen: string;
+  readonly pathAnswered: string;
+  readonly pathCloses: (at: string) => string;
+  readonly pathPublic: string;
   /** What a forwarded notice says, beside the question and its link. */
   readonly noticeWords: NoticeWords;
 }
@@ -255,6 +262,12 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     noticeCopyFailed: 'לא הצלחנו להעתיק. הקישור כאן - סמנו והעתיקו:',
     noticeLink: 'קישור לנושא',
     noticeClosed: 'השאלה הזו כבר נסגרה.',
+    pathAsk: 'מה קורה עם התשובה שלי?',
+    pathRaised: 'תושבים העלו את השאלה',
+    pathOpen: 'פתוחה לתשובות - עכשיו',
+    pathAnswered: 'התשובה שלך נקלטה',
+    pathCloses: (at) => `נסגרת ב־${at}`,
+    pathPublic: 'אחרי הסגירה התוצאה גלויה לכולם, בעמוד השאלה',
     noticeWords: {
       byline: (town) => `שאלה לתושבי ${town} · תַּרְאוּ`,
       closes: (left, at) => `נסגרת ${left} (${at})`,
@@ -382,6 +395,12 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     noticeCopyFailed: 'The link could not be copied. Here it is - select and copy:',
     noticeLink: 'Link to the topic',
     noticeClosed: 'This question has already closed.',
+    pathAsk: 'What happens with my answer?',
+    pathRaised: 'Residents raised the question',
+    pathOpen: 'Open for answers - now',
+    pathAnswered: 'Your answer is in',
+    pathCloses: (at) => `Closes ${at}`,
+    pathPublic: "Once it closes, the result is public to everyone on the question's page",
     noticeWords: {
       byline: (town) => `A question for the residents of ${town} · Taruu`,
       closes: (left, at) => `Closes ${left} (${at})`,

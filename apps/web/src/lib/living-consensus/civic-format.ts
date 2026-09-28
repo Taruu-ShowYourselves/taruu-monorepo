@@ -3,6 +3,7 @@
  * hand-built format). Pure; the locale is an argument.
  */
 
+import { CIVIC_TIME_ZONE } from '@sync/shared';
 import type { Locale } from '@/lib/i18n';
 import { hoursLeft } from './pressure';
 
@@ -24,6 +25,21 @@ export function formatTimeLeft(endDate: string, now: number, locale: Locale): st
   const left = timeLeftOf(endDate, now);
   if (!left) return null;
   return new Intl.RelativeTimeFormat(locale, { numeric: 'always' }).format(left.value, left.unit);
+}
+
+/**
+ * "29 Sept 2026, 18:52" - a moment on the civic clock, whatever the device's
+ * zone: a deadline read in a forwarded message or a path must name the day
+ * and hour it is in the town.
+ */
+export function formatCivicDate(iso: string, locale: Locale): string | null {
+  const at = Date.parse(iso);
+  if (!Number.isFinite(at)) return null;
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: CIVIC_TIME_ZONE,
+  }).format(at);
 }
 
 /** "3 days ago" / "לפני 3 ימים" - when a count was observed. */

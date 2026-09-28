@@ -18,7 +18,14 @@ import { countOf, formatCount } from '@/lib/living-consensus/civic-format';
 import { CIVIC_VOTES } from '@/lib/living-consensus/params';
 import type { CivicVotesCopy } from './copy';
 import { Facts } from './Facts';
-import { AnswerGroup, AnsweredHere, SourceLine, TimeLeft, type Answer } from './parts';
+import {
+  AnswerGroup,
+  AnsweredHere,
+  AnswerPath,
+  SourceLine,
+  TimeLeft,
+  type Answer,
+} from './parts';
 import styles from './CivicVotes.module.css';
 
 interface NextQuestionProps {
@@ -181,6 +188,7 @@ export function NextQuestion({
           pendingId={pendingId}
           answered={answered.get(ballot.vote.id) ?? null}
         />
+        <AnswerPath ballot={ballot} locale={locale} t={t} answered={answered.has(ballot.vote.id)} />
         <div className={styles.evidence}>
           <SourceLine ballot={ballot} locale={locale} t={t} now={now} />
           <AnsweredHere ballot={ballot} locale={locale} t={t} />

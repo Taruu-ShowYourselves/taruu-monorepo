@@ -3,7 +3,12 @@
 import type { CSSProperties, MouseEvent } from 'react';
 import type { Locale } from '@/lib/i18n';
 import type { CivicBallot, SourceActivity } from '@/lib/living-consensus/ballot';
-import { countOf, formatAgo, formatTimeLeft } from '@/lib/living-consensus/civic-format';
+import {
+  countOf,
+  formatAgo,
+  formatCivicDate,
+  formatTimeLeft,
+} from '@/lib/living-consensus/civic-format';
 import type { CivicVotesCopy } from './copy';
 import { Facts } from './Facts';
 import styles from './CivicVotes.module.css';
@@ -107,6 +112,40 @@ export function AnswerGroup({
         </span>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * What happens with an answer, for the resident who asks: the question was
+ * raised by residents, it is open now (the current step, and "your answer is
+ * in" once a ballot is recorded), it closes on a date on the civic clock, and
+ * then its result is public on the question's page - which is what the page
+ * does, and all it promises (§2: Taruu's consultation, not a municipal
+ * decision). Closed until asked, so the card stays one question.
+ */
+export function AnswerPath({
+  ballot,
+  locale,
+  t,
+  answered,
+}: PartProps & { answered: boolean }) {
+  const closes = formatCivicDate(ballot.vote.endDate, locale);
+  return (
+    <details className={styles.path}>
+      <summary className={styles.pathAsk}>{t.pathAsk}</summary>
+      <ol className={styles.pathSteps}>
+        <li className={styles.pathStep}>{t.pathRaised}</li>
+        <li className={styles.pathStep} aria-current="step">
+          {answered ? t.pathAnswered : t.pathOpen}
+        </li>
+        {closes ? (
+          <li className={styles.pathStep}>
+            <time dateTime={ballot.vote.endDate}>{t.pathCloses(closes)}</time>
+          </li>
+        ) : null}
+        <li className={styles.pathStep}>{t.pathPublic}</li>
+      </ol>
+    </details>
   );
 }
 

@@ -10,7 +10,7 @@
 
 import type { Locale } from '@/lib/i18n';
 import { isOpenAt, type CivicBallot } from './ballot';
-import { formatTimeLeft } from './civic-format';
+import { formatCivicDate, formatTimeLeft } from './civic-format';
 import { composeQueue } from './civic-votes';
 import { CIVIC_VOTES } from './params';
 
@@ -72,12 +72,8 @@ export function forwardNotice(
 ): ForwardedNotice | null {
   if (!isOpenAt(ballot, now)) return null;
   const left = formatTimeLeft(ballot.vote.endDate, now, locale);
-  if (!left) return null;
-  const at = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: CIVIC_VOTES.timeZone,
-  }).format(new Date(ballot.vote.endDate));
+  const at = formatCivicDate(ballot.vote.endDate, locale);
+  if (!left || !at) return null;
   const title = ballot.vote.title;
   return {
     title,

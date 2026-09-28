@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   agree,
   countOf,
+  formatCivicDate,
   formatCount,
   formatTimeLeft,
   timeLeftOf,
@@ -12,6 +13,13 @@ const NOW = Date.parse('2026-09-28T00:00:00.000Z');
 const at = (hours: number) => new Date(NOW + hours * 3_600_000).toISOString();
 
 describe('civic format', () => {
+  it('names a moment on the civic clock, whatever the device zone', () => {
+    // 19:00 UTC on 28 September is 22:00 in Jerusalem (IDT, UTC+3).
+    expect(formatCivicDate('2026-09-28T19:00:00.000Z', 'en')).toMatch(/28.*2026.*10:00\s?PM/);
+    expect(formatCivicDate('2026-09-28T19:00:00.000Z', 'he')).toMatch(/22:00/);
+    expect(formatCivicDate('never', 'he')).toBeNull();
+  });
+
   it('reads time left in the largest honest unit, rounded up', () => {
     expect(timeLeftOf(at(0.2), NOW)).toEqual({ value: 12, unit: 'minute' });
     expect(timeLeftOf(at(5.1), NOW)).toEqual({ value: 6, unit: 'hour' });

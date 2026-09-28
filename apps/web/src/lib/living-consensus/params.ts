@@ -243,8 +243,6 @@ export const CIVIC_VOTES = {
    * fills its rows.
    */
   noticeboard: { notices: 6, columns: 3 },
-  /** The civic clock a forwarded deadline is written in - the ledger's towns are Israel's. */
-  timeZone: 'Asia/Jerusalem',
   /** Search: results shown for a query. */
   searchResults: 20,
   /** Towns set as direct links in the scope bar; the rest open from "all". */
