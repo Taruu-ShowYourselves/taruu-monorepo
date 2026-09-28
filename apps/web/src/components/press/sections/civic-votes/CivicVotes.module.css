@@ -241,10 +241,22 @@
 }
 
 .answers[data-size='compact'] .answer {
+  position: relative;
   min-block-size: var(--space-8);
   padding: var(--space-1) var(--space-3);
   border-width: var(--np-rule);
   font-size: var(--text-base);
+}
+
+/* A compact answer is drawn at --space-8 but pressed at --space-12: its hit
+   area reaches past the border by half the difference each side, invisibly,
+   so the row keeps its measure and the target keeps the section's minimum.
+   The inset is measured from the padding box, so the border is added back. */
+.answers[data-size='compact'] .answer::after {
+  content: '';
+  position: absolute;
+  inset-block: calc((var(--space-8) - var(--space-12)) / 2 - var(--np-rule));
+  inset-inline: 0;
 }
 
 .answer:hover {
