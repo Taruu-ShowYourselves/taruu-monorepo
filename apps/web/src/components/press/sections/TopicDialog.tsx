@@ -70,7 +70,6 @@ interface DialogCopy {
   ended: string;
   votesStat: string;
   optionsStat: string;
-  participantsStat: string;
   /** The desk's heat figure - how hot the source discussion runs - named, never a bare number. */
   heatStat: string;
   proposalKicker: string;
@@ -127,7 +126,6 @@ const COPY: Record<Locale, DialogCopy> = {
     ended: 'הסתיים',
     votesStat: 'קולות',
     optionsStat: 'אפשרויות',
-    participantsStat: 'משתתפים',
     heatStat: 'חום הדיון',
     proposalKicker: 'ההצעה · THE PROPOSAL',
     docKicker: 'מה על השולחן · THE DOCUMENT',
@@ -160,7 +158,6 @@ const COPY: Record<Locale, DialogCopy> = {
     ended: 'Ended',
     votesStat: 'votes',
     optionsStat: 'options',
-    participantsStat: 'participants',
     heatStat: 'discussion heat',
     proposalKicker: 'THE PROPOSAL',
     docKicker: 'What is on the table · THE DOCUMENT',
@@ -605,9 +602,12 @@ function TopicDialogBody({
 
         {/* One label per figure; the value leads visually, the label leads in reading order. */}
         <dl className={styles.stats}>
+          {/* Turnout, not a tally: cast_vote moves the option count and the participant
+              count in one transaction, so this is the answer count and says nothing of
+              which way anyone answered. */}
           <div className={styles.stat}>
             <dt className={styles.statLabel}>{t.votesStat}</dt>
-            <dd className={styles.statValue}>{count(totalVotes)}</dd>
+            <dd className={styles.statValue}>{count(topic.participantCount)}</dd>
           </div>
           <div className={styles.stat}>
             <dt className={styles.statLabel}>{t.optionsStat}</dt>
@@ -620,10 +620,6 @@ function TopicDialogBody({
                 ? (formatTimeLeft(topic.endDate, Date.now(), locale) ?? t.ended)
                 : (formatCivicDay(topic.endDate, locale) ?? t.ended)}
             </dd>
-          </div>
-          <div className={styles.stat}>
-            <dt className={styles.statLabel}>{t.participantsStat}</dt>
-            <dd className={styles.statValue}>{count(topic.participantCount)}</dd>
           </div>
           {heat !== null ? (
             <div className={styles.stat}>
