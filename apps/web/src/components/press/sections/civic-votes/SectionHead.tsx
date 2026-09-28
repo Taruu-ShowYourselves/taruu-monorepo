@@ -71,7 +71,8 @@ export function SectionHead({
   return (
     <header className={styles.head} aria-busy={busy || undefined}>
       <p className={styles.kicker}>{t.kicker}</p>
-      <h2 id={headId} className={styles.town}>
+      {/* Focus lands here when a topic answered from the section has left it (`focusAfter`). */}
+      <h2 id={headId} className={styles.town} tabIndex={-1}>
         {town ?? t.allTowns}
       </h2>
       <p className={styles.deck}>{t.deck}</p>

@@ -223,6 +223,13 @@ function useTopicDetail(voteId: string | null): TopicDetail | null {
   return detail;
 }
 
+/**
+ * Where focus goes when the sheet closes: an element, or a function that
+ * names one at close time - the control that opened the sheet may have been
+ * replaced while it was open.
+ */
+export type ReturnFocus = HTMLElement | null | (() => HTMLElement | null);
+
 interface TopicDialogProps {
   /** The open entry, or null when the dialog is shut. */
   entry: DeskEntry | null;
@@ -236,7 +243,7 @@ interface TopicDialogProps {
    * Where focus goes when the sheet closes - the control that opened it. The
    * sheet is opened programmatically, with no Radix trigger to return to.
    */
-  returnFocus?: HTMLElement | null;
+  returnFocus?: ReturnFocus;
   /** A ballot was recorded in this sheet - the caller may move on. */
   onCast?: (voteId: string, optionId: string) => void;
   onClose: () => void;
@@ -281,9 +288,10 @@ export function TopicDialog({
           data-lenis-prevent
           aria-describedby={undefined}
           onCloseAutoFocus={(event) => {
-            if (!returnFocus?.isConnected) return;
+            const target = typeof returnFocus === 'function' ? returnFocus() : returnFocus;
+            if (!target?.isConnected) return;
             event.preventDefault();
-            returnFocus.focus();
+            target.focus();
           }}
         >
           {entry && topic ? (
@@ -543,6 +551,8 @@ function TopicDialogBody({
         <aside className={styles.panel}>
           {showFlow ? (
             <ParticipationFlow
+              // A new topic is a new ballot: nothing chosen for the last one carries over.
+              key={topic.id}
               voteId={topic.id}
               voteTitle={headline}
               options={flowOptions}

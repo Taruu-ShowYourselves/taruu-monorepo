@@ -2,6 +2,9 @@ import { defineConfig } from 'vitest/config';
 import { resolve } from 'path';
 
 export default defineConfig({
+  // The JSX runtime Next compiles with; tsconfig's `preserve` leaves esbuild
+  // on the classic one, which needs `React` in scope.
+  esbuild: { jsx: 'automatic' },
   test: {
     globals: true,
     environment: 'node',

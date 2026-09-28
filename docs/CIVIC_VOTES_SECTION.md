@@ -46,7 +46,7 @@ Figures measured on the production clone:
 **Neutrality** (from LIVING_CONSENSUS_CANVAS §10.1):
 - Position, size, order and colour never depend on which option leads, on stance, or on any model judgement of political desirability.
 - Topics are ranked by `rankByPressure` (the weighted sum of heat and urgency, unchanged). The only exceptions are sections whose stated order is the deadline (V2), the resident's own selection (V4), or the time a topic opened (V9, whose question is what is new).
-- Options inside a topic appear in a stable, tally-independent order: option `created_at`, then `id`. `toDeskTopic`'s vote-sorted order is never used here.
+- Options inside a topic appear in a stable, tally-independent order: the ingest's option table (`DEFAULT_BALLOT_OPTIONS` - בעד, נגד, נמנע), then option `created_at`, then `id`, with a label outside the table after every known one. The ingest writes a topic's options together, so `created_at` ties and the table is what sets the order. One comparator, `byAuthoring` (`lib/living-consensus/ballot.ts`), applies it for open and closed ballots alike. `toDeskTopic`'s vote-sorted order is never used here.
 - All option buttons of a topic share one neutral ink style and one size. Spot colour marks the action affordance (focus, press) and the deadline, never an option.
 - Neutrality tests cover every composition: permuting tallies, or flipping which option leads, leaves the output byte-identical.
 
@@ -62,8 +62,10 @@ A closed ballot with no answers says so ("closed with no answers"). It never sho
 **One participation path.** An answer button opens `TopicDialog` with the topic's real `DeskEntry` and `intentOptionId`:
 - the pair `{voteId, optionId}` travels together through request cancellation;
 - the option is validated as a member of that topic;
-- an explicit click outranks any restored choice;
-- the flow remounts when the topic changes.
+- the flow opens on the option just pressed; a choice kept across a sign-in or verification round-trip, and then `?option=`, apply only when nothing was pressed, and only for that topic. A kept choice is consumed when it is read (`openingChoice`);
+- the latest press wins (`readLatest`). A read overtaken by a newer press or by a close is superseded: it opens nothing and goes nowhere. Only a failed read of the latest press follows the answer to the topic's canonical page;
+- the flow is keyed by the topic, so a new topic starts a new ballot and nothing chosen for the last one carries over;
+- when the dialog closes, focus goes to the pressed answer; if that answer has given way to the answered state, to the first control of its group; if the topic has left the list, to the heading of its section (`focusAfter`, resolved at close).
 
 Guests follow `ParticipationFlow`'s existing sign-in redirect, which returns to the topic's canonical page. No variant writes a ballot or adds a gate.
 

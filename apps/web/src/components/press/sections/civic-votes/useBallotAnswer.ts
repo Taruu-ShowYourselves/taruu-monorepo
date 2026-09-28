@@ -2,6 +2,8 @@
 
 import { useCallback, useState } from 'react';
 import { useInPlaceTopic } from '../living-consensus/useInPlaceTopic';
+import type { ReturnFocus } from '../TopicDialog';
+import { focusAfter } from './return-focus';
 
 interface Intent {
   readonly voteId: string;
@@ -14,20 +16,21 @@ interface Intent {
  *
  * The topic and the option travel together: a newer press replaces both, and
  * an option that is not the topic's is dropped rather than confirmed. When the
- * dialog cannot open, the press carries on to the topic's canonical page.
- * Focus returns to the pressed answer when the dialog closes.
+ * dialog cannot open, the press carries on to the topic's canonical page; a
+ * press overtaken by a newer one goes nowhere. Focus returns to the pressed
+ * answer when the dialog closes, or to what took its place (`focusAfter`).
  */
 export function useBallotAnswer(topicHref: (voteId: string) => string) {
   const topic = useInPlaceTopic();
   const [intent, setIntent] = useState<Intent | null>(null);
-  const [trigger, setTrigger] = useState<HTMLElement | null>(null);
+  const [returnFocus, setReturnFocus] = useState<ReturnFocus>(null);
 
   const answer = useCallback(
     async (voteId: string, optionId: string | null, from: HTMLElement | null) => {
-      setTrigger(from);
+      // A function is set as the value, not called as an updater.
+      setReturnFocus(() => focusAfter(from));
       setIntent(optionId ? { voteId, optionId } : null);
-      const opened = await topic.open(voteId);
-      if (!opened) window.location.assign(topicHref(voteId));
+      if ((await topic.open(voteId)) === 'failed') window.location.assign(topicHref(voteId));
     },
     [topic, topicHref]
   );
@@ -49,11 +52,11 @@ export function useBallotAnswer(topicHref: (voteId: string) => string) {
       ? (entry.topic.options.find((option) => option.id === intent.optionId)?.id ?? null)
       : null;
 
-  // The dialog hands focus back to the pressed answer itself (`returnFocus`).
+  // The dialog hands focus back itself, resolving `returnFocus` as it closes.
   return {
     entry,
     intentOptionId,
-    returnFocus: trigger,
+    returnFocus,
     pendingId: topic.pendingId,
     answered,
     recordCast,

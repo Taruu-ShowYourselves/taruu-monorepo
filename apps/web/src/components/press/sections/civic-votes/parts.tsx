@@ -24,12 +24,15 @@ export function AnswerGroup({
   ballot,
   t,
   titleId,
+  describedBy,
   onAnswer,
   pendingId,
   answered = null,
   size = 'large',
 }: Omit<PartProps, 'locale'> & {
   titleId: string;
+  /** The id of a line that says how to answer - read with the group. */
+  describedBy?: string;
   onAnswer: Answer;
   pendingId: string | null;
   /** The option the resident chose in this visit; its answers give way to the result. */
@@ -40,9 +43,17 @@ export function AnswerGroup({
   const chosen = answered
     ? (ballot.options.find((option) => option.id === answered)?.label ?? null)
     : null;
+  // One group element in both states, so a focus kept inside it survives the
+  // swap from answers to the answered line (`focusAfter`).
   if (answered) {
     return (
-      <div role="group" aria-labelledby={titleId} className={styles.answers} data-size={size}>
+      <div
+        role="group"
+        aria-labelledby={titleId}
+        aria-describedby={describedBy}
+        className={styles.answers}
+        data-size={size}
+      >
         <button
           type="button"
           className={styles.answeredButton}
@@ -60,6 +71,7 @@ export function AnswerGroup({
     <div
       role="group"
       aria-labelledby={titleId}
+      aria-describedby={describedBy}
       aria-busy={pending || undefined}
       className={styles.answers}
       data-size={size}

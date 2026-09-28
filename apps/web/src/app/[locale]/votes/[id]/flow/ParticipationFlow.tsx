@@ -14,6 +14,7 @@ import {
   type ParticipationRejectionCode,
   type RecordedBallot,
 } from './submitParticipation';
+import { openingChoice, parsePendingChoice, type PendingChoice } from './openingChoice';
 import { easings } from '@sync/design-tokens/animations';
 import styles from './ParticipationFlow.module.css';
 import { localePrefix } from '@/lib/i18n';
@@ -229,12 +230,22 @@ export function ParticipationFlow({
   const locale = params?.locale ?? 'he';
   const t = COPY[locale];
 
+  // The option pressed to open this flow, when it is one of this ballot's.
+  const [explicit] = useState(() =>
+    openingChoice({
+      voteId,
+      optionIds: options.map((o) => o.id),
+      explicit: initialOptionId,
+      pending: null,
+      query: null,
+    })
+  );
   // Only honoured with a choice to confirm; a caller asking for `confirm`
   // without one would open the ballot on an empty ticket.
   const [stage, setStage] = useState<Stage>(
-    initialStage === 'confirm' && initialOptionId ? 'confirm' : 'choice'
+    initialStage === 'confirm' && explicit ? 'confirm' : 'choice'
   );
-  const [selectedOption, setSelectedOption] = useState<string | null>(initialOptionId);
+  const [selectedOption, setSelectedOption] = useState<string | null>(explicit);
   const [ballot, setBallot] = useState<RecordedBallot | null>(null);
   const [alreadyRecorded, setAlreadyRecorded] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -309,24 +320,26 @@ export function ParticipationFlow({
   );
 
   // Restore a choice persisted before an auth/verify redirect (or ?option=…),
-  // and jump straight back to the payment step so the round-trip is seamless.
+  // and jump straight back to the confirm step so the round-trip is seamless.
+  // The option pressed to open this flow outranks both (`openingChoice`); a
+  // kept choice is consumed either way, so it cannot resurface later.
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    let restored: string | null = null;
+    let pending: PendingChoice | null = null;
     try {
-      const raw = sessionStorage.getItem(PENDING_KEY);
-      if (raw) {
-        const pending = JSON.parse(raw) as { voteId?: string; optionId?: string };
-        if (pending.voteId === voteId && pending.optionId) restored = pending.optionId;
-        sessionStorage.removeItem(PENDING_KEY);
-      }
+      pending = parsePendingChoice(sessionStorage.getItem(PENDING_KEY));
+      sessionStorage.removeItem(PENDING_KEY);
     } catch {
-      /* ignore malformed cache */
+      /* storage unavailable */
     }
-    if (!restored) {
-      restored = new URLSearchParams(window.location.search).get('option');
-    }
-    if (restored && options.some((o) => o.id === restored)) {
+    const restored = openingChoice({
+      voteId,
+      optionIds: options.map((o) => o.id),
+      explicit,
+      pending,
+      query: new URLSearchParams(window.location.search).get('option'),
+    });
+    if (restored && restored !== explicit) {
       setSelectedOption(restored);
       setStage('confirm');
     }
