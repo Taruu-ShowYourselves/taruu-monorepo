@@ -9,14 +9,23 @@
  */
 
 import { localePath } from '@sync/civic/i18n/config';
+import {
+  getStoredMunicipality,
+  isTown,
+  LOCATE_OPTIONS,
+  setStoredMunicipality,
+} from '@sync/civic/locality';
+import { municipalityFromCoords, KNESSET_SCOPE } from '@sync/shared';
 import { loadYoga } from 'yoga-layout/load';
 import { theme, type Locale, type Theme } from '../components';
 import { layout, type Laid, type Rect } from '../layout';
-import { homePage, type HomeInput } from '../pages/home';
+import { DESK_LOADING, NO_DESKS, type Desks, type LocateFailure } from '../pages/desks';
+import { homePage } from '../pages/home';
 import { cached, type Measurer } from '../text';
 import { MODEL, press, rendererStyle, type Surface } from '../tokens';
 import { digest, planFrames, wanted, type PlannedFrame, type SectionSpan } from './frames';
-import { placeOf, readPlace, scrollOf, writePlace } from './history';
+import { readDesk } from './data';
+import { placeOf, readPlace, readTown, scrollOf, writePlace, writeTown } from './history';
 import { choiceAt, choicesOf, nextChoice, type Choice } from './hit';
 import { RUNTIME } from './limits';
 import { browserMeasurer } from './measure';
@@ -144,10 +153,18 @@ export async function main(): Promise<void> {
   let frames: PlannedFrame[] = [];
   let choices: Choice[] = [];
   let generation = 0;
-  const input: HomeInput = { locale };
+  let desks: Desks = NO_DESKS;
+  let recomposeWanted = false;
 
-  // Keyframes.
-  const held = new Map<string, { held: Held; frame: PlannedFrame; since: number }>();
+  // Keyframes. A stale one is a keyframe of a section that has since changed,
+  // shown shifted to the section's new rows until the new keyframe crossfades in.
+  interface HeldFrame {
+    readonly held: Held;
+    frame: PlannedFrame;
+    readonly since: number;
+    stale: { until: number | null } | null;
+  }
+  const held = new Map<string, HeldFrame>();
   const orders = new Map<string, { frame: PlannedFrame; generation: number }>();
   let lost = false;
 
@@ -167,11 +184,19 @@ export async function main(): Promise<void> {
     MODEL.msPerPixel * frame.width * frame.height * RUNTIME.model.deadlineHeadroom +
     RUNTIME.model.transferMs;
 
-  /** The page again, for the frame; unchanged sections keep their keys and keyframes. */
+  /**
+   * The page again, for the frame. Unchanged sections keep their keys and
+   * keyframes, re-pointed to where the sections now sit; a changed section's
+   * keyframes go stale - shown shifted and clipped to the rows the section
+   * still spans - until its new keyframes land. The reader keeps their place.
+   */
   const compose = () => {
     const composeStarted = performance.now();
     generation += 1;
-    const page = homePage(t, { width: frame.width, height: frame.height }, input);
+    recomposeWanted = false;
+    const before = sections;
+    const place = laid ? placeOf(sections, scroll.target, t.floor) : null;
+    const page = homePage(t, { width: frame.width, height: frame.height }, { locale, desks });
     laid = layout(page.root, { width: frame.width, direction: t.direction }, yoga, measurer);
     sections = sectionsOf(laid, page.surfaces);
     frames = planFrames(
@@ -182,16 +207,49 @@ export async function main(): Promise<void> {
     );
     choices = choicesOf(laid, toModel(RUNTIME.input.hitMinCss));
     painter.page(laid, generation);
-    const live = new Set(frames.map(({ key }) => key));
+    const live = new Map(frames.map((planned) => [planned.key, planned]));
     for (const [key, entry] of held) {
-      if (!live.has(key)) {
+      const planned = live.get(key);
+      if (planned) {
+        entry.frame = planned;
+        entry.stale = null;
+        continue;
+      }
+      const was = before.find(({ id }) => id === entry.frame.section);
+      const now = sections.find(({ id }) => id === entry.frame.section);
+      if (!was || !now || entry.stale) {
         presenter.release(entry.held);
         held.delete(key);
+        continue;
       }
+      const shift = now.y - was.y;
+      const clip = {
+        top: Math.max(entry.frame.clip.top + shift, now.y),
+        bottom: Math.min(entry.frame.clip.bottom + shift, now.y + now.height),
+      };
+      if (clip.bottom <= clip.top) {
+        presenter.release(entry.held);
+        held.delete(key);
+        continue;
+      }
+      entry.frame = {
+        ...entry.frame,
+        rect: { ...entry.frame.rect, y: entry.frame.rect.y + shift },
+        clip,
+      };
+      entry.stale = { until: null };
+    }
+    if (place) {
+      const y = scrollOf(sections, place, t.floor);
+      if (y !== null) scroll = jumpTo(y, max());
     }
     scroll = scrollTo(scroll, scroll.target, max());
     stats.layoutMs = Math.max(stats.layoutMs, performance.now() - composeStarted);
     pump();
+  };
+  /** The page again at the next frame: data arriving together recomposes once. */
+  const recompose = () => {
+    recomposeWanted = true;
   };
 
   // Keyframes: the painter draws and sends each frame's guide off the main
@@ -205,30 +263,48 @@ export async function main(): Promise<void> {
     onFailed: (key) => {
       orders.delete(key);
     },
-    onFrame: (key, painted, bitmap) => {
-      const order = orders.get(key);
+    onFrame: (key, _painted, bitmap) => {
       orders.delete(key);
-      if (!order || painted !== generation || lost || held.has(key)) {
+      // A keyframe is accepted while its key is in the plan: the key names the
+      // sketch, so a frame painted a recompose ago is still the frame wanted.
+      const planned = frames.find((candidate) => candidate.key === key);
+      if (!planned || lost || held.has(key)) {
         bitmap.close();
         return;
       }
-      evictFor(order.frame);
+      evictFor(planned);
       const uploadStarted = performance.now();
       const slot = presenter.upload(bitmap);
       stats.uploadMs = Math.max(stats.uploadMs, performance.now() - uploadStarted);
       bitmap.close();
       if (slot) {
+        const now = performance.now();
         // The rate is measured from the first keyframe on: boot's layout is not a frame gap.
         if (held.size === 0) stats.worstGapMs = 0;
-        held.set(key, { held: slot, frame: order.frame, since: performance.now() });
+        held.set(key, { held: slot, frame: planned, since: now, stale: null });
+        // Stale keyframes under the new one leave once it has crossfaded in.
+        for (const entry of held.values()) {
+          if (entry.stale?.until === null && overlapping(entry.frame, planned)) {
+            entry.stale.until = now + RUNTIME.present.crossfadeMs;
+          }
+        }
       }
       pump();
     },
   });
 
-  /** Frees the held frame farthest from the viewport when no layer is free for `incoming`. */
+  const overlapping = (a: PlannedFrame, b: PlannedFrame) =>
+    a.clip.top < b.clip.bottom && a.clip.bottom > b.clip.top;
+
+  /** Frees a stale frame, else the held frame farthest from the viewport, when no layer is free for `incoming`. */
   function evictFor(incoming: PlannedFrame) {
     if (held.size < RUNTIME.present.layers) return;
+    const stale = [...held.entries()].find(([, entry]) => entry.stale !== null);
+    if (stale) {
+      presenter.release(stale[1].held);
+      held.delete(stale[0]);
+      return;
+    }
     const centre = scroll.y + frame.height / 2;
     const distance = (f: PlannedFrame) => Math.abs((f.clip.top + f.clip.bottom) / 2 - centre);
     const farthest = [...held.entries()]
@@ -341,7 +417,71 @@ export async function main(): Promise<void> {
         scroll = scrollTo(scroll, section.y, max());
         writeUrl('push');
       }
+      return;
     }
+    if (target.act === 'town') chooseTown(target.town);
+    else if (target.act === 'locate') locate();
+    else settleLocality({ ...desks.locality, detected: null, failed: null });
+  };
+
+  // The desks' data: the town's reads, cancelled together when the town changes; the Knesset's once.
+  let townReads: AbortController | null = null;
+  let reading = 0;
+  const settleLocality = (locality: Desks['locality']) => {
+    desks = { ...desks, locality };
+    recompose();
+  };
+  const readTownDesk = (town: string) => {
+    townReads?.abort();
+    const reads = new AbortController();
+    townReads = reads;
+    desks = { ...desks, local: DESK_LOADING };
+    reading += 1;
+    void readDesk(town, reads.signal).then((state) => {
+      reading -= 1;
+      if (reads.signal.aborted) return;
+      desks = { ...desks, local: state, now: Date.now() };
+      recompose();
+    });
+  };
+  /** The reader's standing choice: kept on the device, in the URL, and read at once. */
+  const chooseTown = (town: string) => {
+    setStoredMunicipality(town);
+    window.history.replaceState(
+      window.history.state,
+      '',
+      writeTown(new URL(window.location.href), town)
+    );
+    settleLocality({ town, detected: null, failed: null, locating: false });
+    readTownDesk(town);
+  };
+  /** Asks the device where it is; a match waits for the reader to confirm it. The position never leaves the device. */
+  const locate = () => {
+    const unmatched = (failed: LocateFailure) => {
+      settleLocality({ ...desks.locality, detected: null, failed, locating: false });
+    };
+    if (!('geolocation' in navigator)) {
+      unmatched('unsupported');
+      return;
+    }
+    settleLocality({ ...desks.locality, failed: null, locating: true });
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const match = municipalityFromCoords(coords.latitude, coords.longitude);
+        if (match)
+          settleLocality({
+            ...desks.locality,
+            detected: match.name,
+            failed: null,
+            locating: false,
+          });
+        else unmatched('nearby');
+      },
+      (error) => {
+        unmatched(error.code === error.PERMISSION_DENIED ? 'permission' : 'nearby');
+      },
+      LOCATE_OPTIONS
+    );
   };
   const scrolled = () => {
     scrolledAt = performance.now();
@@ -460,6 +600,21 @@ export async function main(): Promise<void> {
     }
   });
 
+  // Whose day this is: the URL's town, else the stored choice, else the ask.
+  {
+    const stored = getStoredMunicipality();
+    const town =
+      readTown(new URL(window.location.href), isTown) ?? (isTown(stored) ? stored : null);
+    desks = { ...desks, locality: { ...desks.locality, town }, now: Date.now() };
+    if (town !== null) readTownDesk(town);
+    reading += 1;
+    void readDesk(KNESSET_SCOPE, new AbortController().signal).then((state) => {
+      reading -= 1;
+      desks = { ...desks, national: state, now: Date.now() };
+      recompose();
+    });
+  }
+
   // The frame loop: settle the scroll and the lift, pick the frames on screen, draw.
   const stats = {
     frames: 0,
@@ -479,6 +634,10 @@ export async function main(): Promise<void> {
     choices: [] as readonly Choice[],
     /** The document's height in model px. */
     documentHeight: 0,
+    /** Desk reads still in flight; the page recomposes when each lands. */
+    reading: 0,
+    /** The frame plan: each frame's key and the section rows it shows, for a test to aim at a join. */
+    plan: [] as readonly { key: string; index: number; top: number; bottom: number }[],
   };
   (globalThis as { __rtd?: typeof stats }).__rtd = stats;
   const tick = (now: number) => {
@@ -491,6 +650,17 @@ export async function main(): Promise<void> {
     stats.last = now;
     stats.frames += 1;
     if (lost || !laid) return;
+    if (recomposeWanted) compose();
+    for (const [key, entry] of held) {
+      if (
+        entry.stale?.until !== null &&
+        entry.stale?.until !== undefined &&
+        entry.stale.until <= now
+      ) {
+        presenter.release(entry.held);
+        held.delete(key);
+      }
+    }
 
     scroll = settle(scroll, dt, RUNTIME.input.scrollMs, reducedMotion.matches);
     if (!urlWritten && now - scrolledAt > RUNTIME.input.urlIdleMs) {
@@ -526,6 +696,15 @@ export async function main(): Promise<void> {
     stats.scrollY = scroll.y;
     stats.sections = sections.length;
     stats.planned = frames.length;
+    stats.reading = reading;
+    if (stats.plan.length !== frames.length || stats.plan[0]?.key !== frames[0]?.key) {
+      stats.plan = frames.map(({ key, index, clip }) => ({
+        key,
+        index,
+        top: clip.top,
+        bottom: clip.bottom,
+      }));
+    }
     stats.scale = 1 / frame.scale;
     stats.choices = choices;
     stats.documentHeight = laid.rect.height;

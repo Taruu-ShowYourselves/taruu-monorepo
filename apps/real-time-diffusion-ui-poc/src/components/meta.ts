@@ -12,7 +12,9 @@ export type Target =
   | { readonly kind: 'opens'; readonly section: string }
   | { readonly kind: 'leaves'; readonly path: string }
   | { readonly kind: 'acts'; readonly act: 'locate' }
-  | { readonly kind: 'acts'; readonly act: 'town'; readonly town: string };
+  | { readonly kind: 'acts'; readonly act: 'town'; readonly town: string }
+  /** Lets go of the town the device's position matched, before it counts. */
+  | { readonly kind: 'acts'; readonly act: 'dismiss' };
 
 export type Meta =
   | { readonly role: 'choice'; readonly target: Target }

@@ -13,13 +13,14 @@ export type RendererStyle = (typeof RENDERER_STYLES)[number];
 
 /**
  * The site's surfaces, each painted as one of the renderer's materials. The
- * site's second paper is the same sheet a shade warmer, so it prints on the
- * letterpress paper too; the desk is the wall the sheets pin to.
+ * site's second paper and its desk are the same sheet a shade warmer, so they
+ * print on the letterpress paper too: one material keeps the glyphs crisp
+ * and the joins in one noise field.
  */
 export const SURFACES = {
   paper: 'letterpress',
   'paper-2': 'letterpress',
-  desk: 'wall',
+  desk: 'letterpress',
   poster: 'poster',
   receipt: 'receipt',
 } as const satisfies Record<string, RendererStyle>;

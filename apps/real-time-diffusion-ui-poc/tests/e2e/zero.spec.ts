@@ -40,6 +40,8 @@ interface Stats {
   readonly scale: number;
   readonly choices: readonly Choice[];
   readonly documentHeight: number;
+  readonly plan: readonly { key: string; index: number; top: number; bottom: number }[];
+  readonly reading: number;
 }
 
 const stats = (page: Page) => page.evaluate(() => (globalThis as { __rtd?: Stats }).__rtd ?? null);
@@ -78,16 +80,33 @@ const keyframes = (page: Page, count: number) =>
     { timeout: KEYFRAME_MS }
   );
 
-/** Waits until the whole plan is held. */
+/** Waits until the desks' reads have landed and the whole plan is held. */
 const allFrames = (page: Page) =>
   page.waitForFunction(
     () => {
       const rtd = (globalThis as { __rtd?: Stats }).__rtd;
-      return Boolean(rtd && rtd.planned > 0 && rtd.keyframes >= rtd.planned);
+      return rtd?.reading === 0 && rtd.planned > 0 && rtd.keyframes >= rtd.planned;
     },
     undefined,
     { timeout: KEYFRAME_MS * 3 }
   );
+
+/**
+ * Wheels the document to a model-px position. A synthesized wheel reaches
+ * Chrome scaled (deltaY doubled on macOS), so the ratio is measured from a
+ * first turn rather than assumed.
+ */
+const wheelTo = async (page: Page, targetY: number) => {
+  const PROBE = 100;
+  const from = (await stats(page))!.scrollY;
+  await page.mouse.wheel(0, PROBE);
+  await rested(page);
+  const moved = (await stats(page))!.scrollY - from;
+  const perCss = moved > 0 ? moved / PROBE : 1;
+  const remaining = targetY - (from + moved);
+  await page.mouse.wheel(0, remaining / perCss);
+  await rested(page);
+};
 
 /** Waits for the scroll to come to rest and the URL to follow it. */
 const rested = async (page: Page) => {
@@ -350,12 +369,19 @@ test.describe('the canvas homepage', () => {
     expect(top.spread).toBeLessThan(8);
     expect(top.reach).toBeLessThan(0.1);
 
-    // Scrolled onto a join of two frames, every pixel is one marker or the
-    // other - or, at the join's edge, the display's resampling between them.
+    // Scrolled onto a join of two frames of different markers, every pixel
+    // is one marker or the other - or, at the join's edge, the display's
+    // resampling between them.
     const rtd = (await stats(page))!;
+    const seam = rtd.plan.find(
+      (frame, at) => at > 0 && frame.index % 2 !== rtd.plan[at - 1]!.index % 2
+    )!;
+    const viewportHeight = (page.viewportSize()?.height ?? 0) / rtd.scale;
     await page.mouse.move(720, 450);
-    await page.mouse.wheel(0, (1536 / rtd.scale) * 0.6);
-    await page.waitForTimeout(RUNTIME.input.scrollMs * 6);
+    await wheelTo(page, seam.top - viewportHeight / 2);
+    expect(Math.abs((await stats(page))!.scrollY - (seam.top - viewportHeight / 2))).toBeLessThan(
+      2
+    );
     const join = await read(helper, await page.screenshot(), MARKERS);
     expect(join.offMix).toBeLessThanOrEqual(top.spread + Math.sqrt(3) + 4);
     expect(join.reach).toBeGreaterThan(0.9);

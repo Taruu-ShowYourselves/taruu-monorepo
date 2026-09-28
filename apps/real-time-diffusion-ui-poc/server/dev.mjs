@@ -95,7 +95,9 @@ function document(locale) {
         "script-src 'self' 'wasm-unsafe-eval'",
         "worker-src 'self'",
         "font-src 'self'",
-        `connect-src 'self' ${service.origin}`,
+        // `data:`: the layout engine ships its wasm inline and instantiates it
+        // from a data URL - no network is opened by it.
+        `connect-src 'self' data: ${service.origin}`,
         "base-uri 'none'",
         "form-action 'none'",
         "frame-ancestors 'none'",

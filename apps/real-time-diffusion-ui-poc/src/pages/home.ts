@@ -1,20 +1,31 @@
 /**
  * Taruu's homepage (docs/REAL_TIME_DIFFUSION_UI.md §11), composed in the
- * readable homepage's order from the copy modules the site prints. Pure: copy
- * and the theme in, an element tree out. The desks follow when @sync/civic
- * carries the living-consensus core.
+ * readable homepage's order from the copy modules the site prints: the
+ * masthead, the opening, the town's desk, the locality desk, the Knesset's
+ * desk, how to join, the score claim, the colophon. Pure: copy, the desks'
+ * data and the theme in, an element tree out.
  */
 
+import { composeQueue } from '@sync/civic/living-consensus/civic-votes';
+import { countOf } from '@sync/civic/living-consensus/civic-format';
+import { quickPicksFor } from '@sync/civic/locality';
 import { CHAPTER_DOORS, chapterDoor } from '@sync/civic/press/ChapterCta.copy';
+import { CIVIC_VOTES_COPY } from '@sync/civic/press/CivicVotes.copy';
 import { COLOPHON_COPY } from '@sync/civic/press/Colophon.copy';
+import { DESK_TABS_COPY } from '@sync/civic/press/DeskTabs.copy';
 import { HOW_TO_JOIN_COPY } from '@sync/civic/press/HowToJoin.copy';
+import { KNESSET_DESK_COPY } from '@sync/civic/press/KnessetDesk.copy';
+import { LOCALITY_DESK_COPY } from '@sync/civic/press/LocalityDesk.copy';
 import { MASTHEAD_COPY } from '@sync/civic/press/Masthead.copy';
 import { FRONT_PAGE_CHAPTERS, OPENING_COPY, THESIS_BEATS } from '@sync/civic/press/thesisBeats';
 import {
+  ballot,
   choice,
   column,
   heading,
+  ledger,
   paragraph,
+  queue,
   row,
   rule,
   section,
@@ -24,11 +35,11 @@ import {
 } from '../components';
 import type { BoxElement, Element } from '../layout';
 import type { Surface } from '../tokens';
+import type { Desks, DeskState, Locality } from './desks';
 
 export interface HomeInput {
   readonly locale: Locale;
-  /** The reader's town, when they have one: the doors become theirs. */
-  readonly town?: string;
+  readonly desks: Desks;
 }
 
 export interface FrameSize {
@@ -42,8 +53,20 @@ export interface HomePage {
   readonly surfaces: ReadonlyMap<string, Surface>;
 }
 
-/** The sections, in the readable homepage's order. */
-export const HOME_SECTIONS = ['masthead', 'opening', 'join', 'claim', 'colophon'] as const;
+/**
+ * The sections, in the readable homepage's order; the desks' ids are the
+ * readable site's anchors, so its links into the page land.
+ */
+export const HOME_SECTIONS = [
+  'masthead',
+  'opening',
+  'consensus-desk',
+  'locality-desk',
+  'knesset-desk',
+  'join',
+  'claim',
+  'colophon',
+] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
 
 /**
@@ -105,6 +128,171 @@ function opening(t: Theme, locale: Locale): BoxElement {
       target: { kind: 'leaves', path: 'feed' },
       step: STEPS.standfirst,
     }),
+  ]);
+}
+
+/**
+ * The desk tabs as two places on the page: the desk the reader is at prints
+ * its name as a kicker, the other as a choice that opens it - never a choice
+ * that scrolls to itself. Without a town the local tab opens the locality
+ * desk, where a town is chosen.
+ */
+function tabs(t: Theme, locale: Locale, at: 'local' | 'national', hasTown: boolean): BoxElement {
+  const words = DESK_TABS_COPY[locale];
+  const local = { label: words.localTab, section: hasTown ? 'consensus-desk' : 'locality-desk' };
+  const national = { label: words.nationalTab, section: 'knesset-desk' };
+  const [here, there] = at === 'local' ? [local, national] : [national, local];
+  return row({ gap: t.space(6), align: 'center', wrap: true }, [
+    kicker(t, here.label),
+    choice(t, there.label, {
+      id: `tab:${at}:${there.section}`,
+      target: { kind: 'opens', section: there.section },
+      role: 'meta',
+    }),
+  ]);
+}
+
+/** A desk's body for its state: the loading copy, the unavailable copy, or the day's questions. */
+function deskBody(
+  t: Theme,
+  locale: Locale,
+  id: string,
+  state: DeskState,
+  now: number,
+  empty: string
+): Element[] {
+  const copy = CIVIC_VOTES_COPY[locale];
+  if (state.kind === 'loading') return [kicker(t, copy.opening)];
+  if (state.kind === 'unavailable') return [paragraph(t, copy.unavailable, { step: STEPS.body })];
+  const day = composeQueue(state.ballots, now);
+  const [first, ...rest] = day.queue;
+  const record = state.record
+    ? [spacer(t.space(8)), ledger(t, state.record, { id: `${id}:record`, locale, copy })]
+    : [];
+  if (!first) return [paragraph(t, empty, { step: STEPS.standfirst }), ...record];
+  return [
+    paragraph(t, copy.openNow(countOf(day.total, locale)), { step: STEPS.standfirst }),
+    spacer(t.space(6)),
+    ballot(t, first, { id: `${id}:ballot`, locale, copy, now, first: true }),
+    ...(rest.length > 0
+      ? [
+          spacer(t.space(8)),
+          queue(t, rest, { id: `${id}:queue`, locale, copy, now, total: day.total }),
+        ]
+      : []),
+    ...record,
+  ];
+}
+
+/** The town's desk (V1 with the record beneath it), only once the reader has a town. */
+function localDesk(t: Theme, locale: Locale, desks: Desks, town: string): BoxElement {
+  const copy = CIVIC_VOTES_COPY[locale];
+  return section(t, { id: 'consensus-desk', surface: 'desk' }, [
+    tabs(t, locale, 'local', true),
+    rule(t, 'hair', { margin: { vertical: t.space(3) } }),
+    kicker(t, copy.kicker),
+    heading(t, town, { step: STEPS.headline, id: 'consensus-desk:town' }),
+    paragraph(t, copy.deck, { step: STEPS.standfirst }),
+    spacer(t.space(6)),
+    ...deskBody(t, locale, 'local', desks.local, desks.now, copy.noneOpen(town)),
+  ]);
+}
+
+/**
+ * The locality desk: whose day this is. It asks for the reader's town - or,
+ * once they chose, names it - and offers the device's position and the largest
+ * towns as choices. A position the device matched asks before it counts.
+ */
+function localityDesk(t: Theme, locale: Locale, locality: Locality): BoxElement {
+  const words = LOCALITY_DESK_COPY[locale];
+  const failure = locality.failed
+    ? {
+        unsupported: words.errNoGeoSupport,
+        nearby: words.errNoMatchNearby,
+        permission: words.errNoPermission,
+      }[locality.failed]
+    : null;
+  const face = locality.town
+    ? {
+        kicker: words.settledKicker,
+        headline: `${words.settledLede} ${locality.town}`,
+        lede: words.settledNote,
+      }
+    : { kicker: words.kicker, headline: words.askHeadline, lede: words.askLede };
+  const confirm: Element[] = locality.detected
+    ? [
+        spacer(t.space(6)),
+        heading(t, `${words.confirmLede} ${locality.detected}`, {
+          step: STEPS.standfirst,
+          id: 'locality-desk:detected',
+        }),
+        paragraph(t, words.confirmAsk, { step: STEPS.body }),
+        row({ gap: t.space(6), wrap: true, align: 'center' }, [
+          choice(t, words.confirmYes, {
+            id: 'locality:confirm',
+            target: { kind: 'acts', act: 'town', town: locality.detected },
+          }),
+          choice(t, words.cancel, {
+            id: 'locality:dismiss',
+            target: { kind: 'acts', act: 'dismiss' },
+          }),
+        ]),
+      ]
+    : [];
+  const locate = locality.locating
+    ? kicker(t, words.locating)
+    : choice(t, words.locateCta, {
+        id: 'locality:locate',
+        target: { kind: 'acts', act: 'locate' },
+      });
+  return section(t, { id: 'locality-desk', surface: 'paper-2' }, [
+    kicker(t, face.kicker),
+    heading(t, face.headline, { step: STEPS.headline, id: 'locality-desk:headline' }),
+    spacer(t.space(4)),
+    paragraph(t, failure ?? face.lede, { step: STEPS.standfirst }),
+    kicker(t, words.privacy),
+    ...confirm,
+    spacer(t.space(6)),
+    row({ gap: t.space(6), wrap: true, align: 'center' }, [
+      locate,
+      kicker(t, words.or),
+      ...quickPicksFor(locality.town).map(({ name }, index) =>
+        choice(t, name, {
+          id: `locality:town:${index}`,
+          target: { kind: 'acts', act: 'town', town: name },
+        })
+      ),
+    ]),
+  ]);
+}
+
+/** The Knesset's desk: the national edition, read as the town's is. */
+function nationalDesk(t: Theme, locale: Locale, desks: Desks): BoxElement {
+  const words = KNESSET_DESK_COPY[locale];
+  const empty: Element[] =
+    desks.national.kind === 'ready' && desks.national.ballots.length === 0
+      ? [
+          paragraph(t, words.emptyLede, { step: STEPS.standfirst }),
+          paragraph(t, words.emptyNote, { step: STEPS.body }),
+          choice(t, words.emptyCta, {
+            id: 'knesset:about',
+            target: { kind: 'leaves', path: 'knesset' },
+          }),
+        ]
+      : [];
+  return section(t, { id: 'knesset-desk', surface: 'desk' }, [
+    tabs(t, locale, 'national', desks.locality.town !== null),
+    rule(t, 'hair', { margin: { vertical: t.space(3) } }),
+    kicker(t, words.kicker),
+    heading(t, `${words.headlineLead} ${words.headlineAccent}`, {
+      step: STEPS.headline,
+      id: 'knesset-desk:headline',
+    }),
+    paragraph(t, words.standfirst, { step: STEPS.standfirst }),
+    spacer(t.space(6)),
+    ...(empty.length > 0
+      ? empty
+      : deskBody(t, locale, 'national', desks.national, desks.now, words.emptyLede)),
   ]);
 }
 
@@ -186,13 +374,17 @@ function colophon(t: Theme, locale: Locale): BoxElement {
 }
 
 export function homePage(t: Theme, frame: FrameSize, input: HomeInput): HomePage {
-  const town = input.town ?? null;
+  const { locale, desks } = input;
+  const town = desks.locality.town;
   const sections = [
-    masthead(t, input.locale),
-    opening(t, input.locale),
-    join(t, input.locale),
-    claim(t, input.locale, town),
-    colophon(t, input.locale),
+    masthead(t, locale),
+    opening(t, locale),
+    ...(town !== null ? [localDesk(t, locale, desks, town)] : []),
+    localityDesk(t, locale, desks.locality),
+    nationalDesk(t, locale, desks),
+    join(t, locale),
+    claim(t, locale, town),
+    colophon(t, locale),
   ];
   const surfaces = new Map<string, Surface>();
   for (const box of sections) {

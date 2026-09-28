@@ -32,6 +32,23 @@ export function scrollOf(
 
 const OFFSET_PLACES = 2;
 
+/** The URL's town (`?m=`), or null; a town is only ever one of the municipalities. */
+export const readTown = (
+  url: URL,
+  isTown: (name: string | null) => name is string
+): string | null => {
+  const named = url.searchParams.get('m');
+  return isTown(named) ? named : null;
+};
+
+/** The URL with the town written, or with none. */
+export function writeTown(url: URL, town: string | null): URL {
+  const next = new URL(url.href);
+  if (town === null) next.searchParams.delete('m');
+  else next.searchParams.set('m', town);
+  return next;
+}
+
 export function writePlace(url: URL, place: Place): URL {
   const next = new URL(url.href);
   next.hash = place.section ?? '';

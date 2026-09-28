@@ -71,7 +71,8 @@ server: it answers `/zero`, `/en/zero` (the zero-DOM document: the CSP,
 itself and forwards everything else, requests and WebSocket upgrades alike.
 The CSP is the zero-DOM one with `'wasm-unsafe-eval'` in `script-src` (the
 layout engine is wasm; the directive permits wasm compilation and nothing
-else) and `worker-src 'self'`. The canvas therefore shares the site's
+else), `worker-src 'self'`, and `data:` in `connect-src` for the layout
+engine's inline wasm (no network opens through it). The canvas therefore shares the site's
 origin - `localStorage` (the stored town), cookies, `connect-src 'self'`, and
 every `leaves` choice lands on a real page. The web app sends no CORS headers
 and does not start to. The web app's `/zero` route and `build-zero` script go.
@@ -302,6 +303,19 @@ sketch and encode never take the main thread past A3's gap. The CSP adds
 `worker-src 'self'`. Two socket connections let one frame's transfer and decode
 overlap the next's render (the service serializes the GPU).
 
+**Recompose.** Data arriving (a desk's ballots, its record), a town chosen, a
+position matched: each recomposes the page once, at the next frame. A frame's
+key names its sketch - the section, its place, the frame size, the section's
+offset within the latent grid row, its material, its content digest - so an
+unchanged section's keyframes survive a recompose re-pointed to where the
+section now sits, and a keyframe painted a recompose ago is accepted while its
+key is still in the plan. A changed section's keyframes go stale: shown shifted
+to the section's new rows, clipped to the rows it still spans, until the new
+keyframe lands and crossfades in (a convex combination, A2), then released.
+Rows neither covers present nothing; nothing is stretched. The reader keeps
+their place through a recompose as through a resize (the section and the
+offset into it).
+
 What moves between keyframes stays the model's pixels: the lift on hover and
 focus, the press, the crossfade. Reduced motion snaps the lift, drops the
 crossfade and snaps key and page scrolling.
@@ -314,8 +328,9 @@ readable site (`location.replace('/')`, docs/ZERO_DOM.md §11).
 
 **URL.** The section as a `#hash` (the web's idiom) and the offset within it in
 floor-rems (`?y=`, resize-proof), written by a throttled `replaceState` on
-scroll idle; `pushState` on a choice's activation; the town (`?m=`) and the tab
-as today.
+scroll idle; `pushState` on a choice's activation; the town (`?m=`, one of the
+municipalities or nothing). The tab needs no state of its own: the two desks are
+two places on the page, and the hash names the one the reader is at.
 
 ## 8. Components
 
@@ -343,8 +358,12 @@ as today.
   `Masthead` (wordmark, edition, nav as choices without marks), `Hero` (the
   opening: headline with emphasis, standfirst, the mandate sheet beside it as a
   `Ledger` of closed results), `Desk` (the town's open questions: a `Ballot`
-  with its answers, the list of the day's questions), `DeskTabs` (local /
-  national), `LocalityDesk` (the town, the device's position, quick picks),
+  with its answers, the list of the day's questions), the desk tabs as two
+  places on the page (the desk the reader is at names itself as a kicker, the
+  other is a choice that opens it - never a choice that scrolls to itself;
+  without a town the local tab opens the locality desk), `LocalityDesk` (the
+  town, the device's position, quick picks; a matched position asks before it
+  counts, and `cancel` lets it go),
   `HowToJoin` (the ask and its three routes), `Claim` (a thesis chapter with
   its door), `Colophon` (the ask to stay, the pages). A `Desk` consumes the
   compositions' outputs (`byAuthoring`, `composeQueue`, `printRun`), never raw
@@ -357,7 +376,12 @@ as today.
   the canvas alone.
 - A choice does one thing: opens a place on the document (scrolls), leaves for
   a page of the readable site, or acts on the surface (a town, the device's
-  position) - the `opens | leaves | acts` grammar of docs/ZERO_DOM.md.
+  position, letting a matched position go) - the `opens | leaves | acts`
+  grammar of docs/ZERO_DOM.md.
+- A ballot's answers are equal cells (the option count up to four across, a
+  cell never narrower than a word) in authoring order, marks by index; the ten
+  marks name ten slots and a ballot past them carries its labels alone. No
+  size, place or order reads a tally (docs/CIVIC_VOTES_SECTION.md §3).
 
 ## 9. Web Interface Guidelines on a canvas
 
@@ -419,7 +443,11 @@ the colophon. The live map and the event dashboard are not composed: each is a
 live visualisation, not copy and choices (docs/ZERO_DOM.md §4).
 
 Data: the town's and the Knesset's open ballots and records through the web
-API (same origin); the town from `?m=`, the stored choice, or the busiest scope.
+API (same origin), read on the main thread and cancelled together when the
+town changes; the town from `?m=`, else the stored choice, else none - then
+the page holds no town desk and the locality desk asks. A busiest scope is not
+assumed: only a town the reader accepted is named. The order keeps the locality
+desk's own words true: the town's desk, the locality desk, the Knesset's.
 
 Sequence, earliest end-to-end and least throwaway: the scaffold (the proxy
 server, the document, the bundle; `channel`, `present`, the limits ported;
@@ -446,3 +474,4 @@ worker → the old `apps/web` surface removed and its e2e spec moved.
 | Reviewer | Scope | Date | Status |
 |---|---|---|---|
 | Plan agent, fresh context, read-only | §1-§12 against docs/ZERO_DOM.md, the zero runtime, the tokens, the renderer, the research | 2026-09-28 | Incorporated |
+| Plan agent, fresh context, read-only | The desks on the canvas: tabs, locality acts, the frame plan under recompose, neutrality of the answers, the town default (§7, §8, §11) | 2026-09-28 | Incorporated |

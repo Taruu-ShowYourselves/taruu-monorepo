@@ -46,7 +46,8 @@ export const digest = (text: string): string => {
 /**
  * A section's frames, top to bottom, their origins on the latent grid (the
  * renderer crops the document's noise field there); a section shorter than a
- * frame still takes one.
+ * frame still takes one. The key carries the section's offset within the grid
+ * row too: the same content a few rows lower is a different sketch.
  */
 export function planFrames(
   sections: readonly SectionSpan[],
@@ -61,7 +62,7 @@ export function planFrames(
     return Array.from({ length: count }, (_, index) => {
       const y = top + index * size.height;
       return {
-        key: `${section.id}#${index}@${size.width}x${size.height}:${section.surface}:${section.digest}:${salt}`,
+        key: `${section.id}#${index}@${size.width}x${size.height}+${section.y - top}:${section.surface}:${section.digest}:${salt}`,
         section: section.id,
         index,
         surface: section.surface,

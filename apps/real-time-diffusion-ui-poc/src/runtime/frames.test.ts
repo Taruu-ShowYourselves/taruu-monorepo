@@ -27,11 +27,14 @@ describe('the frame plan', () => {
     expect(third!.clip).toEqual({ top: 1203, bottom: 2160 });
   });
 
-  it('keys a frame by its section, place, size, material, digest and salt', () => {
+  it('keys a frame by its section, place, size, grid offset, material, digest and salt', () => {
     const [frame] = planFrames(sections, size, 'he', 8);
-    expect(frame!.key).toBe('opening#0@1536x960:paper:a:he');
+    expect(frame!.key).toBe('opening#0@1536x960+0:paper:a:he');
     const [other] = planFrames([{ ...sections[0]!, digest: 'z' }], size, 'he', 8);
     expect(other!.key).not.toBe(frame!.key);
+    // The same section three rows lower is another sketch, though on the same grid row.
+    const [lower] = planFrames([{ ...sections[0]!, y: 3 }], size, 'he', 8);
+    expect(lower!.key).toBe('opening#0@1536x960+3:paper:a:he');
   });
 
   it('asks for the frames under the viewport first, then ahead, then behind', () => {

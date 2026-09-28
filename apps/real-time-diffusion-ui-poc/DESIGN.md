@@ -28,7 +28,7 @@ The press palette, `press.colors` in `packages/design-tokens/src/press.ts`
 |---|---|---|
 | Paper | `paper` | `#FDFDFC` |
 | Second paper | `paper-2` | `#F7F6F2` |
-| Desk | `desk` | `#EDEBE5` |
+| Desk | `desk` | `#EDEBE5` (prints on the letterpress paper) |
 | Ink | `ink` | `#191816` |
 | Ink, soft | `ink-soft` | `#3B3833` |
 | Ink, faint | `ink-faint` | `#65615A` |
@@ -94,11 +94,17 @@ none.
 Primitives (`src/components/primitives.ts`): `box`, `column`, `row`, `text`,
 `heading` (step, balance), `paragraph` (step, clamp), `rule`, `bar`, `mark`,
 `choice` (a hit target: label and, for an answer, a mark), `spacer`,
-`section` (container, gutter, material). Taruu's sections
-(`src/pages/home.ts`): the masthead, the opening, how to join, the score
-claim, the colophon - each from the site's copy module in `@sync/civic`.
-A choice does one thing: opens a place on the page, leaves for a page of the
-readable site, or acts on the surface.
+`section` (container, gutter, material). Civic components
+(`src/components/civic.ts`): `ballot` (one open question: headline, summary,
+what is known, how to answer, the answers as equal cells with marks by
+authoring index), `queue` (the day's other questions), `ledger` (what was
+decided: the window's counts, the closures with their final split as equal
+bars). Taruu's sections (`src/pages/home.ts`): the masthead, the opening, the
+town's desk, the locality desk, the Knesset's desk, how to join, the score
+claim, the colophon - each from the site's copy module in `@sync/civic`; the
+desks' ids are the readable site's anchors. A choice does one thing: opens a
+place on the page, leaves for a page of the readable site, or acts on the
+surface (a town, the device's position, letting a matched position go).
 
 ## Do's and Don'ts
 
@@ -132,8 +138,6 @@ land. Safe-area insets pad the canvas.
 
 ## Known Gaps
 
-- The desks (the town's and the Knesset's open questions) wait on the
-  living-consensus core moving to `@sync/civic`.
 - One glyph ink; the press red as a second glyph ink needs a service change.
 - The grid pass, Cache Storage for static sections, the error state on a lost
   renderer.
