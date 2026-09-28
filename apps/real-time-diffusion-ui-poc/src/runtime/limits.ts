@@ -5,7 +5,7 @@
  */
 export const RUNTIME = {
   /** Bumped when any row changes: a keyframe made under another version is stale. */
-  version: 1,
+  version: 2,
   model: {
     /**
      * A request unanswered past its frame's model time times this, plus the
@@ -22,8 +22,13 @@ export const RUNTIME = {
     lostAfter: 3,
   },
   present: {
-    /** Keyframes held on the GPU: layers of the frame array (WebGL2 guarantees 256; sixteen keeps the uniforms small). */
-    layers: 16,
+    /**
+     * Keyframes held on the GPU, as bytes: the frame array's layers are what
+     * this holds at the frame size (a 1536 x 1536 layer is 9.4 MB), at most
+     *  (the shader's uniform arrays; WebGL2 guarantees 256).
+     */
+    budgetBytes: 256 * 1024 * 1024,
+    layersMax: 32,
     /** A frame's newer keyframe crossfades in for this long. */
     crossfadeMs: 220,
     /** Hover and focus magnify the choice's own pixels by up to this share. */

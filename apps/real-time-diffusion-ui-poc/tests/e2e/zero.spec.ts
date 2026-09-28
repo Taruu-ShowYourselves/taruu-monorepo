@@ -41,8 +41,22 @@ interface Stats {
   readonly scale: number;
   readonly choices: readonly Choice[];
   readonly documentHeight: number;
-  readonly plan: readonly { key: string; index: number; top: number; bottom: number }[];
+  readonly plan: readonly {
+    key: string;
+    column: number;
+    row: number;
+    left: number;
+    right: number;
+    y: number;
+    height: number;
+    top: number;
+    bottom: number;
+  }[];
   readonly reading: number;
+  /** Layers the presenter holds; keyframes it could not hold on arrival; joins cut through a crossing. */
+  readonly layers: number;
+  readonly dropped: number;
+  readonly hardJoins: number;
 }
 
 const stats = (page: Page) => page.evaluate(() => (globalThis as { __rtd?: Stats }).__rtd ?? null);
@@ -86,7 +100,9 @@ const allFrames = (page: Page) =>
   page.waitForFunction(
     () => {
       const rtd = (globalThis as { __rtd?: Stats }).__rtd;
-      return rtd?.reading === 0 && rtd.planned > 0 && rtd.keyframes >= rtd.planned;
+      return (
+        rtd?.reading === 0 && rtd.planned > 0 && rtd.keyframes >= Math.min(rtd.planned, rtd.layers)
+      );
     },
     undefined,
     { timeout: KEYFRAME_MS * 3 }
@@ -301,8 +317,9 @@ test.describe('the canvas homepage', () => {
     // A stand-in for the service, a real socket server (the painter's socket
     // opens in a worker, past the page's routing): the first answer waits
     // until the canvas has been read with nothing painted; each answer is a
-    // flat marker keyframe, its colour by the frame's place in its section -
-    // a checkerboard down the page.
+    // flat marker keyframe, its colour by the frame's row in the document
+    // (its origin over its height) - bands down the page, one colour across
+    // a row, so the top viewport is one colour and a join down the page is two.
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -326,11 +343,12 @@ test.describe('the canvas homepage', () => {
           revision: number;
           scene: string;
           size: [number, number];
+          offset?: [number, number];
         };
         if (header.type !== 'render') return;
         await held;
-        const index = Number(/#(\d+)@/.exec(header.scene)?.[1] ?? 0);
-        const jpeg = await paint(helper, MARKERS[index % 2]!, header.size);
+        const band = Math.floor((header.offset?.[1] ?? 0) / header.size[1]);
+        const jpeg = await paint(helper, MARKERS[band % 2]!, header.size);
         sent += 1;
         socket.send(
           Buffer.from(packMessage({ type: 'frame', revision: header.revision, latencyMs: 0 }, jpeg))
@@ -365,8 +383,18 @@ test.describe('the canvas homepage', () => {
     release();
     await allFrames(page);
     await page.waitForTimeout(RUNTIME.present.crossfadeMs * 2);
-    const top = await read(helper, await page.screenshot(), MARKERS);
-    // The first viewport is the first frame's marker, edge to edge, give the JPEG's rounding.
+    // The first frame row is its marker, edge to edge, give the JPEG's rounding:
+    // a viewport taller than a frame row shows the next row's marker under it.
+    const first = (await stats(page))!;
+    const rowCss = Math.floor(first.plan[0]!.height * first.scale) - 2;
+    const viewport = page.viewportSize()!;
+    const top = await read(
+      helper,
+      await page.screenshot({
+        clip: { x: 0, y: 0, width: viewport.width, height: Math.min(rowCss, viewport.height) },
+      }),
+      MARKERS
+    );
     expect(top.spread).toBeLessThan(8);
     expect(top.reach).toBeLessThan(0.1);
 
@@ -374,8 +402,9 @@ test.describe('the canvas homepage', () => {
     // is one marker or the other - or, at the join's edge, the display's
     // resampling between them.
     const rtd = (await stats(page))!;
+    const bandOf = (frame: Stats['plan'][number]) => Math.floor(frame.y / frame.height) % 2;
     const seam = rtd.plan.find(
-      (frame, at) => at > 0 && frame.index % 2 !== rtd.plan[at - 1]!.index % 2
+      (frame, at) => at > 0 && bandOf(frame) !== bandOf(rtd.plan[at - 1]!)
     )!;
     const viewportHeight = (page.viewportSize()?.height ?? 0) / rtd.scale;
     await page.mouse.move(720, 450);

@@ -40,16 +40,23 @@ export interface Scene {
 }
 
 export interface Presenter {
-  /** Sets the frame size; every held keyframe is released. */
-  allocate(width: number, height: number): void;
-  /** Holds a keyframe of the frame size; null when no layer is free. */
+  /**
+   * Sets the frame size and holds as many layers of it as the byte budget
+   * allows; every held keyframe is released.
+   */
+  allocate(width: number, height: number, budgetBytes: number): void;
+  /** Layers the array holds: how many keyframes can be held at once. */
+  capacity(): number;
+  /** Holds a keyframe up to the frame size (a smaller one is mapped over its rect); null when no layer is free. */
   upload(bitmap: ImageBitmap): Held | null;
   release(held: Held): void;
   resize(width: number, height: number): void;
   draw(scene: Scene): void;
 }
 
-const { layers: LAYERS } = RUNTIME.present;
+const { layersMax: LAYERS } = RUNTIME.present;
+/** Bytes a layer takes: RGBA8. */
+const BYTES_PER_PIXEL = 4;
 
 const VERTEX = `#version 300 es
 out vec2 display;
@@ -69,6 +76,7 @@ uniform vec2 viewport;
 uniform int count;
 uniform vec4 rects[${LAYERS}];
 uniform vec2 clips[${LAYERS}];
+uniform vec2 sizes[${LAYERS}];
 uniform float weights[${LAYERS}];
 uniform int layers[${LAYERS}];
 uniform vec4 liftBox;
@@ -93,7 +101,8 @@ void main() {
     if (i >= count) break;
     vec4 r = rects[i];
     if (p.x < r.x || p.x >= r.x + r.z || p.y < clips[i].x || p.y >= clips[i].y) continue;
-    vec2 uv = (p - r.xy) / r.zw;
+    // The layer holds the frame's painting in its top-left sizes[i] share.
+    vec2 uv = (p - r.xy) / r.zw * sizes[i];
     sum += weights[i] * texture(frames, vec3(uv, float(layers[i])));
     total += weights[i];
   }
@@ -135,6 +144,7 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
     count: at('count'),
     rects: at('rects'),
     clips: at('clips'),
+    sizes: at('sizes'),
     weights: at('weights'),
     layers: at('layers'),
     liftBox: at('liftBox'),
@@ -146,46 +156,58 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
 
   let array: WebGLTexture | null = null;
   let size = { width: 0, height: 0 };
+  let layerCount = 0;
+  /** Each layer's painted share of its size, x and y. */
+  const painted = new Float32Array(LAYERS * 2);
   const free: number[] = [];
 
   const rects = new Float32Array(LAYERS * 4);
   const clips = new Float32Array(LAYERS * 2);
+  const sizes = new Float32Array(LAYERS * 2);
   const weights = new Float32Array(LAYERS);
   const layers = new Int32Array(LAYERS);
 
   return {
-    allocate(width, height) {
+    allocate(width, height, budgetBytes) {
       if (array) gl.deleteTexture(array);
       array = gl.createTexture();
       size = { width, height };
+      layerCount = Math.max(
+        1,
+        Math.min(LAYERS, Math.floor(budgetBytes / (width * height * BYTES_PER_PIXEL)))
+      );
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, array);
-      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, width, height, LAYERS);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, width, height, layerCount);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       free.length = 0;
-      for (let layer = LAYERS - 1; layer >= 0; layer -= 1) free.push(layer);
+      for (let layer = layerCount - 1; layer >= 0; layer -= 1) free.push(layer);
     },
+    capacity: () => layerCount,
     upload(bitmap) {
       const layer = free.pop();
       if (layer === undefined || !array) return null;
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, array);
+      const width = Math.min(bitmap.width, size.width);
+      const height = Math.min(bitmap.height, size.height);
       gl.texSubImage3D(
         gl.TEXTURE_2D_ARRAY,
         0,
         0,
         0,
         layer,
-        Math.min(bitmap.width, size.width),
-        Math.min(bitmap.height, size.height),
+        width,
+        height,
         1,
         gl.RGBA,
         gl.UNSIGNED_BYTE,
         bitmap
       );
+      painted.set([width / size.width, height / size.height], layer * 2);
       return { layer };
     },
     release(held) {
@@ -204,6 +226,7 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
       shown.forEach(({ held, rect, clip, weight }, i) => {
         rects.set([rect.x, rect.y, rect.width, rect.height], i * 4);
         clips.set([clip.top, clip.bottom], i * 2);
+        sizes.set([painted[held.layer * 2] ?? 1, painted[held.layer * 2 + 1] ?? 1], i * 2);
         weights[i] = weight;
         layers[i] = held.layer;
       });
@@ -212,6 +235,7 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
       gl.uniform1i(u.count, shown.length);
       gl.uniform4fv(u.rects, rects);
       gl.uniform2fv(u.clips, clips);
+      gl.uniform2fv(u.sizes, sizes);
       gl.uniform1fv(u.weights, weights);
       gl.uniform1iv(u.layers, layers);
       const lift = scene.lift;

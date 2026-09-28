@@ -1,47 +1,108 @@
 import { describe, expect, it } from 'vitest';
-import { planFrames, wanted, type SectionSpan } from './frames';
+import { columnsOf, gridOf, planFrames, wanted, type GridLimits, type SectionSpan } from './frames';
 
-const size = { width: 1536, height: 960 };
+const limits: GridLimits = { grid: 8, minSide: 64, maxSide: 1536, acrossMax: 2, inkFloor: 32 };
+const laptop = gridOf({ width: 1536, height: 960 }, 2.86, limits);
+const plain = { crossings: [], smallestInk: 40 };
 const sections: SectionSpan[] = [
-  { id: 'opening', y: 0, height: 1200, digest: 'a', surface: 'paper' },
-  { id: 'desk', y: 1203, height: 2497, digest: 'b', surface: 'paper' },
-  { id: 'colophon', y: 3700, height: 300, digest: 'c', surface: 'paper-2' },
+  { id: 'opening', y: 0, height: 1200, digest: 'a', surface: 'paper', ...plain },
+  { id: 'desk', y: 1203, height: 2497, digest: 'b', surface: 'paper', ...plain },
+  { id: 'colophon', y: 3700, height: 300, digest: 'c', surface: 'paper-2', ...plain },
 ];
 
+describe('the grid', () => {
+  it("gives a desktop two frames across at the site's lg width, a phone one at its own", () => {
+    expect(laptop).toEqual({ scale: 2, width: 3072, height: 1920, frameHeight: 1536 });
+    expect(laptop.width / 2.86).toBeGreaterThan(1024);
+    const phone = gridOf({ width: 390, height: 844 }, 2.86, limits);
+    expect(phone.width).toBe(1112);
+    expect(phone.width / 390).toBeCloseTo(phone.scale);
+    expect(phone.frameHeight).toBe(1536);
+    expect(phone.height).toBeGreaterThan(phone.frameHeight);
+  });
+});
+
+describe('the columns', () => {
+  it('cuts where nothing crosses, nearest the side, on the latent grid', () => {
+    expect(columnsOf(3072, [], limits)).toEqual([
+      [0, 1536],
+      [1536, 3072],
+    ]);
+    // A headline straddles the middle: the cut moves to its start edge, and the
+    // rest, wider than a side, is cut again.
+    expect(columnsOf(3072, [[1400, 1700]], limits)).toEqual([
+      [0, 1400],
+      [1400, 2936],
+      [2936, 3072],
+    ]);
+    expect(columnsOf(3072, [[1401, 1700]], limits)?.[0]).toEqual([0, 1400]);
+    // A gutter just under the side: two columns.
+    expect(columnsOf(3072, [[1000, 1500]], limits)).toEqual([
+      [0, 1536],
+      [1536, 3072],
+    ]);
+  });
+
+  it('finds no cut when a span covers every candidate', () => {
+    expect(columnsOf(3072, [[100, 3000]], limits)).toBeNull();
+  });
+});
+
 describe('the frame plan', () => {
-  it('gives every section whole frames of its own, clipped to its rows', () => {
-    const frames = planFrames(sections, size, 'he', 8);
-    expect(frames.map((f) => f.section)).toEqual([
-      'opening',
-      'opening',
-      'desk',
-      'desk',
-      'desk',
-      'colophon',
+  it('gives every section whole frames of its own, across and down, clipped to its rows', () => {
+    const frames = planFrames(sections, laptop, 'he', limits);
+    expect(frames.map((f) => `${f.section}#${f.column}.${f.row}`)).toEqual([
+      'opening#0.0',
+      'opening#1.0',
+      'desk#0.0',
+      'desk#1.0',
+      'desk#0.1',
+      'desk#1.1',
+      'colophon#0.0',
+      'colophon#1.0',
     ]);
     const [, second, third] = frames;
-    expect(second!.rect).toEqual({ x: 0, y: 960, width: 1536, height: 960 });
-    expect(second!.clip).toEqual({ top: 960, bottom: 1200 });
+    expect(second!.rect).toEqual({ x: 1536, y: 0, width: 1536, height: 1536 });
+    expect(second!.paint).toEqual({ width: 1536, height: 1536 });
+    expect(second!.clip).toEqual({ top: 0, bottom: 1200 });
     // The desk starts off the grid: its frame's origin snaps down to it, its clip does not.
     expect(third!.rect.y).toBe(1200);
-    expect(third!.clip).toEqual({ top: 1203, bottom: 2160 });
+    expect(third!.clip).toEqual({ top: 1203, bottom: 2736 });
+    expect(frames.every((f) => !f.hard)).toBe(true);
   });
 
-  it('keys a frame by its section, place, size, grid offset, material, digest and salt', () => {
-    const [frame] = planFrames(sections, size, 'he', 8);
-    expect(frame!.key).toBe('opening#0@1536x960+0:paper:a:he');
-    const [other] = planFrames([{ ...sections[0]!, digest: 'z' }], size, 'he', 8);
+  it('paints a section no cut fits at a lower scale when its glyphs allow, else cuts hard', () => {
+    const wide: SectionSpan = {
+      ...sections[0]!,
+      id: 'claim',
+      crossings: [[600, 2500]],
+      smallestInk: 80,
+    };
+    const [lowered] = planFrames([wide], laptop, 'he', limits);
+    expect(lowered!.rect).toEqual({ x: 0, y: 0, width: 3072, height: 1536 });
+    expect(lowered!.paint).toEqual({ width: 1536, height: 768 });
+    expect(lowered!.hard).toBe(false);
+    const small: SectionSpan = { ...wide, smallestInk: 40 };
+    const hard = planFrames([small], laptop, 'he', limits);
+    expect(hard.map((f) => f.hard)).toEqual([true, true]);
+    expect(hard[1]!.rect.x).toBe(1536);
+  });
+
+  it('keys a frame by its section, column, row, size, grid offset, material, digest and salt', () => {
+    const [frame] = planFrames(sections, laptop, 'he', limits);
+    expect(frame!.key).toBe('opening#0.0@1536x1536+0:paper:a:he');
+    const [other] = planFrames([{ ...sections[0]!, digest: 'z' }], laptop, 'he', limits);
     expect(other!.key).not.toBe(frame!.key);
     // The same section three rows lower is another sketch, though on the same grid row.
-    const [lower] = planFrames([{ ...sections[0]!, y: 3 }], size, 'he', 8);
-    expect(lower!.key).toBe('opening#0@1536x960+3:paper:a:he');
+    const [lower] = planFrames([{ ...sections[0]!, y: 3 }], laptop, 'he', limits);
+    expect(lower!.key).toBe('opening#0.0@1536x1536+3:paper:a:he');
   });
 
-  it('asks for the frames under the viewport first, then ahead, then behind', () => {
-    const frames = planFrames(sections, size, 'he', 8);
-    const order = wanted(frames, 1500, 960, 1).map((f) => `${f.section}#${f.index}`);
-    expect(order.slice(0, 2)).toEqual(['desk#0', 'desk#1']);
-    expect(order[2]).toBe('desk#2');
-    expect(order[order.length - 1]).toBe('opening#0');
+  it('asks for the frames under the viewport first, then ahead, then behind, no more than fit', () => {
+    const frames = planFrames(sections, laptop, 'he', limits);
+    const order = wanted(frames, 1500, 1920, 1).map((f) => `${f.section}#${f.column}.${f.row}`);
+    expect(order.slice(0, 4)).toEqual(['desk#0.0', 'desk#1.0', 'desk#0.1', 'desk#1.1']);
+    expect(order[order.length - 1]).toBe('opening#1.0');
+    expect(wanted(frames, 1500, 1920, 1, 3)).toHaveLength(3);
   });
 });

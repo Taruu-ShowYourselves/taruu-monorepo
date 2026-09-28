@@ -17,13 +17,22 @@ import {
 } from '@sync/civic/locality';
 import { municipalityFromCoords, KNESSET_SCOPE } from '@sync/shared';
 import { loadYoga } from 'yoga-layout/load';
-import { theme, type Locale, type Theme } from '../components';
-import { layout, type Laid, type Rect } from '../layout';
+import { metaOf, theme, type Locale, type Theme } from '../components';
+import { layout, walk, type Laid, type Rect } from '../layout';
 import { DESK_LOADING, NO_DESKS, type Desks, type LocateFailure } from '../pages/desks';
 import { homePage } from '../pages/home';
 import { cached, type Measurer } from '../text';
-import { MODEL, press, rendererStyle, type Surface } from '../tokens';
-import { digest, planFrames, wanted, type PlannedFrame, type SectionSpan } from './frames';
+import { fontFaces, MODEL, press, rendererStyle, type FontFile, type Surface } from '../tokens';
+import {
+  digest,
+  gridOf,
+  planFrames,
+  wanted,
+  type Grid,
+  type GridLimits,
+  type PlannedFrame,
+  type SectionSpan,
+} from './frames';
 import { readDesk } from './data';
 import { placeOf, readPlace, readTown, scrollOf, writePlace, writeTown } from './history';
 import { choiceAt, choicesOf, nextChoice, type Choice } from './hit';
@@ -43,7 +52,7 @@ interface Config {
   readonly service: string;
   readonly worker: string;
   readonly locale: Locale;
-  readonly fonts: Readonly<Record<'heebo' | 'assistant', string>>;
+  readonly fonts: Readonly<Record<FontFile, string>>;
 }
 
 function boot(): { canvas: HTMLCanvasElement; config: Config } {
@@ -69,62 +78,78 @@ function boot(): { canvas: HTMLCanvasElement; config: Config } {
       service: params.get('service') ?? '',
       worker: params.get('worker') ?? '',
       locale: params.get('locale') === 'en' ? 'en' : 'he',
-      fonts: { heebo: params.get('heebo') ?? '', assistant: params.get('assistant') ?? '' },
+      fonts: {
+        heebo: params.get('heebo') ?? '',
+        assistant: params.get('assistant') ?? '',
+        plex: params.get('plex') ?? '',
+        plexBold: params.get('plexBold') ?? '',
+      },
     },
   };
 }
 
 async function loadFonts(fonts: Config['fonts']): Promise<void> {
-  const faces = [
-    new FontFace(press.fonts.display, `url(${fonts.heebo})`, { weight: '100 900' }),
-    new FontFace(press.fonts.body, `url(${fonts.assistant})`, { weight: '200 800' }),
-  ];
-  for (const face of faces) document.fonts.add(await face.load());
+  for (const face of fontFaces(fonts)) document.fonts.add(await face.load());
 }
 
-/** The frame a viewport is painted as: the largest scale that fits the side limit, on the latent grid. */
-function frameOf(width: number, height: number): { scale: number; width: number; height: number } {
-  const scale = Math.min(MODEL.maxSide / width, MODEL.maxSide / height);
-  const snap = (side: number) =>
-    Math.min(
-      MODEL.maxSide,
-      Math.max(MODEL.minSide, Math.ceil((side * scale) / MODEL.grid) * MODEL.grid)
-    );
-  return { scale, width: snap(width), height: snap(height) };
-}
+const GRID_LIMITS: GridLimits = {
+  grid: MODEL.grid,
+  minSide: MODEL.minSide,
+  maxSide: MODEL.maxSide,
+  acrossMax: MODEL.acrossMax,
+  inkFloor: MODEL.inkFloor,
+};
 
-/** A section's span and digest, from the laid page. */
-function sectionsOf(laid: Laid, surfaces: ReadonlyMap<string, Surface>): SectionSpan[] {
+/**
+ * A section's span, digest, crossings and smallest glyph, from the laid page.
+ * The digest is everything its paint depends on: each box's rect, its words
+ * with their run keys, and its role.
+ */
+function sectionsOf(
+  laid: Laid,
+  surfaces: ReadonlyMap<string, Surface>,
+  inkRatio: number
+): SectionSpan[] {
   return laid.children.flatMap((child) => {
     const id = child.element.id;
     if (id === undefined) return [];
-    const drawn = JSON.stringify(
-      [...walkRects(child)].map(([rect, text]) => [
+    const drawn: unknown[] = [];
+    const crossings: (readonly [number, number])[] = [];
+    let smallestInk = Infinity;
+    for (const box of walk(child)) {
+      const meta = metaOf(box.element);
+      const { rect } = box;
+      drawn.push([
         Math.round(rect.x),
         Math.round(rect.y - child.rect.y),
         Math.round(rect.width),
         Math.round(rect.height),
-        text,
-      ])
-    );
+        meta?.role ?? '',
+        box.lines?.map((line) => line.runs.map((run) => `${run.key}:${run.text}`).join('')) ?? '',
+      ]);
+      // A join may not cut a glyph, a mark or a bar; a rule or a box may straddle one.
+      const inked = box.lines
+        ? box.lines.some((line) => line.runs.length > 0)
+        : meta?.role === 'mark' || meta?.role === 'bar';
+      if (!inked) continue;
+      crossings.push([rect.x, rect.x + rect.width]);
+      for (const line of box.lines ?? []) {
+        for (const run of line.runs)
+          smallestInk = Math.min(smallestInk, run.font.sizePx * inkRatio);
+      }
+    }
     return [
       {
         id,
         y: child.rect.y,
         height: child.rect.height,
-        digest: digest(drawn),
+        digest: digest(JSON.stringify(drawn)),
         surface: surfaces.get(id) ?? 'paper',
+        crossings,
+        smallestInk,
       },
     ];
   });
-}
-
-function* walkRects(laid: Laid): Generator<readonly [Rect, string]> {
-  yield [
-    laid.rect,
-    laid.lines?.map((line) => line.runs.map((run) => run.text).join('')).join('\n') ?? '',
-  ];
-  for (const child of laid.children) yield* walkRects(child);
 }
 
 /** The page's place on the noise loop; the field, not the phase, tells frames apart. */
@@ -145,8 +170,8 @@ export async function main(): Promise<void> {
   let presenter = createPresenter(canvas);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  // The page, laid out for the frame.
-  let frame = frameOf(1, 1);
+  // The page, laid out for the grid.
+  let grid: Grid = gridOf({ width: 1, height: 1 }, t.zoom, GRID_LIMITS);
   let viewport = { width: 0, height: 0 };
   let laid: Laid | null = null;
   let sections: SectionSpan[] = [];
@@ -178,10 +203,10 @@ export async function main(): Promise<void> {
   let pressing: { id: number; choice: Choice | null; y: number; scrolled: boolean } | null = null;
   const lift = { box: null as Rect | null, amount: 0, target: 0 };
 
-  const toModel = (css: number) => css * frame.scale;
-  const max = () => scrollMax(laid?.rect.height ?? 0, frame.height);
-  const deadlineMs = () =>
-    MODEL.msPerPixel * frame.width * frame.height * RUNTIME.model.deadlineHeadroom +
+  const toModel = (css: number) => css * grid.scale;
+  const max = () => scrollMax(laid?.rect.height ?? 0, grid.height);
+  const deadlineMs = (planned: PlannedFrame) =>
+    MODEL.msPerPixel * planned.paint.width * planned.paint.height * RUNTIME.model.deadlineHeadroom +
     RUNTIME.model.transferMs;
 
   /**
@@ -196,15 +221,11 @@ export async function main(): Promise<void> {
     recomposeWanted = false;
     const before = sections;
     const place = laid ? placeOf(sections, scroll.target, t.floor) : null;
-    const page = homePage(t, { width: frame.width, height: frame.height }, { locale, desks });
-    laid = layout(page.root, { width: frame.width, direction: t.direction }, yoga, measurer);
-    sections = sectionsOf(laid, page.surfaces);
-    frames = planFrames(
-      sections,
-      { width: frame.width, height: frame.height },
-      `${locale}:v${RUNTIME.version}`,
-      MODEL.grid
-    );
+    const page = homePage(t, { width: grid.width, height: grid.height }, { locale, desks });
+    laid = layout(page.root, { width: grid.width, direction: t.direction }, yoga, measurer);
+    sections = sectionsOf(laid, page.surfaces, inkRatio);
+    frames = planFrames(sections, grid, `${locale}:v${RUNTIME.version}`, GRID_LIMITS);
+    stats.hardJoins = frames.filter(({ hard }) => hard).length;
     choices = choicesOf(laid, toModel(RUNTIME.input.hitMinCss));
     painter.page(laid, generation);
     const live = new Map(frames.map((planned) => [planned.key, planned]));
@@ -272,11 +293,12 @@ export async function main(): Promise<void> {
         bitmap.close();
         return;
       }
-      evictFor(planned);
+      makeRoomFor(planned);
       const uploadStarted = performance.now();
       const slot = presenter.upload(bitmap);
       stats.uploadMs = Math.max(stats.uploadMs, performance.now() - uploadStarted);
       bitmap.close();
+      if (!slot) stats.dropped += 1;
       if (slot) {
         const now = performance.now();
         // The rate is measured from the first keyframe on: boot's layout is not a frame gap.
@@ -296,23 +318,33 @@ export async function main(): Promise<void> {
   const overlapping = (a: PlannedFrame, b: PlannedFrame) =>
     a.clip.top < b.clip.bottom && a.clip.bottom > b.clip.top;
 
-  /** Frees a stale frame, else the held frame farthest from the viewport, when no layer is free for `incoming`. */
-  function evictFor(incoming: PlannedFrame) {
-    if (held.size < RUNTIME.present.layers) return;
+  /** The frames worth holding now, nearest first, as many as the presenter holds. */
+  const wantedNow = () =>
+    wanted(frames, scroll.y, grid.height, scrollDirection, presenter.capacity());
+
+  /**
+   * Frees a layer for `incoming` when none is free: a stale frame first, else
+   * a held frame that is not wanted now. One always exists: the wanted set is
+   * at most the capacity and the incoming frame is in it.
+   */
+  function makeRoomFor(incoming: PlannedFrame) {
+    if (held.size < presenter.capacity()) return;
     const stale = [...held.entries()].find(([, entry]) => entry.stale !== null);
     if (stale) {
       presenter.release(stale[1].held);
       held.delete(stale[0]);
       return;
     }
-    const centre = scroll.y + frame.height / 2;
+    const keep = new Set(wantedNow().map(({ key }) => key));
+    keep.add(incoming.key);
+    const centre = scroll.y + grid.height / 2;
     const distance = (f: PlannedFrame) => Math.abs((f.clip.top + f.clip.bottom) / 2 - centre);
-    const farthest = [...held.entries()]
-      .filter(([, entry]) => distance(entry.frame) > distance(incoming))
+    const spare = [...held.entries()]
+      .filter(([key]) => !keep.has(key))
       .sort((a, b) => distance(b[1].frame) - distance(a[1].frame))[0];
-    if (!farthest) return;
-    presenter.release(farthest[1].held);
-    held.delete(farthest[0]);
+    if (!spare) return;
+    presenter.release(spare[1].held);
+    held.delete(spare[0]);
   }
 
   // The renderer not there: nothing painted within `lostAfter` deadlines of
@@ -321,7 +353,8 @@ export async function main(): Promise<void> {
   let firstOrderAt: number | null = null;
   const watchRenderer = (now: number) => {
     if (firstOrderAt === null || held.size > 0) return;
-    if (now - firstOrderAt > deadlineMs() * RUNTIME.model.lostAfter) {
+    const first = frames[0];
+    if (first && now - firstOrderAt > deadlineMs(first) * RUNTIME.model.lostAfter) {
       lost = true;
       window.location.replace(localePath(locale));
     }
@@ -329,7 +362,7 @@ export async function main(): Promise<void> {
 
   function pump() {
     if (lost || !laid || !painter.idle()) return;
-    const next = wanted(frames, scroll.y, frame.height, scrollDirection).find(
+    const next = wantedNow().find(
       (candidate) => !held.has(candidate.key) && !orders.has(candidate.key)
     );
     if (!next) return;
@@ -340,7 +373,7 @@ export async function main(): Promise<void> {
       style: rendererStyle(next.surface),
       // One phase for the whole page: frames of one material share the noise field.
       phase: PAGE_PHASE,
-      deadlineMs: deadlineMs(),
+      deadlineMs: deadlineMs(next),
       generation,
     });
   }
@@ -369,8 +402,13 @@ export async function main(): Promise<void> {
     viewport = { width, height };
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     presenter.resize(Math.round(width * ratio), Math.round(height * ratio));
-    frame = frameOf(width, height);
-    presenter.allocate(frame.width, frame.height);
+    grid = gridOf(viewport, t.zoom, GRID_LIMITS);
+    presenter.allocate(
+      Math.min(MODEL.maxSide, grid.width),
+      grid.frameHeight,
+      RUNTIME.present.budgetBytes
+    );
+    stats.layers = presenter.capacity();
     held.clear();
     orders.clear();
     compose();
@@ -386,7 +424,11 @@ export async function main(): Promise<void> {
   canvas.addEventListener('webglcontextrestored', () => {
     presenter = createPresenter(canvas);
     presenter.resize(canvas.width, canvas.height);
-    presenter.allocate(frame.width, frame.height);
+    presenter.allocate(
+      Math.min(MODEL.maxSide, grid.width),
+      grid.frameHeight,
+      RUNTIME.present.budgetBytes
+    );
     held.clear();
     orders.clear();
     lost = false;
@@ -514,7 +556,7 @@ export async function main(): Promise<void> {
     { passive: false }
   );
   window.addEventListener('keydown', (event) => {
-    const page = frame.height * RUNTIME.input.pageShare;
+    const page = grid.height * RUNTIME.input.pageShare;
     const arrow = toModel(RUNTIME.input.arrowCss);
     const by = (delta: number) => {
       scroll = scrollBy(scroll, delta, max());
@@ -552,9 +594,9 @@ export async function main(): Promise<void> {
         if (
           next &&
           (next.rect.y < scroll.target ||
-            next.rect.y + next.rect.height > scroll.target + frame.height)
+            next.rect.y + next.rect.height > scroll.target + grid.height)
         ) {
-          scroll = scrollTo(scroll, next.rect.y - frame.height / 2 + next.rect.height / 2, max());
+          scroll = scrollTo(scroll, next.rect.y - grid.height / 2 + next.rect.height / 2, max());
           scrolled();
         }
         break;
@@ -641,6 +683,12 @@ export async function main(): Promise<void> {
     gapAt: '',
     /** Frames the plan holds, and how many of them the presenter holds. */
     planned: 0,
+    /** Keyframes the presenter could not hold on arrival: always zero (§13.1). */
+    dropped: 0,
+    /** Frames cut through a crossing: a section that fit no other way (§13.1). */
+    hardJoins: 0,
+    /** Layers the presenter holds at the frame size. */
+    layers: 0,
     /** CSS px per model px: what a test maps the box tree through. */
     scale: 1,
     /** The choices in document model px, for a test to aim at. */
@@ -649,8 +697,18 @@ export async function main(): Promise<void> {
     documentHeight: 0,
     /** Desk reads still in flight; the page recomposes when each lands. */
     reading: 0,
-    /** The frame plan: each frame's key and the section rows it shows, for a test to aim at a join. */
-    plan: [] as readonly { key: string; index: number; top: number; bottom: number }[],
+    /** The frame plan: each frame's key and the rows and columns it shows, for a test to aim at a join. */
+    plan: [] as readonly {
+      key: string;
+      column: number;
+      row: number;
+      left: number;
+      right: number;
+      y: number;
+      height: number;
+      top: number;
+      bottom: number;
+    }[],
   };
   (globalThis as { __rtd?: typeof stats }).__rtd = stats;
   const tick = (now: number) => {
@@ -697,7 +755,7 @@ export async function main(): Promise<void> {
       : easeAmount(lift.amount, lift.target, dt, RUNTIME.present.liftMs);
 
     const top = scroll.y;
-    const bottom = top + frame.height;
+    const bottom = top + grid.height;
     const shown: Shown[] = [];
     for (const entry of held.values()) {
       const { clip, rect } = entry.frame;
@@ -712,19 +770,24 @@ export async function main(): Promise<void> {
     stats.planned = frames.length;
     stats.reading = reading;
     if (stats.plan.length !== frames.length || stats.plan[0]?.key !== frames[0]?.key) {
-      stats.plan = frames.map(({ key, index, clip }) => ({
+      stats.plan = frames.map(({ key, column, row, rect, clip }) => ({
         key,
-        index,
+        column,
+        row,
+        left: rect.x,
+        right: rect.x + rect.width,
+        y: rect.y,
+        height: rect.height,
         top: clip.top,
         bottom: clip.bottom,
       }));
     }
-    stats.scale = 1 / frame.scale;
+    stats.scale = 1 / grid.scale;
     stats.choices = choices;
     stats.documentHeight = laid.rect.height;
     presenter.draw({
       scroll: { x: 0, y: scroll.y },
-      viewport: { width: frame.width, height: frame.height },
+      viewport: { width: grid.width, height: grid.height },
       frames: shown,
       lift: lift.box && lift.amount !== 0 ? { box: lift.box, amount: lift.amount } : null,
     });

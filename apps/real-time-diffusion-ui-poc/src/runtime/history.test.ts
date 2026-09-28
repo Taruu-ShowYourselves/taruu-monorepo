@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { placeOf, readPlace, readTown, scrollOf, writePlace, writeTown } from './history';
 
+const plain = { crossings: [], smallestInk: 40 };
 const sections = [
-  { id: 'masthead', y: 0, height: 400, digest: 'a', surface: 'paper' as const },
-  { id: 'opening', y: 400, height: 900, digest: 'b', surface: 'paper' as const },
+  { id: 'masthead', y: 0, height: 400, digest: 'a', surface: 'paper' as const, ...plain },
+  { id: 'opening', y: 400, height: 900, digest: 'b', surface: 'paper' as const, ...plain },
 ];
 
 describe('the place in the URL', () => {
