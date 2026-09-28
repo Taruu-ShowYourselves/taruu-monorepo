@@ -97,15 +97,22 @@ class SurfaceStyle:
         return PROMPTS[self.prompt_version]
 
 
+# How hard a surface frame follows its guide. The guide's layout layer is blank
+# wherever there is no mark, and a blank sketch held hard is an instruction to
+# keep the frame one flat material: at control 1.0 a 768 x 480 frame paints a
+# sheet, fold or envelope into the empty space, at 2.0 none, and the ten marks
+# still read as themselves (bench20, bench21, bench22).
+SURFACE_CONTROL = 2.0
+
 SURFACE_STYLES: tuple[SurfaceStyle, ...] = (
     # The model draws no legible Hebrew from a sketch (docs/ZERO_DOM.md §2,
     # bench8); its glyph difference at gain 1.3 keeps the letters readable at an
     # ink height of 32 model px on a paper-only prompt (bench11).
-    SurfaceStyle(id="letterpress", prompt_version="paper-v4", control=1.0, glyph_gain=1.3),
-    SurfaceStyle(id="poster", prompt_version="poster-v2", control=1.0, glyph_gain=1.3),
-    SurfaceStyle(id="newsprint", prompt_version="newsprint-v2", control=1.0, glyph_gain=1.3),
-    SurfaceStyle(id="receipt", prompt_version="receipt-v2", control=1.0, glyph_gain=1.3),
-    SurfaceStyle(id="wall", prompt_version="wall-v2", control=1.0, glyph_gain=1.3),
+    SurfaceStyle("letterpress", "paper-v4", control=SURFACE_CONTROL, glyph_gain=1.3),
+    SurfaceStyle("poster", "poster-v2", control=SURFACE_CONTROL, glyph_gain=1.3),
+    SurfaceStyle("newsprint", "newsprint-v2", control=SURFACE_CONTROL, glyph_gain=1.3),
+    SurfaceStyle("receipt", "receipt-v2", control=SURFACE_CONTROL, glyph_gain=1.3),
+    SurfaceStyle("wall", "wall-v2", control=SURFACE_CONTROL, glyph_gain=1.3),
 )
 
 SURFACE_BY_ID: dict[str, SurfaceStyle] = {style.id: style for style in SURFACE_STYLES}

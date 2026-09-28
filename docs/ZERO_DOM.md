@@ -52,7 +52,8 @@ exposure this implies is §11.
 
 SDXS-512-DreamShaper with the SDXS sketch ControlNet, one step, fp16 on MPS, the
 running service (`services/diffusion-renderer`), median of three warm renders
-(`services/diffusion-renderer/scripts/zero_dom_bench.py`):
+(`services/diffusion-renderer/scripts/zero_dom_bench.py`; the three largest
+rows through the glyph path, `render_glyphs`):
 
 | Frame pixels | Frames measured | Model time |
 |---|---|---|
@@ -61,6 +62,9 @@ running service (`services/diffusion-renderer`), median of three warm renders
 | 107-115 k | 448 × 256, 224 × 480 | 116-119 ms |
 | 147-150 k | 512 × 288, 264 × 568 | 150-167 ms |
 | 199 k | 304 × 656 | 202 ms |
+| 256 k | 640 × 400 | 242 ms |
+| 276 k | 360 × 768 | 251-256 ms |
+| 369 k | 768 × 480 | 324 ms (419 ms round trip) |
 
 Time follows the frame's pixel count, not its shape: a frame's size is a pixel
 budget, and its dimensions follow the screen's aspect.
@@ -83,9 +87,14 @@ What it draws from a UI guide (Hebrew headline, a line, outlined answers):
   conditioning (AnyText, TextDiffuser) and costs one encoder pass per frame.
 - Materials: a prompt naming an object - a sheet, a receipt, a poster on a wall -
   paints that object in a scene wherever the guide is empty (curls, crumples, a
-  tabletop). Asking for the texture edge to edge, top-down, keeps the whole frame
-  one material (bench13, bench14). A dark material (chalkboard) loses the glyph
-  difference, which is ink on light paper (bench12).
+  tabletop); asking for the texture edge to edge, top-down, helps at 592 × 336
+  (bench13, bench14) and not at 768 × 480, where every paper still grows folds,
+  sheets and envelopes and no wording or latent high-pass removes their edges
+  (bench17, bench18). The guide's blank layout layer does: held at ControlNet 2.0
+  rather than 1.0, a blank sketch keeps the frame one flat material, and the ten
+  marks still read as themselves (bench20-22). A lower control invites more
+  objects, not fewer. A dark material (chalkboard) loses the glyph difference,
+  which is ink on light paper (bench12).
 - Rules: a line across the frame in the layout layer reads to the ControlNet
   as an edge, and the model splits the scene along it (a band of another
   material above a rule near the top). A rule the model has no business
@@ -186,9 +195,11 @@ through its shared policy; a screen never reads a tally of an open ballot.
 The frame's sides are the scaled viewport rounded up to the 8-px latent grid;
 the strip past the viewport is padding the display crops, so both axes keep the
 one scale. A glyph's ink height on screen is `inkFloor / s`: at the budget of
-147 456 px, 100 px on a 1600 × 900 window and 48 px on a 390 × 844 phone. Ink
-height is measured from the loaded font's glyph bounds (`actualBoundingBoxAscent`
-and `Descent` over the Hebrew alphabet), not taken from the font size.
+368 640 px (768 × 480, the largest 16:10 frame inside the service's longest
+side), 67 px on a 1600 × 900 window and 35 px on a 390 × 844 phone - about nine
+lines of a desktop screen and fifteen of a phone's. Ink height is measured from
+the loaded font's glyph bounds (`actualBoundingBoxAscent` and `Descent` over the
+Hebrew alphabet), not taken from the font size.
 
 **Pages.** A screen's place line, its paragraphs, then its answer rows or result
 rows fill a page in order; what does not fit starts the next page, which opens

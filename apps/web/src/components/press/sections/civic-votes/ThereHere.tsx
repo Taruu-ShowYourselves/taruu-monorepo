@@ -5,7 +5,8 @@ import { composePairs } from '@/lib/living-consensus/civic-votes';
 import { countOf, formatAgo, formatCount } from '@/lib/living-consensus/civic-format';
 import type { CivicBallot } from '@/lib/living-consensus/ballot';
 import type { VariantProps } from './ListShared';
-import { AnswerGroup, sourceFacts, TimeLeft, TopicTitle } from './parts';
+import { AnswerGroup, TimeLeft, TopicTitle } from './parts';
+import { sourceFacts } from './source-facts';
 import styles from './CivicVotes.module.css';
 
 function Pair(props: VariantProps & { ballot: CivicBallot }) {

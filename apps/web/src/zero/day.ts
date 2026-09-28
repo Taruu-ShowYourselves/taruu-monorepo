@@ -11,6 +11,7 @@
  */
 
 import type { CivicVotesCopy } from '@/components/press/sections/civic-votes/copy';
+import { sourceFacts } from '@/components/press/sections/civic-votes/source-facts';
 import type { Locale } from '@/lib/i18n';
 import type { CivicBallot } from '@/lib/living-consensus/ballot';
 import {
@@ -61,28 +62,29 @@ export interface DayScreen {
 
 /** The surface's own words; everything else is the civic section's copy. */
 export interface SurfaceWords {
-  readonly place: (at: number, of: number) => string;
   readonly open: (count: number) => string;
+  /** The first question's line: the one gesture that answers, and that passing is fine. */
+  readonly teach: string;
   /** The town has no open question now. */
   readonly none: (town: string) => string;
 }
 
 export const SURFACE_WORDS: Record<Locale, SurfaceWords> = {
   he: {
-    place: (at, of) => `שאלה ${countOf(at, 'he').text} מתוך ${countOf(of, 'he').text}`,
+    teach: 'לחצו על צורה כדי לענות · לא נוגע לכם? גללו הלאה',
     open: (count) =>
       agree('he', countOf(count, 'he'), {
-        one: 'שאלה אחת פתוחה עכשיו - גללו למטה כדי לענות',
-        other: `${countOf(count, 'he').text} שאלות פתוחות עכשיו - גללו למטה כדי לענות`,
+        one: 'שאלה אחת פתוחה עכשיו. גללו כדי להתחיל.',
+        other: `${countOf(count, 'he').text} שאלות פתוחות עכשיו. גללו כדי להתחיל.`,
       }),
     none: (town) => `אין כרגע שאלות פתוחות ב${town}. מה שהוכרע - בהמשך.`,
   },
   en: {
-    place: (at, of) => `Question ${countOf(at, 'en').text} of ${countOf(of, 'en').text}`,
+    teach: 'Tap a shape to answer · Not your concern? Scroll on',
     open: (count) =>
       agree('en', countOf(count, 'en'), {
-        one: 'One question is open now - scroll down to answer',
-        other: `${countOf(count, 'en').text} questions are open now - scroll down to answer`,
+        one: 'One question is open now. Scroll to start.',
+        other: `${countOf(count, 'en').text} questions are open now. Scroll to start.`,
       }),
     none: (town) => `${town} has no open question right now. What was decided follows.`,
   },
@@ -99,6 +101,17 @@ export interface DayInput {
 }
 
 const joined = (...parts: readonly (string | null | false)[]) => parts.filter(Boolean).join(' · ');
+
+/**
+ * A question's line under its headline: on the day's first question, how to
+ * answer (and that passing is fine); after it, what the neighbours' post
+ * gathered, else the section's prompt.
+ */
+function said(input: DayInput, ballot: CivicBallot, first: boolean): string {
+  const { copy, locale, words } = input;
+  if (first) return words.teach;
+  return (ballot.source && sourceFacts(copy, ballot.source, locale)) ?? copy.prompt;
+}
 
 /** An open question, answered on its own screen. */
 function question(
@@ -203,14 +216,20 @@ function next(input: DayInput): DayScreen[] {
     ballot: null,
     content: {
       header: joined(copy.kicker, civic.municipality),
-      body: [words.open(queue.length)],
+      body: [words.open(queue.length), words.teach],
     },
     opens: {},
   };
   const asked = queue.map((ballot, index) =>
-    question(input, ballot, words.place(index + 1, queue.length), titleScale, copy.prompt)
+    question(input, ballot, null, titleScale, said(input, ballot, index === 0))
   );
-  return [cover, ...asked, ...record(input, queue[0]?.vote.id ?? null)];
+  // The day is finite: it ends, says so, and offers what was decided.
+  const end = choices(
+    'day-end',
+    { header: joined(copy.kicker, civic.municipality), body: [copy.duelDone] },
+    civic.record ? [{ id: 'to-record', label: copy.toRecord, opens: 'record' }] : []
+  );
+  return [cover, ...asked, end, ...record(input, queue[0]?.vote.id ?? null)];
 }
 
 /**
@@ -223,9 +242,17 @@ function headline(input: DayInput): DayScreen[] {
   const { featureLift } = ZERO_DOM_LIMITS.layout;
   const { lead, features, briefs } = composeHeadlines(civic.open, now);
   const told = [
-    ...lead.map((ballot) => question(input, ballot, copy.kicker, titleScale, copy.prompt)),
+    ...lead.map((ballot, index) =>
+      question(input, ballot, copy.kicker, titleScale, said(input, ballot, index === 0))
+    ),
     ...features.map((ballot) =>
-      question(input, ballot, copy.kicker, 1 + (titleScale - 1) * featureLift, copy.prompt)
+      question(
+        input,
+        ballot,
+        copy.kicker,
+        1 + (titleScale - 1) * featureLift,
+        said(input, ballot, false)
+      )
     ),
   ];
   if (!briefs.length) return [...told, ...record(input, null)];
@@ -238,16 +265,18 @@ function headline(input: DayInput): DayScreen[] {
       opens: ballot.vote.id,
     }))
   );
-  const asked = briefs.map((ballot) => question(input, ballot, copy.kicker, 1, copy.prompt));
+  const asked = briefs.map((ballot) =>
+    question(input, ballot, copy.kicker, 1, said(input, ballot, false))
+  );
   return [...told, index, ...asked, ...record(input, null)];
 }
 
 /** V7 What Was Decided: the record first, then the questions still open before they close too. */
 function decidedFirst(input: DayInput): DayScreen[] {
-  const { civic, copy, words, now } = input;
+  const { civic, now } = input;
   const { queue } = composeQueue(civic.open, now);
   const asked = queue.map((ballot, index) =>
-    question(input, ballot, words.place(index + 1, queue.length), 1, copy.prompt)
+    question(input, ballot, null, 1, said(input, ballot, index === 0))
   );
   const told = record(input, queue[0]?.vote.id ?? null);
   return told.length ? [...told, ...asked] : next(input);
@@ -283,7 +312,7 @@ function closing(input: DayInput): DayScreen[] {
   );
   const asked = groups
     .flatMap(({ rows }) => rows)
-    .map((ballot) => question(input, ballot, null, 1, copy.prompt));
+    .map((ballot, index) => question(input, ballot, null, 1, said(input, ballot, index === 0)));
   return [...boards, ...asked, ...record(input, null)];
 }
 
@@ -331,9 +360,11 @@ function duel(input: DayInput): DayScreen[] {
   const run = rounds.map((pair, round): DayScreen => {
     const [only] = pair;
     if (pair.length === 1 && only) {
-      return question(input, only, copy.duelLastInPass, 1, copy.prompt);
+      return question(input, only, copy.duelLastInPass, 1, said(input, only, false));
     }
-    return choices(`pair-${round}`, { header: copy.duelPrompt, body: [] }, [
+    // The first pair says what a pick does; the rest are the same gesture.
+    const body = round === 0 ? [copy.duelDeck] : [];
+    return choices(`pair-${round}`, { header: copy.duelPrompt, body }, [
       ...pair.map((ballot) => ({
         id: ballot.vote.id,
         label: ballot.vote.title,
@@ -350,7 +381,7 @@ function duel(input: DayInput): DayScreen[] {
       ? []
       : pair.map(
           (ballot): DayScreen => ({
-            ...question(input, ballot, null, 1, copy.prompt),
+            ...question(input, ballot, null, 1, said(input, ballot, false)),
             steps: { forward: roundId(round + 1), back: `pair-${round}` },
           })
         )

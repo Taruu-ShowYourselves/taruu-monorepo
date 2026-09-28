@@ -10,6 +10,7 @@ import {
   formatTimeLeft,
 } from '@/lib/living-consensus/civic-format';
 import type { CivicVotesCopy } from './copy';
+import { sourceFacts } from './source-facts';
 import { Facts } from './Facts';
 import styles from './CivicVotes.module.css';
 
@@ -137,12 +138,7 @@ export function AnswerGroup({
  * does, and all it promises (§2: Taruu's consultation, not a municipal
  * decision). Closed until asked, so the card stays one question.
  */
-export function AnswerPath({
-  ballot,
-  locale,
-  t,
-  answered,
-}: PartProps & { answered: boolean }) {
+export function AnswerPath({ ballot, locale, t, answered }: PartProps & { answered: boolean }) {
   const closes = formatCivicDate(ballot.vote.endDate, locale);
   return (
     <details className={styles.path}>
@@ -188,29 +184,6 @@ export function AnsweredHere({ ballot, locale, t }: PartProps) {
       {count === 0 ? t.answeredNone : t.answered(countOf(count, locale))}
     </p>
   );
-}
-
-type SourceCount = 'comments' | 'reactions';
-
-/**
- * The source post's counts as one line - "6 תגובות · 59 סימונים בפוסט
- * המקורי". A zero is left out rather than printed, and so is a count the
- * caller already shows; null when nothing is left to say.
- */
-export function sourceFacts(
-  t: CivicVotesCopy,
-  source: SourceActivity,
-  locale: Locale,
-  shown: readonly SourceCount[] = []
-): string | null {
-  const words: readonly (readonly [SourceCount, CivicVotesCopy['comments']])[] = [
-    ['comments', t.comments],
-    ['reactions', t.reactions],
-  ];
-  const facts = words
-    .filter(([key]) => source[key] > 0 && !shown.includes(key))
-    .map(([key, word]) => word(countOf(source[key], locale)));
-  return facts.length > 0 ? t.onSource(facts.join(' · ')) : null;
 }
 
 /** Interactions on the source post: labelled counts, the link, when counted. */

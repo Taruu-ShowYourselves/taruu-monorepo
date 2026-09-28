@@ -41,14 +41,17 @@ export type Version = (typeof VERSIONS)[number];
 
 export const ZERO_DOM_LIMITS = {
   /** Bumped when any row changes: a snapshot made under another version is stale. */
-  version: 4,
+  version: 5,
   model: {
     /**
-     * Pixels per model frame. bench6: 304 x 656 (199 424 px) renders in 202 ms
-     * on the reference M2 Pro, fp16 on MPS, one step - a keyframe, not a
-     * presented frame - and holds a question with its answers at the ink floor.
+     * Pixels per model frame: the largest 16:10 frame inside the service's
+     * longest side (768 x 480). bench16, the glyph path on the reference M2
+     * Pro, fp16 on MPS, one step: 324 ms model time, 419 ms round trip - a
+     * keyframe, prefetched, not a presented frame. At the ink floor it holds
+     * about nine lines on a desktop and fifteen on a phone, so a question, its
+     * line and its answers share a screen.
      */
-    pixelBudget: 199_424,
+    pixelBudget: 368_640,
     /** The latent grid: frame sides are multiples of it (the VAE's factor). */
     grid: 8,
     /** The model's smallest side (services/diffusion-renderer pipeline `SNAP_MIN`). */

@@ -163,6 +163,58 @@ describe('composeDay', () => {
     });
   });
 
+  describe('what a resident is told', () => {
+    it('teaches the one gesture on the first question only, then shows the neighbours post', () => {
+      const withSource = {
+        ...civic(),
+        open: civic().open.map((ballot, index) =>
+          index === 1
+            ? {
+                ...ballot,
+                source: {
+                  comments: 6,
+                  reactions: 59,
+                  posts: 1,
+                  url: null,
+                  observedAt: new Date(NOW).toISOString(),
+                },
+              }
+            : ballot
+        ),
+      };
+      const asked = composeDay('next', input(withSource)).filter(({ ballot }) => ballot);
+      expect(asked[0].content.body).toEqual([SURFACE_WORDS.he.teach]);
+      const sourced = asked.find(({ ballot }) => ballot?.source);
+      expect(sourced?.content.body[0]).toContain('בפוסט המקורי');
+      const plain = asked.slice(1).find(({ ballot }) => !ballot?.source);
+      expect(plain?.content.body).toEqual([CIVIC_VOTES_COPY.he.prompt]);
+    });
+
+    it('drops the place from a question header: the rail carries it', () => {
+      const asked = composeDay('next', input()).filter(({ ballot }) => ballot);
+      for (const { content } of asked) expect(content.header).not.toContain('מתוך');
+    });
+
+    it('ends the day, says so, and offers what was decided', () => {
+      const day = composeDay('next', input());
+      const end = day.findIndex(({ id }) => id === 'day-end');
+      expect(end).toBeGreaterThan(0);
+      expect(day[end - 1].ballot).not.toBeNull();
+      expect(day[end + 1].id).toBe('record');
+      expect(day[end].opens['to-record']).toBe('record');
+      const bare = composeDay('next', input({ ...civic(), record: null }));
+      expect(bare.find(({ id }) => id === 'day-end')?.opens).toEqual({});
+    });
+
+    it('tells the first duel pair what a pick does', () => {
+      const day = composeDay('duel', input());
+      expect(day.find(({ id }) => id === 'pair-0')?.content.body).toEqual([
+        CIVIC_VOTES_COPY.he.duelDeck,
+      ]);
+      expect(day.find(({ id }) => id === 'pair-1')?.content.body).toEqual([]);
+    });
+  });
+
   describe('destinationOf', () => {
     const laidOut = new Set(['pair-0', 'q1']);
     const questions = new Set(['q1', 'q2']);
