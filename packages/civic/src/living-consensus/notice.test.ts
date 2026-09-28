@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CivicBallot } from './ballot';
 import { composeQueue } from './civic-votes';
 import { composeNotices, forwardNotice, holdNotices, whatsappHref, type NoticeWords } from './notice';
-import { localePrefix, type Locale } from '@/lib/i18n';
+import { localePrefix, type Locale } from '../i18n/config';
 import { CIVIC_VOTES } from './params';
 
 const HOUR = 3_600_000;
