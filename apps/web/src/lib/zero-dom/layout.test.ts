@@ -87,6 +87,17 @@ describe('questionPages', () => {
     }
   });
 
+  it('wraps a place line wider than the page', () => {
+    const narrow = modelFrame(390, 844);
+    const kicker = 'שאלה 1 מתוך 12 · רעננה רעננה רעננה';
+    const pages = questionPages({ ...content(3), kicker }, narrow, metrics);
+    const right = narrow.content.width;
+    for (const line of pages[0].lines) {
+      expect(metrics.width(line.text)).toBeLessThanOrEqual(line.right);
+      expect(line.right).toBeLessThanOrEqual(right);
+    }
+  });
+
   it('refuses a ballot with more answers than neutral marks', () => {
     expect(() => questionPages(content(ANSWER_SYMBOLS.length + 1), frame, metrics)).toThrow(
       RangeError

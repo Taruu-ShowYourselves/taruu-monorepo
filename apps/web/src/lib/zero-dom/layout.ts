@@ -165,22 +165,23 @@ export function questionPages(
     lines.push({ text, right, baseline: y + baselineIn });
     y += pitch;
   };
+  const kicker = wrap(content.kicker, inner, metrics.width);
   const turn = () => {
     pages.push({ lines, answers });
     lines = [];
     answers = [];
     y = margin;
-    line(content.kicker);
+    kicker.forEach(line);
   };
 
-  line(content.kicker);
+  kicker.forEach(line);
   for (const text of wrap(content.title, inner, metrics.width)) {
     if (y + pitch > bottom) turn();
     line(text);
   }
   y += gap;
   rows.forEach((row, rowIndex) => {
-    if (y + row.height > bottom && answers.length + lines.length > 1) turn();
+    if (y + row.height > bottom && answers.length + lines.length > kicker.length) turn();
     row.lines.forEach((label, column) => {
       const index = rowIndex * grid.columns + column;
       const option = content.options[index];
