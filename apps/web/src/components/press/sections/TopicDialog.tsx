@@ -373,6 +373,186 @@ function TopicDialogBody({
     votes: o.votes,
   }));
 
+  // Opened from an answer the resident pressed, the ballot comes first - in
+  // the DOM, so reading order and visual order stay one; opened from a
+  // headline, the story leads.
+  const ballotFirst = intentOptionId !== null && showFlow;
+  const story = (
+    <article className={styles.story}>
+      <span className={styles.colKicker}>{t.proposalKicker}</span>
+      <p className={styles.standfirst}>{standfirst}</p>
+      {/* The rationale is the standfirst on ranked items; the agenda text
+          is then the body copy rather than a repeat of it. */}
+      {standfirst !== topic.description ? (
+        <p className={styles.body}>{topic.description}</p>
+      ) : null}
+
+      {knesset?.summary ? (
+        <section className={styles.block} aria-label={t.docKicker}>
+          <span className={styles.colKicker}>{t.docKicker}</span>
+          <p className={styles.body}>{knesset.summary}</p>
+          <div className={styles.blockMeta}>
+            {knesset.docGroup ? <span>{knesset.docGroup}</span> : null}
+            {knesset.docUrl ? (
+              <a
+                href={knesset.docUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.link}
+              >
+                {t.docLink}
+              </a>
+            ) : null}
+          </div>
+          <p className={styles.note}>{t.docNote}</p>
+        </section>
+      ) : null}
+
+      {knesset ? (
+        <section className={styles.block} aria-label={t.factsKicker}>
+          <span className={styles.colKicker}>{t.factsKicker}</span>
+          <dl className={styles.facts}>
+            {knesset.itemType ? (
+              <div className={styles.fact}>
+                <dt>{t.factItemType}</dt>
+                <dd>
+                  {knesset.itemType}
+                  {knesset.isDiscussion ? t.discussionSuffix : ''}
+                </dd>
+              </div>
+            ) : null}
+            {knesset.knessetNum ? (
+              <div className={styles.fact}>
+                <dt>{t.factKnesset}</dt>
+                <dd>{knesset.knessetNum}</dd>
+              </div>
+            ) : null}
+            {knesset.sessionNumber ? (
+              <div className={styles.fact}>
+                <dt>{t.factSession}</dt>
+                <dd>
+                  {knesset.sessionNumber}
+                  {knesset.sessionDate
+                    ? ` · ${formatCivicDay(knesset.sessionDate, locale) ?? ''}`
+                    : ''}
+                </dd>
+              </div>
+            ) : null}
+            {knesset.ordinal ? (
+              <div className={styles.fact}>
+                <dt>{t.factOrdinal}</dt>
+                <dd>
+                  {t.agendaItemPrefix}
+                  {knesset.ordinal}
+                </dd>
+              </div>
+            ) : null}
+            {!knesset.summary && knesset.docUrl ? (
+              <div className={styles.fact}>
+                <dt>{t.factDoc}</dt>
+                <dd>
+                  <a
+                    href={knesset.docUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.link}
+                  >
+                    {knesset.docGroup ?? t.docFallback} ↗
+                  </a>
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+        </section>
+      ) : null}
+
+      {topic.source ? (
+        <SourceMetrics source={topic.source} heatRank={heatRank} locale={locale} />
+      ) : ranking ? (
+        <RankingMetrics ranking={ranking} heatRank={heatRank} locale={locale} />
+      ) : null}
+
+      <p className={styles.timeline}>
+        {detail?.startDate ? (
+          <>
+            <span>
+              {t.openedOn} {formatCivicDay(detail.startDate, locale)}
+            </span>
+            <span className={styles.sep} aria-hidden>
+              ■
+            </span>
+          </>
+        ) : null}
+        <span>
+          {isActive
+            ? `${t.closesOn} ${formatCivicDate(topic.endDate, locale) ?? ''}`
+            : `${t.closedOn} ${formatCivicDate(topic.endDate, locale) ?? ''}`}
+        </span>
+      </p>
+    </article>
+  );
+  const panel = (
+    <aside className={styles.panel}>
+      {showFlow ? (
+        <ParticipationFlow
+          // A new topic is a new ballot: nothing chosen for the last one carries over.
+          key={topic.id}
+          voteId={topic.id}
+          voteTitle={headline}
+          options={flowOptions}
+          totalVotes={totalVotes}
+          initialOptionId={intentOptionId}
+          initialStage={intentOptionId ? 'confirm' : 'choice'}
+          onComplete={onCast}
+        />
+      ) : (
+        <section className={styles.results} aria-label={t.resultsKicker}>
+          <header className={styles.resultsHead}>
+            <span className={styles.colKicker}>{t.resultsKicker}</span>
+            <span className={styles.resultsCount}>
+              {count(totalVotes)} {t.verifiedVotes}
+            </span>
+          </header>
+
+          <ul className={styles.options}>
+            {topic.options.map((option) => {
+              const isMine = recorded === option.id;
+              return (
+                <li
+                  key={option.id}
+                  className={isMine ? styles.optionMine : styles.option}
+                >
+                  <span className={styles.optionTop}>
+                    <span className={styles.mark} aria-hidden>
+                      {isMine ? '■' : '□'}
+                    </span>
+                    <span className={styles.optionLabel}>{option.text}</span>
+                    <span className={styles.pct}>{option.pct}%</span>
+                  </span>
+                  <span className={styles.track} aria-hidden>
+                    <span
+                      className={styles.fill}
+                      style={{ inlineSize: `${option.pct}%` }}
+                    />
+                  </span>
+                  <span className={styles.optionCount}>
+                    {count(option.votes)} {t.votesUnit}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+
+          {recorded ? (
+            <p className={styles.voted}>
+              <span aria-hidden>✓</span> {t.votedMessage}
+            </p>
+          ) : null}
+        </section>
+      )}
+    </aside>
+  );
+
   return (
     <>
       <header
@@ -457,179 +637,10 @@ function TopicDialogBody({
 
       <div className={styles.rule} aria-hidden />
 
-      <div className={styles.spread}>
-        <article className={styles.story}>
-          <span className={styles.colKicker}>{t.proposalKicker}</span>
-          <p className={styles.standfirst}>{standfirst}</p>
-          {/* The rationale is the standfirst on ranked items; the agenda text
-              is then the body copy rather than a repeat of it. */}
-          {standfirst !== topic.description ? (
-            <p className={styles.body}>{topic.description}</p>
-          ) : null}
-
-          {knesset?.summary ? (
-            <section className={styles.block} aria-label={t.docKicker}>
-              <span className={styles.colKicker}>{t.docKicker}</span>
-              <p className={styles.body}>{knesset.summary}</p>
-              <div className={styles.blockMeta}>
-                {knesset.docGroup ? <span>{knesset.docGroup}</span> : null}
-                {knesset.docUrl ? (
-                  <a
-                    href={knesset.docUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={styles.link}
-                  >
-                    {t.docLink}
-                  </a>
-                ) : null}
-              </div>
-              <p className={styles.note}>{t.docNote}</p>
-            </section>
-          ) : null}
-
-          {knesset ? (
-            <section className={styles.block} aria-label={t.factsKicker}>
-              <span className={styles.colKicker}>{t.factsKicker}</span>
-              <dl className={styles.facts}>
-                {knesset.itemType ? (
-                  <div className={styles.fact}>
-                    <dt>{t.factItemType}</dt>
-                    <dd>
-                      {knesset.itemType}
-                      {knesset.isDiscussion ? t.discussionSuffix : ''}
-                    </dd>
-                  </div>
-                ) : null}
-                {knesset.knessetNum ? (
-                  <div className={styles.fact}>
-                    <dt>{t.factKnesset}</dt>
-                    <dd>{knesset.knessetNum}</dd>
-                  </div>
-                ) : null}
-                {knesset.sessionNumber ? (
-                  <div className={styles.fact}>
-                    <dt>{t.factSession}</dt>
-                    <dd>
-                      {knesset.sessionNumber}
-                      {knesset.sessionDate
-                        ? ` · ${formatCivicDay(knesset.sessionDate, locale) ?? ''}`
-                        : ''}
-                    </dd>
-                  </div>
-                ) : null}
-                {knesset.ordinal ? (
-                  <div className={styles.fact}>
-                    <dt>{t.factOrdinal}</dt>
-                    <dd>
-                      {t.agendaItemPrefix}
-                      {knesset.ordinal}
-                    </dd>
-                  </div>
-                ) : null}
-                {!knesset.summary && knesset.docUrl ? (
-                  <div className={styles.fact}>
-                    <dt>{t.factDoc}</dt>
-                    <dd>
-                      <a
-                        href={knesset.docUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={styles.link}
-                      >
-                        {knesset.docGroup ?? t.docFallback} ↗
-                      </a>
-                    </dd>
-                  </div>
-                ) : null}
-              </dl>
-            </section>
-          ) : null}
-
-          {topic.source ? (
-            <SourceMetrics source={topic.source} heatRank={heatRank} locale={locale} />
-          ) : ranking ? (
-            <RankingMetrics ranking={ranking} heatRank={heatRank} locale={locale} />
-          ) : null}
-
-          <p className={styles.timeline}>
-            {detail?.startDate ? (
-              <>
-                <span>
-                  {t.openedOn} {formatCivicDay(detail.startDate, locale)}
-                </span>
-                <span className={styles.sep} aria-hidden>
-                  ■
-                </span>
-              </>
-            ) : null}
-            <span>
-              {isActive
-                ? `${t.closesOn} ${formatCivicDate(topic.endDate, locale) ?? ''}`
-                : `${t.closedOn} ${formatCivicDate(topic.endDate, locale) ?? ''}`}
-            </span>
-          </p>
-        </article>
-
-        <aside className={styles.panel}>
-          {showFlow ? (
-            <ParticipationFlow
-              // A new topic is a new ballot: nothing chosen for the last one carries over.
-              key={topic.id}
-              voteId={topic.id}
-              voteTitle={headline}
-              options={flowOptions}
-              totalVotes={totalVotes}
-              initialOptionId={intentOptionId}
-              initialStage={intentOptionId ? 'confirm' : 'choice'}
-              onComplete={onCast}
-            />
-          ) : (
-            <section className={styles.results} aria-label={t.resultsKicker}>
-              <header className={styles.resultsHead}>
-                <span className={styles.colKicker}>{t.resultsKicker}</span>
-                <span className={styles.resultsCount}>
-                  {count(totalVotes)} {t.verifiedVotes}
-                </span>
-              </header>
-
-              <ul className={styles.options}>
-                {topic.options.map((option) => {
-                  const isMine = recorded === option.id;
-                  return (
-                    <li
-                      key={option.id}
-                      className={isMine ? styles.optionMine : styles.option}
-                    >
-                      <span className={styles.optionTop}>
-                        <span className={styles.mark} aria-hidden>
-                          {isMine ? '■' : '□'}
-                        </span>
-                        <span className={styles.optionLabel}>{option.text}</span>
-                        <span className={styles.pct}>{option.pct}%</span>
-                      </span>
-                      <span className={styles.track} aria-hidden>
-                        <span
-                          className={styles.fill}
-                          style={{ inlineSize: `${option.pct}%` }}
-                        />
-                      </span>
-                      <span className={styles.optionCount}>
-                        {count(option.votes)} {t.votesUnit}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-
-              {recorded ? (
-                <p className={styles.voted}>
-                  <span aria-hidden>✓</span> {t.votedMessage}
-                </p>
-              ) : null}
-            </section>
-          )}
-        </aside>
+      <div className={styles.spread} data-lead={ballotFirst ? 'ballot' : undefined}>
+        {ballotFirst ? panel : null}
+        {story}
+        {ballotFirst ? null : panel}
       </div>
 
       <footer className={styles.foot}>

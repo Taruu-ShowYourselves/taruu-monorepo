@@ -204,8 +204,15 @@
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
 }
 
+/* Ballot first (opened from an answer): the panel leads in the DOM, and the
+   columns swap measures so the story keeps the wider one. */
+.spread[data-lead='ballot'] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+}
+
 @media (max-width: 800px) {
-  .spread {
+  .spread,
+  .spread[data-lead='ballot'] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
