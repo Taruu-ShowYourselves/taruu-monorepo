@@ -14,10 +14,10 @@ import { toSceneVote } from './civic-scene-adapter';
 /** PostgREST's row cap; a shorter page is the last one. */
 const PAGE_SIZE = 1000;
 
-async function readAllRows(municipality: string, nowIso: string): Promise<CivicBallotRow[]> {
+async function readAllRows(scope: string, nowIso: string): Promise<CivicBallotRow[]> {
   const rows: CivicBallotRow[] = [];
   for (let from = 0; ; from += PAGE_SIZE) {
-    const page = await getCivicBallotRowsPage(from, from + PAGE_SIZE - 1, municipality, nowIso);
+    const page = await getCivicBallotRowsPage(from, from + PAGE_SIZE - 1, scope, nowIso);
     rows.push(...page);
     if (page.length < PAGE_SIZE) return rows;
   }
@@ -53,12 +53,13 @@ export function toCivicBallot(row: CivicBallotRow): CivicBallot {
 }
 
 /**
- * Every open ballot of one municipality - complete. A failure is a failure:
- * the section renders "unavailable", never an empty desk. Memoised per request.
+ * Every open ballot of one scope - a municipality, or the Knesset - complete. A
+ * failure is a failure: the section renders "unavailable", never an empty desk.
+ * Memoised per request.
  */
 export const civicBallots = cache(
-  (municipality: string, now: number): ResultAsync<CivicBallot[], AppError> =>
-    ResultAsync.fromPromise(readAllRows(municipality, new Date(now).toISOString()), (cause) =>
+  (scope: string, now: number): ResultAsync<CivicBallot[], AppError> =>
+    ResultAsync.fromPromise(readAllRows(scope, new Date(now).toISOString()), (cause) =>
       dbError('civicBallots.read', cause)
     ).map((rows) => rows.map(toCivicBallot))
 );

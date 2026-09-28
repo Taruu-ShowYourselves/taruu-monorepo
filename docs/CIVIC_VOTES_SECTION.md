@@ -71,7 +71,7 @@ A closed ballot with no answers says so ("closed with no answers"). It never sho
 
 Guests follow `ParticipationFlow`'s existing sign-in redirect, which returns to the topic's canonical page. No variant writes a ballot or adds a gate.
 
-**Availability.** The reader returns topics with `status = 'active'`, `end_date > now()`, no `hidden_at`, and a scope other than the Knesset. The client drops a topic whose deadline passes while it is on screen.
+**Availability.** The reader returns one scope's topics with `status = 'active'`, `end_date > now()` and no `hidden_at`. A scope is a municipality or the Knesset (`BALLOT_SCOPES`); the section asks only for towns, and the national desk asks for the Knesset. The client drops a topic whose deadline passes while it is on screen.
 
 **Forwarding** (V10). A resident can pass a question on; nothing about it is recorded and nothing leaves the device until they tap:
 - the message is composed at each tap by a pure function (`lib/living-consensus/notice.ts`): the headline, whom it is addressed to (the town's residents, on Taruu - never the municipality), the time left and the closing date on the civic clock (a forwarded message outlives its countdown), an invitation, and the topic's canonical page on the canonical origin (`SITE_URL`, `lib/site.ts`; the section's own route, no query string). No option, count or stance; a topic that has closed is never sent on, and the resident is told so;

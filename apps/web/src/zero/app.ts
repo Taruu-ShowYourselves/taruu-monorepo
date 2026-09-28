@@ -7,6 +7,7 @@
  *   -> presenter (resampling only); input -> screen, lift, activation.
  */
 
+import { KNESSET_SCOPE } from '@sync/shared';
 import { CIVIC_VOTES_COPY } from '@/components/press/sections/civic-votes/copy';
 import type { Locale } from '@/lib/i18n';
 import { localePath } from '@/lib/i18n/config';
@@ -26,7 +27,7 @@ import {
 import { VERSIONS, ZERO_DOM_LIMITS, type Version } from '@/lib/zero-dom/limits';
 import { openFrameChannel } from './channel';
 import { destinationOf, SURFACE_WORDS, type Civic, type DayScreen } from './day';
-import { composeSite } from './site';
+import { composeSite, type National } from './site';
 import { createPresenter, type Keyframe, type Lift, type Scene } from './present';
 
 const { type, present, input } = ZERO_DOM_LIMITS;
@@ -115,26 +116,32 @@ async function typeMetrics(fontUrl: string): Promise<TypeMetrics> {
   return { fontPx, width: (text) => context.measureText(text).width };
 }
 
+/** One scope's open ballots - a town's or the Knesset's; null when they could not be read. */
+function readOpen(scope: string): Promise<CivicBallot[] | null> {
+  return fetch(`/api/civic-ballots?${new URLSearchParams({ municipality: scope })}`)
+    .then(async (response) => {
+      if (!response.ok) throw new Error(`civic ballots ${response.status}`);
+      const body = (await response.json()) as { ballots: CivicBallot[] };
+      return body.ballots;
+    })
+    .catch((error: unknown) => {
+      console.warn(`[zero] open ballots of ${scope} unavailable:`, error);
+      return null;
+    });
+}
+
+/** What one scope decided; the open questions stand without it, so a failed read is none. */
+function readRecord(scope: string): Promise<ClosedRecord | null> {
+  return fetch(`/api/civic-record?${new URLSearchParams({ municipality: scope })}`)
+    .then((response) => (response.ok ? response.json() : null))
+    .then((body: { record: ClosedRecord } | null) => body?.record ?? null)
+    .catch(() => null);
+}
+
 async function readCivic(municipality: string): Promise<Civic> {
-  const query = `municipality=${encodeURIComponent(municipality)}`;
-  const [open, record] = await Promise.all([
-    // A failed read is a screen of its own (the day's notice), never a blank canvas.
-    fetch(`/api/civic-ballots?${query}`)
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`civic ballots ${response.status}`);
-        const body = (await response.json()) as { ballots: CivicBallot[] };
-        return body.ballots;
-      })
-      .catch((error: unknown) => {
-        console.warn('[zero] open ballots unavailable:', error);
-        return null;
-      }),
-    // The record is what was decided; the day's questions stand without it.
-    fetch(`/api/civic-record?${query}`)
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body: { record: ClosedRecord } | null) => body?.record ?? null)
-      .catch(() => null),
-  ]);
+  // A failed read of the open questions is a screen of its own (the day's
+  // notice), never a blank canvas.
+  const [open, record] = await Promise.all([readOpen(municipality), readRecord(municipality)]);
   // Only a town the reader accepted is named: the query is anyone's to write,
   // and a name painted into the header must not be.
   return {
@@ -145,8 +152,15 @@ async function readCivic(municipality: string): Promise<Civic> {
   };
 }
 
+/** The national desk's ballots; a failed read of the open ones is the desk's own notice. */
+async function readNational(): Promise<National> {
+  const [open, record] = await Promise.all([readOpen(KNESSET_SCOPE), readRecord(KNESSET_SCOPE)]);
+  return { open: open ?? [], unavailable: open === null, record };
+}
+
 function screensOf(
   civic: Civic,
+  national: National,
   frame: ModelFrame,
   metrics: TypeMetrics,
   locale: Locale,
@@ -154,6 +168,7 @@ function screensOf(
 ): Screen[] {
   const day = composeSite(version.variant, {
     civic,
+    national,
     locale,
     copy: CIVIC_VOTES_COPY[locale],
     words: SURFACE_WORDS[locale],
@@ -206,9 +221,10 @@ async function main(): Promise<void> {
   const query = new URL(window.location.href).searchParams;
   const municipality = query.get('m') ?? config.get('municipality') ?? '';
   const version = VERSIONS.find(({ id }) => id === query.get('v')) ?? VERSIONS[0];
-  const [metrics, civic] = await Promise.all([
+  const [metrics, civic, national] = await Promise.all([
     typeMetrics(config.get('font') ?? ''),
     readCivic(municipality),
+    readNational(),
   ]);
   let presenter = createPresenter(canvas);
   let lost = false;
@@ -284,7 +300,7 @@ async function main(): Promise<void> {
     presenter.resize(Math.round(width * ratio), Math.round(height * ratio));
     frame = modelFrame(width, height);
     generation += 1;
-    screens = screensOf(civic, frame, metrics, locale, version);
+    screens = screensOf(civic, national, frame, metrics, locale, version);
     show(resolve(current), 'replace');
   };
 

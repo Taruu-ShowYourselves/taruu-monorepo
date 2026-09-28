@@ -331,6 +331,15 @@ export type Municipality = (typeof MUNICIPALITIES)[number];
  */
 export const KNESSET_SCOPE = 'כנסת ישראל';
 
+/**
+ * Every scope an open ballot is read for: a municipality, or the national desk.
+ * The municipal section asks only for towns; the national desk asks for the
+ * Knesset (docs/CIVIC_VOTES_SECTION.md §4, availability).
+ */
+export const BALLOT_SCOPES = [...MUNICIPALITIES, KNESSET_SCOPE] as const;
+
+export type BallotScope = (typeof BALLOT_SCOPES)[number];
+
 // API endpoints
 export const API_ENDPOINTS = {
   votes: '/api/votes',

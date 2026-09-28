@@ -110,14 +110,14 @@ export const joined = (...parts: readonly (string | null | false)[]) =>
  * answer (and that passing is fine); after it, what the neighbours' post
  * gathered, else the section's prompt.
  */
-function said(input: DayInput, ballot: CivicBallot, first: boolean): string {
+export function said(input: DayInput, ballot: CivicBallot, first: boolean): string {
   const { copy, locale, words } = input;
   if (first) return words.teach;
   return (ballot.source && sourceFacts(copy, ballot.source, locale)) ?? copy.prompt;
 }
 
 /** An open question, answered on its own screen. */
-function question(
+export function question(
   input: DayInput,
   ballot: CivicBallot,
   header: string | null,
@@ -145,7 +145,6 @@ function question(
   };
 }
 
-/** A screen of choices, each opening the screen named by its id. */
 /** A choice: it opens a screen of the site, or leaves for a page of the readable site. */
 export type Pick =
   | { readonly id: string; readonly label: string; readonly opens: string }
@@ -168,16 +167,33 @@ export function choices(
   };
 }
 
+/** A scope's record: what was decided in a town, or in the Knesset. */
+export interface RecordScope {
+  /** The root of the record's summary screen. */
+  readonly id: string;
+  /** The scope as the record's header names it. */
+  readonly name: string;
+  readonly closed: ClosedRecord | null;
+}
+
+/** The town's record, under the day. */
+const record = (input: DayInput, toOpen: string | null) =>
+  recordOf(
+    input,
+    { id: 'record', name: input.civic.municipality, closed: input.civic.record },
+    toOpen
+  );
+
 /** What was decided: the window's count, then the latest closures with their results. */
-function record(input: DayInput, toOpen: string | null): DayScreen[] {
-  const { civic, copy, locale, titleScale } = input;
-  const { record: closed } = civic;
+export function recordOf(input: DayInput, scope: RecordScope, toOpen: string | null): DayScreen[] {
+  const { copy, locale, titleScale } = input;
+  const { closed } = scope;
   if (!closed) return [];
   const days = countOf(CIVIC_VOTES.record.windowDays, locale);
   const summary = choices(
-    'record',
+    scope.id,
     {
-      header: joined(copy.recordTitle, civic.municipality),
+      header: joined(copy.recordTitle, scope.name),
       title: closed.closed
         ? copy.recordSummary(
             countOf(closed.unanswered, locale),

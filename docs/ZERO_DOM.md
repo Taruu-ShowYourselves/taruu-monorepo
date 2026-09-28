@@ -253,6 +253,7 @@ the readable site prints (`src/zero/site.ts`), none written for the canvas.
 |---|---|---|
 | Opening | the purpose line at the headline's size and the mechanism; no choice - a step down starts the day - so nothing makes the headline give way | `OPENING_COPY` |
 | The day | the version's variant (above) | the civic section |
+| The national desk | the homepage's second tab: its print run (`printRun`, the readable desk's order and cut, by each ballot's own heat) as choices, no more than there are marks; each question a screen off the run, a bill's citation set as the desk sets it - instrument over subject, the clause under it - stepping on through the run and back to the desk; then what the Knesset decided, as the section's record sets it. Without open questions the desk says why and leaves for its page | `KNESSET_DESK_COPY`, the civic section |
 | How to join | the ask and its three routes as choices; each route a screen of its own, off the run, whose one choice leaves for the page the route starts on | `HOW_TO_JOIN_COPY` |
 | The argument | the four claims, one screen each - listened to, a civilian majority, a score, a court | `THESIS_BEATS` |
 | Colophon | the ask to stay and the tagline; choices leaving for about, questions, privacy and terms | `COLOPHON_COPY` |

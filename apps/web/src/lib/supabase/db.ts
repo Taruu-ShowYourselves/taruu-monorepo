@@ -1061,17 +1061,18 @@ export interface CivicBallotSource {
 }
 
 /**
- * One page of one municipality's open ballots, for the civic votes section.
+ * One page of one scope's open ballots - a municipality's, or the Knesset's for
+ * the national desk.
  *
- * The same public visibility as `getCivicSceneRowsPage` - open, unmoderated,
- * municipal - and a deadline still ahead of `nowIso`. Options carry id, text
+ * The same public visibility as `getCivicSceneRowsPage` - open, unmoderated -
+ * and a deadline still ahead of `nowIso`. Options carry id, text
  * and creation time only. Ordered by id so pages are disjoint and complete;
  * throws on failure.
  */
 export async function getCivicBallotRowsPage(
   from: number,
   to: number,
-  municipality: string,
+  scope: string,
   nowIso: string
 ): Promise<CivicBallotRow[]> {
   const { data, error } = await supabaseAdmin
@@ -1081,8 +1082,7 @@ export async function getCivicBallotRowsPage(
     )
     .eq('status', 'active')
     .is('hidden_at', null)
-    .neq('municipality_id', KNESSET_SCOPE)
-    .eq('municipality_id', municipality)
+    .eq('municipality_id', scope)
     .gt('end_date', nowIso)
     .order('id', { ascending: true })
     .range(from, to);

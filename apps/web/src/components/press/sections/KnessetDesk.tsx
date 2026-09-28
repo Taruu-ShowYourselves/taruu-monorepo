@@ -9,6 +9,8 @@ import { DeskStream } from './DeskStream';
 import { toDeskTopic } from './deskData';
 import styles from './ConsensusDesk.module.css';
 import { localePrefix } from '@/lib/i18n';
+import { printRun } from '@/lib/knesset/printRun';
+import { KNESSET_DESK_COPY } from './KnessetDesk.copy';
 
 interface KnessetDeskProps {
   locale?: Locale;
@@ -16,51 +18,6 @@ interface KnessetDeskProps {
    *  section shell, whose landmarks and headline the tabs own. */
   embedded?: boolean;
 }
-
-/**
- * The national print run. The full agenda lives on /knesset; the front page
- * carries the hottest dozen - see the cap note on ConsensusDesk.
- */
-const TOPICS_TOTAL = 12;
-
-interface KnessetDeskCopy {
-  kicker: string;
-  headlineLead: string;
-  headlineAccent: string;
-  standfirst: string;
-  emptyLede: string;
-  emptyNote: string;
-  emptyCta: string;
-  arrow: string;
-  carouselLabel: string;
-}
-
-const COPY: Record<Locale, KnessetDeskCopy> = {
-  he: {
-    kicker: 'המהדורה הארצית · THE KNESSET DESK',
-    headlineLead: 'על סדר היום',
-    headlineAccent: 'בכנסת.',
-    standfirst:
-      'עמדת הרוב האזרחי על הנושאים שעל שולחן הכנסת: אותו מנגנון אימות, אותה ספירה שקופה, בקנה מידה ארצי.',
-    emptyLede: 'הדסק הארצי בהכנה. הנושאים הראשונים בדרך לדפוס.',
-    emptyNote: 'מתחילים ברשויות המקומיות; משם עולים לירושלים.',
-    emptyCta: 'על הדסק הארצי',
-    arrow: '←',
-    carouselLabel: 'נושאים על סדר יום הכנסת',
-  },
-  en: {
-    kicker: 'THE NATIONAL EDITION · THE KNESSET DESK',
-    headlineLead: 'On the agenda',
-    headlineAccent: 'in the Knesset.',
-    standfirst:
-      "The civic majority's position on the issues before the Knesset: the same verification mechanism, the same transparent count, at national scale.",
-    emptyLede: 'The national desk is in preparation. The first topics are on their way to print.',
-    emptyNote: 'It begins in the municipalities; from there, on to Jerusalem.',
-    emptyCta: 'About the national desk',
-    arrow: '→',
-    carouselLabel: 'Topics on the Knesset agenda',
-  },
-};
 
 /**
  * Distinct verified outlets behind a ranking's media score, from the
@@ -79,11 +36,8 @@ function outletsCountedOf(evidence: unknown): number | null {
  * (votes scoped to KNESSET_SCOPE) with the same meters and engagement heat
  * as the municipal desk. Server component; shares the desk furniture.
  */
-export async function KnessetDesk({
-  locale = 'he',
-  embedded = false,
-}: KnessetDeskProps) {
-  const t = COPY[locale];
+export async function KnessetDesk({ locale = 'he', embedded = false }: KnessetDeskProps) {
+  const t = KNESSET_DESK_COPY[locale];
   // Degrade to the empty-state desk when the DB is unreachable - notably at
   // build-time prerender in CI, where the service-role key deliberately does
   // not exist (#39); ISR refills real data at runtime on the Worker.
@@ -105,20 +59,17 @@ export async function KnessetDesk({
   ]);
   const heatOf = (topicId: string, sourceHotness: number) =>
     rankings.get(topicId)?.hotness ?? sourceHotness;
-  const topics = votes
+  // The print run: hottest first, so the slice is the front page.
+  const topics = printRun(
     // Agenda titles arrive as legal citations (`הצעת חוק X (תיקון מס' N), התשפ"ו-2026`),
     // sometimes truncated mid-clause by the sync. Split them so the tile can
     // set the instrument, the subject and the qualifier as separate furniture.
-    .map((vote) => {
+    votes.map((vote) => {
       const topic = toDeskTopic(vote, art.get(vote.id) ?? null);
       return { ...topic, titleParts: formatBillTitle(topic.title) };
-    })
-    .sort(
-      (a, b) =>
-        heatOf(b.id, b.source?.hotness ?? 0) - heatOf(a.id, a.source?.hotness ?? 0)
-    )
-    // The print run: hottest first, so the slice is the front page.
-    .slice(0, TOPICS_TOTAL);
+    }),
+    (topic) => heatOf(topic.id, topic.source?.hotness ?? 0)
+  );
 
   // Ranked topics carry the editorial evidence strip; heat rank is their
   // 1-based position among ranked items (the list is already heat-sorted).
@@ -161,9 +112,7 @@ export async function KnessetDesk({
         topic,
         municipality: KNESSET_SCOPE,
         ranking: deskRankingOf(topic.id),
-        heatRank: rankings.has(topic.id)
-          ? rankedIds.indexOf(topic.id) + 1
-          : undefined,
+        heatRank: rankings.has(topic.id) ? rankedIds.indexOf(topic.id) + 1 : undefined,
       }))}
     />
   );
