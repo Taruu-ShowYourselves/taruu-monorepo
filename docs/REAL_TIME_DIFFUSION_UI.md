@@ -459,13 +459,280 @@ worker → the old `apps/web` surface removed and its e2e spec moved.
 ## 12. Open decisions
 
 - **bench23's third arm**: per-section frames with the noise `offset` against
-  one frame, with peak memory at the 1536 side recorded.
-- **A second glyph ink** (the press red) - a second glyph channel in the guide,
-  its gain in the service, a contrast bench at the floor.
-- **Raising the type weight** above 400 for headlines - a bench at the floor.
-- **The grid pass** (§6) - when a component needs `fr` tracks; none does yet.
+  one frame, with peak memory at the 1536 side recorded; the overlap band on
+  the grid's vertical join (§13.1).
+- **bench24**: weights at the floor per look, and the plates (§13.7, §13.9).
+- **The grid pass** (§6) - when a component needs `fr` tracks; the desks'
+  columns (§13.7) are flex with a basis.
 - **Cache Storage** for the static sections' keyframes across visits.
 - **Exposure**: the poc is not linked from the site; docs/ZERO_DOM.md §11 holds.
+
+
+## 13. Parity with the readable homepage
+
+The canvas prints the readable homepage at `localhost:3100` - its composition,
+type, colours, plates, states and interactions - so a reader of either sees the
+same paper. The reference is the readable page itself (screenshots per
+section and per hover state, retaken on every parity run), never a memory of
+it. The propositions below each land in the layer that owns the concern.
+
+### 13.1 The frame grid
+
+The site's composition above `lg` (two columns on the desks, the mandate sheet
+beside the wordmark, three routes across) needs an effective width of at least
+1024 CSS px (§4). One 1536 px frame at the floor gives 554; more model pixels
+per viewport are the only way up, the model's attention caps a frame near the
+1536 side, and bench23 priced tiles: a pass each and a join. So a **viewport**
+(CSS px, what the reader sees) and a **frame** (model px, what the model
+paints) are two things in `runtime`, and the document is a grid of frames
+across and down:
+
+- The document's model width is `min(cssWidth × zoom, across × maxSide)` on
+  the latent grid, `across = min(ceil(cssWidth × zoom / maxSide),
+  grid.acrossMax)` (a token, 2: two 1536 px frames reach `lg` at any desktop
+  width). A phone keeps one frame across at its own width; its viewport is
+  taller than a frame, so it is rows as well. The scale `s` is the model width
+  over the CSS width; the effective width the model width over `zoom`. At
+  1536 × 960 CSS: 3072 model px across, `s` 2, effective 1074 (`lg`), a
+  viewport of four frames, ~5 s of model time a viewport, first viewport
+  first.
+- **Joins carry nothing.** bench23's third arm (`join_band_bench.py`): two
+  paintings of one band disagree by three times the paper's own texture with
+  the noise field shared as without it, and glyph edges differ between frames,
+  so no band is blended and no glyph, mark or bar crosses a join. A section's
+  columns are cut where its box tree has nothing but paper and rules (the
+  plan searches the latent grid for such an x within each `maxSide` span,
+  nearest the column's gutter); a section with no such cut is painted at a
+  **lower frame scale** when its smallest glyph allows it (`ink × scale ≥
+  floor`, the display headline of the claim), and a section with neither
+  composes narrower - a rule of the page, stated in its golden.
+- **Tone.** Two frames disagree in paper tone by ~35 grey levels (the model's
+  tone follows the frame's content); the service settles every surface frame's
+  paper to its row's `paper` token (a per-channel gain on the pixels the guide
+  leaves bare) before encoding, as Site Diffusion prints the palette's paper.
+  Frames then agree at a join to the texture, and the canvas's paper is the
+  token's - the colour arm of A7 (§13.10) measures it.
+- **The held set is a byte budget** (`present.budgetBytes`, a token), not a
+  count: the presenter allocates `floor(budget / (w × h × 4))` layers of the
+  frame size, and `wanted` returns only frames that fit around the viewport,
+  so a frame that would not be held is never ordered (no order is ever dropped
+  on arrival; `stats.dropped` counts any that is). A layer's bitmap may be
+  smaller than the layer (a lower-scale frame, an overlay): the presenter
+  carries each layer's painted size and maps the rect onto it.
+- Two socket connections, as §7 states: a grid quadruples the transfers a
+  viewport needs.
+
+### 13.2 Looks: the site's style prompts as materials
+
+The site's live-style control ("עיצוב חי": off, riso, press, clay, woodcut) is
+a **look** on the canvas: a table in `tokens/materials.ts` mapping a look and a
+section's surface to a renderer surface style row. The site's riso is a
+separation print of the captured page (the page's lightness screened through
+the palette's drums); the canvas cannot screen a page it does not have, so a
+look is the site's style prompt restated as a blank material (a paper texture
+edge to edge, nothing printed, as the v2 materials are), versioned in
+`PROMPTS` (`riso-v1`, `press-v1`, `clay-v1`, `woodcut-v1`), and a row prints
+only once bench24 clears it (`glyph_weight_bench.py --style`: the glyph and the
+red at the floor on that paper). The plain look is the letterpress paper. The
+look is state the URL reflects (`?look=`), chosen at the style control (§13.6)
+through `acts look`, not stored (the site does not store it). The look is in
+the frame key's salt: changing it re-keys every frame, the page repaints
+viewport first, and each frame crossfades from the old look to the new as it
+lands - the site's 200 ms fade, here per frame over the page's repaint.
+
+### 13.3 The red drum
+
+The guide's third channel becomes the **red ink**: the contract's wire value
+clears B alone, and the service composes one look image from three masks -
+paper, the glyph ink where G is cleared, the red where B is - and injects its
+latent difference as it injects the glyphs today, with the red's own gain
+(`red_gain` beside `glyph_gain`, benched per row: the decoded red against the
+`red` token). One encoder pass. A **knockout** (paper text on a red fill - the
+locate button, the subscribe banner, the pins' counts) is drawn on a scratch
+sheet the paint layer is handed (a factory in `DrawContext`'s contract, so
+paint stays pure): the fill in the red channel, the glyphs punched out
+(`destination-out`), the sheet composited under multiply. Everything the site
+sets in red prints in the drum: kickers, the headline's stress, the wordmark's
+period, shares, the live flag, doors and buttons, the pins. Rules stay in the
+glyph ink; the layout ink keeps the marks, the bars and the plates. The ink
+paper (the colophon) is a `*-dark` twin of a row - paper-coloured glyphs on
+the ink paper with the same red - benched when the colophon lands (§13.11); if
+light glyphs on a dark latent do not hold at the floor, the colophon prints on
+`paper-2` as the site's own fallback does.
+
+### 13.4 Drift: the live diffusion
+
+The site's riso is alive: its noise phase runs on a 24 s loop
+(`SITE_DIFFUSION.driftPeriodS`). On the canvas the **phase is not in the
+key**: a held keyframe carries its phase, and a frame painted again at a
+newer phase is the same key's successor - crossfaded in over the repaint
+interval, so one frame is always mid-fade and the drift reads as breathing,
+never a cut (§7's successor path, implemented here). Drift runs only while a
+look other than plain is on, the page is visible, and motion is not reduced;
+it orders the visible frames at the next phase step, nearest the centre
+first, strictly below a missing frame under the viewport, a hover variant and
+prefetch. The step is a benched token (`drift.phaseStep`: the largest step
+whose mean |Δ| stays under the paper's own texture), the loop period a
+derivation (`phaseStep × repaintInterval`) - slower than the site's, at the
+model's rate.
+
+### 13.5 Hover and press, painted
+
+A lift is immediate feedback (§7); the site's hover state is a painting - and
+a paint-time one, never a composition. A component declares a choice's hover
+in its meta (`hover: { fill: 'ink' | 'red', knockout, underline }`), the guide
+takes a state (`{ hover?: id, press?: id }`) and draws the variant, and the
+plan keys only the frames whose rect the choice intersects with the state as
+a sibling key (`…:h=<id>`). Both keys are held at once, the presenter
+crossfades between them, and leaving shows the rest keyframe at once. A dwell
+token (`input.hoverDwellMs`, the site's transition duration) gates the order
+and a leave cancels it; the order ranks above prefetch and below a missing
+frame under the viewport. No layout, no recompose. The painted states are the
+site's, per component: an answer cell fills with ink and its label knocks out
+to paper; a link's underline thickens to the rule; a chip fills; a door lifts
+a step. The digest carries run keys and meta roles, so a stress or a role
+change re-keys as geometry does.
+
+### 13.6 Fixed overlays
+
+The nav dock, the corner marks (locale, socials, the small wordmark) and the
+style control are fixed on the site and are **overlay roots** on the canvas:
+each laid out at the viewport's size as its own tree, its frames sized to its
+box, its choices in viewport space (hit-tested first), its frames drawn by the
+presenter in viewport space after the document's with weight 1 (still a convex
+combination: an overlay covers its pixels wholly). The dock is opaque paper on
+the canvas (the site's translucency is not a combination of keyframes); it
+shows over the sections the site marks `data-nav-reveal` (a list in
+`@sync/civic`, not a rule of thumb) and slides in with the site's 0.32 s ease
+as a transform of its keyframe. The style control and the corner marks show
+always.
+
+### 13.7 The sections
+
+Each section is composed from the readable page at `lg`, its copy from the
+same modules, its parts named as the site names them:
+
+- **Intro** (`opening`, full height): the wordmark with nikud and its red
+  period, over the headline (stress in red) and the standfirst, on the end
+  column; the **mandate sheet** on the start column - lead and demo stamp, up to
+  six clauses (share in red over its unit, the position, ballots and scope,
+  the share track as a bar) - from `@sync/civic`'s mandate and stage copy; the
+  **ledger field** behind them: the eight readings with their instruments
+  (`ledger-marks`: bars, dots, tally, ring, trace, hatch, plate), figures in
+  faint ink, the dust and the motif plates at the field's slots (`field.ts`) -
+  marks in the layout ink, figures in the faint glyph ink, the same
+  derivations as the site's (no clocks, no randomness). The locale link at the
+  top start; socials and the small wordmark at the bottom end (§13.6).
+- **Consensus desk**: head (red kicker, the town as a display headline, the
+  deck, the municipality band as chips with counts, "כל הרשויות"); a rule;
+  two columns (2.2fr / 1fr): the ballot (meta line with the closing time in
+  red, the title at the display step, the summary, the prompt, the note, the
+  answer cells as §8 sets them, "מה קורה עם התשובה שלי? +", the source facts
+  with the link, the teach line, prev / all details / next) and "השאלות של
+  היום" as a numbered list with hair rules, the current one's number in red.
+  The desk tabs stay as §8 has them: the desk names itself, the other is a
+  choice that opens it.
+- **Locality desk** (`paper-2`): the kicker with its red square, headline and
+  lede on the end column; the card on the start column: the red locate button
+  (knockout), "או", the quick-pick chips as pills, the town field with its
+  underline and the bordered "פתחו את הלוח", "להציג את כל הארץ", the privacy
+  line.
+- **Knesset desk**: as the consensus desk, the national edition (§11).
+- **How to join**: centred kicker, headline, standfirst, the red door and the
+  "מהי תראו?" link; three routes across, each a hair rule, a **plate**, index,
+  title, body and link. A plate is the site's illustration as lightness in the
+  glyph channel - the continuous mask the service already injects, so the
+  plate lands as decoder output in the look's ink - and bench24 grades it; a
+  plate the model cannot hold prints as a hatch block.
+- **The claim** (`paper-2`): the score chapter's headline centred with its red
+  pill door; the score cards behind it (six, faint: label, "הדגמה" stamp, the
+  signed score with its arrow, the instrument, the track, the scope) from
+  `field.ts` and the stage copy.
+- **The map desk** (composed here; §11 held it out while it was a live
+  visualisation - its pins and figures are copy and choices): the Israel
+  outline (`ISRAEL_MAP_PATH`, curves in the draw contract) in the layout
+  channel on the start column, its pins as red discs with the count beside
+  them at the floor (`pointForMunicipality`), the busiest town named; the
+  kicker, headline, lede, the figures, the chosen town's card (open topics as
+  hair-ruled lines, the desk link) and the town list on the end column; the
+  legend at the foot. A pin and a town row are choices that choose the card's
+  town (`acts map`), recomposing the section; the site's wheel and drag zoom
+  are not ported.
+- **Colophon** (dark, §13.3): the subscribe half - kicker with its square, the
+  two-line headline (the second line red), the live flag as a red band, the
+  field label, the field with the red "הירשמו" knockout - over the rule; the
+  imprint - paper wordmark, tagline, the red founders door, "כתבו לנו" and the
+  address; the three columns of pages; the hair; copyright and credit.
+
+### 13.8 Interactions ported
+
+The catalogue of the site's interactions maps to the canvas as follows:
+
+| Site | Canvas |
+|---|---|
+| Lenis smooth scroll (1.2 s, expo-out) | The scroll eases with the site's curve and duration (tokens from the provider) |
+| Splash rise on load; reveals on scroll (`data-seen`) | Keyframes crossfade in as they land, viewport first; reduced motion snaps |
+| Hover tints, underline growth, chip fills | §13.5, the painted variant after the dwell; the lift meanwhile |
+| Press scale on chips and avatar | The press |
+| Tabs: click, arrows, Home/End, the tick | `opens`; the tick through the site's chime module (Web Audio, no DOM) |
+| Municipality band: drag, wheel, tick | Chips as choices (`acts town`), the tick |
+| Desk carousel drift and wheel | Not ported: the desk prints the day's queue in full |
+| Swipe-to-vote hold, drag, tint, stamp | Not ported: a vote leaves for the ballot's page, as a click does |
+| Share button | `leaves` to the topic |
+| Locate radar ping, matched-town cross-fade, pop | `acts locate`; the section recomposes; the pop |
+| Map zoom, drag, halo | Pins and rows choose the card's town; zoom not ported |
+| Subscribe typewriter placeholder, caret | Not ported: the field prints its label; the form leaves for the site |
+| Live-style chips, canvas fade, 24 s drift | §13.2 looks, §13.4 drift |
+| Cursor ink ring, crop marks, splash | Not ported: the pointer is the system's; the lift and press mark the choice |
+| Nav dock reveal on hold sections | §13.6 |
+
+### 13.9 Type
+
+The site sets its headlines at 800-900. bench24 (`glyph_weight_bench.py`)
+holds Heebo at 400, 700, 800 and 900 at the floor under glyph injection
+(contrast 144-187 across 32-80 px of ink; the 900 at the floor 143.7, within
+five of the 400), so `MODEL.weights` is a table by role naming the bench, and
+the theme prints each role at the site's weight (the display face 900 for the
+wordmark, 800 for headlines, the body face 400, the meta face 700). One
+`FONT_FACES` table in `tokens` names the site's three faces and their files -
+IBM Plex Sans Hebrew (OFL, the site's meta face) joins the two in
+`packages/design-tokens/fonts` as its regular and bold cuts - and the app and
+the worker load the faces from it. Secular One is the site's screen-reader-only
+heading and does not print.
+
+### 13.10 Tests
+
+- Service: the paper settle (a frame's bare pixels land on the row's paper
+  within a tolerance; ink is untouched), the red drum (three masks compose the
+  look image with the row's paper, ink and red; a knockout leaves paper), the
+  look rows' prompt versions.
+- Pure: the frame grid (columns cut where nothing crosses, the lower scale
+  when the floor allows, rows, keys with the column, the effective width at
+  three CSS widths), `wanted` under the byte budget, the drift schedule (the
+  phase step by clock; nothing ordered while something is wanted), overlay
+  roots in the plan, each section's golden at `lg`, the hover variant of each
+  choice kind, the mandate sheet and score cards from their tables.
+- Browser: **A7 parity** - the readable page's section census (order, each
+  section's share of the document height in effective px, viewport-relative
+  sections normalised) against the canvas's plan, within a tolerance token; a
+  measured-colour arm (the median paper, ink and red of a painted frame
+  against the press tokens, per look); a screenshot per section beside the
+  reference for the review; the look switch re-keys and crossfades; the drift
+  succeeds a visible frame's phase when idle and not under reduced motion; a
+  dwelt answer's frame gains its `h=` sibling. A2 holds under the grid;
+  `stats.dropped` stays zero.
+
+### 13.11 Sequence
+
+The viewport/frame split, the byte budget and `wanted` under it → the service:
+the paper settle, the red drum, the look rows and their bench → the grid
+(columns where nothing crosses, the lower scale, rows) → looks, `?look=` and
+the overlay roots (style control, corners) → the intro at parity → the red
+drum through every section → the desks at `lg` → the locality card → join
+with plates → the claim with its cards → the map desk → drift (the same-key
+successor) → painted hover and press → the nav dock → the colophon and its
+dark row's bench → A7 parity and the section goldens. Each step commits on its
+own with the tests it adds.
 
 ## Second-opinion log
 
@@ -473,3 +740,4 @@ worker → the old `apps/web` surface removed and its e2e spec moved.
 |---|---|---|---|
 | Plan agent, fresh context, read-only | §1-§12 against docs/ZERO_DOM.md, the zero runtime, the tokens, the renderer, the research | 2026-09-28 | Incorporated |
 | Plan agent, fresh context, read-only | The desks on the canvas: tabs, locality acts, the frame plan under recompose, neutrality of the answers, the town default (§7, §8, §11) | 2026-09-28 | Incorporated |
+| Plan agent, fresh context, read-only | Parity with the readable homepage (§13): the frame grid and its joins, the byte budget, looks, the red drum and knockouts, drift, painted hover, overlays, plates, weights, A7 | 2026-09-29 | Incorporated |

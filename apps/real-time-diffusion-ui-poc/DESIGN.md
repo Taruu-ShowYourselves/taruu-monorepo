@@ -74,13 +74,44 @@ glyph ink (the red) waits on a second channel in the guide contract.
   a line in the layout ink splits the model's scene.
 - Direction: RTL native; `/en/zero` lays out LTR from the same tree.
 
+## Looks
+
+The site's live style is a **look** on the canvas (`src/tokens/materials.ts`,
+docs/REAL_TIME_DIFFUSION_UI.md §13.2): plain (the letterpress paper), riso,
+press, clay, woodcut - each a renderer surface style row restated from the
+site's restyle prompts as a blank material, with a dark twin for the ink
+paper. The look is in the URL (`?look=`) and chosen at the fixed style
+control; changing it repaints the page viewport first, every frame crossfading
+into the new look. The looks are alive: the page's noise phase runs on the
+site's 24 s drift loop and the visible frames are repainted at each step while
+nothing else is wanted, so the paper breathes and a plate is never twice the
+same. The look is in the URL, never stored.
+
+## Inks
+
+Three channels in the guide, three inks on the paper: the layout ink (marks,
+bars, plates - what the ControlNet follows), the glyph ink (every letter, every
+rule) and the **red** (the press red: kickers, stress, shares, the wordmark's
+period, the live flag, doors, pins). A knockout is paper text on a red fill.
+The dark rows print paper-coloured glyphs on the ink paper with the same red.
+
 ## Elevation & Depth
 
 None painted. The only movement between keyframes is the model's own pixels
 displaced: hover and focus lift a choice's box by up to 6 %, a press presses
 it in by 4 %, both tapering to nothing at the box's edge; a frame's newer
-keyframe crossfades in over 220 ms. Reduced motion snaps the lift and drops
-the crossfade.
+keyframe crossfades in over 220 ms. A choice dwelt on or focused is also
+painted in its hover state (the site's fill, underline or lift) as a sibling
+keyframe of its frames, crossfaded in when it lands and out at once on
+leaving; the lift covers the wait. Reduced motion snaps the lift and drops the
+crossfade.
+
+## Overlays
+
+The nav dock, the corner marks (locale, socials, the small wordmark) and the
+style control are fixed on the site and are overlay sections on the canvas:
+their frames are their own size and are drawn in viewport space over the
+document. The dock shows over every section but the opening.
 
 ## Shapes
 
@@ -114,16 +145,21 @@ surface (a town, the device's position, letting a matched position go).
 - Do keep answers in authoring order with marks by index; never a tally on an
   open ballot (docs/CIVIC_VOTES_SECTION.md §3).
 - Don't draw a rule in the layout ink, a card, a glow, a gradient, an emoji.
-- Don't set a weight above 400 or a font under the floor.
+- Don't set a weight the bench (bench24) has not cleared at the floor, or a
+  font under the floor.
 - Don't blend two paintings of one material without the shared noise field.
 
 ## Responsive Behavior
 
-One frame per viewport at the renderer's side limit (1536): a 1440 × 900
-window is a 1536 × 960 frame. The effective width decides the composition;
-below `md` (every laptop today) the page is one column. A resize re-lays the
-page after 150 ms of quiet and shows the old frames scaled until the new ones
-land. Safe-area insets pad the canvas.
+A viewport is a grid of frames at the renderer's side limit (1536): up to two
+across, so a desktop window reaches the site's `lg` composition (a 1536 × 960
+window is four 1536 × 960 frames, effective width 1074) and a phone keeps one
+frame across at its own width. Columns are cut where a section has nothing but
+paper and rules, so no glyph crosses a join; the service settles every frame's
+paper to the token, so joins agree in tone. The effective width decides the
+composition, as the site's breakpoints do. A resize re-lays the page after 150 ms of quiet and
+shows the old frames scaled until the new ones land. Safe-area insets pad the
+canvas.
 
 ## Iteration Guide
 
@@ -138,6 +174,8 @@ land. Safe-area insets pad the canvas.
 
 ## Known Gaps
 
-- One glyph ink; the press red as a second glyph ink needs a service change.
-- The grid pass, Cache Storage for static sections, the error state on a lost
-  renderer.
+- A join is a hard edge on paper: two paintings of one band disagree, so no
+  band is blended and nothing but paper crosses one.
+- Not ported from the site: the desk carousel's drift, swipe-to-vote, the
+  map's zoom, the subscribe field's typewriter, the cursor ink.
+- The grid pass, Cache Storage for static sections.
