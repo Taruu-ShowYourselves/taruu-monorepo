@@ -86,5 +86,10 @@ export default tseslint.config(
   {
     files: ['**/*.test.ts', 'tests/**'],
     rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
+  },
+  {
+    // Plain-module scripts (the servers, the build) carry no types to check.
+    files: ['**/*.mjs'],
+    ...tseslint.configs.disableTypeChecked,
   }
 );

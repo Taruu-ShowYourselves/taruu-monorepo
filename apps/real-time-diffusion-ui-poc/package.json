@@ -23,11 +23,13 @@
   "devDependencies": {
     "@playwright/test": "^1.57.0",
     "@types/node": "^22.10.2",
+    "@types/ws": "^8",
     "esbuild": "0.27.3",
     "eslint": "^9.0.0",
     "opentype.js": "^2.0.0",
     "typescript": "^5.7.0",
     "typescript-eslint": "^8",
-    "vitest": "^1.0.0"
+    "vitest": "^1.0.0",
+    "ws": "^8"
   }
 }

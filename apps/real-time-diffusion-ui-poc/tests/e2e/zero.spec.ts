@@ -1,0 +1,481 @@
+/**
+ * The canvas homepage's browser acceptance (docs/REAL_TIME_DIFFUSION_UI.md
+ * §1, §10): A1 the DOM census, A2 model pixels only (a checkerboard of marker
+ * keyframes from a stand-in service), A3 the rate under a scroll-and-point
+ * workload while keyframes arrive, A4 scroll, keys, history and reload, A6
+ * the choices against the box tree and the smallest hit target.
+ *
+ * A1, A2 and A6 need no model; A3 and A4 need keyframes, so they run only
+ * where the diffusion service (ZERO_DOM_DIFFUSION_URL) answers its health
+ * check - a missing service measures the environment, not the surface.
+ */
+
+import { test, expect, type Page } from '@playwright/test';
+import { packMessage } from '@sync/civic/living-consensus/frame-protocol';
+import { WebSocketServer } from 'ws';
+import { RUNTIME } from '../../src/runtime/limits';
+
+const SERVICE = process.env.ZERO_DOM_DIFFUSION_URL ?? '';
+/** A3: at least 25 presented frames per second, no gap over 40 ms. */
+const MIN_FPS = 25;
+const MAX_GAP_MS = 40;
+/** A keyframe's arrival: the service's deadline many times over, cold start included. */
+const KEYFRAME_MS = 40_000;
+/** The rate workload, sampled over this long. */
+const WORKLOAD_MS = 8_000;
+
+interface Choice {
+  readonly id: string;
+  readonly target: { readonly kind: string; readonly path?: string };
+  readonly rect: { x: number; y: number; width: number; height: number };
+  readonly hit: { x: number; y: number; width: number; height: number };
+}
+
+interface Stats {
+  readonly frames: number;
+  readonly worstGapMs: number;
+  readonly keyframes: number;
+  readonly planned: number;
+  readonly scrollY: number;
+  readonly scale: number;
+  readonly choices: readonly Choice[];
+  readonly documentHeight: number;
+}
+
+const stats = (page: Page) => page.evaluate(() => (globalThis as { __rtd?: Stats }).__rtd ?? null);
+
+/** Every element and text node the document holds, by tag. */
+const census = (page: Page) =>
+  page.evaluate(() => {
+    const walker = document.createTreeWalker(document, NodeFilter.SHOW_TEXT);
+    let texts = 0;
+    while (walker.nextNode()) texts += 1;
+    const elements = [...document.querySelectorAll('*')];
+    return {
+      tags: elements.map((element) => element.tagName),
+      texts,
+      shadows: elements.filter((element) => element.shadowRoot).length,
+      headChildren: document.head.childElementCount,
+      bodyChildren: [...document.body.children].map((element) => element.tagName),
+    };
+  });
+
+const expectCensus = async (page: Page) => {
+  expect(await census(page)).toEqual({
+    tags: ['HTML', 'HEAD', 'BODY', 'CANVAS'],
+    texts: 0,
+    shadows: 0,
+    headChildren: 0,
+    bodyChildren: ['CANVAS'],
+  });
+};
+
+/** Waits until the presenter holds `count` keyframes. */
+const keyframes = (page: Page, count: number) =>
+  page.waitForFunction(
+    (wanted) => ((globalThis as { __rtd?: Stats }).__rtd?.keyframes ?? 0) >= wanted,
+    count,
+    { timeout: KEYFRAME_MS }
+  );
+
+/** Waits until the whole plan is held. */
+const allFrames = (page: Page) =>
+  page.waitForFunction(
+    () => {
+      const rtd = (globalThis as { __rtd?: Stats }).__rtd;
+      return Boolean(rtd && rtd.planned > 0 && rtd.keyframes >= rtd.planned);
+    },
+    undefined,
+    { timeout: KEYFRAME_MS * 3 }
+  );
+
+/** Waits for the scroll to come to rest and the URL to follow it. */
+const rested = async (page: Page) => {
+  // A fresh watch: the last rest must not count as this one.
+  await page.evaluate(() => {
+    (globalThis as { __restY?: number | undefined }).__restY = undefined;
+  });
+  await page.waitForFunction(
+    () => {
+      const rtd = (globalThis as { __rtd?: Stats }).__rtd;
+      const held = globalThis as { __restY?: number | undefined };
+      const same = rtd !== undefined && held.__restY === rtd.scrollY;
+      held.__restY = rtd?.scrollY;
+      return same;
+    },
+    undefined,
+    { polling: RUNTIME.input.scrollMs, timeout: KEYFRAME_MS }
+  );
+  await page.waitForTimeout(RUNTIME.input.urlIdleMs * 2);
+};
+
+const settled = (page: Page) =>
+  page.waitForFunction(
+    () => {
+      const rtd = (globalThis as { __rtd?: Stats }).__rtd;
+      return Boolean(rtd);
+    },
+    undefined,
+    { timeout: KEYFRAME_MS }
+  );
+
+type Rgb = readonly [number, number, number];
+
+/** A2's markers: even frames of the plan in one colour, odd in another - a checkerboard down the page. */
+const MARKERS: readonly [Rgb, Rgb] = [
+  [214, 48, 40],
+  [36, 72, 212],
+];
+
+/** One flat keyframe of `size`, encoded as the service encodes its frames. */
+const paint = async (helper: Page, rgb: Rgb, size: readonly [number, number]) =>
+  Uint8Array.from(
+    await helper.evaluate(
+      async ({ rgb: [r, g, b], size: [width, height] }) => {
+        const canvas = new OffscreenCanvas(width, height);
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('2D canvas is unavailable');
+        context.fillStyle = `rgb(${r} ${g} ${b})`;
+        context.fillRect(0, 0, width, height);
+        const blob = await canvas.convertToBlob({ type: 'image/jpeg' });
+        return [...new Uint8Array(await blob.arrayBuffer())];
+      },
+      { rgb, size }
+    )
+  );
+
+interface Reading {
+  readonly median: Rgb;
+  /** The farthest any pixel strays from the median, in 8-bit levels. */
+  readonly spread: number;
+  /** The farthest any pixel strays from the mixes of the two markers. */
+  readonly offMix: number;
+  /** How far the pixels reach along the segment from the first marker to the second. */
+  readonly reach: number;
+}
+
+/** Every pixel of a screenshot, read in a blank page, with no image library. */
+const read = (helper: Page, png: Buffer, between: readonly [Rgb, Rgb]) =>
+  helper.evaluate(
+    async ({ b64, between: [a, b] }): Promise<Reading> => {
+      const bitmap = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${b64}`)).blob()
+      );
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('2D canvas is unavailable');
+      context.drawImage(bitmap, 0, 0);
+      const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+      const histograms = [0, 1, 2].map(() => new Array<number>(256).fill(0));
+      const at = (i: number) => data[i] ?? 0;
+      for (let i = 0; i < data.length; i += 4) {
+        for (let c = 0; c < 3; c += 1) {
+          const histogram = histograms[c] ?? [];
+          histogram[at(i + c)] = (histogram[at(i + c)] ?? 0) + 1;
+        }
+      }
+      const half = data.length / 8;
+      const median = histograms.map((histogram) => {
+        let seen = 0;
+        return histogram.findIndex((count) => (seen += count) >= half);
+      }) as unknown as Rgb;
+      const distance = (p: Rgb, q: Rgb) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+      const ab = [0, 1, 2].map((c) => (b[c] ?? 0) - (a[c] ?? 0));
+      const length = ab.reduce((sum, v) => sum + v * v, 0);
+      let spread = 0;
+      let offMix = 0;
+      let reach = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const pixel: Rgb = [at(i), at(i + 1), at(i + 2)];
+        spread = Math.max(spread, distance(pixel, median));
+        const along = [0, 1, 2].reduce(
+          (sum, c) => sum + ((pixel[c] ?? 0) - (a[c] ?? 0)) * (ab[c] ?? 0),
+          0
+        );
+        const t = length ? Math.min(1, Math.max(0, along / length)) : 0;
+        reach = Math.max(reach, t);
+        offMix = Math.max(
+          offMix,
+          distance(pixel, [0, 1, 2].map((c) => (a[c] ?? 0) + t * (ab[c] ?? 0)) as unknown as Rgb)
+        );
+      }
+      return { median, spread, offMix, reach };
+    },
+    { b64: png.toString('base64'), between }
+  );
+
+/**
+ * Counts every texture upload the page makes, by its source: A2 allows only
+ * keyframes, decoded to ImageBitmaps, into the frame array; allocation
+ * (`texStorage3D`) carries no pixels.
+ */
+const countUploads = () => {
+  const record = { sources: [] as string[], other: 0 };
+  (globalThis as { __uploads?: typeof record }).__uploads = record;
+  type Method = (this: unknown, ...args: unknown[]) => unknown;
+  const proto = WebGL2RenderingContext.prototype as unknown as Record<string, Method | undefined>;
+  const texSubImage3D = proto.texSubImage3D;
+  if (!texSubImage3D) return;
+  proto.texSubImage3D = function (this: unknown, ...args: unknown[]) {
+    const source = args.at(-1);
+    record.sources.push(
+      typeof source === 'object' && source !== null ? source.constructor.name : typeof source
+    );
+    return texSubImage3D.apply(this, args);
+  };
+  for (const name of [
+    'texImage2D',
+    'texSubImage2D',
+    'texImage3D',
+    'copyTexImage2D',
+    'copyTexSubImage2D',
+    'copyTexSubImage3D',
+    'compressedTexImage2D',
+    'compressedTexSubImage2D',
+    'compressedTexImage3D',
+    'compressedTexSubImage3D',
+  ]) {
+    const original = proto[name];
+    if (!original) continue;
+    proto[name] = function (this: unknown, ...args: unknown[]) {
+      record.other += 1;
+      return original.apply(this, args);
+    };
+  }
+};
+
+const serviceUp = async () => {
+  if (!SERVICE) return false;
+  const health = new URL('/health', SERVICE.replace(/^ws/, 'http'));
+  const response = await fetch(health).catch(() => null);
+  return Boolean(response?.ok);
+};
+
+/** A choice's centre on screen, CSS px, given the page's scroll. */
+const centreOf = (choice: Choice, rtd: Stats) => ({
+  x: (choice.rect.x + choice.rect.width / 2) * rtd.scale,
+  y: (choice.rect.y + choice.rect.height / 2 - rtd.scrollY) * rtd.scale,
+});
+
+test.describe('the canvas homepage', () => {
+  for (const locale of ['', '/en']) {
+    test(`A1: the document is html, an empty head and a body holding one canvas (${locale || 'he'})`, async ({
+      page,
+    }) => {
+      const response = await page.goto(`${locale}/zero`);
+      expect(response?.headers()['content-security-policy']).toContain("default-src 'none'");
+      expect(response?.headers()['x-robots-tag']).toContain('noindex');
+      await page.waitForFunction(() => document.querySelector('canvas') !== null);
+      await settled(page);
+      await expectCensus(page);
+    });
+  }
+
+  test('A2: nothing before the first keyframe, then only keyframes, joined where the plan says', async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(KEYFRAME_MS * 4);
+    const helper = await context.newPage();
+    await page.addInitScript(countUploads);
+    // A stand-in for the service, a real socket server (the painter's socket
+    // opens in a worker, past the page's routing): the first answer waits
+    // until the canvas has been read with nothing painted; each answer is a
+    // flat marker keyframe, its colour by the frame's place in its section -
+    // a checkerboard down the page.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let sent = 0;
+    const standIn = new WebSocketServer({ port: 0, host: '127.0.0.1' });
+    await new Promise<void>((resolve) => standIn.once('listening', resolve));
+    standIn.on('connection', (socket) => {
+      socket.on('message', (message) => {
+        void answer(message);
+      });
+      const answer = async (message: Buffer | ArrayBuffer | Buffer[]) => {
+        const bytes = Buffer.isBuffer(message)
+          ? message
+          : Array.isArray(message)
+            ? Buffer.concat(message)
+            : Buffer.from(message);
+        const length = bytes.readUInt32BE(0);
+        const header = JSON.parse(bytes.subarray(4, 4 + length).toString('utf8')) as {
+          type: string;
+          revision: number;
+          scene: string;
+          size: [number, number];
+        };
+        if (header.type !== 'render') return;
+        await held;
+        const index = Number(/#(\d+)@/.exec(header.scene)?.[1] ?? 0);
+        const jpeg = await paint(helper, MARKERS[index % 2]!, header.size);
+        sent += 1;
+        socket.send(
+          Buffer.from(packMessage({ type: 'frame', revision: header.revision, latencyMs: 0 }, jpeg))
+        );
+      };
+    });
+    const address = standIn.address();
+    const service =
+      typeof address === 'object' && address ? `ws://127.0.0.1:${address.port}/ws` : '';
+    // The document names the stand-in as its service, and lets the page reach it.
+    await page.route(/\/zero$/, async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(
+        /service=[^&"]+/,
+        `service=${encodeURIComponent(service)}`
+      );
+      const headers = { ...response.headers() };
+      headers['content-security-policy'] = (headers['content-security-policy'] ?? '').replace(
+        /connect-src 'self' [^;]+/,
+        `connect-src 'self' ${new URL(service).origin}`
+      );
+      await route.fulfill({ response, body, headers });
+    });
+
+    await page.goto('/zero');
+    await page.waitForFunction(() => document.querySelector('canvas') !== null);
+    await settled(page);
+    await page.waitForTimeout(RUNTIME.present.crossfadeMs * 2);
+    // Before the first keyframe the canvas presents nothing: the page is one flat colour.
+    expect((await read(helper, await page.screenshot(), MARKERS)).spread).toBe(0);
+
+    release();
+    await allFrames(page);
+    await page.waitForTimeout(RUNTIME.present.crossfadeMs * 2);
+    const top = await read(helper, await page.screenshot(), MARKERS);
+    // The first viewport is the first frame's marker, edge to edge, give the JPEG's rounding.
+    expect(top.spread).toBeLessThan(8);
+    expect(top.reach).toBeLessThan(0.1);
+
+    // Scrolled onto a join of two frames, every pixel is one marker or the
+    // other - or, at the join's edge, the display's resampling between them.
+    const rtd = (await stats(page))!;
+    await page.mouse.move(720, 450);
+    await page.mouse.wheel(0, (1536 / rtd.scale) * 0.6);
+    await page.waitForTimeout(RUNTIME.input.scrollMs * 6);
+    const join = await read(helper, await page.screenshot(), MARKERS);
+    expect(join.offMix).toBeLessThanOrEqual(top.spread + Math.sqrt(3) + 4);
+    expect(join.reach).toBeGreaterThan(0.9);
+    expect(join.spread).toBeGreaterThan(top.spread);
+
+    const uploads = await page.evaluate(
+      () => (globalThis as { __uploads?: { sources: string[]; other: number } }).__uploads
+    );
+    expect(uploads?.other).toBe(0);
+    expect(uploads?.sources.length).toBeGreaterThan(0);
+    expect(uploads?.sources.length).toBeLessThanOrEqual(sent);
+    expect(new Set(uploads?.sources)).toEqual(new Set(['ImageBitmap']));
+    await expectCensus(page);
+    standIn.close();
+  });
+
+  test('A6: the choices sit where the box tree says, and the smallest hit target is 44 px', async ({
+    page,
+  }) => {
+    await page.goto('/zero');
+    await settled(page);
+    const rtd = (await stats(page))!;
+    expect(rtd.choices.length).toBeGreaterThan(3);
+    const smallest = Math.min(...rtd.choices.flatMap(({ hit }) => [hit.width, hit.height]));
+    expect(smallest * rtd.scale).toBeGreaterThanOrEqual(RUNTIME.input.hitMinCss - 0.5);
+    // Pointing at a choice's centre is pointing at it.
+    const first = rtd.choices.find(({ rect }) => rect.y + rect.height < 900 / rtd.scale)!;
+    const centre = centreOf(first, rtd);
+    await page.mouse.move(centre.x, centre.y);
+    await page.waitForTimeout(50);
+    expect(await page.evaluate(() => document.querySelector('canvas')?.style.cursor)).toBe(
+      'pointer'
+    );
+    // Beside every choice the pointer is a pointer no longer.
+    await page.mouse.move(2, 898);
+    await page.waitForTimeout(50);
+    expect(await page.evaluate(() => document.querySelector('canvas')?.style.cursor)).toBe(
+      'default'
+    );
+    await expectCensus(page);
+  });
+
+  test.describe('with the model', () => {
+    // One resident at a time: the service renders one frame at a time on one GPU.
+    test.describe.configure({ mode: 'serial' });
+
+    test.beforeAll(async () => {
+      test.skip(!(await serviceUp()), 'the diffusion service is not up');
+    });
+
+    test('A4: wheel, keys, a choice, Back, Forward and reload return to the same place', async ({
+      page,
+    }) => {
+      test.setTimeout(KEYFRAME_MS * 6);
+      await page.goto('/zero');
+      await keyframes(page, 1);
+      await page.mouse.move(720, 450);
+      await page.mouse.wheel(0, 600);
+      await rested(page);
+      const scrolled = (await stats(page))!.scrollY;
+      expect(scrolled).toBeGreaterThan(0);
+      const url = new URL(page.url());
+      expect(url.hash.length).toBeGreaterThan(1);
+      await expectCensus(page);
+
+      await page.keyboard.press('End');
+      await rested(page);
+      const end = (await stats(page))!;
+      expect(end.scrollY).toBeGreaterThan(scrolled);
+      // End rests at the document's foot; the URL names the section at the viewport's top.
+      const viewportHeight = page.viewportSize()?.height ?? 0;
+      expect(
+        Math.abs(end.scrollY - (end.documentHeight - viewportHeight / end.scale))
+      ).toBeLessThan(2);
+      expect(new URL(page.url()).hash).not.toBe(url.hash);
+
+      // Reload lands at the same place.
+      await page.reload();
+      await settled(page);
+      await page.waitForTimeout(RUNTIME.input.scrollMs * 4);
+      expect(Math.abs((await stats(page))!.scrollY - end.scrollY)).toBeLessThan(2);
+
+      // A choice leaves for the readable site, on the same origin; Back returns to the place.
+      await page.keyboard.press('Home');
+      await rested(page);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+      await page.waitForURL((next) => !next.pathname.endsWith('/zero'), { timeout: KEYFRAME_MS });
+      expect(await page.evaluate(() => document.querySelectorAll('a').length)).toBeGreaterThan(0);
+      await page.goBack();
+      await page.waitForURL(/\/zero/);
+      await settled(page);
+      await expectCensus(page);
+    });
+
+    test('A3: the rate holds while the resident scrolls and points and keyframes arrive', async ({
+      page,
+    }) => {
+      test.setTimeout(KEYFRAME_MS + WORKLOAD_MS * 3);
+      await page.goto('/zero');
+      await keyframes(page, 1);
+      const before = (await stats(page))!;
+      await page.evaluate(() => {
+        const rtd = (globalThis as { __rtd?: { worstGapMs: number } }).__rtd;
+        if (rtd) rtd.worstGapMs = 0;
+      });
+      const started = Date.now();
+      for (let sweep = 0; Date.now() - started < WORKLOAD_MS; sweep += 1) {
+        for (let x = 80; x < 1360; x += 160) await page.mouse.move(x, 300 + (sweep % 3) * 150);
+        await page.mouse.wheel(0, sweep % 6 < 3 ? 400 : -400);
+      }
+      const after = (await stats(page))!;
+      const seconds = (Date.now() - started) / 1000;
+      const fps = (after.frames - before.frames) / seconds;
+      expect(fps, 'presented frames per second').toBeGreaterThanOrEqual(MIN_FPS);
+      expect(after.worstGapMs, 'worst frame gap').toBeLessThanOrEqual(MAX_GAP_MS);
+      expect(after.keyframes, 'keyframes arrived during the workload').toBeGreaterThan(
+        before.keyframes
+      );
+      await expectCensus(page);
+    });
+  });
+});

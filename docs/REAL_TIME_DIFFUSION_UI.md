@@ -397,8 +397,10 @@ no glows, no gradient text.
 - **Browser acceptance** (Playwright, headed, the reference machine;
   `tests/e2e/`): A1 census, plus a static census of the bundle for
   `createElement` and `innerHTML` beyond the one canvas; A2 marker keyframes in
-  a checkerboard through a stand-in renderer so every pixel is a mix and a
-  join's centre is the midpoint, uploads only keyframes; A3 the rate under a
+  a checkerboard through a stand-in renderer (a socket server the test owns,
+  named as the document's service - the painter's socket opens in the worker,
+  past the page's request routing) so every pixel is a mix and a join's centre
+  is the midpoint, uploads only keyframes; A3 the rate under a
   scroll-and-point workload across frame rows while frames arrive and upload;
   A4 scroll, keys, history; A6 the choices' positions against the box tree and
   the hit target of the smallest choice (a colophon link). Model-backed tests
