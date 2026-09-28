@@ -1,8 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { frameSize, textureSize, type StylePrint } from '@/lib/site-diffusion/frame';
-import type { Rect } from '@/lib/site-diffusion/ink-map';
+import { frameSize, textureSize, type Size, type StylePrint } from '@/lib/site-diffusion/frame';
+import {
+  footprintPlaneOf,
+  frameTonesOf,
+  keyedOf,
+  measureTones,
+  type KeyedTones,
+  type RgbFrame,
+} from '@/lib/site-diffusion/ground-tones';
+import type { PlacedGrounds, Rect } from '@/lib/site-diffusion/ink-map';
 import {
   fading,
   isWanted,
@@ -76,10 +84,43 @@ function textureFrameOf(captured: CapturedFrame, width: number): OffscreenCanvas
   const size = textureSize(captured, width);
   if (size.width === 0 || captured.source instanceof ImageData) return null;
   const canvas = new OffscreenCanvas(size.width, size.height);
-  const context = canvas.getContext('2d');
+  // Kept in memory: its pixels are read back for the grounds' tones (phase G) and the JPEG.
+  const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) return null;
   context.drawImage(captured.source, 0, 0, size.width, size.height);
   return canvas;
+}
+
+/** A canvas's pixels as RGB bytes. */
+function rgbFrameOf(canvas: OffscreenCanvas): RgbFrame | null {
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+  const rgb = new Uint8Array(canvas.width * canvas.height * 3);
+  for (let i = 0, j = 0; i < data.length; i += 4, j += 3) {
+    rgb[j] = data[i];
+    rgb[j + 1] = data[i + 1];
+    rgb[j + 2] = data[i + 2];
+  }
+  return { rgb, width: canvas.width, height: canvas.height };
+}
+
+/** A decoded texture's RGB bytes, as the printer uploads them: read on a canvas kept in memory. */
+function textureRgbOf(bitmap: ImageBitmap): RgbFrame | null {
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  canvas.getContext('2d', { willReadFrequently: true })?.drawImage(bitmap, 0, 0);
+  return rgbFrameOf(canvas);
+}
+
+/**
+ * What a texture request keeps to measure its grounds' tones by when the
+ * texture lands (phase G): the frame's ground keys, the frame it sent, and
+ * its grounds' footprints on that frame.
+ */
+interface SentGrounds {
+  readonly keys: readonly string[];
+  readonly page: RgbFrame;
+  readonly plane: Uint8Array;
 }
 
 /** The print's terms: a separation's inks and screen, or a blend's shares and paper. */
@@ -181,11 +222,16 @@ export function usePrintClock({
     let revision = 0;
     const textures = rateWindow(SITE_DIFFUSION.printMetricsMs);
     const textureLag = spanWindow(SITE_DIFFUSION.printLatencySamples);
-    /** A decoded texture held while a fade finishes, with its material's tone (phase F). */
+    /** A decoded texture held while a fade finishes, with its grounds' tones (phase G). */
     type Waiting = Omit<TextureLayer<TrackedPose>, 'slot' | 'landedAt'> & {
       readonly bitmap: ImageBitmap;
-      readonly tone: Rgb | null;
+      readonly tones: KeyedTones | null;
     };
+    /* Phase G: each ground key's page tone, measured latest, and each slot's layer's tones. */
+    const grounded = setup.kind === 'blend' && setup.paper !== null;
+    const pageTones = new Map<string, { readonly revision: number; readonly tone: Rgb }>();
+    const slotTones: [KeyedTones | null, KeyedTones | null] = [null, null];
+    const sent = new Map<number, SentGrounds>();
     let waiting: Waiting | null = null;
     const letGo = () => {
       waiting?.bitmap.close();
@@ -195,22 +241,28 @@ export function usePrintClock({
     const markStale = () => {
       layers = staled(performance.now());
       requests.clear();
+      sent.clear();
       letGo();
     };
     invalidateRef.current = markStale;
     window.addEventListener('resize', markStale, { passive: true });
 
-    const onTexture = (
-      landedRevision: number,
-      png: Uint8Array,
-      _latencyMs: number,
-      tone: Rgb | null
-    ) => {
+    /** A landed texture's grounds' tones: measured on the frame it answers and on itself. */
+    const tonesOf = (grounds: SentGrounds | undefined, revision: number, bitmap: ImageBitmap) => {
+      const material = grounds ? textureRgbOf(bitmap) : null;
+      if (!grounds || !material) return null;
+      const keyed = keyedOf(measureTones(grounds.page, grounds.plane, material), grounds.keys);
+      keyed.page.forEach((tone, key) => {
+        if ((pageTones.get(key)?.revision ?? -1) < revision) pageTones.set(key, { revision, tone });
+      });
+      return keyed;
+    };
+    const onTexture = (landedRevision: number, png: Uint8Array) => {
       const request = requests.get(landedRevision);
+      const grounds = sent.get(landedRevision);
       for (const key of requests.keys()) if (key <= landedRevision) requests.delete(key);
+      for (const key of sent.keys()) if (key <= landedRevision) sent.delete(key);
       if (!request || !isWanted(layers, landedRevision, request.at)) return;
-      // A blend's texture brings the tone its paper prints in; without one it is not this contract's.
-      if (setup.kind === 'blend' && !tone) return;
       void createImageBitmap(new Blob([png as BlobPart], { type: 'image/png' }), {
         colorSpaceConversion: 'none',
         premultiplyAlpha: 'none',
@@ -234,7 +286,7 @@ export function usePrintClock({
             pose: request,
             size: { width: bitmap.width, height: bitmap.height },
             pixelsAt: request.at,
-            tone,
+            tones: tonesOf(grounds, landedRevision, bitmap),
           };
         })
         .catch(() => undefined);
@@ -242,13 +294,15 @@ export function usePrintClock({
     /** The waiting texture becomes the newest layer once no fade runs. */
     const promote = (now: number) => {
       if (!waiting || fading(layers, now)) return;
-      const { bitmap, tone, ...texture } = waiting;
+      const { bitmap, tones, ...texture } = waiting;
       waiting = null;
       if (
         isWanted(layers, texture.revision, texture.pixelsAt) &&
         now - texture.pixelsAt < SITE_DIFFUSION.textureMaxAgeMs
       ) {
-        printer.uploadModel(nextSlot(layers), bitmap, texture.size, tone);
+        const slot = nextSlot(layers);
+        printer.uploadModel(slot, bitmap, texture.size);
+        slotTones[slot] = tones;
         layers = landed(layers, { ...texture, landedAt: now }, !reducedMotion);
       }
       bitmap.close();
@@ -261,11 +315,18 @@ export function usePrintClock({
       frame: OffscreenCanvas,
       placer: Placer<Element>,
       visible: Rect,
-      pixelsAt: number
+      pixelsAt: number,
+      grounds: { readonly placed: PlacedGrounds; readonly size: Size } | null
     ) => {
       if (!channel) return;
       const mine = ++revision;
       requests.set(mine, motion.poseAt(placer, pixelsAt, visible));
+      // The frame sent, and its grounds' footprints on it, for the tones when it lands.
+      const page = grounds ? rgbFrameOf(frame) : null;
+      if (grounds && page) {
+        const plane = footprintPlaneOf(grounds.size, page, grounds.placed.boxes);
+        sent.set(mine, { keys: grounds.placed.keys, page, plane });
+      }
       const phase = reducedMotion ? 0 : performance.now() / 1000 / SITE_DIFFUSION.driftPeriodS;
       channel.request(mine, phase, async () => {
         const blob = await frame.convertToBlob({
@@ -276,20 +337,46 @@ export function usePrintClock({
       });
     };
 
-    /** The model's share of a print of a frame captured at `pixelsAt`; null: none. */
-    const modelPrintOf = (visible: Rect, pixelsAt: number, now: number): ModelPrint | null => {
+    /**
+     * The model's share of a print of a frame captured at `pixelsAt`; null:
+     * none. With the frame's ground `keys` (phase G), each ground's page tone
+     * and each layer's material over it.
+     */
+    const modelPrintOf = (
+      visible: Rect,
+      pixelsAt: number,
+      now: number,
+      keys: readonly string[] | null
+    ): ModelPrint | null => {
       const shown = channel ? shownLayers(layers, now) : null;
       if (!shown) return null;
+      const page = new Map(Array.from(pageTones, ([key, { tone }]) => [key, tone] as const));
+      const tonesOfLayer = (layer: TextureLayer<TrackedPose> | null) =>
+        layer ? slotTones[layer.slot] : null;
+      const tones = keys
+        ? frameTonesOf(keys, page, [tonesOfLayer(shown.current), tonesOfLayer(shown.previous)])
+        : null;
       // Each texture's frame placed as the page stood when the printed frame was captured.
-      const layerOf = (layer: TextureLayer<TrackedPose> | null): ModelLayer | null => {
+      const layerOf = (
+        layer: TextureLayer<TrackedPose> | null,
+        materials: ReadonlyMap<number, Rgb> | null
+      ): ModelLayer | null => {
         if (!layer) return null;
         const warp = warpOf(layer.pose.frame, motion.nowFor(layer.pose, pixelsAt), layer.size);
-        return warp ? { slot: layer.slot, warp } : null;
+        return warp ? { slot: layer.slot, warp, materials } : null;
       };
-      const current = layerOf(shown.current);
-      const previous = layerOf(shown.previous);
+      const current = layerOf(shown.current, tones?.materials[0] ?? null);
+      const previous = layerOf(shown.previous, tones?.materials[1] ?? null);
       if (!current && !previous) return null;
-      return { visible, current, previous, mix: shown.mix, keepLuma: print.keepLuma };
+      const grounds = tones?.page ?? null;
+      return {
+        visible,
+        current,
+        previous,
+        mix: shown.mix,
+        keepLuma: print.keepLuma,
+        grounds,
+      };
     };
 
     const display = rateWindow(SITE_DIFFUSION.printMetricsMs);
@@ -310,6 +397,7 @@ export function usePrintClock({
       visible: Rect;
       pixelsAt: number;
       shown: string;
+      keys: readonly string[] | null;
     } | null = null;
     let lastReport = performance.now();
     let frame = 0;
@@ -383,7 +471,14 @@ export function usePrintClock({
         // Every box where it stood when this frame's pixels were captured.
         const placer = motion.placerAt(capturedAt.at);
         const visible = motion.visibleAt(placer);
-        if (textureFrame) requestTexture(textureFrame, placer, visible, capturedAt.at);
+        // The frame's grounds (phase G): each mark read over the ground it sits on.
+        const placed = grounded
+          ? motion.grounds(placer, capturedAt.at, visible, size, SITE_DIFFUSION.inkMapMaxBoxes)
+          : null;
+        if (textureFrame) {
+          const grounds = placed ? { placed, size } : null;
+          requestTexture(textureFrame, placer, visible, capturedAt.at, grounds);
+        }
         const map = motion.inkMap(
           placer,
           capturedAt.at,
@@ -393,7 +488,9 @@ export function usePrintClock({
           SITE_DIFFUSION.inkMapMaxBoxes
         );
         printer.inkMap(map);
-        if (!printer.print(map.origin, modelPrintOf(visible, capturedAt.at, now))) {
+        if (placed) printer.grounds(placed.boxes);
+        const keys = placed?.keys ?? null;
+        if (!printer.print(map.origin, modelPrintOf(visible, capturedAt.at, now, keys))) {
           fail();
           return;
         }
@@ -402,6 +499,7 @@ export function usePrintClock({
           visible,
           pixelsAt: capturedAt.at,
           shown: shownKeyOf(channel ? shownLayers(layers, now) : null),
+          keys,
         };
         place(visible);
         fresh.tick(now);
@@ -417,7 +515,8 @@ export function usePrintClock({
         const shown = shownKeyOf(shownLayers(layers, now));
         if (shown !== last.shown) {
           last = { ...last, shown };
-          if (!printer.print(last.origin, modelPrintOf(last.visible, last.pixelsAt, now))) {
+          const model = modelPrintOf(last.visible, last.pixelsAt, now, last.keys);
+          if (!printer.print(last.origin, model)) {
             fail();
             return;
           }

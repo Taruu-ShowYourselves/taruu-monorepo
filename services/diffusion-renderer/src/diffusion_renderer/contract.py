@@ -18,8 +18,15 @@ Version 4 (phase F) prints a blend's paper in the material's tone: where the
 page keeps its own pixels - the core and the feather - each pixel is read as
 ink over the palette's paper, and the paper under it is replaced by the
 paper's print. How much of that replacement a pixel takes (`keep_table`) is an
-integer, and what each share does to each channel byte is a table of bytes
-(`tone_table`), so the replacement is the same bytes on every implementation.
+integer, and what each share does to each channel byte is a table of bytes,
+so the replacement is the same bytes on every implementation.
+
+Version 5 (phase G) reads each pixel over its own ground: the DOM's painting
+boxes as a plane (`ground_plane`), each ground's page and material tones
+measured by lower median on the model's grid (`measure_tones`), and each
+ground moved to its own print. The move is integer arithmetic on a
+fixed-point grid of linear light (`LIN`, `move_map`, `EDGES`), so a GPU
+computes the same bytes as numpy and JS; the texture answer carries no tone.
 
 Published with each locally printed style (`Style.public`), so an older client
 never asks for a texture it would print differently.
@@ -29,11 +36,12 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 import numpy as np
 from PIL import Image
 
-PRINT_CONTRACT = 4
+PRINT_CONTRACT = 5
 
 # The least contrast a meaningful mark keeps against what is next to it: WCAG
 # 2.x success criterion 1.4.11 (non-text contrast) - the floor below which a
@@ -243,25 +251,33 @@ def _absorbs(page: float) -> bool:
     return page >= _EVEN_LIGHT
 
 
-def keep_table(paper: Sequence[int], prints: Sequence[Sequence[int]] = ()) -> np.ndarray:
-    """For each luma, the share of the paper's move (`tone_table`) a pixel of it takes, in 256ths.
+def _toward_black(paper: Sequence[int], printed: Sequence[int] | None) -> bool:
+    """The end a paper's move scales from: black when its print is no lighter
+    than the paper, white when it is - so the move never clips a channel of a
+    grey of the paper's colour. Without a print, the paper's own side."""
+    page = _light_of(paper)
+    return _absorbs(page) if printed is None else _light_of(printed) <= page
+
+
+def keep_table(paper: Sequence[int], printed: Sequence[int] | None = None) -> np.ndarray:
+    """For each luma, the share of the paper's move (`move_map`) a pixel of it takes, in 256ths.
 
     A pixel is read as ink over the paper by contrast, as marks are: its luma
     as the grey it prints at. It keeps every byte where it reads as a mark
-    (`MARK_CONTRAST`, WCAG's flare) against the page's paper and against every
-    paper it is printed on (`prints`) - on the dark side the darkest of those
-    edges, on the light side the lightest - and takes the whole move at the
+    (`MARK_CONTRAST`, WCAG's flare) against the page's paper and against the
+    paper it is printed on (`printed`) - on the dark side the darker of those
+    edges, on the light side the lighter - and takes the whole move at the
     paper. Between, the share that lands a grey of the paper's own colour on
     the straight line from the ink's edge (kept) to the paper's print: with
-    the move a scaling toward the paper's dark end (`tone_table`), Y(1 - s(1 -
-    q/p)) = e + (Y - e)(q - e)/(p - e) gives s = t x p/Y, t the straight ramp
-    from the edge to the paper, whatever the print q; on dark paper the same
-    in 1 - Y, s = t x (1 - p)/(1 - Y). So such a grey moves toward the print
-    in order and never crosses it; a colour off the paper's hue lands near
-    that line. Float64 on the float32 table, rounded half up once.
+    the move a scaling toward black (`move_map`), Y(1 - s(1 - q/p)) = e +
+    (Y - e)(q - e)/(p - e) gives s = t x p/Y, t the straight ramp from the
+    edge to the paper, whatever the print q; toward white the same in 1 - Y,
+    s = t x (1 - p)/(1 - Y). So such a grey moves toward the print in order
+    and never crosses it; a colour off the paper's hue lands near that line.
+    Float64 on the float32 table, rounded half up once.
     """
     page = _light_of(paper)
-    grounds = [page, *(_light_of(colour) for colour in prints)]
+    grounds = [page] if printed is None else [page, _light_of(printed)]
     dark = min((ground + _FLARE) / MARK_CONTRAST - _FLARE for ground in grounds)
     light = max(MARK_CONTRAST * (ground + _FLARE) - _FLARE for ground in grounds)
     levels = LINEAR.astype(np.float64)
@@ -269,53 +285,260 @@ def keep_table(paper: Sequence[int], prints: Sequence[Sequence[int]] = ()) -> np
         ramp = np.where(
             levels < page, (levels - dark) / (page - dark), (light - levels) / (light - page)
         )
-        scale = page / levels if _absorbs(page) else (1 - page) / (1 - levels)
+        toward_black = _toward_black(paper, printed)
+        scale = page / levels if toward_black else (1 - page) / (1 - levels)
         share = ramp * scale
     outside = (levels <= dark) | (levels >= light)
     share = np.where(outside, 0.0, np.where(levels == page, 1.0, share))
     return np.floor(np.minimum(share, 1) * KEEP_STEPS + 0.5).astype(np.int32)
 
 
-def tone_table(paper: Sequence[int], printed: Sequence[int]) -> np.ndarray:
-    """Per channel, share (0-256) and channel byte: the byte it prints, (3, 257, 256) uint8.
+# The move's fixed-point grid (phase G): linear light in 2^-GRID_BITS steps.
+# A move is `(LIN * (KEEP_STEPS - s) + MAP * s + KEEP_STEPS / 2) >> KEEP_BITS`,
+# at most 2^GRID_BITS * KEEP_STEPS + KEEP_STEPS / 2: the finest grid whose
+# moves fit a signed 32-bit integer (GLSL ES 3.00 highp int), one bit spare.
+GRID_BITS = 31 - 1 - KEEP_BITS
+GRID_ONE = 1 << GRID_BITS
 
-    Channel-major: a channel's plane depends on that channel's paper and print
-    alone (and the paper's side), so a printer builds, keeps and uploads it
-    whole.
 
-    The paper's replacement scales each channel of linear light toward the
-    paper's dark end, as white-point adaptation does (von Kries): on paper
-    that ink absorbs (`_absorbs`), c x print/paper - black stays, the paper
-    lands on its print, every channel keeps its ratio to the paper; on dark
-    paper the same in 1 - c, so white stays. A channel at the end it would be
-    scaled from (paper 0 on light paper, 1 on dark) is scaled from the other
-    end instead. Clipped to [0, 1]. A pixel moves by its share of that. Float64
-    on the float32 table, one fixed order of operations, encoded by
-    `ENCODE_EDGES` - so the bytes are the same wherever the table is built,
-    and a printer only looks them up.
+def _on_grid(values: np.ndarray) -> np.ndarray:
+    """Values in [0, 1] on the grid: float64, rounded half up once."""
+    return np.floor(np.asarray(values, dtype=np.float64) * GRID_ONE + 0.5).astype(np.int64)
+
+
+# Each byte's linear light on the grid, and each byte's upper edge: a value
+# encodes to the number of edges strictly below it, as `encode` does.
+LIN = _on_grid(LINEAR)
+EDGES = _on_grid(ENCODE_EDGES)
+# Counting edges in buckets of 2^BUCKET_BITS grid steps: the largest power of
+# two within the least gap between edges, so a bucket holds at most one edge.
+BUCKET_BITS = int(np.floor(np.log2(np.diff(EDGES).min())))
+# For each bucket, the edges below its first value; a value adds one when the
+# next edge is below it too - the count `encode_grid` takes, in two lookups.
+COARSE = np.searchsorted(
+    EDGES, np.arange((GRID_ONE >> BUCKET_BITS) + 1, dtype=np.int64) << BUCKET_BITS, side="left"
+).astype(np.int32)
+
+
+def encode_grid(values: np.ndarray) -> np.ndarray:
+    """Grid values (integers, 0 to `GRID_ONE`) -> sRGB bytes, by `EDGES`."""
+    return np.searchsorted(EDGES, values, side="left").astype(np.uint8)
+
+
+def move_map(paper: Sequence[int], printed: Sequence[int]) -> np.ndarray:
+    """Per channel and byte, where the whole move takes it, on the grid: (3, 256) int64.
+
+    The paper's replacement scales each channel of linear light toward one
+    end, as white-point adaptation does (von Kries): toward black where the
+    print is no lighter than the paper (`_toward_black`), c x print/paper -
+    black stays, the paper lands on its print, every channel keeps its ratio
+    to the paper; toward white the same in 1 - c, so white stays. A channel at
+    the end it would be scaled from (paper 0 toward black, 1 toward white) is
+    scaled from the other end instead. Clipped to [0, 1]; float64 on the
+    float32 table in one fixed order of operations, then on the grid. A pixel
+    at share s moves s/256 of the way (`moved`).
     """
     levels = LINEAR.astype(np.float64)[None, :]
     page = LINEAR[np.asarray(paper, dtype=np.uint8)].astype(np.float64)[:, None]
     toned = LINEAR[np.asarray(printed, dtype=np.uint8)].astype(np.float64)[:, None]
-    absorbs = _absorbs(_light_of(paper))
-    scaled = page > 0 if absorbs else page == 1
+    scaled = page > 0 if _toward_black(paper, printed) else page == 1
     with np.errstate(divide="ignore", invalid="ignore"):
         mapped = np.where(
             scaled,
             levels * (toned / page),
             1 - (1 - levels) * ((1 - toned) / (1 - page)),
         )
-    mapped = np.clip(mapped, 0, 1)
-    shares = (np.arange(KEEP_STEPS + 1, dtype=np.float64) / KEEP_STEPS)[None, :, None]
-    moved = levels[:, None] + shares * (mapped[:, None] - levels[:, None])
-    return np.searchsorted(ENCODE_EDGES, moved, side="left").astype(np.uint8)
+    return _on_grid(np.clip(mapped, 0, 1))
 
 
-def recompose(rgb: np.ndarray, keep: np.ndarray, table: np.ndarray) -> np.ndarray:
-    """The page with its paper replaced: each pixel by its share (`keep_table` of its
-    luma), each channel looked up in `tone_table`. Share 0 is the page's bytes."""
-    share = keep[luma(rgb)][..., None]
-    return table[np.arange(3), share, rgb]
+def moved(rgb: np.ndarray, share: np.ndarray, maps: np.ndarray) -> np.ndarray:
+    """Pixels moved by their shares (256ths) toward `move_map`'s values, encoded.
+
+    Integers throughout: `(LIN[b] (256 - s) + MAP[b] s + 128) >> 8`, then the
+    count of `EDGES` below. Share 0 is the page's bytes, 256 the map's."""
+    rgb = np.asarray(rgb, dtype=np.int64)
+    share = np.asarray(share, dtype=np.int64)[..., None]
+    target = maps[np.arange(3), rgb]
+    value = (LIN[rgb] * (KEEP_STEPS - share) + target * share + KEEP_STEPS // 2) >> KEEP_BITS
+    return encode_grid(value)
+
+
+def recompose(rgb: np.ndarray, keep: np.ndarray, maps: np.ndarray) -> np.ndarray:
+    """The page with its paper replaced: each pixel by its share (`keep_table` of
+    its luma), moved on the grid (`moved`). Share 0 is the page's bytes."""
+    return moved(rgb, keep[luma(rgb)], maps)
+
+
+# The ground plane (phase G): 0 the root - what no box covers - and each
+# distinct ground of a frame by its index; 255 no ground (a photograph).
+GROUND_ROOT = 0
+GROUND_NONE = 255
+MAX_GROUNDS = GROUND_NONE - 1
+
+
+def ground_plane(
+    shape: tuple[int, int], boxes: Sequence[tuple[int, tuple[int, int, int, int]]]
+) -> np.ndarray:
+    """The DOM's grounds as pixels: (index, (x, y, width, height)) in paint
+    order, each box setting its index over what was painted before it,
+    clipped to the frame. Everything else is the root."""
+    height, width = shape
+    plane = np.full(shape, GROUND_ROOT, dtype=np.uint8)
+    for index, (x, y, w, h) in boxes:
+        rows = slice(max(0, y), max(0, min(height, y + h)))
+        cols = slice(max(0, x), max(0, min(width, x + w)))
+        plane[rows, cols] = index
+    return plane
+
+
+def _covered(start: int, end: int, size: int, cells: int) -> tuple[int, int, int, int]:
+    """Along one axis, the cells a span [start, end) of `size` px covers when
+    `size` px are `cells` cells: (whole from, whole to, touched from, touched to),
+    each range half-open, in integers."""
+    start, end = max(0, start), min(size, end)
+    if end <= start:
+        return 0, 0, 0, 0
+    return (
+        -(-start * cells // size),
+        end * cells // size,
+        start * cells // size,
+        -(-end * cells // size),
+    )
+
+
+def footprint_plane(
+    frame: tuple[int, int],
+    grid: tuple[int, int],
+    boxes: Sequence[tuple[int, tuple[int, int, int, int]]],
+) -> np.ndarray:
+    """The DOM's grounds on a grid of the frame (width, height each): a grid
+    pixel takes a ground only where the whole of the frame it covers is that
+    ground, and is no ground (`GROUND_NONE`) where it covers more than one -
+    so no resampling of the frame that stays within a pixel's footprint mixes
+    a foreign ground into its tone. In paint order: a box sets the pixels it
+    covers whole, and mixes the ones it touches that were another ground.
+    Integers, conservative: a pixel once mixed is mixed until a box covers it."""
+    (width, height), (cols, rows) = frame, grid
+    plane = np.full((rows, cols), GROUND_ROOT, dtype=np.uint8)
+    for index, (x, y, w, h) in boxes:
+        x_whole, x_whole_to, x_from, x_to = _covered(x, x + w, width, cols)
+        y_whole, y_whole_to, y_from, y_to = _covered(y, y + h, height, rows)
+        touched = plane[y_from:y_to, x_from:x_to]
+        touched[touched != index] = GROUND_NONE
+        plane[y_whole:y_whole_to, x_whole:x_whole_to] = index
+    return plane
+
+
+def nearest_axis(source: int, target: int) -> np.ndarray:
+    """Per target pixel along one axis, the source pixel whose span holds its
+    centre: floor((2x + 1) source / (2 target)), in integers."""
+    return (2 * np.arange(target, dtype=np.int64) + 1) * source // (2 * target)
+
+
+def nearest(values: np.ndarray, size: tuple[int, int]) -> np.ndarray:
+    """`values` (height, width, ...) read at `size` (width, height), nearest."""
+    height, width = values.shape[:2]
+    rows = nearest_axis(height, size[1])
+    cols = nearest_axis(width, size[0])
+    return values[rows[:, None], cols[None, :]]
+
+
+def lower_median(counts: np.ndarray) -> np.ndarray:
+    """Of histograms (..., 256), each one's lower median value; -1 when empty."""
+    total = counts.sum(axis=-1)
+    rank = (total - 1) // 2
+    median = (np.cumsum(counts, axis=-1) <= rank[..., None]).sum(axis=-1)
+    return np.where(total > 0, median, -1)
+
+
+Tone = tuple[int, int, int]
+
+
+def _tone(values: np.ndarray) -> Tone:
+    return (int(values[0]), int(values[1]), int(values[2]))
+
+
+def ground_tones(rgb: np.ndarray, plane: np.ndarray, excluded: np.ndarray) -> dict[int, Tone]:
+    """Each ground's tone: the per-channel lower median of its pixels that are
+    not `excluded` (edge marks), for every ground with any; none for pixels of
+    no ground. Counted, not sorted: 8-bit channels."""
+    counted = ~excluded & (plane != GROUND_NONE)
+    index = plane[counted].astype(np.int64) * 256
+    values = np.asarray(rgb)[counted].astype(np.int64)
+    counts = np.stack(
+        [
+            np.bincount(index + values[:, c], minlength=256 * 256).reshape(256, 256)
+            for c in range(3)
+        ],
+        axis=1,
+    )
+    medians = lower_median(counts)
+    return {int(ground): _tone(medians[ground]) for ground in np.flatnonzero(medians[:, 0] >= 0)}
+
+
+def whole_tone(rgb: np.ndarray) -> Tone:
+    """A frame's dominant tone: each channel's lower median over every pixel."""
+    flat = np.asarray(rgb).reshape(-1, 3).astype(np.int64)
+    return _tone(lower_median(np.stack([np.bincount(c, minlength=256) for c in flat.T])))
+
+
+@dataclass(frozen=True)
+class MeasuredTones:
+    """One texture's measurement (phase G): each ground's tone on the page as
+    the model read it and on its material, and each frame's whole tone."""
+
+    page: dict[int, Tone]
+    material: dict[int, Tone]
+    whole_page: Tone
+    whole_material: Tone
+
+
+def interior(plane: np.ndarray) -> np.ndarray:
+    """Pixels whose 3x3 neighbourhood (edges held) is all their own ground: a
+    grid pixel across a ground's boundary reads both grounds, and neither's tone."""
+    height, width = plane.shape
+    padded = np.pad(plane, 1, mode="edge")
+    same = np.ones(plane.shape, dtype=bool)
+    for dy in range(3):
+        for dx in range(3):
+            same &= padded[dy : dy + height, dx : dx + width] == plane
+    return same
+
+
+def measure_tones(page: np.ndarray, material: np.ndarray, plane: np.ndarray) -> MeasuredTones:
+    """`page` and its grounds' `footprint_plane` on the model's grid, `material`
+    at its own size: each ground's tone over its grid pixels that are neither
+    edge marks (`marks` without a paper) nor beside another ground or a mixed
+    pixel (`interior`: a filter reaching a pixel past its footprint), and over
+    the material's pixels whose nearest grid pixel is one of those."""
+    excluded = marks(page, None) | ~interior(plane)
+    size = (material.shape[1], material.shape[0])
+    return MeasuredTones(
+        page=ground_tones(page, plane, excluded),
+        material=ground_tones(material, nearest(plane, size), nearest(excluded, size)),
+        whole_page=whole_tone(page),
+        whole_material=whole_tone(material),
+    )
+
+
+def tones_of(measured: MeasuredTones, grounds: Sequence[int]) -> dict[int, tuple[Tone, Tone]]:
+    """Each ground's (page, material) tones for a print. A ground the page was
+    not measured on reads as the root, and a root not measured as the whole
+    frames. A material not measured over a measured ground is phase E's
+    fallback: the page's tone shifted by the whole frames' difference, clamped."""
+    shift = np.subtract(measured.whole_material, measured.whole_page)
+
+    def material_of(ground: int, page: Tone) -> Tone:
+        known = measured.material.get(ground)
+        return known if known is not None else _tone(np.clip(np.add(page, shift), 0, 255))
+
+    root_page = measured.page.get(GROUND_ROOT, measured.whole_page)
+    root = (root_page, material_of(GROUND_ROOT, root_page))
+    out = {}
+    for ground in grounds:
+        page = measured.page.get(ground)
+        out[ground] = root if page is None else (page, material_of(ground, page))
+    return out
 
 
 def reach(frame: tuple[int, int], model: tuple[int, int]) -> tuple[int, int, int, int]:

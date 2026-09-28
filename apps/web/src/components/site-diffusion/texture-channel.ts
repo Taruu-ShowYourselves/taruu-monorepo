@@ -18,12 +18,7 @@ export interface TextureChannelOptions {
   readonly url: string;
   readonly style: string;
   /** A requested texture landed in time: the PNG as the service sent it. */
-  readonly onTexture: (
-    revision: number,
-    png: Uint8Array,
-    latencyMs: number,
-    tone: readonly [number, number, number] | null
-  ) => void;
+  readonly onTexture: (revision: number, png: Uint8Array, latencyMs: number) => void;
 }
 
 export interface TextureChannel {
@@ -108,7 +103,7 @@ export function openTextureChannel({
       } else if (answer.kind === 'settled') {
         settle(answer.revision);
       } else if (answer.kind === 'texture' && settle(answer.revision)) {
-        onTexture(answer.revision, message.payload, answer.latencyMs, answer.tone);
+        onTexture(answer.revision, message.payload, answer.latencyMs);
       }
     };
     ws.onclose = () => {

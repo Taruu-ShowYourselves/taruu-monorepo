@@ -6,7 +6,7 @@
  * the same boxes from.
  */
 
-import type { InkMapHeader, MarkBox } from './ink-map';
+import type { GroundBox, InkMapHeader, MarkBox } from './ink-map';
 
 export interface InkRaster {
   readonly width: number;
@@ -76,5 +76,27 @@ export function rasteriseMarks(
 export const markInstances = (marks: readonly MarkBox[]): Float32Array => {
   const out = new Float32Array(marks.length * 5);
   marks.forEach(([on, x, y, w, h], at) => out.set([x, y, w, h, on ? 255 : 0], at * 5));
+  return out;
+};
+
+/**
+ * The DOM's grounds as pixels (phase G; the service's `contract.ground_plane`):
+ * boxes in paint order, each setting its index over what was painted before
+ * it; 0, the root, where none does.
+ */
+export function rasteriseGrounds(
+  grounds: readonly GroundBox[],
+  width: number,
+  height: number
+): Uint8Array {
+  const plane = new Uint8Array(width * height);
+  for (const [index, ...box] of grounds) fill(plane, width, height, box, index);
+  return plane;
+}
+
+/** The same boxes as GPU instances, in paint order: x, y, width, height, index. */
+export const groundInstances = (grounds: readonly GroundBox[]): Float32Array => {
+  const out = new Float32Array(grounds.length * 5);
+  grounds.forEach(([index, x, y, w, h], at) => out.set([x, y, w, h, index], at * 5));
   return out;
 };

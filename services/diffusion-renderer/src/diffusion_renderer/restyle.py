@@ -16,18 +16,24 @@ import numpy as np
 from PIL import Image, ImageFilter, ImageOps
 
 from .contract import (
+    GROUND_NONE,
     LINEAR,
+    Tone,
     cube_root,
     dom_marks,
     encode,
+    footprint_plane,
+    ground_plane,
     inverse_root,
     keep_table,
     length,
     marks,
+    measure_tones,
+    move_map,
     protection,
     reach,
     recompose,
-    tone_table,
+    tones_of,
     upscale_bilinear,
 )
 from .protocol import Box, InkMap, Palette
@@ -267,7 +273,7 @@ def paper_print(
     The far field's own expression - the page moved to the style's reading
     by the whole amount - for a page of paper under a model of the tone, so
     the paper the page keeps around its marks prints as blank paper does
-    (phase F).
+    (phase F), each ground in its own (phase G).
     """
     colours = np.asarray([tone, paper], dtype=np.uint8)[None]
     lab = lab_of(colours)
@@ -279,14 +285,53 @@ def paper_print(
 @dataclass(frozen=True)
 class BlendPlanes:
     """Every stage of one blend print, frame-sized - what the client's local
-    print (docs/SITE_DIFFUSION.md §3a, phases C and F) is checked against."""
+    print (docs/SITE_DIFFUSION.md §3a, phases C, F and G) is checked against."""
 
     marks: np.ndarray  # bool: the page's own marks
     core: np.ndarray  # bool: printed as the page kept, byte for byte
     weight: np.ndarray  # float32 0-1: the page's share (1 in the core)
     generated: np.ndarray  # uint8 (h, w, 3): the model, enlarged by the contract
-    kept: np.ndarray  # uint8 (h, w, 3): the page with its paper in the paper's print
+    ground: np.ndarray  # uint8 (h, w): each pixel's ground (phase G; all root without a paper)
+    tones: dict[int, tuple[Tone, Tone]]  # each ground's (page, material) tones
+    kept: np.ndarray  # uint8 (h, w, 3): the page with each ground in its print
     rgb: np.ndarray  # uint8 (h, w, 3): the print
+
+
+Grounds = Sequence[tuple[int, Box]]
+
+
+def measured_grounds(
+    generated: Image.Image, page: Image.Image, grounds: Grounds, plane: np.ndarray
+) -> dict[int, tuple[Tone, Tone]]:
+    """Each ground's tones on the service path (phase G): the page averaged to
+    the model's size - each grid pixel the mean of the frame pixels it covers,
+    which rings at no edge - its grounds' footprints on that grid, the
+    material as it is; for every ground the frame's `plane` shows."""
+    size = generated.size
+    small = page if page.size == size else page.resize(size, Image.Resampling.BOX)
+    measured = measure_tones(
+        np.asarray(small.convert("RGB")),
+        np.asarray(generated.convert("RGB")),
+        footprint_plane(page.size, size, grounds),
+    )
+    return tones_of(measured, [int(g) for g in np.unique(plane) if g != GROUND_NONE])
+
+
+def kept_on_grounds(
+    frame: np.ndarray, plane: np.ndarray, tones: dict[int, tuple[Tone, Tone]], style: Style
+) -> np.ndarray:
+    """The page with each ground moved to its own print (phases F and G): a
+    ground's pixels read as ink over its page tone, which lands on the paper
+    print of its material tone - the far field's own expression of that
+    ground. A pixel of no ground keeps its bytes."""
+    kept = frame.copy()
+    for ground, (tone, material_tone) in tones.items():
+        mask = plane == ground
+        if not mask.any():
+            continue
+        printed = tuple(int(c) for c in paper_print(material_tone, tone, style))
+        kept[mask] = recompose(frame[mask], keep_table(tone, printed), move_map(tone, printed))
+    return kept
 
 
 def blend_planes(
@@ -295,6 +340,8 @@ def blend_planes(
     style: Style,
     paper: tuple[int, int, int] | None = None,
     dom: Sequence[tuple[int, Box]] = (),
+    grounds: Grounds = (),
+    tones: dict[int, tuple[Tone, Tone]] | None = None,
 ) -> BlendPlanes:
     """`blend`, stage by stage. See `blend` for what each stage means."""
     frame = np.asarray(page.convert("RGB"))
@@ -304,18 +351,21 @@ def blend_planes(
     if dom:
         found |= dom_marks((height, width), dom)
     core, weight = protection(found, reach((width, height), generated.size))
+    plane = ground_plane((height, width), grounds)
     kept = frame
-    if paper is not None:
-        tone = dominant_tone(np.asarray(generated.convert("RGB")))
-        printed = paper_print(tone, paper, style)
-        kept = recompose(frame, keep_table(paper, (printed,)), tone_table(paper, printed))
+    if paper is None:
+        tones = {}
+    else:
+        if tones is None:
+            tones = measured_grounds(generated, page, grounds, plane)
+        kept = kept_on_grounds(frame, plane, tones, style)
     page_lab = lab_of(frame)
     kept_lab = page_lab if kept is frame else lab_of(kept)
     styled = mixed_lab(lab_of(enlarged), page_lab, style)
     amount = (np.float32(1) - weight)[..., None]
     shown = rgb_of(kept_lab + amount * (styled - kept_lab))
     rgb = np.where(core[..., None], kept, shown)
-    return BlendPlanes(found, core, weight, enlarged, kept, rgb)
+    return BlendPlanes(found, core, weight, enlarged, plane, tones, kept, rgb)
 
 
 def blend(
@@ -324,6 +374,7 @@ def blend(
     style: Style,
     paper: tuple[int, int, int] | None = None,
     dom: Sequence[tuple[int, Box]] = (),
+    grounds: Grounds = (),
 ) -> Image.Image:
     """The page with the model's material over it, everywhere but its own marks.
 
@@ -332,13 +383,16 @@ def blend(
     rules, icons, filled controls, anything that contrasts as a mark does
     (`contract.marks`, against `paper` when given), and the DOM's own text and
     controls (`dom`, `contract.dom_marks`) - and within half a model pixel of
-    it, the page prints as kept: with a known paper, its ink byte for byte and
-    its paper in the paper's print (`paper_print` of the material's dominant
-    tone; `contract.recompose`). Material fades in from the kept page across
+    it, the page prints as kept: with a known paper, each pixel is read as ink
+    over its ground (`grounds`, the DOM's painting boxes; phase G), its ink
+    kept byte for byte and its ground in the ground's print - `paper_print` of
+    the material's tone over that ground, both tones measured on the model's
+    grid (`contract.recompose`). Material fades in from the kept page across
     the next model pixel; beyond, each pixel is the style's reading
     (`mixed_lab`) of the page itself.
     """
-    return Image.fromarray(blend_planes(generated, page, style, paper, dom).rgb, mode="RGB")
+    planes = blend_planes(generated, page, style, paper, dom, grounds)
+    return Image.fromarray(planes.rgb, mode="RGB")
 
 
 def _light_of(colour: tuple[int, int, int]) -> float:

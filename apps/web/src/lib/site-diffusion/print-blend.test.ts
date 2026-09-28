@@ -8,15 +8,25 @@ import { warpOf } from './model-warp';
 import {
   blendCpu,
   blendLayersCpu,
-  casePrintsOf,
+  BUCKET_BITS,
+  caseMovesOf,
+  COARSE,
   CONTRAST_PARTNERS,
+  EDGES,
+  encodeGrid,
+  GRID_BITS,
+  GRID_ONE,
+  groundMoveOf,
+  GROUND_ROOT,
+  KEEP_STEPS,
   keepTableOf,
+  LIN,
   lumaOf,
+  moveMapOf,
+  movedByte,
   paperPrintOf,
   reachOf,
-  toneTableOf,
-  TONE_PLANE,
-  TONE_ROWS,
+  type GroundTones,
   type PlacedLayer,
   type Rgb,
 } from './print-blend';
@@ -41,9 +51,37 @@ const domOf = (golden: Blend) =>
     ? rasteriseMarks(golden.domMarks as MarkBox[], golden.width, golden.height)
     : null;
 
-/** The material's tone the service sent with the texture (phase F); none without a paper. */
-const toneOf = (golden: Blend): Rgb | null =>
-  'tone' in golden ? (golden.tone as unknown as Rgb) : null;
+interface Move {
+  readonly page: number[];
+  readonly material: number[];
+  readonly printed: number[];
+  readonly keep: number[];
+}
+
+/** Each ground's move the service printed with (phases F and G); none without a paper. */
+const movesOf = (golden: Blend): [number, Move][] =>
+  'moves' in golden
+    ? Object.entries(golden.moves as Record<string, Move>).map(([ground, move]) => [
+        Number(ground),
+        move,
+      ])
+    : [];
+
+/** Each ground's tones, as the service measured them. */
+const tonesOf = (golden: Blend): Map<number, GroundTones> =>
+  new Map(
+    movesOf(golden).map(([ground, move]) => [
+      ground,
+      { page: move.page as unknown as Rgb, material: move.material as unknown as Rgb },
+    ])
+  );
+
+/** The golden's ground plane and tones; null without a paper. */
+const groundsOf = (golden: Blend) =>
+  'ground' in golden ? { plane: bytesOf(golden.ground as string), tones: tonesOf(golden) } : null;
+
+/** The root ground's tones: every case's frame has one. */
+const rootOf = (golden: Blend) => tonesOf(golden).get(GROUND_ROOT) as GroundTones;
 
 const printOf = (golden: Blend) =>
   blendCpu({
@@ -58,7 +96,7 @@ const printOf = (golden: Blend) =>
     keepChroma: golden.keepChroma,
     chromaHeadroom: golden.chromaHeadroom,
     domMarks: domOf(golden),
-    tone: toneOf(golden),
+    grounds: groundsOf(golden),
   });
 
 /** A golden's page and model as the device prints them: the frame covers `visible`. */
@@ -69,6 +107,10 @@ const layeredOf = (
   mix = 1
 ) => {
   const size = { width: golden.modelWidth, height: golden.modelHeight };
+  const grounds = groundsOf(golden);
+  const materials = new Map(
+    Array.from(grounds?.tones ?? [], ([ground, tones]) => [ground, tones.material] as const)
+  );
   const layer = (which: 'current' | 'previous'): PlacedLayer | null => {
     const placed = place(which);
     if (!placed) return null;
@@ -77,13 +119,7 @@ const layeredOf = (
       { scroll: { x: 0, y: placed.scrollY }, anchors: [] },
       size
     );
-    return warp
-      ? {
-          model: { rgb: bytesOf(golden.model), size },
-          warp,
-          tone: toneOf(golden),
-        }
-      : null;
+    return warp ? { model: { rgb: bytesOf(golden.model), size }, warp, materials } : null;
   };
   return blendLayersCpu({
     page: bytesOf(golden.page),
@@ -94,6 +130,10 @@ const layeredOf = (
     keepChroma: golden.keepChroma,
     chromaHeadroom: golden.chromaHeadroom,
     domMarks: domOf(golden),
+    grounds: grounds && {
+      plane: grounds.plane,
+      page: new Map(Array.from(grounds.tones, ([ground, tones]) => [ground, tones.page] as const)),
+    },
     visible,
     current: layer('current'),
     previous: layer('previous'),
@@ -101,7 +141,7 @@ const layeredOf = (
   });
 };
 
-describe('the blend contract (print contract 3)', () => {
+describe('the blend contract (print contracts 3-5)', () => {
   it('holds the service’s Lab constants, encode edges and contrast partners', () => {
     expect(differing(RGB_TO_XYZ.flat(), float32Of(goldens.lab.rgbToXyz))).toBe(0);
     expect(differing(XYZ_TO_RGB.flat(), float32Of(goldens.lab.xyzToRgb))).toBe(0);
@@ -152,20 +192,29 @@ describe('blendCpu against the service', () => {
 
   it.each(
     goldens.blends
-      .filter((golden) => 'keep' in golden)
+      .filter((golden) => 'moves' in golden)
       .map((golden) => [golden.name, golden] as const)
-  )('%s: the paper’s print and every luma’s share are the service’s (phase F)', (_, golden) => {
-    const paper = golden.paper as unknown as Rgb;
-    const printed = paperPrintOf(labOf(...(toneOf(golden) as Rgb)), paper, golden, 1);
-    expect(printed).toEqual((golden as { paperPrint: number[] }).paperPrint);
-    const keep = keepTableOf(paper, [printed]);
-    expect(Array.from(keep)).toEqual((golden as { keep: number[] }).keep);
-    // Ink that takes no share keeps every byte.
+  )('%s: each ground’s held print and every luma’s share are the service’s', (_, golden) => {
+    const plane = bytesOf(golden.ground as string);
     const page = bytesOf(golden.page);
     const planes = printOf(golden);
-    for (let at = 0; at < page.length; at += 3) {
-      if (keep[lumaOf(page[at], page[at + 1], page[at + 2])] === 0)
-        expect(planes.kept.subarray(at, at + 3)).toEqual(page.subarray(at, at + 3));
+    for (const [ground, expected] of movesOf(golden)) {
+      const tone = expected.page as unknown as Rgb;
+      const printed = paperPrintOf(
+        labOf(...(expected.material as unknown as Rgb)),
+        tone,
+        golden,
+        1
+      );
+      const move = groundMoveOf(tone, printed);
+      expect(move.printed).toEqual(expected.printed);
+      expect(Array.from(move.keep)).toEqual(expected.keep);
+      // Ink of the ground that takes no share keeps every byte.
+      plane.forEach((own, i) => {
+        const at = i * 3;
+        if (own === ground && move.keep[lumaOf(page[at], page[at + 1], page[at + 2])] === 0)
+          expect(planes.kept.subarray(at, at + 3)).toEqual(page.subarray(at, at + 3));
+      });
     }
   });
 
@@ -175,19 +224,54 @@ describe('blendCpu against the service', () => {
   });
 });
 
-describe('the paper’s move (phase F)', () => {
-  it.each(goldens.tones.map((golden) => [golden.paper.join(','), golden] as const))(
-    'paper %s: shares and tone table are the service’s, byte for byte',
+/** Every share's bytes of one move, channel-major (3, 257, 256): the service's digest's order. */
+const moveTableOf = (map: Int32Array): Uint8Array => {
+  const table = new Uint8Array(3 * (KEEP_STEPS + 1) * 256);
+  for (let channel = 0; channel < 3; channel += 1)
+    for (let share = 0; share <= KEEP_STEPS; share += 1)
+      for (let byte = 0; byte < 256; byte += 1)
+        table[(channel * (KEEP_STEPS + 1) + share) * 256 + byte] = movedByte(
+          byte,
+          channel,
+          share,
+          map
+        );
+  return table;
+};
+
+const int32Of = (b64: string): Int32Array => {
+  const bytes = bytesOf(b64);
+  return new Int32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
+};
+
+describe('the move on the grid (phase G)', () => {
+  it('holds the service’s grid, and counts every grid value’s edges in two lookups', () => {
+    expect(GRID_BITS).toBe(goldens.grid.bits);
+    expect(BUCKET_BITS).toBe(goldens.grid.bucketBits);
+    expect(differing(LIN, int32Of(goldens.grid.lin))).toBe(0);
+    expect(differing(EDGES, int32Of(goldens.grid.edges))).toBe(0);
+    expect(differing(COARSE, int32Of(goldens.grid.coarse))).toBe(0);
+    expect(Array.from(LIN, encodeGrid)).toEqual(Array.from({ length: 256 }, (_, b) => b));
+    let edges = 0;
+    for (let value = 0; value <= GRID_ONE; value += 1) {
+      while (edges < EDGES.length && EDGES[edges] < value) edges += 1;
+      if (encodeGrid(value) !== edges) throw new Error(`grid value ${value}`);
+    }
+  });
+
+  it.each(goldens.moves.map((golden) => [golden.paper.join(','), golden] as const))(
+    'paper %s: shares, map and every share’s bytes are the service’s',
     (_, golden) => {
       const paper = golden.paper as unknown as Rgb;
       const printed = golden.printed as unknown as Rgb;
-      expect(Array.from(keepTableOf(paper, [printed]))).toEqual(golden.keep);
-      const table = toneTableOf(paper, printed);
-      // Each sampled share: its row of every channel's plane, channel-major.
+      expect(Array.from(keepTableOf(paper, printed))).toEqual(golden.keep);
+      const map = moveMapOf(paper, printed);
+      expect(differing(map, int32Of(golden.map))).toBe(0);
+      const table = moveTableOf(map);
       for (const [share, row] of Object.entries(golden.rows)) {
         const expected = bytesOf(row);
         for (let channel = 0; channel < 3; channel += 1) {
-          const at = channel * TONE_PLANE + Number(share) * 256;
+          const at = (channel * (KEEP_STEPS + 1) + Number(share)) * 256;
           const want = expected.subarray(channel * 256, channel * 256 + 256);
           expect(differing(table.subarray(at, at + 256), want)).toBe(0);
         }
@@ -199,15 +283,12 @@ describe('the paper’s move (phase F)', () => {
   it('keeps the page at no share and lands the paper on its print at the whole one', () => {
     const paper: Rgb = [247, 246, 242];
     const printed: Rgb = [144, 164, 131];
-    const table = toneTableOf(paper, printed);
-    expect(table.length).toBe(3 * TONE_PLANE);
+    const map = moveMapOf(paper, printed);
     for (let channel = 0; channel < 3; channel += 1)
-      for (let byte = 0; byte < 256; byte += 1)
-        expect(table[channel * TONE_PLANE + byte]).toBe(byte);
-    const whole = (TONE_ROWS - 1) * 256;
-    expect(
-      [0, 1, 2].map((channel) => table[channel * TONE_PLANE + whole + paper[channel]])
-    ).toEqual(printed);
+      for (let byte = 0; byte < 256; byte += 1) expect(movedByte(byte, channel, 0, map)).toBe(byte);
+    expect([0, 1, 2].map((channel) => movedByte(paper[channel], channel, KEEP_STEPS, map))).toEqual(
+      printed
+    );
   });
 });
 
@@ -274,7 +355,8 @@ describe('blendLayersCpu (phase D)', () => {
     const blank = Array.from({ length: golden.width * golden.height }, (_, i) => i).filter((i) =>
       page.subarray(i * 3, i * 3 + 3).every((value, channel) => value === paper[channel])
     );
-    const printed = casePrintsOf([toneOf(golden), null], 1, paper, golden)[0] as Rgb;
+    const root = rootOf(golden);
+    const printed = caseMovesOf([root.material, null], 1, root.page, golden)[0]?.printed as Rgb;
     const at = (i: number) => Array.from(scrolled.kept.subarray(i * 3, i * 3 + 3));
     // Far from the hole blank paper is kept as its print; in the hole, as the page.
     const far = blank.filter(
@@ -295,6 +377,8 @@ describe('blendLayersCpu (phase D)', () => {
   it('keeps the paper at the crossfade’s mix of the two tones (phase F)', () => {
     const paper = golden.paper as unknown as Rgb;
     const other: Rgb = [70, 40, 120];
+    const root = rootOf(golden);
+    const plane = bytesOf(golden.ground as string);
     const placed = (tone: Rgb) => ({
       model: {
         rgb: bytesOf(golden.model),
@@ -305,9 +389,9 @@ describe('blendLayersCpu (phase D)', () => {
         { scroll: { x: 0, y: 0 }, anchors: [] },
         { width: golden.modelWidth, height: golden.modelHeight }
       ) as NonNullable<ReturnType<typeof warpOf>>,
-      tone,
+      materials: new Map([[GROUND_ROOT, tone]]),
     });
-    const tone = toneOf(golden) as Rgb;
+    const tone = root.material;
     const halfway = blendLayersCpu({
       page,
       width: golden.width,
@@ -316,18 +400,19 @@ describe('blendLayersCpu (phase D)', () => {
       keepLuma: golden.keepLuma,
       keepChroma: golden.keepChroma,
       chromaHeadroom: golden.chromaHeadroom,
+      grounds: { plane, page: new Map([[GROUND_ROOT, root.page]]) },
       visible,
       current: placed(tone),
       previous: placed(other),
       mix: 0.5,
     });
-    const both = casePrintsOf([tone, other], 0.5, paper, golden)[2] as Rgb;
+    const both = caseMovesOf([tone, other], 0.5, root.page, golden)[2]?.printed as Rgb;
     const blank = Array.from({ length: golden.width * golden.height }, (_, i) => i).find(
       (i) =>
         halfway.core[i] === 1 &&
         page.subarray(i * 3, i * 3 + 3).every((value, channel) => value === paper[channel])
     ) as number;
     expect(Array.from(halfway.rgb.subarray(blank * 3, blank * 3 + 3))).toEqual(both);
-    expect(both).not.toEqual(casePrintsOf([tone, other], 1, paper, golden)[0]);
+    expect(both).not.toEqual(caseMovesOf([tone, other], 1, root.page, golden)[0]?.printed);
   });
 });

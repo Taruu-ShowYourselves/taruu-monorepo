@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { inkInstances, markInstances, rasteriseInk, rasteriseMarks } from './ink-raster';
+import {
+  groundInstances,
+  inkInstances,
+  markInstances,
+  rasteriseGrounds,
+  rasteriseInk,
+  rasteriseMarks,
+} from './ink-raster';
 
 describe('rasteriseInk', () => {
   it('paints regions in order, later over earlier, clipped to the frame', () => {
@@ -54,5 +61,16 @@ describe('rasteriseMarks', () => {
         ])
       )
     ).toEqual([1, 2, 3, 4, 255, 5, 6, 7, 8, 0]);
+  });
+});
+
+describe('rasteriseGrounds (phase G)', () => {
+  it('paints grounds in order over the root, clipped, and hands the GPU the same boxes', () => {
+    const grounds: [number, number, number, number, number][] = [
+      [1, 0, 0, 3, 2],
+      [255, 2, 1, 9, 1],
+    ];
+    expect(Array.from(rasteriseGrounds(grounds, 4, 2))).toEqual([1, 1, 1, 0, 1, 1, 255, 255]);
+    expect(Array.from(groundInstances(grounds))).toEqual([0, 0, 3, 2, 1, 2, 1, 9, 1, 255]);
   });
 });

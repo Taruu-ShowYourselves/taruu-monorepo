@@ -178,4 +178,5 @@ def test_the_catalogue_says_what_a_restyle_request_may_carry():
         "maxHeaderBytes": MAX_HEADER_BYTES,
         "maxMapBoxes": MAX_MAP_BOXES,
         "marks": True,
+        "grounds": True,
     }

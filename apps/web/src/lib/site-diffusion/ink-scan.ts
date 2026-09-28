@@ -1,8 +1,8 @@
 /**
  * The ink map's tree walk (docs/SITE_DIFFUSION.md, Separation): which nodes
  * set the drum under their box, and which are photographs; for a blend
- * (§3a, phase D), which are the DOM's own marks, and what every box moves
- * with. Pure over an adapter, so the rule is tested without a DOM; the DOM
+ * (§3a, phases D and G), which are the DOM's own marks and which boxes paint
+ * the ground under them, and what every box moves with. Pure over an adapter, so the rule is tested without a DOM; the DOM
  * adapter lives with the component.
  */
 
@@ -22,6 +22,10 @@ export interface InkNode<N> {
   /** Fixed: no ancestor's scrollport clips it. */
   fixed(node: N): boolean;
   background(node: N): string;
+  /** The node's own background image; 'none' when it paints none. */
+  backgroundImage(node: N): string;
+  /** Composited below full opacity: what is under it shows through. */
+  translucent(node: N): boolean;
   /** The colour of the node's own marks: its own text, or an SVG shape's fill/stroke. */
   marks(node: N): readonly string[];
   /** Clips what it holds to its scrollport (overflow other than visible): it may scroll. */
@@ -109,6 +113,28 @@ export interface MarkCandidate<N> extends Carried<N> {
   readonly kind: 'text' | 'control' | 'occluder';
 }
 
+/**
+ * A box that paints under its content (phase G), in paint order: its
+ * ground's key - what it paints, with the key of the ground it shows through
+ * when it does - or null for a photograph, which is no ground. Carried by the
+ * node's outside.
+ */
+export interface GroundCandidate<N> extends Carried<N> {
+  readonly node: N;
+  readonly key: string | null;
+}
+
+/** The root's key: whatever no box covers (the document's own ground). */
+export const ROOT_GROUND = '';
+
+/** A colour that paints nothing: `transparent`, or any colour at alpha 0. */
+const clear = (colour: string): boolean => {
+  const value = colour.trim().toLowerCase();
+  if (value === 'transparent') return true;
+  const alpha = /^rgba?\(.*[,/]\s*([\d.]+)(%?)\s*\)$/.exec(value);
+  return alpha !== null && Number(alpha[1]) === 0;
+};
+
 /** A clipping element: its scrollport clips, and its scroll moves, what it holds. */
 export interface ScrollerCandidate<N> extends Carried<N> {
   readonly node: N;
@@ -142,20 +168,34 @@ export interface PageScan<N> {
   readonly anchors: N[];
   /** The DOM's marks: the flow's first, then each anchored surface's, in document order. */
   readonly marks: MarkCandidate<N>[];
+  /** The boxes that paint a ground (phase G), in the marks' paint order. */
+  readonly grounds: GroundCandidate<N>[];
   /** Every clipping element, in document order. */
   readonly scrollers: ScrollerCandidate<N>[];
 }
 
-/** One walk for all: the ink map's candidates, the anchored surfaces, the marks and the scrollers. */
+/**
+ * One walk for all: the ink map's candidates, the anchored surfaces, the
+ * marks, the grounds and the scrollers.
+ *
+ * A node paints a ground where its background colour is not clear or it
+ * paints a background image. The ground is keyed by what it paints; one that
+ * shows what is under it (a colour below full alpha, an image, a translucent
+ * node) keys the ground under it into its own. A box keyed as the ground
+ * around it adds none unless it floats over the page.
+ */
 export function scanPage<N>(root: N, adapter: InkNode<N>, palette: PrintPalette): PageScan<N> {
   const found: InkCandidate<N>[] = [];
   const anchors: N[] = [];
   // Paint order: the flow's marks, then each anchored surface's.
   const layers: MarkCandidate<N>[][] = [[]];
+  const groundLayers: GroundCandidate<N>[][] = [[]];
   const scrollers: ScrollerCandidate<N>[] = [];
 
   interface Around {
     readonly drum: number;
+    /** The key of the ground under it. */
+    readonly ground: string;
     readonly carrier: Carrier<N>;
     /** The anchored surface it is in: an index into `anchors`, or -1. */
     readonly anchor: number;
@@ -165,7 +205,10 @@ export function scanPage<N>(root: N, adapter: InkNode<N>, palette: PrintPalette)
     if (adapter.hidden(node) || adapter.unseen(node)) return;
     const anchored = around.anchor < 0 && adapter.anchored(node);
     const anchor = anchored ? anchors.push(node) - 1 : around.anchor;
-    if (anchored) layers.push([]);
+    if (anchored) {
+      layers.push([]);
+      groundLayers.push([]);
+    }
     const outside: Carrier<N> = anchored
       ? {
           parent: around.carrier,
@@ -186,7 +229,25 @@ export function scanPage<N>(root: N, adapter: InkNode<N>, palette: PrintPalette)
         anchor: anchor < 0 ? null : anchor,
       });
     }
-    if (adapter.photographic(node)) found.push({ node, kind: 'image', carrier: outside });
+    const photographic = adapter.photographic(node);
+    if (photographic) found.push({ node, kind: 'image', carrier: outside });
+    const grounds = groundLayers[anchor + 1];
+    let ground = around.ground;
+    if (photographic) {
+      grounds.push({ node, key: null, carrier: outside });
+    } else {
+      const colour = adapter.background(node);
+      const image = adapter.backgroundImage(node);
+      if (!clear(colour) || image !== 'none') {
+        const paint = `${colour}|${image}`;
+        const shows = toHex(colour) === null || image !== 'none' || adapter.translucent(node);
+        const key = shows ? `${paint}>${around.ground}` : paint;
+        if (key !== around.ground || adapter.lifted(node)) {
+          grounds.push({ node, key, carrier: outside });
+          ground = key;
+        }
+      }
+    }
 
     let drum = around.drum;
     const background = adapter.background(node);
@@ -213,10 +274,21 @@ export function scanPage<N>(root: N, adapter: InkNode<N>, palette: PrintPalette)
     if (adapter.text(node)) layer.push({ node, kind: 'text', carrier: inside });
 
     for (const child of adapter.children(node)) {
-      walk(child, { drum, carrier: inside, anchor });
+      walk(child, { drum, ground, carrier: inside, anchor });
     }
   };
 
-  walk(root, { drum: 0, carrier: WINDOW_CARRIER, anchor: -1 });
-  return { ink: found, anchors, marks: layers.flat(), scrollers };
+  walk(root, {
+    drum: 0,
+    ground: ROOT_GROUND,
+    carrier: WINDOW_CARRIER,
+    anchor: -1,
+  });
+  return {
+    ink: found,
+    anchors,
+    marks: layers.flat(),
+    grounds: groundLayers.flat(),
+    scrollers,
+  };
 }

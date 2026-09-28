@@ -5,10 +5,11 @@
  * (docs/SITE_DIFFUSION.md §3a, phase D).
  */
 
-import type { InkMark, Rect } from '@/lib/site-diffusion/ink-map';
+import type { GroundMark, InkMark, Rect } from '@/lib/site-diffusion/ink-map';
 import {
   clippedAway,
   scanPage,
+  type GroundCandidate,
   type InkCandidate,
   type InkNode,
   type MarkCandidate,
@@ -81,6 +82,8 @@ function domAdapter(): InkNode<Element> {
     anchored: (element) => ANCHORED.has(style(element).position),
     fixed: (element) => style(element).position === 'fixed',
     background: (element) => style(element).backgroundColor,
+    backgroundImage: (element) => style(element).backgroundImage,
+    translucent: (element) => Number(style(element).opacity) < 1,
     marks: (element) => {
       const { fill, stroke, color } = style(element);
       if (element instanceof SVGGraphicsElement && !(element instanceof SVGSVGElement)) {
@@ -182,4 +185,17 @@ export function domMarksOf(
     }
   }
   return out;
+}
+
+/** The DOM's grounds where they stood then, in paint order (phase G): each box's border box. */
+export function groundMarksOf(
+  candidates: readonly GroundCandidate<Element>[],
+  placer: Placer<Element>
+): GroundMark[] {
+  return candidates.flatMap(({ node, key, carrier }): GroundMark[] => {
+    if (!node.isConnected) return [];
+    const box = rectOf(node);
+    const rect = sized(box) ? placer.placed(carrier, box) : null;
+    return rect ? [{ key, rect }] : [];
+  });
 }

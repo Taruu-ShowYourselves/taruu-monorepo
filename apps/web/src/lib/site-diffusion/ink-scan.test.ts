@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { clippedAway, scanInk, scanPage, type InkNode } from './ink-scan';
+import { clippedAway, ROOT_GROUND, scanInk, scanPage, type InkNode } from './ink-scan';
 import type { PrintPalette } from './palette';
 
 interface FakeNode {
   readonly id: string;
   readonly background?: string;
+  readonly image?: string;
+  readonly translucent?: boolean;
   readonly marks?: readonly string[];
   readonly lifted?: boolean;
   readonly anchored?: boolean;
@@ -26,6 +28,8 @@ const adapter: InkNode<FakeNode> = {
   anchored: (node) => node.anchored === true,
   fixed: (node) => node.fixed === true,
   background: (node) => node.background ?? 'rgba(0, 0, 0, 0)',
+  backgroundImage: (node) => node.image ?? 'none',
+  translucent: (node) => node.translucent === true,
   marks: (node) => node.marks ?? [],
   clips: (node) => node.clips === true,
   text: (node) => node.text === true,
@@ -71,7 +75,11 @@ describe('scanInk', () => {
     const page: FakeNode = {
       id: 'page',
       children: [
-        { id: 'band', background: RED, children: [{ id: 'card', background: PAPER }] },
+        {
+          id: 'band',
+          background: RED,
+          children: [{ id: 'card', background: PAPER }],
+        },
         { id: 'dialog', background: PAPER, lifted: true },
         { id: 'plain', background: PAPER },
       ],
@@ -92,7 +100,11 @@ describe('scanInk', () => {
     const page: FakeNode = {
       id: 'page',
       children: [
-        { id: 'menu', hidden: true, children: [{ id: 'item', background: RED }] },
+        {
+          id: 'menu',
+          hidden: true,
+          children: [{ id: 'item', background: RED }],
+        },
         { id: 'plate', photo: true },
       ],
     };
@@ -231,5 +243,64 @@ describe('clippedAway', () => {
     expect(clippedAway('inset(calc(50% + 1px))', 'auto', box, false)).toBe(false);
     expect(clippedAway('none', 'rect(0px, 0px, 0px, 0px)', box, false)).toBe(false);
     expect(clippedAway('none', 'rect(auto, auto, auto, auto)', box, true)).toBe(false);
+  });
+});
+
+describe('grounds (phase G)', () => {
+  const grounds = (root: FakeNode) =>
+    scanPage(root, adapter, palette).grounds.map(({ node, key }) => [node.id, key]);
+  const CARD = '#eeece4';
+  const BAND = '#1e222c';
+
+  it('records the boxes that paint under their content, keyed by what they paint, in paint order', () => {
+    expect(
+      grounds({
+        id: 'page',
+        children: [
+          {
+            id: 'card',
+            background: CARD,
+            children: [
+              { id: 'same', background: CARD },
+              { id: 'floating', background: CARD, lifted: true },
+            ],
+          },
+          { id: 'clear', background: 'transparent' },
+          { id: 'dock', anchored: true, background: PAPER },
+          { id: 'band', background: BAND },
+        ],
+      })
+    ).toEqual([
+      // A box painting the ground around it adds none unless it floats; anchored surfaces last.
+      ['card', `${CARD}|none`],
+      ['floating', `${CARD}|none`],
+      ['band', `${BAND}|none`],
+      ['dock', `${PAPER}|none`],
+    ]);
+  });
+
+  it('keys what shows the ground under it with that ground, and a photograph as none', () => {
+    const veil = 'rgba(0, 0, 0, 0.5)';
+    expect(
+      grounds({
+        id: 'page',
+        children: [
+          { id: 'veil', background: veil },
+          { id: 'faded', background: BAND, translucent: true },
+          {
+            id: 'card',
+            background: CARD,
+            children: [{ id: 'hero', image: 'url(a.png)' }],
+          },
+          { id: 'photo', photo: true },
+        ],
+      })
+    ).toEqual([
+      ['veil', `${veil}|none>${ROOT_GROUND}`],
+      ['faded', `${BAND}|none>${ROOT_GROUND}`],
+      ['card', `${CARD}|none`],
+      ['hero', `rgba(0, 0, 0, 0)|url(a.png)>${CARD}|none`],
+      ['photo', null],
+    ]);
   });
 });

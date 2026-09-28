@@ -247,8 +247,8 @@ every other style's blend once the model's frame is in hand; only the model's
 contribution needs the model. So every style runs on two clocks:
 `riso` separates (phases A and B), and `press`, `clay` and `woodcut` blend the
 model's colour in Lab around the page's own marks (phase C), from material the
-service prepares to agree with the page (phase E), with the paper around those
-marks in the material's tone (phase F).
+service prepares to agree with the page (phase E), with each mark's ground kept
+in its own print (phases F and G).
 
 R12 is measured as three numbers, never as one: display fps (the print
 canvas's rAF), fresh-capture fps (new video frames consumed per second), and
@@ -484,7 +484,7 @@ everything but the page's own marks, in CIELAB.
     `ab = (1 − keepChroma) · ab_model + keepChroma · ab_page`, with the chroma
     bounded by the page's own chroma plus `chromaHeadroom`;
   - in the core (below) the page prints as kept: its ink byte for byte, its
-    paper in the material's tone (phase F; without a tone, the page's bytes);
+    ground in its own print (phases F and G; without a paper, the page's bytes);
   - elsewhere `kept + amount · (styled − kept)` in Lab, encoded to 8 bits once,
     with `amount = coverage · (1 − weight)`.
 
@@ -546,7 +546,7 @@ everything but the page's own marks, in CIELAB.
      separation's model pass), Lab, the encode search.
 
   Without a model layer the compose pass copies the page byte for byte.
-- **Contract.** `PRINT_CONTRACT` is 4 (phase F), and every catalogue row
+- **Contract.** `PRINT_CONTRACT` is 5 (phase G), and every catalogue row
   carries a discriminated `print`:
   - `{kind: 'separate', cell, keepLuma, ranks, contract, textureWidth}`;
   - `{kind: 'blend', keepLuma, keepChroma, chromaHeadroom, contract,
@@ -597,7 +597,7 @@ everything but the page's own marks, in CIELAB.
   trip of 128–133 ms. Screenshots of the site with the print off and on
   (1600 × 900, the front page and the votes section) keep every headline,
   body line, figure and percentage as the page's own pixels in each style; the
-  core's paper, up to `r` px around type, is phase F's.
+  core's ground, up to `r` px around type, is phases F and G's.
 - **Known limits.**
   - What the page draws without holding it as text or a control — lettering
     in a picture or a canvas, generated content (`::before`, `::after`) —
@@ -942,19 +942,15 @@ it.
 
 - **The paper's print.** What blank paper prints where the material is its
   tone: the far field's own expression, `rgb_of(paper + 1 · (mixed_lab(tone,
-  paper) − paper))`, with `tone` the material's dominant tone (phase E's
-  per-channel lower median of the texture). The service measures it on the
-  material it encodes and sends it in the texture answer's header, `tone:
-  [r, g, b]`; a separation's answer carries none.
-- **The move.** Per channel of linear light, a scaling toward the paper's
-  dark end, as white-point adaptation scales each channel (von Kries): on
-  paper that type absorbs, `c · q / p` — black stays, the paper lands on its
-  print, every channel keeps its ratio to the paper; on dark paper the same in
-  `1 − c`, so white stays. Paper absorbs when its luminance is at least the
-  one a mark contrasts with as well darker as lighter, `(Y + F)² = (1 + F) F`,
-  `Y = √((1 + F) F) − F` with WCAG's flare `F`. A channel at the end it would
-  be scaled from (0 on light paper, 1 on dark) scales from the other end;
-  values clip to [0, 1].
+  paper) − paper))`, with `tone` the material's tone over that paper (phase
+  E's per-channel lower median; phase G measures it per ground).
+- **The move.** Per channel of linear light, a scaling toward one end, as
+  white-point adaptation scales each channel (von Kries): toward black where
+  the print is no lighter than the paper, `c · q / p` — black stays, the paper
+  lands on its print, every channel keeps its ratio to the paper; toward white
+  where it is lighter, the same in `1 − c`, so white stays (phase G). A
+  channel at the end it would be scaled from (0 toward black, 1 toward white)
+  scales from the other end; values clip to [0, 1].
 - **The share.** How much of the move a pixel takes, per luma, in 256ths
   (`keep_table`): 0 where it reads as a mark (3:1, WCAG's flare) against the
   page's paper and against the print — on the dark side the darker of the two
@@ -962,7 +958,7 @@ it.
   share that lands a grey of the paper's colour on the straight line from the
   ink's edge (kept) to the print: `Y (1 − s (1 − q/p)) = e + (Y − e)(q − e) /
   (p − e)` gives `s = t · p / Y`, `t` the straight ramp from the edge to the
-  paper, whatever the print `q`; on dark paper `s = t · (1 − p) / (1 − Y)`.
+  paper, whatever the print `q`; toward white `s = t · (1 − p) / (1 − Y)`.
   Rounded half up once.
 - **Why each piece.**
   - A mark against both papers keeps its bytes: R2 holds for type that stays
@@ -982,15 +978,10 @@ it.
   pinned at both black and white holds a saturated channel at 255, so a pure
   green sits at the print's luminance (2 % of the grid collapses under
   1.2 : 1). A share linear in luminance lets a near-paper tint cross the print.
-- **Exactness.** Shares are integers; the move is a table of bytes,
-  `tone_table`: per channel, share (0–256) and byte, channel-major (3 × 257 ×
-  256), float64 on the float32 linear table in one fixed order of operations,
-  encoded by counting `ENCODE_EDGES` below. The service builds it in numpy and
-  the client in JS doubles; the GPU only looks bytes up, so no GPU arithmetic
-  touches the page as kept. A channel's plane depends on its paper and print
-  bytes and the paper's side alone: the printer keeps planes by that key
-  (three cases × three channels, for this frame and the one before) and
-  uploads one only when its key changes.
+- **Exactness.** Shares are integers; the move is integer arithmetic on phase
+  G's fixed-point grid, its tables built in float64 on the float32 linear
+  table in one fixed order of operations, so no GPU float arithmetic touches
+  the page as kept.
 - **Layers (the client).** A pixel's case follows its crossfade weights, as
   compose picks its model: the current layer alone, the previous alone, or
   both. Each case's print is the far-field expression at that case — its tone
@@ -999,16 +990,14 @@ it.
   present: per layer `p = ⌊(256 (N − n) + ⌊N/2⌋) / N⌋`, `n` the pixels in the
   feather window near where the layer maps nothing and `N` the window's area;
   the case's presence is `p₀`, `p₁`, or `(W₀ p₀ + W₁ p₁ + 128) >> 8` with
-  `W₀ = round(256 · mix)`; the row read is `(share · presence + 128) >> 8`. On
-  the GPU the keep target is RGBA8 (RG: what each feather keeps, BA: what lies
-  near where each layer maps nothing), the row counts RGBA32F, the shares an
-  R32F table of 256 × 3 and the planes one R8 texture of 768 × 771 (within
-  WebGL2's minimum texture size).
-- **Contract 4.** `PRINT_CONTRACT` is 4 on both sides, and a blend texture's
-  answer carries its tone. A client under contract 3 reads the rows as foreign
-  (phase C) and sends blends to the service path, whose blend keeps the page
-  with the tone of the material it lays; a client under 4 drops a blend
-  texture without a tone and settles one whose tone is not three bytes.
+  `W₀ = round(256 · mix)`; the share moved by is `(share · presence + 128) >>
+  8`. On the GPU the keep target is RGBA8 (RG: what each feather keeps, BA:
+  what lies near where each layer maps nothing) and the row counts RGBA32F;
+  the shares and the move are phase G's rows.
+- **Contract 4.** Phase F's version: a blend texture's answer carries its
+  material's tone, and a client under 4 drops a blend texture without one. A
+  client under contract 3 reads the rows as foreign (phase C) and sends blends
+  to the service path. Contract 5 (phase G) supersedes it.
 - **Verification.**
   - Service tests: ink at mark contrast keeps its bytes and blank paper lands
     on the print inside the core, across the feather and beyond it; without a
@@ -1023,8 +1012,9 @@ it.
     of the edges, a red, a pale yellow near the paper's luma, white above the
     paper) and `blend-dark-paper` are added, and tone tables for four papers
     (a clay print, a print lighter than the paper, a dark paper, channels at 0
-    and 255) as sampled rows and a SHA-256 of the whole. Separation cases and
-    the blend without a paper are byte-identical to contract 3's.
+    and 255) as sampled rows and a SHA-256 of the whole (phase G's moves).
+    Separation cases and the blend without a paper are byte-identical to
+    contract 3's.
     `blendCpu` and `blendLayersCpu` match every plane and table exactly.
   - GL harness, 333 checks: SwiftShader worst difference 0. Metal (M2 Pro):
     the 209 integer planes and cores worst 0; 7 prints differ by one level
@@ -1072,16 +1062,330 @@ it.
   A channel plane builds in 0.2 ms; the keep and print of a case in
   0.02 ms and 0.005 ms.
 - **Known limits.**
-  - One print per texture: where the material's ground departs from its
-    dominant tone (a frame mostly cards, a model that floods), the kept
-    paper departs from the far field around it by as much — 11–18 levels
-    live.
   - Exactness is narrowed to ink at mark contrast against both papers:
     fainter ink, antialiased edges and colours near the paper's luma move by
     their share; a colour off the paper's hue lands near the line, not on it;
     rounding shares to 256ths can reorder two neighbouring levels by one.
-  - Light type on a dark surface on light paper is read against the paper,
-    not its surface: it takes the paper's move by its luminance.
+
+### Phase G: each mark on its own ground
+
+Phase F reads every pixel of the page as ink over one paper, the palette's
+(`--np-paper-2`, 247 246 242), and moves that paper to one print per texture.
+The page's type sits on other grounds. The body is white under the site's
+grain overlay, captured at 251 251 250: lighter than the palette's paper, so
+a pixel of it takes 239/256 of the move and lands 10–13 levels light of the
+print. A card, a tint or a filled control misses by its own distance from the
+palette's paper, and a surface far from it (a dark band, a saturated button)
+reads as ink and keeps its bytes while its light type takes the paper's move.
+Live, the paper kept around marks stands 11–18 levels off the blank paper
+printed beside it on clay and woodcut, and the offset is the same in every
+64 px tile of a frame (tile grounds agree within 1–2 levels): it is the paper
+named for the page, not the material varying across it.
+
+So each pixel is read as ink over the ground it actually sits on, and that
+ground moves to its own print: the far field's expression for that ground
+under the material over it. Marks, the core, the feather and the far field
+are phase C's, D's and F's; phase G changes what the page is kept as.
+
+- **Grounds.** The ink scan's walk (phase D) records, in paint order — the
+  flow first, then each anchored surface, as the DOM's marks — every box that
+  paints under its content: a background colour that is not transparent, or a
+  background image. A ground is keyed by what it paints; one that shows what
+  is under it (a translucent colour, an image, an element's opacity below 1)
+  keys that ground's key into its own. A box painting the key of the ground
+  around it adds none unless it is lifted (fixed, absolute, sticky), as drums
+  do. A photograph (`IMG`, `VIDEO`, `CANVAS`, `PICTURE`) is a box of no
+  ground. Each box moves with its outside and is placed where it stood when a
+  frame was captured, as marks are; a pixel belongs to the box that covers its
+  centre (edges rounded to the nearest pixel, not outward as marks are).
+- **The ground plane.** A frame's ground boxes, rasterised in paint order into
+  8 bits: 0 the root (what no box covers — the document's own ground), `i` the
+  `i`-th distinct key in the frame's list, 255 no ground. A frame's keys past
+  254 read as the root.
+- **Tones, measured.** A ground's colour is what the capture shows — the
+  body's `#FFFFFF` captures at 251 251 250 under the grain, and no CSS value
+  names that — so both tones of a ground are measured, by phase E's rule: the
+  per-channel lower median, on the model's grid, over the ground's pixels that
+  are neither edge marks (`contract.marks` without a paper: the 3 × 3 contrast
+  test) nor on its boundary (a pixel whose 3 × 3 of the plane is not all its
+  own ground reads both grounds, and neither's tone).
+  - The ground plane on the model's grid is the frame's boxes by footprint:
+    a grid pixel `x` covers the frame's span `[x W / w, (x + 1) W / w)` (per
+    axis, for a frame `W` and a grid `w` wide), and takes a ground only where
+    that whole span is the ground. In paint order, each box first marks the
+    grid pixels it touches (`⌊s w / W⌋` to `⌈e w / W⌉` for a box over `[s,
+    e)`) that hold another ground as no ground, then sets those it covers
+    wholly (`⌈s w / W⌉` to `⌊e w / W⌋`) to its own; integers throughout. A
+    grid pixel whose footprint mixes grounds is averaged across them by the
+    downscale, so it measures neither.
+  - `p`, the page's tone of each ground: over the page as the model reads it —
+    on the client, the texture frame (the model-width copy sent for the
+    texture, the browser's downscale, before its JPEG), read back from a
+    canvas kept on the CPU (`willReadFrequently`); on the service path, the
+    page averaged to the model's size, each grid pixel the mean of the frame
+    pixels it covers (a box filter, which rings at no edge).
+  - `m`, the material's tone of each ground: over the material, each material
+    pixel read at its nearest pixel of that grid (the same rule, from the
+    material's size to the grid's), counted where that grid pixel is.
+  - A texture's request keeps the frame's grounds, keys and texture-frame
+    bytes as they were when it was sent; when the texture lands, it measures
+    once over them and its material, and keeps its `p` and `m` by ground key.
+    A display frame's ground reads `p` from the measurement of its key sent
+    latest, and each layer's own `m`; a key a layer did not measure takes a
+    fallback from that layer's whole-frame tones, `clamp(p + (T_material −
+    T_frame), 0, 255)`, `T` each frame's lower median. A key no measurement has
+    seen reads as the root, whose tones fall back to the whole frames'. A
+    layout change (a route, a resize) forgets every measurement.
+- **The print of a ground.** Phase F's expression, per ground and case:
+  `q = paper_print(m, p)`, the far field of a pixel of that ground under a
+  model of its material, at the case's amount; a crossfade's case 2 mixes the
+  layers' `m` in Lab as compose mixes their models, at `w0 + w1`. The print
+  is the far field's, whichever side of its ground it lands on: a dark band
+  under a light material prints light, as blank paper of the band's colour
+  would, and the move's end (below) keeps the band's type on its own side of
+  that print.
+- **The move's end.** Phase F's von Kries scaling, per channel of linear
+  light, fixes the end the print moves away from: toward black (`c · q / p`)
+  where the print is no lighter than its ground, toward white (`1 − (1 − c)(1
+  − q) / (1 − p)`) where it is lighter, so no channel of a grey of the
+  ground's colour clips. The share follows the same end (`t · p / Y` toward
+  black, `t · (1 − p) / (1 − Y)` toward white).
+- **Shares.** Phase F's `keep_table(p, q)`, per ground and case: ink at mark
+  contrast against the ground and its print keeps its bytes, the ground takes
+  the whole move, and a grey of the ground's colour between lands on the line
+  from the ink's edge to the print. A pixel of no ground takes none. Presence
+  at holes scales the share as in phase F.
+- **The move, in integers.** Phase F's move on a fixed-point grid, so every
+  implementation (numpy, JS, GLSL ES 3.00 `highp int`) computes the same bytes
+  by integer arithmetic:
+  - `G = 31 − 1 − KEEP_BITS = 22`: the finest grid whose moves fit int32
+    (`2^G · 2^KEEP_BITS + 2^(KEEP_BITS − 1) < 2^31`);
+  - `LIN[b] = ⌊LINEAR[b] · 2^G + ½⌋`, float64 on the float32 table;
+  - per ground, case and channel, `MAP[b] = ⌊clip(mapped(b), 0, 1) · 2^G +
+    ½⌋`, `mapped` the scaling above in float64 in one order of operations;
+  - a byte at share `s` moves to `v = (LIN[b] · (256 − s) + MAP[b] · s + 128)
+    >> 8` and encodes to the count of `EDGE[j] = ⌊ENCODE_EDGES[j] · 2^G + ½⌋`
+    below `v`: `c = COARSE[v >> B]`, plus one when `c < 255` and `EDGE[c] <
+    v`. `B = 10` is the largest power of two within the least gap between
+    edges on the grid (1,273, at black), so a bucket holds at most one edge;
+    `COARSE` has `2^(G − B) + 1 = 4,097` entries, `COARSE[k]` the edges below
+    `k · 2^B`.
+
+  Share 0 returns every byte (each `LIN[b]` encodes to `b`), and share 256
+  lands the ground on its print. Against a float64 move the grid lands 0.008 %
+  of entries one byte apart (where the value lies within a grid step of an
+  edge).
+- **Why each piece.**
+  - Grounds from the DOM: the scan already reads every box's paint and phase
+    D already places boxes per frame; the page's own structure says where one
+    ground ends, where no pixel test can (a card one level off the body).
+  - Tones measured: CSS names the colour before the grain and before the
+    capture's chroma subsampling; the lower median names what the print is
+    compared with. On the live front page, at both sizes, the grid's lower
+    median over non-edge pixels equals the display frame's blank median.
+  - Material measured per ground: over a page ground at departure `μP` from
+    the page's tone, a flat model at departure `μM` agrees by `N / (N + d²)`,
+    `d = μM − μP`, `N = 2 μP² + 2 μP d + C1`, and moves the material from
+    phase E's fallback by `d` times that. On the root (`μP = 0`) that is at
+    most `√C1 / 2`, 1.3 levels; on a ground 4 levels off the page's tone it
+    reaches 7–8, and on a dark band most of the model's colour passes. One
+    relation from the root cannot name it.
+  - Grounds on the grid by footprint: at 1600 × 900 a grid pixel of the
+    256 × 144 texture frame spans 6.25 frame pixels a side, and the downscale
+    averages its footprint. A grid pixel read at its centre alone can name a ground
+    the pixel's colour is not: a one-pixel column of another ground in every
+    footprint, which the centre misses, tints them all. The footprint names
+    only pixels whose colour is the ground's.
+  - The print as the far field's, on either side: the kept paper is the blank
+    paper printed beside it, which is the whole of the offset's measure. A
+    print held back to its ground's side lands off the far field by the
+    shift, on exactly the grounds whose material crosses them.
+  - The move's end by the print's direction: a scaling toward black clips
+    every channel above `p / q` when the print is lighter, and a grey of the
+    ground's colour lands short of the line and across the print. With the
+    end by direction, over every grey ground and grey print (65,536 pairs,
+    256 greys each), no grey lands across its print, and every grey at mark
+    contrast against both, on the same side of each, keeps its byte. A ground
+    printed across its side takes its type with it: light type on a dark band
+    under a light material stays lighter than the band's light print, in
+    order.
+  - Greys of a ground's colour (its linear light scaled toward black and
+    toward white) keep their side of the print for every blend style over
+    neutral grounds, near-neutral grounds and saturated grounds, under random
+    materials; a style bounds a neutral ground's print to its chroma
+    headroom.
+  - Integers for the move: GLSL ES 3.00 lets a compiler fuse and reorder float
+    operations (§6); an int32 product and shift is the same everywhere. The
+    grid replaces phase F's byte planes (768 × 771 bytes, 0.2 ms to build, per
+    print), whose cost and memory grow with every ground and every frame of a
+    crossfade.
+  - Marks stay the frame's alone (phase C, against the palette's paper): a
+    measured tone moves what the core is kept as, never where the core is, so
+    a landing texture cannot move a mark's boundary. A dark band or a filled
+    control is core throughout and prints flat in its ground's print.
+- **Considered.**
+  - One measured root ground: it names the body's colour and takes most of
+    the offset, but cards, tints, filled controls and dark bands stay read
+    against the body; one ground is this phase with one key.
+  - Grounds from the image alone, each core pixel taking its nearest non-core
+    pixel's colour (jump flooding): DOM-free, but the ground becomes a colour
+    per pixel, whose print is a Lab evaluation per pixel on the GPU (not exact
+    on Metal, §6) and whose move has no finite table.
+  - Ground colours from computed style: off by the grain everywhere, and by
+    the capture's chroma on saturated surfaces, where a few levels of input
+    move the far field by more.
+  - Tones measured at display resolution (a full-size readback of each
+    texture's frame, or GPU histograms read back asynchronously): exact grain
+    statistics, at a readback of 5.8 MB per texture at 1600 × 900 against the
+    256 × 144 texture frame the client already holds.
+  - Tones measured on the service, with the grounds sent in the texture
+    request: the client holds both the texture frame and the landed texture,
+    so the texture wire carries neither boxes nor tones.
+  - Marks read against each pixel's ground: a dark band's interior would
+    become far field and carry the material, but the core would follow each
+    measurement.
+  - A print held on its ground's side (a ground type absorbs on printing in
+    a colour type still absorbs on): keeps a ground's type dark on a light
+    print by a rule of its own, and lands the print off the far field; the
+    move's end by direction keeps the type on its side of either print.
+  - The ground plane sampled nearest on the grid: one frame pixel a grid
+    pixel, which names a ground for pixels whose footprint mixes two.
+- **Exactness.** The ground plane, the edge marks, the tones (counted
+  histograms), the print, the shares and the move are integers or
+  float64 on float32 tables in one order, built on the CPU; the GPU samples
+  the ground plane and the rows and computes int32 products, sums and shifts.
+  On the GPU the ground plane is R8 (read as `int(round(r · 255))`), drawn
+  with blending and dithering off; the shares and maps are `R32I` rows
+  (`RED_INTEGER`, `INT`, nearest, `texelFetch` through `highp isampler2D`), a
+  row per ground index and case: 256 shares and 768 map entries. `LIN`,
+  `EDGE` (255 edges and a sentinel) and `COARSE` (256 × 17) are built once.
+  A printer builds rows only for the grounds a frame holds and its layers'
+  cases, keeps them by `(p, q)`, and uploads a row only when it changes. The
+  page as kept is exact on every backend; the Lab far field is phase C's.
+- **Contract 5.** `PRINT_CONTRACT` is 5 on both sides. A blend texture's answer
+  carries no tone: the client measures both. The catalogue's `requests` adds
+  `grounds: true`; a restyle request's ink map to such a service (the service
+  path) carries `grounds: [[i, x, y, width, height], …]` in paint order (`i` 0
+  the root, 1–254 a ground, 255 none; at most `maxMapBoxes`), trimmed from the
+  head with the marks to fit `maxHeaderBytes`; the service rasterises them,
+  measures `p` over the page averaged to the model's size and `m` over its
+  material, and prints. A request without grounds reads its frame as one root
+  ground; one without a palette prints phase C's blend. A client under
+  contract 4 reads the rows as foreign and sends blends to the service path; a
+  contract 4 texture request is refused.
+- **Verification.**
+  - Service tests: the grid's `LIN` encodes back to every byte; the bucketed
+    encode equals counting edges over all 4,194,305 grid values; the move on
+    the grid is the float move within a byte and differs on under 0.1 % of
+    entries; the ground plane paints in order and reads nearest; a ground's
+    tone is its lower median off edge marks and photographs; unmeasured
+    grounds read as the root and materials fall back by the shift; over grey
+    grounds and prints, no grey crosses its print and ink at mark contrast
+    against both, on the same side of each, keeps its byte; a ground printed
+    across its side takes its type with it, in order; greys of a ground's
+    colour keep their side of every blend style's print over neutral,
+    near-neutral and saturated grounds; a grid pixel takes a ground only where
+    its whole footprint is that ground; on a page of a
+    white body under grain, a tinted card, a dark band with light type, a red
+    control with white type and a photograph, each ground's tones are its
+    own, blank ground in the core lands exactly on its print, ink keeps its
+    bytes, and the photograph keeps its bytes; a frame without grounds is one
+    root ground; the parser takes grounds in paint order and refuses bad ones;
+    the header limit counts a full list of them.
+  - Goldens: every blend case with a paper carries its ground plane and each
+    ground's tones, print and shares; `blend-grounds` (clay) and
+    `blend-grounds-woodcut` print the page above; the grid's tables; four
+    moves as their maps, sampled rows and a SHA-256 of every share's bytes;
+    one measurement of a frame, its plane and a material a pixel off the
+    grid's size each way, with its footprint plane and the tones measured
+    and resolved; two footprint planes (the page above, and boxes clipped at
+    the frame, nested, sub-pixel and of no ground on a grid of a non-integer
+    ratio). Separation
+    cases and the blend without a paper are byte-identical to contract 4's.
+    `blendCpu`, `blendLayersCpu` and the measurement match exactly.
+  - GL harness on SwiftShader and Metal: the ground plane, cores and the page
+    as kept worst 0; the Lab compose as phase F's.
+  - Live: phase F's white-box metrics, before (contract 4) and after, on the
+    front page and the votes preview at 1600 × 900 and 390 × 844, press, clay
+    and woodcut, with the offset also taken against the local ground; R12
+    twice.
+- **Measured.**
+  - Live, by phase F's procedure and metrics (the site in Chrome with the gate
+    dismissed, each print against its own page shot); before is contract 4,
+    after contract 5 with the restyle routed to its service. *Offset* is the
+    median channel distance of the paper kept inside text boxes from the
+    frame's median print of blank paper; *offset, local* from the median
+    within ±1 tile of 64 px.
+
+    | Frame | Style | White % | White, local % | Offset | Offset, local | Ink, both % | Ink, all % |
+    |---|---|---|---|---|---|---|---|
+    | front, 1600 × 900 | press | 0.0 → 0.0 | 0.0 → 0.0 | 4 → 1 | 3 → 1 | 90 → 91 | 90 → 90 |
+    | front, 1600 × 900 | clay | 0.0 → 0.0 | 0.0 → 0.0 | 15 → 1 | 14 → 1 | 100 → 100 | 55 → 55 |
+    | front, 1600 × 900 | woodcut | 0.0 → 0.0 | 0.0 → 0.0 | 11 → 1 | 11 → 1 | 100 → 100 | 58 → 59 |
+    | votes, 1600 × 900 | press | 2.2 → 2.2 | 2.1 → 2.1 | 3 → 1 | 2 → 1 | 96 → 92 | 96 → 92 |
+    | votes, 1600 × 900 | clay | 1.9 → 1.8 | 2.0 → 1.8 | 15 → 1 | 13 → 1 | 98 → 98 | 66 → 66 |
+    | votes, 1600 × 900 | woodcut | 1.8 → 1.8 | 2.0 → 1.8 | 16 → 1 | 13 → 1 | 98 → 98 | 64 → 64 |
+    | front, 390 × 844 | press | 0.0 → 0.0 | 0.0 → 0.0 | 4 → 0 | 4 → 0 | 85 → 84 | 85 → 84 |
+    | front, 390 × 844 | clay | 0.0 → 0.0 | 0.0 → 0.0 | 16 → 1 | 16 → 1 | 100 → 100 | 56 → 56 |
+    | front, 390 × 844 | woodcut | 0.1 → 0.0 | 0.0 → 0.0 | 18 → 2 | 18 → 1 | 100 → 100 | 53 → 54 |
+    | votes, 390 × 844 | press | 0.7 → 0.7 | 0.9 → 0.9 | 3 → 1 | 3 → 1 | 94 → 92 | 94 → 92 |
+    | votes, 390 × 844 | clay | 37.0 → 37.0 | 0.9 → 0.9 | 13 → 2 | 12 → 0 | 96 → 96 | 66 → 65 |
+    | votes, 390 × 844 | woodcut | 37.0 → 37.0 | 0.9 → 0.9 | 17 → 1 | 16 → 1 | 96 → 96 | 55 → 56 |
+
+    Kept paper stands 0–2 levels from the blank paper printed beside it at
+    every size and style. *Ink, both* is counted against the palette's paper
+    and the root's print; the points it moves on press's votes frames are all
+    inside the red controls (the news button, the live-results link), whose
+    fill is now a ground of its own: the fill lands on its print and its dark
+    type, 2.6 : 1 against the red, is under mark contrast there and moves by
+    its share. White type on the controls keeps its bytes.
+  - R12, by the e2e spec's procedure at 1600 × 900 (Metal, M2 Pro), two runs:
+
+    | Style | Display fps | Capture fps | Input to print |
+    |---|---|---|---|
+    | riso | 60 | 60 | 35 ms |
+    | press | 60 | 60 | 37–38 ms |
+    | clay | 60 | 60 | 37 ms |
+    | woodcut | 60 | 60 | 33 ms |
+
+    A measurement of one texture's grounds (edge marks, interior, histograms
+    over the 256 × 144 grid and its material) runs once when the texture
+    lands. Per request the client reads back its texture frame (about 2 ms,
+    16–17 a second); per display frame the printer rasterises the ground
+    plane and uploads only the cases whose `(p, q)` changed, one sub-image
+    per texture.
+  - GL harness, 445 results: SwiftShader worst 0; Metal worst 1 on 28 RGB
+    results of the Lab far field, as phase F's. The ground plane, cores and
+    the page as kept are worst 0 on both.
+  - Tests: service 109; web 206 in 17 files (site-diffusion), `tsc` and
+    ESLint clean.
+- **Known limits.**
+  - Grounds are the DOM's painting boxes: a canvas, an SVG shape, a
+    pseudo-element and a rounded corner are read against the ground under
+    them; paint order is phase D's (flow, then anchored surfaces).
+  - A ground's tone is its lower median on the model's grid: a gradient or an
+    art plate across a ground prints at its median and its pixels away from it
+    take a partial share; type too faint on the grid to be an edge mark joins
+    the median of a text-dense ground.
+  - A ground no grid pixel measures (a chip a few grid pixels tall, all edge
+    and boundary) reads as the root, as does a ground first scrolled into view
+    until a texture that saw it lands.
+  - Grain lighter than its ground takes a share under 256 (the light side's
+    ramp) and prints up to 5 levels lighter than the print, as it is lighter
+    on the page.
+  - A dark band or a filled control is core throughout, so the far field
+    does not reach it: it prints flat in its ground's print, which follows the
+    material over it (on clay a red control prints maroon).
+  - The side guarantee is exact for greys of a ground's own colour and for
+    neutral greys on neutral grounds. A neutral grey on a coloured ground can
+    land across the ground's print: by up to 7 levels on near-neutral grounds
+    (clay's, over the site's tints), up to 136 on saturated ones.
+  - Phase F's colour floor (1.5 : 1 against the paper stays 1.2 : 1 against
+    the print, over an 86³ grid) is verified on phase F's papers, not per
+    ground.
+  - The client reads back each request's texture frame on the CPU; the
+    capture frame's upload is phase A's.
+  - Photographs keep their bytes in the core, as the page does.
 
 ## 4. Model
 
@@ -1149,3 +1453,5 @@ Preview-only. Blockers before any hosted exposure:
 | Codex (gpt-5, read-only) | Material agreement: SSIM gate and its factors, per-channel agreement, dominant tone and fallback, service placement, contract 3, riso scope, adversarial acceptance | 2026-09-28 | Incorporated |
 | Codex (gpt-5, read-only) | Paper in the material's tone: ink coverage by contrast against both papers, paper print as the far field, integer exactness, presence at holes, crossfade, tone in the texture header, contract 4 | 2026-09-28 | Incorporated |
 | Codex (gpt-5, read-only) | The paper's move: per-channel scaling toward the paper's end and its byte table, the derived share and its edge cases, CPU-built tables, narrowed exactness | 2026-09-28 | Incorporated |
+| Codex (gpt-5, read-only) | Each mark on its own ground: DOM grounds and their keys, tones measured on the model's grid, material per ground and its fallback, the integer move and bucketed encode, polarity and crossing of grey prints, GL integer textures, contract 5 and the service path, R12 cost | 2026-09-28 | Incorporated |
+| Codex (gpt-5, read-only) | Grounds as built: the print on either side and the move's end, footprint plane on the grid, scope of the side and ink guarantees over coloured grounds, client and service measurement paths, per-frame row uploads | 2026-09-28 | Incorporated |

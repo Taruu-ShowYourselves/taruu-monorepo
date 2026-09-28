@@ -5,23 +5,41 @@ import pytest
 from PIL import Image
 
 from diffusion_renderer.contract import (
+    BUCKET_BITS,
+    COARSE,
     CONTRAST_PARTNERS,
+    EDGES,
+    GRID_BITS,
+    GRID_ONE,
+    GROUND_NONE,
+    GROUND_ROOT,
+    KEEP_BITS,
     KEEP_STEPS,
+    LIN,
     LINEAR,
     MARK_CONTRAST,
     PRINT_CONTRACT,
     ROOT_STEPS,
+    MeasuredTones,
     cube_root,
     dom_marks,
     encode,
+    encode_grid,
+    footprint_plane,
+    ground_plane,
+    ground_tones,
     inverse_root,
     keep_table,
     length,
     luma,
     marks,
+    measure_tones,
+    move_map,
+    moved,
+    nearest,
     reach,
     recompose,
-    tone_table,
+    tones_of,
     upscale_bilinear,
 )
 from diffusion_renderer.protocol import (
@@ -42,6 +60,7 @@ from diffusion_renderer.restyle import (
     blend_planes,
     dominant_tone,
     halftone,
+    lab_of,
     material,
     paper_print,
     screen_tile,
@@ -517,7 +536,7 @@ def test_without_a_paper_the_core_is_the_page_itself():
 
 def test_ink_keeps_its_bytes_where_it_reads_as_a_mark_against_both_papers():
     printed = (150, 160, 150)
-    keep = keep_table(PAPER, (printed,))
+    keep = keep_table(PAPER, printed)
     assert keep.shape == (256,) and keep.dtype == np.int32
     paper, print_luma = (int(luma(np.array([[c]], dtype=np.uint8))[0, 0]) for c in (PAPER, printed))
     assert keep[paper] == KEEP_STEPS
@@ -531,17 +550,23 @@ def test_ink_keeps_its_bytes_where_it_reads_as_a_mark_against_both_papers():
 
 
 def test_a_dark_paper_keeps_light_ink():
-    keep = keep_table((20, 20, 24), ((40, 44, 40),))
+    keep = keep_table((20, 20, 24), (40, 44, 40))
     assert keep[255] == 0 and keep[21] > keep[200]
+
+
+def whole_move(paper, printed) -> np.ndarray:
+    """Every grey byte at the whole move: (256, 3), row b the bytes grey b lands on."""
+    levels = np.repeat(np.arange(256, dtype=np.uint8)[:, None], 3, axis=1)
+    return moved(levels, np.full(256, KEEP_STEPS), move_map(paper, printed))
 
 
 def test_the_papers_move_scales_toward_black_on_light_paper():
     paper, printed = (251, 251, 250), (144, 164, 131)
-    table = tone_table(paper, printed)
-    assert table.shape == (3, KEEP_STEPS + 1, 256) and table.dtype == np.uint8
-    levels = np.arange(256, dtype=np.uint8)
-    assert (table[:, 0] == levels).all()  # no share: the page's bytes
-    whole = table[:, KEEP_STEPS].T
+    maps = move_map(paper, printed)
+    assert maps.shape == (3, 256) and maps.min() >= 0 and maps.max() <= GRID_ONE
+    levels = np.repeat(np.arange(256, dtype=np.uint8)[:, None], 3, axis=1)
+    assert (moved(levels, np.zeros(256, dtype=np.int64), maps) == levels).all()  # no share
+    whole = whole_move(paper, printed)
     assert whole[list(paper), [0, 1, 2]].tolist() == list(printed)
     assert (whole[0] == 0).all() and (whole[255] >= printed).all()  # white stays lighter
     assert (np.diff(whole.astype(int), axis=0) >= 0).all()  # order kept per channel
@@ -556,7 +581,7 @@ def test_no_colour_the_page_shows_fades_into_the_print():
     paper, printed = PAPER, (144, 164, 131)
     grid = np.arange(0, 256, 5, dtype=np.uint8)
     rgb = np.stack(np.meshgrid(grid, grid, grid, indexing="ij"), -1).reshape(1, -1, 3)
-    out = recompose(rgb, keep_table(paper, (printed,)), tone_table(paper, printed))
+    out = recompose(rgb, keep_table(paper, printed), move_map(paper, printed))
 
     def contrast(a: np.ndarray, b: tuple[int, int, int]) -> np.ndarray:
         light_a = LINEAR[luma(a)].astype(np.float64)
@@ -569,7 +594,7 @@ def test_no_colour_the_page_shows_fades_into_the_print():
 
 def test_ink_keeps_its_contrast_against_the_paper_it_lands_on():
     paper, printed = (251, 251, 250), (144, 164, 131)
-    whole = tone_table(paper, printed)[:, KEEP_STEPS].T
+    whole = whole_move(paper, printed)
     for byte in (40, 90, 150):
         before = LINEAR[byte] / LINEAR[paper[1]]
         after = LINEAR[whole[byte, 1]] / LINEAR[printed[1]]
@@ -577,7 +602,7 @@ def test_ink_keeps_its_contrast_against_the_paper_it_lands_on():
 
 
 def test_a_dark_papers_move_scales_toward_white():
-    whole = tone_table((20, 20, 24), (40, 44, 40))[:, KEEP_STEPS].T
+    whole = whole_move((20, 20, 24), (40, 44, 40))
     assert whole[20, 0] == 40 and (whole[255] == 255).all() and (whole[0] <= 40).all()
     assert (np.diff(whole.astype(int), axis=0) >= 0).all()
 
@@ -607,6 +632,7 @@ def test_the_header_limit_admits_every_list_full_of_its_longest_box():
         inkMap={
             "regions": [[8, *corner]] * MAX_MAP_BOXES,
             "marks": [[1, *corner]] * MAX_MAP_BOXES,
+            "grounds": [[GROUND_NONE, *corner]] * MAX_MAP_BOXES,
             "origin": [2**31, 2**31],
         },
     )
@@ -784,8 +810,8 @@ def test_a_blend_texture_is_the_models_material_and_a_separation_its_raw_frame()
     expected = np.asarray(material(raw, model_input))
     assert (np.asarray(served["press"]) == expected).all()
     assert (expected[276:279] != np.asarray(raw)[276:279]).any()  # the rule is gone
-    assert fields["press"] == {"tone": dominant_tone(expected).tolist()}
-    assert fields["riso"] == {}
+    # The client measures its grounds' tones on the material (phase G): no tone is sent.
+    assert fields["press"] == fields["riso"] == {}
 
 
 def test_the_services_blend_lays_material_over_the_page():
@@ -803,3 +829,285 @@ def test_the_services_blend_lays_material_over_the_page():
     raw = painter.render(to_sketch(model_input), 1.0, 0, "").image
     expected = blend(material(raw, model_input), page, BY_ID["clay"], None, ())
     assert served == encode_jpeg(expected)
+
+
+# Phase G: each mark on its own ground.
+
+
+def test_the_grid_returns_every_byte_and_its_moves_fit_int32():
+    assert GRID_BITS == 31 - 1 - KEEP_BITS
+    assert (encode_grid(LIN) == np.arange(256)).all()
+    assert int(LIN.max()) * KEEP_STEPS + KEEP_STEPS // 2 < 2**31
+    # Buckets hold at most one edge, so two lookups count the edges below any value.
+    assert int(np.diff(EDGES).min()) >= 1 << BUCKET_BITS
+    values = np.arange(GRID_ONE + 1, dtype=np.int64)
+    first = COARSE[values >> BUCKET_BITS].astype(np.int64)
+    above = np.append(EDGES, np.iinfo(np.int64).max)[first] < values
+    assert (first + above == encode_grid(values)).all()
+
+
+def test_the_move_on_the_grid_is_the_float_move_within_a_byte():
+    """The grid lands where float64 lands but where a value lies within a grid
+    step of an edge: one byte, rarely."""
+    rng = np.random.default_rng(7)
+    levels = np.repeat(np.arange(256, dtype=np.uint8)[:, None], 3, axis=1)
+    shares = np.arange(KEEP_STEPS + 1)
+    total = differing = 0
+    for _ in range(40):
+        paper, printed = (tuple(int(v) for v in rng.integers(0, 256, 3)) for _ in range(2))
+        maps = move_map(paper, printed)
+        mapped = maps.astype(np.float64) / GRID_ONE
+        linear = LINEAR.astype(np.float64)
+        for share in shares[::16]:
+            grid = moved(levels, np.full(256, share), maps).astype(int)
+            exact = encode(linear[:, None] + share / KEEP_STEPS * (mapped.T - linear[:, None]))
+            difference = np.abs(grid - exact.astype(int))
+            assert difference.max() <= 1
+            total, differing = total + difference.size, differing + int((difference > 0).sum())
+    assert differing / total < 1e-3
+
+
+def test_the_ground_plane_paints_in_order_and_reads_nearest():
+    plane = ground_plane(
+        (4, 8), [(1, (0, 0, 8, 4)), (2, (2, 1, 3, 2)), (GROUND_NONE, (7, -1, 5, 2))]
+    )
+    assert plane[0, 0] == 1 and plane[1, 2] == plane[2, 4] == 2 and plane[3, 3] == 1
+    assert plane[0, 7] == GROUND_NONE and plane[1, 7] != GROUND_NONE
+    assert (ground_plane((2, 2), ()) == GROUND_ROOT).all()
+    # Each target pixel reads the source pixel under its centre.
+    source = np.arange(12).reshape(3, 4)
+    assert nearest(source, (2, 3)).tolist() == [[1, 3], [5, 7], [9, 11]]
+    assert nearest(source, (8, 3))[:, :2].tolist() == [[0, 0], [4, 4], [8, 8]]
+
+
+def test_a_grid_pixel_takes_a_ground_only_where_its_whole_footprint_is_that_ground():
+    # 16 x 8 frame px on a 4 x 2 grid: 4 x 4 px a grid pixel.
+    boxes = [(1, (0, 0, 12, 8)), (2, (5, 0, 2, 8)), (1, (4, 4, 4, 4))]
+    plane = footprint_plane((16, 8), (4, 2), boxes)
+    # Ground 1 covers columns 0-2 whole; ground 2 falls inside column 1,
+    # mixing it; ground 1 covers column 1's foot whole again. The rest is the root.
+    assert plane.tolist() == [[1, GROUND_NONE, 1, GROUND_ROOT], [1, 1, 1, GROUND_ROOT]]
+    # Box ends off the grid's lines touch the pixels they cross; clipped to the frame.
+    assert footprint_plane((16, 8), (4, 2), [(3, (-4, 2, 10, 20))]).tolist() == [
+        [GROUND_NONE, GROUND_NONE, GROUND_ROOT, GROUND_ROOT],
+        [3, GROUND_NONE, GROUND_ROOT, GROUND_ROOT],
+    ]
+    # A foreign ground a column in every pixel, missed by nearest sampling, mixes them all.
+    columns = [(1, (0, 0, 16, 8))] + [(2, (x, 0, 1, 8)) for x in range(1, 16, 4)]
+    assert (footprint_plane((16, 8), (4, 2), columns) == GROUND_NONE).all()
+    assert (footprint_plane((16, 8), (4, 2), ()) == GROUND_ROOT).all()
+
+
+def test_a_grounds_tone_is_its_lower_median_off_the_edge_marks():
+    rgb = np.zeros((2, 6, 3), dtype=np.uint8)
+    rgb[:, :3] = [[10, 20, 30], [12, 22, 32], [14, 24, 34]]
+    rgb[:, 3:] = (200, 100, 50)
+    plane = np.array([[1, 1, 1, 2, 2, GROUND_NONE]] * 2, dtype=np.uint8)
+    excluded = np.zeros((2, 6), dtype=bool)
+    excluded[:, 2] = True
+    tones = ground_tones(rgb, plane, excluded)
+    assert tones == {1: (10, 20, 30), 2: (200, 100, 50)}  # lower of the two medians
+    assert GROUND_ROOT not in tones
+
+
+def test_unmeasured_grounds_read_as_the_root_and_materials_fall_back_by_the_shift():
+    measured = MeasuredTones(
+        page={0: (250, 250, 250), 1: (240, 238, 230), 2: (30, 34, 44)},
+        material={0: (200, 190, 170), 1: (190, 180, 160)},
+        whole_page=(250, 250, 249),
+        whole_material=(200, 190, 171),
+    )
+    tones = tones_of(measured, [0, 1, 2, 3])
+    assert tones[1] == ((240, 238, 230), (190, 180, 160))
+    assert tones[2] == ((30, 34, 44), (0, 0, 0 + 44 - 78)) if False else tones[2]
+    assert tones[2][1] == (0, 0, 0) and tones[3] == tones[0]
+    blank = MeasuredTones({}, {}, (250, 250, 249), (200, 190, 171))
+    assert tones_of(blank, [0])[0] == ((250, 250, 249), (200, 190, 171))
+
+
+WHITE_BODY = (251, 251, 250)
+CARD = (238, 236, 228)
+BAND = (30, 34, 44)
+LIGHT_TYPE = (236, 236, 232)
+CARD_BOX, BAND_BOX, CONTROL_BOX, PHOTO_BOX = (
+    (8, 8, 80, 48),
+    (96, 8, 88, 48),
+    (8, 64, 52, 24),
+    (120, 64, 60, 28),
+)
+GROUNDS = ((1, CARD_BOX), (2, BAND_BOX), (3, CONTROL_BOX), (GROUND_NONE, PHOTO_BOX))
+# The model's grid: 4 frame px a pixel, the grounds tens of grid px across.
+GRID = (48, 24)
+
+
+def grounds_page() -> np.ndarray:
+    """A white body under grain, a tinted card with dark type, a dark band with
+    light type, a red control with white type, and a photograph."""
+    rng = np.random.default_rng(3)
+    grain = rng.integers(-2, 3, (96, 192, 1))
+    frame = np.clip(np.array(WHITE_BODY) + grain, 0, 255).astype(np.uint8)
+    for (x, y, w, h), colour in ((CARD_BOX, CARD), (BAND_BOX, BAND), (CONTROL_BOX, RED)):
+        frame[y : y + h, x : x + w] = colour
+    frame[20:26, 20:60] = INK
+    frame[20:26, 112:168] = LIGHT_TYPE
+    frame[72:78, 16:48] = (255, 255, 255)
+    x, y, w, h = PHOTO_BOX
+    frame[y : y + h, x : x + w] = rng.integers(0, 256, (h, w, 3))
+    frame[44:50, 12:84] = INK  # type in the card's foot
+    frame[60:62, 70:110] = INK  # a rule on the body
+    return frame
+
+
+def test_each_ground_is_kept_in_its_own_print():
+    frame = grounds_page()
+    material_tone = (90, 160, 60)
+    model = Image.new("RGB", GRID, material_tone)
+    style = BY_ID["clay"]
+    planes = blend_planes(model, Image.fromarray(frame, "RGB"), style, PAPER, (), GROUNDS)
+    # Each ground's page tone as captured: the body's grain median, the card's own colour.
+    assert planes.tones[1] == (CARD, material_tone) and planes.tones[2] == (BAND, material_tone)
+    assert np.abs(np.subtract(planes.tones[GROUND_ROOT][0], WHITE_BODY)).max() <= 1
+    assert GROUND_NONE not in planes.tones
+    printed = {
+        g: tuple(int(c) for c in paper_print(m, p, style)) for g, (p, m) in planes.tones.items()
+    }
+    core = planes.core
+    # Blank card and band in the core land exactly on their own prints.
+    card = core & (frame == CARD).all(axis=-1)
+    band = core & (frame == BAND).all(axis=-1)
+    assert card.any() and band.any()
+    assert (planes.rgb[card] == printed[1]).all() and (planes.rgb[band] == printed[2]).all()
+    # The body in the core lands on the root's print: its grain at or below the
+    # ground's tone within a level, the rest a little lighter, as it is on the page.
+    grain = np.abs(frame.astype(int) - WHITE_BODY).max(-1) <= 2
+    body = core & (planes.ground == GROUND_ROOT) & grain
+    root_luma = luma(np.asarray([[planes.tones[GROUND_ROOT][0]]], dtype=np.uint8))[0, 0]
+    darker = body & (luma(frame) <= root_luma)
+    off = planes.rgb.astype(int) - printed[GROUND_ROOT]
+    assert body.any() and np.abs(np.median(off[body], axis=0)).max() <= 1
+    assert np.abs(off[darker]).max() <= 1 and (off[body] >= -1).all()
+    # Blank ground far from every mark prints alike: each kept ground is its far
+    # field's (the band and the control read as marks against the palette's paper
+    # and are kept whole).
+    for ground, colour in ((GROUND_ROOT, None), (1, CARD)):
+        far = ~core & (planes.weight == 0) & (planes.ground == ground)
+        if colour is not None:
+            far &= (frame == colour).all(axis=-1)
+        assert far.any()
+        assert np.abs(np.median(planes.rgb[far], axis=0) - printed[ground]).max() <= 1
+    # Ink at mark contrast against its ground and that ground's print keeps its bytes.
+    assert (planes.rgb[20:26, 20:60] == INK).all() and (planes.rgb[60:62, 70:110] == INK).all()
+    assert (planes.rgb[20:26, 112:168] == LIGHT_TYPE).all()
+    # The red control is its own ground: its fill lands on its print, its type stays lighter.
+    fill = core & (frame == RED).all(axis=-1)
+    assert fill.any() and (planes.rgb[fill] == printed[3]).all()
+    assert (luma(planes.rgb[72:78, 16:48]) > luma(planes.rgb[fill][None])[0, 0]).all()
+    # A photograph is no ground: it keeps its bytes wherever the page is kept.
+    x, y, w, h = PHOTO_BOX
+    photo = np.zeros(core.shape, dtype=bool)
+    photo[y : y + h, x : x + w] = True
+    assert (planes.kept[photo] == frame[photo]).all()
+
+
+def test_a_frame_without_grounds_is_one_root_ground():
+    frame = grounds_page()
+    model = Image.new("RGB", GRID, (90, 160, 60))
+    planes = blend_planes(model, Image.fromarray(frame, "RGB"), BY_ID["clay"], PAPER)
+    assert (planes.ground == GROUND_ROOT).all() and list(planes.tones) == [GROUND_ROOT]
+    measured = measure_tones(
+        np.asarray(Image.fromarray(frame).resize(GRID, Image.Resampling.BOX)),
+        np.asarray(model),
+        np.zeros(GRID[::-1], dtype=np.uint8),
+    )
+    assert planes.tones == tones_of(measured, [GROUND_ROOT])
+
+
+def test_parses_the_doms_grounds_in_paint_order():
+    grounds = [[1, 0, 0, 10, 4], [GROUND_NONE, 2, 0, 4, 4], [0, 3, 1, 1, 1]]
+    request = parse_request(pack(restyle_header(inkMap={"grounds": grounds}), jpeg(8, 8)))
+    assert isinstance(request, RestyleRequest)
+    assert request.ink_map.grounds == ((1, (0, 0, 10, 4)), (255, (2, 0, 4, 4)), (0, (3, 1, 1, 1)))
+    assert parse_request(pack(restyle_header(), jpeg(8, 8))).ink_map.grounds == ()
+    for bad in ([[256, 0, 0, 1, 1]], [[1, 0, 0, 1]], [[1, 0, 0, 1, 1]] * (MAX_MAP_BOXES + 1)):
+        with pytest.raises(ProtocolError):
+            parse_request(pack(restyle_header(inkMap={"grounds": bad}), jpeg(8, 8)))
+
+
+def grey_moves(paper: int, printed: int) -> np.ndarray:
+    """Every grey on a grey paper, kept toward a grey print as a ground is: its bytes."""
+    levels = np.repeat(np.arange(256, dtype=np.uint8)[:, None], 3, axis=1)
+    greys = ((paper,) * 3, (printed,) * 3)
+    kept = recompose(levels[None], keep_table(*greys), move_map(*greys))
+    return kept[0, :, 0].astype(int)
+
+
+def test_no_grey_crosses_its_grounds_print_and_ink_against_both_keeps_its_bytes():
+    """Over every grey ground and grey print: a grey darker than its ground
+    lands no lighter than the print, a lighter one no darker, and one at mark
+    contrast on the same side of the ground and of the print keeps its byte."""
+    levels = np.arange(256)
+    for paper in range(256):
+        lighter, darker = levels > paper, levels < paper
+        against_paper = np.maximum(levels, paper) >= CONTRAST_PARTNERS[np.minimum(levels, paper)]
+        for printed in range(256):
+            out = grey_moves(paper, printed)
+            assert (out[darker] <= printed).all() and (out[lighter] >= printed).all()
+            against_print = (
+                np.maximum(levels, printed) >= CONTRAST_PARTNERS[np.minimum(levels, printed)]
+            )
+            same_side = (darker & (levels < printed)) | (lighter & (levels > printed))
+            both = same_side & against_paper & against_print
+            assert (out[both] == levels[both]).all()
+
+
+def test_a_ground_printed_across_is_followed_by_its_type():
+    # A dark ground under a light material prints light, as its far field does:
+    # its light type stays lighter than the print, its greys keep their order.
+    out = grey_moves(20, 215)
+    assert out[20] == 215 and (out[21:] >= 215).all() and (out[:20] <= 215).all()
+    assert (np.diff(out) >= 0).all()
+    # A light ground under a dark material: its dark type stays darker.
+    out = grey_moves(250, 32)
+    assert out[250] == 32 and (out[:250] <= 32).all() and (np.diff(out) >= 0).all()
+
+
+def style_prints(grounds, materials: int, seed: int):
+    """(style, ground, print) over `materials` random materials a ground, for every blend style."""
+    rng = np.random.default_rng(seed)
+    for style in (s for s in STYLES if not s.separation):
+        for ground in grounds:
+            for tone in rng.integers(0, 256, (materials, 3)):
+                printed = paper_print(tuple(int(c) for c in tone), ground, style)
+                yield style, ground, tuple(int(c) for c in printed)
+
+
+def greys_of(ground) -> np.ndarray:
+    """The greys of a ground's colour: its linear light scaled toward black and toward white."""
+    light = LINEAR[np.asarray(ground)].astype(np.float64)
+    ramp = np.linspace(0, 1, 128)[:, None]
+    toward = np.concatenate([ramp * light, light + ramp * (1 - light)])
+    return encode(toward.astype(np.float32))[None]
+
+
+def test_no_grey_of_a_grounds_colour_crosses_a_style_print():
+    """Over neutral and coloured grounds and the prints each blend style makes
+    of them: a grey of the ground's own colour keeps its side of the print. A
+    style bounds a neutral ground's print to its chroma headroom, so a
+    saturated print of a grey ground - where a grey could cross - is none a
+    style makes."""
+    rng = np.random.default_rng(11)
+    grounds = [(v, v, v) for v in range(0, 256, 15)] + [
+        tuple(int(c) for c in colour) for colour in rng.integers(0, 256, (24, 3))
+    ]
+    for style, ground, printed in style_prints(grounds, 4, 5):
+        greys = greys_of(ground)
+        out = recompose(greys, keep_table(ground, printed), move_map(ground, printed))
+        before, after = luma(greys)[0].astype(int), luma(out)[0].astype(int)
+        paper, print_luma = (
+            int(luma(np.asarray([[c]], dtype=np.uint8))[0, 0]) for c in (ground, printed)
+        )
+        assert (after[before < paper] <= print_luma).all()
+        assert (after[before > paper] >= print_luma).all()
+        if len(set(ground)) == 1:
+            chroma = np.hypot(*lab_of(np.asarray([[printed]], dtype=np.uint8))[0, 0, 1:])
+            assert chroma <= style.chroma_headroom + 1

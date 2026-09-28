@@ -1,7 +1,8 @@
 /**
  * The ink map (docs/SITE_DIFFUSION.md, Separation): what the DOM says about
  * the captured frame - which boxes print on which drum, which boxes are
- * photographs - in the frame's own pixels. Pure: the DOM scan hands it boxes
+ * photographs, and for a blend its marks (phase D) and grounds (phase G) - in
+ * the frame's own pixels. Pure: the DOM scan hands it boxes
  * in viewport px, it answers the request header.
  */
 
@@ -38,6 +39,21 @@ type Box = [number, number, number, number];
 /** [1, x, y, width, height] a mark, [0, …] an occluder. */
 export type MarkBox = [0 | 1, ...Box];
 
+/** [index, x, y, width, height]: 0 the root, 1-254 a ground, 255 no ground (phase G). */
+export type GroundBox = [number, ...Box];
+
+/** A box that paints under its content (phase G): its ground's key, or null for no ground. */
+export interface GroundMark {
+  readonly key: string | null;
+  readonly rect: Rect;
+}
+
+/** A frame's grounds: boxes in paint order, and the key of each index (`keys[0]` the root's). */
+export interface PlacedGrounds {
+  readonly boxes: GroundBox[];
+  readonly keys: string[];
+}
+
 export interface InkMapHeader {
   /** [drum, x, y, width, height] in paint order. */
   readonly regions: [number, ...Box][];
@@ -46,6 +62,8 @@ export interface InkMapHeader {
   readonly origin: [number, number];
   /** The DOM's marks and occluders in paint order (phase D); absent when there are none. */
   readonly marks?: MarkBox[];
+  /** The DOM's grounds in paint order (phase G); absent when none are sent. */
+  readonly grounds?: GroundBox[];
 }
 
 /** The captured area: the root's box clipped to the viewport. */
@@ -54,7 +72,12 @@ export function visibleArea(root: Rect, viewport: { width: number; height: numbe
   const y = Math.max(0, root.y);
   const right = Math.min(viewport.width, root.x + root.width);
   const bottom = Math.min(viewport.height, root.y + root.height);
-  return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
+  return {
+    x,
+    y,
+    width: Math.max(0, right - x),
+    height: Math.max(0, bottom - y),
+  };
 }
 
 /**
@@ -108,34 +131,105 @@ export function inkMapOf(
   return marked ? { ...header, marks: own.slice(-maxBoxes) } : header;
 }
 
+/** The ground plane's values (`contract.GROUND_ROOT`, `GROUND_NONE`). */
+const GROUND_ROOT = 0;
+const GROUND_NONE = 255;
+
+/**
+ * Grounds in viewport px -> frame px (phase G). A pixel belongs to the box
+ * over its centre, so edges round to the nearest pixel; boxes are clipped to
+ * the frame and dropped when empty, and at most `maxBoxes` are kept from the
+ * tail - the topmost. Each distinct key takes the next index in paint order
+ * after the root's; keys past 254 read as the root, and a photograph is 255.
+ */
+export function groundsOf(
+  marks: readonly GroundMark[],
+  capture: CaptureGeometry,
+  maxBoxes: number,
+  root: string
+): PlacedGrounds {
+  const { visible, frame } = capture;
+  const sx = visible.width > 0 ? frame.width / visible.width : 0;
+  const sy = visible.height > 0 ? frame.height / visible.height : 0;
+  const placed = marks.flatMap((mark): { key: string | null; box: Box }[] => {
+    const left = Math.max(0, Math.round((mark.rect.x - visible.x) * sx));
+    const top = Math.max(0, Math.round((mark.rect.y - visible.y) * sy));
+    const right = Math.min(
+      frame.width,
+      Math.round((mark.rect.x + mark.rect.width - visible.x) * sx)
+    );
+    const bottom = Math.min(
+      frame.height,
+      Math.round((mark.rect.y + mark.rect.height - visible.y) * sy)
+    );
+    return right > left && bottom > top
+      ? [{ key: mark.key, box: [left, top, right - left, bottom - top] }]
+      : [];
+  });
+  const keys = [root];
+  const indices = new Map<string, number>([[root, GROUND_ROOT]]);
+  const indexOf = (key: string | null): number => {
+    if (key === null) return GROUND_NONE;
+    const known = indices.get(key);
+    if (known !== undefined) return known;
+    if (keys.length > GROUND_NONE - 1) return GROUND_ROOT;
+    indices.set(key, keys.length);
+    keys.push(key);
+    return keys.length - 1;
+  };
+  const boxes = placed.slice(-maxBoxes).map(({ key, box }): GroundBox => [indexOf(key), ...box]);
+  return { boxes, keys };
+}
+
 /** UTF-8 bytes of a value's JSON, as the wire encodes it. */
 const jsonBytes = (value: unknown): number =>
   new TextEncoder().encode(JSON.stringify(value)).length;
 
 /**
- * A request header whose ink map's marks fit a service's `maxHeaderBytes`:
- * dropped from the head of the list (the flow under the topmost surfaces)
- * until the whole header encodes within it. Null when even no marks exceed it.
+ * A request header whose ink map's lists fit a service's `maxHeaderBytes`:
+ * the DOM's marks keep their room first, then its grounds; each list gives
+ * way from its head (the flow under the topmost surfaces) until the whole
+ * header encodes within it. Null when even no marks and no grounds exceed it.
  */
 export function withinHeaderBytes<H extends { readonly inkMap?: InkMapHeader }>(
   header: H,
   maxBytes: number
 ): H | null {
-  const marks = header.inkMap?.marks;
-  if (!header.inkMap || !marks) return jsonBytes(header) <= maxBytes ? header : null;
+  const { inkMap } = header;
+  if (!inkMap || (!inkMap.marks && !inkMap.grounds)) {
+    return jsonBytes(header) <= maxBytes ? header : null;
+  }
+  const empty = (list: unknown[] | undefined) => (list ? [] : undefined);
   const bare = {
     ...header,
-    inkMap: { ...header.inkMap, marks: [] as MarkBox[] },
+    inkMap: {
+      ...inkMap,
+      marks: empty(inkMap.marks),
+      grounds: empty(inkMap.grounds),
+    },
   };
   let room = maxBytes - jsonBytes(bare);
   if (room < 0) return null;
-  let first = marks.length;
-  // Each mark adds its own JSON and, after the first, a comma.
-  while (first > 0) {
-    const cost = jsonBytes(marks[first - 1]) + (first < marks.length ? 1 : 0);
-    if (cost > room) break;
-    room -= cost;
-    first -= 1;
-  }
-  return { ...header, inkMap: { ...header.inkMap, marks: marks.slice(first) } };
+  /** The longest tail of `list` that fits the room left: each item its JSON and, after the first, a comma. */
+  const tail = <T>(list: T[] | undefined): T[] | undefined => {
+    if (!list) return undefined;
+    let first = list.length;
+    while (first > 0) {
+      const cost = jsonBytes(list[first - 1]) + (first < list.length ? 1 : 0);
+      if (cost > room) break;
+      room -= cost;
+      first -= 1;
+    }
+    return list.slice(first);
+  };
+  const marks = tail(inkMap.marks);
+  const grounds = tail(inkMap.grounds);
+  return {
+    ...header,
+    inkMap: {
+      ...inkMap,
+      ...(marks ? { marks } : {}),
+      ...(grounds ? { grounds } : {}),
+    },
+  };
 }

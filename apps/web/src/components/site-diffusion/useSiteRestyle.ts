@@ -83,7 +83,7 @@ interface SiteRestyleOptions {
  * shows the live page. Each request carries the print palette (from the
  * tokens) and the ink map (from the DOM), for styles that separate - and, to
  * a service that takes them, the DOM's own marks for styles that blend (§3a,
- * phase D), trimmed to its header limit.
+ * phase D) and the grounds they sit on (phase G), trimmed to its header limit.
  */
 export function useSiteRestyle({
   url,
@@ -143,7 +143,10 @@ export function useSiteRestyle({
     try {
       media = await navigator.mediaDevices.getDisplayMedia({
         // The pointer is never captured: the ink cursor answers it outside the frame.
-        video: { frameRate: SITE_DIFFUSION.captureFps, cursor: 'never' } as MediaTrackConstraints,
+        video: {
+          frameRate: SITE_DIFFUSION.captureFps,
+          cursor: 'never',
+        } as MediaTrackConstraints,
         audio: false,
         preferCurrentTab: true,
         selfBrowserSurface: 'include',
@@ -222,9 +225,17 @@ export function useSiteRestyle({
       motion.sample(performance.now(), SITE_DIFFUSION.inkMapScanMs);
       const placer = motion.placerAt(pixelsAt);
       const visible = motion.visibleAt(placer);
-      const map = palette
+      const inked = palette
         ? motion.inkMap(placer, pixelsAt, visible, size, wants, maxBoxes)
         : undefined;
+      // Each mark on its own ground (phase G), for a service that keeps them.
+      const map =
+        inked && requests?.grounds
+          ? {
+              ...inked,
+              grounds: motion.grounds(placer, pixelsAt, visible, size, maxBoxes).boxes,
+            }
+          : inked;
       return { map, pose: motion.poseAt(placer, pixelsAt, visible) };
     };
 
@@ -286,7 +297,11 @@ export function useSiteRestyle({
     let attempt = 0;
     let retry: ReturnType<typeof setTimeout> | null = null;
     let first = true;
-    counters.current = { frames: 0, since: performance.now(), lastLatencyMs: 0 };
+    counters.current = {
+      frames: 0,
+      since: performance.now(),
+      lastLatencyMs: 0,
+    };
 
     const inFlight = () => encoding + pending.size;
     const live = (ws: WebSocket, of: number) =>
@@ -340,7 +355,10 @@ export function useSiteRestyle({
       }
       snapshotOf = presented.count;
       const pixelsAt = tracksFrames() ? presented.at : performance.now() - capturePeriodMs;
-      const size = frameSize({ width: video.videoWidth, height: video.videoHeight });
+      const size = frameSize({
+        width: video.videoWidth,
+        height: video.videoHeight,
+      });
       const canvas = new OffscreenCanvas(size.width, size.height);
       const context = canvas.getContext('2d');
       if (!context) return;
@@ -542,5 +560,13 @@ export function useSiteRestyle({
     return { frames, fps: frames / seconds, lastLatencyMs };
   };
 
-  return { status, stream, active: stream !== null, start, stop, invalidate, metrics };
+  return {
+    status,
+    stream,
+    active: stream !== null,
+    start,
+    stop,
+    invalidate,
+    metrics,
+  };
 }

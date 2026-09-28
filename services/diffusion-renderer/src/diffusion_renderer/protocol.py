@@ -19,8 +19,10 @@ HEADER = struct.Struct(">I")
 # A palette's spot inks: the site's meaningful colours, not a gradient.
 MAX_SPOT_INKS = 8
 # Boxes in one ink map (drum regions plus image regions); the DOM's marks
-# (phase D) are a list of their own, of at most as many.
+# (phase D) and its grounds (phase G) are lists of their own, of at most as many.
 MAX_MAP_BOXES = 1024
+# A ground box's index: 0 the root, up to 254 a ground, 255 no ground.
+_GROUND_INDEX = 255
 # A box coordinate's bound, either sign.
 _BOX_BOUND = 2**15
 _STYLE_ID_CHARS = 64
@@ -42,15 +44,23 @@ def _longest_header() -> int:
         "style": "x" * _STYLE_ID_CHARS,
         "phase": -1e9,
         "palette": {"paper": colour, "ink": colour, "spots": [colour] * MAX_SPOT_INKS},
-        "inkMap": {"regions": [], "images": [], "marks": [], "origin": [2**31, 2**31]},
+        "inkMap": {
+            "regions": [],
+            "images": [],
+            "marks": [],
+            "grounds": [],
+            "origin": [2**31, 2**31],
+        },
     }
     # Each item past the first in a list adds a comma.
     region = _json_bytes([MAX_SPOT_INKS, *corner]) + 1
     mark = _json_bytes([1, *corner]) + 1
-    return _json_bytes(bare) + MAX_MAP_BOXES * region + MAX_MAP_BOXES * mark
+    ground = _json_bytes([_GROUND_INDEX, *corner]) + 1
+    return _json_bytes(bare) + MAX_MAP_BOXES * (region + mark + ground)
 
 
-# Room for a restyle header at the parser's own limits (phase D's marks included).
+# Room for a restyle header at the parser's own limits (phase D's marks and
+# phase G's grounds included).
 MAX_HEADER_BYTES = _longest_header()
 
 RGB = tuple[int, int, int]
@@ -90,13 +100,17 @@ class InkMap:
     screen. `origin` is the frame's offset in the document, so the screen is
     anchored to the page and does not crawl as it scrolls. `marks` (phase D)
     are the DOM's own text lines and controls (1) and the opaque surfaces over
-    them (0), in paint order: a blend prints them as the page.
+    them (0), in paint order: a blend prints them as the page. `grounds`
+    (phase G) are the boxes that paint under their content, (index, box) in
+    paint order - 0 the root, 1-254 a ground, 255 none (a photograph): a
+    blend reads each pixel as ink over its ground.
     """
 
     regions: tuple[tuple[int, Box], ...] = ()
     images: tuple[Box, ...] = ()
     origin: tuple[int, int] = (0, 0)
     marks: tuple[tuple[int, Box], ...] = ()
+    grounds: tuple[tuple[int, Box], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -115,8 +129,8 @@ class RestyleRequest:
 class TextureRequest:
     """Local print (docs/SITE_DIFFUSION.md §3a, phase B): a model-width page frame;
     the answer is the model's RGB at its own size - for a blend, prepared as
-    material (restyle.material, phase E), its header naming the material's
-    dominant tone (`tone`, phase F) - which the client prints itself."""
+    material (restyle.material, phase E) - which the client prints itself,
+    measuring its grounds' tones on it (phase G)."""
 
     revision: int
     style: str
@@ -217,15 +231,16 @@ def _box(value: object) -> Box:
     return (x, y, width, height)
 
 
-def _marks(raw: dict[str, object]) -> tuple[tuple[int, Box], ...]:
-    marks = raw.get("marks", [])
-    if not isinstance(marks, list) or len(marks) > MAX_MAP_BOXES:
-        raise ProtocolError(f"inkMap marks must be a list of at most {MAX_MAP_BOXES}")
+def _indexed(raw: dict[str, object], key: str, what: str, high: int) -> tuple[tuple[int, Box], ...]:
+    """A list of [value, x, y, width, height] boxes, value in [0, high]."""
+    boxes = raw.get(key, [])
+    if not isinstance(boxes, list) or len(boxes) > MAX_MAP_BOXES:
+        raise ProtocolError(f"inkMap {key} must be a list of at most {MAX_MAP_BOXES}")
     parsed: list[tuple[int, Box]] = []
-    for mark in marks:
-        if not isinstance(mark, list) or len(mark) != 5:
-            raise ProtocolError("a mark is [on, x, y, width, height]")
-        parsed.append((_int(mark[0], 0, 1, "a mark's on"), _box(mark[1:])))
+    for box in boxes:
+        if not isinstance(box, list) or len(box) != 5:
+            raise ProtocolError(f"a {what} is [value, x, y, width, height]")
+        parsed.append((_int(box[0], 0, high, f"a {what}'s value"), _box(box[1:])))
     return tuple(parsed)
 
 
@@ -252,7 +267,8 @@ def _ink_map(header: dict[str, object], spots: int) -> InkMap:
         regions=tuple(parsed),
         images=tuple(_box(image) for image in images),
         origin=(_int(origin[0], 0, 2**31, "origin"), _int(origin[1], 0, 2**31, "origin")),
-        marks=_marks(raw),
+        marks=_indexed(raw, "marks", "mark", 1),
+        grounds=_indexed(raw, "grounds", "ground", _GROUND_INDEX),
     )
 
 

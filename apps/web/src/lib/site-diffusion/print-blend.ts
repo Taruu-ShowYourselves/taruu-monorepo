@@ -1,15 +1,15 @@
 /**
- * The blend print on the CPU (docs/SITE_DIFFUSION.md §3a, phases C-F): the
+ * The blend print on the CPU (docs/SITE_DIFFUSION.md §3a, phases C-G): the
  * service's `restyle.blend_planes`, stage for stage - the page with the
- * model's material laid over it everywhere but the page's own marks, and the
- * paper around those marks in the material's tone. The reference the GPU
+ * model's material laid over it everywhere but the page's own marks, and each
+ * mark's ground kept in its own print. The reference the GPU
  * print's blend passes (`print-gl.ts`) mirror, checked against the service's
  * planes (`__fixtures__/print-goldens.json`).
  *
- * Marks, the core, the feather and the paper's shares are integers
- * (`contract.marks`, `contract.protection`, `contract.keep_table`); the
- * paper's move is a table of bytes (`contract.tone_table`); colour is CIELAB
- * in float32 (`print-lab.ts`).
+ * Marks, the core, the feather and the grounds' shares are integers
+ * (`contract.marks`, `contract.protection`, `contract.keep_table`); each
+ * ground's move is integer arithmetic on a fixed-point grid (`contract.moved`,
+ * phase G); colour is CIELAB in float32 (`print-lab.ts`).
  */
 
 import type { Rect } from './ink-map';
@@ -254,79 +254,103 @@ const lightOf = (colour: Rgb): number => SRGB_LINEAR[lumaOf(colour[0], colour[1]
 const EVEN_LIGHT = Math.sqrt((1 + FLARE) * FLARE) - FLARE;
 
 /**
+ * The end a paper's move scales from: black when its print is no lighter
+ * than the paper, white when it is (`contract._toward_black`); without a
+ * print, the paper's own side.
+ */
+const towardBlackOf = (paper: Rgb, printed: Rgb | null): boolean =>
+  printed === null ? lightOf(paper) >= EVEN_LIGHT : lightOf(printed) <= lightOf(paper);
+
+/**
  * For each luma, the share of the paper's move a pixel of it takes, in
  * 256ths - `contract.keep_table`. Ink that reads as a mark against the page's
- * paper and every paper it is printed on keeps its bytes; the paper takes the
+ * paper and the paper it is printed on keeps its bytes; the paper takes the
  * whole move; between, the share that lands a grey of the paper's colour on
  * the straight line from the ink's edge to the paper's print: the straight
- * ramp times p/Y (paper ink absorbs) or (1 - p)/(1 - Y) (dark paper).
+ * ramp times p/Y (the move toward black) or (1 - p)/(1 - Y) (toward white).
  */
-export function keepTableOf(paper: Rgb, prints: readonly Rgb[] = []): Int32Array {
+export function keepTableOf(paper: Rgb, printed: Rgb | null = null): Int32Array {
   const page = lightOf(paper);
-  const grounds = [page, ...prints.map(lightOf)];
+  const grounds = printed === null ? [page] : [page, lightOf(printed)];
   const dark = Math.min(...grounds.map((ground) => (ground + FLARE) / MARK_CONTRAST - FLARE));
   const light = Math.max(...grounds.map((ground) => MARK_CONTRAST * (ground + FLARE) - FLARE));
-  const absorbs = page >= EVEN_LIGHT;
+  const towardBlack = towardBlackOf(paper, printed);
   return Int32Array.from(SRGB_LINEAR, (level) => {
     if (level <= dark || level >= light) return 0;
     if (level === page) return KEEP_STEPS;
     const ramp = level < page ? (level - dark) / (page - dark) : (light - level) / (light - page);
-    const scale = absorbs ? page / level : (1 - page) / (1 - level);
+    const scale = towardBlack ? page / level : (1 - page) / (1 - level);
     return Math.floor(Math.min(ramp * scale, 1) * KEEP_STEPS + 0.5);
   });
 }
 
-/** Rows of a tone table's channel plane: one per share, 0 to `KEEP_STEPS`. */
-export const TONE_ROWS = KEEP_STEPS + 1;
-/** One channel's plane: a row of 256 bytes per share. */
-export const TONE_PLANE = TONE_ROWS * 256;
+/**
+ * The move's fixed-point grid (phase G, `contract.GRID_BITS`): linear light
+ * in 2^-GRID_BITS steps, the finest grid whose moves fit a signed 32-bit
+ * integer, one bit spare - so the GPU's highp int computes them exactly.
+ */
+export const GRID_BITS = 31 - 1 - KEEP_BITS;
+export const GRID_ONE = 2 ** GRID_BITS;
 
-/** Whether type on this paper absorbs it: the paper is the light end (`contract._absorbs`). */
-export const absorbsOf = (paper: Rgb): boolean => lightOf(paper) >= EVEN_LIGHT;
+/** A value in [0, 1] on the grid: float64, rounded half up once. */
+const onGrid = (value: number): number => Math.floor(value * GRID_ONE + 0.5);
+
+/** Each byte's linear light on the grid (`contract.LIN`). */
+export const LIN: Int32Array = Int32Array.from(SRGB_LINEAR, onGrid);
+/** Each byte's upper edge on the grid (`contract.EDGES`): a value encodes to the edges below it. */
+export const EDGES: Int32Array = Int32Array.from(ENCODE_EDGES, onGrid);
+/** Buckets of 2^BUCKET_BITS grid steps hold at most one edge: the least gap's power of two. */
+export const BUCKET_BITS = Math.floor(
+  Math.log2(Math.min(...Array.from(EDGES.subarray(1), (edge, j) => edge - EDGES[j])))
+);
+/** Per bucket, the edges below its first value (`contract.COARSE`). */
+export const COARSE: Int32Array = (() => {
+  const buckets = new Int32Array((GRID_ONE >> BUCKET_BITS) + 1);
+  let edges = 0;
+  buckets.forEach((_, k) => {
+    while (edges < EDGES.length && EDGES[edges] < k * 2 ** BUCKET_BITS) edges += 1;
+    buckets[k] = edges;
+  });
+  return buckets;
+})();
+
+/** A grid value (0 to `GRID_ONE`) as a byte: the edges below it, in two lookups. */
+export const encodeGrid = (value: number): number => {
+  const below = COARSE[value >> BUCKET_BITS];
+  return below < EDGES.length && EDGES[below] < value ? below + 1 : below;
+};
 
 /**
- * One channel's plane of `contract.tone_table`: per share, per byte, the byte
- * it prints, indexed `share * 256 + byte`. The channel of linear light scaled
- * toward the paper's dark end (von Kries): c x print/paper on paper ink
- * absorbs, the same in 1 - c on dark paper; a channel at the end it would be
- * scaled from is scaled from the other. Clipped to [0, 1], a pixel moved by
- * its share. Float64 in the service's order of operations, encoded by
- * counting edges below - the same bytes. It depends on the channel's paper
- * and print bytes and the paper's side alone, so a printer keeps it by those.
+ * Per channel and byte, where the whole move takes it, on the grid
+ * (`contract.move_map`), channel-major: `channel * 256 + byte`. Each channel
+ * of linear light scaled toward one end (von Kries): toward black, c x
+ * print/paper, where the print is no lighter than the paper; toward white,
+ * the same in 1 - c, where it is lighter. A channel at the end it would be
+ * scaled from is scaled from the other. Clipped to [0, 1], float64 in the
+ * service's order of operations.
  */
-export function toneChannelOf(paper: number, printed: number, absorbs: boolean): Uint8Array {
-  const plane = new Uint8Array(TONE_PLANE);
-  const page = SRGB_LINEAR[paper];
-  const toned = SRGB_LINEAR[printed];
-  const scaled = absorbs ? page > 0 : page === 1;
-  for (let byte = 0; byte < 256; byte += 1) {
-    const level = SRGB_LINEAR[byte];
-    const mapped = Math.min(
-      1,
-      Math.max(0, scaled ? level * (toned / page) : 1 - (1 - level) * ((1 - toned) / (1 - page)))
-    );
-    // The moved value runs monotonically from the byte toward its mapping,
-    // so its edge count is walked from the last one rather than searched.
-    let edges = byte;
-    for (let share = 0; share <= KEEP_STEPS; share += 1) {
-      const moved = level + (share / KEEP_STEPS) * (mapped - level);
-      while (edges < ENCODE_EDGES.length && ENCODE_EDGES[edges] < moved) edges += 1;
-      while (edges > 0 && ENCODE_EDGES[edges - 1] >= moved) edges -= 1;
-      plane[share * 256 + byte] = edges;
+export function moveMapOf(paper: Rgb, printed: Rgb): Int32Array {
+  const towardBlack = towardBlackOf(paper, printed);
+  const map = new Int32Array(3 * 256);
+  for (let channel = 0; channel < 3; channel += 1) {
+    const page = SRGB_LINEAR[paper[channel]];
+    const toned = SRGB_LINEAR[printed[channel]];
+    const scaled = towardBlack ? page > 0 : page === 1;
+    for (let byte = 0; byte < 256; byte += 1) {
+      const level = SRGB_LINEAR[byte];
+      const mapped = scaled ? level * (toned / page) : 1 - (1 - level) * ((1 - toned) / (1 - page));
+      map[channel * 256 + byte] = onGrid(Math.min(1, Math.max(0, mapped)));
     }
   }
-  return plane;
+  return map;
 }
 
-/** `contract.tone_table`: the three channel planes end to end, channel-major. */
-export function toneTableOf(paper: Rgb, printed: Rgb): Uint8Array {
-  const absorbs = absorbsOf(paper);
-  const table = new Uint8Array(3 * TONE_PLANE);
-  for (let channel = 0; channel < 3; channel += 1) {
-    table.set(toneChannelOf(paper[channel], printed[channel], absorbs), channel * TONE_PLANE);
-  }
-  return table;
-}
+/** One channel byte moved by its share toward the map (`contract.moved`): integers throughout. */
+export const movedByte = (byte: number, channel: number, share: number, map: Int32Array): number =>
+  encodeGrid(
+    (LIN[byte] * (KEEP_STEPS - share) + map[channel * 256 + byte] * share + KEEP_STEPS / 2) >>
+      KEEP_BITS
+  );
 
 /**
  * The paper's print: what blank paper prints under a model of `model` at
@@ -338,27 +362,45 @@ export function paperPrintOf(model: Lab, paper: Rgb, terms: BlendTerms, amount: 
   return rgbOfLab(towardLab(page, mixedLab(model, page, terms), amount));
 }
 
-/** The paper's move for one print: each luma's share, and each share's bytes. */
-export interface PaperTone {
+/** One ground's move: its print, each luma's share, and the map on the grid. */
+export interface GroundMove {
   readonly printed: Rgb;
   readonly keep: Int32Array;
-  readonly table: Uint8Array;
+  readonly map: Int32Array;
 }
 
-export const paperToneOf = (paper: Rgb, printed: Rgb): PaperTone => ({
+/** The move of a ground of `page` onto its print. */
+export const groundMoveOf = (page: Rgb, printed: Rgb): GroundMove => ({
   printed,
-  keep: keepTableOf(paper, [printed]),
-  table: toneTableOf(paper, printed),
+  keep: keepTableOf(page, printed),
+  map: moveMapOf(page, printed),
 });
 
-/** Pixel `at` (a byte offset) as kept: each channel looked up at the share. */
-export function retoned(page: Uint8Array, at: number, share: number, table: Uint8Array): Rgb {
-  const row = share * 256;
+/** Pixel `at` (a byte offset) of `page` moved by `share`. */
+export function movedPixel(page: Uint8Array, at: number, share: number, map: Int32Array): Rgb {
   return [
-    table[row + page[at]],
-    table[TONE_PLANE + row + page[at + 1]],
-    table[2 * TONE_PLANE + row + page[at + 2]],
+    movedByte(page[at], 0, share, map),
+    movedByte(page[at + 1], 1, share, map),
+    movedByte(page[at + 2], 2, share, map),
   ];
+}
+
+/** The ground plane's values (`contract.GROUND_ROOT`, `GROUND_NONE`). */
+export const GROUND_ROOT = 0;
+export const GROUND_NONE = 255;
+/** Distinct grounds a frame's plane holds past the root. */
+export const MAX_GROUNDS = GROUND_NONE - 1;
+
+/** A ground's tones: the page's under it, and the material's over it (phase G). */
+export interface GroundTones {
+  readonly page: Rgb;
+  readonly material: Rgb;
+}
+
+/** Where each pixel's ground is, and each ground's tones (a ground without any keeps its bytes). */
+export interface GroundInput {
+  readonly plane: Uint8Array;
+  readonly tones: ReadonlyMap<number, GroundTones>;
 }
 
 export interface BlendInput extends BlendTerms {
@@ -374,8 +416,8 @@ export interface BlendInput extends BlendTerms {
   readonly paper: Rgb | null;
   /** The DOM's own marks (phase D, `rasteriseMarks`), OR'd into the pixel test; absent: none. */
   readonly domMarks?: Uint8Array | null;
-  /** The material's dominant tone (phase F, the texture's header); absent: the paper stays. */
-  readonly tone?: Rgb | null;
+  /** Each pixel's ground and the grounds' tones (phase G); absent: the page is kept as it is. */
+  readonly grounds?: GroundInput | null;
 }
 
 export interface BlendPlanes {
@@ -383,7 +425,7 @@ export interface BlendPlanes {
   readonly core: Uint8Array;
   readonly weight: Float32Array;
   readonly generated: Uint8Array;
-  /** The page as kept: its paper in the paper's print (phase F), else the page. */
+  /** The page as kept: each ground in its own print (phases F and G), else the page. */
   readonly kept: Uint8Array;
   readonly rgb: Uint8Array;
 }
@@ -391,6 +433,15 @@ export interface BlendPlanes {
 /** The pixel test's marks, and the DOM's where it names any. */
 const withDom = (found: Uint8Array, dom: Uint8Array | null | undefined): Uint8Array =>
   dom ? Uint8Array.from(found, (value, i) => value | dom[i]) : found;
+
+/** Each ground's move, built the first time a pixel asks for it. */
+function movesOf<K>(build: (ground: number) => K | null): (ground: number) => K | null {
+  const built = new Map<number, K | null>();
+  return (ground) => {
+    if (!built.has(ground)) built.set(ground, build(ground));
+    return built.get(ground) ?? null;
+  };
+}
 
 export function blendCpu(input: BlendInput): BlendPlanes {
   const { page, width, height } = input;
@@ -401,15 +452,21 @@ export function blendCpu(input: BlendInput): BlendPlanes {
   const found = withDom(marksOf(page, width, height, input.paper), input.domMarks);
   const reach = reachOf({ width, height }, { width: input.modelWidth, height: input.modelHeight });
   const { core, weight } = protectionOf(found, width, height, reach);
-  const tone =
-    input.paper && input.tone
-      ? paperToneOf(input.paper, paperPrintOf(labOf(...input.tone), input.paper, input, 1))
+  const grounds = input.paper ? (input.grounds ?? null) : null;
+  const moveOf = movesOf((ground) => {
+    const tones = grounds?.tones.get(ground);
+    return tones
+      ? groundMoveOf(tones.page, paperPrintOf(labOf(...tones.material), tones.page, input, 1))
       : null;
-  const kept = tone ? new Uint8Array(page.length) : page;
-  if (tone) {
-    for (let at = 0; at < page.length; at += 3) {
-      const share = tone.keep[lumaOf(page[at], page[at + 1], page[at + 2])];
-      kept.set(retoned(page, at, share, tone.table), at);
+  });
+  const kept = grounds ? new Uint8Array(page.length) : page;
+  if (grounds) {
+    for (let i = 0; i < width * height; i += 1) {
+      const at = i * 3;
+      const ground = grounds.plane[i];
+      const move = ground === GROUND_NONE ? null : moveOf(ground);
+      const share = move ? move.keep[lumaOf(page[at], page[at + 1], page[at + 2])] : 0;
+      kept.set(move ? movedPixel(page, at, share, move.map) : page.subarray(at, at + 3), at);
     }
   }
   const rgb = new Uint8Array(width * height * 3);
@@ -420,7 +477,7 @@ export function blendCpu(input: BlendInput): BlendPlanes {
       continue;
     }
     const pageLab = labOf(page[at], page[at + 1], page[at + 2]);
-    const keptLab = tone ? labOf(kept[at], kept[at + 1], kept[at + 2]) : pageLab;
+    const keptLab = grounds ? labOf(kept[at], kept[at + 1], kept[at + 2]) : pageLab;
     const styled = mixedLab(
       labOf(generated[at], generated[at + 1], generated[at + 2]),
       pageLab,
@@ -441,8 +498,8 @@ const mixOf = (a: Lab, b: Lab, wa: number, wb: number): Lab => [
 export interface PlacedLayer {
   readonly model: ModelBytes;
   readonly warp: ModelWarp;
-  /** The material's dominant tone (phase F); absent: the paper stays under this layer. */
-  readonly tone?: Rgb | null;
+  /** The material's tone over each ground of the frame (phase G); absent: its grounds keep their bytes. */
+  readonly materials?: ReadonlyMap<number, Rgb> | null;
 }
 
 /** Where a pixel's material comes from: 0 the current layer alone, 1 the previous alone, 2 both. */
@@ -452,27 +509,39 @@ export type LayerCase = 0 | 1 | 2;
 export const caseOf = (w0: number, w1: number): LayerCase => (w1 === 0 ? 0 : w0 === 0 ? 1 : 2);
 
 /**
- * The paper's print for each case at this crossfade (phase F): blank paper
- * under the case's tone - the two mixed as compose mixes the layers' models -
- * at the case's far-field amount; null where a tone is missing.
+ * A ground's print for each case at this crossfade (phases F and G): the
+ * ground under the case's material tone - the two mixed as compose mixes the
+ * layers' models - at the case's far-field amount; null where a tone is
+ * missing.
  */
 export function casePrintsOf(
-  tones: readonly [Rgb | null, Rgb | null],
+  materials: readonly [Rgb | null, Rgb | null],
   mix: number,
-  paper: Rgb,
+  page: Rgb,
   terms: BlendTerms
 ): readonly [Rgb | null, Rgb | null, Rgb | null] {
   const w0 = f32(Math.min(1, Math.max(0, mix)));
   const w1 = f32(1 - w0);
-  const [current, previous] = tones.map((tone) => (tone ? labOf(...tone) : null));
+  const [current, previous] = materials.map((tone) => (tone ? labOf(...tone) : null));
   return [
-    current ? paperPrintOf(current, paper, terms, w0) : null,
-    previous ? paperPrintOf(previous, paper, terms, w1) : null,
+    current ? paperPrintOf(current, page, terms, w0) : null,
+    previous ? paperPrintOf(previous, page, terms, w1) : null,
     current && previous
-      ? paperPrintOf(mixOf(current, previous, w0, w1), paper, terms, f32(w0 + w1))
+      ? paperPrintOf(mixOf(current, previous, w0, w1), page, terms, f32(w0 + w1))
       : null,
   ];
 }
+
+/** A ground's move for each case at this crossfade: its prints, with their shares and maps. */
+export const caseMovesOf = (
+  materials: readonly [Rgb | null, Rgb | null],
+  mix: number,
+  page: Rgb,
+  terms: BlendTerms
+): readonly [GroundMove | null, GroundMove | null, GroundMove | null] =>
+  casePrintsOf(materials, mix, page, terms).map((printed) =>
+    printed ? groundMoveOf(page, printed) : null
+  ) as unknown as readonly [GroundMove | null, GroundMove | null, GroundMove | null];
 
 /** The current layer's crossfade weight in 256ths. */
 export const mixStepsOf = (mix: number): number =>
@@ -504,12 +573,20 @@ export const presenceOf = (
 export const presentShare = (share: number, presence: number): number =>
   (share * presence + KEEP_STEPS / 2) >> KEEP_BITS;
 
+/** Each pixel's ground, and each ground's page tone (phase G). */
+export interface LayeredGrounds {
+  readonly plane: Uint8Array;
+  readonly page: ReadonlyMap<number, Rgb>;
+}
+
 export interface LayeredBlendInput extends BlendTerms {
   readonly page: Uint8Array;
   readonly width: number;
   readonly height: number;
   readonly paper: Rgb | null;
   readonly domMarks?: Uint8Array | null;
+  /** Each pixel's ground and the grounds' page tones; absent: the page is kept as it is. */
+  readonly grounds?: LayeredGrounds | null;
   /** The print frame on the page, viewport px. */
   readonly visible: Rect;
   /** The newest layer and the one it fades in over. */
@@ -528,7 +605,7 @@ export interface LayeredBlendPlanes {
   readonly keep: readonly [Uint8Array, Uint8Array];
   /** Per layer: within the feather of where it maps nothing (phase F's presence). */
   readonly near: readonly [Uint8Array, Uint8Array];
-  /** The page as kept: its paper in each case's print, by presence (phase F). */
+  /** The page as kept: each ground in its case's print, by presence (phases F and G). */
   readonly kept: Uint8Array;
   readonly rgb: Uint8Array;
 }
@@ -538,9 +615,9 @@ export interface LayeredBlendPlanes {
  * it: the core prints the page as kept; elsewhere each layer contributes its
  * crossfade weight times what its own feather leaves, the model's colour
  * mixed by crossfade weight, from the page as kept. The page is kept with
- * its paper in its case's print (phase F), each pixel's share scaled by the
- * material present around it. The reach is the current layer's (else the
- * previous one's), as on the GPU.
+ * each ground in its case's print (phases F and G), each pixel's share scaled
+ * by the material present around it. The reach is the current layer's (else
+ * the previous one's), as on the GPU.
  */
 export function blendLayersCpu(input: LayeredBlendInput): LayeredBlendPlanes {
   const { page, width, height, visible } = input;
@@ -581,15 +658,16 @@ export function blendLayersCpu(input: LayeredBlendInput): LayeredBlendPlanes {
   const window = (2 * reach.fx + 1) * (2 * reach.fy + 1);
   const mix = f32(Math.min(1, Math.max(0, input.mix)));
   const mixSteps = mixStepsOf(mix);
-  const { paper } = input;
-  const tones = paper
-    ? casePrintsOf(
-        [input.current?.tone ?? null, input.previous?.tone ?? null],
-        mix,
-        paper,
-        input
-      ).map((printed) => (printed ? paperToneOf(paper, printed) : null))
-    : [null, null, null];
+  const grounds = input.paper ? (input.grounds ?? null) : null;
+  const movesAt = movesOf((ground) => {
+    const tone = grounds?.page.get(ground);
+    if (!tone) return null;
+    const materials = [
+      input.current?.materials?.get(ground) ?? null,
+      input.previous?.materials?.get(ground) ?? null,
+    ] as const;
+    return caseMovesOf(materials, mix, tone, input);
+  });
   const kept = page.slice();
   const rgb = new Uint8Array(width * height * 3);
   for (let i = 0; i < width * height; i += 1) {
@@ -603,16 +681,17 @@ export function blendLayersCpu(input: LayeredBlendInput): LayeredBlendPlanes {
       continue;
     }
     const layerCase = caseOf(w0, w1);
-    const tone = tones[layerCase];
-    if (tone) {
+    const ground = grounds ? grounds.plane[i] : GROUND_NONE;
+    const move = ground === GROUND_NONE ? null : (movesAt(ground)?.[layerCase] ?? null);
+    if (move) {
       const presence = presenceOf(
         layerCase,
         presentOf(nearCounts[0][i], window),
         presentOf(nearCounts[1][i], window),
         mixSteps
       );
-      const share = presentShare(tone.keep[lumaOf(own[0], own[1], own[2])], presence);
-      kept.set(retoned(page, at, share, tone.table), at);
+      const share = presentShare(move.keep[lumaOf(own[0], own[1], own[2])], presence);
+      kept.set(movedPixel(page, at, share, move.map), at);
     }
     if (core[i]) {
       rgb.set(kept.subarray(at, at + 3), at);
@@ -632,7 +711,7 @@ export function blendLayersCpu(input: LayeredBlendInput): LayeredBlendPlanes {
     const left = (index: 0 | 1) => f32(1 - f32(counts[index][i] * area));
     const amount = f32(f32(w0 * left(0)) + f32(w1 * left(1)));
     const pageLab = labOf(own[0], own[1], own[2]);
-    const keptLab = tone ? labOf(kept[at], kept[at + 1], kept[at + 2]) : pageLab;
+    const keptLab = move ? labOf(kept[at], kept[at + 1], kept[at + 2]) : pageLab;
     rgb.set(rgbOfLab(towardLab(keptLab, mixedLab(model, pageLab, input), amount)), at);
   }
   return { marks: found, core, unmapped, keep, near, kept, rgb };

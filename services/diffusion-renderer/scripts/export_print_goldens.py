@@ -9,11 +9,14 @@ exactly. Blend cases (print contract 3, phase C) carry each blend style's
 marks, core and page weight - checked exactly - and the print, RGB within one
 byte; a phase D case adds the DOM's own marks, boxes in paint order, and a
 phase E case prints material (`restyle.material`) made from a model that
-invented type and an object on blank paper. Phase F (print contract 4): a
-blend case with a paper carries the material's tone, the paper's print, each
-luma's share and the page as kept - checked exactly - and the tone tables
-carry sampled rows of `contract.tone_table` and a SHA-256 of the whole.
-Lossless: every array is raw bytes, base64.
+invented type and an object on blank paper. Phases F and G (print contract
+5): a blend case with a paper carries its ground plane (the DOM's grounds,
+boxes in paint order; one root without them), each ground's page and
+material tones, its print and every luma's share, and the page as kept -
+checked exactly; the move's grid carries its tables, and each move sampled
+rows and a SHA-256 of every share's bytes; a measurement case carries a
+frame, its plane and a material of another size with the tones measured on
+them. Lossless: every array is raw bytes, base64.
 
     uv run python scripts/export_print_goldens.py <out.json>
 """
@@ -30,14 +33,24 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from diffusion_renderer.contract import (
+    BUCKET_BITS,
+    COARSE,
     CONTRAST_PARTNERS,
+    EDGES,
     ENCODE_EDGES,
+    GRID_BITS,
+    GROUND_NONE,
     KEEP_STEPS,
+    LIN,
     ROOT_STEPS,
     cube_root,
+    footprint_plane,
     inverse_root,
     keep_table,
-    tone_table,
+    measure_tones,
+    move_map,
+    moved,
+    tones_of,
     upscale_bilinear,
 )
 from diffusion_renderer.protocol import InkMap, Palette
@@ -48,7 +61,6 @@ from diffusion_renderer.restyle import (
     _WHITE,
     _XYZ_TO_RGB,
     blend_planes,
-    dominant_tone,
     lightness,
     material,
     paper_print,
@@ -207,18 +219,25 @@ def case(name, image, palette, regions, images, origin, cell, keep_luma=1.0, tex
     }
 
 
-def blend_case(name, image, style_id, texture, paper=PAPER, dom=()):
+def blend_case(name, image, style_id, texture, paper=PAPER, dom=(), grounds=()):
     style = BY_ID[style_id]
-    planes = blend_planes(texture, image, style, paper, dom)
+    planes = blend_planes(texture, image, style, paper, dom, grounds)
     marked = {"domMarks": [[on, *box] for on, box in dom]} if dom else {}
-    tone = dominant_tone(np.asarray(texture.convert("RGB")))
     toned = {}
     if paper is not None:
-        printed = paper_print(tone, paper, style)
+        moves = {}
+        for ground, (tone, material_tone) in planes.tones.items():
+            printed = [int(c) for c in paper_print(material_tone, tone, style)]
+            moves[str(ground)] = {
+                "page": list(tone),
+                "material": list(material_tone),
+                "printed": list(printed),
+                "keep": keep_table(tone, printed).tolist(),
+            }
         toned = {
-            "tone": tone.tolist(),
-            "paperPrint": printed.tolist(),
-            "keep": keep_table(paper, (printed,)).tolist(),
+            "grounds": [[index, *box] for index, box in grounds],
+            "ground": b64(planes.ground),
+            "moves": moves,
         }
     return {
         "name": name,
@@ -244,19 +263,100 @@ def blend_case(name, image, style_id, texture, paper=PAPER, dom=()):
     }
 
 
-# Shares whose rows the tone goldens carry whole: the ends, one step, and between.
-TONE_ROWS_SAMPLED = (0, 1, KEEP_STEPS // 4, KEEP_STEPS // 2, KEEP_STEPS - 1, KEEP_STEPS)
+# Shares whose rows the move goldens carry whole: the ends, one step, and between.
+MOVE_ROWS_SAMPLED = (0, 1, KEEP_STEPS // 4, KEEP_STEPS // 2, KEEP_STEPS - 1, KEEP_STEPS)
 
 
-def tone_golden(paper, printed) -> dict:
-    """`contract.tone_table` for one paper and print: sampled rows, and a digest of all."""
-    table = tone_table(paper, printed)
+def move_golden(paper, printed) -> dict:
+    """One ground's move (`contract.move_map`, `contract.moved`): its map on the
+    grid, the bytes of sampled shares, and a digest of every share's bytes -
+    channel-major, (3, 257, 256)."""
+    maps = move_map(paper, printed)
+    levels = np.repeat(np.arange(256, dtype=np.uint8)[:, None], 3, axis=1)
+    table = np.stack(
+        [moved(levels, np.full(256, share), maps).T for share in range(KEEP_STEPS + 1)], axis=1
+    )
     return {
         "paper": list(paper),
         "printed": list(printed),
-        "keep": keep_table(paper, (printed,)).tolist(),
-        "rows": {str(share): b64(table[:, share]) for share in TONE_ROWS_SAMPLED},
-        "sha256": hashlib.sha256(table.tobytes()).hexdigest(),
+        "keep": keep_table(paper, printed).tolist(),
+        "map": b64(maps.astype(np.int32)),
+        "rows": {str(share): b64(table[:, share]) for share in MOVE_ROWS_SAMPLED},
+        "sha256": hashlib.sha256(np.ascontiguousarray(table).tobytes()).hexdigest(),
+    }
+
+
+WHITE_BODY = (251, 251, 250)
+CARD = (238, 236, 228)
+BAND = (30, 34, 44)
+LIGHT_TYPE = (236, 236, 232)
+CARD_BOX, BAND_BOX, CONTROL_BOX, PHOTO_BOX = (
+    (8, 8, 80, 48),
+    (96, 8, 88, 48),
+    (8, 64, 52, 24),
+    (120, 64, 60, 28),
+)
+# Phase G's grounds, in paint order: a card, a dark band, a control, a photograph.
+GROUNDS = ((1, CARD_BOX), (2, BAND_BOX), (3, CONTROL_BOX), (GROUND_NONE, PHOTO_BOX))
+
+
+def grounded() -> Image.Image:
+    """A white body under grain, a tinted card with dark type, a dark band with
+    light type, a red control with white type, and a photograph."""
+    rng = np.random.default_rng(3)
+    grain = rng.integers(-2, 3, (96, 192, 1))
+    frame = np.clip(np.array(WHITE_BODY) + grain, 0, 255).astype(np.uint8)
+    for (x, y, w, h), colour in ((CARD_BOX, CARD), (BAND_BOX, BAND), (CONTROL_BOX, RED)):
+        frame[y : y + h, x : x + w] = colour
+    frame[20:26, 20:60] = INK
+    frame[20:26, 112:168] = LIGHT_TYPE
+    frame[72:78, 16:48] = (255, 255, 255)
+    x, y, w, h = PHOTO_BOX
+    frame[y : y + h, x : x + w] = rng.integers(0, 256, (h, w, 3))
+    frame[44:50, 12:84] = INK
+    frame[60:62, 70:110] = INK
+    return Image.fromarray(frame, "RGB")
+
+
+def footprint_golden(frame, grid, grounds) -> dict:
+    """Phase G's grounds on a grid (`contract.footprint_plane`)."""
+    return {
+        "frameWidth": frame[0],
+        "frameHeight": frame[1],
+        "width": grid[0],
+        "height": grid[1],
+        "grounds": [[index, *box] for index, box in grounds],
+        "plane": b64(footprint_plane(frame, grid, grounds)),
+    }
+
+
+def measure_golden(page: Image.Image, grounds, grid, texture: Image.Image) -> dict:
+    """Phase G's measurement: a frame on the model's grid, its grounds'
+    footprints there, a material of its own size, and the tones measured on them."""
+    small = np.asarray(page.resize(grid, Image.Resampling.BOX))
+    plane = footprint_plane(page.size, grid, grounds)
+    material = np.asarray(texture.convert("RGB"))
+    measured = measure_tones(small, material, plane)
+    present = sorted({int(g) for g in np.unique(plane)} - {GROUND_NONE} | {5})
+    return {
+        "frameWidth": page.width,
+        "frameHeight": page.height,
+        "grounds": [[index, *box] for index, box in grounds],
+        "page": b64(small),
+        "width": grid[0],
+        "height": grid[1],
+        "plane": b64(plane),
+        "material": b64(material),
+        "materialWidth": texture.width,
+        "materialHeight": texture.height,
+        "pageTones": {str(g): list(t) for g, t in measured.page.items()},
+        "materialTones": {str(g): list(t) for g, t in measured.material.items()},
+        "wholePage": list(measured.whole_page),
+        "wholeMaterial": list(measured.whole_material),
+        # A ground the plane does not hold (5) reads as the root.
+        "resolved": {
+            str(g): [list(p), list(m)] for g, (p, m) in tones_of(measured, present).items()
+        },
     }
 
 
@@ -336,13 +436,43 @@ def main(out: str) -> None:
         # Phase F: colours at the edges of the paper's shares, and a dark page.
         blend_case("blend-thresholds", thresholds(), "clay", model(16, 10, 12)),
         blend_case("blend-dark-paper", dark(), "woodcut", model(12, 8, 13), paper=DARK_PAPER),
+        # Phase G: each mark on its own ground - a body under grain, a card, a
+        # dark band, a red control and a photograph.
+        blend_case("blend-grounds", grounded(), "clay", model(48, 24, 14), grounds=GROUNDS),
+        blend_case(
+            "blend-grounds-woodcut", grounded(), "woodcut", model(40, 20, 15), grounds=GROUNDS
+        ),
     ]
-    tones = [
-        tone_golden(PAPER, (144, 164, 131)),  # a clay print: darker, greener
-        tone_golden((251, 251, 250), (255, 253, 240)),  # a print lighter than the paper
-        tone_golden(DARK_PAPER, (40, 44, 40)),  # a dark paper
-        tone_golden((255, 128, 0), (0, 200, 255)),  # channels at black and white
+    moves = [
+        move_golden(PAPER, (144, 164, 131)),  # a clay print: darker, greener
+        move_golden((251, 251, 250), (255, 253, 240)),  # a print lighter than the paper
+        move_golden(DARK_PAPER, (40, 44, 40)),  # a dark paper
+        move_golden((255, 128, 0), (0, 200, 255)),  # channels at black and white
     ]
+    # A material a pixel narrower and taller than the grid: the nearest rule both ways.
+    measures = [measure_golden(grounded(), GROUNDS, (48, 24), model(47, 25, 16))]
+    # Box edges off the grid's lines at an uneven scale, out of the frame, and a
+    # ground mixed then covered whole again.
+    footprints = [
+        footprint_golden((192, 96), (50, 23), GROUNDS),
+        footprint_golden(
+            (37, 29),
+            (11, 9),
+            [
+                (1, (-3, 2, 20, 40)),
+                (2, (5, 5, 3, 3)),
+                (1, (3, 3, 9, 9)),
+                (GROUND_NONE, (30, 0, 9, 9)),
+            ],
+        ),
+    ]
+    grid = {
+        "bits": GRID_BITS,
+        "bucketBits": BUCKET_BITS,
+        "lin": b64(LIN.astype(np.int32)),
+        "edges": b64(EDGES.astype(np.int32)),
+        "coarse": b64(COARSE.astype(np.int32)),
+    }
     tiles = {
         str(cell): {"ranks": screen_ranks(cell).ravel().tolist(), "tile": b64(screen_tile(cell))}
         for cell in range(1, 9)
@@ -365,7 +495,10 @@ def main(out: str) -> None:
         "contrastPartners": CONTRAST_PARTNERS.astype(np.int32).tolist(),
         "roots": roots(),
         "blends": blends,
-        "tones": tones,
+        "grid": grid,
+        "moves": moves,
+        "measures": measures,
+        "footprints": footprints,
     }
     Path(out).write_text(json.dumps(body, separators=(",", ":")) + "\n")
 

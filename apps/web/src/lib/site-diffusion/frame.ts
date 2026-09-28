@@ -74,7 +74,10 @@ export type StylePrint = SeparatePrint | BlendPrint;
 /** The frame a texture request sends: `width` wide, the capture's aspect. */
 export function textureSize(source: Size, width: number): Size {
   if (source.width <= 0 || source.height <= 0 || width <= 0) return { width: 0, height: 0 };
-  return { width, height: Math.max(1, Math.round((width * source.height) / source.width)) };
+  return {
+    width,
+    height: Math.max(1, Math.round((width * source.height) / source.width)),
+  };
 }
 
 /**
@@ -104,54 +107,37 @@ export const textureRequestOf = (
 /**
  * A service message as the texture channel reads it. `settled`: the request
  * is answered without a texture (dropped for a newer one, failed to render,
- * a frame under another contract, or one whose tone is malformed).
- * `refused`: an error naming no request - the service refuses the request's
- * shape, so none is sent again. A texture's `tone` is its material's
- * dominant tone (phase F: a blend's paper prints in it); null when not sent.
+ * or a frame under another contract). `refused`: an error naming no request -
+ * the service refuses the request's shape, so none is sent again.
  */
 export type TextureEvent =
   | {
       readonly kind: 'texture';
       readonly revision: number;
       readonly latencyMs: number;
-      readonly tone: readonly [number, number, number] | null;
     }
   | { readonly kind: 'settled'; readonly revision: number }
   | { readonly kind: 'refused' }
   | { readonly kind: 'ignored' };
 
-const isByte = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 255;
-
-/** An RGB triple of bytes; undefined when the value is anything else. */
-const rgbOf = (value: unknown): readonly [number, number, number] | undefined =>
-  Array.isArray(value) && value.length === 3 && value.every(isByte)
-    ? [value[0], value[1], value[2]]
-    : undefined;
-
 export function textureEventOf(header: unknown): TextureEvent {
   if (!header || typeof header !== 'object') return { kind: 'ignored' };
-  const { type, revision, kind, contract, latencyMs, tone } = header as {
+  const { type, revision, kind, contract, latencyMs } = header as {
     type?: unknown;
     revision?: unknown;
     kind?: unknown;
     contract?: unknown;
     latencyMs?: unknown;
-    tone?: unknown;
   };
   const numbered = typeof revision === 'number' && Number.isInteger(revision);
   if (type === 'error') return numbered ? { kind: 'settled', revision } : { kind: 'refused' };
   if (!numbered || (type !== 'frame' && type !== 'dropped')) return { kind: 'ignored' };
-  const toned = tone === undefined ? null : rgbOf(tone);
   const texture =
     type === 'frame' &&
     kind === 'texture' &&
     contract === SITE_DIFFUSION.printContract &&
-    typeof latencyMs === 'number' &&
-    toned !== undefined;
-  return texture
-    ? { kind: 'texture', revision, latencyMs, tone: toned }
-    : { kind: 'settled', revision };
+    typeof latencyMs === 'number';
+  return texture ? { kind: 'texture', revision, latencyMs } : { kind: 'settled', revision };
 }
 
 /** A style the service can render, as the picker lists it. */
@@ -192,7 +178,12 @@ function parsePrint(value: unknown): StylePrint | undefined {
   const { cell, ranks } = row;
   if (typeof cell !== 'number' || !Number.isInteger(cell) || cell < 0) return undefined;
   if (!Array.isArray(ranks) || !ranks.every((rank) => Number.isInteger(rank))) return undefined;
-  const print: SeparatePrint = { kind, cell, keepLuma, ranks: ranks as number[] };
+  const print: SeparatePrint = {
+    kind,
+    cell,
+    keepLuma,
+    ranks: ranks as number[],
+  };
   return texture ? { ...print, texture } : print;
 }
 
@@ -218,12 +209,13 @@ export function parseStyles(body: unknown): RestyleStyle[] {
 /**
  * What a restyle request may carry (the catalogue's `requests`, phase D): the
  * header's byte limit, the boxes per ink map list, and whether the service
- * prints the DOM's marks.
+ * prints the DOM's marks, and keeps each mark on its own ground (phase G).
  */
 export interface RequestTerms {
   readonly maxHeaderBytes: number;
   readonly maxMapBoxes: number;
   readonly marks: boolean;
+  readonly grounds: boolean;
 }
 
 /** The catalogue's request terms; null from a service that names none - it gets the header it always did. */
@@ -231,9 +223,14 @@ export function parseRequests(body: unknown): RequestTerms | null {
   if (!body || typeof body !== 'object') return null;
   const terms = (body as { requests?: unknown }).requests;
   if (!terms || typeof terms !== 'object') return null;
-  const { maxHeaderBytes, maxMapBoxes, marks } = terms as Record<string, unknown>;
+  const { maxHeaderBytes, maxMapBoxes, marks, grounds } = terms as Record<string, unknown>;
   const count = (value: unknown): value is number =>
     typeof value === 'number' && Number.isInteger(value) && value > 0;
   if (!count(maxHeaderBytes) || !count(maxMapBoxes)) return null;
-  return { maxHeaderBytes, maxMapBoxes, marks: marks === true };
+  return {
+    maxHeaderBytes,
+    maxMapBoxes,
+    marks: marks === true,
+    grounds: grounds === true,
+  };
 }

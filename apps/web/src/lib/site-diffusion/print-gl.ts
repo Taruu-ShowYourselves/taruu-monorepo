@@ -29,35 +29,40 @@
  *             feather along rows and columns, OR the core: what each layer's
  *             feather keeps (RG), and what lies near where it maps nothing
  *             (BA) → RGBA8; counted along rows → RGBA32F
+ *   ground    the DOM's grounds (phase G): boxes that paint under their
+ *             content, in paint order, each its index → R8 (0 the root)
  *   compose   the feather (the counts down the column), each texture layer
  *             warped and enlarged, the style's CIELAB reading, encoded by
- *             table - from the page as kept: its ink byte for byte and its
- *             paper in its case's print (phase F), each pixel's share of the
- *             paper's move by table and scaled by the material present, its
- *             bytes looked up in the move's table. The core prints the page
- *             as kept.
+ *             table - from the page as kept: its ink byte for byte and each
+ *             ground in its case's print (phases F and G), each pixel's share
+ *             of its ground's move by table and scaled by the material
+ *             present, its bytes moved on the fixed-point grid in integers.
+ *             The core prints the page as kept.
  *
  * Every intermediate is kept in frame pixels, row 0 = the frame's top; only
  * the last pass flips rows for the canvas. Nothing is read back to the CPU.
  */
 
-import type { InkMapHeader, Rect } from './ink-map';
-import { inkInstances, markInstances } from './ink-raster';
+import type { GroundBox, InkMapHeader, Rect } from './ink-map';
+import { groundInstances, inkInstances, markInstances } from './ink-raster';
 import { isBlank, MAX_PIECES, pxScaleOf, rangeOf, type ModelWarp } from './model-warp';
 import {
-  absorbsOf,
+  BUCKET_BITS,
   casePrintsOf,
+  COARSE,
   CONTRAST_PARTNERS,
+  EDGES,
+  GROUND_NONE,
+  groundMoveOf,
   KEEP_BITS,
   KEEP_STEPS,
-  keepTableOf,
+  LIN,
   lumaOf,
+  MAX_GROUNDS,
   mixStepsOf,
   reachOf,
-  TONE_PLANE,
-  TONE_ROWS,
-  toneChannelOf,
   type BlendTerms,
+  type GroundMove,
   type Rgb,
 } from './print-blend';
 import type { PrintInks } from './print-cpu';
@@ -82,15 +87,19 @@ const MAX_ANCHORS = SITE_DIFFUSION.printMaxAnchors;
 const LAYERS = 2;
 /** Where a pixel's material comes from (`LayerCase`): current alone, previous alone, both. */
 const CASES = 3;
-/** A tone table's channel planes side by side: R8, one column block per channel. */
-const CHANNELS = 3;
-/** Channel planes kept for reuse: every case's three, for this frame and the one before. */
-const PLANES_KEPT = 2 * CASES * CHANNELS;
+/** A case's rows of moves: one per ground index the plane holds (the root and its grounds). */
+const GROUND_ROWS = MAX_GROUNDS + 1;
+/** A move's map row: each channel's 256 bytes side by side. */
+const MAP_WIDTH = 3 * 256;
+/** The bucket table as a texture, rows of 256 (`COARSE` has 2^(GRID_BITS - BUCKET_BITS) + 1). */
+const COARSE_WIDTH = 256;
+const COARSE_ROWS = Math.ceil(COARSE.length / COARSE_WIDTH);
 
 const HEADER = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
+precision highp isampler2D;
 `;
 
 /** One triangle over the whole target. */
@@ -512,27 +521,52 @@ vec3 bytesOfLab(vec3 lab) {
 }`;
 
 /**
+ * A ground's move in integers (phase G, `print-blend.ts` `movedByte`): each
+ * channel byte's linear light on the fixed-point grid, moved by its share
+ * toward the ground's map row, and encoded by counting the edges below it in
+ * two lookups - highp int arithmetic, which every GPU does alike.
+ */
+const GROUND_MOVE = `
+uniform isampler2D uShares;
+uniform isampler2D uMaps;
+uniform isampler2D uLin;
+uniform isampler2D uEdges;
+uniform isampler2D uCoarse;
+int encodeGrid(int value) {
+  int bucket = value >> ${BUCKET_BITS};
+  int below = texelFetch(uCoarse, ivec2(bucket % ${COARSE_WIDTH}, bucket / ${COARSE_WIDTH}), 0).r;
+  if (below >= ${EDGES.length}) return below;
+  return texelFetch(uEdges, ivec2(below, 0), 0).r < value ? below + 1 : below;
+}
+int movedByte(int byte, int channel, int share, int row) {
+  int lin = texelFetch(uLin, ivec2(byte, 0), 0).r;
+  int target = texelFetch(uMaps, ivec2(channel * 256 + byte, row), 0).r;
+  return encodeGrid((lin * (${KEEP_STEPS} - share) + target * share + ${KEEP_STEPS / 2}) >> ${KEEP_BITS});
+}`;
+
+/**
  * The blend print onto the canvas: the core as the page kept, its ink byte
  * for byte; elsewhere the page as kept moved toward the style's reading of
  * the model by each layer's crossfade weight times what its feather leaves
- * (`print-blend.ts`). The page as kept is two table lookups in integers -
- * the share by luma and presence, the bytes by share - so no arithmetic of
- * the GPU's can move it.
+ * (`print-blend.ts`). The page as kept is its ground's move in integers - the
+ * share by luma and presence, the bytes on the grid - so no arithmetic of the
+ * GPU's can move it.
  */
 const COMPOSE_FRAGMENT = `${HEADER}
 ${FRAME_BYTES}
 ${LAB}
 ${MODEL_WARP}
+${GROUND_MOVE}
 uniform sampler2D uCore;
 uniform sampler2D uCounts;
+uniform sampler2D uGround;
+uniform bool uHasGrounds;
 uniform bool uHasModel;
 uniform int uFeather;
 uniform float uArea;
 uniform vec3 uKeep;
 uniform vec3 uRest;
 uniform float uHeadroom;
-uniform sampler2D uKeepTable;
-uniform sampler2D uToneTable;
 uniform int uWindow;
 uniform int uMixSteps;
 out vec4 color;
@@ -563,14 +597,20 @@ void main() {
   ivec2 present = (${KEEP_STEPS} * (uWindow - ivec2(count.ba)) + (uWindow >> 1)) / uWindow;
   int presence = layerCase == 0 ? present.x : layerCase == 1 ? present.y
     : (uMixSteps * present.x + (${KEEP_STEPS} - uMixSteps) * present.y + ${KEEP_STEPS / 2}) >> ${KEEP_BITS};
-  ivec3 bytes = ivec3(page);
-  int share = int(texelFetch(uKeepTable, ivec2(lumaOf(page), layerCase), 0).r);
-  int row = layerCase * ${TONE_ROWS} + ((share * presence + ${KEEP_STEPS / 2}) >> ${KEEP_BITS});
-  vec3 kept = vec3(
-    round(texelFetch(uToneTable, ivec2(bytes.r, row), 0).r * 255.0),
-    round(texelFetch(uToneTable, ivec2(256 + bytes.g, row), 0).r * 255.0),
-    round(texelFetch(uToneTable, ivec2(512 + bytes.b, row), 0).r * 255.0)
-  );
+  // Each pixel's ground (phase G): its case's row of shares and moves; none keeps its bytes.
+  int ground = uHasGrounds ? int(round(texelFetch(uGround, p, 0).r * 255.0)) : ${GROUND_NONE};
+  vec3 kept = page;
+  if (ground != ${GROUND_NONE}) {
+    ivec3 bytes = ivec3(page);
+    int row = layerCase * ${GROUND_ROWS} + ground;
+    int share = texelFetch(uShares, ivec2(lumaOf(page), row), 0).r;
+    share = (share * presence + ${KEEP_STEPS / 2}) >> ${KEEP_BITS};
+    kept = vec3(
+      movedByte(bytes.r, 0, share, row),
+      movedByte(bytes.g, 1, share, row),
+      movedByte(bytes.b, 2, share, row)
+    );
+  }
   if (texelFetch(uCore, p, 0).r > 0.5) {
     color = vec4(kept / 255.0, 1.0);
     return;
@@ -613,6 +653,8 @@ export type PrintSetup = SeparateSetup | BlendSetup;
 export interface ModelLayer {
   readonly slot: 0 | 1;
   readonly warp: ModelWarp;
+  /** The material's tone over each of the frame's grounds (phase G); absent: none measured. */
+  readonly materials?: ReadonlyMap<number, Rgb> | null;
 }
 
 /** Phase B: the model's share of one print. */
@@ -626,6 +668,8 @@ export interface ModelPrint {
   readonly mix: number;
   /** Share of the page's own lightness where the model is present (a separated print). */
   readonly keepLuma: number;
+  /** Each of the frame's grounds' page tone (phase G); absent: the page is kept as it is. */
+  readonly grounds?: ReadonlyMap<number, Rgb> | null;
 }
 
 export interface Size {
@@ -720,20 +764,30 @@ export class GlPrinter {
   private grown: Target | null = null;
   private keep: Target | null = null;
   private rowCounts: Target | null = null;
-  /* The paper's move (phase F): each slot's material tone, and each case's tables. */
-  private readonly modelTones: [Rgb | null, Rgb | null] = [null, null];
-  private readonly keepTable: WebGLTexture;
-  private readonly toneTable: WebGLTexture;
-  private readonly tonePlanes = new Map<string, Uint8Array>();
-  /** The plane each case's channel shows now, by key: an unchanged one is not uploaded again. */
-  private shownPlanes: (string | null)[] = [];
+  /* Each ground's move (phases F and G): the plane, the grid's tables, each case's rows. */
+  private ground: Target | null = null;
+  private readonly lin: WebGLTexture;
+  private readonly edges: WebGLTexture;
+  private readonly coarse: WebGLTexture;
+  private readonly shares: WebGLTexture;
+  private readonly maps: WebGLTexture;
+  /** Moves by ground tone and print, this frame's and the one before's. */
+  private moves = new Map<string, GroundMove>();
+  /** The move each case's ground row holds now, by key: an unchanged one is not built again. */
+  private shownRows: (string | undefined)[] = [];
+  /** The rows as uploaded: each case's block, uploaded whole when any of its rows changes. */
+  private readonly shareRows = new Int32Array(256 * CASES * GROUND_ROWS);
+  private readonly mapRows = new Int32Array(MAP_WIDTH * CASES * GROUND_ROWS);
   private readonly boxes: {
     regions: WebGLBuffer;
     images: WebGLBuffer;
     marks: WebGLBuffer;
+    grounds: WebGLBuffer;
     vao: WebGLVertexArrayObject;
   };
-  private counts = { regions: 0, images: 0, marks: 0 };
+  private counts = { regions: 0, images: 0, marks: 0, grounds: 0 };
+  /** The ground indices the plane holds: the root, and every box's below 255. */
+  private groundRows = 1;
   private setup: PrintSetup | null = null;
   private lost = false;
   private readonly onLost = () => {
@@ -790,35 +844,25 @@ export class GlPrinter {
       1,
       ENCODE_EDGES
     );
-    this.keepTable = this.dataTexture(
-      gl.R32F,
-      gl.RED,
-      gl.FLOAT,
-      256,
-      CASES,
-      new Float32Array(256 * CASES)
-    );
-    this.toneTable = this.texture(gl.NEAREST);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.R8,
-      256 * CHANNELS,
-      TONE_ROWS * CASES,
-      0,
-      gl.RED,
-      gl.UNSIGNED_BYTE,
-      null
-    );
+    this.lin = this.intTexture(256, 1, LIN);
+    this.edges = this.intTexture(EDGES.length, 1, EDGES);
+    const coarse = new Int32Array(COARSE_WIDTH * COARSE_ROWS);
+    coarse.set(COARSE);
+    this.coarse = this.intTexture(COARSE_WIDTH, COARSE_ROWS, coarse);
+    this.shares = this.intTexture(256, CASES * GROUND_ROWS, null);
+    this.maps = this.intTexture(MAP_WIDTH, CASES * GROUND_ROWS, null);
     this.frameTexture = this.texture(gl.LINEAR);
     // Model textures are read texel by texel: the contract resamples, not the sampler.
     this.models = [this.texture(gl.NEAREST), this.texture(gl.NEAREST)];
     const regions = gl.createBuffer();
     const images = gl.createBuffer();
     const marks = gl.createBuffer();
+    const grounds = gl.createBuffer();
     const vao = gl.createVertexArray();
-    if (!regions || !images || !marks || !vao) throw new Error('WebGL buffers unavailable');
-    this.boxes = { regions, images, marks, vao };
+    if (!regions || !images || !marks || !grounds || !vao) {
+      throw new Error('WebGL buffers unavailable');
+    }
+    this.boxes = { regions, images, marks, grounds, vao };
   }
 
   /** The context is gone: nothing more will print. */
@@ -873,11 +917,9 @@ export class GlPrinter {
   /**
    * A model texture onto `slot`: the service's PNG, bytes as they are - no
    * colour conversion, no premultiplication - since the print contract
-   * resamples exactly these. `tone` is the material's dominant tone the
-   * service sent with it (phase F); null: the paper stays under this layer.
+   * resamples exactly these.
    */
-  uploadModel(slot: 0 | 1, source: TexImageSource, size: Size, tone: Rgb | null = null): void {
-    this.modelTones[slot] = tone;
+  uploadModel(slot: 0 | 1, source: TexImageSource, size: Size): void {
     const { gl } = this;
     gl.bindTexture(gl.TEXTURE_2D, this.models[slot]);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -913,10 +955,21 @@ export class GlPrinter {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.boxes.marks);
     gl.bufferData(gl.ARRAY_BUFFER, markInstances(marks), gl.DYNAMIC_DRAW);
     this.counts = {
+      ...this.counts,
       regions: header.regions.length,
       images: header.images.length,
       marks: marks.length,
     };
+  }
+
+  /** The grounds of the frame now on the texture (phase G): boxes in frame px, paint order. */
+  grounds(boxes: readonly GroundBox[]): void {
+    const { gl } = this;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.boxes.grounds);
+    gl.bufferData(gl.ARRAY_BUFFER, groundInstances(boxes), gl.DYNAMIC_DRAW);
+    this.counts = { ...this.counts, grounds: boxes.length };
+    const indices = boxes.map(([index]) => index).filter((index) => index !== GROUND_NONE);
+    this.groundRows = Math.min(GROUND_ROWS, Math.max(0, ...indices) + 1);
   }
 
   /**
@@ -1028,14 +1081,16 @@ export class GlPrinter {
     gl.deleteTexture(this.linear);
     gl.deleteTexture(this.partners);
     gl.deleteTexture(this.encodeEdges);
-    gl.deleteTexture(this.keepTable);
-    gl.deleteTexture(this.toneTable);
+    for (const texture of [this.lin, this.edges, this.coarse, this.shares, this.maps]) {
+      gl.deleteTexture(texture);
+    }
     gl.deleteTexture(this.frameTexture);
     for (const texture of this.models) gl.deleteTexture(texture);
     if (this.tile) gl.deleteTexture(this.tile);
     gl.deleteBuffer(this.boxes.regions);
     gl.deleteBuffer(this.boxes.images);
     gl.deleteBuffer(this.boxes.marks);
+    gl.deleteBuffer(this.boxes.grounds);
     gl.deleteVertexArray(this.boxes.vao);
     for (const { program } of Object.values(this.programs)) gl.deleteProgram(program);
     // The context itself stays with the canvas: a later printer reuses it.
@@ -1061,6 +1116,7 @@ export class GlPrinter {
       this.grown = pair();
       this.keep = this.target(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, size);
       this.rowCounts = this.target(gl.RGBA32F, gl.RGBA, gl.FLOAT, size);
+      this.ground = plane();
       return;
     }
     this.ink = this.target(gl.RG8, gl.RG, gl.UNSIGNED_BYTE, size);
@@ -1158,11 +1214,11 @@ export class GlPrinter {
    * passes are skipped.
    */
   private printBlend(setup: BlendSetup, model: ModelPrint | null): boolean {
-    const { gl, dom, marks, spread, core, unmapped, grown, keep, rowCounts } = this;
+    const { gl, dom, marks, spread, core, unmapped, grown, keep, rowCounts, ground } = this;
     if (this.failed || !dom || !marks || !spread || !core || !unmapped || !grown || !keep) {
       return false;
     }
-    if (!rowCounts) return false;
+    if (!rowCounts || !ground) return false;
     const size = core.size;
     const layer = model?.current ?? model?.previous ?? null;
     const modelSize = layer ? this.modelSizes[layer.slot] : null;
@@ -1226,6 +1282,17 @@ export class GlPrinter {
       pass(grown, keep, [0, 1], reach.fy, false, core);
       pass(keep, rowCounts, [1, 0], reach.fx, true);
     }
+    // the grounds, in paint order, each its index over the root
+    const grounded = model !== null && reach !== null && setup.paper !== null && !!model.grounds;
+    if (grounded) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, ground.framebuffer);
+      gl.viewport(0, 0, size.width, size.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      this.drawBoxes(this.boxes.grounds, this.counts.grounds, size);
+      // Each ground's rows, uploaded before compose binds its units (an upload binds the active one).
+      this.drawMoves(setup.terms, model);
+    }
 
     // compose onto the canvas
     const program = this.programs.compose;
@@ -1239,6 +1306,7 @@ export class GlPrinter {
     this.bind(3, core.texture, at(program, 'uCore'));
     this.bind(4, rowCounts.texture, at(program, 'uCounts'));
     gl.uniform1i(at(program, 'uHasModel'), reach ? 1 : 0);
+    gl.uniform1i(at(program, 'uHasGrounds'), grounded ? 1 : 0);
     if (model && reach) {
       this.bindModel(program, model, size, 5);
       gl.uniform3fv(at(program, 'uToXyz'), RGB_TO_XYZ.flat());
@@ -1254,90 +1322,75 @@ export class GlPrinter {
       gl.uniform1f(at(program, 'uArea'), Math.fround(1 / window));
       gl.uniform1i(at(program, 'uWindow'), window);
       gl.uniform1i(at(program, 'uMixSteps'), mixStepsOf(model.mix));
-      this.drawTones(setup, model, program, 5 + LAYERS);
+      const unit = 5 + LAYERS;
+      this.bind(unit, ground.texture, at(program, 'uGround'));
+      this.bind(unit + 1, this.lin, at(program, 'uLin'));
+      this.bind(unit + 2, this.edges, at(program, 'uEdges'));
+      this.bind(unit + 3, this.coarse, at(program, 'uCoarse'));
+      this.bind(unit + 4, this.shares, at(program, 'uShares'));
+      this.bind(unit + 5, this.maps, at(program, 'uMaps'));
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return !this.failed;
   }
 
   /**
-   * Each case's paper move for this frame (phase F), onto the two tables,
-   * bound from `unit`: shares per luma (a case without a tone takes none),
-   * and the bytes per share - rebuilt only when a case's print changes.
+   * Each ground's move for each case at this crossfade (phases F and G): its
+   * shares and map onto its case's rows. A ground or case without tones
+   * takes share 0 - its bytes stay. Moves are kept by tone and print for
+   * this frame and the next, and a row is uploaded only when its move changes.
    */
-  private drawTones(setup: BlendSetup, model: ModelPrint, program: Program, unit: number): void {
+  private drawMoves(terms: BlendTerms, model: ModelPrint): void {
     const { gl } = this;
-    const { paper } = setup;
-    const toneOfSlot = (layer: ModelLayer | null) => (layer ? this.modelTones[layer.slot] : null);
-    const prints = paper
-      ? casePrintsOf(
-          [toneOfSlot(model.current), toneOfSlot(model.previous)],
-          model.mix,
-          paper,
-          setup.terms
-        )
-      : [null, null, null];
-    const shares = new Float32Array(256 * CASES);
-    prints.forEach((printed, index) => {
-      if (paper && printed) shares.set(keepTableOf(paper, [printed]), index * 256);
-    });
-    this.bind(unit, this.keepTable, at(program, 'uKeepTable'));
-    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, CASES, gl.RED, gl.FLOAT, shares);
-    this.bind(unit + 1, this.toneTable, at(program, 'uToneTable'));
-    const absorbs = paper ? absorbsOf(paper) : true;
-    prints.forEach((printed, index) => {
-      for (let channel = 0; channel < CHANNELS; channel += 1) {
-        // A case without a print takes no share: its planes only need to hand the page back.
-        const key =
-          paper && printed ? `${absorbs ? 1 : 0}|${paper[channel]}|${printed[channel]}` : null;
-        const slot = index * CHANNELS + channel;
-        if (this.shownPlanes[slot] === key) continue;
-        const plane =
-          key && paper && printed
-            ? this.tonePlane(key, paper[channel], printed[channel], absorbs)
-            : IDENTITY_PLANE;
-        gl.texSubImage2D(
-          gl.TEXTURE_2D,
-          0,
-          channel * 256,
-          index * TONE_ROWS,
-          256,
-          TONE_ROWS,
-          gl.RED,
-          gl.UNSIGNED_BYTE,
-          plane
-        );
-        this.shownPlanes[slot] = key;
-      }
-    });
-  }
-
-  /** A channel's plane (`toneChannelOf`) by its key, built once and kept while recent. */
-  private tonePlane(key: string, paper: number, printed: number, absorbs: boolean): Uint8Array {
-    const known = this.tonePlanes.get(key);
-    if (known) {
-      this.tonePlanes.delete(key);
-      this.tonePlanes.set(key, known);
-      return known;
+    const page = model.grounds ?? new Map<number, Rgb>();
+    const materialsOf = (layer: ModelLayer | null) => layer?.materials ?? null;
+    const [current, previous] = [materialsOf(model.current), materialsOf(model.previous)];
+    const built = new Map<string, GroundMove>();
+    const moveOf = (tone: Rgb, printed: Rgb | null): [string, GroundMove] | null => {
+      if (!printed) return null;
+      const key = `${tone.join(',')}|${printed.join(',')}`;
+      const move = built.get(key) ?? this.moves.get(key) ?? groundMoveOf(tone, printed);
+      built.set(key, move);
+      return [key, move];
+    };
+    const changed = [false, false, false];
+    for (let index = 0; index < this.groundRows; index += 1) {
+      const tone = page.get(index);
+      const materials = [current?.get(index) ?? null, previous?.get(index) ?? null] as const;
+      const prints = tone ? casePrintsOf(materials, model.mix, tone, terms) : NO_PRINTS;
+      prints.forEach((printed, layerCase) => {
+        const found = tone ? moveOf(tone, printed) : null;
+        const key = found?.[0] ?? '';
+        const row = layerCase * GROUND_ROWS + index;
+        if (this.shownRows[row] === key) return;
+        this.shownRows[row] = key;
+        changed[layerCase] = true;
+        this.shareRows.set(found?.[1].keep ?? NO_SHARES, row * 256);
+        if (found) this.mapRows.set(found[1].map, row * MAP_WIDTH);
+      });
     }
-    const plane = toneChannelOf(paper, printed, absorbs);
-    this.tonePlanes.set(key, plane);
-    if (this.tonePlanes.size > PLANES_KEPT) {
-      const oldest = this.tonePlanes.keys().next().value;
-      if (oldest !== undefined) this.tonePlanes.delete(oldest);
-    }
-    return plane;
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    changed.forEach((dirty, layerCase) => {
+      if (!dirty) return;
+      const first = layerCase * GROUND_ROWS;
+      const rows = this.groundRows;
+      const shares = this.shareRows.subarray(first * 256, (first + rows) * 256);
+      const maps = this.mapRows.subarray(first * MAP_WIDTH, (first + rows) * MAP_WIDTH);
+      gl.bindTexture(gl.TEXTURE_2D, this.shares);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, first, 256, rows, gl.RED_INTEGER, gl.INT, shares);
+      gl.bindTexture(gl.TEXTURE_2D, this.maps);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, first, MAP_WIDTH, rows, gl.RED_INTEGER, gl.INT, maps);
+    });
+    this.moves = built;
   }
 
   private dropTargets(): void {
     const all = [this.ink, this.model, this.planes, this.blocks, this.dom, this.marks, this.spread];
-    const blend = [this.core, this.unmapped, this.grown, this.keep, this.rowCounts];
+    const blend = [this.core, this.unmapped, this.grown, this.keep, this.rowCounts, this.ground];
     for (const target of [...all, ...blend]) this.dropTarget(target);
-    this.shownPlanes = [];
     this.ink = this.model = this.planes = this.blocks = null;
     this.dom = this.marks = this.spread = this.core = null;
-    this.unmapped = this.grown = this.keep = this.rowCounts = null;
+    this.unmapped = this.grown = this.keep = this.rowCounts = this.ground = null;
   }
 
   private texture(filter: number): WebGLTexture {
@@ -1367,6 +1420,15 @@ export class GlPrinter {
     return texture;
   }
 
+  /** A 32-bit integer texture, read texel by texel; `data` null: zeros. */
+  private intTexture(width: number, height: number, data: Int32Array | null): WebGLTexture {
+    const { gl } = this;
+    const texture = this.texture(gl.NEAREST);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32I, width, height, 0, gl.RED_INTEGER, gl.INT, data);
+    return texture;
+  }
+
   private target(internal: number, format: number, type: number, size: Size): Target {
     const { gl } = this;
     const texture = this.texture(gl.NEAREST);
@@ -1393,8 +1455,9 @@ export class GlPrinter {
   }
 }
 
-/** Every share hands every byte back: a channel with no paper move. */
-const IDENTITY_PLANE = Uint8Array.from({ length: TONE_PLANE }, (_, i) => i % 256);
+/** A row of shares that hands every byte back: a ground with no move. */
+const NO_SHARES = new Int32Array(256);
+const NO_PRINTS = [null, null, null] as const;
 
 const padded = (values: readonly number[], length: number): Float32Array => {
   const out = new Float32Array(length);

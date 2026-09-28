@@ -7,7 +7,14 @@
  * frame being printed, and the pose of a texture's frame. One per print path.
  */
 
-import { inkMapOf, visibleArea, type InkMapHeader, type Rect } from '@/lib/site-diffusion/ink-map';
+import {
+  groundsOf,
+  inkMapOf,
+  visibleArea,
+  type InkMapHeader,
+  type PlacedGrounds,
+  type Rect,
+} from '@/lib/site-diffusion/ink-map';
 import {
   placerOf,
   pruneSamples,
@@ -23,9 +30,10 @@ import {
 } from '@/lib/site-diffusion/motion';
 import type { PrintPalette } from '@/lib/site-diffusion/palette';
 import { SITE_DIFFUSION } from '@/lib/site-diffusion/params';
-import type { ScrollerCandidate } from '@/lib/site-diffusion/ink-scan';
+import { ROOT_GROUND, type ScrollerCandidate } from '@/lib/site-diffusion/ink-scan';
 import {
   domMarksOf,
+  groundMarksOf,
   inkMarksOf,
   rectOf,
   scanDom,
@@ -74,6 +82,7 @@ export class PageMotion {
     ink: [],
     anchors: [],
     marks: [],
+    grounds: [],
     scrollers: [],
   };
   private dirty = true;
@@ -217,6 +226,22 @@ export class PageMotion {
       marks,
       { visible, frame: size, scroll: this.history.windowScroll(at) },
       maxBoxes
+    );
+  }
+
+  /** The grounds of a frame captured at `at` (phase G), `size` px, covering `visible`. */
+  grounds(
+    placer: Placer<Element>,
+    at: number,
+    visible: Rect,
+    size: { width: number; height: number },
+    maxBoxes: number
+  ): PlacedGrounds {
+    return groundsOf(
+      groundMarksOf(this.scan.grounds, placer),
+      { visible, frame: size, scroll: this.history.windowScroll(at) },
+      maxBoxes,
+      ROOT_GROUND
     );
   }
 
