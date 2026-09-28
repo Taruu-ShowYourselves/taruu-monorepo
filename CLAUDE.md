@@ -16,6 +16,7 @@ pnpm dev
 # Run specific app
 pnpm dev --filter @sync/web
 pnpm dev --filter @sync/mobile
+pnpm dev --filter @sync/real-time-diffusion-ui-poc   # the canvas at :3200/zero; see its README
 
 # Build all packages
 pnpm build
@@ -55,6 +56,12 @@ pnpm typecheck
 │       │   └── lib/            # Utilities
 │       └── assets/             # Images and fonts
 │
+│   └── real-time-diffusion-ui-poc/  # The homepage as one canvas, every pixel model-painted
+│       ├── src/                # tokens -> text -> layout -> components -> paint -> pages -> runtime
+│       ├── server/             # dev server (one origin, proxies the web app) and the bundle
+│       ├── tests/e2e/          # browser acceptance A1-A6 (docs/REAL_TIME_DIFFUSION_UI.md)
+│       └── DESIGN.md           # the canvas's design language
+│
 ├── packages/
 │   ├── shared/                 # Shared types, constants, utils
 │   │   └── src/
@@ -69,12 +76,21 @@ pnpm typecheck
 │   │       ├── users.ts        # Users API
 │   │       └── payments.ts     # Payments API
 │   │
-│   └── design-tokens/          # Shared design tokens
+│   ├── design-tokens/          # Shared design tokens
+│   │   └── src/
+│   │       ├── colors.ts       # Color palette
+│   │       ├── typography.ts   # Font scales (typeScale: 1.2 minor third)
+│   │       ├── press.ts        # The press palette, faces, rules, radii
+│   │       ├── spacing.ts      # Spacing scale
+│   │       └── animations.ts   # Animation config
+│   │
+│   └── civic/                  # What the site and the canvas both print: copy, locale, civic compositions
 │       └── src/
-│           ├── colors.ts       # Color palette
-│           ├── typography.ts   # Font scales
-│           ├── spacing.ts      # Spacing scale
-│           └── animations.ts   # Animation config
+│           ├── i18n/           # Locale config
+│           ├── press/          # *.copy.ts modules of the press sections
+│           ├── living-consensus/ # ballot, closed record, pressure, civic-format, compositions
+│           ├── knesset/        # print run, bill titles
+│           ├── launch.ts, locality.ts
 │
 └── docs/                       # Documentation
     └── PRD.md                  # Product Requirements
@@ -158,6 +174,18 @@ import { colors, typography, spacing, animations } from '@sync/design-tokens';
 
 // Use in NativeWind config or CSS-in-JS
 const primaryColor = colors.primary[600]; // '#2563EB'
+```
+
+### @sync/civic
+
+Pure TypeScript both surfaces need and neither owns (docs/REAL_TIME_DIFFUSION_UI.md §2):
+the press copy modules, the locale config, the civic compositions. Source-exported;
+`apps/web` keeps one-line shims at its old paths.
+
+```typescript
+import { CIVIC_VOTES_COPY } from '@sync/civic/press/CivicVotes.copy';
+import { composeQueue } from '@sync/civic/living-consensus/civic-votes';
+import { localePath } from '@sync/civic/i18n/config';
 ```
 
 ## Design System
