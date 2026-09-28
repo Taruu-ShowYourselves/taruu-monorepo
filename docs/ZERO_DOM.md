@@ -1,5 +1,12 @@
 # Zero-DOM front: the site drawn by the model
 
+> The surface this document specifies lives in `apps/real-time-diffusion-ui-poc`,
+> served at `/zero` through its own dev server, and is composed as web components
+> over the site's tokens and copy: docs/REAL_TIME_DIFFUSION_UI.md is the current
+> specification. This document holds the research the canvas rests on - the
+> renderer, the glyph and mark benches, the invariants - and its file paths name
+> the first implementation, which the poc app replaced.
+
 The civic front end as one canvas and nothing else. Every pixel a resident sees -
 every word, answer, rule and panel - is a pixel the image model painted, moved or
 blended on the device between the model's frames. There is no document content:

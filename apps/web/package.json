@@ -7,10 +7,9 @@
     "**/*.css"
   ],
   "scripts": {
-    "predev": "node scripts/copy-ocr-assets.mjs && node scripts/build-zero.mjs",
-    "dev:zero": "node scripts/build-zero.mjs --watch",
+    "predev": "node scripts/copy-ocr-assets.mjs",
     "dev": "next dev --turbopack",
-    "prebuild": "node scripts/copy-ocr-assets.mjs && node scripts/build-zero.mjs",
+    "prebuild": "node scripts/copy-ocr-assets.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",

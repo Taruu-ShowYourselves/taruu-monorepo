@@ -52,8 +52,7 @@ Each item is checked by an automated test (§10).
 ## 2. The move
 
 `apps/real-time-diffusion-ui-poc` (package `@sync/real-time-diffusion-ui-poc`)
-owns everything that paints and presents: the runtime that was
-`apps/web/src/zero` and `apps/web/src/lib/zero-dom`, the guide sketch, the
+owns everything that paints and presents: the runtime, the guide sketch, the
 channel to the renderer, the presenter. `apps/web` keeps what is the readable
 site's: the civic data reads (`/api/civic-ballots`, `/api/civic-record`) and the
 pages. What both need and neither owns - the copy modules, the locale config,
