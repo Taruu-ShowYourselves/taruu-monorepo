@@ -24,18 +24,7 @@ export function frameSize(source: Size): Size {
   };
 }
 
-/** The service's style catalogue endpoint, from its WebSocket URL. */
-export function stylesUrlOf(wsUrl: string): string | null {
-  try {
-    const url = new URL(wsUrl);
-    url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
-    url.pathname = url.pathname.replace(/\/ws\/?$/, '') + '/styles';
-    url.search = '';
-    return url.toString();
-  } catch {
-    return null;
-  }
-}
+export { stylesUrlOf } from '@sync/civic/living-consensus/service-url';
 
 /** The model texture's terms (§3a, phase B): present when the service serves this client's contract. */
 export interface TextureTerms {
