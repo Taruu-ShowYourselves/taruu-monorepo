@@ -2,7 +2,7 @@ import io
 
 import numpy as np
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from diffusion_renderer.contract import (
     BUCKET_BITS,
@@ -250,15 +250,181 @@ def test_spot_drums_carry_no_model_texture():
     assert any(near(p, INK, 20) for p in np.asarray(black).reshape(-1, 3).tolist())
 
 
-def test_texture_keeps_clear_of_type():
+def riso_reach(cell=6, keep=0.9):
+    from diffusion_renderer.restyle import _light_of, off_ink_tone
+    from diffusion_renderer.screen import screen_reach
+
+    return screen_reach(cell, off_ink_tone(keep, _light_of(PAPER), _light_of(INK), cell))
+
+
+def knockout(ink, dom=None, origin=(0, 0), cell=6, guard=1):
     from diffusion_renderer.restyle import clear_of
 
+    dom = np.zeros(ink.shape, dtype=bool) if dom is None else dom
+    return clear_of(ink, dom, cell, origin, riso_reach(cell), guard)
+
+
+def dots_of(shape, cell=6, origin=(0, 0)):
+    from diffusion_renderer.screen import screen_dots
+
+    height, width = shape
+    period = 2 * cell
+    tx = np.broadcast_to(np.arange(width) + origin[0] % period, shape)
+    ty = np.broadcast_to((np.arange(height) + origin[1] % period)[:, None], shape)
+    return screen_dots(tx, ty, cell)
+
+
+def reachable_of(shape, cell=6, origin=(0, 0), reach=None):
+    height, width = shape
+    period = 2 * cell
+    x = (np.arange(width) + origin[0]) % period
+    y = (np.arange(height) + origin[1]) % period
+    reach = riso_reach(cell) if reach is None else reach
+    return screen_ranks(cell)[y[:, None], x[None, :]] < reach
+
+
+def test_texture_keeps_clear_of_type():
     ink = np.zeros((48, 48), dtype=bool)
     ink[20, 20] = True
-    clear = clear_of(ink, cell=6)
-    assert not clear[20, 20] and not clear[13, 13]  # its block and the neighbours
+    core, clear = knockout(ink)
+    assert core[19:22, 19:22].all() and core.sum() == 9  # the ink and the pixel around it
+    assert not clear[19:22, 19:22].any()
     assert clear[0, 47] and clear[47, 0]  # far away
-    assert clear_of(np.zeros((5, 7), dtype=bool), cell=6).all()
+    assert knockout(np.zeros((5, 7), dtype=bool))[1].all()
+
+
+def test_ink_the_marks_do_not_vouch_for_keeps_a_cell_clear():
+    """Without the DOM's marks, or with them clipped, ink is guarded by a whole cell."""
+    from diffusion_renderer.restyle import separate_planes
+
+    page = page_of(PAPER)
+    page.putpixel((30, 30), INK)
+    line = ((1, (0, 0, 8, 4)),)
+    for ink_map_, size in (
+        (InkMap(), 13),
+        (InkMap(marks=line, marks_clipped=True), 13),
+        (InkMap(marks=line), 3),
+    ):
+        core = separate_planes(page_of((0, 0, 0)), page, PALETTE, ink_map_, 6, 0.9).core
+        assert core[30 - size // 2 : 31 + size // 2, 30 - size // 2 : 31 + size // 2].all()
+        assert core[24:37, 24:37].sum() == size * size
+
+
+def test_texture_runs_up_to_a_line_box():
+    """A line of text is protected by its box - along the row a cell past its
+    ends, where punctuation sits - and dots print from there on."""
+    shape = (60, 90)
+    dom = np.zeros(shape, dtype=bool)
+    dom[20:32, 10:80] = True  # a line box
+    core, clear = knockout(np.zeros(shape, dtype=bool), dom)
+    widened = np.zeros(shape, dtype=bool)
+    widened[20:32, 10 - 6 : 80 + 6] = True
+    assert (core == widened).all() and not clear[widened].any()
+    reachable = reachable_of(shape)
+    di, dj = dots_of(shape)
+    # Every dot none of whose printable pixels falls in the core prints whole.
+    touched = {(i, j) for i, j in zip(di[reachable & core], dj[reachable & core], strict=True)}
+    for i, j, ok in zip(di[reachable], dj[reachable], clear[reachable], strict=True):
+        assert ok == ((i, j) not in touched)
+    # Above and below, printable pixels come within one dot of the box, not a
+    # whole cell's block beyond it; past its ends, a cell and at most a dot more.
+    printable = reachable & clear
+    rows = np.nonzero(printable[:, 10:80].any(axis=1))[0]
+    assert rows[rows < 20].max() >= 20 - 6 and rows[rows >= 32].min() <= 32 + 6
+    cols = np.nonzero(printable[20:32].any(axis=0))[0]
+    assert cols[cols < 10].max() < 10 - 6 and cols[cols >= 80].min() >= 80 + 6
+
+
+def test_knockout_cuts_whole_dots():
+    rng = np.random.default_rng(3)
+    ink = rng.random((64, 64)) > 0.995
+    clear = knockout(ink, origin=(5, 9))[1]
+    reachable = reachable_of(ink.shape, origin=(5, 9))
+    di, dj = dots_of(ink.shape, origin=(5, 9))
+    for i, j in set(zip(di[reachable], dj[reachable], strict=True)):
+        own = reachable & (di == i) & (dj == j)
+        printable = clear[own]
+        assert printable.all() or not printable.any()  # never half a dot
+
+
+def test_knockout_moves_with_the_page():
+    """Scrolling by any amount moves the knockout with the content, as the screen moves."""
+    page = np.zeros((60, 60), dtype=bool)
+    page[30, 30] = True
+    dom = np.zeros((60, 60), dtype=bool)
+    dom[10:16, 5:40] = True
+    for guard in (1, 6):
+        whole = knockout(page, dom, guard=guard)[1]
+        for shift in (1, 5, 7, 13):
+            # The same page scrolled down by `shift`: the frame starts `shift` rows lower.
+            moved = knockout(page[shift:, :], dom[shift:, :], origin=(0, shift), guard=guard)[1]
+            assert (moved == whole[shift:, :]).all()
+
+
+def test_knockout_never_moves_with_the_model():
+    """The model's tone changes what the dots print, never where they may."""
+    from diffusion_renderer.restyle import separate_planes
+
+    page = page_of(PAPER)
+    ImageDraw.Draw(page).rectangle((20, 30, 40, 33), fill=INK)
+    marks = ((1, (18, 10, 30, 12)),)
+    planes = [
+        separate_planes(page_of(grey), page, PALETTE, InkMap(marks=marks), 6, 0.9).clear
+        for grey in (20, 128, 240)
+    ]
+    assert (planes[0] == planes[1]).all() and (planes[1] == planes[2]).all()
+
+
+def near_paper_page(first):
+    """Every colour off ink - within the screen's first level of the paper - one
+    pixel each, and a bar of ink."""
+    from diffusion_renderer.restyle import _light_of, lightness
+
+    axis = np.arange(228, 256, dtype=np.uint8)
+    colours = np.stack(np.meshgrid(axis, axis, axis, indexing="ij"), axis=-1).reshape(-1, 1, 3)
+    line = (_light_of(PAPER) - lightness(Image.fromarray(colours))) / (
+        _light_of(PAPER) - _light_of(INK)
+    )
+    colours = colours[line.ravel() <= first, 0]
+    side = int(np.ceil(np.sqrt(len(colours)))) + 8
+    pixels = np.empty((side * side, 3), dtype=np.uint8)
+    pixels[:] = PAPER
+    pixels[: len(colours)] = colours
+    page = Image.fromarray(pixels.reshape(side, side, 3))
+    ImageDraw.Draw(page).rectangle((0, side - 4, side - 1, side - 1), fill=INK)
+    return page
+
+
+@pytest.mark.parametrize("cell", [3, 6])
+def test_off_ink_tone_bounds_what_prints(cell):
+    """Black model over every near-paper colour is the most tone off ink: it
+    prints only counted ranks - also where the bound falls on a threshold,
+    either side - and type keeps its own coverage."""
+    from diffusion_renderer.restyle import _light_of, lightness, off_ink_tone, separate_planes
+    from diffusion_renderer.screen import screen_reach
+
+    paper_l, ink_l = _light_of(PAPER), _light_of(INK)
+    count = (2 * cell) ** 2
+    first, whole = 0.5 / count, paper_l / (paper_l - ink_l)
+    page = near_paper_page(first)
+    black = page_of((0, 0, 0)).resize(page.size)
+    corner = InkMap(marks=((1, (0, 0, 1, 1)),))
+    inked = (paper_l - lightness(page)) / (paper_l - ink_l) > first
+    keeps = [0.9]
+    for rank in range(1, count, max(1, count // 12)):
+        for top in ((rank + 0.5) / count, rank / count):
+            for nudge in (-1e-9, 0.0, 1e-9):
+                keep = (whole - top - nudge) / (whole - first)
+                if 0 <= keep <= 1:
+                    keeps.append(keep)
+    for keep in keeps:
+        reach = screen_reach(cell, off_ink_tone(keep, paper_l, ink_l, cell))
+        planes = separate_planes(black, page, PALETTE, corner, cell, keep)
+        printed = planes.screened > 0
+        assert not (printed & ~reachable_of(printed.shape, cell, (0, 0), reach)).any()
+        assert printed.any() or reach == 0
+        assert inked.any() and (planes.amount[inked] == planes.line[inked]).all()
+    assert 0 < riso_reach() < 144
 
 
 def test_later_regions_override_earlier_ones():
@@ -343,25 +509,12 @@ def test_parses_a_palette_and_an_ink_map():
         {"inkMap": {"marks": [[2, 0, 0, 1, 1]]}},  # a mark is on (1) or an occluder (0)
         {"inkMap": {"marks": [[1, 0, 0, 1]]}},
         {"inkMap": {"marks": [[1, 0, 0, 1, 1]] * (MAX_MAP_BOXES + 1)}},
+        {"inkMap": {"marksClipped": 1}},
     ],
 )
 def test_refuses_bad_palettes_and_ink_maps(extra):
     with pytest.raises(ProtocolError):
         parse_request(pack(restyle_header(**extra), jpeg(8, 8)))
-
-
-def test_knockout_moves_with_the_page():
-    """Scrolling by any amount moves the knockout with the content, as the screen moves."""
-    from diffusion_renderer.restyle import clear_of
-
-    page = np.zeros((60, 60), dtype=bool)
-    page[30, 30] = True
-    whole = clear_of(page, cell=6, origin=(0, 0))
-    for shift in (1, 5, 7):
-        # The same page scrolled down by `shift`: the frame starts `shift` rows lower.
-        frame = page[shift:, :]
-        moved = clear_of(frame, cell=6, origin=(0, shift))
-        assert (moved == whole[shift:, :]).all()
 
 
 def texture_message(**overrides) -> bytes:
@@ -620,8 +773,11 @@ def test_parses_the_doms_marks_in_paint_order():
     request = parse_request(pack(restyle_header(inkMap={"marks": marks}), jpeg(8, 8)))
     assert isinstance(request, RestyleRequest)
     assert request.ink_map.marks == ((1, (0, 0, 10, 4)), (0, (2, 0, 4, 4)), (1, (3, 1, 1, 1)))
+    assert not request.ink_map.marks_clipped
     # A header without them: none.
     assert parse_request(pack(restyle_header(), jpeg(8, 8))).ink_map.marks == ()
+    clipped = restyle_header(inkMap={"marks": marks, "marksClipped": True})
+    assert parse_request(pack(clipped, jpeg(8, 8))).ink_map.marks_clipped
 
 
 def test_the_header_limit_admits_every_list_full_of_its_longest_box():
@@ -632,6 +788,7 @@ def test_the_header_limit_admits_every_list_full_of_its_longest_box():
         inkMap={
             "regions": [[8, *corner]] * MAX_MAP_BOXES,
             "marks": [[1, *corner]] * MAX_MAP_BOXES,
+            "marksClipped": False,
             "grounds": [[GROUND_NONE, *corner]] * MAX_MAP_BOXES,
             "origin": [2**31, 2**31],
         },

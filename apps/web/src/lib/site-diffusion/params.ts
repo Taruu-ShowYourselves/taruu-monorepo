@@ -40,7 +40,7 @@ export const SITE_DIFFUSION = {
    * The print contract this client prints under (the service's
    * `PRINT_CONTRACT`): a catalogue naming another one gets no texture request.
    */
-  printContract: 5,
+  printContract: 6,
   /**
    * Anchored surfaces (fixed, sticky) a model texture may be warped around; a
    * frame with more contributes no model lightness rather than a wrong one.

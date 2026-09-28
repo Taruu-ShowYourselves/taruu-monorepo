@@ -62,7 +62,7 @@ export interface TrackedPose {
   readonly at: number;
 }
 
-/** What an ink map carries: a separation's drums and photographs, a blend's DOM marks. */
+/** What an ink map carries: a separation's drums and photographs, and the DOM's marks. */
 export interface InkMapWants {
   readonly regions: boolean;
   readonly marks: boolean;

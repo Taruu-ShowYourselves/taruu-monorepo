@@ -82,8 +82,9 @@ interface SiteRestyleOptions {
  * service does not answer in time is given up for good, so a stalled service
  * shows the live page. Each request carries the print palette (from the
  * tokens) and the ink map (from the DOM), for styles that separate - and, to
- * a service that takes them, the DOM's own marks for styles that blend (§3a,
- * phase D) and the grounds they sit on (phase G), trimmed to its header limit.
+ * a service that takes them, the DOM's own marks (§3a, phase D: what a blend
+ * keeps as the page, what a separation keeps its screen off, phase H) and the
+ * grounds they sit on (phase G), trimmed to its header limit.
  */
 export function useSiteRestyle({
   url,

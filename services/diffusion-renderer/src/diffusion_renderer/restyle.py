@@ -37,7 +37,7 @@ from .contract import (
     upscale_bilinear,
 )
 from .protocol import Box, InkMap, Palette
-from .screen import screen_tile
+from .screen import screen_dots, screen_ranks, screen_reach, screen_tile
 from .styles import Style
 
 # Edge strength (0-255 after FIND_EDGES) at which a pixel becomes a stroke.
@@ -415,29 +415,71 @@ def halftone(amount: np.ndarray, cell: int, origin: tuple[int, int] = (0, 0)) ->
     return (amount > tile[rows[:, None], cols[None, :]]).astype(np.float32)
 
 
-def clear_of(ink: np.ndarray, cell: int, origin: tuple[int, int] = (0, 0)) -> np.ndarray:
-    """Where texture may print: not within one screen cell of the page's own ink.
+def off_ink_tone(keep_luma: float, paper_light: float, ink_light: float, cell: int) -> float:
+    """The most tone a separation puts on black ink where the page has no ink.
 
-    Works on the cell grid - a block is inked if any pixel in it is, and the
-    knockout is that block and its neighbours - so the texture stops on whole
-    dots, never cuts one in half against a glyph. The grid is anchored at
-    `origin` of the page, as the screen is, so scrolling moves it with the page.
+    Off ink the page is at most the screen's first level darker than the paper,
+    and the model is at worst black (L 0): the shown frame's tone is then
+    `keep * first + (1 - keep) * paperL / span`. Texture prints on the black
+    drum alone, so the span is black ink's. Partial coverage and crossfades
+    are mixtures of such frames, so they stay below it. `keep_luma` is the
+    style's, so the bound does not move with the model.
+    """
+    first = 0.5 / (2 * cell) ** 2
+    return keep_luma * first + (1 - keep_luma) * paper_light / max(paper_light - ink_light, 1.0)
+
+
+def grown(mask: np.ndarray, radius: int, axes: tuple[int, ...] = (0, 1)) -> np.ndarray:
+    """Every pixel within `radius` of `mask` along `axes` (both: a square;
+    nothing outside the frame)."""
+    for axis in axes:
+        size = mask.shape[axis]
+        count = np.cumsum(mask, axis=axis, dtype=np.int32)
+        count = np.concatenate([np.zeros_like(count.take([0], axis=axis)), count], axis=axis)
+        at = np.arange(size)
+        upper = count.take(np.minimum(at + radius + 1, size), axis=axis)
+        mask = upper - count.take(np.maximum(at - radius, 0), axis=axis) > 0
+    return mask
+
+
+def clear_of(
+    ink: np.ndarray,
+    dom: np.ndarray,
+    cell: int,
+    origin: tuple[int, int] = (0, 0),
+    reach: int = 0,
+    guard: int = 1,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Where texture may print, whole dots only: (the knockout's core, clear).
+
+    The core is the DOM's marks (phase D: each line of text as its line box,
+    whose ascent and descent hold its diacritics, and each control) grown
+    along the row by a cell, and every pixel within `guard` of the page's own
+    ink - one pixel where the marks vouch for the text, a cell where they are
+    absent or clipped. A dot past a line's end then sits as near the screen's
+    next dot as the word, and is not read as the word's punctuation. A dot of
+    the screen (`screen_dots`) is cut whole when any pixel it can print (a
+    rank below `reach`, `screen_reach`) lies in the core: texture runs up to
+    the type and never cuts a dot in half against a glyph. It follows the
+    page, never the model's tone. The tile is anchored at `origin` of the
+    page, as the screen is, so scrolling moves the knockout with the page.
     """
     if cell < 1:
-        return np.ones(ink.shape, dtype=bool)
+        return dom | grown(ink, guard), np.ones(ink.shape, dtype=bool)
+    core = grown(dom, cell, axes=(1,)) | grown(ink, guard)
     height, width = ink.shape
-    oy, ox = origin[1] % cell, origin[0] % cell
-    rows, cols = -(-(height + oy) // cell), -(-(width + ox) // cell)
-    padded = np.zeros((rows * cell, cols * cell), dtype=bool)
-    padded[oy : oy + height, ox : ox + width] = ink
-    blocks = padded.reshape(rows, cell, cols, cell).any(axis=(1, 3))
-    grown = np.pad(blocks, 1)
-    near = np.zeros_like(blocks)
-    for dy in (0, 1, 2):
-        for dx in (0, 1, 2):
-            near |= grown[dy : dy + rows, dx : dx + cols]
-    full = np.repeat(np.repeat(near, cell, axis=0), cell, axis=1)
-    return ~full[oy : oy + height, ox : ox + width]
+    period = 2 * cell
+    x = (np.arange(width) + origin[0]) % period
+    y = (np.arange(height) + origin[1]) % period
+    reachable = screen_ranks(cell)[y[:, None], x[None, :]] < reach
+    # Tile coordinates that grow with the frame: the anchor's remainder plus the pixel.
+    tx = np.broadcast_to(np.arange(width) + origin[0] % period, ink.shape)
+    ty = np.broadcast_to((np.arange(height) + origin[1] % period)[:, None], ink.shape)
+    di, dj = screen_dots(tx, ty, cell)
+    cut = np.zeros((int(di.max()) + 1, int(dj.max()) + 1), dtype=bool)
+    hit = reachable & core
+    cut[di[hit], dj[hit]] = True
+    return core, ~core & ~cut[di, dj]
 
 
 def _rasterise(shape: tuple[int, int], ink_map: InkMap) -> tuple[np.ndarray, np.ndarray]:
@@ -469,7 +511,8 @@ class Planes:
     photo: np.ndarray  # bool: inside a photograph's box
     line: np.ndarray  # float32 0-1: the page's own coverage toward the drum
     tone: np.ndarray  # float32 0-1: the shown frame's coverage toward the drum
-    clear: np.ndarray  # bool: texture may print here (not near the page's ink)
+    core: np.ndarray  # bool: the knockout's core - the DOM's marks, and ink grown by a pixel
+    clear: np.ndarray  # bool: texture may print here (off the core, in a dot it does not touch)
     screened: np.ndarray  # float32: the screen's output after knockout
     amount: np.ndarray  # float32 0-1: final coverage
     rgb: np.ndarray  # uint8 (h, w, 3): paper + amount of the drum
@@ -505,10 +548,17 @@ def separate_planes(
     tone = np.clip((paper_light - shown_light) / span, 0.0, 1.0)
     line = np.clip((paper_light - page_light) / span, 0.0, 1.0)
     screened = halftone(np.where(photo, np.maximum(tone, line), tone), cell, ink_map.origin)
-    # Type stays clean: texture is knocked out around the page's own ink - any
-    # coverage the screen's first level would print.
+    # Type stays clean: texture is knocked out, whole dots at a time, from the
+    # DOM's marks and around the page's own ink - any coverage the screen's
+    # first level would print.
     first_level = 0.5 / (2 * cell) ** 2 if cell >= 1 else 0.0
-    clear = clear_of(line > first_level, cell, ink_map.origin)
+    top = off_ink_tone(keep_luma, paper_light, float(ink_light[0]), cell) if cell >= 1 else 0.0
+    reach = screen_reach(cell, top) if cell >= 1 else 0
+    whole = bool(ink_map.marks) and not ink_map.marks_clipped
+    dom = dom_marks(page_light.shape, ink_map.marks)
+    core, clear = clear_of(
+        line > first_level, dom, cell, ink_map.origin, reach, 1 if whole else max(cell, 1)
+    )
     screened = np.where(photo | clear, screened, 0.0)
     # Spot ink goes only where the design put it: a spot drum prints the page's
     # own line work, never the model's texture - that is black ink's.
@@ -517,7 +567,7 @@ def separate_planes(
     paper = _rgb(palette.paper)
     out = paper + amount[..., None] * (drum_rgb - paper)
     rgb = np.clip(np.rint(out), 0, 255).astype(np.uint8)
-    return Planes(drum, photo, line, tone, clear, screened, amount, rgb)
+    return Planes(drum, photo, line, tone, core, clear, screened, amount, rgb)
 
 
 def separate(
@@ -535,8 +585,9 @@ def separate(
     red, a green bar green, and nothing else gains a colour. Coverage is the
     darkness toward that drum. Line work keeps the page's own continuous
     coverage (type and rules stay type and rules, anti-aliasing included); the
-    model's texture is screened over it in black ink only; photographs are
-    screened whole.
+    model's texture is screened over it in black ink only, and runs up to the
+    type: whole dots are knocked out of the DOM's line boxes and controls and
+    of the page's own ink (`clear_of`). Photographs are screened whole.
     """
     planes = separate_planes(generated, page, palette, ink_map, cell, keep_luma)
     return Image.fromarray(planes.rgb, mode="RGB")

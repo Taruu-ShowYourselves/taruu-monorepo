@@ -16,7 +16,11 @@ material tones, its print and every luma's share, and the page as kept -
 checked exactly; the move's grid carries its tables, and each move sampled
 rows and a SHA-256 of every share's bytes; a measurement case carries a
 frame, its plane and a material of another size with the tones measured on
-them. Lossless: every array is raw bytes, base64.
+them. Phase H (print contract 6): separation cases carry the DOM's marks
+(boxes in paint order, and whether the client clipped them) and the
+knockout's core, checked exactly - two lines of type 6 px apart under their
+line boxes and a panel over one, whole and clipped. Lossless: every array is
+raw bytes, base64.
 
     uv run python scripts/export_print_goldens.py <out.json>
 """
@@ -128,6 +132,27 @@ def quiet() -> Image.Image:
     return image
 
 
+def lines() -> Image.Image:
+    """Two lines of type 6 px apart, as a paragraph sets them, and a panel over
+    the first line's end with a word of its own."""
+    image = Image.new("RGB", (64, 41), PAPER)
+    draw = ImageDraw.Draw(image)
+    draw.text((3, 3), "שורה, אחת", fill=INK, font=font(10))
+    draw.text((3, 22), "ושורה שנייה", fill=INK, font=font(10))
+    draw.rectangle((44, 0, 63, 16), fill=(236, 235, 231))
+    draw.text((47, 4), "לוח", fill=INK, font=font(8))
+    return image
+
+
+# The two lines' boxes (13 px, 6 apart), the panel over the first and its word.
+LINE_MARKS = (
+    (1, (2, 2, 58, 13)),
+    (1, (2, 21, 58, 13)),
+    (0, (44, 0, 20, 17)),
+    (1, (46, 3, 16, 10)),
+)
+
+
 # The quiet page's DOM, in paint order: the flow's marks, then the panel over it.
 QUIET_MARKS = (
     (1, (1, 1, 50, 11)),  # the meta line runs under the panel
@@ -184,8 +209,26 @@ def invented(width: int, height: int, seed: int) -> Image.Image:
     return Image.fromarray(pixels.astype(np.uint8), "RGB")
 
 
-def case(name, image, palette, regions, images, origin, cell, keep_luma=1.0, texture=None):
-    ink_map = InkMap(regions=tuple(regions), images=tuple(images), origin=origin)
+def case(
+    name,
+    image,
+    palette,
+    regions,
+    images,
+    origin,
+    cell,
+    keep_luma=1.0,
+    texture=None,
+    marks=(),
+    clipped=False,
+):
+    ink_map = InkMap(
+        regions=tuple(regions),
+        images=tuple(images),
+        origin=origin,
+        marks=tuple(marks),
+        marks_clipped=clipped,
+    )
     generated = Image.fromarray(upscale_bilinear(texture, image.size), "RGB") if texture else image
     planes = separate_planes(generated, image, palette, ink_map, cell, keep_luma)
     textured = (
@@ -208,9 +251,12 @@ def case(name, image, palette, regions, images, origin, cell, keep_luma=1.0, tex
         "palette": {"paper": palette.paper, "ink": palette.ink, "spots": list(palette.spots)},
         "regions": [[drum, *box] for drum, box in regions],
         "images": [list(box) for box in images],
+        "domMarks": [[on, *box] for on, box in marks],
+        "marksClipped": clipped,
         "page": b64(np.asarray(image, dtype=np.uint8)),
         "drum": b64(planes.drum.astype(np.uint8)),
         "photo": b64(planes.photo.astype(np.uint8)),
+        "core": b64(planes.core.astype(np.uint8)),
         "clear": b64(planes.clear.astype(np.uint8)),
         "screened": b64(planes.screened.astype(np.float32)),
         "amount": b64(planes.amount.astype(np.float32)),
@@ -419,6 +465,46 @@ def main(out: str) -> None:
             6,
             0.9,
             model(23, 15, 3),
+        ),
+    ]
+    # Phase H: the screen runs up to the line boxes and between the lines.
+    cases += [
+        case(
+            "lines-marks",
+            lines(),
+            riso,
+            [],
+            [],
+            (7, 13),
+            6,
+            0.9,
+            model(16, 10, 17),
+            marks=LINE_MARKS,
+        ),
+        case(
+            "lines-marks-cell3",
+            lines(),
+            riso,
+            [],
+            [],
+            (2, 1),
+            3,
+            0.9,
+            model(16, 10, 18),
+            marks=LINE_MARKS,
+        ),
+        case(
+            "lines-marks-clipped",
+            lines(),
+            riso,
+            [],
+            [],
+            (7, 13),
+            6,
+            0.9,
+            model(16, 10, 17),
+            marks=LINE_MARKS,
+            clipped=True,
         ),
     ]
     blends = [

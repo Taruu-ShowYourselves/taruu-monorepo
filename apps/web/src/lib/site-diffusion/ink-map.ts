@@ -62,6 +62,11 @@ export interface InkMapHeader {
   readonly origin: [number, number];
   /** The DOM's marks and occluders in paint order (phase D); absent when there are none. */
   readonly marks?: MarkBox[];
+  /**
+   * More marks than the budget: `marks` holds the topmost (phase H). A
+   * separation then guards text by its ink alone; absent when all were sent.
+   */
+  readonly marksClipped?: true;
   /** The DOM's grounds in paint order (phase G); absent when none are sent. */
   readonly grounds?: GroundBox[];
 }
@@ -85,7 +90,8 @@ export function visibleArea(root: Rect, viewport: { width: number; height: numbe
  * (a glyph's edge pixel is on its drum), clipped to the frame, and dropped
  * when empty. At most `maxBoxes` regions and photographs: regions first, in
  * paint order - meaning outranks photographs. The DOM's marks are a list of
- * their own, at most `maxBoxes` from its tail - the topmost surfaces.
+ * their own, at most `maxBoxes` from its tail - the topmost surfaces - and
+ * say so when that clipped them.
  */
 export function inkMapOf(
   marks: readonly InkMark[],
@@ -128,7 +134,10 @@ export function inkMapOf(
       Math.max(0, Math.round((scroll.y + visible.y) * sy)),
     ],
   };
-  return marked ? { ...header, marks: own.slice(-maxBoxes) } : header;
+  if (!marked) return header;
+  return own.length > maxBoxes
+    ? { ...header, marks: own.slice(-maxBoxes), marksClipped: true }
+    : { ...header, marks: own };
 }
 
 /** The ground plane's values (`contract.GROUND_ROOT`, `GROUND_NONE`). */
@@ -189,46 +198,55 @@ const jsonBytes = (value: unknown): number =>
  * A request header whose ink map's lists fit a service's `maxHeaderBytes`:
  * the DOM's marks keep their room first, then its grounds; each list gives
  * way from its head (the flow under the topmost surfaces) until the whole
- * header encodes within it. Null when even no marks and no grounds exceed it.
+ * header encodes within it, and clipped marks say so (phase H). Null when even
+ * no marks and no grounds exceed it.
  */
 export function withinHeaderBytes<H extends { readonly inkMap?: InkMapHeader }>(
   header: H,
   maxBytes: number
 ): H | null {
   const { inkMap } = header;
-  if (!inkMap || (!inkMap.marks && !inkMap.grounds)) {
-    return jsonBytes(header) <= maxBytes ? header : null;
-  }
+  if (jsonBytes(header) <= maxBytes) return header;
+  if (!inkMap || (!inkMap.marks && !inkMap.grounds)) return null;
   const empty = (list: unknown[] | undefined) => (list ? [] : undefined);
-  const bare = {
-    ...header,
-    inkMap: {
-      ...inkMap,
-      marks: empty(inkMap.marks),
-      grounds: empty(inkMap.grounds),
-    },
+  /** The longest tails that fit, with room for saying the marks were clipped (phase H) or not. */
+  const within = (clipped: boolean) => {
+    const bare = {
+      ...header,
+      inkMap: {
+        ...inkMap,
+        marks: empty(inkMap.marks),
+        ...(clipped ? { marksClipped: true } : {}),
+        grounds: empty(inkMap.grounds),
+      },
+    };
+    let room = maxBytes - jsonBytes(bare);
+    if (room < 0) return null;
+    /** The longest tail of `list` that fits the room left: each item its JSON and, after the first, a comma. */
+    const tail = <T>(list: T[] | undefined): T[] | undefined => {
+      if (!list) return undefined;
+      let first = list.length;
+      while (first > 0) {
+        const cost = jsonBytes(list[first - 1]) + (first < list.length ? 1 : 0);
+        if (cost > room) break;
+        room -= cost;
+        first -= 1;
+      }
+      return list.slice(first);
+    };
+    return { marks: tail(inkMap.marks), grounds: tail(inkMap.grounds) };
   };
-  let room = maxBytes - jsonBytes(bare);
-  if (room < 0) return null;
-  /** The longest tail of `list` that fits the room left: each item its JSON and, after the first, a comma. */
-  const tail = <T>(list: T[] | undefined): T[] | undefined => {
-    if (!list) return undefined;
-    let first = list.length;
-    while (first > 0) {
-      const cost = jsonBytes(list[first - 1]) + (first < list.length ? 1 : 0);
-      if (cost > room) break;
-      room -= cost;
-      first -= 1;
-    }
-    return list.slice(first);
-  };
-  const marks = tail(inkMap.marks);
-  const grounds = tail(inkMap.grounds);
+  const count = inkMap.marks?.length ?? 0;
+  const whole = within(false);
+  const fitted = whole && (whole.marks?.length ?? 0) === count ? whole : within(true);
+  if (!fitted) return null;
+  const { marks, grounds } = fitted;
   return {
     ...header,
     inkMap: {
       ...inkMap,
       ...(marks ? { marks } : {}),
+      ...(marks && marks.length < count ? { marksClipped: true } : {}),
       ...(grounds ? { grounds } : {}),
     },
   };

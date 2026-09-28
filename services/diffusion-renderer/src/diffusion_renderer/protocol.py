@@ -48,6 +48,7 @@ def _longest_header() -> int:
             "regions": [],
             "images": [],
             "marks": [],
+            "marksClipped": False,
             "grounds": [],
             "origin": [2**31, 2**31],
         },
@@ -100,7 +101,10 @@ class InkMap:
     screen. `origin` is the frame's offset in the document, so the screen is
     anchored to the page and does not crawl as it scrolls. `marks` (phase D)
     are the DOM's own text lines and controls (1) and the opaque surfaces over
-    them (0), in paint order: a blend prints them as the page. `grounds`
+    them (0), in paint order: a blend prints them as the page, a separation
+    keeps its screen off them. `marks_clipped` says the client had more marks
+    than it could send (it sends the topmost): a separation then does not rely
+    on them to protect text. `grounds`
     (phase G) are the boxes that paint under their content, (index, box) in
     paint order - 0 the root, 1-254 a ground, 255 none (a photograph): a
     blend reads each pixel as ink over its ground.
@@ -110,6 +114,7 @@ class InkMap:
     images: tuple[Box, ...] = ()
     origin: tuple[int, int] = (0, 0)
     marks: tuple[tuple[int, Box], ...] = ()
+    marks_clipped: bool = False
     grounds: tuple[tuple[int, Box], ...] = ()
 
 
@@ -263,11 +268,15 @@ def _ink_map(header: dict[str, object], spots: int) -> InkMap:
     origin = raw.get("origin", [0, 0])
     if not isinstance(origin, list) or len(origin) != 2:
         raise ProtocolError("inkMap origin is [x, y]")
+    clipped = raw.get("marksClipped", False)
+    if not isinstance(clipped, bool):
+        raise ProtocolError("inkMap marksClipped is a boolean")
     return InkMap(
         regions=tuple(parsed),
         images=tuple(_box(image) for image in images),
         origin=(_int(origin[0], 0, 2**31, "origin"), _int(origin[1], 0, 2**31, "origin")),
         marks=_indexed(raw, "marks", "mark", 1),
+        marks_clipped=clipped,
         grounds=_indexed(raw, "grounds", "ground", _GROUND_INDEX),
     )
 

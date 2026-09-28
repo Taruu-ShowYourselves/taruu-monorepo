@@ -12,9 +12,15 @@
  *             between revisions → RG32F (lightness, present)
  *   classify  lightness (CIELAB L by the service's table), the midpoint
  *             rule, line and tone coverage → RGBA32F planes
- *   blocks    the page's ink reduced to the screen's cell grid (OR)
- *   print     3 × 3 block knockout, the screen (strict >, anchored to the
- *             document origin), coverage → paper + amount × drum
+ *   dom       the DOM's marks (phase D), as the blend's → R8; grown along
+ *             rows by a cell, past each line's end → R8 (phase H)
+ *   core      the page's ink (line above the screen's first level) grown by
+ *             the guard along rows, then columns, OR the marks → R8
+ *   dots      per centre of the screen's dot lattice: whether any pixel it
+ *             can print (a rank below the reach) lies in the core → R8
+ *   print     the knockout (the core, and each pixel's dot if cut), the
+ *             screen (strict >, anchored to the document origin), coverage →
+ *             paper + amount × drum
  *
  * A blend style (phase C) is the page with the model's material over it,
  * pass for pass `blendCpu` / `blendLayersCpu` (`print-blend.ts`):
@@ -65,7 +71,7 @@ import {
   type GroundMove,
   type Rgb,
 } from './print-blend';
-import type { PrintInks } from './print-cpu';
+import { offInkTone, screenReach, type PrintInks } from './print-cpu';
 import {
   ENCODE_EDGES,
   L_SCALE,
@@ -310,34 +316,66 @@ void main() {
   planes = vec4(line, tone, float(drum), ink.g > 0.5 ? 1.0 : 0.0);
 }`;
 
-const BLOCKS_FRAGMENT = `${HEADER}
-uniform sampler2D uPlanes;
+/**
+ * The screen's dot a tile pixel belongs to (`screen.screen_dots`): the nearest
+ * centre of the lattice {(i·cell, j·cell) : i + j even}, the upper one on a
+ * diamond's edge. Tile coordinates are non-negative, so division is exact.
+ */
+const SCREEN_DOT = `
+ivec2 dotOf(ivec2 t, int cell) {
+  ivec2 corner = t / cell;
+  ivec2 f = t - corner * cell;
+  bool even = ((corner.x + corner.y) & 1) == 0;
+  bool first = even ? f.x + f.y <= cell : f.y <= f.x;
+  return ivec2(even == first ? corner.x : corner.x + 1, first ? corner.y : corner.y + 1);
+}`;
+
+/**
+ * Per centre of the screen's dot lattice (one texel per (i, j); only i + j
+ * even is a centre): whether any pixel of its dot that can print - a rank
+ * below the reach - lies in the core. The dot is its diamond |dx| + |dy| <=
+ * cell, less the edge pixels a neighbour owns; pixels outside the frame are
+ * not the page's and cut nothing.
+ */
+const DOTS_FRAGMENT = `${HEADER}
+${SCREEN_DOT}
+uniform sampler2D uCore;
+uniform sampler2D uTile;
 uniform ivec2 uFrameSize;
-uniform ivec2 uShift;
+uniform ivec2 uAnchor;
 uniform int uCell;
-uniform float uFirstLevel;
-out vec4 inked;
+uniform int uReach;
+out vec4 cut;
 void main() {
-  ivec2 block = ivec2(gl_FragCoord.xy);
+  ivec2 centre = ivec2(gl_FragCoord.xy);
   float found = 0.0;
-  for (int j = 0; j < uCell; j += 1) {
-    for (int i = 0; i < uCell; i += 1) {
-      ivec2 p = block * uCell + ivec2(i, j) - uShift;
-      if (all(greaterThanEqual(p, ivec2(0))) && all(lessThan(p, uFrameSize))
-        && texelFetch(uPlanes, p, 0).r > uFirstLevel) found = 1.0;
+  int period = 2 * uCell;
+  float ranks = float(period * period);
+  if (((centre.x + centre.y) & 1) == 0) {
+    for (int dy = -uCell; dy <= uCell; dy += 1) {
+      int across = uCell - abs(dy);
+      for (int dx = -across; dx <= across; dx += 1) {
+        ivec2 t = centre * uCell + ivec2(dx, dy);
+        ivec2 p = t - uAnchor;
+        if (any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, uFrameSize))) continue;
+        if (dotOf(t, uCell) != centre) continue;
+        // The tile holds (rank + 1/2) / N: its rank is the whole part of N times it.
+        int rank = int(floor(texelFetch(uTile, t % period, 0).r * ranks));
+        if (rank < uReach && texelFetch(uCore, p, 0).r > 0.5) found = 1.0;
+      }
     }
   }
-  inked = vec4(found);
+  cut = vec4(found);
 }`;
 
 const PRINT_FRAGMENT = `${HEADER}
+${SCREEN_DOT}
 uniform sampler2D uPlanes;
-uniform sampler2D uBlocks;
+uniform sampler2D uCore;
+uniform sampler2D uDots;
 uniform sampler2D uTile;
 uniform ivec2 uFrameSize;
-uniform ivec2 uBlocksSize;
-uniform ivec2 uOrigin;
-uniform ivec2 uShift;
+uniform ivec2 uAnchor;
 uniform int uCell;
 uniform vec3 uPaper;
 uniform vec3 uInk[${MAX_INKS}];
@@ -354,17 +392,9 @@ void main() {
   float screened = value;
   bool clear = true;
   if (uCell >= 1) {
-    ivec2 block = (p + uShift) / uCell;
-    for (int dy = -1; dy <= 1; dy += 1) {
-      for (int dx = -1; dx <= 1; dx += 1) {
-        ivec2 n = block + ivec2(dx, dy);
-        if (all(greaterThanEqual(n, ivec2(0))) && all(lessThan(n, uBlocksSize))
-          && texelFetch(uBlocks, n, 0).r > 0.5) clear = false;
-      }
-    }
-    int period = 2 * uCell;
-    ivec2 t = (p + uOrigin) % period;
-    screened = value > texelFetch(uTile, t, 0).r ? 1.0 : 0.0;
+    ivec2 t = p + uAnchor;
+    clear = texelFetch(uCore, p, 0).r < 0.5 && texelFetch(uDots, dotOf(t, uCell), 0).r < 0.5;
+    screened = value > texelFetch(uTile, t % (2 * uCell), 0).r ? 1.0 : 0.0;
   }
   screened = photo || clear ? screened : 0.0;
   float amount = photo ? screened : (drum > 0 ? line : max(line, screened));
@@ -419,9 +449,9 @@ void main() {
 
 /**
  * One axis of a box over binary planes (RGBA; nothing outside the frame):
- * whether any pixel within the radius is set, or how many are. A grown plane
- * with `uAlso` (the core) writes two: RG set wherever the core is too, BA as
- * grown alone.
+ * whether any pixel within the radius is set - above `uLevel` - or how many
+ * are. A grown plane with `uAlso` (the core) writes two: RG set wherever the
+ * core is too, BA as grown alone.
  */
 const SPREAD_FRAGMENT = `${HEADER}
 uniform sampler2D uSource;
@@ -430,6 +460,7 @@ uniform bool uHasAlso;
 uniform ivec2 uFrameSize;
 uniform ivec2 uStep;
 uniform int uRadius;
+uniform float uLevel;
 uniform bool uCount;
 out vec4 spread;
 void main() {
@@ -438,7 +469,7 @@ void main() {
   for (int k = -uRadius; k <= uRadius; k += 1) {
     ivec2 s = p + uStep * k;
     if (all(greaterThanEqual(s, ivec2(0))) && all(lessThan(s, uFrameSize))) {
-      total += vec4(greaterThan(texelFetch(uSource, s, 0), vec4(0.5)));
+      total += vec4(greaterThan(texelFetch(uSource, s, 0), vec4(uLevel)));
     }
   }
   if (!uCount) total = min(total, vec4(1.0));
@@ -635,6 +666,8 @@ export interface SeparateSetup {
   /** `tileOf` the published ranks; null for an unscreened print. */
   readonly tile: Float32Array | null;
   readonly cell: number;
+  /** The style's share of the page's lightness: with the inks, what the screen can reach off ink. */
+  readonly keepLuma: number;
   readonly paperLight: number;
   readonly inkLight: readonly number[];
 }
@@ -687,7 +720,7 @@ type ProgramName =
   | 'box'
   | 'model'
   | 'classify'
-  | 'blocks'
+  | 'dots'
   | 'print'
   | 'marks'
   | 'spread'
@@ -752,7 +785,10 @@ export class GlPrinter {
   private tile: WebGLTexture | null = null;
   private ink: Target | null = null;
   private planes: Target | null = null;
-  private blocks: Target | null = null;
+  /* The separation's knockout (phase H): the lattice's cut dots, and how far ink guards. */
+  private dots: Target | null = null;
+  private reach = 0;
+  private marksWhole = false;
   /* The blend print's planes (phase C). */
   private readonly partners: WebGLTexture;
   private readonly encodeEdges: WebGLTexture;
@@ -808,7 +844,7 @@ export class GlPrinter {
     const box = compile(gl, BOX_VERTEX, BOX_FRAGMENT);
     const model = compile(gl, FULL_VERTEX, MODEL_FRAGMENT);
     const classify = compile(gl, FULL_VERTEX, CLASSIFY_FRAGMENT);
-    const blocks = compile(gl, FULL_VERTEX, BLOCKS_FRAGMENT);
+    const dots = compile(gl, FULL_VERTEX, DOTS_FRAGMENT);
     const print = compile(gl, FULL_VERTEX, PRINT_FRAGMENT);
     const marks = compile(gl, FULL_VERTEX, MARKS_FRAGMENT);
     const spread = compile(gl, FULL_VERTEX, SPREAD_FRAGMENT);
@@ -818,7 +854,7 @@ export class GlPrinter {
       box,
       model,
       classify,
-      blocks,
+      dots,
       print,
       marks,
       spread,
@@ -875,15 +911,19 @@ export class GlPrinter {
     const previous = this.setup;
     const cellOf = (s: PrintSetup | null) => (s?.kind === 'separate' ? s.cell : null);
     if (setup.kind !== previous?.kind || cellOf(setup) !== cellOf(previous)) {
-      // The planes are the kind's, the block grid sized by the cell: rebuilt with the next frame.
+      // The planes are the kind's, the dot lattice sized by the cell: rebuilt with the next frame.
       this.dropTargets();
     }
     this.setup = setup;
     if (this.tile) gl.deleteTexture(this.tile);
     this.tile = null;
+    this.reach = 0;
     if (setup.kind === 'separate' && setup.tile && setup.cell >= 1) {
       const period = 2 * setup.cell;
       this.tile = this.dataTexture(gl.R32F, gl.RED, gl.FLOAT, period, period, setup.tile);
+      // The style's keep, not a print's: the knockout never moves with the model.
+      const top = offInkTone(setup.keepLuma, setup.paperLight, setup.inkLight[0], setup.cell);
+      this.reach = screenReach(setup.cell, top);
     }
   }
 
@@ -942,12 +982,13 @@ export class GlPrinter {
 
   /**
    * The ink map for the frame now on the texture: boxes in frame px, paint
-   * order - a separation's drums and photographs, a blend's DOM marks.
+   * order - a separation's drums and photographs, the DOM's marks.
    */
-  inkMap(header: Pick<InkMapHeader, 'regions' | 'images' | 'marks'>): void {
+  inkMap(header: Pick<InkMapHeader, 'regions' | 'images' | 'marks' | 'marksClipped'>): void {
     const { gl } = this;
     const { regions, images } = inkInstances(header);
     const marks = header.marks ?? [];
+    this.marksWhole = marks.length > 0 && header.marksClipped !== true;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.boxes.regions);
     gl.bufferData(gl.ARRAY_BUFFER, regions, gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.boxes.images);
@@ -978,10 +1019,9 @@ export class GlPrinter {
    */
   print(origin: readonly [number, number], model: ModelPrint | null = null): boolean {
     if (this.setup?.kind === 'blend') return this.printBlend(this.setup, model);
-    const { gl, setup, ink, planes, blocks } = this;
-    if (this.failed || setup?.kind !== 'separate' || !ink || !planes || !blocks || !this.model) {
-      return false;
-    }
+    const { gl, setup, ink, planes, dom, marks, spread, core, dots } = this;
+    if (this.failed || setup?.kind !== 'separate' || !ink || !planes || !this.model) return false;
+    if (!dom || !marks || !spread || !core || !dots) return false;
     const size = planes.size;
 
     // ink: boxes → drum (R) and photograph (G)
@@ -1018,19 +1058,56 @@ export class GlPrinter {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     const cell = this.tile ? setup.cell : 0;
-    const shift = cell >= 1 ? [origin[0] % cell, origin[1] % cell] : [0, 0];
+    const period = 2 * cell;
+    const anchor = cell >= 1 ? [origin[0] % period, origin[1] % period] : [0, 0];
 
-    // blocks: the page's ink on the cell grid
     if (cell >= 1) {
-      const program = this.programs.blocks;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, blocks.framebuffer);
-      gl.viewport(0, 0, blocks.size.width, blocks.size.height);
+      // dom: the DOM's marks, in paint order - a mark sets, an occluder clears
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dom.framebuffer);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      this.drawBoxes(this.boxes.marks, this.counts.marks, size);
+
+      // core: the marks grown along rows by a cell - past a line's end, where
+      // its punctuation sits - OR the page's ink grown by the guard (a pixel
+      // where the marks vouch for the text, a cell where not), rows then columns
+      const box = this.programs.spread;
+      gl.useProgram(box.program);
+      gl.uniform2i(at(box, 'uFrameSize'), size.width, size.height);
+      gl.uniform1i(at(box, 'uCount'), 0);
+      const pass = (
+        from: Target,
+        to: Target,
+        step: [number, number],
+        radius: number,
+        level: number,
+        also: Target | null = null
+      ) => {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, to.framebuffer);
+        this.bind(0, from.texture, at(box, 'uSource'));
+        this.bind(1, (also ?? from).texture, at(box, 'uAlso'));
+        gl.uniform1i(at(box, 'uHasAlso'), also ? 1 : 0);
+        gl.uniform2i(at(box, 'uStep'), ...step);
+        gl.uniform1i(at(box, 'uRadius'), radius);
+        gl.uniform1f(at(box, 'uLevel'), level);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      };
+      const guard = this.marksWhole ? 1 : cell;
+      pass(dom, marks, [1, 0], cell, 0.5);
+      pass(planes, spread, [1, 0], guard, 0.5 / period ** 2);
+      pass(spread, core, [0, 1], guard, 0.5, marks);
+
+      // dots: each centre of the lattice, cut when a pixel it can print is in the core
+      const program = this.programs.dots;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dots.framebuffer);
+      gl.viewport(0, 0, dots.size.width, dots.size.height);
       gl.useProgram(program.program);
-      this.bind(0, planes.texture, at(program, 'uPlanes'));
+      this.bind(0, core.texture, at(program, 'uCore'));
+      this.bind(1, this.tile ?? this.linear, at(program, 'uTile'));
       gl.uniform2i(at(program, 'uFrameSize'), size.width, size.height);
-      gl.uniform2i(at(program, 'uShift'), shift[0], shift[1]);
+      gl.uniform2i(at(program, 'uAnchor'), anchor[0], anchor[1]);
       gl.uniform1i(at(program, 'uCell'), cell);
-      gl.uniform1f(at(program, 'uFirstLevel'), 0.5 / (2 * cell) ** 2);
+      gl.uniform1i(at(program, 'uReach'), this.reach);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
@@ -1040,12 +1117,11 @@ export class GlPrinter {
     gl.viewport(0, 0, size.width, size.height);
     gl.useProgram(program.program);
     this.bind(0, planes.texture, at(program, 'uPlanes'));
-    this.bind(1, blocks.texture, at(program, 'uBlocks'));
-    this.bind(2, this.tile ?? this.linear, at(program, 'uTile'));
+    this.bind(1, core.texture, at(program, 'uCore'));
+    this.bind(2, dots.texture, at(program, 'uDots'));
+    this.bind(3, this.tile ?? this.linear, at(program, 'uTile'));
     gl.uniform2i(at(program, 'uFrameSize'), size.width, size.height);
-    gl.uniform2i(at(program, 'uBlocksSize'), blocks.size.width, blocks.size.height);
-    gl.uniform2i(at(program, 'uOrigin'), origin[0], origin[1]);
-    gl.uniform2i(at(program, 'uShift'), shift[0], shift[1]);
+    gl.uniform2i(at(program, 'uAnchor'), anchor[0], anchor[1]);
     gl.uniform1i(at(program, 'uCell'), cell);
     gl.uniform3f(at(program, 'uPaper'), ...setup.inks.paper);
     gl.uniform3fv(
@@ -1122,11 +1198,15 @@ export class GlPrinter {
     this.ink = this.target(gl.RG8, gl.RG, gl.UNSIGNED_BYTE, size);
     this.model = this.target(gl.RG32F, gl.RG, gl.FLOAT, size);
     this.planes = this.target(gl.RGBA32F, gl.RGBA, gl.FLOAT, size);
+    this.dom = this.target(gl.R8, gl.RED, gl.UNSIGNED_BYTE, size);
+    this.marks = this.target(gl.R8, gl.RED, gl.UNSIGNED_BYTE, size);
+    this.spread = this.target(gl.R8, gl.RED, gl.UNSIGNED_BYTE, size);
+    this.core = this.target(gl.R8, gl.RED, gl.UNSIGNED_BYTE, size);
     const cell = Math.max(1, this.setup?.kind === 'separate' ? this.setup.cell : 1);
-    // Room for any shift of the grid: one block more each way than the frame needs.
-    this.blocks = this.target(gl.R8, gl.RED, gl.UNSIGNED_BYTE, {
-      width: Math.ceil(size.width / cell) + 1,
-      height: Math.ceil(size.height / cell) + 1,
+    // The lattice's centres over the frame at any anchor (0 to 2·cell - 1 each way).
+    this.dots = this.target(gl.R8, gl.RED, gl.UNSIGNED_BYTE, {
+      width: Math.floor((size.width + 2 * cell - 2) / cell) + 2,
+      height: Math.floor((size.height + 2 * cell - 2) / cell) + 2,
     });
   }
 
@@ -1259,6 +1339,7 @@ export class GlPrinter {
       const box = this.programs.spread;
       gl.useProgram(box.program);
       gl.uniform2i(at(box, 'uFrameSize'), size.width, size.height);
+      gl.uniform1f(at(box, 'uLevel'), 0.5);
       const pass = (
         from: Target,
         to: Target,
@@ -1385,10 +1466,10 @@ export class GlPrinter {
   }
 
   private dropTargets(): void {
-    const all = [this.ink, this.model, this.planes, this.blocks, this.dom, this.marks, this.spread];
+    const all = [this.ink, this.model, this.planes, this.dots, this.dom, this.marks, this.spread];
     const blend = [this.core, this.unmapped, this.grown, this.keep, this.rowCounts, this.ground];
     for (const target of [...all, ...blend]) this.dropTarget(target);
-    this.ink = this.model = this.planes = this.blocks = null;
+    this.ink = this.model = this.planes = this.dots = null;
     this.dom = this.marks = this.spread = this.core = null;
     this.unmapped = this.grown = this.keep = this.rowCounts = this.ground = null;
   }

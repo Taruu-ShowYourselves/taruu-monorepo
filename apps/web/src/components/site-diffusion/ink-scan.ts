@@ -54,6 +54,17 @@ const isOwnText = (node: ChildNode): node is Text =>
 
 const hasOwnText = (element: Element): boolean => Array.from(element.childNodes).some(isOwnText);
 
+/**
+ * A text node that may set part of a line: its own glyphs, or white space -
+ * between two inline pieces (`<b>a</b> <i>b</i>`) or alone in a wrapper
+ * (`<span>&emsp;</span>`) - whose box carries the line across the space.
+ * White space the layout collapses has no box with area, and none is kept.
+ */
+const isLineText = (node: ChildNode): node is Text =>
+  node.nodeType === Node.TEXT_NODE && (node.textContent ?? '') !== '';
+
+const hasLineText = (element: Element): boolean => Array.from(element.childNodes).some(isLineText);
+
 const isControl = (element: Element): boolean =>
   CONTROLS.has(element.tagName) ||
   (element instanceof HTMLInputElement && element.type !== 'hidden') ||
@@ -95,7 +106,7 @@ function domAdapter(): InkNode<Element> {
       const { overflowX, overflowY } = style(element);
       return overflowX !== 'visible' || overflowY !== 'visible';
     },
-    text: hasOwnText,
+    text: hasLineText,
     control: isControl,
     unseen: (element) => {
       const { opacity, clipPath, clip, position } = style(element);
@@ -179,7 +190,7 @@ export function domMarksOf(
       continue;
     }
     for (const child of Array.from(node.childNodes)) {
-      if (!isOwnText(child)) continue;
+      if (!isLineText(child)) continue;
       range.selectNodeContents(child);
       for (const line of Array.from(range.getClientRects())) add('mark', carrier, line);
     }

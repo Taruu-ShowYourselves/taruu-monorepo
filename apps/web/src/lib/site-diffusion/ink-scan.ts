@@ -30,7 +30,7 @@ export interface InkNode<N> {
   marks(node: N): readonly string[];
   /** Clips what it holds to its scrollport (overflow other than visible): it may scroll. */
   clips(node: N): boolean;
-  /** Holds non-blank text of its own. */
+  /** Holds text of its own: glyphs, or white space that may set part of a line. */
   text(node: N): boolean;
   /** A control a reader operates: native, an ARIA widget role, or editable. */
   control(node: N): boolean;

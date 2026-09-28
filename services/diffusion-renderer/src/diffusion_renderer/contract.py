@@ -28,6 +28,12 @@ ground moved to its own print. The move is integer arithmetic on a
 fixed-point grid of linear light (`LIN`, `move_map`, `EDGES`), so a GPU
 computes the same bytes as numpy and JS; the texture answer carries no tone.
 
+Version 6 (phase H) knocks a separation's screen out of type by whole dots:
+the DOM's marks and the page's ink grown by a guard make the core, and every
+dot of the screen (`screen.screen_dots`) that could print a pixel in it
+(`screen.screen_reach`) is left out. The rule is ranks, lattice cells and
+integers, so every implementation cuts the same dots.
+
 Published with each locally printed style (`Style.public`), so an older client
 never asks for a texture it would print differently.
 """
@@ -41,7 +47,7 @@ from dataclasses import dataclass
 import numpy as np
 from PIL import Image
 
-PRINT_CONTRACT = 5
+PRINT_CONTRACT = 6
 
 # The least contrast a meaningful mark keeps against what is next to it: WCAG
 # 2.x success criterion 1.4.11 (non-text contrast) - the floor below which a

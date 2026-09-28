@@ -145,6 +145,7 @@ function setupOf(print: StylePrint, palette: PrintPalette): PrintSetup | null {
     inks,
     tile,
     cell: print.cell,
+    keepLuma: print.keepLuma,
     paperLight: lightnessOf(...inks.paper),
     inkLight: [inks.ink, ...inks.spots].map((colour) => lightnessOf(...colour)),
   };
@@ -207,11 +208,8 @@ export function usePrintClock({
       return;
     }
     printer.configure(setup);
-    // A separation reads the drums and photographs; a blend, the DOM's own marks.
-    const wants = {
-      regions: setup.kind === 'separate',
-      marks: setup.kind === 'blend',
-    };
+    // A separation reads the drums and photographs; both read the DOM's own marks.
+    const wants = { regions: setup.kind === 'separate', marks: true };
 
     let stopped = false;
     const motion = new PageMotion(root, palette);

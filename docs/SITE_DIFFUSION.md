@@ -211,9 +211,10 @@ is closer in lightness to black ink than to the spot prints black — dark type
 on a red button stays type. Coverage is darkness toward the pixel's drum.
 Line work keeps the page's own continuous coverage (anti-aliasing included).
 The model's texture is screened over it in black ink only — spot ink goes
-only where the design put it — and knocked out within one screen cell of the
-page's own ink, on the cell grid, so type stays clean and no dot is cut in
-half; image boxes are screened whole.
+only where the design put it — and knocked out of the type by whole dots
+(phase H): out of each text line's box and each control, a cell past a
+line's ends, and one pixel around the page's own ink, so the pattern runs up
+to the type and no dot is cut in half; image boxes are screened whole.
 The screen is a ranked clustered-dot threshold tile (45°, two dots per 2·cell
 tile, thresholds (rank + ½)/T²): coverage 0 prints nothing, 1 prints solid,
 and between them the printed share tracks the tone to within one tile pixel.
@@ -280,10 +281,13 @@ mixes the model in. It runs in a dedicated GL canvas beside
   2. Drum and midpoint rule: strict `<`; coverage uses
      `max(paperL − drumL, 1)`.
   3. Line and tone.
-  4. Knockout: an OR block reduction to the cell grid, a 3 × 3 block
-     dilation with zero padding, and composition.
+  4. Knockout (phase H): the core — the DOM's marks grown along rows by a
+     cell, OR the page's ink grown by its guard, rows then columns, zero
+     outside the frame — and a pass over the screen's dot lattice that cuts
+     every dot with a printable pixel in the core; composition reads the core
+     and its pixel's dot.
   5. Screen: strict `>`; the top-left of the tile is anchored to the document
-     origin, as the knockout grid is.
+     origin, as the knockout's dot lattice is.
   6. Output: paper + coverage × drum in encoded RGB.
 
   Photographs screen `max(tone, line)` and bypass knockout; spot regions keep
@@ -1387,6 +1391,201 @@ are phase C's, D's and F's; phase G changes what the page is kept as.
     capture frame's upload is phase A's.
   - Photographs keep their bytes in the core, as the page does.
 
+### Phase H: the screen runs up to the type
+
+On a separation (`riso`) the model's tone at its 10 % share screens into
+fields of dots over the page's faint structure — the front page's map, the
+masthead strip, the rows of a card list. Knocked out on the screen's cell
+grid (a 6 px block with any ink, grown a block each way), the clear paper
+stands 6–17 px off a glyph on grid-aligned edges; the hero paragraph's line
+boxes are 6.2 px apart, so its lines merge and every line, paragraph and card
+row sits in a clean rectangle cut out of the dot field. The blends (press,
+clay, woodcut) show no such edge: their material on blank paper is flat by
+phase E (high-pass energy in rings around text about 0.5 levels), so the
+population is the separation's knockout alone.
+
+Phase H knocks the screen out of the type itself, by whole dots, and leaves
+everything else of the separation as it is: the drums, line and tone, the
+screen and its anchor, photographs and spot drums.
+
+- **The core.**
+  - The DOM's marks (phase D, `dom_marks` / `rasteriseMarks` / the GL dom
+    pass): each text line's box (`Range.getClientRects`: the line's advance
+    by the font's ascent and descent, which holds Hebrew points, Latin
+    diacritics and punctuation) and each control's border box, occluders
+    clearing in paint order.
+  - Grown along rows by one cell: past a line's end a dot then stands as far
+    from the text as from the screen's next dot, and reads as screen rather
+    than as the line's full stop or ellipsis. Not grown down the column: the
+    rows between lines (6.2 px in the hero paragraph) stay open to the screen.
+  - OR the page's ink (line coverage above the screen's first level) grown by
+    the guard, a square, zero outside the frame: one pixel where the DOM's
+    marks vouch for the text, one cell where the marks are absent or clipped.
+  - White space can be a text node of its own: a word space between two
+    inline pieces (`<b>a</b> <i>b</i>`), or a space alone in a wrapper
+    (`<span>&emsp;</span>`). The scan measures every non-empty text node and
+    keeps the line boxes with area, so such a space is in its line's box like
+    every other word space, and white space the layout collapses adds none.
+- **Dots.** The screen's spot function peaks at `(0, 0)` and `(cell, cell)` of
+  every `2·cell` tile, so its dot centres are the lattice `{(i·cell, j·cell) :
+  i + j even}` in the tile's anchored coordinates (`x + origin mod 2·cell`), a
+  square lattice turned 45°. A pixel belongs to its nearest centre in L1 — the
+  diamond `|dx| + |dy| ≤ cell` — and a pixel on a diamond's edge to the upper
+  of its two centres (`screen.screen_dots`). Below half coverage every dot the
+  screen grows lies inside its own diamond (checked for cells 1–12).
+- **Reach.** Off ink the page is at most the first level darker than the
+  paper and the model at worst black, so the most tone the separation puts
+  on black ink there is `keep · first + (1 − keep) · paperL / max(paperL −
+  inkL, 1)` (`restyle.off_ink_tone`), with the style's `keepLuma` — a
+  crossfade or partial coverage mixes such frames and stays below it. A rank
+  `r` can print off ink when `r / N ≤ top` (`screen.screen_reach`): half a
+  level separates the bound from the first rank left out, far more than any
+  float32 rounding of a tone. For riso (keep 0.9, cell 6) 16 of 144 ranks are
+  reachable: dots of 7 and 9 pixels, the two peaks' shares of the ranking.
+- **The cut.** A dot is cut, whole, when any of its reachable pixels lies in
+  the core; clear = not core and not cut. Unreachable pixels never print off
+  ink, so they cut nothing. The knockout reads the page, the DOM and the
+  style, never the model's tone: it does not move as textures land.
+- **Why each piece.**
+  - Line boxes: the prototypes on the live front page with the page's ink
+    alone as the core (a dot cut only where it would touch a glyph) put dots
+    in word spaces and beside punctuation, where they read as interpuncts, a
+    semicolon, and in Hebrew as vowel points. The line box is the text's own
+    typographic extent, measured by the browser.
+  - Whole dots: half a dot against a glyph reads as a fragment of it.
+  - No growth by the blend's reach (`⌈s / 2⌉`, 4 px at desktop): it closes
+    the rows between lines. The blends keep that reach against the model's
+    own lettering; on riso the model's tone within 1–4 px of line boxes is
+    2.4 % against 2.2 % far (front, 1600 × 900), 4.4 % against 2.8 % (front,
+    390 × 844) and lower near boxes on the votes frame — at a 10 % share
+    screened to 1–2 px dots, a density change, not a ghost.
+  - The guard's fallback: a client over its mark budget (`inkMapMaxBoxes`,
+    the service's header bytes) sends the topmost marks and says so; the text
+    under them is guarded by a cell around its ink, measured from the glyph.
+- **Considered.**
+  - Overprint (cut only dots on ink pixels): dots between letters.
+  - A feather (tone scaled down over a model pixel around the core): its halo
+    closes the rows between lines again, and soft rectangles return.
+  - Glyph silhouettes tighter than the line box: they reopen exactly the
+    spaces where dots read as marks.
+  - Reach as a threshold compare in float64: a float32 tone can exceed the
+    exact bound by an ulp where a threshold lies on it; ranks with half a
+    level to spare are integers everywhere.
+  - A reach texture on the GPU: the tile already holds `(r + ½) / N`, whose
+    rank is `⌊N · t⌋`.
+- **Pattern continuity (the metric).** Over blank paper off ink and on the
+  black drum, the dots printed in a band at Chebyshev distance `d` from the
+  type (the DOM's marks OR the page's ink), divided by the dots the screen
+  prints in that band with no knockout at all, same page and texture: 1 is a
+  pattern that runs on as if the type were not there, 0 a band cleared.
+  Bands `1 px – c`, `c – 2c`, `2c – 3c`; *near* is `1 px – 3c`. On live
+  shots, where no unsuppressed print exists, a band's dots are normalised
+  instead by the far-field density (`d ≥ 3c`) of each 64 px tile.
+- **Exactness.** Ranks, lattice cells, integer boxes and a boolean guard: no
+  float enters the cut but the first level, which the three implementations
+  already share (`line > f32(½ / (2·cell)²)`). On the GPU the core is R8
+  (the dom pass, a row pass over the marks, a row and a column pass over the
+  ink), and the dots pass writes one R8 texel per lattice centre over the
+  frame at any anchor (`⌊(W + 2·cell − 2) / cell⌋ + 2` wide): it walks its
+  diamond, skips pixels outside the frame before any division, skips pixels
+  another centre owns, and reads the rank from the tile. Tile coordinates are
+  non-negative throughout, so no `/` or `%` sees a negative operand.
+- **Contract 6.** `PRINT_CONTRACT` is 6 on both sides: a separation's knockout
+  is part of what a local print must compute as the service does. The ink map
+  adds `marksClipped: true` when the client dropped marks (the budget, or the
+  header's bytes, which reserve room for it); the local print measures the
+  DOM's marks for every kind; a service that takes marks receives them for
+  every style. A row under another contract carries no texture terms for this
+  client (`parsePrint`): a blend from it prints on the service path, and a
+  separation prints on the device from the page alone, by the client's own
+  knockout, with no model texture to match. A texture request under another
+  contract is refused.
+- **Verification.**
+  - Service tests (116): the core is a line box and one pixel around ink;
+    past a line's ends a cell; cuts are whole dots; the knockout moves with
+    the page at shifts 1, 5, 7 and 13, at either guard; it never moves with
+    the model's tone; over every near-paper colour off ink and a model of
+    black, at keeps that put the bound on a threshold and either side of it,
+    only counted ranks print, and ink keeps its coverage; absent or clipped
+    marks guard ink by a cell; the parser takes `marksClipped` and the header
+    limit counts it.
+  - Goldens: every separation case carries its DOM marks, the clipped flag
+    and the core; `lines-marks` (cell 6, keep 0.9, a model) sets two lines
+    of Hebrew 6 px apart under their boxes with a panel and its word over the
+    first line's end; `lines-marks-cell3` and `lines-marks-clipped` print the
+    same page at cell 3 and with its marks clipped. Web tests (214 in 17
+    files): `separateCpu` matches every case's core, knockout and screen
+    exactly; the knockout moves with the page; `inkMapOf` and
+    `withinHeaderBytes` flag clipped marks.
+  - GL harness, 460 results: the 37 separation results (every golden,
+    scrolled away, crossfades at 0 and 1) worst 0 on SwiftShader and Metal;
+    Metal worst 1 on 28 results, all in the blend's Lab far field (§6).
+  - Continuity, exact: the live marks and page shots with the riso texture
+    the model painted for them, printed by the cell-grid knockout and by
+    phase H's (continuity, `1 px – c` / `c – 2c` / near; dots inside a line
+    box or control):
+
+    | Frame | `1 px – c` | `c – 2c` | Near | Dots in boxes |
+    |---|---|---|---|---|
+    | front, 1600 × 900 | 0.14 → 0.54 | 0.46 → 0.97 | 0.45 → 0.79 | 999 → 0 |
+    | front, 390 × 844 | 0.09 → 0.37 | 0.58 → 0.96 | 0.45 → 0.71 | 175 → 0 |
+    | votes, 1600 × 900 | 0.02 → 0.17 | 0.71 → 0.98 | 0.14 → 0.30 | 140 → 0 |
+    | votes, 390 × 844 | 0.01 → 0.17 | 0.68 → 0.94 | 0.07 → 0.23 | 24 → 0 |
+
+    The `2c – 3c` band and the far field are 1.00 under both. Every ink pixel
+    prints the same bytes under both rules on all four frames.
+  - Continuity, live: riso through the service, two runs, each shot matched
+    at one moment - the print, the page under it, and the marks the print
+    used, read by the client's own `PageMotion` - with the style control,
+    which sits over the print, excluded. No dot inside a line box or a
+    control on any frame. Near band, far-field normalised: front 0.99–1.03
+    at 1600 × 900 and 0.52–0.63 at 390 × 844; votes 0.28–0.35 and
+    1.00–1.08. A live frame's continuity moves with the model's texture from
+    run to run; the exact table above compares the two rules on one texture.
+  - The blends, by phase G's white-box metric on the same live runs (offset
+    and local offset of kept paper from blank paper, print levels; *ink,
+    both*, %):
+
+    | Frame | Style | Offset | Local offset | Ink, both |
+    |---|---|---|---|---|
+    | front, 1600 × 900 | press | 1 → 1 | 1 → 1 | 90 → 90 |
+    | front, 1600 × 900 | clay | 1 → 1 | 1 → 1 | 100 → 100 |
+    | front, 1600 × 900 | woodcut | 1 → 1 | 1 → 1 | 100 → 100 |
+    | votes, 1600 × 900 | press | 1 → 1 | 1 → 1 | 92 → 92 |
+    | votes, 1600 × 900 | clay | 1 → 1 | 1 → 1 | 98 → 98 |
+    | votes, 1600 × 900 | woodcut | 1 → 1 | 1 → 1 | 98 → 98 |
+    | front, 390 × 844 | press | 1 → 1 | 0 → 0 | 84 → 84 |
+    | front, 390 × 844 | clay | 1 → 1 | 1 → 1 | 100 → 100 |
+    | front, 390 × 844 | woodcut | 1 → 1 | 1 → 1 | 100 → 100 |
+    | votes, 390 × 844 | press | 1 → 1 | 1 → 1 | 92 → 92 |
+    | votes, 390 × 844 | clay | 2 → 1 | 0 → 0 | 96 → 96 |
+    | votes, 390 × 844 | woodcut | 1 → 1 | 1 → 1 | 96 → 96 |
+
+  - R12, by the e2e spec's procedure at 1600 × 900 (Metal, M2 Pro), two runs:
+
+    | Style | Display fps | Capture fps | Input to print |
+    |---|---|---|---|
+    | riso | 60 | 59–60 | 36–37 ms |
+    | press | 60 | 60 | 38–40 ms |
+    | clay | 60 | 59–60 | 38–39 ms |
+    | woodcut | 60 | 60 | 33–36 ms |
+
+- **Known limits.**
+  - Lines set closer than a dot's reach keep no dots between them: the phone
+    front paragraph's line boxes are 22 px tall at a 24.5 px pitch, 2.5 px
+    apart, and the paragraph reads as one block with the pattern at its
+    sides. Rows closer than two cells (the votes frame's tabs, chips and
+    lists) keep 17 % of the pattern within a cell of a box and 94–98 %
+    beyond it.
+  - A glyph drawn outside its line box (a swash, an overhang, a text shadow)
+    is guarded by its ink's pixel alone.
+  - Clipped or absent marks guard ink by a cell, square: the frame's text
+    keeps no dots in its word spaces, and its pattern stops a cell short.
+  - Blank paper where the model's tone just passes the first ranks prints
+    single one-pixel dots, the screen's lightest tint (§6).
+  - `::before` / `::after` text and SVG `<text>` have no line box; they are
+    guarded by their ink.
+
 ## 4. Model
 
 Local: SDXS-512-DreamShaper with the SDXS sketch ControlNet, one step, fp16 on
@@ -1455,3 +1654,5 @@ Preview-only. Blockers before any hosted exposure:
 | Codex (gpt-5, read-only) | The paper's move: per-channel scaling toward the paper's end and its byte table, the derived share and its edge cases, CPU-built tables, narrowed exactness | 2026-09-28 | Incorporated |
 | Codex (gpt-5, read-only) | Each mark on its own ground: DOM grounds and their keys, tones measured on the model's grid, material per ground and its fallback, the integer move and bucketed encode, polarity and crossing of grey prints, GL integer textures, contract 5 and the service path, R12 cost | 2026-09-28 | Incorporated |
 | Codex (gpt-5, read-only) | Grounds as built: the print on either side and the move's end, footprint plane on the grid, scope of the side and ink guarantees over coloured grounds, client and service measurement paths, per-frame row uploads | 2026-09-28 | Incorporated |
+| Codex (gpt-6-astra, read-only) | The screen up to the type: line boxes and the ink's ring as the core, whole-dot cuts on the screen's lattice and its tie rule, reach from the style's keep and its float32 margin, completeness of the DOM's marks (word spaces, clipped marks), GPU ownership at boundaries, contract 6, the continuity metric | 2026-09-28 | Incorporated |
+| Codex (gpt-6-astra, read-only) | Phase H as built: reach and whole-dot parity across numpy, TS and GLSL, clipped marks and white-space text nodes, rows under another contract, earlier guarantees, the live measurement's capture and scan, derived literals | 2026-09-28 | Incorporated |

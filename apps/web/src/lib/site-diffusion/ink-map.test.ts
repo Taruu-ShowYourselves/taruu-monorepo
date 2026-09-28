@@ -99,6 +99,9 @@ describe("inkMapOf, the DOM's marks", () => {
       [1, 10, 0, 5, 5],
       [1, 20, 0, 5, 5],
     ]);
+    // A separation must know its text is not all vouched for (phase H).
+    expect(inkMapOf(marks, capture, 2).marksClipped).toBe(true);
+    expect(inkMapOf(marks, capture, 3)).not.toHaveProperty('marksClipped');
     expect(inkMapOf([{ kind: 'occluder', rect: rect(0) }], capture, 2)).not.toHaveProperty('marks');
   });
 });
@@ -115,9 +118,11 @@ describe('withinHeaderBytes', () => {
   const header = { type: 'restyle', revision: 1, inkMap };
   const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
 
-  it('drops marks from the head until the header fits', () => {
+  it('drops marks from the head until the header fits, and says so', () => {
     const fitted = withinHeaderBytes(header, bytes(header) - 10);
-    expect(fitted?.inkMap.marks).toEqual(inkMap.marks?.slice(-3));
+    // Ten bytes over, and the flag takes room of its own: three marks give way.
+    expect(fitted?.inkMap.marks).toEqual(inkMap.marks?.slice(-1));
+    expect(fitted?.inkMap.marksClipped).toBe(true);
     expect(bytes(fitted)).toBeLessThanOrEqual(bytes(header) - 10);
     expect(withinHeaderBytes(header, bytes(header))).toEqual(header);
   });
