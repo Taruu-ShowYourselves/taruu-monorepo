@@ -11,15 +11,7 @@ import { CIVIC_VOTES_COPY } from '@/components/press/sections/civic-votes/copy';
 import type { Locale } from '@/lib/i18n';
 import { localePath } from '@/lib/i18n/config';
 import { isOpenAt, type CivicBallot } from '@/lib/living-consensus/ballot';
-import {
-  agree,
-  countOf,
-  formatCivicDay,
-  formatTimeLeft,
-} from '@/lib/living-consensus/civic-format';
-import { composeQueue } from '@/lib/living-consensus/civic-votes';
-import { isUnanswered, sharesOf, type ClosedRecord } from '@/lib/living-consensus/closed';
-import { CIVIC_VOTES } from '@/lib/living-consensus/params';
+import type { ClosedRecord } from '@/lib/living-consensus/closed';
 import { drawPage, fontOf } from '@/lib/zero-dom/guide';
 import {
   answerAt,
@@ -29,43 +21,22 @@ import {
   type AnswerPlace,
   type ModelFrame,
   type Page,
-  type ScreenContent,
   type TypeMetrics,
 } from '@/lib/zero-dom/layout';
 import { VERSIONS, ZERO_DOM_LIMITS, type Version } from '@/lib/zero-dom/limits';
 import { openFrameChannel } from './channel';
+import { composeDay, SURFACE_WORDS, type Civic } from './day';
 import { createPresenter, type Keyframe, type Lift, type Scene } from './present';
 
 const { type, present, input } = ZERO_DOM_LIMITS;
-
-/** The surface's own words; everything else is the civic section's copy. */
-const COPY: Record<
-  Locale,
-  { place: (at: number, of: number) => string; open: (count: number) => string }
-> = {
-  he: {
-    place: (at, of) => `שאלה ${at} מתוך ${of}`,
-    open: (count) =>
-      agree('he', countOf(count, 'he'), {
-        one: 'שאלה אחת פתוחה עכשיו - גללו למטה כדי לענות',
-        other: `${countOf(count, 'he').text} שאלות פתוחות עכשיו - גללו למטה כדי לענות`,
-      }),
-  },
-  en: {
-    place: (at, of) => `Question ${at} of ${of}`,
-    open: (count) =>
-      agree('en', countOf(count, 'en'), {
-        one: 'One question is open now - scroll down to answer',
-        other: `${countOf(count, 'en').text} questions are open now - scroll down to answer`,
-      }),
-  },
-};
 
 interface Screen {
   /** `<kind or vote id>.<page>`: the screen's identity in the URL and in history. */
   readonly id: string;
   /** The open ballot a question screen asks; null on every other screen. */
   readonly ballot: CivicBallot | null;
+  /** A choice's id to the root of the screen it opens. */
+  readonly opens: Readonly<Record<string, string>>;
   readonly page: Page;
   /** Everything the keyframe depends on; a keyframe under another key is stale. */
   readonly key: string;
@@ -136,19 +107,13 @@ async function typeMetrics(fontUrl: string): Promise<TypeMetrics> {
   return { fontPx, width: (text) => context.measureText(text).width };
 }
 
-interface Civic {
-  readonly municipality: string;
-  readonly open: readonly CivicBallot[];
-  readonly record: ClosedRecord | null;
-}
-
 async function readCivic(municipality: string): Promise<Civic> {
   const query = `municipality=${encodeURIComponent(municipality)}`;
   const [open, record] = await Promise.all([
     fetch(`/api/civic-ballots?${query}`).then(async (response) => {
       if (!response.ok) throw new Error(`civic ballots ${response.status}`);
       const body = (await response.json()) as { ballots: CivicBallot[] };
-      return composeQueue(body.ballots, Date.now()).queue;
+      return body.ballots;
     }),
     // The record is what was decided; the day's questions stand without it.
     fetch(`/api/civic-record?${query}`)
@@ -159,93 +124,6 @@ async function readCivic(municipality: string): Promise<Civic> {
   return { municipality, open, record };
 }
 
-/**
- * The day in order: what is on the table, each open question, then what was
- * decided - the record's summary and its latest closures with their results.
- */
-function contentsOf(
-  civic: Civic,
-  locale: Locale,
-  version: Version,
-  now: number
-): { id: string; ballot: CivicBallot | null; content: ScreenContent }[] {
-  const t = CIVIC_VOTES_COPY[locale];
-  const words = COPY[locale];
-  const town = civic.municipality;
-  const answered = (count: number) => t.answeredCount(countOf(count, locale));
-  const cover = {
-    id: 'cover',
-    ballot: null,
-    content: { header: `${t.kicker} · ${town}`, body: [words.open(civic.open.length)] },
-  };
-  const questions = civic.open.map((ballot, index) => {
-    const left = formatTimeLeft(ballot.vote.endDate, now, locale);
-    const place = [
-      words.place(index + 1, civic.open.length),
-      left ? t.closes(left) : null,
-      ballot.vote.participants > 0 ? answered(ballot.vote.participants) : null,
-    ];
-    return {
-      id: ballot.vote.id,
-      ballot,
-      content: {
-        header: place.filter(Boolean).join(' · '),
-        title: ballot.vote.title,
-        titleScale: version.titleScale,
-        body: [],
-        answers: ballot.options,
-      },
-    };
-  });
-  const record = civic.record;
-  if (!record) return [cover, ...questions];
-  const decidedFirst = version.order === 'record-first';
-  const days = countOf(CIVIC_VOTES.record.windowDays, locale);
-  const summary = {
-    id: 'record',
-    ballot: null,
-    content: {
-      header: `${t.recordTitle} · ${town}`,
-      body: [
-        record.closed
-          ? t.recordSummary(
-              countOf(record.unanswered, locale),
-              countOf(record.closed, locale),
-              days
-            )
-          : t.recordEmpty(days),
-      ],
-    },
-  };
-  const decided = record.recent.map((closed) => {
-    const shares = sharesOf(closed);
-    const day = formatCivicDay(closed.closedAt, locale);
-    const empty = isUnanswered(closed);
-    return {
-      id: `d-${closed.id}`,
-      ballot: null,
-      content: {
-        header: [day ? t.closedOn(day) : null, empty ? null : answered(closed.participants)]
-          .filter(Boolean)
-          .join(' · '),
-        title: closed.title,
-        titleScale: version.titleScale,
-        body: empty ? [t.closedEmpty] : [],
-        results: empty
-          ? []
-          : closed.results.map((result, index) => ({
-              label: result.label,
-              figure: `${countOf(result.votes, locale).text} · ${Math.round(shares[index] * 100)}%`,
-              share: shares[index],
-            })),
-      },
-    };
-  });
-  return decidedFirst
-    ? [cover, summary, ...decided, ...questions]
-    : [cover, ...questions, summary, ...decided];
-}
-
 function screensOf(
   civic: Civic,
   frame: ModelFrame,
@@ -253,7 +131,15 @@ function screensOf(
   locale: Locale,
   version: Version
 ): Screen[] {
-  return contentsOf(civic, locale, version, Date.now()).flatMap(({ id: root, ballot, content }) => {
+  const day = composeDay(version.variant, {
+    civic,
+    locale,
+    copy: CIVIC_VOTES_COPY[locale],
+    words: SURFACE_WORDS[locale],
+    titleScale: version.titleScale,
+    now: Date.now(),
+  });
+  return day.flatMap(({ id: root, ballot, content, opens }) => {
     let pages: Page[];
     try {
       pages = screenPages(content, frame, metrics);
@@ -269,6 +155,7 @@ function screensOf(
       return {
         id,
         ballot,
+        opens,
         page,
         key: [
           `${id}@${frame.width}x${frame.height}`,
@@ -475,7 +362,14 @@ async function main(): Promise<void> {
   const settled = (): Snapshot | null =>
     shown && transition === null && shown.key === screens[index]?.key ? shown : null;
   const activate = (answer: AnswerPlace) => {
-    const ballot = settled()?.screen.ballot;
+    const screen = settled()?.screen;
+    const opens = screen?.opens[answer.optionId];
+    if (opens) {
+      // A screen left to the readable site opens nothing.
+      if (screens.some(({ id }) => id.startsWith(`${opens}.`))) show(resolve(`${opens}.0`), 'push');
+      return;
+    }
+    const ballot = screen?.ballot;
     if (!ballot || !isOpenAt(ballot, Date.now())) return;
     const vote = localePath(locale, `/votes/${ballot.vote.id}`);
     window.location.assign(`${vote}?option=${encodeURIComponent(answer.optionId)}`);

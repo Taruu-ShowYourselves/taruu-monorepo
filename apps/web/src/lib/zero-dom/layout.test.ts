@@ -157,7 +157,7 @@ describe('screenPages headline', () => {
     (_, titleScale) => {
       for (const frame of [modelFrame(1440, 900), modelFrame(390, 844)]) {
         const pages = screenPages(
-          { header: 'שאלה 1 מתוך 12', title, titleScale, body: [], answers: options(3) },
+          { header: 'שאלה 1 מתוך 12', title, titleScale, body: [] },
           frame,
           metrics
         );
@@ -176,4 +176,56 @@ describe('screenPages headline', () => {
       }
     }
   );
+});
+
+describe('screenPages headline and answers', () => {
+  it('sets the headline at the floor rather than part it from its answers', () => {
+    const frame = modelFrame(1440, 900);
+    const title = Array.from({ length: 4 }, (_, index) => `כותרת${index}`).join(' ');
+    const content = { header: 'שאלה 1', title, body: ['מה עמדתך?'], answers: options(3) };
+    const floor = screenPages({ ...content, titleScale: 1 }, frame, metrics);
+    expect(floor[0].answers.length).toBeGreaterThan(0);
+    const large = screenPages({ ...content, titleScale: 3 }, frame, metrics);
+    const ends = large.reduce(
+      (last, { lines }, at) => (lines.some((line) => line.text.startsWith('כותרת')) ? at : last),
+      -1
+    );
+    expect(large.findIndex(({ answers }) => answers.length > 0)).toBe(ends);
+  });
+
+  it('lets the body give way before the answers move a page later', () => {
+    const frame = modelFrame(1440, 900);
+    const body = [Array.from({ length: 30 }, (_, index) => `מילה${index}`).join(' ')];
+    const content = { header: 'שאלה 1', title: 'קצר', body, answers: options(3) };
+    const pages = screenPages(content, frame, metrics);
+    expect(pages[0].answers.length).toBeGreaterThan(0);
+    expect(pages[0].lines.some(({ text }) => text.startsWith('מילה'))).toBe(false);
+  });
+
+  it('shows every answer of a phone ballot on one page with its question', () => {
+    const pages = screenPages(
+      {
+        header: 'שאלה 1 מתוך 12 · נסגר בעוד 16 שעות',
+        title: 'צמחים רעילים שתולים על מדרכות ציבוריות',
+        titleScale: 1.5,
+        body: ['תושבים העלו את זה. מה עמדתך?'],
+        answers: options(3),
+      },
+      modelFrame(390, 844),
+      metrics
+    );
+    const holding = pages.filter(({ answers }) => answers.length);
+    expect(holding).toHaveLength(1);
+    expect(holding[0].answers).toHaveLength(3);
+  });
+
+  it('keeps a large headline when its answers still share its page', () => {
+    const pages = screenPages(
+      { header: 'שאלה 1', title: 'קצר', titleScale: 1.5, body: [], answers: options(2) },
+      modelFrame(1440, 900),
+      metrics
+    );
+    expect(pages).toHaveLength(1);
+    expect(pages[0].lines.find(({ text }) => text === 'קצר')?.scale).toBe(1.5);
+  });
 });

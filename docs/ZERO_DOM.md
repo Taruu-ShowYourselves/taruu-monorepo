@@ -169,8 +169,9 @@ settled and asked again. Keyframes on screen or leaving it are never evicted.
 
 | Screen | Shows |
 |---|---|
-| question | the question, its line, its answers with their symbols, its place in the day's queue |
-| queue | the day's open questions as links |
+| question | its place, time left and who answered; the question; the prompt; its answers with their marks |
+| choices | a variant's index - a horizon's questions, the briefs, a pair, the record's way back to the open questions - each choice opening its screen |
+| record | how many topics closed in the window, and how many with no answer at all |
 | decided | a closed question with its recorded outcome |
 
 Order and content follow the civic-votes section (`docs/CIVIC_VOTES_SECTION.md`)
@@ -191,7 +192,9 @@ with the place line again. A word wider than the measure breaks between
 graphemes. Answers share one size: the most columns in which every answer's
 longest word fits beside its mark and the tallest label still fits a page. A
 page never splits an answer; answers are never dropped, shrunk below the floor or
-scrolled. A question whose answer no page can hold at the floor is left out of
+scrolled. A screen's answers are all in view as early as any setting allows:
+its headline steps down to the floor, then its body (the prompt) gives way,
+before either would push an answer a page later. A question whose answer no page can hold at the floor is left out of
 the surface and stays on the readable site - never cropped.
 
 **The day.** A cover (what is on the table in the town, how many questions are
@@ -202,22 +205,26 @@ bars in layout ink - one ink, no winner - or the record's words for a topic
 nobody answered. Closed results come from `GET /api/civic-record`, the
 section's own read (`closedBallots`, `composeRecord`).
 
-**Versions.** The day is set in five versions, each a row of the limits table's
-`VERSIONS` (`?v=` picks one; the first is the default): the material the model
-paints (a surface row, §8), how large a headline sets against the floor, and
-whether the day opens on what is open or on what was decided.
+**Versions.** Each version sets one of the civic section's variants
+(`docs/CIVIC_VOTES_SECTION.md` §5) as a day of screens, through the section's own
+composition (`src/zero/day.ts` over `composeQueue`, `composeHeadlines`,
+`composeBoard`, `composeDuel` and the closed record), on one material the model
+paints (a surface row, §8), with headlines at a size against the floor. A row of
+the limits table's `VERSIONS`; `?v=` picks one, the first is the default.
 
-| Version | Material | Headline | Opens on |
-|---|---|---|---|
-| board | warm cream cotton paper | 1 | the open questions |
-| poster | pale risograph paper, pink halftone grain | 1.5 | the open questions |
-| front | grey newsprint | 1.25 | what was decided |
-| receipt | cool white paper | 1 | what was decided |
-| wall | weathered concrete | 1.5 | the open questions |
+| Version | Variant | The day | Material | Headline |
+|---|---|---|---|---|
+| board | V1 Next Question | a cover, the queue one question at a time, then the record | warm cream cotton paper | 1 |
+| poster | V5 Headline Ballot | the lead, then the features at half the lead's lift, then the briefs as one screen of choices | pale risograph paper | 1.5 |
+| front | V7 What Was Decided | the month's count and a choice into the open questions, the latest closures, then the queue | grey newsprint | 1.25 |
+| receipt | V2 Closing Board | one screen per horizon listing its questions with their time left, then each question by deadline | cool white paper | 1 |
+| wall | V10 The Noticeboard | the board's cover, then the head of the queue as notices to the town | weathered concrete | 1.5 |
+| pick | V8 This or That | the queue two at a time; a pick opens its question, "neither" the next pair | pale risograph paper | 1 |
 
-A headline never sets below the floor, so a version changes emphasis and order,
-never legibility; a question no page holds at its scale is left to the readable
-site like any other.
+A screen's choices either answer its ballot (a question screen, §7) or open
+another screen of the day; a pick is navigation and is never recorded. A
+version changes emphasis, order and material, never legibility: a headline
+never sets below the floor.
 
 ## 5. Answers
 

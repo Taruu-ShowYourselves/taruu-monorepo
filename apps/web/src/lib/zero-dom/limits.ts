@@ -22,17 +22,19 @@ export const ANSWER_SYMBOLS = [
 export type AnswerSymbol = (typeof ANSWER_SYMBOLS)[number];
 
 /**
- * The surface's versions: one material the model paints (a surface style row of
- * services/diffusion-renderer surfaces.py, bench12), how large a question's
- * title sets, and whether the day opens on what is open or on what was
- * decided.
+ * The surface's versions: each sets one of the civic section's variants
+ * (docs/CIVIC_VOTES_SECTION.md §5) as a day of screens, on one material the
+ * model paints (a surface style row of services/diffusion-renderer
+ * surfaces.py, bench13 and bench14), with its headlines at `titleScale` times
+ * the type floor.
  */
 export const VERSIONS = [
-  { id: 'board', style: 'letterpress', titleScale: 1, order: 'open-first' },
-  { id: 'poster', style: 'poster', titleScale: 1.5, order: 'open-first' },
-  { id: 'front', style: 'newsprint', titleScale: 1.25, order: 'record-first' },
-  { id: 'receipt', style: 'receipt', titleScale: 1, order: 'record-first' },
-  { id: 'wall', style: 'wall', titleScale: 1.5, order: 'open-first' },
+  { id: 'board', variant: 'next', style: 'letterpress', titleScale: 1 },
+  { id: 'poster', variant: 'headline', style: 'poster', titleScale: 1.5 },
+  { id: 'front', variant: 'record', style: 'newsprint', titleScale: 1.25 },
+  { id: 'receipt', variant: 'closing', style: 'receipt', titleScale: 1 },
+  { id: 'wall', variant: 'noticeboard', style: 'wall', titleScale: 1.5 },
+  { id: 'pick', variant: 'duel', style: 'poster', titleScale: 1 },
 ] as const;
 
 export type Version = (typeof VERSIONS)[number];

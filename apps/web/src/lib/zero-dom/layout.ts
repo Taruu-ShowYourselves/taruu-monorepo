@@ -181,12 +181,32 @@ function answerGrid(
  * right to left, all of one width; none is dropped, shrunk or split across
  * pages. Results print in authoring order too, each with a bar as long as its
  * share - no winner is marked.
+ *
+ * A screen's answers are all in view as early as any setting of it allows: its
+ * headline steps down to the floor, and then its body gives way, before either
+ * would push an answer a page later - emphasis first, then instructions, never
+ * the answers. Among settings that complete the answers equally early, the
+ * fuller one is kept.
  */
 export function screenPages(
   content: ScreenContent,
   frame: ModelFrame,
   metrics: TypeMetrics
 ): Page[] {
+  if (!content.answers?.length) return setPages(content, frame, metrics);
+  const settings = [
+    content,
+    { ...content, titleScale: 1 },
+    { ...content, titleScale: 1, body: [] },
+  ];
+  const set = settings.map((setting) => setPages(setting, frame, metrics));
+  const complete = (pages: Page[]) =>
+    pages.reduce((last, { answers }, at) => (answers.length ? at : last), -1);
+  const earliest = Math.min(...set.map(complete));
+  return set.find((pages) => complete(pages) === earliest) ?? set[0];
+}
+
+function setPages(content: ScreenContent, frame: ModelFrame, metrics: TypeMetrics): Page[] {
   const options = content.answers ?? [];
   if (options.length > ANSWER_SYMBOLS.length) {
     throw new RangeError(`a ballot has at most ${ANSWER_SYMBOLS.length} answers on this surface`);

@@ -1,0 +1,339 @@
+/**
+ * The zero-DOM surface's day (docs/ZERO_DOM.md §4): the civic section's variants
+ * (docs/CIVIC_VOTES_SECTION.md §5) composed as model screens. Each variant is the
+ * section's own composition - `composeQueue`, `composeHeadlines`, `composeBoard`,
+ * `composeDuel`, the closed record - set as a run of screens; nothing here ranks,
+ * filters or counts on its own, and no open ballot's tally is read.
+ *
+ * A screen's answers either answer its ballot (a question screen) or open another
+ * screen (`opens`: a choice's id to the screen it opens) - a pick is navigation,
+ * never recorded.
+ */
+
+import type { CivicVotesCopy } from '@/components/press/sections/civic-votes/copy';
+import type { Locale } from '@/lib/i18n';
+import type { CivicBallot } from '@/lib/living-consensus/ballot';
+import {
+  agree,
+  countOf,
+  formatCivicDay,
+  formatTimeLeft,
+} from '@/lib/living-consensus/civic-format';
+import {
+  composeBoard,
+  composeDuel,
+  composeHeadlines,
+  composeQueue,
+} from '@/lib/living-consensus/civic-votes';
+import { isUnanswered, sharesOf, type ClosedRecord } from '@/lib/living-consensus/closed';
+import { CIVIC_VOTES } from '@/lib/living-consensus/params';
+import type { ScreenContent } from '@/lib/zero-dom/layout';
+import type { Version } from '@/lib/zero-dom/limits';
+
+/** The section's variants the surface sets as a day, named by the versions table. */
+export type DayVariant = Version['variant'];
+
+export interface Civic {
+  readonly municipality: string;
+  /** Every open ballot of the town; each variant composes its own selection. */
+  readonly open: readonly CivicBallot[];
+  readonly record: ClosedRecord | null;
+}
+
+export interface DayScreen {
+  /** The screen's root identity; its pages are `<id>.<page>`. */
+  readonly id: string;
+  /** The open ballot a question screen asks; null on every other screen. */
+  readonly ballot: CivicBallot | null;
+  readonly content: ScreenContent;
+  /** A choice's id to the root of the screen it opens. */
+  readonly opens: Readonly<Record<string, string>>;
+}
+
+/** The surface's own words; everything else is the civic section's copy. */
+export interface SurfaceWords {
+  readonly place: (at: number, of: number) => string;
+  readonly open: (count: number) => string;
+}
+
+export const SURFACE_WORDS: Record<Locale, SurfaceWords> = {
+  he: {
+    place: (at, of) => `שאלה ${at} מתוך ${of}`,
+    open: (count) =>
+      agree('he', countOf(count, 'he'), {
+        one: 'שאלה אחת פתוחה עכשיו - גללו למטה כדי לענות',
+        other: `${countOf(count, 'he').text} שאלות פתוחות עכשיו - גללו למטה כדי לענות`,
+      }),
+  },
+  en: {
+    place: (at, of) => `Question ${at} of ${of}`,
+    open: (count) =>
+      agree('en', countOf(count, 'en'), {
+        one: 'One question is open now - scroll down to answer',
+        other: `${countOf(count, 'en').text} questions are open now - scroll down to answer`,
+      }),
+  },
+};
+
+export interface DayInput {
+  readonly civic: Civic;
+  readonly locale: Locale;
+  readonly copy: CivicVotesCopy;
+  readonly words: SurfaceWords;
+  /** A headline's size against the type floor (the version's emphasis). */
+  readonly titleScale: number;
+  readonly now: number;
+}
+
+const joined = (...parts: readonly (string | null | false)[]) => parts.filter(Boolean).join(' · ');
+
+/** An open question, answered on its own screen. */
+function question(
+  input: DayInput,
+  ballot: CivicBallot,
+  header: string | null,
+  scale: number,
+  line: string
+): DayScreen {
+  const { copy, locale, now } = input;
+  const left = formatTimeLeft(ballot.vote.endDate, now, locale);
+  const { participants } = ballot.vote;
+  return {
+    id: ballot.vote.id,
+    ballot,
+    content: {
+      header: joined(
+        header,
+        left ? copy.closes(left) : null,
+        participants > 0 && copy.answeredCount(countOf(participants, locale))
+      ),
+      title: ballot.vote.title,
+      titleScale: scale,
+      body: [line],
+      answers: ballot.options,
+    },
+    opens: {},
+  };
+}
+
+/** A screen of choices, each opening the screen named by its id. */
+function choices(
+  id: string,
+  content: Omit<ScreenContent, 'answers'>,
+  picks: readonly { id: string; label: string; opens: string }[]
+): DayScreen {
+  return {
+    id,
+    ballot: null,
+    content: { ...content, answers: picks.map(({ id: pick, label }) => ({ id: pick, label })) },
+    opens: Object.fromEntries(picks.map((pick) => [pick.id, pick.opens])),
+  };
+}
+
+/** What was decided: the window's count, then the latest closures with their results. */
+function record(input: DayInput, toOpen: string | null): DayScreen[] {
+  const { civic, copy, locale, titleScale } = input;
+  const { record: closed } = civic;
+  if (!closed) return [];
+  const days = countOf(CIVIC_VOTES.record.windowDays, locale);
+  const summary = choices(
+    'record',
+    {
+      header: joined(copy.recordTitle, civic.municipality),
+      title: closed.closed
+        ? copy.recordSummary(
+            countOf(closed.unanswered, locale),
+            countOf(closed.closed, locale),
+            days
+          )
+        : copy.recordEmpty(days),
+      titleScale,
+      body: [],
+    },
+    toOpen ? [{ id: 'to-open', label: copy.toOpen, opens: toOpen }] : []
+  );
+  const decided = closed.recent.map((ballot): DayScreen => {
+    const shares = sharesOf(ballot);
+    const day = formatCivicDay(ballot.closedAt, locale);
+    const empty = isUnanswered(ballot);
+    return {
+      id: `d-${ballot.id}`,
+      ballot: null,
+      content: {
+        header: joined(
+          day && copy.closedOn(day),
+          !empty && copy.answeredCount(countOf(ballot.participants, locale))
+        ),
+        title: ballot.title,
+        titleScale,
+        body: empty ? [copy.closedEmpty] : [],
+        results: empty
+          ? []
+          : ballot.results.map((result, index) => ({
+              label: result.label,
+              figure: `${countOf(result.votes, locale).text} · ${Math.round(shares[index] * 100)}%`,
+              share: shares[index],
+            })),
+      },
+      opens: {},
+    };
+  });
+  return [summary, ...decided];
+}
+
+/** V1 Next Question: the day's queue one question at a time, then the record. */
+function next(input: DayInput): DayScreen[] {
+  const { civic, copy, words, titleScale, now } = input;
+  const { queue } = composeQueue(civic.open, now);
+  const cover: DayScreen = {
+    id: 'cover',
+    ballot: null,
+    content: {
+      header: joined(copy.kicker, civic.municipality),
+      body: [words.open(queue.length)],
+    },
+    opens: {},
+  };
+  const asked = queue.map((ballot, index) =>
+    question(input, ballot, words.place(index + 1, queue.length), titleScale, copy.prompt)
+  );
+  return [cover, ...asked, ...record(input, queue[0]?.vote.id ?? null)];
+}
+
+/**
+ * V5 Headline Ballot: the lead at the version's headline size, the features
+ * halfway between it and the floor, the briefs as one screen of choices, each
+ * opening its question at the floor.
+ */
+function headline(input: DayInput): DayScreen[] {
+  const { civic, copy, titleScale, now } = input;
+  const { lead, features, briefs } = composeHeadlines(civic.open, now);
+  const told = [
+    ...lead.map((ballot) => question(input, ballot, copy.kicker, titleScale, copy.prompt)),
+    ...features.map((ballot) =>
+      question(input, ballot, copy.kicker, (1 + titleScale) / 2, copy.prompt)
+    ),
+  ];
+  if (!briefs.length) return [...told, ...record(input, null)];
+  const index = choices(
+    'briefs',
+    { header: joined(copy.kicker, civic.municipality), body: [copy.deck] },
+    briefs.map((ballot) => ({
+      id: ballot.vote.id,
+      label: ballot.vote.title,
+      opens: ballot.vote.id,
+    }))
+  );
+  const asked = briefs.map((ballot) => question(input, ballot, copy.kicker, 1, copy.prompt));
+  return [...told, index, ...asked, ...record(input, null)];
+}
+
+/** V7 What Was Decided: the record first, then the questions still open before they close too. */
+function decidedFirst(input: DayInput): DayScreen[] {
+  const { civic, copy, words, now } = input;
+  const { queue } = composeQueue(civic.open, now);
+  const asked = queue.map((ballot, index) =>
+    question(input, ballot, words.place(index + 1, queue.length), 1, copy.prompt)
+  );
+  const told = record(input, queue[0]?.vote.id ?? null);
+  return told.length ? [...told, ...asked] : next(input);
+}
+
+/**
+ * V2 Closing Board: one screen per horizon - its questions as choices, each with
+ * its time left - then every listed question in deadline order.
+ */
+function closing(input: DayInput): DayScreen[] {
+  const { civic, copy, locale, now } = input;
+  const groups = composeBoard(civic.open, now);
+  const boards = groups.map(({ horizon, rows, more }) =>
+    choices(
+      `h-${horizon}`,
+      {
+        header: joined(
+          copy.horizons[horizon],
+          civic.municipality,
+          more > 0 && copy.more(countOf(more, locale).text)
+        ),
+        body: [],
+      },
+      rows.map((ballot) => {
+        const left = formatTimeLeft(ballot.vote.endDate, now, locale);
+        return {
+          id: ballot.vote.id,
+          label: joined(ballot.vote.title, left && copy.closes(left)),
+          opens: ballot.vote.id,
+        };
+      })
+    )
+  );
+  const asked = groups
+    .flatMap(({ rows }) => rows)
+    .map((ballot) => question(input, ballot, null, 1, copy.prompt));
+  return [...boards, ...asked, ...record(input, null)];
+}
+
+/** V10 The Noticeboard: the head of the queue as notices addressed to the town. */
+function noticeboard(input: DayInput): DayScreen[] {
+  const { civic, copy, titleScale, now } = input;
+  const { queue } = composeQueue(civic.open, now);
+  const pinned = queue.slice(0, CIVIC_VOTES.noticeboard.notices);
+  const cover: DayScreen = {
+    id: 'cover',
+    ballot: null,
+    content: { header: copy.noticeTitle, body: [copy.noticeDeck] },
+    opens: {},
+  };
+  const notices = pinned.map((ballot) =>
+    question(input, ballot, copy.noticeTo(civic.municipality), titleScale, copy.noticeHow)
+  );
+  return [cover, ...notices, ...record(input, null)];
+}
+
+/**
+ * V8 This or That: the queue two at a time; a pick opens its question,
+ * "neither" sets both aside and opens the next pair. The pass runs through the
+ * queue once, as the section's first pass does.
+ */
+function duel(input: DayInput): DayScreen[] {
+  const { civic, copy, now } = input;
+  const ranked = composeQueue(civic.open, now).queue;
+  const none = { has: () => false };
+  const pairs: (readonly CivicBallot[])[] = [];
+  const seen = new Set<string>();
+  for (let round = 0; ; round += 1) {
+    const { pair } = composeDuel(ranked, none, seen, round);
+    if (!pair.length) break;
+    pairs.push(pair);
+    pair.forEach((ballot) => seen.add(ballot.vote.id));
+  }
+  const after = civic.record ? 'record' : null;
+  const rounds = pairs.map((pair, round) => {
+    const onward = round + 1 < pairs.length ? `pair-${round + 1}` : after;
+    return choices(`pair-${round}`, { header: copy.duelPrompt, body: [] }, [
+      ...pair.map((ballot) => ({
+        id: ballot.vote.id,
+        label: ballot.vote.title,
+        opens: ballot.vote.id,
+      })),
+      ...(onward && pair.length > 1
+        ? [{ id: 'neither', label: copy.duelNeither, opens: onward }]
+        : []),
+    ]);
+  });
+  const asked = pairs.flat().map((ballot) => question(input, ballot, null, 1, copy.prompt));
+  return [...rounds, ...asked, ...record(input, null)];
+}
+
+const COMPOSERS: Record<DayVariant, (input: DayInput) => DayScreen[]> = {
+  next,
+  headline,
+  record: decidedFirst,
+  closing,
+  noticeboard,
+  duel,
+};
+
+/** The day of a variant, in the order it is stepped through. */
+export const composeDay = (variant: DayVariant, input: DayInput): DayScreen[] =>
+  COMPOSERS[variant](input);
