@@ -5,8 +5,10 @@ import { municipalityCivicStats } from '@/server/read/municipality-stats';
 import { governmentStats } from '@/server/read/government';
 import { civicMandate } from '@/server/read/mandate';
 import { localePrefix, type Locale } from '@/lib/i18n';
-import { LedgerMark, type LedgerMarkKind } from '../ledgerMarks';
+import { LedgerMark } from '../ledgerMarks';
+import { CARD_MARKS, CARD_SLOTS, DEMO_AUTHORITIES, DEMO_GOV } from '@sync/civic/press/field';
 import { MandateSheet } from './MandateSheet';
+import { STAGE_COPY as COPY } from '@sync/civic/press/BeatStages.copy';
 import styles from './BeatStages.module.css';
 
 /**
@@ -29,74 +31,12 @@ import styles from './BeatStages.module.css';
 const he = (value: number, locale: Locale) =>
   value.toLocaleString(locale === 'he' ? 'he-IL' : 'en-US');
 
-interface StageCopy {
-  ballotsUnit: string;
-  scoresKicker: string;
-  scoreGovernment: string;
-  scoreRepresentation: string;
-  scoreEngagement: string;
-  scoreTrust: string;
-  scoreUnmeasured: string;
-  authoritiesKicker: string;
-  mandateKicker: string;
-  mandateLead: string;
-  mandateEmpty: string;
-  mandateEmptyNote: string;
-  mandateShareUnit: string;
-  demoStamp: string;
-}
-
-const COPY: Record<Locale, StageCopy> = {
-  he: {
-    ballotsUnit: 'קולות',
-    scoresKicker: 'הדירוג · THE SCORE',
-    scoreGovernment: 'ציון הממשלה',
-    scoreRepresentation: 'ייצוגיות',
-    scoreEngagement: 'מעורבות',
-    scoreTrust: 'אמון',
-    scoreUnmeasured: 'טרם נמדד',
-    authoritiesKicker: 'רשויות · AUTHORITIES',
-    mandateKicker: 'המנדט האזרחי · THE MANDATE',
-    mandateLead: 'הוכרע על ידי האזרחים ש-',
-    mandateEmpty: 'המנדט עוד ריק.',
-    mandateEmptyNote: 'ההחלטה הראשונה תיכתב כאן ברגע שהצבעה תיסגר ברוב ברור.',
-    mandateShareUnit: 'רוב',
-    demoStamp: 'הדגמה',
-  },
-  en: {
-    ballotsUnit: 'votes',
-    scoresKicker: 'THE SCORE',
-    scoreGovernment: 'Government score',
-    scoreRepresentation: 'Representation',
-    scoreEngagement: 'Engagement',
-    scoreTrust: 'Trust',
-    scoreUnmeasured: 'Not measured yet',
-    authoritiesKicker: 'AUTHORITIES',
-    mandateKicker: 'THE CIVIC MANDATE',
-    mandateLead: 'The residents decided that',
-    mandateEmpty: 'The mandate is still empty.',
-    mandateEmptyNote:
-      'The first decision is written here the moment a ballot closes with a clear majority.',
-    mandateShareUnit: 'majority',
-    demoStamp: 'demo',
-  },
-};
-
 /** Where a stage's cards hang in the field, clear of the centred beat column. */
-const CARD_SLOTS = [
-  { x: '3%', y: '10%', depth: 0.9 },
-  { x: '70%', y: '8%', depth: 0.55 },
-  { x: '74%', y: '46%', depth: 0.95 },
-  { x: '2%', y: '52%', depth: 0.45 },
-  { x: '10%', y: '78%', depth: 0.72 },
-  { x: '64%', y: '76%', depth: 0.5 },
-] as const;
-
 function slotStyle(index: number) {
   const slot = CARD_SLOTS[index % CARD_SLOTS.length];
   return {
-    '--card-x': slot.x,
-    '--card-y': slot.y,
+    '--card-x': `${slot.x * 100}%`,
+    '--card-y': `${slot.y * 100}%`,
     '--depth': slot.depth,
   } as React.CSSProperties;
 }
@@ -121,13 +61,6 @@ interface ScoreCard {
  * towns mixed because that is the shape a real reading would take - a wall
  * of positives would be the one dishonest way to fill this in.
  */
-const DEMO_GOV = { overall: -38, representation: -52, engagement: 21 } as const;
-const DEMO_AUTHORITIES = [
-  { municipality: 'בת ים', score: 34, openTopics: 46 },
-  { municipality: 'חיפה', score: 27, openTopics: 21 },
-  { municipality: 'עכו', score: -18, openTopics: 27 },
-] as const;
-
 /**
  * The score cards, on the same signed −100..+100 track the government and
  * municipality profiles use. An unmeasured axis prints an em-dash and says so
@@ -199,14 +132,6 @@ export async function BeatScoresStage({ locale }: { locale: Locale }) {
   /* Each card carries its own instrument (see ledgerMarks): the reading and
      the drawing of it, the way the opening field prints its figures. One
      kind per slot, never repeated. */
-  const MARK_KINDS: readonly LedgerMarkKind[] = [
-    'ring',
-    'bars',
-    'dots',
-    'tally',
-    'trace',
-    'hatch',
-  ];
 
   return (
     <div className={styles.stage} aria-hidden>
@@ -237,7 +162,7 @@ export async function BeatScoresStage({ locale }: { locale: Locale }) {
           {/* The instrument draws the reading's magnitude on the 0-100 face. */}
           <LedgerMark
             className={styles.scoreMark}
-            kind={MARK_KINDS[index % MARK_KINDS.length]}
+            kind={CARD_MARKS[index % CARD_MARKS.length]}
             value={card.score === null ? null : Math.abs(card.score)}
           />
           {/* Zero is drawn, and the bar runs from it, so the length of the bar

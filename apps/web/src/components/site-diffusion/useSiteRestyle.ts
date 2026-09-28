@@ -1,5 +1,7 @@
 'use client';
 
+import type { RestyleStatus } from '@sync/civic/press/LiveStyle.copy';
+
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { packMessage, unpackMessage } from '@/lib/living-consensus/frame-protocol';
 import { reconnectDelayMs } from '@/lib/living-consensus/live';
@@ -11,14 +13,7 @@ import { SITE_DIFFUSION } from '@/lib/site-diffusion/params';
 import { DiffusionLayer, type FrameDraw } from '../press/sections/living-consensus/diffusion-layer';
 import { PageMotion, type TrackedPose } from './page-motion';
 
-export type RestyleStatus =
-  | 'off'
-  | 'requesting'
-  | 'connecting'
-  | 'streaming'
-  | 'reconnecting'
-  | 'unsupported'
-  | 'denied';
+export type { RestyleStatus };
 
 /* Element Capture (Chrome): restrict a tab-capture track to one element's pixels. */
 interface RestrictionTargetStatic {

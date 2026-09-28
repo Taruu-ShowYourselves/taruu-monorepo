@@ -15,41 +15,9 @@
  */
 
 import type { CSSProperties } from 'react';
+import { decade, digits, fill, type LedgerMarkKind } from '@sync/civic/press/ledger-marks';
 
-export type LedgerMarkKind =
-  | 'bars'
-  | 'dots'
-  | 'tally'
-  | 'ring'
-  | 'trace'
-  | 'hatch'
-  | 'plate';
-
-/** The decade above a figure: 267 -> 1000, 46 -> 100, 7013 -> 10000. */
-function decade(value: number): number {
-  const magnitude = Math.max(1, Math.abs(value));
-  return 10 ** Math.ceil(Math.log10(magnitude + 1));
-}
-
-/**
- * Where a figure sits inside its own decade, 0-1.
- *
- * Deliberately not normalised across the eight metrics: 46 municipalities and
- * 67,783 posts share no scale, and a bar chart that put them on one would be
- * a lie told for the sake of a tidy row.
- */
-function fill(value: number): number {
-  return Math.min(1, Math.max(0.06, value / decade(value)));
-}
-
-/** Digits of a figure, which is what gives each trace its own silhouette. */
-function digits(value: number): number[] {
-  const out = Math.trunc(Math.abs(value))
-    .toString()
-    .split('')
-    .map((digit) => Number(digit));
-  return out.length ? out : [0];
-}
+export type { LedgerMarkKind };
 
 const VIEW_W = 96;
 const VIEW_H = 30;
