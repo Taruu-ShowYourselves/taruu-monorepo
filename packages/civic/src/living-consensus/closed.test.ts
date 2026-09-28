@@ -26,8 +26,8 @@ describe('closed-ballot record', () => {
 
   it('keeps results in authoring order, whoever leads (neutrality)', () => {
     const [ballot] = composeRecord([closed('x', 1, [1, 9])]).recent;
-    expect(ballot?.results.map((result) => result.label)).toEqual(['o0', 'o1']);
-    expect(sharesOf(ballot!)).toEqual([0.1, 0.9]);
+    expect(ballot.results.map((result) => result.label)).toEqual(['o0', 'o1']);
+    expect(sharesOf(ballot)).toEqual([0.1, 0.9]);
   });
 
   it('never divides by zero for a ballot nobody answered', () => {

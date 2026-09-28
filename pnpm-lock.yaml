@@ -468,9 +468,15 @@ importers:
       '@types/node':
         specifier: ^22.0.0
         version: 22.19.3
+      eslint:
+        specifier: ^9
+        version: 9.39.2(jiti@2.7.0)
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
+      typescript-eslint:
+        specifier: ^8
+        version: 8.70.1(eslint@9.39.2(jiti@2.7.0))(typescript@5.9.3)
       vitest:
         specifier: ^1.0.0
         version: 1.6.1(@types/node@22.19.3)(jsdom@20.0.3(bufferutil@4.1.0)(utf-8-validate@6.0.6))(lightningcss@1.32.0)(terser@5.44.1)

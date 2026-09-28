@@ -109,7 +109,7 @@ describe('civic votes compositions', () => {
       options: [...ballot('x', 5).options].reverse(),
     };
     const [printed] = composeQueue([swapped], NOW).queue;
-    expect(printed?.options.map((option) => option.id)).toEqual(['x-b', 'x-a']);
+    expect(printed.options.map((option) => option.id)).toEqual(['x-b', 'x-a']);
   });
 
   it('sets the agenda by open count per category, unclassified last', () => {

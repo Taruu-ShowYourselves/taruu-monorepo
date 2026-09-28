@@ -52,7 +52,7 @@ export function unpackMessage(
   if (4 + length > buffer.byteLength) return null;
   try {
     const header = JSON.parse(decoder.decode(new Uint8Array(buffer, 4, length))) as ServiceHeader;
-    if (!['frame', 'dropped', 'error'].includes(header?.type)) return null;
+    if (!['frame', 'dropped', 'error'].includes(header.type)) return null;
     return { header, payload: new Uint8Array(buffer, 4 + length) };
   } catch {
     return null;

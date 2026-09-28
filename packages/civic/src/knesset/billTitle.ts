@@ -111,7 +111,7 @@ export function formatBillTitle(raw: string): BillTitle {
   const qualifiers: string[] = [];
   let rest = clause;
   if (clause) {
-    const amendment = clause.match(AMENDMENT);
+    const amendment = AMENDMENT.exec(clause);
     if (amendment) {
       qualifiers.push(`תיקון ${amendment[1]}`);
       // `תיקון מס' 29 - הוראת שעה` keeps the part the number was qualifying.
