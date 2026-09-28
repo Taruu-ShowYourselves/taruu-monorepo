@@ -81,6 +81,11 @@ What it draws from a UI guide (Hebrew headline, a line, outlined answers):
   them (bench11). Every pixel is still the model decoder's output; the letter
   shapes are the site's font. This is the one-step form of glyph-latent
   conditioning (AnyText, TextDiffuser) and costs one encoder pass per frame.
+- Materials: a prompt naming an object - a sheet, a receipt, a poster on a wall -
+  paints that object in a scene wherever the guide is empty (curls, crumples, a
+  tabletop). Asking for the texture edge to edge, top-down, keeps the whole frame
+  one material (bench13, bench14). A dark material (chalkboard) loses the glyph
+  difference, which is ink on light paper (bench12).
 - Marks: ten neutral marks classify as themselves in every panel position across
   eight noise phases when drawn without a panel outline at two thirds of the
   answer's line (bench7: circle, triangle, diamond, hexagon, double bar,
@@ -196,6 +201,23 @@ all), then its latest closures, each with its results in authoring order as
 bars in layout ink - one ink, no winner - or the record's words for a topic
 nobody answered. Closed results come from `GET /api/civic-record`, the
 section's own read (`closedBallots`, `composeRecord`).
+
+**Versions.** The day is set in five versions, each a row of the limits table's
+`VERSIONS` (`?v=` picks one; the first is the default): the material the model
+paints (a surface row, §8), how large a headline sets against the floor, and
+whether the day opens on what is open or on what was decided.
+
+| Version | Material | Headline | Opens on |
+|---|---|---|---|
+| board | warm cream cotton paper | 1 | the open questions |
+| poster | pale risograph paper, pink halftone grain | 1.5 | the open questions |
+| front | grey newsprint | 1.25 | what was decided |
+| receipt | cool white paper | 1 | what was decided |
+| wall | weathered concrete | 1.5 | the open questions |
+
+A headline never sets below the floor, so a version changes emphasis and order,
+never legibility; a question no page holds at its scale is left to the readable
+site like any other.
 
 ## 5. Answers
 

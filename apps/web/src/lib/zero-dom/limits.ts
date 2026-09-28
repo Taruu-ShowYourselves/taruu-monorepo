@@ -21,6 +21,22 @@ export const ANSWER_SYMBOLS = [
 
 export type AnswerSymbol = (typeof ANSWER_SYMBOLS)[number];
 
+/**
+ * The surface's versions: one material the model paints (a surface style row of
+ * services/diffusion-renderer surfaces.py, bench12), how large a question's
+ * title sets, and whether the day opens on what is open or on what was
+ * decided.
+ */
+export const VERSIONS = [
+  { id: 'board', style: 'letterpress', titleScale: 1, order: 'open-first' },
+  { id: 'poster', style: 'poster', titleScale: 1.5, order: 'open-first' },
+  { id: 'front', style: 'newsprint', titleScale: 1.25, order: 'record-first' },
+  { id: 'receipt', style: 'receipt', titleScale: 1, order: 'record-first' },
+  { id: 'wall', style: 'wall', titleScale: 1.5, order: 'open-first' },
+] as const;
+
+export type Version = (typeof VERSIONS)[number];
+
 export const ZERO_DOM_LIMITS = {
   /** Bumped when any row changes: a snapshot made under another version is stale. */
   version: 3,
@@ -37,8 +53,6 @@ export const ZERO_DOM_LIMITS = {
     minSide: 64,
     /** The service's longest accepted side (services/diffusion-renderer config `max_side`). */
     maxSide: 768,
-    /** The surface style row (services/diffusion-renderer surfaces.py). */
-    style: 'letterpress',
     /**
      * A request unanswered this long is settled as timed out and asked again:
      * bench6's slowest render in the budget (202 ms) with room for one queued

@@ -46,11 +46,12 @@ export interface TypeMetrics {
   readonly width: (text: string) => number;
 }
 
-/** One line of text, right-aligned at `right`, sitting on `baseline`. */
+/** One line of text, right-aligned at `right`, sitting on `baseline`, at `scale` times the floor. */
 export interface TextLine {
   readonly text: string;
   readonly right: number;
   readonly baseline: number;
+  readonly scale: number;
 }
 
 export interface AnswerPlace {
@@ -85,7 +86,10 @@ export interface ResultRow {
 export interface ScreenContent {
   /** Opens every page of the screen: its place in the day. */
   readonly header: string;
-  /** Paragraphs, in order. */
+  /** The screen's headline, set at `titleScale` times the floor. */
+  readonly title?: string;
+  readonly titleScale?: number;
+  /** Paragraphs after the title, in order. */
   readonly body: readonly string[];
   readonly answers?: readonly AnswerOption[];
   readonly results?: readonly ResultRow[];
@@ -202,9 +206,9 @@ export function screenPages(
   let answers: AnswerPlace[] = [];
   let bars: Box[] = [];
   let y = margin;
-  const line = (text: string) => {
-    lines.push({ text, right, baseline: y + baselineIn });
-    y += pitch;
+  const line = (text: string, scale = 1) => {
+    lines.push({ text, right, baseline: y + baselineIn * scale, scale });
+    y += pitch * scale;
   };
   const header = wrap(content.header, inner, metrics.width);
   const turn = () => {
@@ -213,7 +217,7 @@ export function screenPages(
     answers = [];
     bars = [];
     y = margin;
-    header.forEach(line);
+    header.forEach((text) => line(text));
   };
   /** Room for `height` more, turning the page when this one holds more than its header. */
   const room = (height: number) => {
@@ -223,7 +227,16 @@ export function screenPages(
   if (margin + (header.length + 1) * pitch > bottom) {
     throw new DoesNotFit('the header leaves no room on a page at the type floor');
   }
-  header.forEach(line);
+  header.forEach((text) => line(text));
+  if (content.title) {
+    const scale = content.titleScale ?? 1;
+    y += gap;
+    const scaled = (text: string) => metrics.width(text) * scale;
+    for (const text of wrap(content.title, inner, scaled)) {
+      room(pitch * scale);
+      line(text, scale);
+    }
+  }
   for (const paragraph of content.body) {
     y += gap;
     for (const text of wrap(paragraph, inner, metrics.width)) {
@@ -267,6 +280,7 @@ export function screenPages(
           text,
           right: x + grid.panelWidth - grid.mark - gap,
           baseline: y + panelPad + at * pitch + baselineIn,
+          scale: 1,
         })),
       });
     });
@@ -277,7 +291,7 @@ export function screenPages(
     const texts = wrap(`${result.label} · ${result.figure}`, inner, metrics.width);
     const bar = ink * layout.bar;
     room(texts.length * pitch + bar + gap);
-    texts.forEach(line);
+    texts.forEach((text) => line(text));
     const width = inner * Math.min(1, Math.max(0, result.share));
     if (width > 0) bars.push({ x: right - width, y, width, height: bar });
     y += bar + gap;
@@ -297,7 +311,7 @@ export interface QuestionContent {
 /** An open question's pages: its place, its title, its answers. */
 export const questionPages = (content: QuestionContent, frame: ModelFrame, metrics: TypeMetrics) =>
   screenPages(
-    { header: content.kicker, body: [content.title], answers: content.options },
+    { header: content.kicker, title: content.title, body: [], answers: content.options },
     frame,
     metrics
   );

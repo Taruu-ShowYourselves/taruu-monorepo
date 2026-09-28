@@ -37,6 +37,46 @@ PROMPTS: dict[str, str] = {
         "plain sheet of warm cream paper, letterpress, subtle grain, flat, "
         "blank, nothing printed, soft even light"
     ),
+    # The materials of the zero-DOM versions (bench12): each blank, so the
+    # glyphs are the only words on it.
+    "poster-v1": (
+        "blank risograph poster paper, off-white, faint red ink halftone texture at the "
+        "edges, flat print, nothing printed"
+    ),
+    "newsprint-v1": (
+        "plain grey newsprint paper, fine grain, flat, blank, nothing printed, soft even light"
+    ),
+    "receipt-v1": (
+        "plain white thermal receipt paper, long strip, slight curl, flat, blank, "
+        "nothing printed, soft light"
+    ),
+    "wall-v1": (
+        "plain paper poster glued on a rough concrete wall, blank, nothing printed, soft daylight"
+    ),
+    # The v1 materials paint a sheet as an object in a scene (curls, crumples, a
+    # tabletop) wherever the guide is empty; the v2 materials ask for the texture
+    # edge to edge (bench13, bench14). "Receipt" or "sheet" in a prompt still
+    # brings the object back, so neither word is used.
+    "paper-v4": (
+        "warm cream cotton paper texture, subtle grain, blank, full frame, top-down flat lay, "
+        "edge to edge texture, no objects, no edges, no shadows"
+    ),
+    "poster-v2": (
+        "pale off-white risograph paper texture, faint pink halftone grain, blank, full frame, "
+        "top-down flat lay, edge to edge texture, no objects, no edges, no shadows"
+    ),
+    "newsprint-v2": (
+        "grey newsprint paper texture, fine fibres, blank, full frame, top-down flat lay, "
+        "edge to edge texture, no objects, no edges, no shadows"
+    ),
+    "receipt-v2": (
+        "smooth cool white paper texture, macro, faint grain, blank, full frame, top-down flat "
+        "lay, edge to edge texture, no objects, no edges, no shadows"
+    ),
+    "wall-v2": (
+        "rough grey concrete wall texture, weathered, blank, full frame, top-down flat lay, "
+        "edge to edge texture, no objects, no edges, no shadows"
+    ),
 }
 
 
@@ -61,7 +101,11 @@ SURFACE_STYLES: tuple[SurfaceStyle, ...] = (
     # The model draws no legible Hebrew from a sketch (docs/ZERO_DOM.md §2,
     # bench8); its glyph difference at gain 1.3 keeps the letters readable at an
     # ink height of 32 model px on a paper-only prompt (bench11).
-    SurfaceStyle(id="letterpress", prompt_version="paper-v3", control=1.0, glyph_gain=1.3),
+    SurfaceStyle(id="letterpress", prompt_version="paper-v4", control=1.0, glyph_gain=1.3),
+    SurfaceStyle(id="poster", prompt_version="poster-v2", control=1.0, glyph_gain=1.3),
+    SurfaceStyle(id="newsprint", prompt_version="newsprint-v2", control=1.0, glyph_gain=1.3),
+    SurfaceStyle(id="receipt", prompt_version="receipt-v2", control=1.0, glyph_gain=1.3),
+    SurfaceStyle(id="wall", prompt_version="wall-v2", control=1.0, glyph_gain=1.3),
 )
 
 SURFACE_BY_ID: dict[str, SurfaceStyle] = {style.id: style for style in SURFACE_STYLES}

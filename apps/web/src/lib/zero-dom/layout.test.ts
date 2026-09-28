@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { answerAt, DoesNotFit, modelFrame, questionPages, wrap, type TypeMetrics } from './layout';
-import { ANSWER_SYMBOLS, ZERO_DOM_LIMITS } from './limits';
+import {
+  answerAt,
+  DoesNotFit,
+  modelFrame,
+  questionPages,
+  screenPages,
+  wrap,
+  type TypeMetrics,
+} from './layout';
+import { ANSWER_SYMBOLS, VERSIONS, ZERO_DOM_LIMITS } from './limits';
 
 const { model, type } = ZERO_DOM_LIMITS;
 
@@ -139,4 +147,33 @@ describe('questionPages', () => {
     expect(answerAt(page, box.x + box.width / 2, box.y + box.height / 2)).toBe(first);
     expect(answerAt(page, box.x - 1, box.y - type.inkFloor * 10)).toBeNull();
   });
+});
+
+describe('screenPages headline', () => {
+  const title = Array.from({ length: 12 }, (_, index) => `כותרת${index}`).join(' ');
+
+  it.each(VERSIONS.map(({ id, titleScale }) => [id, titleScale] as const))(
+    'sets the %s headline at %f times the floor, inside the frame, at the measure',
+    (_, titleScale) => {
+      for (const frame of [modelFrame(1440, 900), modelFrame(390, 844)]) {
+        const pages = screenPages(
+          { header: 'שאלה 1 מתוך 12', title, titleScale, body: [], answers: options(3) },
+          frame,
+          metrics
+        );
+        const lines = pages.flatMap((page) => page.lines);
+        const headline = lines.filter((line) => line.text.startsWith('כותרת'));
+        expect(headline.length).toBeGreaterThan(0);
+        expect(headline.map((line) => line.text).join(' ')).toBe(title);
+        for (const line of headline) {
+          expect(line.scale).toBe(titleScale);
+          expect(metrics.width(line.text) * line.scale).toBeLessThanOrEqual(frame.content.width);
+        }
+        for (const line of lines) {
+          expect(line.scale).toBeGreaterThanOrEqual(1);
+          expect(line.baseline).toBeLessThanOrEqual(frame.content.height);
+        }
+      }
+    }
+  );
 });

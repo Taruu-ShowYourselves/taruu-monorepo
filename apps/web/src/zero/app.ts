@@ -32,7 +32,7 @@ import {
   type ScreenContent,
   type TypeMetrics,
 } from '@/lib/zero-dom/layout';
-import { ZERO_DOM_LIMITS } from '@/lib/zero-dom/limits';
+import { VERSIONS, ZERO_DOM_LIMITS, type Version } from '@/lib/zero-dom/limits';
 import { openFrameChannel } from './channel';
 import { createPresenter, type Keyframe, type Lift, type Scene } from './present';
 
@@ -166,6 +166,7 @@ async function readCivic(municipality: string): Promise<Civic> {
 function contentsOf(
   civic: Civic,
   locale: Locale,
+  version: Version,
   now: number
 ): { id: string; ballot: CivicBallot | null; content: ScreenContent }[] {
   const t = CIVIC_VOTES_COPY[locale];
@@ -189,13 +190,16 @@ function contentsOf(
       ballot,
       content: {
         header: place.filter(Boolean).join(' · '),
-        body: [ballot.vote.title],
+        title: ballot.vote.title,
+        titleScale: version.titleScale,
+        body: [],
         answers: ballot.options,
       },
     };
   });
   const record = civic.record;
   if (!record) return [cover, ...questions];
+  const decidedFirst = version.order === 'record-first';
   const days = countOf(CIVIC_VOTES.record.windowDays, locale);
   const summary = {
     id: 'record',
@@ -224,7 +228,9 @@ function contentsOf(
         header: [day ? t.closedOn(day) : null, empty ? null : answered(closed.participants)]
           .filter(Boolean)
           .join(' · '),
-        body: empty ? [closed.title, t.closedEmpty] : [closed.title],
+        title: closed.title,
+        titleScale: version.titleScale,
+        body: empty ? [t.closedEmpty] : [],
         results: empty
           ? []
           : closed.results.map((result, index) => ({
@@ -235,16 +241,19 @@ function contentsOf(
       },
     };
   });
-  return [cover, ...questions, summary, ...decided];
+  return decidedFirst
+    ? [cover, summary, ...decided, ...questions]
+    : [cover, ...questions, summary, ...decided];
 }
 
 function screensOf(
   civic: Civic,
   frame: ModelFrame,
   metrics: TypeMetrics,
-  locale: Locale
+  locale: Locale,
+  version: Version
 ): Screen[] {
-  return contentsOf(civic, locale, Date.now()).flatMap(({ id: root, ballot, content }) => {
+  return contentsOf(civic, locale, version, Date.now()).flatMap(({ id: root, ballot, content }) => {
     let pages: Page[];
     try {
       pages = screenPages(content, frame, metrics);
@@ -264,7 +273,7 @@ function screensOf(
         key: [
           `${id}@${frame.width}x${frame.height}`,
           `${Math.round(frame.content.width)}x${Math.round(frame.content.height)}`,
-          `v${ZERO_DOM_LIMITS.version}#${digest(drawn).toString(36)}`,
+          `${version.style}v${ZERO_DOM_LIMITS.version}#${digest(drawn).toString(36)}`,
         ].join(':'),
       };
     });
@@ -283,8 +292,9 @@ async function guidePng(screen: Screen, frame: ModelFrame, fontPx: number): Prom
 async function main(): Promise<void> {
   const { canvas, config } = boot();
   const locale: Locale = config.get('locale') === 'en' ? 'en' : 'he';
-  const municipality =
-    new URL(window.location.href).searchParams.get('m') ?? config.get('municipality') ?? '';
+  const query = new URL(window.location.href).searchParams;
+  const municipality = query.get('m') ?? config.get('municipality') ?? '';
+  const version = VERSIONS.find(({ id }) => id === query.get('v')) ?? VERSIONS[0];
   const [metrics, civic] = await Promise.all([
     typeMetrics(config.get('font') ?? ''),
     readCivic(municipality),
@@ -354,7 +364,7 @@ async function main(): Promise<void> {
     presenter.resize(Math.round(width * ratio), Math.round(height * ratio));
     frame = modelFrame(width, height);
     generation += 1;
-    screens = screensOf(civic, frame, metrics, locale);
+    screens = screensOf(civic, frame, metrics, locale, version);
     show(resolve(current), 'replace');
   };
 
@@ -425,6 +435,7 @@ async function main(): Promise<void> {
         }
         channel.send({
           scene: next.key,
+          style: version.style,
           size: [order.model.width, order.model.height],
           phase: (digest(next.id) % 1000) / 1000,
           png,

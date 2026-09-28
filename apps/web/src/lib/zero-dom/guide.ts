@@ -155,8 +155,10 @@ export function drawPage(
   page.answers.forEach((answer) => drawMark(context, answer.symbol, answer.mark));
   page.bars.forEach(({ x, y, width, height }) => context.fillRect(x, y, width, height));
   context.fillStyle = GLYPH_INK;
-  const text = ({ text: value, right, baseline }: Page['lines'][number]) =>
+  const text = ({ text: value, right, baseline, scale }: Page['lines'][number]) => {
+    context.font = fontOf(fontPx * scale);
     context.fillText(value, right, baseline);
+  };
   page.lines.forEach(text);
   page.answers.forEach((answer) => answer.lines.forEach(text));
 }

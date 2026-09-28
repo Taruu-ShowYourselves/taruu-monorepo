@@ -16,6 +16,8 @@ import { ZERO_DOM_LIMITS } from '@/lib/zero-dom/limits';
 export interface GuideRequest {
   /** The snapshot key the guide depicts; echoed as the service's `scene`. */
   readonly scene: string;
+  /** The surface style row that paints it. */
+  readonly style: string;
   readonly size: readonly [number, number];
   readonly phase: number;
   readonly png: Uint8Array;
@@ -110,7 +112,7 @@ export function openFrameChannel({
 
   return {
     idle: () => socket?.readyState === WebSocket.OPEN && pending === null && !holding,
-    send({ scene, size, phase, png }) {
+    send({ scene, style, size, phase, png }) {
       if (!socket || socket.readyState !== WebSocket.OPEN || pending || holding) {
         onFailed(scene);
         return;
@@ -121,7 +123,7 @@ export function openFrameChannel({
         type: 'render',
         revision: of,
         phase,
-        style: ZERO_DOM_LIMITS.model.style,
+        style,
         scene,
         size,
       };
