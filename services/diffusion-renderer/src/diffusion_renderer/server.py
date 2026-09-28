@@ -22,6 +22,7 @@ import os
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 
+import numpy as np
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, UnidentifiedImageError
@@ -39,7 +40,7 @@ from .protocol import (
     pack,
     parse_request,
 )
-from .restyle import blend, material, separate, to_sketch
+from .restyle import blend, dominant_tone, material, separate, to_sketch
 from .styles import BY_ID, STYLES
 
 Request = RenderRequest | RestyleRequest | TextureRequest
@@ -176,7 +177,12 @@ def encode_jpeg(image: Image.Image) -> bytes:
     return buffer.getvalue()
 
 
-def render_sync(renderer: GuideRenderer, request: Request) -> tuple[bytes, float]:
+# A rendered request: its payload, the model's latency, and what its answer
+# header adds (a blend texture's tone).
+Rendered = tuple[bytes, float, dict[str, object]]
+
+
+def render_sync(renderer: GuideRenderer, request: Request) -> Rendered:
     if isinstance(request, TextureRequest):
         style = BY_ID[request.style]
         page = decode_image(request.frame_jpeg, config.max_side, "JPEG").convert("RGB")
@@ -186,9 +192,12 @@ def render_sync(renderer: GuideRenderer, request: Request) -> tuple[bytes, float
         texture = frame.image.convert("RGB")
         # A blend lays the model's material over the page (phase E); a
         # separation reads the model's lightness through its own screen.
-        if not style.separation:
-            texture = material(texture, model_input)
-        return encode_png(texture), frame.latency_ms
+        if style.separation:
+            return encode_png(texture), frame.latency_ms, {}
+        texture = material(texture, model_input)
+        # The material's paper, which the client prints the page's paper in (phase F).
+        tone = [int(value) for value in dominant_tone(np.asarray(texture))]
+        return encode_png(texture), frame.latency_ms, {"tone": tone}
     if isinstance(request, RestyleRequest):
         style = BY_ID[request.style]
         page = decode_image(request.frame_jpeg, config.max_frame_side, "JPEG").convert("RGB")
@@ -212,16 +221,17 @@ def render_sync(renderer: GuideRenderer, request: Request) -> tuple[bytes, float
             paper = request.palette.paper if request.palette is not None else None
             texture = material(frame.image.convert("RGB"), model_input)
             shown = blend(texture, page, style, paper, request.ink_map.marks)
-        return encode_jpeg(shown), frame.latency_ms
+        return encode_jpeg(shown), frame.latency_ms, {}
     guide = decode_image(request.guide_png, config.max_side)
     control = request.control if request.control is not None else config.default_control
     frame = renderer.render(guide, control, request.phase)
-    return encode_jpeg(frame.image), frame.latency_ms
+    return encode_jpeg(frame.image), frame.latency_ms, {}
 
 
 def answer_of(request: Request) -> dict[str, object]:
     """A rendered request's answer header. A texture names what it is and the
-    contract it is printed under; its payload is a PNG, every other a JPEG."""
+    contract it is printed under (a blend's also its tone, from the render);
+    its payload is a PNG, every other a JPEG."""
     header: dict[str, object] = {
         "type": "frame",
         "revision": request.revision,
@@ -240,7 +250,7 @@ async def run_session(
     incoming: Callable[[], Awaitable[bytes]],
     send: Callable[[bytes], Awaitable[None]],
     device: Device,
-    render: Callable[[Request], tuple[bytes, float]],
+    render: Callable[[Request], Rendered],
     max_side: int,
     max_frame_side: int | None = None,
 ) -> None:
@@ -279,11 +289,12 @@ async def run_session(
                 device.release()
                 continue
             try:
-                image, latency = await device.run(lambda request=request: render(request))
+                image, latency, fields = await device.run(lambda request=request: render(request))
             except ProtocolError as error:
                 await send(notice("error", reason=str(error), revision=request.revision))
                 continue
-            await send(pack({**answer_of(request), "latencyMs": round(latency, 1)}, image))
+            header = {**answer_of(request), **fields, "latencyMs": round(latency, 1)}
+            await send(pack(header, image))
 
     tasks = [asyncio.create_task(receive()), asyncio.create_task(work())]
     try:

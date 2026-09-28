@@ -14,6 +14,13 @@ and tables, so every implementation draws the same boundary. The DOM's own
 marks (phase D) are boxes the client measures and sends; with none, the blend
 is version 3's.
 
+Version 4 (phase F) prints a blend's paper in the material's tone: where the
+page keeps its own pixels - the core and the feather - each pixel is read as
+ink over the palette's paper, and the paper under it is replaced by the
+paper's print. How much of that replacement a pixel takes (`keep_table`) is an
+integer, and what each share does to each channel byte is a table of bytes
+(`tone_table`), so the replacement is the same bytes on every implementation.
+
 Published with each locally printed style (`Style.public`), so an older client
 never asks for a texture it would print differently.
 """
@@ -26,7 +33,7 @@ from collections.abc import Sequence
 import numpy as np
 from PIL import Image
 
-PRINT_CONTRACT = 3
+PRINT_CONTRACT = 4
 
 # The least contrast a meaningful mark keeps against what is next to it: WCAG
 # 2.x success criterion 1.4.11 (non-text contrast) - the floor below which a
@@ -212,6 +219,103 @@ def dom_marks(
         cols = slice(max(0, x), max(0, min(width, x + w)))
         plane[rows, cols] = bool(on)
     return plane
+
+
+# A pixel's share of the paper's replacement is counted in 256ths - the grid
+# of an 8-bit coverage - so a share is an integer every implementation holds.
+KEEP_BITS = 8
+KEEP_STEPS = 1 << KEEP_BITS
+
+
+def _light_of(colour: Sequence[int]) -> float:
+    """A colour's luma, read as the grey it prints at (float64 of the float32 table)."""
+    return float(LINEAR[int(luma(np.asarray(colour, dtype=np.uint8)[None, None])[0, 0])])
+
+
+# The luminance a mark contrasts with as well darker as lighter: (Y + F)^2 =
+# (1 + F) F. Paper lighter than this is printed on in ink that absorbs (the
+# page's type is darker); darker paper carries light type.
+_EVEN_LIGHT = math.sqrt((1 + _FLARE) * _FLARE) - _FLARE
+
+
+def _absorbs(page: float) -> bool:
+    """Whether type on paper of this light absorbs it: the paper is the light end."""
+    return page >= _EVEN_LIGHT
+
+
+def keep_table(paper: Sequence[int], prints: Sequence[Sequence[int]] = ()) -> np.ndarray:
+    """For each luma, the share of the paper's move (`tone_table`) a pixel of it takes, in 256ths.
+
+    A pixel is read as ink over the paper by contrast, as marks are: its luma
+    as the grey it prints at. It keeps every byte where it reads as a mark
+    (`MARK_CONTRAST`, WCAG's flare) against the page's paper and against every
+    paper it is printed on (`prints`) - on the dark side the darkest of those
+    edges, on the light side the lightest - and takes the whole move at the
+    paper. Between, the share that lands a grey of the paper's own colour on
+    the straight line from the ink's edge (kept) to the paper's print: with
+    the move a scaling toward the paper's dark end (`tone_table`), Y(1 - s(1 -
+    q/p)) = e + (Y - e)(q - e)/(p - e) gives s = t x p/Y, t the straight ramp
+    from the edge to the paper, whatever the print q; on dark paper the same
+    in 1 - Y, s = t x (1 - p)/(1 - Y). So such a grey moves toward the print
+    in order and never crosses it; a colour off the paper's hue lands near
+    that line. Float64 on the float32 table, rounded half up once.
+    """
+    page = _light_of(paper)
+    grounds = [page, *(_light_of(colour) for colour in prints)]
+    dark = min((ground + _FLARE) / MARK_CONTRAST - _FLARE for ground in grounds)
+    light = max(MARK_CONTRAST * (ground + _FLARE) - _FLARE for ground in grounds)
+    levels = LINEAR.astype(np.float64)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ramp = np.where(
+            levels < page, (levels - dark) / (page - dark), (light - levels) / (light - page)
+        )
+        scale = page / levels if _absorbs(page) else (1 - page) / (1 - levels)
+        share = ramp * scale
+    outside = (levels <= dark) | (levels >= light)
+    share = np.where(outside, 0.0, np.where(levels == page, 1.0, share))
+    return np.floor(np.minimum(share, 1) * KEEP_STEPS + 0.5).astype(np.int32)
+
+
+def tone_table(paper: Sequence[int], printed: Sequence[int]) -> np.ndarray:
+    """Per channel, share (0-256) and channel byte: the byte it prints, (3, 257, 256) uint8.
+
+    Channel-major: a channel's plane depends on that channel's paper and print
+    alone (and the paper's side), so a printer builds, keeps and uploads it
+    whole.
+
+    The paper's replacement scales each channel of linear light toward the
+    paper's dark end, as white-point adaptation does (von Kries): on paper
+    that ink absorbs (`_absorbs`), c x print/paper - black stays, the paper
+    lands on its print, every channel keeps its ratio to the paper; on dark
+    paper the same in 1 - c, so white stays. A channel at the end it would be
+    scaled from (paper 0 on light paper, 1 on dark) is scaled from the other
+    end instead. Clipped to [0, 1]. A pixel moves by its share of that. Float64
+    on the float32 table, one fixed order of operations, encoded by
+    `ENCODE_EDGES` - so the bytes are the same wherever the table is built,
+    and a printer only looks them up.
+    """
+    levels = LINEAR.astype(np.float64)[None, :]
+    page = LINEAR[np.asarray(paper, dtype=np.uint8)].astype(np.float64)[:, None]
+    toned = LINEAR[np.asarray(printed, dtype=np.uint8)].astype(np.float64)[:, None]
+    absorbs = _absorbs(_light_of(paper))
+    scaled = page > 0 if absorbs else page == 1
+    with np.errstate(divide="ignore", invalid="ignore"):
+        mapped = np.where(
+            scaled,
+            levels * (toned / page),
+            1 - (1 - levels) * ((1 - toned) / (1 - page)),
+        )
+    mapped = np.clip(mapped, 0, 1)
+    shares = (np.arange(KEEP_STEPS + 1, dtype=np.float64) / KEEP_STEPS)[None, :, None]
+    moved = levels[:, None] + shares * (mapped[:, None] - levels[:, None])
+    return np.searchsorted(ENCODE_EDGES, moved, side="left").astype(np.uint8)
+
+
+def recompose(rgb: np.ndarray, keep: np.ndarray, table: np.ndarray) -> np.ndarray:
+    """The page with its paper replaced: each pixel by its share (`keep_table` of its
+    luma), each channel looked up in `tone_table`. Share 0 is the page's bytes."""
+    share = keep[luma(rgb)][..., None]
+    return table[np.arange(3), share, rgb]
 
 
 def reach(frame: tuple[int, int], model: tuple[int, int]) -> tuple[int, int, int, int]:

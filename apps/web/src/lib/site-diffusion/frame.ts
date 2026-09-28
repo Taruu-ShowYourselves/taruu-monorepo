@@ -104,33 +104,54 @@ export const textureRequestOf = (
 /**
  * A service message as the texture channel reads it. `settled`: the request
  * is answered without a texture (dropped for a newer one, failed to render,
- * or a frame under another contract). `refused`: an error naming no request -
- * the service refuses the request's shape, so none is sent again.
+ * a frame under another contract, or one whose tone is malformed).
+ * `refused`: an error naming no request - the service refuses the request's
+ * shape, so none is sent again. A texture's `tone` is its material's
+ * dominant tone (phase F: a blend's paper prints in it); null when not sent.
  */
 export type TextureEvent =
-  | { readonly kind: 'texture'; readonly revision: number; readonly latencyMs: number }
+  | {
+      readonly kind: 'texture';
+      readonly revision: number;
+      readonly latencyMs: number;
+      readonly tone: readonly [number, number, number] | null;
+    }
   | { readonly kind: 'settled'; readonly revision: number }
   | { readonly kind: 'refused' }
   | { readonly kind: 'ignored' };
 
+const isByte = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 255;
+
+/** An RGB triple of bytes; undefined when the value is anything else. */
+const rgbOf = (value: unknown): readonly [number, number, number] | undefined =>
+  Array.isArray(value) && value.length === 3 && value.every(isByte)
+    ? [value[0], value[1], value[2]]
+    : undefined;
+
 export function textureEventOf(header: unknown): TextureEvent {
   if (!header || typeof header !== 'object') return { kind: 'ignored' };
-  const { type, revision, kind, contract, latencyMs } = header as {
+  const { type, revision, kind, contract, latencyMs, tone } = header as {
     type?: unknown;
     revision?: unknown;
     kind?: unknown;
     contract?: unknown;
     latencyMs?: unknown;
+    tone?: unknown;
   };
   const numbered = typeof revision === 'number' && Number.isInteger(revision);
   if (type === 'error') return numbered ? { kind: 'settled', revision } : { kind: 'refused' };
   if (!numbered || (type !== 'frame' && type !== 'dropped')) return { kind: 'ignored' };
+  const toned = tone === undefined ? null : rgbOf(tone);
   const texture =
     type === 'frame' &&
     kind === 'texture' &&
     contract === SITE_DIFFUSION.printContract &&
-    typeof latencyMs === 'number';
-  return texture ? { kind: 'texture', revision, latencyMs } : { kind: 'settled', revision };
+    typeof latencyMs === 'number' &&
+    toned !== undefined;
+  return texture
+    ? { kind: 'texture', revision, latencyMs, tone: toned }
+    : { kind: 'settled', revision };
 }
 
 /** A style the service can render, as the picker lists it. */
@@ -181,7 +202,11 @@ export function parseStyles(body: unknown): RestyleStyle[] {
   }
   return (body as { styles: unknown[] }).styles.flatMap((entry) => {
     if (!entry || typeof entry !== 'object') return [];
-    const { id, label, print } = entry as { id?: unknown; label?: unknown; print?: unknown };
+    const { id, label, print } = entry as {
+      id?: unknown;
+      label?: unknown;
+      print?: unknown;
+    };
     if (typeof id !== 'string' || !label || typeof label !== 'object') return [];
     const { he, en } = label as { he?: unknown; en?: unknown };
     if (typeof he !== 'string' || typeof en !== 'string') return [];

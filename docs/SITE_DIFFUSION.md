@@ -247,7 +247,8 @@ every other style's blend once the model's frame is in hand; only the model's
 contribution needs the model. So every style runs on two clocks:
 `riso` separates (phases A and B), and `press`, `clay` and `woodcut` blend the
 model's colour in Lab around the page's own marks (phase C), from material the
-service prepares to agree with the page (phase E).
+service prepares to agree with the page (phase E), with the paper around those
+marks in the material's tone (phase F).
 
 R12 is measured as three numbers, never as one: display fps (the print
 canvas's rAF), fresh-capture fps (new video frames consumed per second), and
@@ -467,7 +468,7 @@ its lightness in.
   Live texture rate is read from `?print-debug` or the print canvas's
   `data-texture-fps`.
 
-### Phase C: blend print (every style, contract v3)
+### Phase C: blend print (every style)
 
 `press`, `clay` and `woodcut` print on the device as `riso` does, on the same
 two clocks. The print clock composites every captured frame at display rate;
@@ -482,8 +483,9 @@ everything but the page's own marks, in CIELAB.
     `L = (1 − keepLuma) · L_model + keepLuma · L_page`,
     `ab = (1 − keepChroma) · ab_model + keepChroma · ab_page`, with the chroma
     bounded by the page's own chroma plus `chromaHeadroom`;
-  - in the core (below) the page's bytes print unchanged;
-  - elsewhere `page + amount · (styled − page)` in Lab, encoded to 8 bits once,
+  - in the core (below) the page prints as kept: its ink byte for byte, its
+    paper in the material's tone (phase F; without a tone, the page's bytes);
+  - elsewhere `kept + amount · (styled − kept)` in Lab, encoded to 8 bits once,
     with `amount = coverage · (1 − weight)`.
 
   L, a and b are the service's scale (L 0–255, a/b signed around grey); the
@@ -544,8 +546,8 @@ everything but the page's own marks, in CIELAB.
      separation's model pass), Lab, the encode search.
 
   Without a model layer the compose pass copies the page byte for byte.
-- **Contract v3.** `PRINT_CONTRACT` is 3, and every catalogue row carries a
-  discriminated `print`:
+- **Contract.** `PRINT_CONTRACT` is 4 (phase F), and every catalogue row
+  carries a discriminated `print`:
   - `{kind: 'separate', cell, keepLuma, ranks, contract, textureWidth}`;
   - `{kind: 'blend', keepLuma, keepChroma, chromaHeadroom, contract,
     textureWidth}`.
@@ -553,9 +555,9 @@ everything but the page's own marks, in CIELAB.
   A row without `kind` is a separation (v2's shape), and an unknown kind is
   not printed. A blend prints on the device only with a texture under the
   client's own contract; any other client sends it to the service path. The
-  service admits texture requests for every style. A v2 client reads contract
-  3 as foreign: it prints `riso` model-free (phase A) and sends the other
-  styles to the service path.
+  service admits texture requests for every style. A client under another
+  contract reads the rows as foreign: it prints `riso` model-free (phase A)
+  and sends the other styles to the service path.
 - **Service path.** A device that cannot print (no WebGL2, no float render
   targets, a shader that fails) sends the page to the service, whose `blend`
   is the same function: the same marks, reach, Lab and encode, over its own
@@ -581,11 +583,11 @@ everything but the page's own marks, in CIELAB.
     edges, the contrast partners, and 4 099-point samples of both roots.
   - `blendCpu` (the TS reference) matches every plane and the RGB exactly.
     The roots match bit for bit, and so does every grey's lightness.
-  - The GL printer matches every blend case with a worst difference of 0 on
-    SwiftShader and Metal (M2 Pro). The core prints the page exactly; a print
-    without a model, or with the texture scrolled away, is the page exactly;
-    a crossfade at 0 and at 1 is each layer alone. Every separation case stays
-    exact on both.
+  - The GL printer matches every blend case on SwiftShader and Metal (M2 Pro);
+    phase F gives the current counts. The core prints the page as kept
+    exactly; a print without a model, or with the texture scrolled away, is
+    the page exactly; a crossfade at 0 and at 1 is each layer alone. Every
+    separation case stays exact on both.
 - **Measured (offline).** One blend print at 1600 × 900 with a 256 × 144
   texture, with upload and sync, takes 1.9–2.3 ms on the M2 Pro (Metal) and
   145–153 ms on SwiftShader (phase D's passes included), beside the
@@ -595,7 +597,7 @@ everything but the page's own marks, in CIELAB.
   trip of 128–133 ms. Screenshots of the site with the print off and on
   (1600 × 900, the front page and the votes section) keep every headline,
   body line, figure and percentage as the page's own pixels in each style; the
-  core shows as the page's paper up to `r` px around type.
+  core's paper, up to `r` px around type, is phase F's.
 - **Known limits.**
   - What the page draws without holding it as text or a control — lettering
     in a picture or a canvas, generated content (`::before`, `::after`) —
@@ -888,9 +890,9 @@ receives, as in phase C.
 
     The invented lettering, rules and objects are gone at every size and
     style. What *any* still counts on clay and woodcut is phase C's core: the
-    page's paper within `r` of each mark, now bare against a toned material
-    (known limits); on the votes preview, blank paper is 5 % of the frame and
-    lies mostly between marks.
+    page's paper within `r` of each mark against a toned material, which
+    phase F prints in the material's tone; on the votes preview, blank paper
+    is 5 % of the frame and lies mostly between marks.
 
   **Measured.** On the service (M2 Pro, numpy) the rule takes 5–6 ms per
   texture at 256 × 144 and 21–22 ms at 256 × 552 (phone), beside the model's
@@ -924,12 +926,162 @@ receives, as in phase C.
   - The fallback clamps: a page whose ground shifts past 0 or 255 in a
     channel loses its tonal differences there (a dark page under a light
     model, saturated surfaces).
-  - Phase C's core prints the page's bytes within `r` of every mark, so on a
-    toned material (clay, woodcut) each line of text sits in a box of the
-    page's paper. The core in the material's tone would remove it; that is a
-    contract change.
   - A texture carries the page as captured: text removed from the page stays
     in the fallback until the next texture replaces it.
+
+### Phase F: the paper around marks in the material's tone
+
+Phase C's core prints the page within `r` of every mark, so on a toned
+material each line of text and each control sits in a box of the page's own
+paper: live, 91–99 % of that paper stands more than 24 levels off the print's
+ground on clay and woodcut. R2 keeps the page's type, not its paper. So the
+page is *kept* before it is blended — its ink byte for byte, its paper in the
+paper's print — and the core prints the page as kept, the feather moves from
+it toward the style's reading, and the far field is phase C's expression from
+it.
+
+- **The paper's print.** What blank paper prints where the material is its
+  tone: the far field's own expression, `rgb_of(paper + 1 · (mixed_lab(tone,
+  paper) − paper))`, with `tone` the material's dominant tone (phase E's
+  per-channel lower median of the texture). The service measures it on the
+  material it encodes and sends it in the texture answer's header, `tone:
+  [r, g, b]`; a separation's answer carries none.
+- **The move.** Per channel of linear light, a scaling toward the paper's
+  dark end, as white-point adaptation scales each channel (von Kries): on
+  paper that type absorbs, `c · q / p` — black stays, the paper lands on its
+  print, every channel keeps its ratio to the paper; on dark paper the same in
+  `1 − c`, so white stays. Paper absorbs when its luminance is at least the
+  one a mark contrasts with as well darker as lighter, `(Y + F)² = (1 + F) F`,
+  `Y = √((1 + F) F) − F` with WCAG's flare `F`. A channel at the end it would
+  be scaled from (0 on light paper, 1 on dark) scales from the other end;
+  values clip to [0, 1].
+- **The share.** How much of the move a pixel takes, per luma, in 256ths
+  (`keep_table`): 0 where it reads as a mark (3:1, WCAG's flare) against the
+  page's paper and against the print — on the dark side the darker of the two
+  edges, on the light side the lighter — and 256 at the paper. Between, the
+  share that lands a grey of the paper's colour on the straight line from the
+  ink's edge (kept) to the print: `Y (1 − s (1 − q/p)) = e + (Y − e)(q − e) /
+  (p − e)` gives `s = t · p / Y`, `t` the straight ramp from the edge to the
+  paper, whatever the print `q`; on dark paper `s = t · (1 − p) / (1 − Y)`.
+  Rounded half up once.
+- **Why each piece.**
+  - A mark against both papers keeps its bytes: R2 holds for type that stays
+    type on the print.
+  - Ink that would fade into the print deepens along the line instead: grey
+    meta type on white is 1.6 : 1 against clay's print if kept, 2.3 : 1 moved;
+    a deep red keeps its hue and gains contrast (2.1 → 2.7 : 1).
+  - The scaling keeps every channel's ratio to the paper, so a colour moves
+    with the paper and never collapses into it: over an 86³ grid of colours,
+    every colour at 1.5 : 1 or more against the page's paper stays at 1.2 : 1
+    or more against the print on press, clay, woodcut and a dark paper; greys
+    keep their order.
+  - The print is the far field's expression, so blank paper inside a box and
+    outside it print alike.
+- **Considered.** A shift of linear light (`c + s · (q − p)`) drives a dark
+  channel to 0 — a red at a share of 15/256 turns (218, 0, 0) — and a map
+  pinned at both black and white holds a saturated channel at 255, so a pure
+  green sits at the print's luminance (2 % of the grid collapses under
+  1.2 : 1). A share linear in luminance lets a near-paper tint cross the print.
+- **Exactness.** Shares are integers; the move is a table of bytes,
+  `tone_table`: per channel, share (0–256) and byte, channel-major (3 × 257 ×
+  256), float64 on the float32 linear table in one fixed order of operations,
+  encoded by counting `ENCODE_EDGES` below. The service builds it in numpy and
+  the client in JS doubles; the GPU only looks bytes up, so no GPU arithmetic
+  touches the page as kept. A channel's plane depends on its paper and print
+  bytes and the paper's side alone: the printer keeps planes by that key
+  (three cases × three channels, for this frame and the one before) and
+  uploads one only when its key changes.
+- **Layers (the client).** A pixel's case follows its crossfade weights, as
+  compose picks its model: the current layer alone, the previous alone, or
+  both. Each case's print is the far-field expression at that case — its tone
+  at the case's amount (`w0`, `w1`), or the two tones mixed as the models are
+  mixed, at `w0 + w1`. At a warp's hole the kept paper follows the material
+  present: per layer `p = ⌊(256 (N − n) + ⌊N/2⌋) / N⌋`, `n` the pixels in the
+  feather window near where the layer maps nothing and `N` the window's area;
+  the case's presence is `p₀`, `p₁`, or `(W₀ p₀ + W₁ p₁ + 128) >> 8` with
+  `W₀ = round(256 · mix)`; the row read is `(share · presence + 128) >> 8`. On
+  the GPU the keep target is RGBA8 (RG: what each feather keeps, BA: what lies
+  near where each layer maps nothing), the row counts RGBA32F, the shares an
+  R32F table of 256 × 3 and the planes one R8 texture of 768 × 771 (within
+  WebGL2's minimum texture size).
+- **Contract 4.** `PRINT_CONTRACT` is 4 on both sides, and a blend texture's
+  answer carries its tone. A client under contract 3 reads the rows as foreign
+  (phase C) and sends blends to the service path, whose blend keeps the page
+  with the tone of the material it lays; a client under 4 drops a blend
+  texture without a tone and settles one whose tone is not three bytes.
+- **Verification.**
+  - Service tests: ink at mark contrast keeps its bytes and blank paper lands
+    on the print inside the core, across the feather and beyond it; without a
+    paper the core is the page; shares are 0 at both edges and 256 at the
+    paper, and ordered between; the move keeps the page at share 0, lands the
+    paper on its print, keeps order per channel, darkens a saturated green
+    with the paper and pins white on dark paper; the colour grid above; a
+    blend texture's answer carries `tone` equal to its material's dominant
+    tone, a separation's none.
+  - Goldens: every blend case with a paper carries the tone, the print, every
+    luma's share and the page as kept; `blend-thresholds` (greys either side
+    of the edges, a red, a pale yellow near the paper's luma, white above the
+    paper) and `blend-dark-paper` are added, and tone tables for four papers
+    (a clay print, a print lighter than the paper, a dark paper, channels at 0
+    and 255) as sampled rows and a SHA-256 of the whole. Separation cases and
+    the blend without a paper are byte-identical to contract 3's.
+    `blendCpu` and `blendLayersCpu` match every plane and table exactly.
+  - GL harness, 333 checks: SwiftShader worst difference 0. Metal (M2 Pro):
+    the 209 integer planes and cores worst 0; 7 prints differ by one level
+    on 1–2 pixels each, all in the Lab compose (§6).
+- **Measured (live).** The site in Chrome with the gate dismissed; before is
+  contract 3 (phase E), after contract 4, each print against its own page
+  shot. *White* is the share of paper inside text boxes more than 24 levels
+  off the ground on any channel — the frame's median print of blank paper, or
+  (local) the median within ±1 tile of 64 px, where an unmapped band prints
+  as the page's paper; *offset* the median channel distance of that paper
+  from the ground; *ink* the share of ink at 3:1 against the page's paper
+  within 8 levels of the page (the capture's own fringe included), over all
+  such ink and over ink at 3:1 against both papers.
+
+  | Frame | Style | White % | White, local % | Offset | Ink, both % | Ink, all % |
+  |---|---|---|---|---|---|---|
+  | front, 1600 × 900 | press | 0.0 → 0.0 | 0.0 → 0.0 | 13 → 4 | 90 → 90 | 90 → 90 |
+  | front, 1600 × 900 | clay | 95.4 → 0.0 | 69.0 → 0.0 | 112 → 15 | 100 → 100 | 90 → 55 |
+  | front, 1600 × 900 | woodcut | 95.2 → 0.0 | 66.3 → 0.0 | 90 → 11 | 100 → 100 | 90 → 57 |
+  | votes, 1600 × 900 | press | 4.0 → 2.2 | 4.2 → 2.1 | 11 → 3 | 97 → 95 | 97 → 95 |
+  | votes, 1600 × 900 | clay | 98.7 → 1.9 | 82.7 → 2.0 | 97 → 15 | 99 → 98 | 97 → 66 |
+  | votes, 1600 × 900 | woodcut | 99.4 → 1.8 | 82.7 → 2.0 | 116 → 16 | 99 → 98 | 97 → 64 |
+  | front, 390 × 844 | press | 0.0 → 0.0 | 0.0 → 0.0 | 21 → 4 | 85 → 85 | 85 → 85 |
+  | front, 390 × 844 | clay | 91.3 → 0.0 | 91.3 → 0.0 | 117 → 16 | 100 → 100 | 85 → 56 |
+  | front, 390 × 844 | woodcut | 91.8 → 0.1 | 91.8 → 0.0 | 132 → 18 | 100 → 100 | 85 → 53 |
+  | votes, 390 × 844 | press | 1.3 → 0.7 | 1.4 → 0.9 | 21 → 3 | 94 → 94 | 94 → 94 |
+  | votes, 390 × 844 | clay | 99.8 → 37.0 | 54.1 → 0.9 | 102 → 13 | 98 → 96 | 93 → 66 |
+  | votes, 390 × 844 | woodcut | 99.7 → 37.0 | 54.1 → 0.9 | 123 → 17 | 99 → 96 | 93 → 55 |
+
+  The boxes are gone at every size and style; on the phone's votes frame the
+  37 % is paper at the frame's foot, where no layer maps and blank paper
+  prints as the page's too. Ink at mark contrast against both papers keeps its
+  bytes as before; the rest of *ink, all* is ink under 3:1 against the print,
+  deepened by design.
+
+  R12, by the e2e spec's procedure at 1600 × 900 (Metal, M2 Pro), two runs:
+
+  | Style | Display fps | Capture fps | Input to print | Texture fps | Texture lag |
+  |---|---|---|---|---|---|
+  | riso | 60 | 60 | 35–36 ms | 19 | 134 ms |
+  | press | 60 | 60 | 36–37 ms | 16–17 | 142–143 ms |
+  | clay | 60 | 60 | 37 ms | 17 | 141–142 ms |
+  | woodcut | 60 | 60 | 34–37 ms | 17 | 140 ms |
+
+  A channel plane builds in 0.2 ms; the keep and print of a case in
+  0.02 ms and 0.005 ms.
+- **Known limits.**
+  - One print per texture: where the material's ground departs from its
+    dominant tone (a frame mostly cards, a model that floods), the kept
+    paper departs from the far field around it by as much — 11–18 levels
+    live.
+  - Exactness is narrowed to ink at mark contrast against both papers:
+    fainter ink, antialiased edges and colours near the paper's luma move by
+    their share; a colour off the paper's hue lands near the line, not on it;
+    rounding shares to 256ths can reorder two neighbouring levels by one.
+  - Light type on a dark surface on light paper is read against the paper,
+    not its surface: it takes the paper's move by its luminance.
 
 ## 4. Model
 
@@ -971,8 +1123,6 @@ Preview-only. Blockers before any hosted exposure:
   - the model following the page — a sketch at `textureWidth` is a few pixels
     per line of type; a guide drawn from the DOM's marks, a stronger control
     scale, or img2img from the page would give the rule more to keep;
-  - phase C's core in the material's tone, so that type on clay or woodcut
-    does not sit in a box of the page's paper (a contract version);
   - `riso` on blank paper, measured on its own after screening: its model
     share is 10 % and its knockout clears type, but a small coverage change
     screens to full-contrast dots;
@@ -982,7 +1132,10 @@ Preview-only. Blockers before any hosted exposure:
   bilinear weights on a 1/256 grid make every sampling step exact in float32,
   whatever a compiler fuses or reorders; the contract's upscale in numpy and
   TS would adopt the same grid (a contract version). The Lab compose has no
-  such form.
+  such form: on Metal (M2 Pro) 7 of the harness's 333 checks differ by one
+  level on 1–2 pixels each, all in the Lab compose, with phase F's paper move
+  or without it; a product barrier against fused multiply-adds (`a · b + 0`
+  before each add) changes none of them.
 
 ## 7. Second-opinion log
 
@@ -994,3 +1147,5 @@ Preview-only. Blockers before any hosted exposure:
 | Codex (gpt-5, read-only) | Blend print for every style: marks, reach, arithmetic, passes, crossfade and reprint, contract v3 migration, acceptance and disclosure | 2026-09-28 | Incorporated |
 | Codex (gpt-5, read-only) | DOM marks, capture-time geometry, nested-scroll warp, feather at unmapped edges, service negotiation, exactness scope | 2026-09-28 | Incorporated |
 | Codex (gpt-5, read-only) | Material agreement: SSIM gate and its factors, per-channel agreement, dominant tone and fallback, service placement, contract 3, riso scope, adversarial acceptance | 2026-09-28 | Incorporated |
+| Codex (gpt-5, read-only) | Paper in the material's tone: ink coverage by contrast against both papers, paper print as the far field, integer exactness, presence at holes, crossfade, tone in the texture header, contract 4 | 2026-09-28 | Incorporated |
+| Codex (gpt-5, read-only) | The paper's move: per-channel scaling toward the paper's end and its byte table, the derived share and its edge cases, CPU-built tables, narrowed exactness | 2026-09-28 | Incorporated |

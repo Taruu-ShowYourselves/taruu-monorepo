@@ -181,9 +181,10 @@ export function usePrintClock({
     let revision = 0;
     const textures = rateWindow(SITE_DIFFUSION.printMetricsMs);
     const textureLag = spanWindow(SITE_DIFFUSION.printLatencySamples);
-    /** A decoded texture held while a fade finishes. */
+    /** A decoded texture held while a fade finishes, with its material's tone (phase F). */
     type Waiting = Omit<TextureLayer<TrackedPose>, 'slot' | 'landedAt'> & {
       readonly bitmap: ImageBitmap;
+      readonly tone: Rgb | null;
     };
     let waiting: Waiting | null = null;
     const letGo = () => {
@@ -199,10 +200,17 @@ export function usePrintClock({
     invalidateRef.current = markStale;
     window.addEventListener('resize', markStale, { passive: true });
 
-    const onTexture = (landedRevision: number, png: Uint8Array) => {
+    const onTexture = (
+      landedRevision: number,
+      png: Uint8Array,
+      _latencyMs: number,
+      tone: Rgb | null
+    ) => {
       const request = requests.get(landedRevision);
       for (const key of requests.keys()) if (key <= landedRevision) requests.delete(key);
       if (!request || !isWanted(layers, landedRevision, request.at)) return;
+      // A blend's texture brings the tone its paper prints in; without one it is not this contract's.
+      if (setup.kind === 'blend' && !tone) return;
       void createImageBitmap(new Blob([png as BlobPart], { type: 'image/png' }), {
         colorSpaceConversion: 'none',
         premultiplyAlpha: 'none',
@@ -226,6 +234,7 @@ export function usePrintClock({
             pose: request,
             size: { width: bitmap.width, height: bitmap.height },
             pixelsAt: request.at,
+            tone,
           };
         })
         .catch(() => undefined);
@@ -233,13 +242,13 @@ export function usePrintClock({
     /** The waiting texture becomes the newest layer once no fade runs. */
     const promote = (now: number) => {
       if (!waiting || fading(layers, now)) return;
-      const { bitmap, ...texture } = waiting;
+      const { bitmap, tone, ...texture } = waiting;
       waiting = null;
       if (
         isWanted(layers, texture.revision, texture.pixelsAt) &&
         now - texture.pixelsAt < SITE_DIFFUSION.textureMaxAgeMs
       ) {
-        printer.uploadModel(nextSlot(layers), bitmap, texture.size);
+        printer.uploadModel(nextSlot(layers), bitmap, texture.size, tone);
         layers = landed(layers, { ...texture, landedAt: now }, !reducedMotion);
       }
       bitmap.close();

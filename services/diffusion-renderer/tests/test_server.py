@@ -70,7 +70,7 @@ class GatedRender:
         self.rendered: list[int] = []
         self._count = threading.Lock()
 
-    def __call__(self, render_request: RenderRequest) -> tuple[bytes, float]:
+    def __call__(self, render_request: RenderRequest) -> tuple[bytes, float, dict[str, object]]:
         with self._count:
             self.active += 1
             self.overlap = max(self.overlap, self.active)
@@ -79,11 +79,13 @@ class GatedRender:
         with self._count:
             self.active -= 1
             self.rendered.append(render_request.revision)
-        return b"jpeg", 1.0
+        return b"jpeg", 1.0, {}
 
 
 def session(
-    client: Client, device: Device, render: Callable[[RenderRequest], tuple[bytes, float]]
+    client: Client,
+    device: Device,
+    render: Callable[[RenderRequest], tuple[bytes, float, dict[str, object]]],
 ) -> asyncio.Task[None]:
     return asyncio.create_task(run_session(client.incoming, client.send, device, render, MAX_SIDE))
 

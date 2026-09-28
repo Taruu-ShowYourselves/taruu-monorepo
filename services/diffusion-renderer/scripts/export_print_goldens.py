@@ -9,8 +9,11 @@ exactly. Blend cases (print contract 3, phase C) carry each blend style's
 marks, core and page weight - checked exactly - and the print, RGB within one
 byte; a phase D case adds the DOM's own marks, boxes in paint order, and a
 phase E case prints material (`restyle.material`) made from a model that
-invented type and an object on blank paper. Lossless: every array is raw
-bytes, base64.
+invented type and an object on blank paper. Phase F (print contract 4): a
+blend case with a paper carries the material's tone, the paper's print, each
+luma's share and the page as kept - checked exactly - and the tone tables
+carry sampled rows of `contract.tone_table` and a SHA-256 of the whole.
+Lossless: every array is raw bytes, base64.
 
     uv run python scripts/export_print_goldens.py <out.json>
 """
@@ -18,6 +21,7 @@ bytes, base64.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -28,9 +32,12 @@ from PIL import Image, ImageDraw, ImageFont
 from diffusion_renderer.contract import (
     CONTRAST_PARTNERS,
     ENCODE_EDGES,
+    KEEP_STEPS,
     ROOT_STEPS,
     cube_root,
     inverse_root,
+    keep_table,
+    tone_table,
     upscale_bilinear,
 )
 from diffusion_renderer.protocol import InkMap, Palette
@@ -41,14 +48,17 @@ from diffusion_renderer.restyle import (
     _WHITE,
     _XYZ_TO_RGB,
     blend_planes,
+    dominant_tone,
     lightness,
     material,
+    paper_print,
     separate_planes,
 )
 from diffusion_renderer.screen import screen_ranks, screen_tile
 from diffusion_renderer.styles import BY_ID
 
 PAPER = (247, 246, 242)
+DARK_PAPER = (20, 20, 24)
 INK = (25, 24, 22)
 RED = (224, 48, 30)
 GREEN = (5, 150, 105)
@@ -116,6 +126,33 @@ QUIET_MARKS = (
 )
 
 
+def thresholds() -> Image.Image:
+    """Colours at the edges of phase F's shares: greys either side of where ink
+    stops keeping its bytes against the print, a saturated red and a pale
+    yellow near the paper's luma, white above the paper - each a line of type
+    and a bar, with an antialiased word between."""
+    image = Image.new("RGB", (64, 41), PAPER)
+    draw = ImageDraw.Draw(image)
+    greys = (70, 96, 104, 150, 205, 238)
+    for index, grey in enumerate(greys):
+        draw.rectangle((2 + 10 * index, 2, 9 + 10 * index, 9), fill=(grey, grey, grey - 2))
+    draw.text((2, 12), "אדום", fill=RED, font=font(9))
+    draw.text((30, 12), "בעד", fill=(250, 238, 170), font=font(9))
+    draw.rectangle((2, 26, 20, 30), fill=(255, 255, 255))
+    draw.text((24, 26), "קו", fill=INK, font=font(10))
+    return image
+
+
+def dark() -> Image.Image:
+    """A dark page: light type and a pale bar on near-black paper."""
+    image = Image.new("RGB", (48, 33), DARK_PAPER)
+    draw = ImageDraw.Draw(image)
+    draw.text((3, 2), "ערב", fill=(236, 236, 232), font=font(11))
+    draw.text((3, 18), "שקט", fill=(120, 122, 128), font=font(9))
+    draw.rectangle((30, 20, 44, 26), fill=(52, 54, 60))
+    return image
+
+
 def model(width: int, height: int, seed: int) -> Image.Image:
     """A small stand-in for the model's frame: noise over a diagonal ramp."""
     rng = np.random.default_rng(seed)
@@ -174,6 +211,15 @@ def blend_case(name, image, style_id, texture, paper=PAPER, dom=()):
     style = BY_ID[style_id]
     planes = blend_planes(texture, image, style, paper, dom)
     marked = {"domMarks": [[on, *box] for on, box in dom]} if dom else {}
+    tone = dominant_tone(np.asarray(texture.convert("RGB")))
+    toned = {}
+    if paper is not None:
+        printed = paper_print(tone, paper, style)
+        toned = {
+            "tone": tone.tolist(),
+            "paperPrint": printed.tolist(),
+            "keep": keep_table(paper, (printed,)).tolist(),
+        }
     return {
         "name": name,
         "style": style_id,
@@ -191,8 +237,26 @@ def blend_case(name, image, style_id, texture, paper=PAPER, dom=()):
         "marks": b64(planes.marks.astype(np.uint8)),
         "core": b64(planes.core.astype(np.uint8)),
         "weight": b64(planes.weight.astype(np.float32)),
+        "kept": b64(planes.kept),
         "rgb": b64(planes.rgb),
         **marked,
+        **toned,
+    }
+
+
+# Shares whose rows the tone goldens carry whole: the ends, one step, and between.
+TONE_ROWS_SAMPLED = (0, 1, KEEP_STEPS // 4, KEEP_STEPS // 2, KEEP_STEPS - 1, KEEP_STEPS)
+
+
+def tone_golden(paper, printed) -> dict:
+    """`contract.tone_table` for one paper and print: sampled rows, and a digest of all."""
+    table = tone_table(paper, printed)
+    return {
+        "paper": list(paper),
+        "printed": list(printed),
+        "keep": keep_table(paper, (printed,)).tolist(),
+        "rows": {str(share): b64(table[:, share]) for share in TONE_ROWS_SAMPLED},
+        "sha256": hashlib.sha256(table.tobytes()).hexdigest(),
     }
 
 
@@ -269,6 +333,15 @@ def main(out: str) -> None:
         blend_case("blend-dom-marks", quiet(), "clay", model(16, 10, 10), dom=QUIET_MARKS),
         # Phase E: what the model invented on blank paper is not in its material.
         blend_case("blend-material", big, "press", material(invented(16, 10, 11), big)),
+        # Phase F: colours at the edges of the paper's shares, and a dark page.
+        blend_case("blend-thresholds", thresholds(), "clay", model(16, 10, 12)),
+        blend_case("blend-dark-paper", dark(), "woodcut", model(12, 8, 13), paper=DARK_PAPER),
+    ]
+    tones = [
+        tone_golden(PAPER, (144, 164, 131)),  # a clay print: darker, greener
+        tone_golden((251, 251, 250), (255, 253, 240)),  # a print lighter than the paper
+        tone_golden(DARK_PAPER, (40, 44, 40)),  # a dark paper
+        tone_golden((255, 128, 0), (0, 200, 255)),  # channels at black and white
     ]
     tiles = {
         str(cell): {"ranks": screen_ranks(cell).ravel().tolist(), "tile": b64(screen_tile(cell))}
@@ -292,6 +365,7 @@ def main(out: str) -> None:
         "contrastPartners": CONTRAST_PARTNERS.astype(np.int32).tolist(),
         "roots": roots(),
         "blends": blends,
+        "tones": tones,
     }
     Path(out).write_text(json.dumps(body, separators=(",", ":")) + "\n")
 

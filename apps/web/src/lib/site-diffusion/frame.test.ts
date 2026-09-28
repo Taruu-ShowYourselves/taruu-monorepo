@@ -129,6 +129,7 @@ describe('texture wire', () => {
       kind: 'texture',
       revision: 4,
       latencyMs: 52.5,
+      tone: null,
     });
     expect(textureEventOf({ ...frame, contract: SITE_DIFFUSION.printContract + 1 })).toEqual({
       kind: 'settled',
@@ -138,6 +139,27 @@ describe('texture wire', () => {
       kind: 'settled',
       revision: 4,
     });
+  });
+
+  it('carries a blend texture’s tone, and settles one whose tone is malformed (phase F)', () => {
+    const frame = {
+      type: 'frame',
+      revision: 7,
+      latencyMs: 40,
+      kind: 'texture',
+      contract: SITE_DIFFUSION.printContract,
+    };
+    expect(textureEventOf({ ...frame, tone: [144, 164, 131] })).toEqual({
+      kind: 'texture',
+      revision: 7,
+      latencyMs: 40,
+      tone: [144, 164, 131],
+    });
+    for (const tone of [[144, 164], [144, 164, 256], [144, 164.5, 131], '144,164,131', null])
+      expect(textureEventOf({ ...frame, tone })).toEqual({
+        kind: 'settled',
+        revision: 7,
+      });
   });
 
   it('settles dropped and failed requests, and stops on a refused shape', () => {

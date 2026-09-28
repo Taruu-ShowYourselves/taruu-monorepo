@@ -115,7 +115,8 @@ class RestyleRequest:
 class TextureRequest:
     """Local print (docs/SITE_DIFFUSION.md §3a, phase B): a model-width page frame;
     the answer is the model's RGB at its own size - for a blend, prepared as
-    material (restyle.material, phase E) - which the client prints itself."""
+    material (restyle.material, phase E), its header naming the material's
+    dominant tone (`tone`, phase F) - which the client prints itself."""
 
     revision: int
     style: str

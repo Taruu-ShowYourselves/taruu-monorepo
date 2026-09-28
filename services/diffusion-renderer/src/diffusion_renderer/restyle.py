@@ -21,10 +21,13 @@ from .contract import (
     dom_marks,
     encode,
     inverse_root,
+    keep_table,
     length,
     marks,
     protection,
     reach,
+    recompose,
+    tone_table,
     upscale_bilinear,
 )
 from .protocol import Box, InkMap, Palette
@@ -256,15 +259,33 @@ def mixed_lab(model: np.ndarray, page: np.ndarray, style: Style) -> np.ndarray:
     return out
 
 
+def paper_print(
+    tone: np.ndarray | tuple[int, int, int], paper: tuple[int, int, int], style: Style
+) -> np.ndarray:
+    """The paper's print: what blank paper prints where the material is its tone, 8 bits.
+
+    The far field's own expression - the page moved to the style's reading
+    by the whole amount - for a page of paper under a model of the tone, so
+    the paper the page keeps around its marks prints as blank paper does
+    (phase F).
+    """
+    colours = np.asarray([tone, paper], dtype=np.uint8)[None]
+    lab = lab_of(colours)
+    model, page = lab[:, :1], lab[:, 1:]
+    styled = mixed_lab(model, page, style)
+    return rgb_of(page + np.float32(1) * (styled - page))[0, 0]
+
+
 @dataclass(frozen=True)
 class BlendPlanes:
     """Every stage of one blend print, frame-sized - what the client's local
-    print (docs/SITE_DIFFUSION.md §3a, phase C) is checked against."""
+    print (docs/SITE_DIFFUSION.md §3a, phases C and F) is checked against."""
 
     marks: np.ndarray  # bool: the page's own marks
-    core: np.ndarray  # bool: printed as the page, byte for byte
+    core: np.ndarray  # bool: printed as the page kept, byte for byte
     weight: np.ndarray  # float32 0-1: the page's share (1 in the core)
     generated: np.ndarray  # uint8 (h, w, 3): the model, enlarged by the contract
+    kept: np.ndarray  # uint8 (h, w, 3): the page with its paper in the paper's print
     rgb: np.ndarray  # uint8 (h, w, 3): the print
 
 
@@ -283,12 +304,18 @@ def blend_planes(
     if dom:
         found |= dom_marks((height, width), dom)
     core, weight = protection(found, reach((width, height), generated.size))
+    kept = frame
+    if paper is not None:
+        tone = dominant_tone(np.asarray(generated.convert("RGB")))
+        printed = paper_print(tone, paper, style)
+        kept = recompose(frame, keep_table(paper, (printed,)), tone_table(paper, printed))
     page_lab = lab_of(frame)
+    kept_lab = page_lab if kept is frame else lab_of(kept)
     styled = mixed_lab(lab_of(enlarged), page_lab, style)
     amount = (np.float32(1) - weight)[..., None]
-    shown = rgb_of(page_lab + amount * (styled - page_lab))
-    rgb = np.where(core[..., None], frame, shown)
-    return BlendPlanes(found, core, weight, enlarged, rgb)
+    shown = rgb_of(kept_lab + amount * (styled - kept_lab))
+    rgb = np.where(core[..., None], kept, shown)
+    return BlendPlanes(found, core, weight, enlarged, kept, rgb)
 
 
 def blend(
@@ -305,8 +332,11 @@ def blend(
     rules, icons, filled controls, anything that contrasts as a mark does
     (`contract.marks`, against `paper` when given), and the DOM's own text and
     controls (`dom`, `contract.dom_marks`) - and within half a model pixel of
-    it, the page prints byte for byte. Material fades in across the next model
-    pixel; beyond, each pixel is the style's reading (`mixed_lab`).
+    it, the page prints as kept: with a known paper, its ink byte for byte and
+    its paper in the paper's print (`paper_print` of the material's dominant
+    tone; `contract.recompose`). Material fades in from the kept page across
+    the next model pixel; beyond, each pixel is the style's reading
+    (`mixed_lab`) of the page itself.
     """
     return Image.fromarray(blend_planes(generated, page, style, paper, dom).rgb, mode="RGB")
 

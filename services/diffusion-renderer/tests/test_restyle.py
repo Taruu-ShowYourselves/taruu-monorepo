@@ -6,6 +6,7 @@ from PIL import Image
 
 from diffusion_renderer.contract import (
     CONTRAST_PARTNERS,
+    KEEP_STEPS,
     LINEAR,
     MARK_CONTRAST,
     PRINT_CONTRACT,
@@ -14,10 +15,13 @@ from diffusion_renderer.contract import (
     dom_marks,
     encode,
     inverse_root,
+    keep_table,
     length,
     luma,
     marks,
     reach,
+    recompose,
+    tone_table,
     upscale_bilinear,
 )
 from diffusion_renderer.protocol import (
@@ -39,6 +43,7 @@ from diffusion_renderer.restyle import (
     dominant_tone,
     halftone,
     material,
+    paper_print,
     screen_tile,
     separate,
     to_sketch,
@@ -416,7 +421,7 @@ def test_a_texture_is_the_model_frame_at_the_texture_width_losslessly():
         {"type": "texture", "revision": 1, "style": "riso", "phase": 0, "contract": PRINT_CONTRACT},
         jpeg(wide, wide * 9 // 16),
     )
-    png, _ = render_sync(Painter(), parse_request(message))
+    png, _, _ = render_sync(Painter(), parse_request(message))
     texture = Image.open(io.BytesIO(png))
     assert texture.format == "PNG" and texture.mode == "RGB"
     assert texture.width == config.texture_width
@@ -470,19 +475,111 @@ def test_marks_cover_whole_glyphs_and_both_sides_of_edges():
     assert not marks(page, None)[12, 10]
 
 
-def test_the_core_prints_the_page_byte_for_byte_and_material_fades_in():
+def test_the_core_keeps_the_pages_ink_and_prints_its_paper_as_blank_paper_prints():
     page = Image.fromarray(glyph_page(), "RGB")
     model = Image.new("RGB", (16, 6), (90, 160, 60))
     planes = blend_planes(model, page, BY_ID["clay"], PAPER)
     # One model pixel is 4x4 frame px: half of it each side, then one whole one.
     assert reach((64, 24), (16, 6)) == (2, 2, 4, 4)
     frame = np.asarray(page)
-    assert (planes.rgb[planes.core] == frame[planes.core]).all()
+    assert (planes.rgb[planes.core] == planes.kept[planes.core]).all()
     assert planes.core[4:20, 2:18].all() and not planes.core[12, 19]
+    # Type at mark contrast keeps every byte; the paper around it is the paper's print.
+    assert (planes.rgb[4:20, 4:16] == INK).all()
+    printed = paper_print((90, 160, 60), PAPER, BY_ID["clay"])
+    assert (planes.rgb[4:20, 2] == printed).all()
+    # Red under 3:1 against the print deepens toward the ink's edge: still red,
+    # and it reads against the print better than the page's red would.
+    red = planes.rgb[12, 30].astype(int)
+    assert (
+        red[0] > 3 * red[1]
+        and red[1] >= red[2]
+        and luma(red[None, None])[0, 0] < luma(np.asarray([[RED]]))[0, 0]
+    )
     # Beyond the core the page's share falls off with distance, then is gone.
     assert 1 > planes.weight[12, 19] > planes.weight[12, 21] > 0
     far = (planes.weight == 0) & ~planes.core
     assert far.any() and (planes.rgb[far] != frame[far]).any()
+    # Blank paper prints the same inside the core, across the feather and beyond it.
+    paper = (frame == PAPER).all(axis=-1)
+    assert np.abs(planes.rgb[paper].astype(int) - printed).max() <= 1
+    assert (planes.rgb[paper & far] == printed).all()
+
+
+def test_without_a_paper_the_core_is_the_page_itself():
+    page = Image.fromarray(glyph_page(), "RGB")
+    model = Image.new("RGB", (16, 6), (90, 160, 60))
+    planes = blend_planes(model, page, BY_ID["clay"], None)
+    frame = np.asarray(page)
+    assert (planes.kept == frame).all()
+    assert (planes.rgb[planes.core] == frame[planes.core]).all()
+
+
+def test_ink_keeps_its_bytes_where_it_reads_as_a_mark_against_both_papers():
+    printed = (150, 160, 150)
+    keep = keep_table(PAPER, (printed,))
+    assert keep.shape == (256,) and keep.dtype == np.int32
+    paper, print_luma = (int(luma(np.array([[c]], dtype=np.uint8))[0, 0]) for c in (PAPER, printed))
+    assert keep[paper] == KEEP_STEPS
+    # At mark contrast against both the page's paper and the paper's print: no move.
+    edge = min(int(np.flatnonzero(g >= CONTRAST_PARTNERS)[-1]) for g in (paper, print_luma))
+    assert (keep[: edge + 1] == 0).all()
+    # Between that edge and the paper the share grows with luminance, never back.
+    assert (np.diff(keep[edge : paper + 1]) >= 0).all()
+    # Against the page's paper alone the edge is lighter: more type keeps its bytes.
+    assert (keep_table(PAPER) <= keep).all() and (keep_table(PAPER) < keep).any()
+
+
+def test_a_dark_paper_keeps_light_ink():
+    keep = keep_table((20, 20, 24), ((40, 44, 40),))
+    assert keep[255] == 0 and keep[21] > keep[200]
+
+
+def test_the_papers_move_scales_toward_black_on_light_paper():
+    paper, printed = (251, 251, 250), (144, 164, 131)
+    table = tone_table(paper, printed)
+    assert table.shape == (3, KEEP_STEPS + 1, 256) and table.dtype == np.uint8
+    levels = np.arange(256, dtype=np.uint8)
+    assert (table[:, 0] == levels).all()  # no share: the page's bytes
+    whole = table[:, KEEP_STEPS].T
+    assert whole[list(paper), [0, 1, 2]].tolist() == list(printed)
+    assert (whole[0] == 0).all() and (whole[255] >= printed).all()  # white stays lighter
+    assert (np.diff(whole.astype(int), axis=0) >= 0).all()  # order kept per channel
+    # Every channel keeps its ratio to the paper: a saturated green darkens with it.
+    green = whole[[0, 255, 0], [0, 1, 2]]
+    assert luma(green[None, None])[0, 0] < luma(np.asarray([[printed]]))[0, 0]
+
+
+def test_no_colour_the_page_shows_fades_into_the_print():
+    """Over a grid of colours: whatever reads at 1.5:1 against the page's paper
+    still reads at 1.2:1 against the print it is kept on."""
+    paper, printed = PAPER, (144, 164, 131)
+    grid = np.arange(0, 256, 5, dtype=np.uint8)
+    rgb = np.stack(np.meshgrid(grid, grid, grid, indexing="ij"), -1).reshape(1, -1, 3)
+    out = recompose(rgb, keep_table(paper, (printed,)), tone_table(paper, printed))
+
+    def contrast(a: np.ndarray, b: tuple[int, int, int]) -> np.ndarray:
+        light_a = LINEAR[luma(a)].astype(np.float64)
+        light_b = float(LINEAR[luma(np.asarray([[b]]))[0, 0]])
+        return (np.maximum(light_a, light_b) + 0.05) / (np.minimum(light_a, light_b) + 0.05)
+
+    shown = contrast(rgb, paper) >= 1.5
+    assert (contrast(out, printed)[shown] >= 1.2).all()
+
+
+def test_ink_keeps_its_contrast_against_the_paper_it_lands_on():
+    paper, printed = (251, 251, 250), (144, 164, 131)
+    whole = tone_table(paper, printed)[:, KEEP_STEPS].T
+    for byte in (40, 90, 150):
+        before = LINEAR[byte] / LINEAR[paper[1]]
+        after = LINEAR[whole[byte, 1]] / LINEAR[printed[1]]
+        assert abs(float(after - before)) < 0.02
+
+
+def test_a_dark_papers_move_scales_toward_white():
+    whole = tone_table((20, 20, 24), (40, 44, 40))[:, KEEP_STEPS].T
+    assert whole[20, 0] == 40 and (whole[255] == 255).all() and (whole[0] <= 40).all()
+    assert (np.diff(whole.astype(int), axis=0) >= 0).all()
 
 
 def test_the_blend_without_marks_is_the_style_reading_everywhere():
@@ -527,7 +624,9 @@ def test_dom_marks_paint_in_order_an_occluder_clearing_what_it_covers():
 
 
 def test_the_doms_marks_keep_what_the_pixel_test_cannot_see():
-    """Faint type and coloured text at the paper's luma: under 3:1, yet the page's."""
+    """Faint type and coloured text at the paper's luma: under 3:1, yet the page's -
+    kept as the page is, so each moves with the paper only in proportion and
+    stays on its own side of the paper it is printed on."""
     frame = np.full((24, 64, 3), PAPER, dtype=np.uint8)
     frame[8:12, 4:30] = (205, 204, 200)  # faint meta type
     frame[14:18, 34:60] = (250, 238, 170)  # a pale yellow word near the paper's luma
@@ -539,8 +638,12 @@ def test_the_doms_marks_keep_what_the_pixel_test_cannot_see():
         model, page, BY_ID["clay"], PAPER, ((1, (4, 8, 26, 4)), (1, (34, 14, 26, 4)))
     )
     assert not bare.core[10, 10] and marked.core[10, 10] and marked.core[16, 40]
-    assert (marked.rgb[8:12, 4:30] == frame[8:12, 4:30]).all()
-    assert (marked.rgb[14:18, 34:60] == frame[14:18, 34:60]).all()
+    assert (marked.rgb[marked.core] == marked.kept[marked.core]).all()
+    printed = paper_print((90, 160, 60), PAPER, BY_ID["clay"])
+    faint = int(luma(marked.rgb[10:11, 10:11])[0, 0])
+    ground = int(luma(printed[None, None].astype(np.uint8))[0, 0])
+    assert faint < ground  # darker than the paper it is printed on, as on the page
+    assert (marked.rgb[16, 40] != printed).any()  # the pale word is still a word
     # An empty list is the phase C blend.
     assert (blend_planes(model, page, BY_ID["clay"], PAPER, ()).rgb == bare.rgb).all()
 
@@ -667,11 +770,11 @@ def test_a_blend_texture_is_the_models_material_and_a_separation_its_raw_frame()
     page_bytes = io.BytesIO()
     page.save(page_bytes, format="JPEG", quality=95)
     painter = snapping_painter()
-    served = {}
+    served, fields = {}, {}
     for style in ("press", "riso"):
         header = {"type": "texture", "revision": 1, "style": style, "phase": 0}
         message = pack({**header, "contract": PRINT_CONTRACT}, page_bytes.getvalue())
-        png, _ = render_sync(painter, parse_request(message))
+        png, _, fields[style] = render_sync(painter, parse_request(message))
         served[style] = Image.open(io.BytesIO(png))
     decoded = Image.open(io.BytesIO(page_bytes.getvalue())).convert("RGB")
     model_input = model_sized(decoded, config.texture_width, config.max_side)
@@ -681,6 +784,8 @@ def test_a_blend_texture_is_the_models_material_and_a_separation_its_raw_frame()
     expected = np.asarray(material(raw, model_input))
     assert (np.asarray(served["press"]) == expected).all()
     assert (expected[276:279] != np.asarray(raw)[276:279]).any()  # the rule is gone
+    assert fields["press"] == {"tone": dominant_tone(expected).tolist()}
+    assert fields["riso"] == {}
 
 
 def test_the_services_blend_lays_material_over_the_page():
@@ -692,7 +797,7 @@ def test_the_services_blend_lays_material_over_the_page():
     image(frame).save(page_bytes, format="JPEG", quality=95)
     painter = snapping_painter()
     message = pack({"type": "restyle", "revision": 2, "style": "clay"}, page_bytes.getvalue())
-    served, _ = render_sync(painter, parse_request(message))
+    served, _, _ = render_sync(painter, parse_request(message))
     page = Image.open(io.BytesIO(page_bytes.getvalue())).convert("RGB")
     model_input = model_sized(page, config.model_width, config.max_side)
     raw = painter.render(to_sketch(model_input), 1.0, 0, "").image
