@@ -110,17 +110,12 @@
   white-space: nowrap;
 }
 
-/* The folded control's block size, from the tokens that set it: the toggle's
-   touch target, the control's padding and its rule. */
-.root,
-.control {
-  --sd-control-block: calc(var(--space-12) + 2 * var(--space-2) + 2 * var(--np-rule));
-}
-
 /* While the control floats over the page, the page ends that much later, so
-   its last lines always scroll clear of it. */
+   its last lines always scroll clear of it. The control's block size is the
+   design system's floating-control token, the one the root's scroll padding
+   reserves too. */
 .root[data-control] {
-  padding-block-end: calc(var(--sd-control-block) + var(--space-4));
+  padding-block-end: calc(var(--np-float-control-block) + var(--space-4));
 }
 
 /* The style control: outside the captured root and above the frame, so it is
