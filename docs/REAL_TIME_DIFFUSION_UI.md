@@ -481,12 +481,19 @@ worker → the old `apps/web` surface removed and its e2e spec moved.
 - **The frame's edge**: every material paints a sheet's edge and creases
   along a frame's border at the grid's frame sizes (a darkened band a few
   latent cells wide, on the plain paper and on the looks alike), so a join
-  reads as two sheets meeting even where the tone agrees. Candidates: a bleed
-  painted past the frame and cropped, re-benched now that the settle removes
-  the tone step bench23 charged the bleed with (`join_band_bench.py`, the
-  `seamBled` arm); a prompt term against edges the v2 materials already carry;
-  the layout channel's blank edge held by a border stroke the ControlNet reads
-  as paper continuing.
+  reads as two sheets meeting even where the tone agrees. Two candidates are
+  priced and out. A bleed painted past the frame and cropped, re-benched with
+  the settle in place (bench27, `join_band_bench.py`): the bled seam steps
+  20.0 at a 64 px bleed and 14.2 at 32 against 2.9 for the hard cut, so the
+  bleed still paints its own edge inside the frame and stays rejected. A
+  prompt term (bench28, `edge_bench.py`: `seamless`, `continues`, `flat`
+  against the row, at control 2, 1 and 0 on a bare letterpress sheet): after
+  the settle the border band sits 2-14 levels under the interior on every
+  arm, the right edge worst and the spread between arms no wider than between
+  two paintings of one arm, so no term flattens it. What remains is the
+  band's own width: it is a few latent cells, so a frame's edge lands where a
+  rule or a margin already lies (the grid cuts columns where nothing crosses,
+  §13.1), and the layout channel's border stroke is the one candidate left.
 - **The settle as a field**: one gain per frame left a frame shaded across
   itself (a bare corner at (241, 232, 226) against (253, 253, 252)); the paper
   read as a field over an eighth of the frame's short side brings it to
