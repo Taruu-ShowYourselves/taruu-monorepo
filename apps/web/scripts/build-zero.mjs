@@ -6,7 +6,7 @@
  * the dev server.
  */
 import { createHash } from 'node:crypto';
-import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
@@ -18,15 +18,27 @@ const watch = process.argv.includes('--watch');
 
 const hashOf = (bytes) => createHash('sha256').update(bytes).digest('hex').slice(0, 12);
 
+/** Hashed assets a document served before this build may still ask for. */
+const previous = new Set();
+
+/**
+ * New assets first, then the manifest by an atomic rename, so a document is
+ * never pointed at a file not yet written; the build before this one stays
+ * for documents already served, anything older goes.
+ */
 async function publish(bundle) {
   await mkdir(out, { recursive: true });
   const font = `heebo.${hashOf(await readFile(fontSource))}.ttf`;
   const app = `app.${hashOf(bundle)}.js`;
-  const keep = new Set([font, app, 'manifest.json']);
-  for (const name of await readdir(out)) if (!keep.has(name)) await rm(path.join(out, name));
   await copyFile(fontSource, path.join(out, font));
   await writeFile(path.join(out, app), bundle);
-  await writeFile(path.join(out, 'manifest.json'), `${JSON.stringify({ app, font })}\n`);
+  const draft = path.join(out, 'manifest.json.next');
+  await writeFile(draft, `${JSON.stringify({ app, font })}\n`);
+  await rename(draft, path.join(out, 'manifest.json'));
+  const keep = new Set([font, app, 'manifest.json', ...previous]);
+  for (const name of await readdir(out)) if (!keep.has(name)) await rm(path.join(out, name));
+  previous.clear();
+  previous.add(font).add(app);
   console.log(`[build-zero] ${app}`);
 }
 

@@ -151,12 +151,16 @@ digest of the page's content - so a changed question, locale, viewport or table
 makes a held keyframe stale and the screen is asked for again.
 
 **Pacing.** One request is in flight at a time, so the service's latest-wins slot
-never drops a demanded screen for a speculative one. The demanded screen goes
+never drops a demanded screen for a speculative one. Each request captures its
+inputs - screen, model frame, layout generation - when it is prepared; a frame
+lands on those inputs or not at all, and a screen being prepared, awaited or
+decoded is never asked for twice. Only a request's own revision can end it; a
+refusal holds the channel back on the reconnect backoff. The demanded screen goes
 first, then the neighbours one and two steps away. A step to a screen whose
 keyframe is not yet held changes the state at once; the outgoing keyframe stays
 on screen, answers do not activate, and the slide runs when the incoming
 keyframe lands. A request unanswered within the limits table's deadline is
-settled and asked again.
+settled and asked again. Keyframes on screen or leaving it are never evicted.
 
 | Screen | Shows |
 |---|---|
@@ -176,12 +180,22 @@ one scale. A glyph's ink height on screen is `inkFloor / s`: at the budget of
 height is measured from the loaded font's glyph bounds (`actualBoundingBoxAscent`
 and `Descent` over the Hebrew alphabet), not taken from the font size.
 
-**Pages.** A question's lines and answer rows fill a page in order; what does not
-fit starts the next page, which opens with the question's place line again.
-Answers share one width - the most columns in which every answer's longest word
-fits beside its mark - and a row's height is its longest label's lines. A page
-never splits an answer; answers are never dropped, shrunk below the floor or
-scrolled.
+**Pages.** A screen's place line, its paragraphs, then its answer rows or result
+rows fill a page in order; what does not fit starts the next page, which opens
+with the place line again. A word wider than the measure breaks between
+graphemes. Answers share one size: the most columns in which every answer's
+longest word fits beside its mark and the tallest label still fits a page. A
+page never splits an answer; answers are never dropped, shrunk below the floor or
+scrolled. A question whose answer no page can hold at the floor is left out of
+the surface and stays on the readable site - never cropped.
+
+**The day.** A cover (what is on the table in the town, how many questions are
+open), each open question in the civic section's queue order, the record's
+summary (how many topics closed in its window and how many with no answer at
+all), then its latest closures, each with its results in authoring order as
+bars in layout ink - one ink, no winner - or the record's words for a topic
+nobody answered. Closed results come from `GET /api/civic-record`, the
+section's own read (`closedBallots`, `composeRecord`).
 
 ## 5. Answers
 
@@ -232,8 +246,9 @@ Voting is free and recorded only by the existing flow: `ParticipationFlow`, with
 sign-in and residency verification, through `POST /api/votes/[id]/participate`.
 Activating an answer on the canvas re-checks that the question is still open
 (`isOpenAt`) and that the keyframe on screen is the current screen's, then
-navigates in the same tab to the question's flow with the answer as `?option=`,
-the flow's own deep-link contract (`openingChoice`): the flow validates the
+navigates in the same tab to the question's page, where the flow is mounted, with
+the answer as `?option=`, the flow's own deep-link contract (`openingChoice`): the
+flow validates the
 option's membership and shows its readable confirmation before anything is
 recorded.
 

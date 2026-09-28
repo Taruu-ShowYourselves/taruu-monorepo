@@ -23,15 +23,18 @@ export type AnswerSymbol = (typeof ANSWER_SYMBOLS)[number];
 
 export const ZERO_DOM_LIMITS = {
   /** Bumped when any row changes: a snapshot made under another version is stale. */
-  version: 1,
+  version: 3,
   model: {
     /**
-     * Pixels per model frame. bench6: 512 x 288 (147 456 px) renders in
-     * 150-167 ms on the reference M2 Pro, fp16 on MPS, one step.
+     * Pixels per model frame. bench6: 304 x 656 (199 424 px) renders in 202 ms
+     * on the reference M2 Pro, fp16 on MPS, one step - a keyframe, not a
+     * presented frame - and holds a question with its answers at the ink floor.
      */
-    pixelBudget: 147_456,
+    pixelBudget: 199_424,
     /** The latent grid: frame sides are multiples of it (the VAE's factor). */
     grid: 8,
+    /** The model's smallest side (services/diffusion-renderer pipeline `SNAP_MIN`). */
+    minSide: 64,
     /** The service's longest accepted side (services/diffusion-renderer config `max_side`). */
     maxSide: 768,
     /** The surface style row (services/diffusion-renderer surfaces.py). */
@@ -46,8 +49,8 @@ export const ZERO_DOM_LIMITS = {
   type: {
     /**
      * Glyph ink height in model px. The glyphs reach the frame as their own
-     * latent difference (the service's `render_glyphs`); at 32 px they read on
-     * the paper prompt at gain 1.3 (bench11).
+     * latent difference (the service's `render_glyphs`); at 32 px they read
+     * crisply on the paper prompt (bench11); at 24 px strokes smear.
      */
     inkFloor: 32,
     /** Regular: bold glyphs merge into ink blots (bench3). */
@@ -69,6 +72,8 @@ export const ZERO_DOM_LIMITS = {
      */
     symbol: 2 / 3,
     stroke: 0.1,
+    /** A result bar's thickness, in ink heights. */
+    bar: 0.5,
   },
   present: {
     /** A step between screens slides for this long. */

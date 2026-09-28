@@ -27,6 +27,16 @@ PROMPTS: dict[str, str] = {
         "letterpress print on warm cream paper, subtle paper grain, black ink shapes, "
         "flat print, clean empty poster, high contrast, minimal"
     ),
+    # Without "shapes": on a page with no marks, v1 invents dark ones.
+    "paper-v2": (
+        "letterpress print on warm cream paper, subtle paper grain, flat print, "
+        "clean empty poster, soft even light, minimal"
+    ),
+    # Plain paper: v2 fills empty space with small printed clippings.
+    "paper-v3": (
+        "plain sheet of warm cream paper, letterpress, subtle grain, flat, "
+        "blank, nothing printed, soft even light"
+    ),
 }
 
 
@@ -51,7 +61,7 @@ SURFACE_STYLES: tuple[SurfaceStyle, ...] = (
     # The model draws no legible Hebrew from a sketch (docs/ZERO_DOM.md §2,
     # bench8); its glyph difference at gain 1.3 keeps the letters readable at an
     # ink height of 32 model px on a paper-only prompt (bench11).
-    SurfaceStyle(id="letterpress", prompt_version="paper-v1", control=1.0, glyph_gain=1.3),
+    SurfaceStyle(id="letterpress", prompt_version="paper-v3", control=1.0, glyph_gain=1.3),
 )
 
 SURFACE_BY_ID: dict[str, SurfaceStyle] = {style.id: style for style in SURFACE_STYLES}

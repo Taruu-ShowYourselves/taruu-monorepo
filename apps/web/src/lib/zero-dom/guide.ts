@@ -32,10 +32,13 @@ export type DrawContext = Pick<
 >;
 
 export const PAPER = '#fff';
-/** Multiplied onto white, cyan clears the red channel only: the layout layer. */
-export const LAYOUT_INK = '#0ff';
-/** Magenta clears the green channel only: the glyph layer. */
+/** Multiplied onto white, magenta clears the green channel only: the glyph layer. */
 export const GLYPH_INK = '#f0f';
+/**
+ * Blue clears both: marks and bars the ControlNet draws and the latent keeps,
+ * so they stay solid on a plain-paper prompt.
+ */
+export const MARK_INK = '#00f';
 const TAU = Math.PI * 2;
 
 export const fontOf = (fontPx: number) =>
@@ -147,9 +150,10 @@ export function drawPage(
   context.direction = 'rtl';
   context.textAlign = 'right';
   context.textBaseline = 'alphabetic';
-  context.fillStyle = LAYOUT_INK;
-  context.strokeStyle = LAYOUT_INK;
+  context.fillStyle = MARK_INK;
+  context.strokeStyle = MARK_INK;
   page.answers.forEach((answer) => drawMark(context, answer.symbol, answer.mark));
+  page.bars.forEach(({ x, y, width, height }) => context.fillRect(x, y, width, height));
   context.fillStyle = GLYPH_INK;
   const text = ({ text: value, right, baseline }: Page['lines'][number]) =>
     context.fillText(value, right, baseline);

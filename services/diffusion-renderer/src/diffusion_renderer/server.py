@@ -29,7 +29,7 @@ from PIL import Image, UnidentifiedImageError
 
 from .config import RendererConfig
 from .contract import PRINT_CONTRACT, upscale_bilinear
-from .pipeline import GuideRenderer
+from .pipeline import SNAP_GRID, SNAP_MIN, GuideRenderer
 from .protocol import (
     MAX_HEADER_BYTES,
     MAX_MAP_BOXES,
@@ -109,15 +109,17 @@ class LatestSlot:
         return request
 
 
-def check_image(data: bytes, max_side: int, fmt: str = "PNG") -> None:
+def check_image(data: bytes, max_side: int, fmt: str = "PNG") -> tuple[int, int]:
     """Refuses an image that is not `fmt` within bounds - from its header alone,
-    before a single pixel is decoded and before the device is asked for."""
+    before a single pixel is decoded and before the device is asked for - and
+    answers its size."""
     try:
         with Image.open(io.BytesIO(data)) as image:
             if image.format != fmt:
                 raise ProtocolError(f"image must be a {fmt}")
             if max(image.size) > max_side:
                 raise ProtocolError("image larger than the service accepts")
+            return image.size
     except DECODE_ERRORS as error:
         raise ProtocolError(f"image is not a decodable {fmt}") from error
 
@@ -167,7 +169,17 @@ def check_request(request: Request, max_side: int, max_frame_side: int | None = 
             raise ProtocolError("unknown style")
         if request.size is not None and max(request.size) > max_side:
             raise ProtocolError("size larger than the service accepts")
-        check_image(request.guide_png, max_side)
+        size = check_image(request.guide_png, max_side)
+        if request.size is not None and tuple(request.size) != size:
+            raise ProtocolError("size does not match the guide")
+        # A surface is painted at the size it was drawn: on the latent grid,
+        # never below the model's smallest side (pipeline.snap).
+        if request.style is not None and (
+            size[0] % SNAP_GRID or size[1] % SNAP_GRID or min(size) < SNAP_MIN
+        ):
+            raise ProtocolError(
+                f"a surface guide is on the {SNAP_GRID}-px grid, at least {SNAP_MIN} px a side"
+            )
 
 
 def encode_png(image: Image.Image) -> bytes:

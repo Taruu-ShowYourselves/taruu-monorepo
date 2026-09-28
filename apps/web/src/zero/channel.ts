@@ -2,8 +2,11 @@
  * The zero-DOM surface's connection to the diffusion service (docs/ZERO_DOM.md
  * §8): one guide out, its painting back. One request in flight at a time, so
  * the service's latest-wins slot never drops a demanded screen for a
- * speculative one; a request dropped, refused, timed out or lost to a
- * reconnect is settled, and the caller asks again.
+ * speculative one. Every request ends exactly once - painted, or failed
+ * (dropped, refused, timed out, lost to a reconnect) - and only its own
+ * revision can end it. A refusal names no revision, so it fails the request in
+ * flight and holds the channel back on the reconnect backoff before it is free
+ * again: a request the service will never paint is not retried in a tight loop.
  */
 
 import { packMessage, unpackMessage } from '@/lib/living-consensus/frame-protocol';
@@ -21,74 +24,112 @@ export interface GuideRequest {
 export interface FrameChannelOptions {
   readonly url: string;
   readonly onFrame: (scene: string, jpeg: Uint8Array) => void;
-  /** The channel is free for another request: opened, answered or given up. */
+  readonly onFailed: (scene: string) => void;
+  /** The channel is free for another request. */
   readonly onIdle: () => void;
 }
 
 export interface FrameChannel {
-  /** Open with nothing in flight. */
+  /** Open, nothing in flight, not holding back. */
   idle(): boolean;
   send(request: GuideRequest): void;
 }
 
-export function openFrameChannel({ url, onFrame, onIdle }: FrameChannelOptions): FrameChannel {
+export function openFrameChannel({
+  url,
+  onFrame,
+  onFailed,
+  onIdle,
+}: FrameChannelOptions): FrameChannel {
   let socket: WebSocket | null = null;
   let attempt = 0;
+  let refusals = 0;
+  let holding = false;
   let revision = 0;
   let pending: { revision: number; scene: string; timer: ReturnType<typeof setTimeout> } | null =
     null;
 
-  const settle = () => {
-    if (pending) clearTimeout(pending.timer);
+  /** Ends the request in flight, if it is `of`; true when it was. */
+  const end = (of: number): string | null => {
+    if (!pending || pending.revision !== of) return null;
+    clearTimeout(pending.timer);
+    const { scene } = pending;
     pending = null;
-    onIdle();
+    return scene;
+  };
+  const fail = (of: number, backoff: boolean) => {
+    const scene = end(of);
+    if (scene === null) return;
+    onFailed(scene);
+    if (!backoff) {
+      onIdle();
+      return;
+    }
+    holding = true;
+    setTimeout(() => {
+      holding = false;
+      onIdle();
+    }, reconnectDelayMs(refusals++));
   };
 
   const connect = () => {
     const ws = new WebSocket(url);
     ws.binaryType = 'arraybuffer';
     socket = ws;
-    ws.onopen = () => {
-      attempt = 0;
-      settle();
-    };
+    ws.onopen = () => onIdle();
     ws.onmessage = (event) => {
       const message = unpackMessage(event.data as ArrayBuffer);
       if (!message || !pending) return;
       const { header } = message;
-      if (header.type === 'frame' && header.revision === pending.revision) {
-        const scene = pending.scene;
-        settle();
+      if (header.type === 'frame') {
+        const scene = end(header.revision);
+        if (scene === null) return;
+        attempt = 0;
+        refusals = 0;
         onFrame(scene, message.payload);
-      } else if (header.type !== 'frame') {
-        if (header.type === 'error') console.warn('[zero] refused:', header.reason);
-        settle();
+        onIdle();
+      } else if (header.type === 'dropped') {
+        fail(header.revision, false);
+      } else {
+        console.warn('[zero] refused:', header.reason);
+        fail(pending.revision, true);
       }
     };
     ws.onclose = () => {
       if (socket !== ws) return;
       socket = null;
-      if (pending) clearTimeout(pending.timer);
-      pending = null;
+      if (pending) {
+        const { revision: of } = pending;
+        const scene = end(of);
+        if (scene !== null) onFailed(scene);
+      }
       setTimeout(connect, reconnectDelayMs(attempt++));
     };
   };
   connect();
 
   return {
-    idle: () => socket?.readyState === WebSocket.OPEN && pending === null,
+    idle: () => socket?.readyState === WebSocket.OPEN && pending === null && !holding,
     send({ scene, size, phase, png }) {
-      if (!socket || socket.readyState !== WebSocket.OPEN || pending) return;
+      if (!socket || socket.readyState !== WebSocket.OPEN || pending || holding) {
+        onFailed(scene);
+        return;
+      }
       revision += 1;
+      const of = revision;
       const header = {
         type: 'render',
-        revision,
+        revision: of,
         phase,
         style: ZERO_DOM_LIMITS.model.style,
         scene,
         size,
       };
-      pending = { revision, scene, timer: setTimeout(settle, ZERO_DOM_LIMITS.model.deadlineMs) };
+      pending = {
+        revision: of,
+        scene,
+        timer: setTimeout(() => fail(of, false), ZERO_DOM_LIMITS.model.deadlineMs),
+      };
       socket.send(packMessage(header, png));
     },
   };

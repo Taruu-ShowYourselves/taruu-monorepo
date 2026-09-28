@@ -20,14 +20,28 @@ interface Manifest {
 
 const notFound = () => new Response('Not found', { status: 404 });
 
+/** The renderer's WebSocket URL, when it is one a browser can open: ws(s), a host, no credentials or fragment. */
+function rendererUrl(raw: string | undefined): URL | null {
+  try {
+    const url = new URL(raw?.trim() ?? '');
+    const usable =
+      (url.protocol === 'ws:' || url.protocol === 'wss:') &&
+      url.hostname !== '' &&
+      url.username === '' &&
+      url.password === '' &&
+      url.hash === '';
+    return usable ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ locale: string }> }
 ): Promise<Response> {
-  const service = process.env.ZERO_DOM_DIFFUSION_URL?.trim();
-  if (process.env.ZERO_DOM_ENABLED !== 'true' || !service || !/^wss?:\/\//.test(service)) {
-    return notFound();
-  }
+  const service = rendererUrl(process.env.ZERO_DOM_DIFFUSION_URL);
+  if (process.env.ZERO_DOM_ENABLED !== 'true' || !service) return notFound();
   const { locale } = await params;
   const origin = request.nextUrl.origin;
   const manifest = await fetch(new URL('/zero-dom/manifest.json', origin), { cache: 'no-store' })
@@ -38,7 +52,7 @@ export async function GET(
   const scene = await civicSceneVotes();
   const municipality = scene.isOk() ? (buildScopes(scene.value)[0]?.id ?? '') : '';
   const config = new URLSearchParams({
-    service,
+    service: service.href,
     locale,
     municipality,
     font: `/zero-dom/${manifest.font}`,
@@ -57,7 +71,7 @@ export async function GET(
         "default-src 'none'",
         "script-src 'self'",
         "font-src 'self'",
-        `connect-src 'self' ${new URL(service).origin}`,
+        `connect-src 'self' ${service.origin}`,
         "base-uri 'none'",
         "form-action 'none'",
         "frame-ancestors 'none'",

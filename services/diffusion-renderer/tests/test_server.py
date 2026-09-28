@@ -48,9 +48,10 @@ def request(revision: int, guide: bytes | None = None) -> bytes:
     return pack({"type": "render", "revision": revision}, guide or png(8, 8))
 
 
-def surface_request(revision: int, **fields: object) -> bytes:
+def surface_request(revision: int, drawn: tuple[int, int] = (64, 64), **fields: object) -> bytes:
+    """A surface guide drawn at `drawn`; `size` is what the header claims."""
     header = {"type": "render", "revision": revision, "style": "letterpress", **fields}
-    return pack(header, png(8, 8))
+    return pack(header, png(*drawn))
 
 
 class Client:
@@ -250,10 +251,18 @@ def test_the_catalogue_lists_site_diffusion_styles_only():
 
 
 def test_check_request_admits_surface_styles_within_the_side_limit_only():
-    check_request(parse_request(surface_request(1, size=[MAX_SIDE, 8])), MAX_SIDE)
-    for fields in ({"style": "nope"}, {"style": "riso"}, {"size": [MAX_SIDE + 1, 8]}):
+    check_request(parse_request(surface_request(1, size=[MAX_SIDE, MAX_SIDE])), MAX_SIDE)
+    for fields in ({"style": "nope"}, {"style": "riso"}, {"size": [MAX_SIDE + 1, MAX_SIDE]}):
         with pytest.raises(ProtocolError):
             check_request(parse_request(surface_request(1, **fields)), MAX_SIDE)
+
+
+def test_a_surface_guide_is_the_size_it_claims_on_the_models_grid():
+    with pytest.raises(ProtocolError, match="does not match"):
+        check_request(parse_request(surface_request(1, size=[56, 64])), MAX_SIDE)
+    for drawn in ((60, 64), (56, 64)):
+        with pytest.raises(ProtocolError, match="grid"):
+            check_request(parse_request(surface_request(1, drawn)), MAX_SIDE)
 
 
 def test_an_unknown_surface_style_is_refused_before_the_device():
@@ -340,11 +349,11 @@ def test_a_surface_frame_answers_over_the_session():
         client = Client()
         recorder = Recorder()
         task = session(client, Device(), lambda sent: render_sync(recorder, sent))
-        await client.inbox.put(surface_request(3, scene="queue:he", size=[8, 8]))
+        await client.inbox.put(surface_request(3, scene="queue:he", size=[64, 64]))
         await client.until(1)
         task.cancel()
         [answer] = client.received
         assert (answer["type"], answer["revision"], answer["style"]) == ("frame", 3, "letterpress")
-        assert (answer["scene"], answer["size"], answer["latencyMs"]) == ("queue:he", [8, 8], 1.0)
+        assert (answer["scene"], answer["size"], answer["latencyMs"]) == ("queue:he", [64, 64], 1.0)
 
     asyncio.run(scenario())

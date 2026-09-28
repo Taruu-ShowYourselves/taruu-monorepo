@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerAt, modelFrame, questionPages, wrap, type TypeMetrics } from './layout';
+import { answerAt, DoesNotFit, modelFrame, questionPages, wrap, type TypeMetrics } from './layout';
 import { ANSWER_SYMBOLS, ZERO_DOM_LIMITS } from './limits';
 
 const { model, type } = ZERO_DOM_LIMITS;
@@ -28,9 +28,9 @@ describe('modelFrame', () => {
 });
 
 describe('wrap', () => {
-  it('breaks between words and keeps an over-wide word whole', () => {
+  it('breaks between words, and inside a word only when it is wider than the measure', () => {
     expect(wrap('אחת שתיים שלוש', 10 * 22.5, metrics.width)).toEqual(['אחת שתיים', 'שלוש']);
-    expect(wrap('ארוכהארוכהארוכה', 5 * 22.5, metrics.width)).toEqual(['ארוכהארוכהארוכה']);
+    expect(wrap('ארוכהארוכהארוכה', 5 * 22.5, metrics.width)).toEqual(['ארוכה', 'ארוכה', 'ארוכה']);
   });
 });
 
@@ -96,6 +96,34 @@ describe('questionPages', () => {
       expect(metrics.width(line.text)).toBeLessThanOrEqual(line.right);
       expect(line.right).toBeLessThanOrEqual(right);
     }
+  });
+
+  it('gives every answer of a ballot one size, whatever its label', () => {
+    const uneven = {
+      kicker: 'שאלה 1 מתוך 12',
+      title: 'שאלה',
+      options: [
+        { id: 'a', label: 'כן' },
+        { id: 'b', label: 'לא' },
+        { id: 'c', label: 'רק אם העירייה תפרסם את כל החוזים' },
+      ],
+    };
+    const placed = questionPages(uneven, frame, metrics).flatMap(({ answers }) => answers);
+    expect(new Set(placed.map(({ box }) => `${box.width}x${box.height}`)).size).toBe(1);
+  });
+
+  it('breaks a word wider than the measure between graphemes', () => {
+    const lines = wrap('א'.repeat(30), 10 * 22.5, metrics.width);
+    expect(lines.every((line) => metrics.width(line) <= 10 * 22.5)).toBe(true);
+    expect(lines.join('')).toBe('א'.repeat(30));
+  });
+
+  it('refuses an answer taller than a page instead of cropping it', () => {
+    const tall = {
+      ...content(2),
+      options: [{ id: 'a', label: 'מילה '.repeat(200) }, ...options(1)],
+    };
+    expect(() => questionPages(tall, modelFrame(390, 844), metrics)).toThrow(DoesNotFit);
   });
 
   it('refuses a ballot with more answers than neutral marks', () => {

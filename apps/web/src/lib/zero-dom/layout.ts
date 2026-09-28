@@ -29,7 +29,7 @@ export interface ModelFrame {
 const { model, type, layout } = ZERO_DOM_LIMITS;
 
 const toGrid = (side: number) =>
-  Math.min(model.maxSide, Math.max(model.grid, Math.ceil(side / model.grid) * model.grid));
+  Math.min(model.maxSide, Math.max(model.minSide, Math.ceil(side / model.grid) * model.grid));
 
 /** The frame whose pixel count is the budget, at the viewport's aspect. */
 export function modelFrame(viewportWidth: number, viewportHeight: number): ModelFrame {
@@ -65,20 +65,57 @@ export interface AnswerPlace {
 export interface Page {
   readonly lines: readonly TextLine[];
   readonly answers: readonly AnswerPlace[];
+  /** Result bars, drawn in layout ink: the model paints them. */
+  readonly bars: readonly Box[];
 }
 
-export interface QuestionContent {
-  /** The screen's heading line: the question's place in the day. */
-  readonly kicker: string;
-  readonly title: string;
-  readonly options: readonly { readonly id: string; readonly label: string }[];
+export interface AnswerOption {
+  readonly id: string;
+  readonly label: string;
 }
 
-/** Greedy word wrap; a word wider than the measure keeps a line of its own. */
+/** A closed ballot's result row: its answer, its printed figure, its share 0-1. */
+export interface ResultRow {
+  readonly label: string;
+  readonly figure: string;
+  readonly share: number;
+}
+
+/** What one screen says; the layout decides where it goes. */
+export interface ScreenContent {
+  /** Opens every page of the screen: its place in the day. */
+  readonly header: string;
+  /** Paragraphs, in order. */
+  readonly body: readonly string[];
+  readonly answers?: readonly AnswerOption[];
+  readonly results?: readonly ResultRow[];
+}
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/** A word wider than the measure, broken between graphemes into pieces that fit. */
+function breakWord(word: string, maxWidth: number, width: (text: string) => number): string[] {
+  const pieces: string[] = [];
+  let piece = '';
+  for (const { segment } of graphemes.segment(word)) {
+    if (piece && width(piece + segment) > maxWidth) {
+      pieces.push(piece);
+      piece = segment;
+    } else piece += segment;
+  }
+  if (piece) pieces.push(piece);
+  return pieces;
+}
+
+/** Greedy word wrap; a word wider than the measure is broken between graphemes. */
 export function wrap(text: string, maxWidth: number, width: (text: string) => number): string[] {
   const lines: string[] = [];
   let line = '';
-  for (const word of text.split(/\s+/).filter(Boolean)) {
+  const words = text
+    .split(/\s+/)
+    .filter(Boolean)
+    .flatMap((word) => (width(word) > maxWidth ? breakWord(word, maxWidth, width) : [word]));
+  for (const word of words) {
     const next = line ? `${line} ${word}` : word;
     if (line && width(next) > maxWidth) {
       lines.push(line);
@@ -91,49 +128,63 @@ export function wrap(text: string, maxWidth: number, width: (text: string) => nu
   return lines;
 }
 
+/** A screen's content that no page can hold at the type floor. */
+export class DoesNotFit extends RangeError {}
+
 interface Grid {
   readonly columns: number;
   readonly panelWidth: number;
   readonly labelWidth: number;
   readonly mark: number;
-}
-
-/** The most columns in which every answer's longest word still fits beside its mark. */
-function answerGrid(
-  content: QuestionContent,
-  inner: number,
-  pitch: number,
-  gap: number,
-  metrics: TypeMetrics
-): Grid {
-  const mark = pitch;
-  const longest = Math.max(
-    ...content.options.flatMap((option) => option.label.split(/\s+/).map(metrics.width))
-  );
-  const fits = (columns: number) => (inner - (columns - 1) * gap) / columns >= mark + gap + longest;
-  const columns = Math.max(
-    1,
-    [...Array(content.options.length).keys()]
-      .map((index) => index + 1)
-      .filter(fits)
-      .pop() ?? 1
-  );
-  const panelWidth = (inner - (columns - 1) * gap) / columns;
-  return { columns, panelWidth, labelWidth: panelWidth - mark - gap, mark };
+  /** Every answer's height: the longest label's lines, padded. */
+  readonly height: number;
+  readonly labels: readonly string[][];
 }
 
 /**
- * A question's pages. Lines and answer rows fill a page in order; what does
- * not fit starts the next page, which opens with the kicker again. Every answer
- * is placed, in authoring order, right to left, all of one size; none is
- * dropped, shrunk or split across pages.
+ * The answer grid: the most columns in which every answer's longest word fits
+ * beside its mark and the common answer height still fits under `room`. Long
+ * answers get fewer, wider columns; null when not even one column fits.
  */
-export function questionPages(
-  content: QuestionContent,
+function answerGrid(
+  options: readonly AnswerOption[],
+  inner: number,
+  pitch: number,
+  gap: number,
+  room: number,
+  metrics: TypeMetrics
+): Grid | null {
+  const mark = pitch;
+  const pad = (pitch / layout.symbol - pitch) / 2;
+  const longest = Math.max(
+    ...options.flatMap((option) => option.label.split(/\s+/).map(metrics.width))
+  );
+  for (let columns = options.length; columns >= 1; columns -= 1) {
+    const panelWidth = (inner - (columns - 1) * gap) / columns;
+    const labelWidth = panelWidth - mark - gap;
+    if (columns > 1 && labelWidth < longest) continue;
+    const labels = options.map((option) => wrap(option.label, labelWidth, metrics.width));
+    const height = Math.max(...labels.map((label) => label.length)) * pitch + 2 * pad;
+    if (height <= room) return { columns, panelWidth, labelWidth, mark, height, labels };
+  }
+  return null;
+}
+
+/**
+ * A screen's pages. The header, the body's lines, then answer rows or result
+ * rows fill a page in order; what does not fit starts the next page, which
+ * opens with the header again. Every answer is placed, in authoring order,
+ * right to left, all of one width; none is dropped, shrunk or split across
+ * pages. Results print in authoring order too, each with a bar as long as its
+ * share - no winner is marked.
+ */
+export function screenPages(
+  content: ScreenContent,
   frame: ModelFrame,
   metrics: TypeMetrics
 ): Page[] {
-  if (content.options.length > ANSWER_SYMBOLS.length) {
+  const options = content.answers ?? [];
+  if (options.length > ANSWER_SYMBOLS.length) {
     throw new RangeError(`a ballot has at most ${ANSWER_SYMBOLS.length} answers on this surface`);
   }
   const ink = type.inkFloor;
@@ -146,54 +197,72 @@ export function questionPages(
   // The baseline sits one ink height below the line's top, centred in its pitch.
   const baselineIn = (pitch + ink) / 2;
 
-  const grid = answerGrid(content, inner, pitch, gap, metrics);
-  const panelPad = (pitch / layout.symbol - pitch) / 2;
-  const rows: { lines: string[][]; height: number }[] = [];
-  for (let start = 0; start < content.options.length; start += grid.columns) {
-    const lines = content.options
-      .slice(start, start + grid.columns)
-      .map((option) => wrap(option.label, grid.labelWidth, metrics.width));
-    const height = Math.max(...lines.map((label) => label.length)) * pitch + 2 * panelPad;
-    rows.push({ lines, height });
-  }
-
   const pages: Page[] = [];
   let lines: TextLine[] = [];
   let answers: AnswerPlace[] = [];
+  let bars: Box[] = [];
   let y = margin;
   const line = (text: string) => {
     lines.push({ text, right, baseline: y + baselineIn });
     y += pitch;
   };
-  const kicker = wrap(content.kicker, inner, metrics.width);
+  const header = wrap(content.header, inner, metrics.width);
   const turn = () => {
-    pages.push({ lines, answers });
+    pages.push({ lines, answers, bars });
     lines = [];
     answers = [];
+    bars = [];
     y = margin;
-    kicker.forEach(line);
+    header.forEach(line);
+  };
+  /** Room for `height` more, turning the page when this one holds more than its header. */
+  const room = (height: number) => {
+    if (y + height > bottom && lines.length + answers.length > header.length) turn();
   };
 
-  kicker.forEach(line);
-  for (const text of wrap(content.title, inner, metrics.width)) {
-    if (y + pitch > bottom) turn();
-    line(text);
+  if (margin + (header.length + 1) * pitch > bottom) {
+    throw new DoesNotFit('the header leaves no room on a page at the type floor');
   }
-  y += gap;
-  rows.forEach((row, rowIndex) => {
-    if (y + row.height > bottom && answers.length + lines.length > kicker.length) turn();
-    row.lines.forEach((label, column) => {
-      const index = rowIndex * grid.columns + column;
-      const option = content.options[index];
+  header.forEach(line);
+  for (const paragraph of content.body) {
+    y += gap;
+    for (const text of wrap(paragraph, inner, metrics.width)) {
+      room(pitch);
+      line(text);
+    }
+  }
+
+  if (options.length) {
+    y += gap;
+    const grid = answerGrid(
+      options,
+      inner,
+      pitch,
+      gap,
+      bottom - margin - header.length * pitch - gap,
+      metrics
+    );
+    if (!grid) throw new DoesNotFit('an answer is taller than a page at the type floor');
+    const { height, labels } = grid;
+    const panelPad = (pitch / layout.symbol - pitch) / 2;
+    labels.forEach((label, index) => {
+      const column = index % grid.columns;
+      if (column === 0) {
+        if (index > 0) y += height + gap;
+        room(height);
+      }
       const x = right - column * (grid.panelWidth + gap) - grid.panelWidth;
-      const box = { x, y, width: grid.panelWidth, height: row.height };
       const markSide = grid.mark * layout.symbol;
-      const markTop = y + panelPad + (pitch - markSide) / 2;
       answers.push({
-        optionId: option.id,
+        optionId: options[index].id,
         symbol: ANSWER_SYMBOLS[index],
-        box,
-        mark: { x: x + grid.panelWidth - markSide, y: markTop, width: markSide, height: markSide },
+        box: { x, y, width: grid.panelWidth, height },
+        mark: {
+          x: x + grid.panelWidth - markSide,
+          y: y + panelPad + (pitch - markSide) / 2,
+          width: markSide,
+          height: markSide,
+        },
         lines: label.map((text, at) => ({
           text,
           right: x + grid.panelWidth - grid.mark - gap,
@@ -201,11 +270,37 @@ export function questionPages(
         })),
       });
     });
-    y += row.height + gap;
-  });
-  pages.push({ lines, answers });
+    y += height + gap;
+  }
+
+  for (const result of content.results ?? []) {
+    const texts = wrap(`${result.label} · ${result.figure}`, inner, metrics.width);
+    const bar = ink * layout.bar;
+    room(texts.length * pitch + bar + gap);
+    texts.forEach(line);
+    const width = inner * Math.min(1, Math.max(0, result.share));
+    if (width > 0) bars.push({ x: right - width, y, width, height: bar });
+    y += bar + gap;
+  }
+
+  pages.push({ lines, answers, bars });
   return pages;
 }
+
+export interface QuestionContent {
+  /** The screen's heading line: the question's place in the day. */
+  readonly kicker: string;
+  readonly title: string;
+  readonly options: readonly AnswerOption[];
+}
+
+/** An open question's pages: its place, its title, its answers. */
+export const questionPages = (content: QuestionContent, frame: ModelFrame, metrics: TypeMetrics) =>
+  screenPages(
+    { header: content.kicker, body: [content.title], answers: content.options },
+    frame,
+    metrics
+  );
 
 /** The answer under a point in model px, or null. */
 export function answerAt(page: Page, x: number, y: number): AnswerPlace | null {

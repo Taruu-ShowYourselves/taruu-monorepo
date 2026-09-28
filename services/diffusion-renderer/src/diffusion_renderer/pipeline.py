@@ -41,9 +41,13 @@ def pick_device() -> torch.device:
     return torch.device("cpu")
 
 
+SNAP_GRID = 8
+SNAP_MIN = 64
+
+
 def snap(value: int) -> int:
     """Latent space works in multiples of 8 pixels; round down, never below 64."""
-    return max(64, value - value % 8)
+    return max(SNAP_MIN, value - value % SNAP_GRID)
 
 
 def to_control(guide: Image.Image) -> Image.Image:
