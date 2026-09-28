@@ -112,8 +112,8 @@ const lastDays: Record<Locale, (days: Count) => string> = {
 
 export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
   he: {
-    kicker: 'על השולחן בעירייה',
-    deck: 'שאלות שהעירייה צריכה להכריע בהן - ואת התשובה שלך היא עוד לא שמעה.',
+    kicker: 'על השולחן בעיר',
+    deck: 'שאלות שתושבי העיר העלו - והתשובה שלך עוד לא נשמעה.',
     ofTotal: (index, total) => `שאלה ${index} מתוך ${total}`,
     closes: (left) => `נסגר ${left}`,
     answeredNone: 'עוד אף תושב לא ענה כאן. התשובה שלך תהיה הראשונה.',
@@ -126,7 +126,7 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     counted: (ago) => `נספר ${ago}`,
     noSource: 'אין מקור ברשת לנושא הזה',
     answersFor: (title) => `תשובות: ${title}`,
-    prompt: 'העירייה צריכה להחליט. מה עמדתך?',
+    prompt: 'תושבים העלו את זה. מה עמדתך?',
     answeredYou: (label) => (label ? `ענית: ${label} · לתוצאות` : 'ענית · לתוצאות'),
     answeredMark: 'ענית',
     next: 'השאלה הבאה',
@@ -165,8 +165,8 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     noneHeard: 'אף סעיף עוד לא קיבל תשובה מתושבים כאן. אפשר להיות הראשונים.',
     chapterMore: (count) => `לכל ${count.text} הסעיפים בנושא`,
     recordTitle: 'מה הוכרע',
-    recordDeck: 'הנושאים שנסגרו לאחרונה - בעירייה ובכנסת - ומה נשאר מהם בפרוטוקול.',
-    recordCity: 'בעירייה',
+    recordDeck: 'הנושאים שנסגרו לאחרונה - בעיר ובכנסת - ומה נשאר מהם בפרוטוקול.',
+    recordCity: 'בעיר',
     recordKnesset: 'בכנסת',
     recordSummary: (unanswered, closed, days) =>
       [
@@ -181,7 +181,7 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     answeredCount: (count) => agree('he', count, { one: 'תושב אחד ענה', other: `${count.text} ענו` }),
     toOpen: 'לשאלות שעוד פתוחות - לפני שגם הן ייסגרו',
     duelPrompt: 'מה נוגע לך יותר?',
-    duelDeck: 'שתי שאלות שהעירייה צריכה להכריע. בחרו אחת - ונפתח אותה לתשובה שלכם.',
+    duelDeck: 'שתי שאלות שתושבי העיר העלו. בחרו אחת - ונפתח אותה לתשובה שלכם.',
     duelPick: 'זו נוגעת לי',
     duelOr: 'או',
     duelNeither: 'אף אחת - הבאות',
@@ -226,8 +226,8 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     unavailableClosed: 'לא הצלחנו לקרוא מה נסגר מאז. נסו לרענן בעוד רגע.',
   },
   en: {
-    kicker: "On the council's table",
-    deck: 'Questions your city has to decide - and it has not heard your answer yet.',
+    kicker: "On the town's table",
+    deck: "Questions your town's residents raised - and your answer has not been heard yet.",
     ofTotal: (index, total) => `Question ${index} of ${total}`,
     closes: (left) => `Closes ${left}`,
     answeredNone: 'No resident has answered here yet. Yours would be the first.',
@@ -244,7 +244,7 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     counted: (ago) => `counted ${ago}`,
     noSource: 'No online source for this topic',
     answersFor: (title) => `Answers: ${title}`,
-    prompt: 'The city has to decide. Where do you stand?',
+    prompt: 'Residents raised this. Where do you stand?',
     answeredYou: (label) =>
       label ? `You answered: ${label} · See Results` : 'You Answered · See Results',
     answeredMark: 'answered',
@@ -297,7 +297,7 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     answeredCount: (count) => `${count.text} answered`,
     toOpen: 'Open Questions - Before They Close Too',
     duelPrompt: 'Which Touches You More?',
-    duelDeck: 'Two questions the city has to decide. Pick one and we will open it for your answer.',
+    duelDeck: 'Two questions your neighbours raised. Pick one and we will open it for your answer.',
     duelPick: 'This One',
     duelOr: 'or',
     duelNeither: 'Neither - Next Two',
