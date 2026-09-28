@@ -28,6 +28,13 @@ interface PartProps {
 const ANSWERS_EVENT = 'civic-answer';
 
 /**
+ * The longest word among a ballot's labels, in characters: the narrowest an
+ * answer cell may be before a word would break (`--answer-glyphs`).
+ */
+export const longestWord = (labels: readonly string[]): number =>
+  Math.max(0, ...labels.flatMap((label) => label.split(/\s+/u)).map((word) => [...word].length));
+
+/**
  * A topic's answers: every actual option, in the ballot's order, one neutral
  * style and one size (docs/CIVIC_VOTES_SECTION.md §3). Labelled by the topic.
  */
@@ -68,6 +75,7 @@ export function AnswerGroup({
       >
         <button
           type="button"
+          aria-haspopup="dialog"
           className={styles.answeredButton}
           onClick={(event: MouseEvent<HTMLButtonElement>) =>
             onAnswer(ballot.vote.id, null, event.currentTarget)
@@ -88,13 +96,19 @@ export function AnswerGroup({
       className={styles.answers}
       data-size={size}
       data-ga={ANSWERS_EVENT}
-      // One row for the topic's own options: the column count is the data's.
-      style={{ '--answers': ballot.options.length } as CSSProperties}
+      // The column count and the narrowest cell are the data's.
+      style={
+        {
+          '--answers': ballot.options.length,
+          '--answer-glyphs': longestWord(ballot.options.map((option) => option.label)),
+        } as CSSProperties
+      }
     >
       {ballot.options.map((option) => (
         <button
           key={option.id}
           type="button"
+          aria-haspopup="dialog"
           className={styles.answer}
           // Not `disabled`: a disabled button drops focus, and the dialog
           // could then not hand it back to the answer that opened it.

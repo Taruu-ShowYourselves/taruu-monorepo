@@ -3,6 +3,7 @@ import {
   agree,
   countOf,
   formatCivicDate,
+  formatCivicDay,
   formatCount,
   formatTimeLeft,
   timeLeftOf,
@@ -18,6 +19,13 @@ describe('civic format', () => {
     expect(formatCivicDate('2026-09-28T19:00:00.000Z', 'en')).toMatch(/28.*2026.*10:00\s?PM/);
     expect(formatCivicDate('2026-09-28T19:00:00.000Z', 'he')).toMatch(/22:00/);
     expect(formatCivicDate('never', 'he')).toBeNull();
+  });
+
+  it('names the day in the town, not on the device', () => {
+    // 22:30 UTC on 28 September is already 29 September in Jerusalem.
+    expect(formatCivicDay('2026-09-28T22:30:00.000Z', 'en')).toMatch(/29.*2026/);
+    expect(formatCivicDay('2026-09-28T22:30:00.000Z', 'en')).not.toMatch(/:/);
+    expect(formatCivicDay('never', 'en')).toBeNull();
   });
 
   it('reads time left in the largest honest unit, rounded up', () => {

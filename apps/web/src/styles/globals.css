@@ -46,6 +46,10 @@
        a carousel from chaining out to the page (and to the back gesture). */
     overflow-x: clip;
     overscroll-behavior-x: none;
+    /* Keyboard focus and in-page jumps never rest under the floating control
+       pinned at the foot of the viewport: its box, its inset and a clearance.
+       The top needs none - the nav dock hides while the page moves down. */
+    scroll-padding-block-end: calc(var(--np-float-control-block) + 2 * var(--space-4));
     scrollbar-width: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

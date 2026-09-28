@@ -46,7 +46,7 @@ Figures measured on the production clone:
 **Neutrality** (from LIVING_CONSENSUS_CANVAS §10.1):
 - Position, size, order and colour never depend on which option leads, on stance, or on any model judgement of political desirability.
 - Topics are ranked by `rankByPressure` (the weighted sum of heat and urgency, unchanged). The only exceptions are sections whose stated order is the deadline (V2), the resident's own selection (V4), or the time a topic opened (V9, whose question is what is new).
-- Options inside a topic appear in a stable, tally-independent order: the ingest's option table (`DEFAULT_BALLOT_OPTIONS` - בעד, נגד, נמנע), then option `created_at`, then `id`, with a label outside the table after every known one. The ingest writes a topic's options together, so `created_at` ties and the table is what sets the order. One comparator, `byAuthoring` (`lib/living-consensus/ballot.ts`), applies it for open and closed ballots alike. `toDeskTopic`'s vote-sorted order is never used here.
+- Options inside a topic appear in a stable, tally-independent order: the ingest's option table (`DEFAULT_BALLOT_OPTIONS` - בעד, נגד, נמנע), then option `created_at`, then `id`, with a label outside the table after every known one. The ingest writes a topic's options together, so `created_at` ties and the table is what sets the order. One comparator, `byAuthoring` (`lib/living-consensus/ballot.ts`), applies it for open and closed ballots alike. `toDeskTopic`'s vote-sorted order is never used here: the scene reader re-orders the `DeskEntry` it hands the dialog by the same comparator (`inAuthoringOrder`, `server/read/civic-scene.ts`), so the card and the sheet list the answers alike.
 - All option buttons of a topic share one neutral ink style and one size. Spot colour marks the action affordance (focus, press) and the deadline, never an option.
 - Neutrality tests cover every composition: permuting tallies, or flipping which option leads, leaves the output byte-identical.
 
@@ -65,6 +65,8 @@ A closed ballot with no answers says so ("closed with no answers"). It never sho
 - the flow opens on the option just pressed; a choice kept across a sign-in or verification round-trip, and then `?option=`, apply only when nothing was pressed, and only for that topic. A kept choice is consumed when it is read (`openingChoice`);
 - the latest press wins (`readLatest`). A read overtaken by a newer press or by a close is superseded: it opens nothing and goes nowhere. Only a failed read of the latest press follows the answer to the topic's canonical page;
 - the flow is keyed by the topic, so a new topic starts a new ballot and nothing chosen for the last one carries over;
+- the dialog opens with focus on its title, so a screen reader hears which question it is before any control;
+- the sheet speaks the municipality's words when the scope is a town (an open question, residents who answered, the question itself), and never shows a database id: the confirm step names the question;
 - when the dialog closes, focus goes to the pressed answer; if that answer has given way to the answered state, to the first control of its group; if the topic has left the list, to the heading of its section (`focusAfter`, resolved at close).
 
 Guests follow `ParticipationFlow`'s existing sign-in redirect, which returns to the topic's canonical page. No variant writes a ballot or adds a gate.
@@ -80,23 +82,26 @@ Guests follow `ParticipationFlow`'s existing sign-in redirect, which returns to 
 
 **Interaction** (Web Interface Guidelines, plus the rules below):
 - Use real `<button>` and `<a>`, never nested inside each other: a headline is a link, and its answers are sibling buttons.
-- Each topic's answers form a group labelled by the topic title (`role="group"`, `aria-labelledby`).
+- Each topic's answers form a group labelled by the topic title (`role="group"`, `aria-labelledby`) and described by the prompt and one line saying what makes an answer count - a sign-in and a one-time residency check, the server's gate (`services/verification/eligibility.ts`). Each answer declares `aria-haspopup="dialog"`.
 - Focus returns to the invoking answer when the dialog closes.
 - Show a visible `:focus-visible` ring and keep keyboard parity for every gesture.
-- Next and previous navigation is RTL-aware: ← moves forward in Hebrew.
+- Next and previous navigation is RTL-aware: ← moves forward in Hebrew. When it moves the card while focus is inside it, focus goes to the new question's heading (`tabIndex=-1`, no ring on programmatic focus), and the status names the position and the title. At either end of the queue the control is `aria-disabled`, never `disabled`, so focus stays on it.
 - The active topic keeps its identity while the list reranks; nothing moves under a focused or hovered element.
 - There is one restrained `aria-live="polite"` status for navigation. Ticking countdowns stay outside live regions, and split-flap or other motion is decorative (`aria-hidden`) and still under `prefers-reduced-motion`.
-- Numbers use `tabular-nums` and are formatted with `Intl.NumberFormat`; deadlines use `Intl.RelativeTimeFormat`.
+- Numbers use `tabular-nums` and are formatted with `Intl.NumberFormat`; deadlines use `Intl.RelativeTimeFormat`. Every date reads the civic clock: a day through `formatCivicDay`, a closing moment through `formatCivicDate`, time left through `formatTimeLeft` - the sheet's figures and the card's deadline are one reading. The sheet's figures are a description list, each value with its label.
 - Every counted word agrees with its number: copy receives a `Count` (value and formatted text) and picks its form with `Intl.PluralRules`, so one resident is never "1 תושבים". Unit words beside a figure come from `Intl.NumberFormat` unit parts.
 - On narrow screens a row of choices (towns, concern chips, the V1 queue) is one scrolling strip, never wrapped rows stacked above the content; the page itself never scrolls sideways.
 - A zero interaction count is left out of source lines and notes, not printed; a line with nothing left to count drops its "counted at" time too, and a line with nothing at all is not rendered. A count already shown as a figure is not repeated in the note beside it. A figure that is itself the comparison (There / Here) shows its zero.
-- State lives in the URL (`?scope=`, `?topic=`, `?cat=`). The one exception is V9's last-visit mark: a browser-local convenience kept in `localStorage`, never sent anywhere, and never required - without it the section reads as a first visit.
+- State lives in the URL (`?scope=`, `?topic=`, `?cat=`), read again once the page hydrates, so a cached page still opens on the named town and topic. The one exception is V9's last-visit mark: a browser-local convenience kept in `localStorage`, never sent anywhere, and never required - without it the section reads as a first visit.
 - Headlines use `text-wrap: balance`; loading copy ends with `…`.
+- Every target is at least `--space-12` (48px) on the block axis. A link in small type reaches it with block padding cancelled by an equal negative margin (`calc((var(--space-12) - 1lh) / 2)`), so the line does not grow.
+- An answer cell is never narrower than the ballot's longest word (`--answer-glyphs`, from `longestWord`) plus its inset and border. Columns are the option count up to four, and cells wrap to fewer columns before a word would break.
+- The root's `scroll-padding-block-end` clears the floating style control (`--np-float-control-block`), so a control reached by keyboard is never scrolled beneath it.
 - Never `transition: all`. Set `touch-action: manipulation`, and `overscroll-behavior: contain` in sheets.
 
 **Riso legibility.** Everything prints through the site restyle, so each variant must read as a two-drum print:
 - type size and weight carry the hierarchy;
-- spot colour is reserved for the action and the deadline;
+- spot colour is reserved for the action and the deadline. Red text below large size uses `--np-red-text` (at least 4.5:1 on paper and paper-2); `--np-red` is for fills, rules and large type;
 - no text sits on photographs;
 - no type below 13px.
 

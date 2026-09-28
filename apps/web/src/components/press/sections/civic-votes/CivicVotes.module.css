@@ -37,7 +37,7 @@
   font-size: var(--text-sm);
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--np-red);
+  color: var(--np-red-text);
 }
 
 .town {
@@ -71,9 +71,13 @@
   font-size: var(--text-sm);
 }
 
+/* Flex items trim the whitespace at their edges, so every link below that
+   pairs words with a count or an arrow spaces them by a gap. */
 .townLink {
-  display: inline-block;
-  padding-block: var(--space-1);
+  display: inline-flex;
+  align-items: center;
+  column-gap: var(--space-1);
+  min-block-size: var(--space-12);
   color: var(--np-ink-soft);
   text-decoration: none;
   border-block-end: var(--np-rule) solid transparent;
@@ -113,8 +117,10 @@
 }
 
 .allTowns summary {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--space-12);
   cursor: pointer;
-  padding-block: var(--space-1);
   color: var(--np-ink);
   font-weight: 700;
   list-style: none;
@@ -135,7 +141,7 @@
   font-size: var(--text-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--np-red);
+  color: var(--np-red-text);
 }
 
 .here {
@@ -166,6 +172,10 @@
 
 .sourceLink,
 .topicLink {
+  display: inline-flex;
+  align-items: center;
+  column-gap: var(--space-1);
+  min-block-size: var(--space-12);
   color: var(--np-ink);
   text-decoration: underline;
   text-underline-offset: 0.2em;
@@ -180,16 +190,39 @@
 }
 
 .answers {
-  /* Every option in one row of equal cells; past four, rows of equal cells. */
+  /* Every option in one row of equal cells, at most four; fewer per row when
+     a cell would be narrower than the ballot's longest word set in the
+     answer's own face (`--answer-glyphs`, from the data) with its padding and
+     rules - so a label never overflows its cell. `ch` is read in the
+     answer's face: the group carries the answer's font. */
+  --answer-columns: min(var(--answers, 2), 4);
+  --answer-measure: calc(
+    var(--answer-glyphs, 4) * 1ch + 2 * var(--space-4) + 2 * var(--np-rule-heavy)
+  );
+  --answer-share: calc(
+    (100% - (var(--answer-columns) - 1) * var(--space-2)) / var(--answer-columns)
+  );
   display: grid;
-  grid-template-columns: repeat(min(var(--answers, 2), 4), minmax(0, 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(var(--answer-measure), var(--answer-share))), 1fr)
+  );
   gap: var(--space-2);
   align-items: stretch;
+  font-family: var(--np-font-display);
+  font-size: var(--text-xl);
+  font-weight: 800;
+}
+
+.answers[data-size='compact'] {
+  font-size: var(--text-base);
 }
 
 .answer {
   min-block-size: var(--space-12);
   padding: var(--space-3) var(--space-4);
+  /* Only a word longer than the whole row breaks; the columns keep the rest whole. */
+  overflow-wrap: break-word;
   border: var(--np-rule-heavy) solid var(--np-ink);
   border-radius: 0;
   background: var(--np-paper);
@@ -235,6 +268,7 @@
   grid-column: 1 / -1;
   font-family: var(--np-font-meta);
   font-size: var(--text-sm);
+  font-weight: 400;
   color: var(--np-ink-soft);
 }
 
@@ -260,6 +294,24 @@
   font-family: var(--np-font-meta);
   font-size: var(--text-base);
   font-weight: 700;
+}
+
+/* What answering takes, said before the first press. */
+.promptNote {
+  margin: 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-sm);
+  color: var(--np-ink-soft);
+}
+
+/* The question takes focus when the card moves under it (never shown as a control). */
+.question:focus {
+  outline: none;
+}
+
+.question:focus-visible {
+  outline: var(--np-rule-heavy) solid var(--np-red);
+  outline-offset: var(--space-1);
 }
 
 /* ---- What happens with an answer (V1) -------------------------------------------- */
@@ -457,9 +509,15 @@
   border-block-end-color: var(--np-red);
 }
 
-.navButton:disabled {
+/* At an end of the queue: still focusable, so focus never falls to the page. */
+.navButton[aria-disabled='true'] {
   cursor: default;
   opacity: 0.35;
+}
+
+.navButton[aria-disabled='true']:hover {
+  color: var(--np-ink);
+  border-block-end-color: var(--np-ink);
 }
 
 /* Below the two-column layout the queue is one swipeable strip, so twelve
@@ -548,7 +606,7 @@
 }
 
 .railItem[aria-current='true'] .railIndex {
-  color: var(--np-red);
+  color: var(--np-red-text);
   font-weight: 700;
 }
 
@@ -1138,6 +1196,7 @@
 .chapterMore {
   display: inline-flex;
   align-items: center;
+  column-gap: var(--space-1);
   justify-self: start;
   min-block-size: var(--space-12);
   color: var(--np-ink);
@@ -1307,7 +1366,7 @@
 
 .railDone {
   font-family: var(--np-font-meta);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 800;
 }
 

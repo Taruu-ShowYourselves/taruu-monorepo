@@ -42,6 +42,15 @@ export function formatCivicDate(iso: string, locale: Locale): string | null {
   }).format(at);
 }
 
+/** "29 Sept 2026" - the day a moment falls on in the town: a date with no hour worth saying. */
+export function formatCivicDay(iso: string, locale: Locale): string | null {
+  const at = Date.parse(iso);
+  if (!Number.isFinite(at)) return null;
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: CIVIC_TIME_ZONE }).format(
+    at
+  );
+}
+
 /** "3 days ago" / "לפני 3 ימים" - when a count was observed. */
 export function formatAgo(iso: string, now: number, locale: Locale): string | null {
   const at = Date.parse(iso);

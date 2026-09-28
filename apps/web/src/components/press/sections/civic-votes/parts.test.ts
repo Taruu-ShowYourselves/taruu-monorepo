@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { CivicBallot } from '@/lib/living-consensus/ballot';
 import { CIVIC_VOTES_COPY } from './copy';
-import { AnswerGroup } from './parts';
+import { AnswerGroup, longestWord } from './parts';
 
 const ballot: CivicBallot = {
   vote: {
@@ -50,5 +50,28 @@ describe('AnswerGroup', () => {
   it('carries no description when none is given', () => {
     expect(group({})).not.toContain('aria-describedby');
     expect(group({ answered: 'o1' })).not.toContain('aria-describedby');
+  });
+});
+
+describe('longestWord', () => {
+  it('is the longest single word, since a label may wrap between its words', () => {
+    expect(longestWord(['בעד', 'נגד', 'נמנע'])).toBe(4);
+    expect(longestWord(['בעד בתנאים מסוימים', 'נגד'])).toBe(7);
+  });
+
+  it('counts characters, not UTF-16 units', () => {
+    expect(longestWord(['👍🏽 כן'])).toBe(2);
+  });
+
+  it('is 0 for a ballot with no labels', () => {
+    expect(longestWord([])).toBe(0);
+  });
+});
+
+describe('AnswerGroup semantics', () => {
+  it('says each answer opens a dialog, and sizes its cells from the data', () => {
+    const html = group({});
+    expect(html.match(/aria-haspopup="dialog"/g)).toHaveLength(2);
+    expect(html).toContain('--answer-glyphs:3');
   });
 });

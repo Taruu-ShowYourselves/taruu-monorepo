@@ -22,6 +22,10 @@ export interface CivicVotesCopy {
   readonly noSource: string;
   readonly answersFor: (title: string) => string;
   readonly prompt: string;
+  /** What answering takes, said before the first press (the server's gate: an account and verified residency). */
+  readonly promptNote: string;
+  /** V1's announcement when the card moves: where in the queue, and which question. */
+  readonly movedTo: (position: string, title: string) => string;
   readonly answeredYou: (label: string) => string;
   readonly answeredMark: string;
   readonly next: string;
@@ -152,6 +156,8 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     noSource: 'אין מקור ברשת לנושא הזה',
     answersFor: (title) => `תשובות: ${title}`,
     prompt: 'תושבים העלו את זה. מה עמדתך?',
+    promptNote: 'כדי שהתשובה תיספר: כניסה לחשבון ואימות תושבוּת חד-פעמי.',
+    movedTo: (position, title) => `${position}: ${title}`,
     answeredYou: (label) => (label ? `ענית: ${label} · לתוצאות` : 'ענית · לתוצאות'),
     answeredMark: 'ענית',
     next: 'השאלה הבאה',
@@ -294,6 +300,8 @@ export const CIVIC_VOTES_COPY: Record<Locale, CivicVotesCopy> = {
     noSource: 'No online source for this topic',
     answersFor: (title) => `Answers: ${title}`,
     prompt: 'Residents raised this. Where do you stand?',
+    promptNote: 'For an answer to count: a sign-in and a one-time residency check.',
+    movedTo: (position, title) => `${position}: ${title}`,
     answeredYou: (label) =>
       label ? `You answered: ${label} · See Results` : 'You Answered · See Results',
     answeredMark: 'answered',

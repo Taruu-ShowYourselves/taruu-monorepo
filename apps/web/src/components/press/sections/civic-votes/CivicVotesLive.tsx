@@ -27,8 +27,8 @@ const scopeHref = (scope: string) => `?${new URLSearchParams({ scope }).toString
 /**
  * The section on a cached page (the homepage): the leading town arrives with
  * the page; any other town loads from /api/civic-ballots on demand - the same
- * pattern the Living Consensus field uses. The town stays in the URL
- * (`?scope=`), and a shared link opens on that town.
+ * pattern the Living Consensus field uses. The town and the topic stay in the
+ * URL (`?scope=`, `?topic=`), and a shared link opens on them.
  */
 export function CivicVotesLive({
   variant,
@@ -43,6 +43,8 @@ export function CivicVotesLive({
   const [scope, setScope] = useState(initialScope);
   const [ballots, setBallots] = useState(initialBallots);
   const [status, setStatus] = useState<Status>('ready');
+  // The topic a shared link names; read on the client, as the page is cached.
+  const [topic, setTopic] = useState<string | null>(null);
   const request = useRef(0);
 
   const load = useCallback(async (next: string) => {
@@ -64,9 +66,11 @@ export function CivicVotesLive({
     }
   }, []);
 
-  // A shared link opens on its town.
+  // A shared link opens on its town, and on its topic.
   useEffect(() => {
-    const wanted = new URL(window.location.href).searchParams.get('scope');
+    const params = new URL(window.location.href).searchParams;
+    setTopic(params.get('topic'));
+    const wanted = params.get('scope');
     if (wanted && wanted !== initialScope && scopes.some((entry) => entry.id === wanted)) {
       void load(wanted);
     }
@@ -95,7 +99,7 @@ export function CivicVotesLive({
           locale={locale}
           ballots={ballots}
           renderedAt={renderedAt}
-          initialTopic={null}
+          initialTopic={topic}
           initialConcerns={null}
           initialQuery={null}
           scope={scope}

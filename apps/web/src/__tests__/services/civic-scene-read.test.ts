@@ -88,8 +88,9 @@ describe('civicSceneEntry', () => {
     participant_count: 3,
     end_date: '2026-10-10T00:00:00.000Z',
     options: [
-      { id: 'o1', text: 'בעד', votes: 1 },
-      { id: 'o2', text: 'נגד', votes: 3 },
+      { id: 'o3', text: 'נמנע', votes: 9, created_at: '2026-09-01T00:00:00.000Z' },
+      { id: 'o2', text: 'נגד', votes: 3, created_at: '2026-09-01T00:00:00.000Z' },
+      { id: 'o1', text: 'בעד', votes: 1, created_at: '2026-09-01T00:00:00.000Z' },
     ],
     source: null,
   };
@@ -101,9 +102,16 @@ describe('civicSceneEntry', () => {
     const entry = result._unsafeUnwrap();
     expect(entry.municipality).toBe('רעננה');
     expect(entry.topic).toMatchObject({ id: 'v1', artUrl: 'https://art/v1.png' });
+  });
+
+  it('orders the options as they were authored, never by which leads', async () => {
+    (getActiveVoteWithRelations as Mock).mockResolvedValue(vote);
+    (getCardArtByVoteIds as Mock).mockResolvedValue(new Map());
+    const entry = (await civicSceneEntry('v1'))._unsafeUnwrap();
     expect(entry.topic.options.map((o) => [o.id, o.pct])).toEqual([
-      ['o2', 75],
-      ['o1', 25],
+      ['o1', 8],
+      ['o2', 23],
+      ['o3', 69],
     ]);
   });
 

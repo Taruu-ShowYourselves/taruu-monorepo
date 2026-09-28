@@ -105,8 +105,17 @@
 
 .muniLink {
   color: inherit;
-  text-decoration: none;
-  border-block-end: var(--np-rule-hair) solid currentColor;
+  text-decoration-line: underline;
+  text-decoration-thickness: var(--np-rule-hair);
+  text-underline-offset: var(--space-1);
+}
+
+/* Links set in a line of small type: a full touch target around the words,
+   without moving the line (the padding is taken back by the margin). */
+.muniLink,
+.link {
+  padding-block: calc((var(--space-12) - 1lh) / 2);
+  margin-block: calc((var(--space-12) - 1lh) / -2);
 }
 
 .billKicker {
@@ -125,27 +134,51 @@
   color: var(--np-ink);
 }
 
+/* The sheet opens with focus on its title: a reading start, not a control. */
+.title:focus {
+  outline: none;
+}
+
+.title:focus-visible {
+  outline: var(--np-rule-heavy) solid var(--np-red);
+  outline-offset: var(--space-1);
+}
+
 .billQualifier {
   font-family: var(--np-font-body);
   font-size: var(--text-sm);
   color: var(--np-ink-soft);
 }
 
+/*
+ * Figures stand apart by a rule. Every figure carries one, pulled out by
+ * its own width and inset; the column gap gives the room back between
+ * neighbours. A figure that opens a line - the first, or one the sheet
+ * wrapped - puts its rule past the list's edge, where the clip hides it.
+ */
 .stats {
+  --stat-inset: var(--space-3);
+  --stat-pull: calc(var(--stat-inset) + var(--np-rule));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  margin-block-start: var(--space-1);
+  gap: var(--space-3) calc(var(--stat-inset) + var(--stat-pull));
+  margin: var(--space-1) 0 0;
+  overflow-x: clip;
 }
 
 .stat {
   display: inline-flex;
   align-items: baseline;
   gap: var(--space-2);
+  margin-inline-start: calc(-1 * var(--stat-pull));
+  padding-inline-start: var(--stat-inset);
+  border-inline-start: var(--np-rule) solid var(--np-paper-edge);
 }
 
 .statValue {
+  order: -1;
+  margin: 0;
   font-family: var(--np-font-mono);
   font-weight: 700;
   font-size: var(--text-base);
@@ -157,12 +190,6 @@
   font-size: var(--text-xs);
   letter-spacing: 0.06em;
   color: var(--np-ink-soft);
-}
-
-.statDivider {
-  inline-size: var(--np-rule);
-  block-size: 1em;
-  background: var(--np-paper-edge);
 }
 
 .rule {
@@ -274,8 +301,9 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--np-red-ink);
-  text-decoration: none;
-  border-block-end: var(--np-rule) solid currentColor;
+  text-decoration-line: underline;
+  text-decoration-thickness: var(--np-rule);
+  text-underline-offset: var(--space-1);
 }
 
 .link:hover {
@@ -408,8 +436,8 @@
   position: absolute;
   inset-block-start: var(--space-3);
   inset-inline-end: var(--space-3);
-  inline-size: 2rem;
-  block-size: 2rem;
+  inline-size: var(--space-12);
+  block-size: var(--space-12);
   display: grid;
   place-items: center;
   background: var(--np-paper);

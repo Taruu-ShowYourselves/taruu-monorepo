@@ -6,15 +6,20 @@
    their place in the desk. */
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import Link from 'next/link';
 import * as Dialog from '@radix-ui/react-dialog';
-import { CIVIC_TIME_ZONE } from '@sync/shared';
 import { NewsButton } from '@/components/press/NewsButton';
 import { useLockPageScroll } from '@/hooks';
 import { isMunicipality, municipalityHref } from '@/components/uikit/municipality-link';
 import { ParticipationFlow, type FlowOption } from '@/app/[locale]/votes/[id]/flow/ParticipationFlow';
 import { localePrefix, type Locale } from '@/lib/i18n';
+import {
+  formatCivicDate,
+  formatCivicDay,
+  formatCount,
+  formatTimeLeft,
+} from '@/lib/living-consensus/civic-format';
 import {
   RankingMetrics,
   SourceMetrics,
@@ -62,12 +67,12 @@ export interface DeskEntry {
 interface DialogCopy {
   liveKicker: string;
   endedKicker: string;
-  participants: (count: string) => string;
-  daysLeft: (days: number) => string;
   ended: string;
   votesStat: string;
   optionsStat: string;
-  remainingStat: string;
+  participantsStat: string;
+  /** The desk's heat figure - how hot the source discussion runs - named, never a bare number. */
+  heatStat: string;
   proposalKicker: string;
   docKicker: string;
   docLink: string;
@@ -94,16 +99,36 @@ interface DialogCopy {
   closeLabel: string;
 }
 
+/**
+ * A municipal topic is a question residents raised, and the section that
+ * opens it calls it one: the sheet says the same, not "vote" and "proposal".
+ */
+type CivicWords = Pick<DialogCopy, 'liveKicker' | 'endedKicker' | 'votesStat' | 'proposalKicker'>;
+
+const CIVIC_WORDS: Record<Locale, CivicWords> = {
+  he: {
+    liveKicker: 'שאלה פתוחה · ',
+    endedKicker: 'השאלה נסגרה · ',
+    votesStat: 'תושבים ענו',
+    proposalKicker: 'על השאלה · THE QUESTION',
+  },
+  en: {
+    liveKicker: 'Open question · ',
+    endedKicker: 'This question has closed · ',
+    votesStat: 'residents answered',
+    proposalKicker: 'THE QUESTION',
+  },
+};
+
 const COPY: Record<Locale, DialogCopy> = {
   he: {
     liveKicker: 'הצבעה חיה · ',
     endedKicker: 'ההצבעה הסתיימה · ',
-    participants: (count) => `${count} משתתפים`,
-    daysLeft: (days) => (days === 0 ? 'מסתיים היום' : `נותרו ${days} ימים`),
     ended: 'הסתיים',
     votesStat: 'קולות',
     optionsStat: 'אפשרויות',
-    remainingStat: 'נותרו',
+    participantsStat: 'משתתפים',
+    heatStat: 'חום הדיון',
     proposalKicker: 'ההצעה · THE PROPOSAL',
     docKicker: 'מה על השולחן · THE DOCUMENT',
     docLink: 'למסמך הרשמי המלא ↗',
@@ -132,12 +157,11 @@ const COPY: Record<Locale, DialogCopy> = {
   en: {
     liveKicker: 'Live vote · ',
     endedKicker: 'This vote has ended · ',
-    participants: (count) => `${count} participants`,
-    daysLeft: (days) => (days === 0 ? 'Ends today' : `${days} days left`),
     ended: 'Ended',
     votesStat: 'votes',
     optionsStat: 'options',
-    remainingStat: 'remaining',
+    participantsStat: 'participants',
+    heatStat: 'discussion heat',
     proposalKicker: 'THE PROPOSAL',
     docKicker: 'What is on the table · THE DOCUMENT',
     docLink: 'Full official document ↗',
@@ -165,24 +189,6 @@ const COPY: Record<Locale, DialogCopy> = {
   },
 };
 
-const he = (n: number) => n.toLocaleString('he-IL');
-
-function daysRemaining(endDate: string): number {
-  const ms = new Date(endDate).getTime() - Date.now();
-  return Math.max(0, Math.ceil(ms / 86_400_000));
-}
-
-function formatDate(iso: string | null): string {
-  if (!iso) return '';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('he-IL', {
-    day: '2-digit',
-    month: '2-digit',
-    year: '2-digit',
-    timeZone: CIVIC_TIME_ZONE,
-  }).format(date);
-}
 
 /**
  * Pull the parts of the record a desk tile does not carry. Failure is not an
@@ -270,6 +276,7 @@ export function TopicDialog({
   const detail = useTopicDetail(topic?.id ?? null);
   /** Ballot recorded inside this dialog - flips the panel to results. */
   const [castOption, setCastOption] = useState<string | null>(null);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
   // Every scroll event belongs to the sheet until it closes.
   useLockPageScroll(entry !== null);
 
@@ -288,6 +295,13 @@ export function TopicDialog({
           className={styles.dialog}
           data-lenis-prevent
           aria-describedby={undefined}
+          // The sheet opens on its title - read from the top, and on a phone
+          // not on a control far below the fold.
+          onOpenAutoFocus={(event) => {
+            if (!titleRef.current) return;
+            event.preventDefault();
+            titleRef.current.focus();
+          }}
           onCloseAutoFocus={(event) => {
             const target = typeof returnFocus === 'function' ? returnFocus() : returnFocus;
             if (!target?.isConnected) return;
@@ -308,6 +322,7 @@ export function TopicDialog({
               }}
               locale={locale}
               t={t}
+              titleRef={titleRef}
             />
           ) : null}
         </Dialog.Content>
@@ -325,6 +340,7 @@ interface BodyProps {
   onCast: (optionId: string) => void;
   locale: Locale;
   t: DialogCopy;
+  titleRef: RefObject<HTMLHeadingElement | null>;
 }
 
 function TopicDialogBody({
@@ -335,15 +351,17 @@ function TopicDialogBody({
   intentOptionId,
   onCast,
   locale,
-  t,
+  t: base,
+  titleRef,
 }: BodyProps) {
   const { municipality, heatRank, ranking = null } = entry;
+  const t: DialogCopy = isMunicipality(municipality) ? { ...base, ...CIVIC_WORDS[locale] } : base;
+  const count = (value: number) => formatCount(value, locale);
   const headline = topicHeadline(topic, ranking);
   const parts = topic.titleParts ?? null;
   const curated = ranking?.headline?.trim() || null;
   const standfirst = ranking?.rationale ?? topic.description;
   const heat = ranking?.hotness ?? topic.source?.hotness ?? null;
-  const days = daysRemaining(topic.endDate);
   const totalVotes = topic.options.reduce((sum, o) => sum + o.votes, 0);
   const isActive = (detail?.status ?? 'active') === 'active';
   const recorded = castOption ?? detail?.userVote ?? null;
@@ -397,41 +415,43 @@ function TopicDialogBody({
 
         {parts?.kicker ? <span className={styles.billKicker}>{parts.kicker}</span> : null}
 
-        <Dialog.Title className={styles.title}>{headline}</Dialog.Title>
+        <Dialog.Title ref={titleRef} tabIndex={-1} className={styles.title}>
+          {headline}
+        </Dialog.Title>
 
         {!curated && parts?.qualifier ? (
           <span className={styles.billQualifier}>{parts.qualifier}</span>
         ) : null}
 
-        <div className={styles.stats}>
-          <span className={styles.stat}>
-            <span className={styles.statValue}>{he(totalVotes)}</span>
-            <span className={styles.statLabel}>{t.votesStat}</span>
-          </span>
-          <span className={styles.statDivider} aria-hidden />
-          <span className={styles.stat}>
-            <span className={styles.statValue}>{topic.options.length}</span>
-            <span className={styles.statLabel}>{t.optionsStat}</span>
-          </span>
-          <span className={styles.statDivider} aria-hidden />
-          <span className={styles.stat}>
-            <span className={styles.statValue}>
-              {isActive ? t.daysLeft(days) : t.ended}
-            </span>
-            <span className={styles.statLabel}>{t.remainingStat}</span>
-          </span>
+        {/* One label per figure; the value leads visually, the label leads in reading order. */}
+        <dl className={styles.stats}>
+          <div className={styles.stat}>
+            <dt className={styles.statLabel}>{t.votesStat}</dt>
+            <dd className={styles.statValue}>{count(totalVotes)}</dd>
+          </div>
+          <div className={styles.stat}>
+            <dt className={styles.statLabel}>{t.optionsStat}</dt>
+            <dd className={styles.statValue}>{count(topic.options.length)}</dd>
+          </div>
+          <div className={styles.stat}>
+            <dt className={styles.statLabel}>{isActive ? t.closesOn : t.closedOn}</dt>
+            <dd className={styles.statValue}>
+              {isActive
+                ? (formatTimeLeft(topic.endDate, Date.now(), locale) ?? t.ended)
+                : (formatCivicDay(topic.endDate, locale) ?? t.ended)}
+            </dd>
+          </div>
+          <div className={styles.stat}>
+            <dt className={styles.statLabel}>{t.participantsStat}</dt>
+            <dd className={styles.statValue}>{count(topic.participantCount)}</dd>
+          </div>
           {heat !== null ? (
-            <>
-              <span className={styles.statDivider} aria-hidden />
-              <span className={styles.stat}>
-                <span className={styles.statValue}>{heat}°</span>
-                <span className={styles.statLabel}>
-                  {t.participants(he(topic.participantCount))}
-                </span>
-              </span>
-            </>
+            <div className={styles.stat}>
+              <dt className={styles.statLabel}>{t.heatStat}</dt>
+              <dd className={styles.statValue}>{heat}°</dd>
+            </div>
           ) : null}
-        </div>
+        </dl>
         </div>
       </header>
 
@@ -492,7 +512,9 @@ function TopicDialogBody({
                     <dt>{t.factSession}</dt>
                     <dd>
                       {knesset.sessionNumber}
-                      {knesset.sessionDate ? ` · ${formatDate(knesset.sessionDate)}` : ''}
+                      {knesset.sessionDate
+                        ? ` · ${formatCivicDay(knesset.sessionDate, locale) ?? ''}`
+                        : ''}
                     </dd>
                   </div>
                 ) : null}
@@ -534,7 +556,7 @@ function TopicDialogBody({
             {detail?.startDate ? (
               <>
                 <span>
-                  {t.openedOn} {formatDate(detail.startDate)}
+                  {t.openedOn} {formatCivicDay(detail.startDate, locale)}
                 </span>
                 <span className={styles.sep} aria-hidden>
                   ■
@@ -543,8 +565,8 @@ function TopicDialogBody({
             ) : null}
             <span>
               {isActive
-                ? `${t.closesOn} ${formatDate(topic.endDate)}`
-                : `${t.closedOn} ${formatDate(topic.endDate)}`}
+                ? `${t.closesOn} ${formatCivicDate(topic.endDate, locale) ?? ''}`
+                : `${t.closedOn} ${formatCivicDate(topic.endDate, locale) ?? ''}`}
             </span>
           </p>
         </article>
@@ -567,7 +589,7 @@ function TopicDialogBody({
               <header className={styles.resultsHead}>
                 <span className={styles.colKicker}>{t.resultsKicker}</span>
                 <span className={styles.resultsCount}>
-                  {he(totalVotes)} {t.verifiedVotes}
+                  {count(totalVotes)} {t.verifiedVotes}
                 </span>
               </header>
 
@@ -593,7 +615,7 @@ function TopicDialogBody({
                         />
                       </span>
                       <span className={styles.optionCount}>
-                        {he(option.votes)} {t.votesUnit}
+                        {count(option.votes)} {t.votesUnit}
                       </span>
                     </li>
                   );

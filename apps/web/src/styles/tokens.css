@@ -352,6 +352,12 @@
   --np-red: #E0301E;
   --np-red-dark: #B0220F;
   --np-red-ink: #7A1607;
+  /* Spot red set as small text. --np-red on --np-paper is 4.47:1, under WCAG
+     1.4.3's 4.5:1 for text below the large size (18.66px bold / 24px); its own
+     darker step --np-red-dark is 6.7:1 on --np-paper (6.3:1 on --np-paper-2),
+     so red text under the large size takes this, and large type, rules and
+     fills keep --np-red. */
+  --np-red-text: var(--np-red-dark);
   /* The blue pencil - the editor's correction mark, and the only colour on the
      press palette that is neither the paper's ink nor its accent. It carries
      one meaning: this is a note about the item rather than a position on it
@@ -445,6 +451,11 @@
      estimate close or the desk visibly resettles on hydration. */
   --np-nav-h: clamp(3.75rem, 5vw, 4.5rem);
   --np-desk-dock-h: 4.25rem;
+  /* The floating control pinned at the viewport's inline-end foot (the live
+     style control): one full touch target inside a padded, ruled box. The
+     root's scroll padding reserves it, so a control reached by keyboard is
+     never scrolled to rest underneath it. */
+  --np-float-control-block: calc(var(--space-12) + 2 * var(--space-2) + 2 * var(--np-rule));
 }
 
 /* Below this the dock sets in two rows - identity and account above, the nav

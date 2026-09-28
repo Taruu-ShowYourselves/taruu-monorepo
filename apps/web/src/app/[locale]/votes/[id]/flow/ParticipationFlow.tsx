@@ -127,7 +127,7 @@ const COPY: Record<Locale, FlowCopy> = {
     ballotKicker: 'פתק הצבעה · BALLOT',
     positionLabel: 'עמדה',
     votePrefix: 'הצבעה',
-    confirmTrust: 'מאומת זהות ותושבוּת · נרשם פעם אחת.',
+    confirmTrust: 'נספר רק מתושב מאומת · נרשם פעם אחת.',
     gateNote: 'צריך חשבון כדי להשלים. נשמור את הבחירה שלכם ונחזיר אתכם לכאן.',
     scoreGatePrefix: 'הקול לא יירשם עדיין: יש לכם ',
     scoreGateMid: ' מתוך ',
@@ -169,7 +169,7 @@ const COPY: Record<Locale, FlowCopy> = {
     ballotKicker: 'BALLOT',
     positionLabel: 'Position',
     votePrefix: 'Vote',
-    confirmTrust: 'Identity and residency verified · recorded once.',
+    confirmTrust: 'Counted only from a verified resident · recorded once.',
     gateNote: 'An account is required to complete this step. Your choice will be saved and you will be returned here.',
     scoreGatePrefix: 'Your vote cannot be recorded yet: you hold ',
     scoreGateMid: ' of the ',
@@ -214,6 +214,7 @@ const COPY: Record<Locale, FlowCopy> = {
  */
 export function ParticipationFlow({
   voteId,
+  voteTitle,
   options,
   totalVotes,
   initialOptionId = null,
@@ -522,7 +523,8 @@ export function ParticipationFlow({
               className={styles.receipt}
               kicker={t.ballotKicker}
               rows={[{ label: t.positionLabel, value: selectedText || '-', strong: true }]}
-              footer={`${t.votePrefix} ${voteId}`}
+              // The question, as the resident knows it - never its database id.
+              footer={voteTitle}
             />
 
             <p className={styles.trust}>{t.confirmTrust}</p>

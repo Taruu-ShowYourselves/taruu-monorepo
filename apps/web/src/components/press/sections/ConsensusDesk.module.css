@@ -703,14 +703,20 @@ a.topicMuni:hover { background: var(--np-red); }
   font-variant-numeric: tabular-nums;
 }
 
+/* A full touch target around a line of small type, without moving the line
+   (the padding is taken back by the margin); the rule is the text's own. */
 .sourceLink {
+  padding-block: calc((var(--space-12) - 1lh) / 2);
+  margin-block: calc((var(--space-12) - 1lh) / -2);
   color: var(--np-ink-soft);
-  text-decoration: none;
-  border-block-end: var(--np-rule-hair) solid transparent;
+  text-decoration-line: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: var(--np-rule-hair);
+  text-underline-offset: var(--space-1);
 }
 .sourceLink:hover {
   color: var(--np-red);
-  border-block-end-color: var(--np-red);
+  text-decoration-color: var(--np-red);
 }
 
 /* ============================================================

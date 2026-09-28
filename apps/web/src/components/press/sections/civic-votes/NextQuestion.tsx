@@ -93,9 +93,25 @@ export function NextQuestion({
   );
   const ballot = queue[index] ?? null;
   const titleId = useId();
+  const promptId = useId();
+  const noteId = useId();
   const swipe = useRef<{ x: number; width: number } | null>(null);
   const railRef = useRef<HTMLOListElement | null>(null);
+  const cardRef = useRef<HTMLElement | null>(null);
+  const questionRef = useRef<HTMLHeadingElement | null>(null);
+  // Set when a move starts with focus inside the card: the controls that held
+  // it may be replaced by the next question's, so focus follows the question.
+  const refocus = useRef(false);
   const reducedMotion = useReducedMotion();
+
+  // A topic named after hydration - a cached page reads `?topic=` on the
+  // client - opens once, if it is in the day's queue.
+  const named = useRef(initialTopic);
+  useEffect(() => {
+    if (!initialTopic || named.current === initialTopic) return;
+    named.current = initialTopic;
+    if (queue.some((entry) => entry.vote.id === initialTopic)) setCurrentId(initialTopic);
+  }, [initialTopic, queue]);
 
   // The strip follows the card when the question changes - keyed on the
   // question, not its position, so a live re-rank never moves the strip
@@ -106,10 +122,20 @@ export function NextQuestion({
     if (rail && item instanceof HTMLElement) revealInStrip(rail, item, !reducedMotion);
   }, [currentId, reducedMotion]);
 
+  // Focus never falls to the page: when the control that held it left with
+  // the last question, the new question takes it.
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    const card = cardRef.current;
+    if (card && !card.contains(document.activeElement)) questionRef.current?.focus();
+  }, [currentId]);
+
   const go = useCallback(
     (to: number) => {
       const target = queue[to];
       if (!target) return;
+      refocus.current = cardRef.current?.contains(document.activeElement) ?? false;
       setCurrentId(target.vote.id);
       rememberTopic(target.vote.id);
     },
@@ -165,6 +191,7 @@ export function NextQuestion({
   return (
     <div className={styles.next} onKeyDown={onKeyDown}>
       <article
+        ref={cardRef}
         className={styles.card}
         aria-labelledby={titleId}
         onPointerDown={onPointerDown}
@@ -175,15 +202,21 @@ export function NextQuestion({
           <span className={styles.progress}>{position}</span>
           <TimeLeft ballot={ballot} locale={locale} t={t} now={now} />
         </Facts>
-        <h3 id={titleId} className={styles.question}>
+        <h3 id={titleId} ref={questionRef} tabIndex={-1} className={styles.question}>
           {ballot.vote.title}
         </h3>
         {ballot.summary ? <p className={styles.summary}>{ballot.summary}</p> : null}
-        <p className={styles.prompt}>{t.prompt}</p>
+        <p id={promptId} className={styles.prompt}>
+          {t.prompt}
+        </p>
+        <p id={noteId} className={styles.promptNote}>
+          {t.promptNote}
+        </p>
         <AnswerGroup
           ballot={ballot}
           t={t}
           titleId={titleId}
+          describedBy={`${promptId} ${noteId}`}
           onAnswer={onAnswer}
           pendingId={pendingId}
           answered={answered.get(ballot.vote.id) ?? null}
@@ -197,8 +230,9 @@ export function NextQuestion({
           <button
             type="button"
             className={styles.navButton}
+            // Not `disabled`: a disabled button drops focus at the end of the queue.
+            aria-disabled={index === 0 || undefined}
             onClick={() => go(index - 1)}
-            disabled={index === 0}
           >
             <span aria-hidden="true">{locale === 'he' ? '→' : '←'}</span>
             {t.previous}
@@ -217,15 +251,15 @@ export function NextQuestion({
           <button
             type="button"
             className={styles.navButton}
+            aria-disabled={index >= queue.length - 1 || undefined}
             onClick={() => go(index + 1)}
-            disabled={index >= queue.length - 1}
           >
             {t.next}
             <span aria-hidden="true">{locale === 'he' ? '←' : '→'}</span>
           </button>
         </div>
         <p className={styles.srOnly} role="status" aria-live="polite">
-          {position}
+          {t.movedTo(position, ballot.vote.title)}
         </p>
       </article>
 
