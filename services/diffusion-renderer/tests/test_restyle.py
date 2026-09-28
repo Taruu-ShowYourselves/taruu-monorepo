@@ -15,6 +15,7 @@ from diffusion_renderer.contract import (
     encode,
     inverse_root,
     length,
+    luma,
     marks,
     reach,
     upscale_bilinear,
@@ -31,9 +32,13 @@ from diffusion_renderer.protocol import (
     parse_request,
 )
 from diffusion_renderer.restyle import (
+    SSIM_C2,
+    agreement,
     blend,
     blend_planes,
+    dominant_tone,
     halftone,
+    material,
     screen_tile,
     separate,
     to_sketch,
@@ -538,3 +543,158 @@ def test_the_doms_marks_keep_what_the_pixel_test_cannot_see():
     assert (marked.rgb[14:18, 34:60] == frame[14:18, 34:60]).all()
     # An empty list is the phase C blend.
     assert (blend_planes(model, page, BY_ID["clay"], PAPER, ()).rgb == bare.rgb).all()
+
+
+# Phase E: material agrees with the page.
+
+
+def flat(width: int, height: int, colour: tuple[int, int, int]) -> np.ndarray:
+    return np.full((height, width, 3), colour, dtype=np.uint8)
+
+
+def image(rgb: np.ndarray) -> Image.Image:
+    return Image.fromarray(rgb, "RGB")
+
+
+def test_the_dominant_tone_is_each_channels_lower_median():
+    frame = flat(4, 2, PAPER)
+    frame[0, :3] = INK  # three of eight pixels: the paper still dominates
+    assert dominant_tone(frame).tolist() == list(PAPER)
+    frame[1, :1] = INK  # four of eight: the lower median is the darker
+    assert dominant_tone(frame).tolist() == list(INK)
+
+
+def test_material_is_the_model_wherever_the_model_is_the_page():
+    page = flat(24, 16, PAPER)
+    page[6:10, 3:20] = INK
+    assert (agreement(page, page) == 1).all()
+    assert (np.asarray(material(image(page), image(page))) == page).all()
+
+
+def test_strokes_the_model_invents_on_blank_paper_are_not_printed():
+    """The model's paper survives; its lettering on it does not."""
+    page = flat(32, 24, PAPER)
+    model = flat(32, 24, (214, 222, 205))
+    model[4:6, 3:28] = (40, 38, 36)  # an invented line of type
+    model[10:12, 3:28] = (40, 38, 36)
+    model[15:20, 8:14] = (120, 60, 50)  # an invented object
+    out = np.asarray(material(image(model), image(page))).astype(int)
+    assert np.abs(out - (214, 222, 205)).max() <= 1
+
+
+def test_a_stroke_in_colour_alone_is_still_a_stroke():
+    """Equal 601 luma, far apart in colour: agreement reads every channel."""
+    grey, orange = (128, 128, 128), (255, 85, 17)
+    assert luma(np.array([[grey, orange]], dtype=np.uint8)).tolist() == [[128, 128]]
+    model = flat(24, 16, grey)
+    model[6:10, 4:20] = orange
+    out = np.asarray(material(image(model), image(flat(24, 16, PAPER)))).astype(int)
+    assert np.abs(out - grey).max() <= 1
+
+
+def test_a_contrary_structure_gets_no_weight():
+    """Dark type on light paper against light type on dark paper: two contraries
+    never multiply into agreement."""
+    page = flat(24, 16, PAPER)
+    page[6:10, 4:20] = INK
+    model = flat(24, 16, (60, 60, 60))
+    model[6:10, 4:20] = (230, 230, 230)
+    assert (agreement(page, model)[6:10, 4:20] == 0).all()
+
+
+def test_a_stroke_drawn_a_pixel_off_the_pages_is_a_second_stroke():
+    """Structure is compared where it stands: a thin rule one pixel off would
+    double the page's."""
+    page = flat(24, 24, PAPER)
+    page[12, 2:22] = INK
+    model = flat(24, 24, PAPER)
+    model[13, 2:22] = INK
+    assert (agreement(page, model)[12:14, 6:18] == 0).all()
+
+
+def test_where_the_model_disagrees_the_page_prints_in_the_models_tone():
+    page = flat(24, 16, PAPER)
+    page[6:10, 4:20] = INK
+    model = flat(24, 16, (200, 190, 170))  # the model's paper, the page's type lost
+    shift = np.array((200, 190, 170)) - PAPER
+    expected = np.clip(page.astype(int) + shift, 0, 255)
+    out = np.asarray(material(image(model), image(page))).astype(int)
+    assert np.abs(out - expected).max() <= 1
+    assert (out[0, 0] == (200, 190, 170)).all()
+
+
+def test_a_lone_speck_survives_at_most_the_stabilisers_bound():
+    """Structure below sqrt(C2) is no structure to SSIM: a one-pixel speck is
+    held to about twice that at its worst, whatever its depth."""
+    page = flat(24, 24, PAPER)
+    worst = 0
+    for depth in range(1, 243):
+        model = page.astype(int)
+        model[12, 12] -= depth
+        out = np.asarray(material(image(model.astype(np.uint8)), image(page))).astype(int)
+        worst = max(worst, int(np.abs(out - page).max()))
+    assert worst <= 2 * np.sqrt(SSIM_C2)
+
+
+def test_material_takes_the_models_snapped_size():
+    """The model rounds its sides down to the latent's multiple of 8; the page
+    it was given is read on that grid."""
+    page = image(flat(256, 554, PAPER))
+    model = image(flat(256, 552, (214, 222, 205)))
+    assert material(model, page).size == (256, 552)
+
+
+def snapping_painter():
+    from diffusion_renderer.pipeline import Frame, snap
+
+    class Painter:
+        """Stands in for the model: paints the sketch it is given, at the
+        latent's multiple of 8, over a paper of its own, and invents a rule."""
+
+        def render(self, guide, control, phase, prompt):
+            size = (snap(guide.width), snap(guide.height))
+            painted = np.minimum(np.asarray(guide.convert("RGB").resize(size)), 214)
+            painted[size[1] // 2 : size[1] // 2 + 3, 8:-8] = INK
+            return Frame(image=image(painted.astype(np.uint8)), latency_ms=1.0)
+
+    return Painter()
+
+
+def test_a_blend_texture_is_the_models_material_and_a_separation_its_raw_frame():
+    from diffusion_renderer.server import config, model_sized, render_sync
+
+    page = image(flat(256, 554, PAPER))  # a phone's frame at the texture width
+    page_bytes = io.BytesIO()
+    page.save(page_bytes, format="JPEG", quality=95)
+    painter = snapping_painter()
+    served = {}
+    for style in ("press", "riso"):
+        header = {"type": "texture", "revision": 1, "style": style, "phase": 0}
+        message = pack({**header, "contract": PRINT_CONTRACT}, page_bytes.getvalue())
+        png, _ = render_sync(painter, parse_request(message))
+        served[style] = Image.open(io.BytesIO(png))
+    decoded = Image.open(io.BytesIO(page_bytes.getvalue())).convert("RGB")
+    model_input = model_sized(decoded, config.texture_width, config.max_side)
+    raw = painter.render(to_sketch(model_input), 1.0, 0, "").image
+    assert served["riso"].size == raw.size == (256, 552)
+    assert (np.asarray(served["riso"]) == np.asarray(raw)).all()
+    expected = np.asarray(material(raw, model_input))
+    assert (np.asarray(served["press"]) == expected).all()
+    assert (expected[276:279] != np.asarray(raw)[276:279]).any()  # the rule is gone
+
+
+def test_the_services_blend_lays_material_over_the_page():
+    from diffusion_renderer.server import config, encode_jpeg, model_sized, render_sync
+
+    frame = flat(320, 180, PAPER)
+    frame[40:60, 30:290] = INK
+    page_bytes = io.BytesIO()
+    image(frame).save(page_bytes, format="JPEG", quality=95)
+    painter = snapping_painter()
+    message = pack({"type": "restyle", "revision": 2, "style": "clay"}, page_bytes.getvalue())
+    served, _ = render_sync(painter, parse_request(message))
+    page = Image.open(io.BytesIO(page_bytes.getvalue())).convert("RGB")
+    model_input = model_sized(page, config.model_width, config.max_side)
+    raw = painter.render(to_sketch(model_input), 1.0, 0, "").image
+    expected = blend(material(raw, model_input), page, BY_ID["clay"], None, ())
+    assert served == encode_jpeg(expected)

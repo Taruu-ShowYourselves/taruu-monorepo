@@ -246,7 +246,8 @@ deterministic function of the page, the ink map and the palette, and so is
 every other style's blend once the model's frame is in hand; only the model's
 contribution needs the model. So every style runs on two clocks:
 `riso` separates (phases A and B), and `press`, `clay` and `woodcut` blend the
-model's colour in Lab around the page's own marks (phase C).
+model's colour in Lab around the page's own marks (phase C), from material the
+service prepares to agree with the page (phase E).
 
 R12 is measured as three numbers, never as one: display fps (the print
 canvas's rAF), fresh-capture fps (new video frames consumed per second), and
@@ -365,7 +366,8 @@ its lightness in.
   contract}` plus a JPEG of the captured frame at `textureWidth`, in the
   capture's aspect. The answer is `{type: 'frame', kind: 'texture', contract,
   revision, promptVersion, latencyMs}` plus a PNG of the model's RGB at the model's own size,
-  unseparated. The service never sends lightness: the reference enlarges RGB
+  unseparated; for a blend style, the model's RGB prepared as material (phase
+  E). The service never sends lightness: the reference enlarges RGB
   before taking L, and enlarging L instead differs measurably.
 - **Catalogue.** Every print row carries `contract` (the service's
   `PRINT_CONTRACT`) and `textureWidth`. A client asks for textures only when
@@ -755,6 +757,180 @@ capture-time ink map and the nested-scroll warp of its model lightness.
   - Rules, borders and icons are marks only through the pixel test: dimmed
     below 3:1 (under a modal backdrop, say) they become material.
 
+### Phase E: material agrees with the page
+
+The model reads the page through its sketch — the page's luminance edges at
+`textureWidth` — and follows it loosely: its ink correlates with the page's at
+0.10–0.19 (§6). Where the page is blank it invents lettering, rules, cells and
+whole objects, and a blend lays them over the paper, where they read as
+ghosted copies of the type. R2 locks the print's structure to the page, so a
+blend's material carries the model's structure only where the page has that
+structure, and elsewhere the page itself in the model's tone. The rule runs on
+the service, where textures are made: before a blend style's texture is
+encoded, and before the service path's own blend. The client prints what it
+receives, as in phase C.
+
+- **Material.** Per model pixel, with `page` the frame the model was given,
+  read on the model's grid (its snapped size, scaled as the model's sketch
+  was, Lanczos), and `model` its RGB:
+  - each frame's dominant tone `t` is its per-channel lower median (counted
+    over 8-bit values): the paper wherever paper is most of the frame;
+  - the departures `P = page − t_page` and `M = model − t_model` are signed,
+    per channel;
+  - the agreement `w` is structural similarity (Wang, Bovik, Sheikh &
+    Simoncelli 2004, eq. 13) of `P` and `M` over a box window, with each
+    factor clamped at 0 on its own — tone `(2 μP μM + C1) / (μP² + μM² + C1)`
+    times structure `(2 σPM + C2) / (σP² + σM² + C2)` — and the least of the
+    three channels;
+  - the fallback `F = clamp(page + (t_model − t_page), 0, 255)` is the page
+    shifted into the model's tone;
+  - the material is `⌊F + w · (model − F) + ½⌋`, 8 bits, at the model's size.
+- **Derivations.** `C1 = (0.01 · 255)²` and `C2 = (0.03 · 255)²` are the
+  paper's stabilisers for 8-bit images. Its window is a Gaussian of σ = 1.5
+  px; the box of the same variance, `(n² − 1) / 12 = σ²`, is
+  `n = √(12σ² + 1) ≈ 5.3` px wide, and the window is the odd box within it,
+  5 × 5 (radius 2). Window sums are int32 (25 squares of 8-bit departures
+  fit); the statistics are float64. No size, weight or threshold is tuned.
+- **Why each piece.**
+  - Departures from each frame's own tone: a model that repaints the paper
+    (clay's sage, woodcut's mauve) still agrees wherever it draws the page's
+    structure.
+  - Separate clamps: departures are signed, and a negative tone factor times a
+    negative structure factor is two contraries, not agreement — dark type on
+    light paper against light type on dark paper scores 0.
+  - The least channel: a stroke in colour alone, at the page's luma, is still
+    a stroke.
+  - Structure is compared where it stands: a stroke the model draws one pixel
+    off the page's is a second stroke — doubled lettering — and a one-pixel
+    rule drawn one pixel off scores 0.
+  - The fallback is the page, not flat paper: where the model loses the
+    page's own structure, material still carries it, in the model's tone —
+    under the feather and in the faint marks the print does not protect.
+- **Considered.**
+  - Guided filtering (He, Sun & Tang) with the page as guide, the fast
+    stand-in FastPhotoStyle (Li et al. 2018) uses to lock stylised output to
+    its content, makes the material a local linear function of the page. On
+    blank paper it returns the model's window mean, so an invented object
+    larger than the window survives as tone: at radius 8 model px, 17–79 %
+    of blank pixels stay ghosted on the frames below.
+  - A band split (tone kept, detail gated) fails the same way: the model's
+    inventions on these pages are objects, and they live in the low band.
+  - Masking the page's marks out of `P` changes no measured number.
+- **Placement and contract.** `restyle.material` (numpy) is applied in
+  `render_sync` to a blend style's texture and to the service path's frame
+  before `blend`. A separation (`riso`) is unchanged: it reads the model's
+  lightness through its own screen at 10 %, a knockout clears its type, and
+  screening would turn a shifted tone into full-contrast dots. The client's
+  TS and GLSL are unchanged. `PRINT_CONTRACT` stays 3: the texture wire (a
+  PNG at the model's size) and every existing golden are unchanged; the
+  texture is the model's RGB prepared as material.
+- **Verification.**
+  - Service tests: material is the model wherever the model is the page;
+    lines of type and an object invented on blank paper print within one
+    level of the model's tone; a stroke in colour alone is removed; a
+    contrary structure and a rule drawn one pixel off get no weight; where
+    the model loses the page's type the page prints in the model's tone; a
+    lone speck survives at most `2√C2`; material takes the model's snapped
+    size (256 × 552 from a 256 × 554 page); a blend texture served is
+    `material(model, page)` and a separation's is the model's raw frame; the
+    service's own blend lays material.
+  - The goldens add `blend-material`: a `press` print of material made from a
+    model that invented two lines of type and an object on blank paper.
+    `blendCpu` matches every plane exactly; the GL harness compares 191
+    planes and prints, all with a worst difference of 0 on SwiftShader and on
+    Metal (M2 Pro), the six of this case among them.
+  - Offline, on textures the live service made for the site's frames
+    (the page's own frames, printed by `blend_planes` with the DOM's marks).
+    A pixel is blank when the page is flat there (a 7 × 7 luma span of at
+    most 2) outside every text node's box; *dark* is the share of blank
+    pixels the print darkens by more than 24 luma below its blank median,
+    *any* the share with a channel more than 24 off the blank median colour
+    (light and colour artefacts, and the core's white boxes, included). The
+    floor is the same print with `w = 0`, the fallback alone; *kept* is how
+    much of the model's departure from the fallback the material keeps.
+
+    | Frame | Style | Dark %, before → after | Any %, before → after (floor) | Kept % |
+    |---|---|---|---|---|
+    | front, 1600 × 900 | press | 24.9 → 0.4 | 24.9 → 0.4 (0.4) | 1.6 |
+    | front, 1600 × 900 | clay | 24.2 → 0.4 | 44.0 → 12.1 (12.2) | 1.0 |
+    | front, 1600 × 900 | woodcut | 27.4 → 0.4 | 71.1 → 12.0 (12.1) | 0.6 |
+    | votes, 1600 × 900 | press | 43.7 → 4.0 | 43.7 → 4.0 (4.0) | 3.1 |
+    | votes, 1600 × 900 | clay | 23.0 → 4.0 | 45.6 → 36.1 (37.4) | 2.5 |
+    | votes, 1600 × 900 | woodcut | 8.6 → 4.0 | 85.0 → 22.3 (23.3) | 2.0 |
+    | front, 390 × 844 | press | 29.6 → 0.5 | 30.8 → 0.5 (0.5) | 1.6 |
+    | front, 390 × 844 | clay | 23.6 → 0.5 | 49.4 → 3.5 (3.4) | 1.5 |
+    | front, 390 × 844 | woodcut | 27.4 → 0.0 | 58.6 → 6.3 (6.3) | 0.7 |
+    | votes, 390 × 844 | press | 12.7 → 2.1 | 36.1 → 2.3 (2.3) | 2.1 |
+    | votes, 390 × 844 | clay | 22.8 → 2.1 | 56.6 → 7.1 (7.1) | 1.7 |
+    | votes, 390 × 844 | woodcut | 21.2 → 2.1 | 43.3 → 7.5 (7.4) | 0.6 |
+
+    After equals the floor on every row (within 1.3 points): what remains
+    is the fallback's, the page in the model's tone around phase C's core,
+    not the model's.
+  - Live (the site in Chrome, the gate dismissed; before is the service
+    without the rule, after with it, same pages, each print against its own
+    page shot):
+
+    | Frame | Style | Dark %, before → after | Any %, before → after |
+    |---|---|---|---|
+    | front, 1600 × 900 | press | 29.0 → 0.4 | 29.1 → 0.4 |
+    | front, 1600 × 900 | clay | 19.5 → 0.4 | 68.9 → 12.6 |
+    | front, 1600 × 900 | woodcut | 37.1 → 0.4 | 77.2 → 12.0 |
+    | votes, 1600 × 900 | press | 44.8 → 3.8 | 79.7 → 3.8 |
+    | votes, 1600 × 900 | clay | 24.1 → 3.8 | 56.7 → 38.7 |
+    | votes, 1600 × 900 | woodcut | 33.4 → 3.8 | 85.9 → 41.8 |
+    | front, 390 × 844 | press | 28.7 → 0.5 | 28.8 → 0.6 |
+    | front, 390 × 844 | clay | 14.5 → 0.5 | 54.4 → 10.5 |
+    | front, 390 × 844 | woodcut | 28.0 → 0.5 | 61.4 → 11.8 |
+    | votes, 390 × 844 | press | 29.8 → 2.1 | 29.8 → 2.1 |
+    | votes, 390 × 844 | clay | 34.0 → 2.1 | 63.0 → 18.4 |
+    | votes, 390 × 844 | woodcut | 20.4 → 2.1 | 48.9 → 19.3 |
+
+    The invented lettering, rules and objects are gone at every size and
+    style. What *any* still counts on clay and woodcut is phase C's core: the
+    page's paper within `r` of each mark, now bare against a toned material
+    (known limits); on the votes preview, blank paper is 5 % of the frame and
+    lies mostly between marks.
+
+  **Measured.** On the service (M2 Pro, numpy) the rule takes 5–6 ms per
+  texture at 256 × 144 and 21–22 ms at 256 × 552 (phone), beside the model's
+  110–125 ms per frame. The client's print is phase C's, unchanged: on Metal
+  (M2 Pro) a blend print takes 2.3 ms, 2.0 ms with a full list of mark boxes
+  and 2.1 ms crossfading two warped layers. R12, by the e2e spec's procedure
+  at 1600 × 900 against the service with the rule:
+
+  | Style | Display fps | Capture fps | Input to print | Texture fps | Texture lag |
+  |---|---|---|---|---|---|
+  | riso | 60 | 60 | 35 ms | 19 | 131 ms |
+  | press | 60 | 60 | 36 ms | 17 | 140 ms |
+  | clay | 60 | 60 | 37 ms | 17 | 139 ms |
+  | woodcut | 60 | 60 | 34 ms | 18 | 137 ms |
+
+  Every input is in print within the capture pipeline, before the model's
+  round trip, and every blend prints the model's material.
+- **Known limits.**
+  - Material is the model's tone and what it draws in place. On these pages
+    the model's departure from the fallback is almost all invented structure,
+    and 0.6–3.1 % of it is kept: the styles differ by tone and by their Lab
+    rows, and the model's scenes do not print. More material comes with the
+    model following the page (§6).
+  - The dominant tone is the paper only where paper is most of the frame: a
+    frame more than half dark ground, or a model that floods more than half
+    its frame with an invented object, moves it. Separate channel medians can
+    name a colour neither frame has.
+  - Agreement is a property of a window, not of a pixel: faint structure
+    passes. A lone speck on blank paper survives by at most 15 of 255 levels
+    (a 21-level speck); structure well above `√C2` does not.
+  - The fallback clamps: a page whose ground shifts past 0 or 255 in a
+    channel loses its tonal differences there (a dark page under a light
+    model, saturated surfaces).
+  - Phase C's core prints the page's bytes within `r` of every mark, so on a
+    toned material (clay, woodcut) each line of text sits in a box of the
+    page's paper. The core in the material's tone would remove it; that is a
+    contract change.
+  - A texture carries the page as captured: text removed from the page stays
+    in the fallback until the next texture replaces it.
+
 ## 4. Model
 
 Local: SDXS-512-DreamShaper with the SDXS sketch ControlNet, one step, fp16 on
@@ -787,20 +963,21 @@ Preview-only. Blockers before any hosted exposure:
   contrast, or the DOM's own text and controls — on both print paths. Open:
   a paint order that reads z-index and absolute surfaces, if a page turns up
   where the flow-then-anchors order clears the wrong marks.
-- Material on blank paper. A text mark is its line box, so a line of text
-  never shows material; but the model reads the whole frame and invents
-  lettering-like strokes, rules and cells where the page is blank, and those
-  print at full material weight in the gaps between lines and in margins,
-  where they read as ghosted copies of the type. Measured on the live prints
-  (`press`, 1600 × 900 and 390 × 844): of the pixels the print darkens by
-  more than 24/255, under 0.5 % fall inside text line boxes and under 6 %
-  inside the text nodes' whole boxes; the model's frame is registered to
-  the page (its ink correlates best within one model px of no shift) but
-  follows the page's ink weakly (correlation 0.10–0.19). Open: whether
-  material on blank paper should carry the model's tone and not its
-  structure (a rule on the material, in the contract, beside the marks), and
-  whether element borders, rules and SVG strokes join the DOM marks so they
-  hold under a backdrop as text does.
+- Material follows the model. Phase E prints the model's structure only where
+  it agrees with the page's, so blank paper carries the model's tone and not
+  its lettering or objects. On the live frames the model's ink correlates
+  with the page's at 0.10–0.19 and within one model px of no shift, and
+  about 1–3 % of its departure from the page survives the rule. Open:
+  - the model following the page — a sketch at `textureWidth` is a few pixels
+    per line of type; a guide drawn from the DOM's marks, a stronger control
+    scale, or img2img from the page would give the rule more to keep;
+  - phase C's core in the material's tone, so that type on clay or woodcut
+    does not sit in a box of the page's paper (a contract version);
+  - `riso` on blank paper, measured on its own after screening: its model
+    share is 10 % and its knockout clears type, but a small coverage change
+    screens to full-contrast dots;
+  - whether element borders, rules and SVG strokes join the DOM marks, so
+    they hold under a backdrop as text does.
 - Exact warped bytes on every GPU. A sampling position in fixed point and
   bilinear weights on a 1/256 grid make every sampling step exact in float32,
   whatever a compiler fuses or reorders; the contract's upscale in numpy and
@@ -816,3 +993,4 @@ Preview-only. Blockers before any hosted exposure:
 | Codex (gpt-5, read-only) | Two-clock throughput: WebGL2 separation, texture contract, golden tests | 2026-09-28 | Incorporated |
 | Codex (gpt-5, read-only) | Blend print for every style: marks, reach, arithmetic, passes, crossfade and reprint, contract v3 migration, acceptance and disclosure | 2026-09-28 | Incorporated |
 | Codex (gpt-5, read-only) | DOM marks, capture-time geometry, nested-scroll warp, feather at unmapped edges, service negotiation, exactness scope | 2026-09-28 | Incorporated |
+| Codex (gpt-5, read-only) | Material agreement: SSIM gate and its factors, per-channel agreement, dominant tone and fallback, service placement, contract 3, riso scope, adversarial acceptance | 2026-09-28 | Incorporated |

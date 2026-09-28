@@ -39,7 +39,7 @@ from .protocol import (
     pack,
     parse_request,
 )
-from .restyle import blend, separate, to_sketch
+from .restyle import blend, material, separate, to_sketch
 from .styles import BY_ID, STYLES
 
 Request = RenderRequest | RestyleRequest | TextureRequest
@@ -183,7 +183,12 @@ def render_sync(renderer: GuideRenderer, request: Request) -> tuple[bytes, float
         # The texture width the catalogue publishes caps the model's size.
         model_input = model_sized(page, config.texture_width, config.max_side)
         frame = renderer.render(to_sketch(model_input), style.control, request.phase, style.prompt)
-        return encode_png(frame.image.convert("RGB")), frame.latency_ms
+        texture = frame.image.convert("RGB")
+        # A blend lays the model's material over the page (phase E); a
+        # separation reads the model's lightness through its own screen.
+        if not style.separation:
+            texture = material(texture, model_input)
+        return encode_png(texture), frame.latency_ms
     if isinstance(request, RestyleRequest):
         style = BY_ID[request.style]
         page = decode_image(request.frame_jpeg, config.max_frame_side, "JPEG").convert("RGB")
@@ -205,7 +210,8 @@ def render_sync(renderer: GuideRenderer, request: Request) -> tuple[bytes, float
         else:
             # The blend enlarges the model's frame by the print contract itself.
             paper = request.palette.paper if request.palette is not None else None
-            shown = blend(frame.image.convert("RGB"), page, style, paper, request.ink_map.marks)
+            texture = material(frame.image.convert("RGB"), model_input)
+            shown = blend(texture, page, style, paper, request.ink_map.marks)
         return encode_jpeg(shown), frame.latency_ms
     guide = decode_image(request.guide_png, config.max_side)
     control = request.control if request.control is not None else config.default_control

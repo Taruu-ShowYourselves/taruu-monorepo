@@ -7,8 +7,10 @@ within one byte. Texture cases (print contract 2) also carry the model's own
 frame at its size and the contract's enlargement of it (`generated`), checked
 exactly. Blend cases (print contract 3, phase C) carry each blend style's
 marks, core and page weight - checked exactly - and the print, RGB within one
-byte; a phase D case adds the DOM's own marks, boxes in paint order. Lossless:
-every array is raw bytes, base64.
+byte; a phase D case adds the DOM's own marks, boxes in paint order, and a
+phase E case prints material (`restyle.material`) made from a model that
+invented type and an object on blank paper. Lossless: every array is raw
+bytes, base64.
 
     uv run python scripts/export_print_goldens.py <out.json>
 """
@@ -40,6 +42,7 @@ from diffusion_renderer.restyle import (
     _XYZ_TO_RGB,
     blend_planes,
     lightness,
+    material,
     separate_planes,
 )
 from diffusion_renderer.screen import screen_ranks, screen_tile
@@ -120,6 +123,16 @@ def model(width: int, height: int, seed: int) -> Image.Image:
     noise = rng.integers(-60, 60, (height, width, 3))
     pixels = np.clip(ramp[..., None] + noise, 0, 255).astype(np.uint8)
     return Image.fromarray(pixels, "RGB")
+
+
+def invented(width: int, height: int, seed: int) -> Image.Image:
+    """The model's frame as it goes wrong (phase E): its own paper, two lines of
+    type and an object the page does not have, over noise."""
+    rng = np.random.default_rng(seed)
+    pixels = np.clip(np.array((214, 222, 205)) + rng.integers(-3, 4, (height, width, 3)), 0, 255)
+    pixels[1, 1:-2] = pixels[3, 2:-1] = INK
+    pixels[height - 4 : height - 1, width // 2 : width // 2 + 4] = (150, 70, 60)
+    return Image.fromarray(pixels.astype(np.uint8), "RGB")
 
 
 def case(name, image, palette, regions, images, origin, cell, keep_luma=1.0, texture=None):
@@ -254,6 +267,8 @@ def main(out: str) -> None:
         blend_case("blend-same-size", small, "press", model(37, 29, 9)),
         # Phase D: the DOM names what the pixel test cannot see.
         blend_case("blend-dom-marks", quiet(), "clay", model(16, 10, 10), dom=QUIET_MARKS),
+        # Phase E: what the model invented on blank paper is not in its material.
+        blend_case("blend-material", big, "press", material(invented(16, 10, 11), big)),
     ]
     tiles = {
         str(cell): {"ranks": screen_ranks(cell).ravel().tolist(), "tile": b64(screen_tile(cell))}

@@ -8,6 +8,7 @@ generated texture over the page's reading, never a new reading.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -40,6 +41,114 @@ def to_sketch(frame: Image.Image) -> Image.Image:
     edges = gray.filter(ImageFilter.FIND_EDGES)
     strokes = edges.point(lambda v: 0 if v >= EDGE_THRESHOLD else 255)
     return Image.merge("RGB", (strokes, strokes, strokes))
+
+
+# Material (docs/SITE_DIFFUSION.md §3a, phase E): the model's frame as the print
+# may lay it over the page. The model reads the page through a sketch a few
+# pixels per line of type wide, so it follows the page's structure loosely and
+# invents strokes, rules and objects on blank paper; R2 locks the print's
+# structure to the page. So the model's structure prints where it agrees with
+# the page's, and elsewhere the page itself, in the model's tone.
+#
+# Agreement is structural similarity (Wang, Bovik, Sheikh & Simoncelli 2004,
+# "Image quality assessment: from error visibility to structural similarity",
+# eq. 13) with the paper's own stabilisers for 8-bit images.
+_SSIM_RANGE = 255
+SSIM_C1 = (0.01 * _SSIM_RANGE) ** 2
+SSIM_C2 = (0.03 * _SSIM_RANGE) ** 2
+# The paper's window is a Gaussian of sigma 1.5 px. Its box is the one of the
+# same variance, (n^2 - 1) / 12 = sigma^2, so n = sqrt(12 sigma^2 + 1), about
+# 5.3 px: the odd box within it. Structure is compared where it stands, so a
+# stroke the model draws a pixel off the page's is a second stroke, not this one.
+SSIM_SIGMA = 1.5
+AGREEMENT_RADIUS = int((math.sqrt(12 * SSIM_SIGMA**2 + 1) - 1) // 2)
+
+
+def dominant_tone(rgb: np.ndarray) -> np.ndarray:
+    """A frame's dominant tone: each channel's lower median, an integer colour.
+
+    The paper wherever paper is most of the frame, whatever is drawn over the
+    rest; it cannot tell a dark ground from an object covering more than half
+    of the frame. Counted, not sorted: 8-bit channels."""
+    flat = rgb.reshape(-1, rgb.shape[-1])
+    rank = (flat.shape[0] - 1) // 2
+    return np.array(
+        [
+            int(np.searchsorted(np.cumsum(np.bincount(channel, minlength=256)), rank, "right"))
+            for channel in flat.T
+        ],
+        dtype=np.int32,
+    )
+
+
+def _window_sums(values: np.ndarray, radius: int) -> np.ndarray:
+    """Each pixel's sum over its (2r+1)^2 window, edges held, in int32.
+
+    Rows then columns; any trailing axes (channels) ride along."""
+    height, width = values.shape[:2]
+    rest = ((0, 0),) * (values.ndim - 2)
+    padded = np.pad(values, ((radius, radius), (radius, radius), *rest), mode="edge")
+    span = range(2 * radius + 1)
+    rows = np.zeros((height + 2 * radius, width, *values.shape[2:]), dtype=np.int32)
+    for dx in span:
+        rows += padded[:, dx : dx + width]
+    out = np.zeros(values.shape, dtype=np.int32)
+    for dy in span:
+        out += rows[dy : dy + height]
+    return out
+
+
+def agreement(
+    page: np.ndarray,
+    model: np.ndarray,
+    tones: tuple[np.ndarray, np.ndarray] | None = None,
+) -> np.ndarray:
+    """How far the model's structure is the page's, per pixel, 0..1 (float64).
+
+    Structural similarity of the two frames, each channel read as its
+    departure from the frame's dominant tone (`dominant_tone`, unless `tones`
+    gives both), over `AGREEMENT_RADIUS`, and the least of the three channels:
+    a flat model over flat page agrees, the model following the page's rules
+    and surfaces agrees, and a stroke, rule or object the page does not have -
+    in lightness or in colour alone - does not. Integer window sums (a window
+    of 8-bit squares fits int32), float64 statistics."""
+    page_tone, model_tone = tones if tones else (dominant_tone(page), dominant_tone(model))
+    p = page.astype(np.int32) - page_tone
+    m = model.astype(np.int32) - model_tone
+    count = (2 * AGREEMENT_RADIUS + 1) ** 2
+    sp, sm, spp, smm, spm = (
+        _window_sums(values, AGREEMENT_RADIUS) for values in (p, m, p * p, m * m, p * m)
+    )
+    mean_p, mean_m = sp / count, sm / count
+    var_p = spp / count - mean_p * mean_p
+    var_m = smm / count - mean_m * mean_m
+    covariance = spm / count - mean_p * mean_m
+    # Departures are signed, so each factor is clamped on its own: a tone on
+    # the other side of the ground, or a structure running the other way, is
+    # none - two contraries never multiply into agreement.
+    tone = (2 * mean_p * mean_m + SSIM_C1) / (mean_p * mean_p + mean_m * mean_m + SSIM_C1)
+    structure = (2 * covariance + SSIM_C2) / (var_p + var_m + SSIM_C2)
+    return (np.maximum(tone, 0.0) * np.maximum(structure, 0.0)).min(axis=-1)
+
+
+def material(generated: Image.Image, page: Image.Image) -> Image.Image:
+    """The model's frame as material: its own where it agrees with the page,
+    the page in the model's tone where it does not (docs §3a, phase E).
+
+    `page` is the frame the model was given, read on the model's grid (the
+    print enlarges the model over the whole page). The fallback is the page
+    shifted by the two dominant tones' difference, so blank paper takes the
+    model's tone wherever the model invented something on it; the result is
+    rounded half up to 8 bits once. Same size as `generated`."""
+    model = np.asarray(generated.convert("RGB"))
+    if page.size != generated.size:
+        page = page.resize(generated.size, Image.Resampling.LANCZOS)
+    frame = np.asarray(page.convert("RGB"))
+    tones = (dominant_tone(frame), dominant_tone(model))
+    weight = agreement(frame, model, tones)[..., None]
+    fallback = np.clip(frame.astype(np.int32) + (tones[1] - tones[0]), 0, 255)
+    mixed = fallback + weight * (model.astype(np.int32) - fallback)
+    return Image.fromarray(np.floor(mixed + 0.5).astype(np.uint8), "RGB")
 
 
 # sRGB (D65) <-> CIELAB. L is scaled to 0-255 and a/b are signed around 0
