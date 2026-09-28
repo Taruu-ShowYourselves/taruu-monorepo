@@ -418,8 +418,11 @@ the whole frame together.
   and after every interaction step; A2 with two distinguishable marker keyframes
   through the production shader against a reference sampler, and no texture upload
   but keyframes; the rate workload of A3 with frame gaps and input-to-visible
-  latency; reload, Back and Forward in both locales; timing and readbacks in
-  separate runs.
+  latency; reload, Back and Forward in both locales; the locality desk's device
+  position asked about, confirmed, and the town's day read, kept in the link and
+  in the reader's standing choice; timing and readbacks in separate runs. The
+  tests that need the model run one at a time: the service renders one scene at a
+  time on one GPU, so windows side by side measure each other.
 - **Model.** `zero_dom_bench.py`: the §2 table, symbol recognisability across
   noise phases, and the letters' legibility as a Hebrew OCR's character accuracy
   (Tesseract `heb`) by glyph ink height - tracked, not a gate.

@@ -12,7 +12,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
-import { VERSIONS } from '../../src/lib/zero-dom/limits';
+import { VERSIONS, ZERO_DOM_LIMITS } from '../../src/lib/zero-dom/limits';
 
 const SERVICE = process.env.ZERO_DOM_DIFFUSION_URL ?? '';
 /** A3: at least 25 presented frames per second, no gap over 40 ms. */
@@ -22,6 +22,8 @@ const MAX_GAP_MS = 40;
 const KEYFRAME_MS = 30_000;
 /** The rate workload: steps and pointer sweeps, sampled over this long. */
 const WORKLOAD_MS = 8_000;
+/** A position inside one town (its centroid in the geo table). */
+const RAANANA = { town: 'רעננה', latitude: 32.1848, longitude: 34.8713 };
 
 interface Stats {
   readonly frames: number;
@@ -72,6 +74,16 @@ async function shownAfter(page: Page, from: string): Promise<string> {
   return (await stats(page))?.shown ?? '';
 }
 
+/**
+ * Activate the screen's first answer once the step into it has settled - an
+ * answer is only live on a settled screen - the slide's length twice over.
+ */
+async function activateFirst(page: Page): Promise<void> {
+  await page.waitForTimeout(ZERO_DOM_LIMITS.present.slideMs * 2);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+}
+
 const serviceUp = async () => {
   if (!SERVICE) return false;
   const health = new URL('/health', SERVICE.replace(/^ws/, 'http'));
@@ -105,6 +117,10 @@ test.describe('zero-DOM surface', () => {
   });
 
   test.describe('with the model', () => {
+    // One resident at a time: the service renders one scene at a time (its
+    // latest-wins slot) on one GPU, so windows side by side measure each other.
+    test.describe.configure({ mode: 'serial' });
+
     test.beforeAll(async () => {
       test.skip(!(await serviceUp()), 'the diffusion service is not up');
     });
@@ -135,6 +151,35 @@ test.describe('zero-DOM surface', () => {
         await expectCensus(page);
       });
     }
+
+    test("A4: the device's position is asked about, then the reader's town is read", async ({
+      page,
+      context,
+    }) => {
+      test.setTimeout(KEYFRAME_MS * 6);
+      await context.grantPermissions(['geolocation']);
+      await context.setGeolocation(RAANANA);
+      await page.goto('/zero?s=locality.0');
+      expect(await shownAfter(page, '')).toBe('locality.0');
+      // The first choice is the device's position; Tab focuses it, Enter asks.
+      await activateFirst(page);
+      expect(await shownAfter(page, 'locality.0')).toBe('locality-confirm.0');
+      await expectCensus(page);
+
+      // Yes: the town is the reader's own, and its day opens.
+      await activateFirst(page);
+      const start = await shownAfter(page, 'locality-confirm.0');
+      expect(start.startsWith('opening.')).toBe(false);
+      expect(new URL(page.url()).searchParams.get('m')).toBe(RAANANA.town);
+      expect(await page.evaluate(() => localStorage.getItem('taruu.municipality'))).toBe(
+        RAANANA.town
+      );
+      await expectCensus(page);
+
+      // The link carries the town: a reload opens the same screen of the same day.
+      await page.reload();
+      expect(await shownAfter(page, '')).toBe(start);
+    });
 
     test('A3: every version holds the rate while stepped through and pointed at', async ({
       page,
