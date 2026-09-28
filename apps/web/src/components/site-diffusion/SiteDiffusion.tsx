@@ -292,11 +292,17 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
       : [t.servedAll]),
     t.neverCaptured,
   ].join(' ');
+  const controlShown = supported && allowed && catalogue.length > 0;
 
   return (
     <SiteRestyleContext.Provider value={restyle.active && style !== null}>
       <PortalContainerContext.Provider value={portalHost}>
-        <div ref={rootRef} className={styles.root} data-site-root>
+        <div
+          ref={rootRef}
+          className={styles.root}
+          data-site-root
+          data-control={controlShown || undefined}
+        >
           {children}
           <div ref={setPortalHost} data-portal-host />
         </div>
@@ -320,7 +326,7 @@ export function SiteDiffusion({ url, locale, children }: SiteDiffusionProps) {
         active={streaming}
         reducedMotion={reducedMotion}
       />
-      {supported && allowed && catalogue.length > 0 ? (
+      {controlShown ? (
         <div
           className={styles.control}
           onKeyDown={(event) => {

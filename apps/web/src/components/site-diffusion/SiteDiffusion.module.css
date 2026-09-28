@@ -110,12 +110,27 @@
   white-space: nowrap;
 }
 
+/* The folded control's block size, from the tokens that set it: the toggle's
+   touch target, the control's padding and its rule. */
+.root,
+.control {
+  --sd-control-block: calc(var(--space-12) + 2 * var(--space-2) + 2 * var(--np-rule));
+}
+
+/* While the control floats over the page, the page ends that much later, so
+   its last lines always scroll clear of it. */
+.root[data-control] {
+  padding-block-end: calc(var(--sd-control-block) + var(--space-4));
+}
+
 /* The style control: outside the captured root and above the frame, so it is
-   never restyled and always operable. */
+   never restyled and always operable. It sits in the inline-end corner, where
+   ragged lines end, so it covers the fewest words, and clears the device's
+   safe area. */
 .control {
   position: fixed;
-  inset-block-end: var(--space-4);
-  inset-inline-start: var(--space-4);
+  inset-block-end: max(var(--space-4), env(safe-area-inset-bottom, 0px));
+  inset-inline-end: var(--space-4);
   z-index: calc(var(--z-toast) + 1);
   display: flex;
   flex-wrap: wrap;
