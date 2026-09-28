@@ -77,6 +77,7 @@ async function paint(order: PainterOrder): Promise<void> {
   channel.send({
     scene: order.frame.key,
     style: order.style,
+    palette: order.palette,
     size: [size.width, size.height],
     offset: [rect.x, rect.y],
     phase: order.phase,

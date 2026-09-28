@@ -8,7 +8,7 @@
 
 import type { Laid } from '../layout';
 import type { Direction } from '../text';
-import type { FontFile } from '../tokens';
+import type { FontFile, PrintPalette } from '../tokens';
 import type { PlannedFrame } from './frames';
 
 export interface PainterInit {
@@ -29,6 +29,8 @@ export interface PainterOrder {
   readonly type: 'order';
   readonly frame: PlannedFrame;
   readonly style: string;
+  /** What the frame prints with: its surface's paper, the ink, the red. */
+  readonly palette: PrintPalette;
   readonly phase: number;
   readonly deadlineMs: number;
   readonly generation: number;

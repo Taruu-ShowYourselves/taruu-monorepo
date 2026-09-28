@@ -10,12 +10,15 @@
 
 import { packMessage, unpackMessage } from '@sync/civic/living-consensus/frame-protocol';
 import { reconnectDelayMs } from '@sync/civic/living-consensus/live';
+import type { PrintPalette } from '../tokens';
 
 export interface GuideRequest {
   /** The frame key the guide depicts; echoed as the service's `scene`. */
   readonly scene: string;
   /** The surface style row that paints it. */
   readonly style: string;
+  /** The design tokens it prints with (docs/REAL_TIME_DIFFUSION_UI.md §13.3). */
+  readonly palette: PrintPalette;
   readonly size: readonly [number, number];
   /** The frame's origin in its document, model px on the latent grid. */
   readonly offset: readonly [number, number];
@@ -115,14 +118,14 @@ export function openFrameChannel({
 
   return {
     idle: () => socket?.readyState === WebSocket.OPEN && pending === null && !holding,
-    send({ scene, style, size, offset, phase, png, deadlineMs }) {
+    send({ scene, style, palette, size, offset, phase, png, deadlineMs }) {
       if (socket?.readyState !== WebSocket.OPEN || pending || holding) {
         onFailed(scene);
         return;
       }
       revision += 1;
       const of = revision;
-      const header = { type: 'render', revision: of, phase, style, scene, size, offset };
+      const header = { type: 'render', revision: of, phase, style, palette, scene, size, offset };
       pending = {
         revision: of,
         scene,

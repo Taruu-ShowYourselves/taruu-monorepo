@@ -94,6 +94,10 @@ bars, plates - what the ControlNet follows), the glyph ink (every letter, every
 rule) and the **red** (the press red: kickers, stress, shares, the wordmark's
 period, the live flag, doors, pins). A knockout is paper text on a red fill.
 The dark rows print paper-coloured glyphs on the ink paper with the same red.
+Every frame carries its palette - the surface's paper token, the ink, the red -
+and the service settles the bare paper to it and encodes the inks on it, so the
+site's three papers keep their shades on one material and a red stroke decodes
+near the token (bench26: (204, 56, 19) against (224, 48, 30)).
 
 ## Elevation & Depth
 
@@ -179,3 +183,5 @@ canvas.
 - Not ported from the site: the desk carousel's drift, swipe-to-vote, the
   map's zoom, the subscribe field's typewriter, the cursor ink.
 - The grid pass, Cache Storage for static sections.
+- A knockout's holes decode light but warm ((254, 248, 223) against the paper):
+  the latent cell under a punched stroke holds red and paper both.

@@ -22,7 +22,15 @@ import { layout, walk, type Laid, type Rect } from '../layout';
 import { DESK_LOADING, NO_DESKS, type Desks, type LocateFailure } from '../pages/desks';
 import { homePage } from '../pages/home';
 import { cached, type Measurer } from '../text';
-import { fontFaces, MODEL, press, rendererStyle, type FontFile, type Surface } from '../tokens';
+import {
+  fontFaces,
+  MODEL,
+  press,
+  printPalette,
+  rendererStyle,
+  type FontFile,
+  type Surface,
+} from '../tokens';
 import {
   digest,
   gridOf,
@@ -371,6 +379,7 @@ export async function main(): Promise<void> {
     painter.order({
       frame: next,
       style: rendererStyle(next.surface),
+      palette: printPalette(next.surface),
       // One phase for the whole page: frames of one material share the noise field.
       phase: PAGE_PHASE,
       deadlineMs: deadlineMs(next),

@@ -461,7 +461,27 @@ worker → the old `apps/web` surface removed and its e2e spec moved.
 - **bench23's third arm**: per-section frames with the noise `offset` against
   one frame, with peak memory at the 1536 side recorded; the overlap band on
   the grid's vertical join (§13.1).
-- **bench24**: weights at the floor per look, and the plates (§13.7, §13.9).
+- **bench24 and bench25** (`glyph_weight_bench.py`, the site's palette on
+  the wire): every row holds every weight at the floor - contrast 220-250
+  across 32-80 px of ink on letterpress, riso and clay, 195 at the floor on
+  woodcut, 155 on press, so the four looks print (§13.2). The plates (§13.7)
+  are not yet benched.
+- **bench26** (`red_drum_bench.py`, in-process): the red drum's gains. A
+  stroke decodes to the palette's red at 1.0 as at 1.3 (the kicker
+  (204, 56, 19) against (224, 48, 30)); a fill's cell holds the whole latent
+  difference and darkens with the gain - (100, 2, 0) at 1.3, (174, 37, 5) at
+  0.8, (192, 60, 14) at 0.7, (200, 73, 20) at 0.65 - so the gain is graded by
+  coverage, stroke 1.0 to fill 0.7 (§13.3). A knockout's holes decode light
+  but warm, (254, 248, 223): the latent cell under a punched stroke holds red
+  and paper both. The knockout reads; its paper is not the token's. The fill
+  gain is the material's: at letterpress's 0.7 a fill decodes to (201, 77, 29)
+  on letterpress, (156, 68, 45) on riso, (125, 40, 16) on press and
+  (112, 23, 10) on clay, so each look row's red gain is benched on its own
+  paper (`red_drum_bench.py --style`) before the look prints (§13.2).
+- **The settle as a field**: one gain per frame left a frame shaded across
+  itself (a bare corner at (241, 232, 226) against (253, 253, 252)); the paper
+  read as a field over an eighth of the frame's short side brings it to
+  (250, 248, 246) (§13.1).
 - **The grid pass** (§6) - when a component needs `fr` tracks; the desks'
   columns (§13.7) are flex with a basis.
 - **Cache Storage** for the static sections' keyframes across visits.
@@ -506,10 +526,17 @@ across and down:
   **lower frame scale** when its smallest glyph allows it (`ink × scale ≥
   floor`, the display headline of the claim), and a section with neither
   composes narrower - a rule of the page, stated in its golden.
-- **Tone.** Two frames disagree in paper tone by ~35 grey levels (the model's
-  tone follows the frame's content); the service settles every surface frame's
-  paper to its row's `paper` token (a per-channel gain on the pixels the guide
-  leaves bare) before encoding, as Site Diffusion prints the palette's paper.
+- **Tone.** Two frames disagree in paper tone by ~35 grey levels and one
+  frame shades across itself (the model's tone follows the frame's content);
+  the service settles every surface frame's paper to the paper it prints on
+  before encoding (`inks.settle`): the bare pixels' tone is read as a field
+  over an eighth of the frame's short side - coarser than any grain, finer
+  than the shading - and one gain per channel and pixel maps that field onto
+  the paper token, weighed by each pixel's bareness, so the grain stays and
+  the ink is untouched. The paper is the client's: the request's `palette`
+  carries the surface's paper token (`PAPERS` in `tokens/materials.ts`, the
+  site's three papers on one material), the press ink and the red, as Site
+  Diffusion's requests carry theirs; a request without one prints the row's.
   Frames then agree at a join to the texture, and the canvas's paper is the
   token's - the colour arm of A7 (§13.10) measures it.
 - **The held set is a byte budget** (`present.budgetBytes`, a token), not a
@@ -531,9 +558,12 @@ separation print of the captured page (the page's lightness screened through
 the palette's drums); the canvas cannot screen a page it does not have, so a
 look is the site's style prompt restated as a blank material (a paper texture
 edge to edge, nothing printed, as the v2 materials are), versioned in
-`PROMPTS` (`riso-v1`, `press-v1`, `clay-v1`, `woodcut-v1`), and a row prints
-only once bench24 clears it (`glyph_weight_bench.py --style`: the glyph and the
-red at the floor on that paper). The plain look is the letterpress paper. The
+`PROMPTS` (`riso-v1`, `press-v1`, `clay-v1`, `woodcut-v1`) as the rows
+`riso-look`, `press-look`, `clay-look`, `woodcut-look` (a surface id and a
+site style id each mean one thing on the wire), and a row prints only once
+bench24 clears it (`glyph_weight_bench.py --style`: the glyph and the red at
+the floor on that paper; bench25 clears all four, §12). The plain look is the
+letterpress paper. The
 look is state the URL reflects (`?look=`), chosen at the style control (§13.6)
 through `acts look`, not stored (the site does not store it). The look is in
 the frame key's salt: changing it re-keys every frame, the page repaints
@@ -542,12 +572,17 @@ lands - the site's 200 ms fade, here per frame over the page's repaint.
 
 ### 13.3 The red drum
 
-The guide's third channel becomes the **red ink**: the contract's wire value
-clears B alone, and the service composes one look image from three masks -
-paper, the glyph ink where G is cleared, the red where B is - and injects its
-latent difference as it injects the glyphs today, with the red's own gain
-(`red_gain` beside `glyph_gain`, benched per row: the decoded red against the
-`red` token). One encoder pass. A **knockout** (paper text on a red fill - the
+The guide's third channel is the **red ink**: the contract's wire value
+(`RED_INK`, yellow) clears B alone, and the service (`inks.py`) splits the
+guide into its planes - the layout, the glyph coverage, the red coverage, the
+bare paper - composes one look image (the paper, the glyph ink where the
+glyphs lie, the red where the drum prints) and injects its latent difference
+as it injects the glyphs, each ink at its own gain by latent cell. A gain is
+a pair, `stroke` and `fill`, graded by the ink's coverage of the cell: a
+stroke's cell holds a diluted difference and needs the boost, a fill's holds
+the whole difference and darkens under it (bench26, §12), so the red prints
+at stroke 1.0 and fill 0.7 and the glyphs at 1.3 both. One encoder pass. A
+**knockout** (paper text on a red fill - the
 locate button, the subscribe banner, the pins' counts) is drawn on a scratch
 sheet the paint layer is handed (a factory in `DrawContext`'s contract, so
 paint stays pure): the fill in the red channel, the glyphs punched out
@@ -702,10 +737,12 @@ heading and does not print.
 
 ### 13.10 Tests
 
-- Service: the paper settle (a frame's bare pixels land on the row's paper
-  within a tolerance; ink is untouched), the red drum (three masks compose the
-  look image with the row's paper, ink and red; a knockout leaves paper), the
-  look rows' prompt versions.
+- Service (`test_inks.py`, `test_server.py`): the guide's planes and an
+  edge's partial coverage; the look image; the graded gain by cell; the
+  settle (bare pixels land on the paper, the ink is untouched, the grain and
+  an edge's bareness are weighed, a shaded frame flattens, a full-bleed frame
+  is returned as painted); the request's palette over the row's inks; the
+  look rows' prompt versions and blank prompts.
 - Pure: the frame grid (columns cut where nothing crosses, the lower scale
   when the floor allows, rows, keys with the column, the effective width at
   three CSS widths), `wanted` under the byte budget, the drift schedule (the
