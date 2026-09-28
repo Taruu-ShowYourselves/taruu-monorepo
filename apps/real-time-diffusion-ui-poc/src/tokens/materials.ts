@@ -11,10 +11,14 @@ import { press, type PressColor } from '@sync/design-tokens';
 export const RENDERER_STYLES = ['letterpress', 'poster', 'newsprint', 'receipt', 'wall'] as const;
 export type RendererStyle = (typeof RENDERER_STYLES)[number];
 
-/** The site's surfaces, each painted as one of the renderer's materials. */
+/**
+ * The site's surfaces, each painted as one of the renderer's materials. The
+ * site's second paper is the same sheet a shade warmer, so it prints on the
+ * letterpress paper too; the desk is the wall the sheets pin to.
+ */
 export const SURFACES = {
   paper: 'letterpress',
-  'paper-2': 'newsprint',
+  'paper-2': 'letterpress',
   desk: 'wall',
   poster: 'poster',
   receipt: 'receipt',

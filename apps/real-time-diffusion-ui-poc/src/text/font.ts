@@ -5,8 +5,15 @@ export interface FontSpec {
   readonly sizePx: number;
 }
 
+/** A family list as the font shorthand takes it: each name quoted. */
+const families = (family: string): string =>
+  family
+    .split(',')
+    .map((name) => `"${name.trim().replace(/^["']|["']$/g, '')}"`)
+    .join(', ');
+
 /** The CSS font shorthand; also the cache key a measurer uses. */
 export const fontKey = ({ weight, sizePx, family }: FontSpec): string =>
-  `${weight} ${sizePx}px ${family}`;
+  `${weight} ${sizePx}px ${families(family)}`;
 
 export const withSize = (font: FontSpec, sizePx: number): FontSpec => ({ ...font, sizePx });

@@ -53,8 +53,11 @@ export interface Theme {
 export function theme(locale: Locale, inkRatio: number): Theme {
   const floor = floorFontPx(inkRatio);
   const zoom = floor / typeScale.base;
+  // The meta face falls back to the body face: the canvas carries two font files.
+  const family = (role: FontRole) =>
+    role === 'meta' ? `${press.fonts.meta}, ${press.fonts.body}` : press.fonts[role];
   const font = (step: TypeStep | number, role: FontRole = 'body'): FontSpec => ({
-    family: press.fonts[role],
+    family: family(role),
     weight: MODEL.weight,
     // Steps under the base clamp to the floor, as the site clamps its smallest print.
     sizePx: Math.max(floor, fontAtStep(step, inkRatio)),

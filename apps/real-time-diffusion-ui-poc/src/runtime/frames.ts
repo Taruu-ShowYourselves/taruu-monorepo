@@ -43,14 +43,19 @@ export const digest = (text: string): string => {
   return (hash >>> 0).toString(36);
 };
 
-/** A section's frames, top to bottom; a section shorter than a frame still takes one. */
+/**
+ * A section's frames, top to bottom, their origins on the latent grid (the
+ * renderer crops the document's noise field there); a section shorter than a
+ * frame still takes one.
+ */
 export function planFrames(
   sections: readonly SectionSpan[],
   size: FrameSize,
-  salt: string
+  salt: string,
+  grid: number
 ): PlannedFrame[] {
   return sections.flatMap((section) => {
-    const top = Math.floor(section.y);
+    const top = Math.floor(section.y / grid) * grid;
     const bottom = Math.ceil(section.y + section.height);
     const count = Math.max(1, Math.ceil((bottom - top) / size.height));
     return Array.from({ length: count }, (_, index) => {
@@ -61,7 +66,7 @@ export function planFrames(
         index,
         surface: section.surface,
         rect: { x: 0, y, width: size.width, height: size.height },
-        clip: { top: Math.max(y, top), bottom: Math.min(y + size.height, bottom) },
+        clip: { top: Math.max(y, section.y), bottom: Math.min(y + size.height, bottom) },
       };
     });
   });

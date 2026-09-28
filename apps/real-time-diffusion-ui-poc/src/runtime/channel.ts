@@ -17,6 +17,8 @@ export interface GuideRequest {
   /** The surface style row that paints it. */
   readonly style: string;
   readonly size: readonly [number, number];
+  /** The frame's origin in its document, model px on the latent grid. */
+  readonly offset: readonly [number, number];
   readonly phase: number;
   readonly png: Uint8Array;
   /** Unanswered past this, the request is settled as timed out. */
@@ -113,14 +115,14 @@ export function openFrameChannel({
 
   return {
     idle: () => socket?.readyState === WebSocket.OPEN && pending === null && !holding,
-    send({ scene, style, size, phase, png, deadlineMs }) {
+    send({ scene, style, size, offset, phase, png, deadlineMs }) {
       if (socket?.readyState !== WebSocket.OPEN || pending || holding) {
         onFailed(scene);
         return;
       }
       revision += 1;
       const of = revision;
-      const header = { type: 'render', revision: of, phase, style, scene, size };
+      const header = { type: 'render', revision: of, phase, style, scene, size, offset };
       pending = {
         revision: of,
         scene,

@@ -263,15 +263,20 @@ def render_sync(renderer: GuideRenderer, request: Request) -> Rendered:
             surface.prompt,
             surface.glyph_gain,
             surface.paper,
+            request.offset,
         )
     else:
-        frame = renderer.render(guide, control, request.phase, prompt)
+        frame = renderer.render(guide, control, request.phase, prompt, request.offset)
     return encode_jpeg(frame.image), frame.latency_ms, {}
 
 
 def echoes_of(request: RenderRequest) -> dict[str, object]:
     """What a guide's answer hands back as it was sent: the scene and its size."""
-    echoes = {"scene": request.scene, "size": list(request.size) if request.size else None}
+    echoes = {
+        "scene": request.scene,
+        "size": list(request.size) if request.size else None,
+        "offset": list(request.offset) if request.offset != (0, 0) else None,
+    }
     return {key: value for key, value in echoes.items() if value is not None}
 
 

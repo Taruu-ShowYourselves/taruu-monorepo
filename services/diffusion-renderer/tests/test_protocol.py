@@ -80,3 +80,15 @@ def test_refuses_malformed_requests(header, payload):
 def test_refuses_a_lying_header_length():
     with pytest.raises(ProtocolError):
         unpack(b"\x00\x00\xff\xff{}")
+
+
+def test_parses_a_frame_offset_on_the_latent_grid():
+    request = parse_request(pack({**SURFACE, "phase": 0.1, "offset": [0, 1920]}, PNG))
+    assert request.offset == (0, 1920)
+    assert parse_request(pack({**SURFACE, "phase": 0.1}, PNG)).offset == (0, 0)
+
+
+@pytest.mark.parametrize("offset", [[4, 0], [0, -8], [8], "8,8", [1e12, 0]])
+def test_refuses_an_offset_off_the_grid(offset):
+    with pytest.raises(ProtocolError):
+        parse_request(pack({**SURFACE, "phase": 0.1, "offset": offset}, PNG))

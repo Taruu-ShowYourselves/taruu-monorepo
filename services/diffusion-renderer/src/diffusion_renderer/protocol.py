@@ -87,6 +87,10 @@ class RenderRequest:
     style: str | None = None
     scene: str | None = None
     size: tuple[int, int] | None = None
+    # The frame's origin in its document, model px on the latent grid: the
+    # starting noise is the document's field cropped there (noise.py), so
+    # neighbouring frames of one material agree across their join.
+    offset: tuple[int, int] = (0, 0)
 
 
 @dataclass(frozen=True)
@@ -211,7 +215,18 @@ def parse_request(message: bytes) -> RenderRequest | RestyleRequest | TextureReq
         style=_style(header) if header.get("style") is not None else None,
         scene=_scene(header),
         size=_size(header),
+        offset=_offset(header),
     )
+
+
+def _offset(header: dict[str, object]) -> tuple[int, int]:
+    raw = header.get("offset", [0, 0])
+    if not isinstance(raw, list) or len(raw) != 2:
+        raise ProtocolError("offset is [x, y]")
+    x, y = (_int(value, 0, 2**31, "offset") for value in raw)
+    if x % 8 or y % 8:
+        raise ProtocolError("offset sits on the latent grid")
+    return (x, y)
 
 
 def _colour(value: object) -> RGB:

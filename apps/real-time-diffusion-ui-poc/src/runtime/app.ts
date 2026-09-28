@@ -117,6 +117,9 @@ function* walkRects(laid: Laid): Generator<readonly [Rect, string]> {
   for (const child of laid.children) yield* walkRects(child);
 }
 
+/** The page's place on the noise loop; the field, not the phase, tells frames apart. */
+const PAGE_PHASE = 0;
+
 const easeAmount = (current: number, target: number, dtMs: number, timeMs: number) =>
   current + (target - current) * (1 - Math.exp(-dtMs / timeMs));
 
@@ -173,7 +176,8 @@ export async function main(): Promise<void> {
     frames = planFrames(
       sections,
       { width: frame.width, height: frame.height },
-      `${locale}:v${RUNTIME.version}`
+      `${locale}:v${RUNTIME.version}`,
+      MODEL.grid
     );
     choices = choicesOf(laid, toModel(RUNTIME.input.hitMinCss));
     const live = new Set(frames.map(({ key }) => key));
@@ -209,7 +213,11 @@ export async function main(): Promise<void> {
           evictFor(order.frame);
           const slot = presenter.upload(bitmap);
           bitmap.close();
-          if (slot) held.set(scene, { held: slot, frame: order.frame, since: performance.now() });
+          if (slot) {
+            // The rate is measured from the first keyframe on: boot's layout is not a frame gap.
+            if (held.size === 0) stats.worstGapMs = 0;
+            held.set(scene, { held: slot, frame: order.frame, since: performance.now() });
+          }
           pump();
         })
         .catch(() => orders.delete(scene));
@@ -258,7 +266,9 @@ export async function main(): Promise<void> {
           scene: next.key,
           style: rendererStyle(next.surface),
           size: [next.rect.width, next.rect.height],
-          phase: (parseInt(digest(next.key), 36) % 1000) / 1000,
+          offset: [next.rect.x, next.rect.y],
+          // One phase for the whole page: frames of one material share the noise field.
+          phase: PAGE_PHASE,
           png,
           deadlineMs: deadlineMs(),
         });

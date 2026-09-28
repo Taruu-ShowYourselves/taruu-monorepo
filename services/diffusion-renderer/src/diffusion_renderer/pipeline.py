@@ -16,7 +16,6 @@ while the sketch holds the structure still.
 
 from __future__ import annotations
 
-import math
 import time
 from dataclasses import dataclass
 
@@ -24,6 +23,7 @@ import torch
 from diffusers import ControlNetModel, StableDiffusionControlNetPipeline
 from PIL import Image, ImageOps
 
+from . import noise
 from .config import RendererConfig
 
 
@@ -74,7 +74,7 @@ class GuideRenderer:
         self.pipe.set_progress_bar_config(disable=True)
         self._embeds: dict[str, torch.Tensor] = {}
         self.prompt_embeds = self.embeds_for(config.prompt)
-        self._noise: dict[tuple[int, int], tuple[torch.Tensor, torch.Tensor]] = {}
+        self._noise: dict[tuple[int, int, tuple[int, int]], tuple[torch.Tensor, ...]] = {}
         self._paper: dict[tuple[int, int, tuple[int, int, int]], torch.Tensor] = {}
 
     def embeds_for(self, prompt: str) -> torch.Tensor:
@@ -85,19 +85,21 @@ class GuideRenderer:
             )
         return self._embeds[prompt]
 
-    def _noise_at(self, width: int, height: int, phase: float) -> torch.Tensor:
-        """The starting noise at `phase` turns around the loop for this size."""
-        key = (width, height)
+    def _noise_at(
+        self, width: int, height: int, phase: float, origin: tuple[int, int] = (0, 0)
+    ) -> torch.Tensor:
+        """The noise at `phase` on the loop, cropped from the document's field at `origin`."""
+        key = (width, height, origin)
         if key not in self._noise:
-            shape = (1, self.pipe.unet.config.in_channels, height // 8, width // 8)
-            pair = []
-            for offset in (0, 1):
-                generator = torch.Generator("cpu").manual_seed(self.config.seed + offset)
-                pair.append(torch.randn(shape, generator=generator).to(self.device, self.dtype))
-            self._noise[key] = (pair[0], pair[1])
+            channels = self.pipe.unet.config.in_channels
+            self._noise[key] = tuple(
+                noise.crop(self.config.seed, field, channels, width, height, origin).to(
+                    self.device, self.dtype
+                )
+                for field in (0, 1)
+            )
         first, second = self._noise[key]
-        angle = 2 * math.pi * phase
-        return math.cos(angle) * first + math.sin(angle) * second
+        return noise.at_phase(first, second, phase)
 
     @torch.inference_mode()
     def render(
@@ -106,6 +108,7 @@ class GuideRenderer:
         control_scale: float,
         phase: float = 0.0,
         prompt: str | None = None,
+        origin: tuple[int, int] = (0, 0),
     ) -> Frame:
         started = time.perf_counter()
         width, height = snap(guide.width), snap(guide.height)
@@ -118,7 +121,7 @@ class GuideRenderer:
             num_inference_steps=1,
             guidance_scale=0.0,
             controlnet_conditioning_scale=control_scale,
-            latents=self._noise_at(width, height, phase),
+            latents=self._noise_at(width, height, phase, origin),
             output_type="pil",
         ).images[0]
         if self.device.type == "mps":
@@ -146,6 +149,7 @@ class GuideRenderer:
         prompt: str,
         gain: float,
         paper: tuple[int, int, int],
+        origin: tuple[int, int] = (0, 0),
     ) -> Frame:
         """A surface whose letters the model keeps (docs/ZERO_DOM.md §2).
 
@@ -168,7 +172,7 @@ class GuideRenderer:
             num_inference_steps=1,
             guidance_scale=0.0,
             controlnet_conditioning_scale=control_scale,
-            latents=self._noise_at(width, height, phase),
+            latents=self._noise_at(width, height, phase, origin),
             output_type="latent",
         ).images
         ink = ImageOps.grayscale(glyphs).resize((width, height), Image.Resampling.BILINEAR)
