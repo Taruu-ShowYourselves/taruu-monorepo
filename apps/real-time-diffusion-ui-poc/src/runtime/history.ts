@@ -1,0 +1,48 @@
+/**
+ * The URL's place in the document (docs/REAL_TIME_DIFFUSION_UI.md §7): the
+ * section as the hash, the offset inside it in floor-rems as `y`, so a place
+ * survives a resize and a re-layout. Pure.
+ */
+
+import type { SectionSpan } from './frames';
+
+export interface Place {
+  readonly section: string | null;
+  /** Offset from the section's top, in floor-rems. */
+  readonly offset: number;
+}
+
+/** The place a scroll position is at: the last section that starts at or above it. */
+export function placeOf(sections: readonly SectionSpan[], scrollY: number, floor: number): Place {
+  const section = [...sections].reverse().find(({ y }) => y <= scrollY) ?? sections[0];
+  if (!section) return { section: null, offset: 0 };
+  return { section: section.id, offset: Math.max(0, scrollY - section.y) / floor };
+}
+
+/** The scroll position of a place, or null when its section is not on the page. */
+export function scrollOf(
+  sections: readonly SectionSpan[],
+  place: Place,
+  floor: number
+): number | null {
+  if (place.section === null) return null;
+  const section = sections.find(({ id }) => id === place.section);
+  return section ? section.y + place.offset * floor : null;
+}
+
+const OFFSET_PLACES = 2;
+
+export function writePlace(url: URL, place: Place): URL {
+  const next = new URL(url.href);
+  next.hash = place.section ?? '';
+  if (place.section !== null && place.offset > 0) {
+    next.searchParams.set('y', place.offset.toFixed(OFFSET_PLACES));
+  } else next.searchParams.delete('y');
+  return next;
+}
+
+export function readPlace(url: URL): Place {
+  const section = url.hash.length > 1 ? decodeURIComponent(url.hash.slice(1)) : null;
+  const offset = Number.parseFloat(url.searchParams.get('y') ?? '0');
+  return { section, offset: Number.isFinite(offset) && offset > 0 ? offset : 0 };
+}

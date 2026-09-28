@@ -13,7 +13,7 @@ import * as esbuild from 'esbuild';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'public', 'zero-dom');
-const fontSource = path.join(root, 'assets', 'fonts', 'Heebo[wght].ttf');
+const fontSource = path.join(root, '..', '..', 'packages', 'design-tokens', 'fonts', 'Heebo[wght].ttf');
 const watch = process.argv.includes('--watch');
 
 const hashOf = (bytes) => createHash('sha256').update(bytes).digest('hex').slice(0, 12);

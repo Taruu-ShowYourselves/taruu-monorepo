@@ -1,0 +1,49 @@
+/**
+ * The runtime's limits table (docs/REAL_TIME_DIFFUSION_UI.md §7): every
+ * duration, share and count the presenter and input use, each row naming
+ * what set it. Nothing in the runtime writes a number of its own.
+ */
+export const RUNTIME = {
+  /** Bumped when any row changes: a keyframe made under another version is stale. */
+  version: 1,
+  model: {
+    /**
+     * A request unanswered past its frame's model time times this, plus the
+     * transfer, is settled as timed out and asked again.
+     */
+    deadlineHeadroom: 2,
+    /** Socket and JPEG transfer for a viewport frame: bench16's round trip over model time, scaled to the frame. */
+    transferMs: 500,
+  },
+  present: {
+    /** Keyframes held on the GPU: layers of the frame array (WebGL2 guarantees 256; sixteen keeps the uniforms small). */
+    layers: 16,
+    /** A frame's newer keyframe crossfades in for this long. */
+    crossfadeMs: 220,
+    /** Hover and focus magnify the choice's own pixels by up to this share. */
+    lift: 0.06,
+    /** A press presses them in by this share. */
+    press: -0.04,
+    /** Lift and press ease toward their target with this time constant. */
+    liftMs: 90,
+    /** The share of a choice's box past which the lift tapers to nothing. */
+    liftTaper: 0.35,
+  },
+  input: {
+    /** The smallest hit target, CSS px (Web Interface Guidelines). */
+    hitMinCss: 44,
+    /** One wheel line, CSS px (`deltaMode` lines). */
+    wheelLineCss: 40,
+    /** An arrow key scrolls this many CSS px; a page key this share of the viewport. */
+    arrowCss: 40,
+    pageShare: 0.9,
+    /** Scrolling eases toward its target with this time constant; reduced motion snaps. */
+    scrollMs: 120,
+    /** The URL takes the scroll position after this long without scrolling. */
+    urlIdleMs: 250,
+    /** A resize is acted on after this long without another. */
+    resizeDebounceMs: 150,
+    /** A pointer that travels past this share of the viewport's height is a scroll, not a press. */
+    dragShare: 0.02,
+  },
+} as const;

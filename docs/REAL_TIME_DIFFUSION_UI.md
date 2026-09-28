@@ -67,8 +67,11 @@ core when the desk lands. Apps never depend on apps.
 
 **One origin.** The poc's dev server is a reverse proxy in front of the Next dev
 server: it answers `/zero`, `/en/zero` (the zero-DOM document: the CSP,
-`noindex`, one module script) and `/zero-dom/*` (the bundle and the font)
-itself and forwards everything else. The canvas therefore shares the site's
+`noindex`, one module script) and `/zero-dom/*` (the bundle and the fonts)
+itself and forwards everything else, requests and WebSocket upgrades alike.
+The CSP is the zero-DOM one with `'wasm-unsafe-eval'` in `script-src` (the
+layout engine is wasm; the directive permits wasm compilation and nothing
+else) and `worker-src 'self'`. The canvas therefore shares the site's
 origin - `localStorage` (the stored town), cookies, `connect-src 'self'`, and
 every `leaves` choice lands on a real page. The web app sends no CORS headers
 and does not start to. The web app's `/zero` route and `build-zero` script go.
