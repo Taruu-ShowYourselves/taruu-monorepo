@@ -26,6 +26,9 @@ _GROUND_INDEX = 255
 # A box coordinate's bound, either sign.
 _BOX_BOUND = 2**15
 _STYLE_ID_CHARS = 64
+# A zero-DOM scene's identity (docs/ZERO_DOM.md §8): opaque, echoed, never read;
+# room for a screen's kind, a vote id, a page and a content hash.
+MAX_SCENE_CHARS = 256
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
@@ -73,10 +76,17 @@ class ProtocolError(ValueError):
 
 @dataclass(frozen=True)
 class RenderRequest:
+    """A guide sketch to paint. The civic field sends the guide alone; a
+    zero-DOM surface (docs/ZERO_DOM.md §8) names its surface `style`, and the
+    `scene` the guide depicts and the `size` it was drawn at, both echoed."""
+
     revision: int
     control: float | None
     phase: float
     guide_png: bytes
+    style: str | None = None
+    scene: str | None = None
+    size: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -198,6 +208,9 @@ def parse_request(message: bytes) -> RenderRequest | RestyleRequest | TextureReq
         control=float(control) if control is not None else None,
         phase=phase,
         guide_png=payload,
+        style=_style(header) if header.get("style") is not None else None,
+        scene=_scene(header),
+        size=_size(header),
     )
 
 
@@ -286,6 +299,27 @@ def _style(header: dict[str, object]) -> str:
     if not isinstance(style, str) or not style or len(style) > _STYLE_ID_CHARS:
         raise ProtocolError("style must be a style id")
     return style
+
+
+def _scene(header: dict[str, object]) -> str | None:
+    scene = header.get("scene")
+    if scene is None:
+        return None
+    if not isinstance(scene, str) or not scene or len(scene) > MAX_SCENE_CHARS:
+        raise ProtocolError(f"scene must be an identity of at most {MAX_SCENE_CHARS} characters")
+    return scene
+
+
+def _size(header: dict[str, object]) -> tuple[int, int] | None:
+    """The guide's [width, height] as the client drew it; the service's own side
+    limit is checked before the device (server.check_request)."""
+    size = header.get("size")
+    if size is None:
+        return None
+    if not isinstance(size, list) or len(size) != 2:
+        raise ProtocolError("size is [width, height]")
+    width, height = (_int(side, 1, _BOX_BOUND, "a size's side") for side in size)
+    return (width, height)
 
 
 def _jpeg(payload: bytes) -> bytes:

@@ -5,12 +5,13 @@ the device. Each connection is latest-wins: while the device is busy, newer
 requests replace the waiting one, so a stream never falls behind its guide -
 a slow device drops frames, it does not queue them.
 
-Three request kinds share the contract: a guide sketch for the civic field, a
-captured page frame to restyle for Site Diffusion (docs/SITE_DIFFUSION.md),
-and a model-width page frame whose model texture a client prints itself
-(§3a, phases B and C - any style).
-Sessions are anonymous; nothing but an image, a style id and a revision number
-ever arrives, and nothing is stored.
+Three request kinds share the contract: a guide sketch - the civic field's, or
+a zero-DOM surface drawn in a surface style (docs/ZERO_DOM.md §8) - a captured
+page frame to restyle for Site Diffusion (docs/SITE_DIFFUSION.md), and a
+model-width page frame whose model texture a client prints itself (§3a, phases
+B and C - any style).
+Sessions are anonymous; nothing but an image, a style id, a revision number and
+a scene's opaque identity and size ever arrives, and nothing is stored.
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ from .protocol import (
 )
 from .restyle import blend, material, separate, to_sketch
 from .styles import BY_ID, STYLES
+from .surfaces import SURFACE_BY_ID
 
 Request = RenderRequest | RestyleRequest | TextureRequest
 
@@ -160,6 +162,11 @@ def check_request(request: Request, max_side: int, max_frame_side: int | None = 
         # The texture frame is model-sized: nothing larger ever needs the model.
         check_image(request.frame_jpeg, max_side, "JPEG")
     else:
+        # A guide names a surface style, never a Site Diffusion one (docs/ZERO_DOM.md §8).
+        if request.style is not None and request.style not in SURFACE_BY_ID:
+            raise ProtocolError("unknown style")
+        if request.size is not None and max(request.size) > max_side:
+            raise ProtocolError("size larger than the service accepts")
         check_image(request.guide_png, max_side)
 
 
@@ -179,6 +186,17 @@ def encode_jpeg(image: Image.Image) -> bytes:
 # A rendered request: its payload, the model's latency, and what its answer
 # header adds.
 Rendered = tuple[bytes, float, dict[str, object]]
+
+
+def guide_terms(request: RenderRequest) -> tuple[float, str | None]:
+    """How a guide is painted: control is the request's, else its surface
+    style's, else the service default; the prompt is the surface style's, else
+    the configured one (None). A surface never passes through Site Diffusion's
+    blend or separation."""
+    surface = SURFACE_BY_ID[request.style] if request.style is not None else None
+    fallback = surface.control if surface is not None else config.default_control
+    control = request.control if request.control is not None else fallback
+    return control, surface.prompt if surface is not None else None
 
 
 def render_sync(renderer: GuideRenderer, request: Request) -> Rendered:
@@ -221,14 +239,35 @@ def render_sync(renderer: GuideRenderer, request: Request) -> Rendered:
             shown = blend(texture, page, style, paper, ink_map.marks, ink_map.grounds)
         return encode_jpeg(shown), frame.latency_ms, {}
     guide = decode_image(request.guide_png, config.max_side)
-    control = request.control if request.control is not None else config.default_control
-    frame = renderer.render(guide, control, request.phase)
+    control, prompt = guide_terms(request)
+    surface = SURFACE_BY_ID[request.style] if request.style is not None else None
+    if surface is not None and surface.glyph_gain > 0:
+        layout, glyphs, _ = guide.convert("RGB").split()
+        frame = renderer.render_glyphs(
+            layout,
+            glyphs,
+            control,
+            request.phase,
+            surface.prompt,
+            surface.glyph_gain,
+            surface.paper,
+        )
+    else:
+        frame = renderer.render(guide, control, request.phase, prompt)
     return encode_jpeg(frame.image), frame.latency_ms, {}
+
+
+def echoes_of(request: RenderRequest) -> dict[str, object]:
+    """What a guide's answer hands back as it was sent: the scene and its size."""
+    echoes = {"scene": request.scene, "size": list(request.size) if request.size else None}
+    return {key: value for key, value in echoes.items() if value is not None}
 
 
 def answer_of(request: Request) -> dict[str, object]:
     """A rendered request's answer header. A texture names what it is and the
-    contract it is printed under; its payload is a PNG, every other a JPEG."""
+    contract it is printed under; its payload is a PNG, every other a JPEG. A
+    surface names its style, the prompt version that drew it and its format
+    (docs/ZERO_DOM.md §8); a guide echoes the scene and size it was sent with."""
     header: dict[str, object] = {
         "type": "frame",
         "revision": request.revision,
@@ -236,6 +275,11 @@ def answer_of(request: Request) -> dict[str, object]:
     }
     if isinstance(request, TextureRequest):
         header.update(kind="texture", contract=PRINT_CONTRACT)
+    elif isinstance(request, RenderRequest):
+        if request.style is not None:
+            surface = SURFACE_BY_ID[request.style]
+            header.update(style=surface.id, promptVersion=surface.prompt_version, format="jpeg")
+        header.update(echoes_of(request))
     return header
 
 

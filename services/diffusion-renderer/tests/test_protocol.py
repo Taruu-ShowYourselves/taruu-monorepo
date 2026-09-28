@@ -1,8 +1,16 @@
 import pytest
 
-from diffusion_renderer.protocol import ProtocolError, pack, parse_request, unpack
+from diffusion_renderer.protocol import (
+    MAX_SCENE_CHARS,
+    ProtocolError,
+    RenderRequest,
+    pack,
+    parse_request,
+    unpack,
+)
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"x" * 16
+SURFACE = {"type": "render", "revision": 5, "style": "letterpress"}
 
 
 def test_round_trips_header_and_payload():
@@ -16,6 +24,42 @@ def test_parses_a_render_request():
     request = parse_request(pack(header, PNG))
     assert (request.revision, request.control, request.phase) == (7, 0.8, 0.25)
     assert request.guide_png == PNG
+
+
+def test_a_render_request_without_a_surface_is_the_civic_fields():
+    request = parse_request(pack({"type": "render", "revision": 7, "phase": 0.25}, PNG))
+    assert request == RenderRequest(revision=7, control=None, phase=0.25, guide_png=PNG)
+    assert (request.style, request.scene, request.size) == (None, None, None)
+
+
+def test_parses_a_surface_render_request():
+    scene = "question:42:he:0"
+    request = parse_request(pack({**SURFACE, "scene": scene, "size": [264, 568]}, PNG))
+    assert isinstance(request, RenderRequest)
+    assert (request.style, request.scene, request.size) == ("letterpress", scene, (264, 568))
+    assert request.control is None
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"style": ""},
+        {"style": 5},
+        {"scene": ""},
+        {"scene": 7},
+        {"scene": "x" * (MAX_SCENE_CHARS + 1)},
+        {"size": [0, 144]},
+        {"size": [-256, 144]},
+        {"size": [256]},
+        {"size": [256, 144, 1]},
+        {"size": "256x144"},
+        {"size": [256.5, 144]},
+        {"size": [True, 144]},
+    ],
+)
+def test_refuses_malformed_surface_fields(fields):
+    with pytest.raises(ProtocolError):
+        parse_request(pack({**SURFACE, **fields}, PNG))
 
 
 @pytest.mark.parametrize(

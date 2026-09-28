@@ -10,15 +10,30 @@ from collections.abc import Callable
 import pytest
 from PIL import Image
 
+from diffusion_renderer.config import PROMPTS as FIELD_PROMPTS
+from diffusion_renderer.pipeline import Frame
 from diffusion_renderer.protocol import (
     MAX_HEADER_BYTES,
     MAX_MAP_BOXES,
     ProtocolError,
     RenderRequest,
     pack,
+    parse_request,
     unpack,
 )
-from diffusion_renderer.server import Device, check_image, decode_image, run_session, styles
+from diffusion_renderer.server import (
+    Device,
+    answer_of,
+    check_image,
+    check_request,
+    config,
+    decode_image,
+    render_sync,
+    run_session,
+    styles,
+)
+from diffusion_renderer.styles import BY_ID, STYLES
+from diffusion_renderer.surfaces import PROMPTS, SURFACE_BY_ID, SURFACE_STYLES
 
 MAX_SIDE = 64
 
@@ -31,6 +46,11 @@ def png(width: int, height: int) -> bytes:
 
 def request(revision: int, guide: bytes | None = None) -> bytes:
     return pack({"type": "render", "revision": revision}, guide or png(8, 8))
+
+
+def surface_request(revision: int, **fields: object) -> bytes:
+    header = {"type": "render", "revision": revision, "style": "letterpress", **fields}
+    return pack(header, png(8, 8))
 
 
 class Client:
@@ -80,6 +100,34 @@ class GatedRender:
             self.active -= 1
             self.rendered.append(render_request.revision)
         return b"jpeg", 1.0, {}
+
+
+class Recorder:
+    """Stands in for the model: records how it is asked to paint, paints the guide."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[float, float, str | None]] = []
+        self.layers: list[tuple[Image.Image, Image.Image, float]] = []
+
+    def render(
+        self, guide: Image.Image, control: float, phase: float = 0.0, prompt: str | None = None
+    ) -> Frame:
+        self.calls.append((control, phase, prompt))
+        return Frame(image=guide.convert("RGB"), latency_ms=1.0)
+
+    def render_glyphs(
+        self,
+        layout: Image.Image,
+        glyphs: Image.Image,
+        control: float,
+        phase: float,
+        prompt: str,
+        gain: float,
+        paper: tuple[int, int, int],
+    ) -> Frame:
+        self.calls.append((control, phase, prompt))
+        self.layers.append((layout, glyphs, gain))
+        return Frame(image=layout.convert("RGB"), latency_ms=1.0)
 
 
 def session(
@@ -180,3 +228,123 @@ def test_the_catalogue_says_what_a_restyle_request_may_carry():
         "marks": True,
         "grounds": True,
     }
+
+
+# Zero-DOM surfaces (docs/ZERO_DOM.md §8): a guide drawn in a surface style.
+
+
+def test_the_surface_table_is_well_formed_and_its_own():
+    assert len(SURFACE_BY_ID) == len(SURFACE_STYLES)
+    for surface in SURFACE_STYLES:
+        assert surface.prompt == PROMPTS[surface.prompt_version]
+        assert 0 < surface.control <= 2
+    # A style id and a prompt version each mean one thing on the wire.
+    assert SURFACE_BY_ID.keys().isdisjoint(BY_ID)
+    assert PROMPTS.keys().isdisjoint(FIELD_PROMPTS)
+
+
+def test_the_catalogue_lists_site_diffusion_styles_only():
+    listed = [row["id"] for row in asyncio.run(styles())["styles"]]
+    assert listed == [style.id for style in STYLES]
+    assert SURFACE_BY_ID.keys().isdisjoint(listed)
+
+
+def test_check_request_admits_surface_styles_within_the_side_limit_only():
+    check_request(parse_request(surface_request(1, size=[MAX_SIDE, 8])), MAX_SIDE)
+    for fields in ({"style": "nope"}, {"style": "riso"}, {"size": [MAX_SIDE + 1, 8]}):
+        with pytest.raises(ProtocolError):
+            check_request(parse_request(surface_request(1, **fields)), MAX_SIDE)
+
+
+def test_an_unknown_surface_style_is_refused_before_the_device():
+    async def scenario() -> None:
+        device = Device()
+        render = GatedRender()
+        holder, client = Client(), Client()
+        tasks = [session(holder, device, render), session(client, device, render)]
+        await holder.inbox.put(request(100))
+        await wait_thread(render.started)
+        # The device is busy: only a refusal made before it can answer.
+        await client.inbox.put(surface_request(1, style="nope"))
+        await client.inbox.put(surface_request(2, style="riso"))
+        await client.until(2)
+        render.gate.set()
+        await holder.until(1)
+        for task in tasks:
+            task.cancel()
+        assert client.replies() == [("error", None), ("error", None)]
+        assert [reply["reason"] for reply in client.received] == ["unknown style"] * 2
+        assert render.rendered == [100]
+
+    asyncio.run(scenario())
+
+
+def test_a_surface_is_painted_with_its_styles_prompt_and_control():
+    letterpress = SURFACE_BY_ID["letterpress"]
+    recorder = Recorder()
+    for fields in ({}, {"control": 0}):
+        sent = parse_request(surface_request(1, phase=0.25, **fields))
+        payload, _, added = render_sync(recorder, sent)
+        assert Image.open(io.BytesIO(payload)).format == "JPEG" and added == {}
+    # The request's control, even zero, else the style's.
+    assert recorder.calls == [
+        (letterpress.control, 0.25, letterpress.prompt),
+        (0.0, 0.25, letterpress.prompt),
+    ]
+
+
+def test_a_glyph_surface_reads_its_layout_and_glyphs_from_two_channels():
+    letterpress = SURFACE_BY_ID["letterpress"]
+    assert letterpress.glyph_gain > 0
+    guide = Image.new("RGB", (16, 8), (0, 255, 255))
+    buffer = io.BytesIO()
+    guide.save(buffer, format="PNG")
+    header = {"type": "render", "revision": 1, "phase": 0.0, "style": "letterpress"}
+    recorder = Recorder()
+    render_sync(recorder, parse_request(pack(header, buffer.getvalue())))
+    [(layout, glyphs, gain)] = recorder.layers
+    # Red is the layout the ControlNet follows, green the glyphs.
+    assert layout.getpixel((0, 0)) == 0 and glyphs.getpixel((0, 0)) == 255
+    assert gain == letterpress.glyph_gain
+
+
+def test_a_civic_field_guide_renders_as_before():
+    recorder = Recorder()
+    render_sync(recorder, parse_request(request(1)))
+    controlled = pack({"type": "render", "revision": 2, "control": 0.5}, png(8, 8))
+    render_sync(recorder, parse_request(controlled))
+    # The service default, else the request's; the configured prompt (None).
+    assert recorder.calls == [(config.default_control, 0.0, None), (0.5, 0.0, None)]
+
+
+def test_a_surface_answer_names_its_style_and_echoes_its_scene():
+    letterpress = SURFACE_BY_ID["letterpress"]
+    sent = parse_request(surface_request(4, scene="question:42:he:0", size=[264, 568]))
+    assert answer_of(sent) == {
+        "type": "frame",
+        "revision": 4,
+        "style": "letterpress",
+        "promptVersion": letterpress.prompt_version,
+        "format": "jpeg",
+        "scene": "question:42:he:0",
+        "size": [264, 568],
+    }
+    bare = answer_of(parse_request(surface_request(5)))
+    assert "scene" not in bare and "size" not in bare
+    legacy = {"type": "frame", "revision": 6, "promptVersion": config.prompt_version}
+    assert answer_of(parse_request(request(6))) == legacy
+
+
+def test_a_surface_frame_answers_over_the_session():
+    async def scenario() -> None:
+        client = Client()
+        recorder = Recorder()
+        task = session(client, Device(), lambda sent: render_sync(recorder, sent))
+        await client.inbox.put(surface_request(3, scene="queue:he", size=[8, 8]))
+        await client.until(1)
+        task.cancel()
+        [answer] = client.received
+        assert (answer["type"], answer["revision"], answer["style"]) == ("frame", 3, "letterpress")
+        assert (answer["scene"], answer["size"], answer["latencyMs"]) == ("queue:he", [8, 8], 1.0)
+
+    asyncio.run(scenario())

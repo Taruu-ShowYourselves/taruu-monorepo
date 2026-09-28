@@ -71,6 +71,7 @@ class GuideRenderer:
         self._embeds: dict[str, torch.Tensor] = {}
         self.prompt_embeds = self.embeds_for(config.prompt)
         self._noise: dict[tuple[int, int], tuple[torch.Tensor, torch.Tensor]] = {}
+        self._paper: dict[tuple[int, int, tuple[int, int, int]], torch.Tensor] = {}
 
     def embeds_for(self, prompt: str) -> torch.Tensor:
         """A prompt's embedding, computed once: every style is a cached row."""
@@ -116,6 +117,64 @@ class GuideRenderer:
             latents=self._noise_at(width, height, phase),
             output_type="pil",
         ).images[0]
+        if self.device.type == "mps":
+            torch.mps.synchronize()
+        return Frame(image=image, latency_ms=(time.perf_counter() - started) * 1000)
+
+    def _encode(self, image: Image.Image) -> torch.Tensor:
+        """An image in the model's latent space, as its denoised latents are."""
+        pixels = self.pipe.image_processor.preprocess(image).to(self.device, self.dtype)
+        return self.pipe.vae.encode(pixels).latents * self.pipe.vae.config.scaling_factor
+
+    def _paper_latent(self, width: int, height: int, paper: tuple[int, int, int]) -> torch.Tensor:
+        key = (width, height, paper)
+        if key not in self._paper:
+            self._paper[key] = self._encode(Image.new("RGB", (width, height), paper))
+        return self._paper[key]
+
+    @torch.inference_mode()
+    def render_glyphs(
+        self,
+        layout: Image.Image,
+        glyphs: Image.Image,
+        control_scale: float,
+        phase: float,
+        prompt: str,
+        gain: float,
+        paper: tuple[int, int, int],
+    ) -> Frame:
+        """A surface whose letters the model keeps (docs/ZERO_DOM.md §2).
+
+        The one-step model does not draw legible Hebrew from a sketch at any
+        size: its ControlNet reads rows of glyphs as slabs. So the ControlNet
+        follows `layout` alone - marks, rules, no text - and the glyphs enter as
+        their own latent difference, E(ink on paper) - E(paper), added to the
+        model's denoised latent before its decoder. The letters keep their
+        strokes; the paper, the marks and the print around them are the model's,
+        and every pixel is the model's decoder output.
+        """
+        started = time.perf_counter()
+        width, height = snap(layout.width), snap(layout.height)
+        control = to_control(layout).resize((width, height), Image.Resampling.BILINEAR)
+        latents = self.pipe(
+            prompt_embeds=self.embeds_for(prompt),
+            image=control,
+            width=width,
+            height=height,
+            num_inference_steps=1,
+            guidance_scale=0.0,
+            controlnet_conditioning_scale=control_scale,
+            latents=self._noise_at(width, height, phase),
+            output_type="latent",
+        ).images
+        ink = ImageOps.grayscale(glyphs).resize((width, height), Image.Resampling.BILINEAR)
+        look = Image.new("RGB", (width, height), paper)
+        look.paste((0, 0, 0), mask=ImageOps.invert(ink))
+        delta = self._encode(look) - self._paper_latent(width, height, paper)
+        pixels = self.pipe.vae.decode(
+            (latents + gain * delta) / self.pipe.vae.config.scaling_factor, return_dict=False
+        )[0]
+        image = self.pipe.image_processor.postprocess(pixels, output_type="pil")[0]
         if self.device.type == "mps":
             torch.mps.synchronize()
         return Frame(image=image, latency_ms=(time.perf_counter() - started) * 1000)
