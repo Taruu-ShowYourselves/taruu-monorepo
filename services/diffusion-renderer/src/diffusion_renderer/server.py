@@ -51,7 +51,8 @@ config = RendererConfig.from_env()
 ALLOWED_ORIGINS = {
     origin.strip()
     for origin in os.environ.get(
-        "DIFFUSION_ALLOWED_ORIGINS", "http://localhost:3100,http://localhost:8788"
+        "DIFFUSION_ALLOWED_ORIGINS",
+        "http://localhost:3200,http://localhost:3100,http://localhost:8788",
     ).split(",")
     if origin.strip()
 }
