@@ -315,12 +315,25 @@ export async function main(): Promise<void> {
     held.delete(farthest[0]);
   }
 
+  // The renderer not there: nothing painted within `lostAfter` deadlines of
+  // the first order, and the surface has nothing to say - it leaves for the
+  // readable site.
+  let firstOrderAt: number | null = null;
+  const watchRenderer = (now: number) => {
+    if (firstOrderAt === null || held.size > 0) return;
+    if (now - firstOrderAt > deadlineMs() * RUNTIME.model.lostAfter) {
+      lost = true;
+      window.location.replace(localePath(locale));
+    }
+  };
+
   function pump() {
     if (lost || !laid || !painter.idle()) return;
     const next = wanted(frames, scroll.y, frame.height, scrollDirection).find(
       (candidate) => !held.has(candidate.key) && !orders.has(candidate.key)
     );
     if (!next) return;
+    firstOrderAt ??= performance.now();
     orders.set(next.key, { frame: next, generation });
     painter.order({
       frame: next,
@@ -650,6 +663,7 @@ export async function main(): Promise<void> {
     stats.last = now;
     stats.frames += 1;
     if (lost || !laid) return;
+    watchRenderer(now);
     if (recomposeWanted) compose();
     for (const [key, entry] of held) {
       if (

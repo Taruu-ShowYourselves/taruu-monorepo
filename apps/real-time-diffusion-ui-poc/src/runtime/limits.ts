@@ -14,6 +14,12 @@ export const RUNTIME = {
     deadlineHeadroom: 2,
     /** Socket and JPEG transfer for a viewport frame: bench16's round trip over model time, scaled to the frame. */
     transferMs: 500,
+    /**
+     * No keyframe at all within this many deadlines of the first order: the
+     * renderer is not there, and the surface leaves for the readable site
+     * (§7, states).
+     */
+    lostAfter: 3,
   },
   present: {
     /** Keyframes held on the GPU: layers of the frame array (WebGL2 guarantees 256; sixteen keeps the uniforms small). */
