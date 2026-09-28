@@ -109,11 +109,18 @@ class Recorder:
     def __init__(self) -> None:
         self.calls: list[tuple[float, float, str | None]] = []
         self.layers: list[tuple[Image.Image, Image.Image, float]] = []
+        self.origins: list[tuple[int, int]] = []
 
     def render(
-        self, guide: Image.Image, control: float, phase: float = 0.0, prompt: str | None = None
+        self,
+        guide: Image.Image,
+        control: float,
+        phase: float = 0.0,
+        prompt: str | None = None,
+        origin: tuple[int, int] = (0, 0),
     ) -> Frame:
         self.calls.append((control, phase, prompt))
+        self.origins.append(origin)
         return Frame(image=guide.convert("RGB"), latency_ms=1.0)
 
     def render_glyphs(
@@ -125,9 +132,11 @@ class Recorder:
         prompt: str,
         gain: float,
         paper: tuple[int, int, int],
+        origin: tuple[int, int] = (0, 0),
     ) -> Frame:
         self.calls.append((control, phase, prompt))
         self.layers.append((layout, glyphs, gain))
+        self.origins.append(origin)
         return Frame(image=layout.convert("RGB"), latency_ms=1.0)
 
 
@@ -360,5 +369,20 @@ def test_a_surface_frame_answers_over_the_session():
         [answer] = client.received
         assert (answer["type"], answer["revision"], answer["style"]) == ("frame", 3, "letterpress")
         assert (answer["scene"], answer["size"], answer["latencyMs"]) == ("queue:he", [64, 64], 1.0)
+
+    asyncio.run(scenario())
+
+
+def test_a_frame_offset_reaches_the_model_and_is_echoed():
+    async def scenario() -> None:
+        client = Client()
+        recorder = Recorder()
+        task = session(client, Device(), lambda sent: render_sync(recorder, sent))
+        await client.inbox.put(surface_request(4, scene="home:opening#1", offset=[0, 960]))
+        await client.until(1)
+        task.cancel()
+        [answer] = client.received
+        assert recorder.origins == [(0, 960)]
+        assert answer["offset"] == [0, 960]
 
     asyncio.run(scenario())
