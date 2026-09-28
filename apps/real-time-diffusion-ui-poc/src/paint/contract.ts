@@ -29,6 +29,7 @@ export type DrawContext = Pick<
   | 'lineTo'
   | 'moveTo'
   | 'stroke'
+  | 'drawImage'
   | 'save'
   | 'restore'
   | 'translate'
@@ -42,3 +43,12 @@ export type DrawContext = Pick<
   | 'textAlign'
   | 'textBaseline'
 >;
+
+/** A scratch sheet a knockout is composed on: transparent, its own context, drawable onto the guide. */
+export interface Sheet {
+  readonly context: DrawContext;
+  readonly image: CanvasImageSource;
+}
+
+/** Makes scratch sheets: the paint layer is handed this so it stays pure. */
+export type SheetFactory = (width: number, height: number) => Sheet;

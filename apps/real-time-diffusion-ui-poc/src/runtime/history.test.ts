@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { placeOf, readPlace, readTown, scrollOf, writePlace, writeTown } from './history';
+import {
+  placeOf,
+  readLook,
+  readPlace,
+  readTown,
+  scrollOf,
+  writeLook,
+  writePlace,
+  writeTown,
+} from './history';
 
 const plain = { crossings: [], smallestInk: 40 };
 const sections = [
@@ -24,5 +33,17 @@ describe('the place in the URL', () => {
     expect(readTown(url, isTown)).toBe('רעננה');
     expect(readTown(writeTown(url, 'elsewhere'), isTown)).toBeNull();
     expect(writeTown(url, null).searchParams.has('m')).toBe(false);
+  });
+
+  it('carries the look, plain as its absence, and only a look', () => {
+    const url = writePlace(new URL('http://x/zero'), placeOf(sections, 0, 32));
+    expect(readLook(url)).toBe('plain');
+    const riso = writeLook(url, 'riso');
+    expect(riso.searchParams.get('look')).toBe('riso');
+    expect(readLook(riso)).toBe('riso');
+    expect(riso.hash).toBe('#masthead');
+    expect(writeLook(riso, 'plain').searchParams.has('look')).toBe(false);
+    riso.searchParams.set('look', 'chalk');
+    expect(readLook(riso)).toBe('plain');
   });
 });

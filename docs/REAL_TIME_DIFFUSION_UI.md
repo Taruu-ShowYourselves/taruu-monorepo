@@ -478,6 +478,15 @@ worker → the old `apps/web` surface removed and its e2e spec moved.
   on letterpress, (156, 68, 45) on riso, (125, 40, 16) on press and
   (112, 23, 10) on clay, so each look row's red gain is benched on its own
   paper (`red_drum_bench.py --style`) before the look prints (§13.2).
+- **The frame's edge**: every material paints a sheet's edge and creases
+  along a frame's border at the grid's frame sizes (a darkened band a few
+  latent cells wide, on the plain paper and on the looks alike), so a join
+  reads as two sheets meeting even where the tone agrees. Candidates: a bleed
+  painted past the frame and cropped, re-benched now that the settle removes
+  the tone step bench23 charged the bleed with (`join_band_bench.py`, the
+  `seamBled` arm); a prompt term against edges the v2 materials already carry;
+  the layout channel's blank edge held by a border stroke the ControlNet reads
+  as paper continuing.
 - **The settle as a field**: one gain per frame left a frame shaded across
   itself (a bare corner at (241, 232, 226) against (253, 253, 252)); the paper
   read as a field over an eighth of the frame's short side brings it to
@@ -563,12 +572,18 @@ edge to edge, nothing printed, as the v2 materials are), versioned in
 site style id each mean one thing on the wire), and a row prints only once
 bench24 clears it (`glyph_weight_bench.py --style`: the glyph and the red at
 the floor on that paper; bench25 clears all four, §12). The plain look is the
-letterpress paper. The
-look is state the URL reflects (`?look=`), chosen at the style control (§13.6)
-through `acts look`, not stored (the site does not store it). The look is in
-the frame key's salt: changing it re-keys every frame, the page repaints
-viewport first, and each frame crossfades from the old look to the new as it
-lands - the site's 200 ms fade, here per frame over the page's repaint.
+letterpress paper. The look is state the URL reflects (`?look=`, `readLook`
+and `writeLook` in `history.ts`; plain is its absence), chosen at the style
+control (§13.6) through `acts look`, never stored (the site does not store
+it). The looks the control offers are the service's catalogue (`/styles`,
+`stylesUrlOf` and `styleLabelsOf` in `@sync/civic`): a catalogue row whose id
+is a look prints as a chip with the row's label, and until the catalogue
+lands the control is not shown, as on the site. The look is in the frame
+key's salt: changing it re-keys every frame, the page repaints viewport
+first, and each frame crossfades from the old look to the new as it lands -
+the site's 200 ms fade, here per frame over the page's repaint. Every surface
+prints on the look's one row (the site's live style restyles the whole page
+in one material); the plain look keeps each surface's own.
 
 ### 13.3 The red drum
 
@@ -630,17 +645,29 @@ change re-keys as geometry does.
 
 ### 13.6 Fixed overlays
 
-The nav dock, the corner marks (locale, socials, the small wordmark) and the
-style control are fixed on the site and are **overlay roots** on the canvas:
-each laid out at the viewport's size as its own tree, its frames sized to its
-box, its choices in viewport space (hit-tested first), its frames drawn by the
-presenter in viewport space after the document's with weight 1 (still a convex
-combination: an overlay covers its pixels wholly). The dock is opaque paper on
+The nav dock and the style control are fixed on the site and are **overlay
+roots** on the canvas: each laid out at the viewport's size as its own tree
+(`pages/control.ts` for the control, anchored at the viewport's bottom inline
+end as the site's `inset-block-end`, `inset-inline-end` put it), its one frame
+sized to its box on the latent grid (`planOverlay`, at a lower scale when the
+box is wider than a side), keyed by its box and its digest, always wanted
+ahead of the document's frames, painted by the worker from its own tree, its
+choices in viewport space (hit-tested first; not lifted, as the site's chips
+do not move), its frame drawn by the presenter as a **covering** frame: read
+where the pixel is on screen, unlifted, and where it lies nothing under it is
+combined in - still a convex combination, one term. An overlay repainted (the
+look chosen, the chips folded) keeps its old frame until the new crossfades
+in. The control's chips are the catalogue's looks (§13.2), the pressed one a
+filled box with its label punched to paper (`filled`, the knockout of §13.3),
+the others hair-framed (`framed`); the toggle folds them (`acts fold`, open
+by default from the site's 768 px up) and names the look the page is in; the
+status prints "חי" in the red while a look is on. The dock is opaque paper on
 the canvas (the site's translucency is not a combination of keyframes); it
 shows over the sections the site marks `data-nav-reveal` (a list in
 `@sync/civic`, not a rule of thumb) and slides in with the site's 0.32 s ease
-as a transform of its keyframe. The style control and the corner marks show
-always.
+as a transform of its keyframe. The corner marks (locale, socials, the small
+wordmark) are the intro's own stage, not fixed marks of the page, and land
+with the intro (§13.7).
 
 ### 13.7 The sections
 
@@ -745,7 +772,13 @@ heading and does not print.
   look rows' prompt versions and blank prompts.
 - Pure: the frame grid (columns cut where nothing crosses, the lower scale
   when the floor allows, rows, keys with the column, the effective width at
-  three CSS widths), `wanted` under the byte budget, the drift schedule (the
+  three CSS widths), `wanted` under the byte budget, the overlay plan (one
+  frame sized to the box, viewport space, the lower scale past a side), the
+  look in the URL, the style control's tree (its anchor per direction, one
+  chip per catalogue look, the pressed chip filled, folded behind the
+  toggle; goldens he/en), the guide's red runs, frames and knockouts (the
+  scratch sheet, `destination-out`, laid on under multiply), the catalogue's
+  labelled rows, the drift schedule (the
   phase step by clock; nothing ordered while something is wanted), overlay
   roots in the plan, each section's golden at `lg`, the hover variant of each
   choice kind, the mandate sheet and score cards from their tables.

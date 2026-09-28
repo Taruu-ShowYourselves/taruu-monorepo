@@ -6,10 +6,13 @@
 
 import { metaOf, type Target } from '../components';
 import { contains, walk, type Laid, type Rect } from '../layout';
+import type { FrameSpace } from './frames';
 
 export interface Choice {
   readonly id: string;
   readonly target: Target;
+  /** The space its rects are in: the document's, or the viewport's for an overlay root (§13.6). */
+  readonly space: FrameSpace;
   /** The painted box: what lifts. */
   readonly rect: Rect;
   /** What a press lands on: the box grown to at least `minSide` each way, centred. */
@@ -28,7 +31,7 @@ const grown = (rect: Rect, minSide: number): Rect => {
 };
 
 /** Every choice in document order. */
-export function choicesOf(laid: Laid, minSide: number): Choice[] {
+export function choicesOf(laid: Laid, minSide: number, space: FrameSpace = 'document'): Choice[] {
   const choices: Choice[] = [];
   for (const box of walk(laid)) {
     const meta = metaOf(box.element);
@@ -36,6 +39,7 @@ export function choicesOf(laid: Laid, minSide: number): Choice[] {
     choices.push({
       id: box.element.id,
       target: meta.target,
+      space,
       rect: box.rect,
       hit: grown(box.rect, minSide),
     });

@@ -16,12 +16,18 @@ export interface Held {
   readonly layer: number;
 }
 
-/** A frame on screen: its layer, its rect and clip in document model px, its weight. */
+/**
+ * A frame on screen: its layer, its rect and clip in document model px, its
+ * weight. A covering frame (an overlay root, §13.6) is measured from the
+ * viewport's top-left, is not lifted, and covers its pixels wholly: where it
+ * lies nothing under it is combined in.
+ */
 export interface Shown {
   readonly held: Held;
   readonly rect: Rect;
   readonly clip: { readonly top: number; readonly bottom: number };
   readonly weight: number;
+  readonly covers?: boolean;
 }
 
 /** A box in document model px, magnified at its centre; positive lifts, negative presses. */
@@ -79,6 +85,7 @@ uniform vec2 clips[${LAYERS}];
 uniform vec2 sizes[${LAYERS}];
 uniform float weights[${LAYERS}];
 uniform int layers[${LAYERS}];
+uniform int covers[${LAYERS}];
 uniform vec4 liftBox;
 uniform float liftAmount;
 uniform float liftTaper;
@@ -94,16 +101,27 @@ vec2 lifted(vec2 p) {
 }
 
 void main() {
-  vec2 p = lifted(scroll + display * viewport);
+  vec2 onScreen = display * viewport;
+  vec2 p = lifted(scroll + onScreen);
   vec4 sum = vec4(0.0);
   float total = 0.0;
   for (int i = 0; i < ${LAYERS}; i++) {
     if (i >= count) break;
     vec4 r = rects[i];
-    if (p.x < r.x || p.x >= r.x + r.z || p.y < clips[i].x || p.y >= clips[i].y) continue;
+    // A covering frame is read where the pixel is on screen, unlifted.
+    vec2 q = covers[i] == 1 ? onScreen : p;
+    if (q.x < r.x || q.x >= r.x + r.z || q.y < clips[i].x || q.y >= clips[i].y) continue;
     // The layer holds the frame's painting in its top-left sizes[i] share.
-    vec2 uv = (p - r.xy) / r.zw * sizes[i];
-    sum += weights[i] * texture(frames, vec3(uv, float(layers[i])));
+    vec2 uv = (q - r.xy) / r.zw * sizes[i];
+    vec4 painted = texture(frames, vec3(uv, float(layers[i])));
+    if (covers[i] == 1) {
+      // Covering frames come first: the first one over a pixel is the pixel,
+      // crossfaded in over whatever it covers.
+      colour = vec4(mix(sum.rgb / max(total, 1.0), painted.rgb, weights[i]), 1.0);
+      if (total == 0.0) colour = vec4(painted.rgb, 1.0);
+      return;
+    }
+    sum += weights[i] * painted;
     total += weights[i];
   }
   colour = total > 0.0 ? vec4(sum.rgb / total, 1.0) : vec4(0.0);
@@ -147,6 +165,7 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
     sizes: at('sizes'),
     weights: at('weights'),
     layers: at('layers'),
+    covers: at('covers'),
     liftBox: at('liftBox'),
     liftAmount: at('liftAmount'),
     liftTaper: at('liftTaper'),
@@ -166,6 +185,7 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
   const sizes = new Float32Array(LAYERS * 2);
   const weights = new Float32Array(LAYERS);
   const layers = new Int32Array(LAYERS);
+  const covers = new Int32Array(LAYERS);
 
   return {
     allocate(width, height, budgetBytes) {
@@ -222,13 +242,18 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (!array || scene.frames.length === 0) return;
-      const shown = scene.frames.slice(0, LAYERS);
-      shown.forEach(({ held, rect, clip, weight }, i) => {
+      // Covering frames first, under the document's: the shader stops at the
+      // first one over a pixel, and a covering frame is read before any it covers.
+      const shown = [...scene.frames]
+        .sort((a, b) => Number(b.covers ?? false) - Number(a.covers ?? false))
+        .slice(0, LAYERS);
+      shown.forEach(({ held, rect, clip, weight, covers: covering }, i) => {
         rects.set([rect.x, rect.y, rect.width, rect.height], i * 4);
         clips.set([clip.top, clip.bottom], i * 2);
         sizes.set([painted[held.layer * 2] ?? 1, painted[held.layer * 2 + 1] ?? 1], i * 2);
         weights[i] = weight;
         layers[i] = held.layer;
+        covers[i] = covering ? 1 : 0;
       });
       gl.uniform2f(u.scroll, scene.scroll.x, scene.scroll.y);
       gl.uniform2f(u.viewport, scene.viewport.width, scene.viewport.height);
@@ -238,6 +263,7 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
       gl.uniform2fv(u.sizes, sizes);
       gl.uniform1fv(u.weights, weights);
       gl.uniform1iv(u.layers, layers);
+      gl.uniform1iv(u.covers, covers);
       const lift = scene.lift;
       if (lift) {
         const { x, y, width, height } = lift.box;

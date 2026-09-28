@@ -1,0 +1,95 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the style control > lays out en as the golden says 1`] = `
+[
+  [
+    "overlay:control",
+    0,
+    0,
+    1536,
+    960,
+  ],
+  [
+    "style-control",
+    309,
+    777,
+    1181,
+    137,
+  ],
+  [
+    "style-toggle",
+    343,
+    811,
+    389,
+    69,
+  ],
+  [
+    "look:plain",
+    779,
+    811,
+    69,
+    69,
+  ],
+  [
+    "look:riso",
+    917,
+    811,
+    218,
+    69,
+  ],
+  [
+    "look:press",
+    1203,
+    811,
+    115,
+    69,
+  ],
+]
+`;
+
+exports[`the style control > lays out he as the golden says 1`] = `
+[
+  [
+    "overlay:control",
+    0,
+    0,
+    1536,
+    960,
+  ],
+  [
+    "style-control",
+    46,
+    777,
+    1089,
+    137,
+  ],
+  [
+    "style-toggle",
+    757,
+    811,
+    343,
+    69,
+  ],
+  [
+    "look:plain",
+    619,
+    811,
+    92,
+    69,
+  ],
+  [
+    "look:riso",
+    356,
+    811,
+    195,
+    69,
+  ],
+  [
+    "look:press",
+    172,
+    811,
+    115,
+    69,
+  ],
+]
+`;

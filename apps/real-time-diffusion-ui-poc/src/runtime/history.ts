@@ -4,6 +4,7 @@
  * survives a resize and a re-layout. Pure.
  */
 
+import { isLook, type Look } from '../tokens';
 import type { SectionSpan } from './frames';
 
 export interface Place {
@@ -46,6 +47,20 @@ export function writeTown(url: URL, town: string | null): URL {
   const next = new URL(url.href);
   if (town === null) next.searchParams.delete('m');
   else next.searchParams.set('m', town);
+  return next;
+}
+
+/** The URL's look (`?look=`), plain when absent or not a look (§13.2). */
+export const readLook = (url: URL): Look => {
+  const named = url.searchParams.get('look');
+  return isLook(named) ? named : 'plain';
+};
+
+/** The URL with the look written; plain is the absence of one. */
+export function writeLook(url: URL, look: Look): URL {
+  const next = new URL(url.href);
+  if (look === 'plain') next.searchParams.delete('look');
+  else next.searchParams.set('look', look);
   return next;
 }
 

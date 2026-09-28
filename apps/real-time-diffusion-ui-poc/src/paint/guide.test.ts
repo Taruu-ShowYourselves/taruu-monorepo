@@ -1,9 +1,19 @@
 import { loadYoga, type Yoga } from 'yoga-layout/load';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { choice, column, paragraph, rule, theme } from '../components';
+import {
+  choice,
+  column,
+  filled,
+  framed,
+  paragraph,
+  rule,
+  runsOf,
+  text,
+  theme,
+} from '../components';
 import { layout } from '../layout';
 import { tableMeasurer } from '../text';
-import { GLYPH_INK, MARK_INK, type DrawContext } from './contract';
+import { GLYPH_INK, MARK_INK, PAPER, RED_INK, type DrawContext, type Sheet } from './contract';
 import { drawGuide } from './guide';
 
 let yoga: Yoga;
@@ -19,17 +29,34 @@ const measurer = tableMeasurer({
 interface Call {
   readonly op: string;
   readonly ink: string;
+  readonly composite: string;
   readonly args: readonly unknown[];
 }
 
-/** A context that remembers what was drawn in which ink. */
+/** Scratch sheets: each its own recorder, the image a token naming it. */
+function sheets(): {
+  sheet: (w: number, h: number) => Sheet;
+  made: { calls: Call[]; size: number[] }[];
+} {
+  const made: { calls: Call[]; size: number[] }[] = [];
+  return {
+    made,
+    sheet: (width, height) => {
+      const { context, calls } = recorder();
+      made.push({ calls, size: [width, height] });
+      return { context, image: { sheet: made.length } as unknown as CanvasImageSource };
+    },
+  };
+}
+
+/** A context that remembers what was drawn in which ink, under which composite. */
 function recorder(): { context: DrawContext; calls: Call[] } {
   const calls: Call[] = [];
-  const state = { fillStyle: '', strokeStyle: '' };
+  const state = { fillStyle: '', strokeStyle: '', composite: 'source-over' };
   const record =
     (op: string) =>
     (...args: unknown[]) => {
-      calls.push({ op, ink: state.fillStyle, args });
+      calls.push({ op, ink: state.fillStyle, composite: state.composite, args });
     };
   const context = {
     arc: record('arc'),
@@ -41,9 +68,16 @@ function recorder(): { context: DrawContext; calls: Call[] } {
     lineTo: record('lineTo'),
     moveTo: record('moveTo'),
     stroke: record('stroke'),
+    drawImage: record('drawImage'),
     save: record('save'),
     restore: record('restore'),
     translate: record('translate'),
+    get globalCompositeOperation() {
+      return state.composite as GlobalCompositeOperation;
+    },
+    set globalCompositeOperation(value: GlobalCompositeOperation) {
+      state.composite = value;
+    },
     get fillStyle() {
       return state.fillStyle;
     },
@@ -56,7 +90,6 @@ function recorder(): { context: DrawContext; calls: Call[] } {
     set strokeStyle(value: string | CanvasGradient | CanvasPattern) {
       state.strokeStyle = typeof value === 'string' ? value : '';
     },
-    globalCompositeOperation: 'source-over' as GlobalCompositeOperation,
     lineWidth: 1,
     lineJoin: 'miter' as CanvasLineJoin,
     font: '',
@@ -82,7 +115,7 @@ describe('the guide', () => {
       context,
       laid,
       { x: 0, y: 0, width: 800, height: 2000 },
-      { measurer, direction: 'rtl', zoom: t.zoom }
+      { measurer, direction: 'rtl', zoom: t.zoom, sheet: sheets().sheet }
     );
     const texts = calls.filter((c) => c.op === 'fillText');
     expect(texts.length).toBeGreaterThan(0);
@@ -99,7 +132,12 @@ describe('the guide', () => {
     const laid = layout(page, { width: 800, direction: 'rtl' }, yoga, measurer);
     const { context, calls } = recorder();
     const frame = { x: 0, y: laid.rect.height + 100, width: 800, height: 500 };
-    drawGuide(context, laid, frame, { measurer, direction: 'rtl', zoom: t.zoom });
+    drawGuide(context, laid, frame, {
+      measurer,
+      direction: 'rtl',
+      zoom: t.zoom,
+      sheet: sheets().sheet,
+    });
     expect(calls.filter((c) => c.op === 'fillText')).toHaveLength(0);
     expect(calls.find((c) => c.op === 'translate')?.args).toEqual([-0, -frame.y]);
   });
@@ -111,7 +149,7 @@ describe('the guide', () => {
       context,
       laid,
       { x: 0, y: 0, width: 800, height: 2000 },
-      { measurer, direction: 'rtl', zoom: t.zoom }
+      { measurer, direction: 'rtl', zoom: t.zoom, sheet: sheets().sheet }
     );
     const p = laid.children[0]!;
     const line = p.lines![0]!;
@@ -119,5 +157,61 @@ describe('the guide', () => {
     const drawn = calls.filter((c) => c.op === 'fillText').find((c) => c.args[0] === last.text)!;
     // The rightmost run ends at the content box's right edge.
     expect((drawn.args[1] as number) + last.width).toBeCloseTo(p.content.x + p.content.width, 3);
+  });
+
+  it('prints a red run in the drum, a frame as four rules, and a knockout on a scratch sheet', () => {
+    const font = t.font(0, 'meta');
+    const chip = framed(t, 'hair', { padding: t.space(2) }, [
+      text(runsOf('כבוי', font), { lineHeight: t.lineHeight(font) }),
+    ]);
+    const pressed = filled('ink', { padding: t.space(2) }, [
+      text(runsOf('דפוס ריסו', font), { lineHeight: t.lineHeight(font) }),
+      rule(t, 'hair'),
+    ]);
+    const kicker = text(runsOf('עיצוב חי', font, 'red'), { lineHeight: t.lineHeight(font) });
+    const laid = layout(
+      column({ gap: t.space(2), width: 800 }, [kicker, chip, pressed]),
+      { width: 800, direction: 'rtl' },
+      yoga,
+      measurer
+    );
+    const { context, calls } = recorder();
+    const scratch = sheets();
+    drawGuide(
+      context,
+      laid,
+      { x: 0, y: 0, width: 800, height: 2000 },
+      { measurer, direction: 'rtl', zoom: t.zoom, sheet: scratch.sheet }
+    );
+    const texts = calls.filter((c) => c.op === 'fillText');
+    // The kicker in the red, the chip's label in the glyph ink; the knockout's words are not on the guide.
+    expect(texts.map((c) => [c.args[0], c.ink])).toEqual([
+      ['עיצוב חי', RED_INK],
+      ['כבוי', GLYPH_INK],
+    ]);
+    const chipBox = laid.children[1]!.rect;
+    const edges = calls.filter((c) => c.op === 'fillRect' && c.ink === GLYPH_INK);
+    expect(edges).toHaveLength(4);
+    expect(edges[0]!.args).toEqual([chipBox.x, chipBox.y, chipBox.width, t.rule('hair')]);
+    // One sheet the size of the fill: the fill under source-over, the words
+    // and the rule punched under destination-out, the sheet laid on the guide.
+    const pressedBox = laid.children[2]!.rect;
+    expect(scratch.made).toHaveLength(1);
+    const sheet = scratch.made[0]!;
+    expect(sheet.size).toEqual([Math.ceil(pressedBox.width), Math.ceil(pressedBox.height)]);
+    expect(sheet.calls.find((c) => c.op === 'fillRect')).toMatchObject({
+      ink: GLYPH_INK,
+      composite: 'source-over',
+      args: [0, 0, pressedBox.width, pressedBox.height],
+    });
+    const punched = sheet.calls.filter(
+      (c) => c.composite === 'destination-out' && (c.op === 'fillText' || c.op === 'fillRect')
+    );
+    expect(punched.filter((c) => c.op === 'fillText').map((c) => c.args[0])).toEqual(['דפוס ריסו']);
+    expect(punched.filter((c) => c.op === 'fillRect')).toHaveLength(1);
+    expect(new Set(punched.map((c) => c.ink))).toEqual(new Set([PAPER]));
+    const laidOn = calls.find((c) => c.op === 'drawImage')!;
+    expect(laidOn.composite).toBe('multiply');
+    expect(laidOn.args).toEqual([{ sheet: 1 }, pressedBox.x, pressedBox.y]);
   });
 });

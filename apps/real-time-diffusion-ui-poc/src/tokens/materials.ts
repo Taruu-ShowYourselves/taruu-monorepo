@@ -8,8 +8,37 @@
 
 import { press, type PressColor } from '@sync/design-tokens';
 
-export const RENDERER_STYLES = ['letterpress', 'poster', 'newsprint', 'receipt', 'wall'] as const;
+export const RENDERER_STYLES = [
+  'letterpress',
+  'poster',
+  'newsprint',
+  'receipt',
+  'wall',
+  'riso-look',
+  'press-look',
+  'clay-look',
+  'woodcut-look',
+] as const;
 export type RendererStyle = (typeof RENDERER_STYLES)[number];
+
+/**
+ * The looks (docs/REAL_TIME_DIFFUSION_UI.md §13.2): the site's live styles as
+ * materials of the whole page. `plain` is the site's "off" - each surface its
+ * own material; every other look is one row for every surface, the site's
+ * style prompt restated as a blank paper, its id the site's style id (the
+ * catalogue the service publishes labels it).
+ */
+export const LOOKS = ['plain', 'riso', 'press', 'clay', 'woodcut'] as const;
+export type Look = (typeof LOOKS)[number];
+export const isLook = (name: string | null): name is Look =>
+  name !== null && (LOOKS as readonly string[]).includes(name);
+
+export const LOOK_ROWS = {
+  riso: 'riso-look',
+  press: 'press-look',
+  clay: 'clay-look',
+  woodcut: 'woodcut-look',
+} as const satisfies Record<Exclude<Look, 'plain'>, RendererStyle>;
 
 /**
  * The site's surfaces, each painted as one of the renderer's materials. The
@@ -38,7 +67,9 @@ export const INKS = {
 export type Ink = keyof typeof INKS;
 
 export const inkColor = (ink: Ink): string => press.colors[INKS[ink]];
-export const rendererStyle = (surface: Surface): RendererStyle => SURFACES[surface];
+/** The row that paints a surface under a look. */
+export const rendererStyle = (surface: Surface, look: Look = 'plain'): RendererStyle =>
+  look === 'plain' ? SURFACES[surface] : LOOK_ROWS[look];
 
 /**
  * The paper token each surface prints on: the service settles a frame's bare

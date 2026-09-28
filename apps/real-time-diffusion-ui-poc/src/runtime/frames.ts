@@ -73,9 +73,14 @@ export interface FrameSize {
   readonly height: number;
 }
 
+/** Where a frame's rect is measured: the document, or the viewport (an overlay root, §13.6). */
+export type FrameSpace = 'document' | 'viewport';
+
 export interface PlannedFrame {
   readonly key: string;
+  /** The section, or the overlay root, the frame paints. */
   readonly section: string;
+  readonly space: FrameSpace;
   readonly column: number;
   readonly row: number;
   readonly surface: Surface;
@@ -185,6 +190,7 @@ export function planFrames(
         };
         return {
           key: `${section.id}#${index}.${row}@${width}x${grid.frameHeight}+${section.y - top}:${section.surface}:${section.digest}:${salt}`,
+          space: 'document',
           section: section.id,
           column: index,
           row,
@@ -230,4 +236,52 @@ export function wanted(
     .filter((frame) => !under.includes(frame) && !ahead.includes(frame))
     .sort(nearest);
   return [...under, ...ahead, ...behind].slice(0, Math.max(0, limit));
+}
+
+/** An overlay root's box in viewport model px, and what its paint depends on. */
+export interface OverlaySpan {
+  readonly id: string;
+  readonly rect: Rect;
+  readonly digest: string;
+}
+
+/**
+ * One frame for an overlay root: its box grown to the latent grid (the
+ * service reads a frame's origin on the grid), painted at that size or at a
+ * lower scale when the box is wider than a side, clipped to the box's own
+ * rows, keyed by its box and its digest; always wanted, drawn in viewport
+ * space over the document (§13.6).
+ */
+export function planOverlay(
+  overlay: OverlaySpan,
+  salt: string,
+  limits: GridLimits,
+  surface: Surface = 'paper'
+): PlannedFrame {
+  const box = overlay.rect;
+  const x = snapDown(box.x, limits.grid);
+  const y = snapDown(box.y, limits.grid);
+  const rect: Rect = {
+    x,
+    y,
+    width: Math.max(limits.minSide, snapUp(box.x + box.width, limits.grid) - x),
+    height: Math.max(limits.minSide, snapUp(box.y + box.height, limits.grid) - y),
+  };
+  const shrink = Math.min(1, limits.maxSide / Math.max(rect.width, rect.height));
+  const paint = {
+    width: Math.max(limits.minSide, snapDown(rect.width * shrink, limits.grid)),
+    height: Math.max(limits.minSide, snapDown(rect.height * shrink, limits.grid)),
+  };
+  return {
+    key: `overlay:${overlay.id}@${paint.width}x${paint.height}+${x},${y}:${surface}:${overlay.digest}:${salt}`,
+    section: overlay.id,
+    space: 'viewport',
+    column: 0,
+    row: 0,
+    surface,
+    rect,
+    paint,
+    clip: { top: box.y, bottom: box.y + box.height },
+    hard: false,
+  };
 }

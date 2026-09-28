@@ -3,7 +3,8 @@
  * §1, §10): A1 the DOM census, A2 model pixels only (a checkerboard of marker
  * keyframes from a stand-in service), A3 the rate under a scroll-and-point
  * workload while keyframes arrive, A4 scroll, keys, history and reload, A6
- * the choices against the box tree and the smallest hit target.
+ * the choices against the box tree and the smallest hit target, A8 the look
+ * in the URL and in every key, chosen and folded at the style control.
  *
  * A1, A2 and A6 need no model; A3 and A4 need keyframes, so they run only
  * where the diffusion service (ZERO_DOM_DIFFUSION_URL) answers its health
@@ -28,6 +29,7 @@ const WORKLOAD_MS = 8_000;
 interface Choice {
   readonly id: string;
   readonly target: { readonly kind: string; readonly path?: string };
+  readonly space: 'document' | 'viewport';
   readonly rect: { x: number; y: number; width: number; height: number };
   readonly hit: { x: number; y: number; width: number; height: number };
 }
@@ -53,6 +55,9 @@ interface Stats {
     bottom: number;
   }[];
   readonly reading: number;
+  /** The look the page is in, and the overlay roots planned. */
+  readonly look: string;
+  readonly overlays: number;
   /** Layers the presenter holds; keyframes it could not hold on arrival; joins cut through a crossing. */
   readonly layers: number;
   readonly dropped: number;
@@ -504,6 +509,56 @@ test.describe('the canvas homepage', () => {
       await page.goBack();
       await page.waitForURL(/\/zero/);
       await settled(page);
+      await expectCensus(page);
+    });
+
+    test('A8: the look is in the URL and in every key; the style control chooses it and folds', async ({
+      page,
+    }) => {
+      test.setTimeout(KEYFRAME_MS * 4);
+      await page.goto('/zero?look=riso');
+      await settled(page);
+      // The catalogue lands and the control shows: an overlay root, its choices in viewport space.
+      await page.waitForFunction(
+        () => ((globalThis as { __rtd?: Stats }).__rtd?.overlays ?? 0) > 0,
+        undefined,
+        { timeout: KEYFRAME_MS }
+      );
+      await allFrames(page);
+      const riso = (await stats(page))!;
+      expect(riso.look).toBe('riso');
+      expect(riso.plan.every(({ key }) => key.endsWith(':riso'))).toBe(true);
+      const chips = riso.choices.filter(({ id }) => id.startsWith('look:'));
+      expect(chips.map(({ id, space }) => `${id}@${space}`)).toEqual(
+        ['plain', 'riso', 'press', 'clay', 'woodcut'].map((look) => `look:${look}@viewport`)
+      );
+      const onScreen = (choice: Choice) => ({
+        x: (choice.rect.x + choice.rect.width / 2) * riso.scale,
+        y: (choice.rect.y + choice.rect.height / 2) * riso.scale,
+      });
+      // The plain chip: the URL loses its look, every frame re-keys, the page repaints.
+      const plain = onScreen(chips.find(({ id }) => id === 'look:plain')!);
+      await page.mouse.move(plain.x, plain.y);
+      await page.waitForTimeout(50);
+      expect(await page.evaluate(() => document.querySelector('canvas')?.style.cursor)).toBe(
+        'pointer'
+      );
+      await page.mouse.click(plain.x, plain.y);
+      await page.waitForURL((url) => !url.searchParams.has('look'));
+      await page.waitForFunction(() => {
+        const rtd = (globalThis as { __rtd?: Stats }).__rtd;
+        return rtd?.look === 'plain' && rtd.plan.every(({ key }) => key.endsWith(':plain'));
+      });
+      await allFrames(page);
+      // The toggle folds the chips away and keeps the place.
+      const toggle = (await stats(page))!.choices.find(({ id }) => id === 'style-toggle')!;
+      const fold = onScreen(toggle);
+      await page.mouse.click(fold.x, fold.y);
+      await page.waitForFunction(() => {
+        const rtd = (globalThis as { __rtd?: Stats }).__rtd;
+        return rtd?.overlays === 1 && !rtd.choices.some(({ id }) => id.startsWith('look:'));
+      });
+      expect(new URL(page.url()).hash).toBe('');
       await expectCensus(page);
     });
 

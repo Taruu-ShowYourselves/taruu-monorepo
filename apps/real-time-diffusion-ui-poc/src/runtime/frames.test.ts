@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { columnsOf, gridOf, planFrames, wanted, type GridLimits, type SectionSpan } from './frames';
+import {
+  columnsOf,
+  gridOf,
+  planFrames,
+  planOverlay,
+  wanted,
+  type GridLimits,
+  type SectionSpan,
+} from './frames';
 
 const limits: GridLimits = { grid: 8, minSide: 64, maxSide: 1536, acrossMax: 2, inkFloor: 32 };
 const laptop = gridOf({ width: 1536, height: 960 }, 2.86, limits);
@@ -104,5 +112,32 @@ describe('the frame plan', () => {
     expect(order.slice(0, 4)).toEqual(['desk#0.0', 'desk#1.0', 'desk#0.1', 'desk#1.1']);
     expect(order[order.length - 1]).toBe('opening#1.0');
     expect(wanted(frames, 1500, 1920, 1, 3)).toHaveLength(3);
+  });
+});
+
+describe('an overlay root', () => {
+  it('is one frame, its box grown to the grid, clipped to the box, in viewport space, keyed by box and digest', () => {
+    const frame = planOverlay(
+      { id: 'style-control', rect: { x: 46, y: 1700, width: 900, height: 132 }, digest: 'q' },
+      'he:riso',
+      limits
+    );
+    expect(frame).toMatchObject({
+      section: 'style-control',
+      space: 'viewport',
+      rect: { x: 40, y: 1696, width: 912, height: 136 },
+      paint: { width: 912, height: 136 },
+      clip: { top: 1700, bottom: 1832 },
+      hard: false,
+    });
+    expect(frame.key).toBe('overlay:style-control@912x136+40,1696:paper:q:he:riso');
+    // Wider than a side: painted at a lower scale over its rect.
+    const wide = planOverlay(
+      { id: 'dock', rect: { x: 0, y: 0, width: 3072, height: 200 }, digest: 'd' },
+      'he',
+      limits
+    );
+    expect(wide.paint).toEqual({ width: 1536, height: 96 });
+    expect(wide.rect.width).toBe(3072);
   });
 });

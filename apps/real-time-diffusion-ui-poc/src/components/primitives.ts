@@ -11,7 +11,7 @@ import type { Meta, Target } from './meta';
 import type { Theme } from './theme';
 
 /** Style names for runs: the ink they print in and whether they are stressed. */
-export type RunKey = 'body' | 'stress';
+export type RunKey = 'body' | 'stress' | 'red';
 
 interface Named {
   readonly id?: string;
@@ -55,11 +55,11 @@ export const text = (
   });
 
 /** The copy's `*stress*` grammar as runs: the readable site's own parser. */
-export const runsOf = (copy: string, font: FontSpec): Run<RunKey>[] =>
+export const runsOf = (copy: string, font: FontSpec, plain: RunKey = 'body'): Run<RunKey>[] =>
   emphasisParts(copy).map(({ text: value, stressed }) => ({
     text: value,
     font,
-    key: stressed ? 'stress' : 'body',
+    key: stressed ? 'stress' : plain,
   }));
 
 /** The share of the first line a balanced headline's last line keeps. */
@@ -162,6 +162,23 @@ export const choice = (t: Theme, label: string, props: ChoiceProps): BoxElement 
 };
 
 export const spacer = (px: number): BoxElement => box({ height: px }, []);
+
+/** A bordered box: the outline is a rule of `kind` in the glyph ink. */
+export const framed = (
+  t: Theme,
+  kind: keyof typeof press.rules,
+  style: Style,
+  children: readonly Element[],
+  named: Named = {}
+): BoxElement => box(style, children, { ...named, meta: { role: 'frame', weight: t.rule(kind) } });
+
+/** A filled box: `ink` over its rect, its glyphs punched to paper. */
+export const filled = (
+  ink: 'ink' | 'red',
+  style: Style,
+  children: readonly Element[],
+  named: Named = {}
+): BoxElement => box(style, children, { ...named, meta: { role: 'fill', ink } });
 
 export interface SectionProps {
   readonly id: string;

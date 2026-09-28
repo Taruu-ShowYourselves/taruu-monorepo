@@ -99,7 +99,8 @@ function document(locale) {
         "font-src 'self'",
         // `data:`: the layout engine ships its wasm inline and instantiates it
         // from a data URL - no network is opened by it.
-        `connect-src 'self' data: ${service.origin}`,
+        // The service's socket, and its catalogue beside it over http.
+        `connect-src 'self' data: ${service.origin} ${service.origin.replace(/^ws/, 'http')}`,
         "base-uri 'none'",
         "form-action 'none'",
         "frame-ancestors 'none'",

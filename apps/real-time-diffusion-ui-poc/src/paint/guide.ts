@@ -1,15 +1,25 @@
 /**
  * Box tree -> the guide sketch of one frame (docs/REAL_TIME_DIFFUSION_UI.md
- * §7): the boxes under the frame's rect, drawn at model size in the two inks.
- * Marks and bars in the layout ink; rules, underlines and every glyph in the
- * glyph ink. The sketch is never shown; only the model's painting of it is.
+ * §7, §13.3): the boxes under the frame's rect, drawn at model size in the
+ * three inks. Marks and bars in the layout ink; rules, frames, underlines and
+ * every glyph in the glyph ink; red runs and red fills in the red. A fill is
+ * composed on a scratch sheet with its glyphs punched out, then laid on the
+ * guide under multiply, so the knockout's glyphs stay paper. The sketch is
+ * never shown; only the model's painting of it is.
  */
 
 import { metaOf } from '../components';
-import { walk, type Laid, type Rect } from '../layout';
+import { type Laid, type Rect } from '../layout';
 import { fontKey, type Direction, type Line, type Measurer } from '../text';
 import { press } from '../tokens';
-import { GLYPH_INK, MARK_INK, PAPER, type DrawContext } from './contract';
+import {
+  GLYPH_INK,
+  MARK_INK,
+  PAPER,
+  RED_INK,
+  type DrawContext,
+  type SheetFactory,
+} from './contract';
 import { drawMark } from './marks';
 
 export interface PaintContext {
@@ -17,7 +27,10 @@ export interface PaintContext {
   readonly direction: Direction;
   /** Model px per site CSS px: what rules and underlines scale by. */
   readonly zoom: number;
+  readonly sheet: SheetFactory;
 }
+
+const INKS = { ink: GLYPH_INK, red: RED_INK } as const;
 
 const intersects = (a: Rect, b: Rect): boolean =>
   a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
@@ -39,7 +52,8 @@ function drawLines(
   context: DrawContext,
   laid: Laid,
   lines: readonly Line[],
-  paint: PaintContext
+  paint: PaintContext,
+  ink: string | null
 ): void {
   if (laid.element.kind !== 'text') return;
   const { content } = laid;
@@ -54,6 +68,8 @@ function drawLines(
     const baseline = top + (lineHeight - (ascent + descent) * size) / 2 + ascent * size;
     const left = lineLeft(content, line, textAlign, paint.direction);
     for (const run of line.runs) {
+      // Inside a knockout every run punches paper; elsewhere a red run prints in the drum.
+      context.fillStyle = ink ?? (run.key === 'red' ? RED_INK : GLYPH_INK);
       context.font = fontKey(run.font);
       context.direction = run.level % 2 === 1 ? 'rtl' : 'ltr';
       context.fillText(run.text, left + run.x, baseline);
@@ -62,6 +78,69 @@ function drawLines(
       }
     }
   });
+}
+
+const outline = (context: DrawContext, { x, y, width, height }: Rect, weight: number) => {
+  context.fillRect(x, y, width, weight);
+  context.fillRect(x, y + height - weight, width, weight);
+  context.fillRect(x, y, weight, height);
+  context.fillRect(x + width - weight, y, weight, height);
+};
+
+/** One box and, unless it is a fill, its children. */
+function drawBox(context: DrawContext, box: Laid, frame: Rect, paint: PaintContext): void {
+  if (!intersects(box.rect, frame)) return;
+  const meta = metaOf(box.element);
+  if (meta?.role === 'fill') {
+    drawFill(context, box, INKS[meta.ink], paint);
+    return;
+  }
+  if (meta?.role === 'mark') {
+    context.fillStyle = MARK_INK;
+    context.strokeStyle = MARK_INK;
+    drawMark(context, meta.symbol, box.rect);
+  } else if (meta?.role === 'bar') {
+    context.fillStyle = MARK_INK;
+    context.fillRect(box.rect.x, box.rect.y, box.rect.width, box.rect.height);
+  } else if (meta?.role === 'rule') {
+    context.fillStyle = GLYPH_INK;
+    context.fillRect(box.rect.x, box.rect.y, box.rect.width, box.rect.height);
+  } else if (meta?.role === 'frame') {
+    context.fillStyle = GLYPH_INK;
+    outline(context, box.rect, meta.weight);
+  } else if (box.lines) {
+    drawLines(context, box, box.lines, paint, null);
+  }
+  for (const child of box.children) drawBox(context, child, frame, paint);
+}
+
+/**
+ * A knockout: the fill on a scratch sheet, every glyph and rule under it
+ * punched out (`destination-out`), the sheet laid on the guide under multiply.
+ */
+function drawFill(context: DrawContext, box: Laid, ink: string, paint: PaintContext): void {
+  const { x, y, width, height } = box.rect;
+  const sheet = paint.sheet(Math.ceil(width), Math.ceil(height));
+  const scratch = sheet.context;
+  scratch.textAlign = 'left';
+  scratch.textBaseline = 'alphabetic';
+  scratch.globalCompositeOperation = 'source-over';
+  scratch.fillStyle = ink;
+  scratch.fillRect(0, 0, width, height);
+  scratch.globalCompositeOperation = 'destination-out';
+  scratch.save();
+  scratch.translate(-x, -y);
+  const punch = (inner: Laid) => {
+    const meta = metaOf(inner.element);
+    if (meta?.role === 'rule') {
+      scratch.fillStyle = PAPER;
+      scratch.fillRect(inner.rect.x, inner.rect.y, inner.rect.width, inner.rect.height);
+    } else if (inner.lines) drawLines(scratch, inner, inner.lines, paint, PAPER);
+    for (const child of inner.children) punch(child);
+  };
+  for (const child of box.children) punch(child);
+  scratch.restore();
+  context.drawImage(sheet.image, x, y);
 }
 
 /** The frame's sketch: paper, then every box under the frame in its ink. */
@@ -79,23 +158,6 @@ export function drawGuide(
   context.textBaseline = 'alphabetic';
   context.save();
   context.translate(-frame.x, -frame.y);
-  for (const box of walk(laid)) {
-    if (!intersects(box.rect, frame)) continue;
-    const meta = metaOf(box.element);
-    if (meta?.role === 'mark') {
-      context.fillStyle = MARK_INK;
-      context.strokeStyle = MARK_INK;
-      drawMark(context, meta.symbol, box.rect);
-    } else if (meta?.role === 'bar') {
-      context.fillStyle = MARK_INK;
-      context.fillRect(box.rect.x, box.rect.y, box.rect.width, box.rect.height);
-    } else if (meta?.role === 'rule') {
-      context.fillStyle = GLYPH_INK;
-      context.fillRect(box.rect.x, box.rect.y, box.rect.width, box.rect.height);
-    } else if (box.lines) {
-      context.fillStyle = GLYPH_INK;
-      drawLines(context, box, box.lines, paint);
-    }
-  }
+  drawBox(context, laid, frame, paint);
   context.restore();
 }

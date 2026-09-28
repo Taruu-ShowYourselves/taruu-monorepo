@@ -5,10 +5,16 @@
  */
 
 import type { Laid } from './layout';
-import { drawGuide } from './paint';
+import { drawGuide, type SheetFactory } from './paint';
 import { openFrameChannel, type FrameChannel } from './runtime/channel';
 import { browserMeasurer } from './runtime/measure';
-import type { FromPainter, PainterInit, PainterOrder, ToPainter } from './runtime/painter';
+import type {
+  FromPainter,
+  PainterInit,
+  PainterOrder,
+  PainterOverlay,
+  ToPainter,
+} from './runtime/painter';
 import { cached, type Direction, type Measurer } from './text';
 import { fontFaces } from './tokens';
 
@@ -22,7 +28,7 @@ const send = (message: FromPainter, transfer: Transferable[] = []) => {
 let measurer: Measurer | null = null;
 let direction: Direction = 'rtl';
 let zoom = 1;
-let page: { laid: Laid; generation: number } | null = null;
+let page: { laid: Laid; overlays: readonly PainterOverlay[]; generation: number } | null = null;
 let channel: FrameChannel | null = null;
 const inFlight = new Map<string, PainterOrder>();
 
@@ -59,18 +65,33 @@ async function init(message: PainterInit): Promise<void> {
   });
 }
 
+/** A scratch sheet for a knockout: transparent, drawable onto the guide. */
+const scratchSheet: SheetFactory = (width, height) => {
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('2D canvas is unavailable');
+  return { context, image: canvas };
+};
+
 async function paint(order: PainterOrder): Promise<void> {
   if (!page || !measurer || !channel || page.generation !== order.generation) {
     send({ type: 'failed', key: order.frame.key });
     return;
   }
-  const { rect, paint: size } = order.frame;
+  const { rect, paint: size, space, section } = order.frame;
+  // An overlay root's frame is drawn from its own tree, in viewport space.
+  const tree =
+    space === 'viewport' ? page.overlays.find(({ id }) => id === section)?.laid : page.laid;
+  if (!tree) {
+    send({ type: 'failed', key: order.frame.key });
+    return;
+  }
   const sheet = new OffscreenCanvas(size.width, size.height);
   const context = sheet.getContext('2d');
   if (!context) throw new Error('2D canvas is unavailable');
   // A frame at a lower scale: the sketch is drawn smaller than its rect.
   context.scale(size.width / rect.width, size.height / rect.height);
-  drawGuide(context, page.laid, rect, { measurer, direction, zoom });
+  drawGuide(context, tree, rect, { measurer, direction, zoom, sheet: scratchSheet });
   const blob = await sheet.convertToBlob({ type: 'image/png' });
   const png = new Uint8Array(await blob.arrayBuffer());
   inFlight.set(order.frame.key, order);
@@ -94,7 +115,7 @@ self.onmessage = ({ data }: MessageEvent<ToPainter>) => {
       });
       break;
     case 'page':
-      page = { laid: data.laid, generation: data.generation };
+      page = { laid: data.laid, overlays: data.overlays, generation: data.generation };
       break;
     case 'order':
       void paint(data).catch(() => {

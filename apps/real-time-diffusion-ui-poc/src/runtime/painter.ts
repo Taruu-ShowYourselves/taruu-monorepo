@@ -19,9 +19,16 @@ export interface PainterInit {
   readonly zoom: number;
 }
 
+/** An overlay root's tree, laid out in viewport model px (§13.6). */
+export interface PainterOverlay {
+  readonly id: string;
+  readonly laid: Laid;
+}
+
 export interface PainterPage {
   readonly type: 'page';
   readonly laid: Laid;
+  readonly overlays: readonly PainterOverlay[];
   readonly generation: number;
 }
 
@@ -52,7 +59,7 @@ export type FromPainter =
 export interface Painter {
   /** Ready, nothing in flight. */
   idle(): boolean;
-  page(laid: Laid, generation: number): void;
+  page(laid: Laid, overlays: readonly PainterOverlay[], generation: number): void;
   order(order: Omit<PainterOrder, 'type'>): void;
 }
 
@@ -93,8 +100,8 @@ export function startPainter({ url, init, onFrame, onFailed, onIdle }: PainterOp
   worker.postMessage({ type: 'init', ...init } satisfies PainterInit);
   return {
     idle: () => ready && !busy,
-    page(laid, generation) {
-      worker.postMessage({ type: 'page', laid, generation } satisfies PainterPage);
+    page(laid, overlays, generation) {
+      worker.postMessage({ type: 'page', laid, overlays, generation } satisfies PainterPage);
     },
     order(order) {
       busy = true;

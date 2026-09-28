@@ -9,6 +9,12 @@
  */
 
 import { localePath } from '@sync/civic/i18n/config';
+import { reconnectDelayMs } from '@sync/civic/living-consensus/live';
+import {
+  styleLabelsOf,
+  stylesUrlOf,
+  type StyleLabel,
+} from '@sync/civic/living-consensus/service-url';
 import {
   getStoredMunicipality,
   isTown,
@@ -17,8 +23,9 @@ import {
 } from '@sync/civic/locality';
 import { municipalityFromCoords, KNESSET_SCOPE } from '@sync/shared';
 import { loadYoga } from 'yoga-layout/load';
-import { metaOf, theme, type Locale, type Theme } from '../components';
-import { layout, walk, type Laid, type Rect } from '../layout';
+import { BREAKPOINTS, metaOf, theme, type Locale, type Theme } from '../components';
+import { find, layout, walk, type Laid, type Rect } from '../layout';
+import { CONTROL_ID, styleControl } from '../pages/control';
 import { DESK_LOADING, NO_DESKS, type Desks, type LocateFailure } from '../pages/desks';
 import { homePage } from '../pages/home';
 import { cached, type Measurer } from '../text';
@@ -29,12 +36,14 @@ import {
   printPalette,
   rendererStyle,
   type FontFile,
+  type Look,
   type Surface,
 } from '../tokens';
 import {
   digest,
   gridOf,
   planFrames,
+  planOverlay,
   wanted,
   type Grid,
   type GridLimits,
@@ -42,11 +51,20 @@ import {
   type SectionSpan,
 } from './frames';
 import { readDesk } from './data';
-import { placeOf, readPlace, readTown, scrollOf, writePlace, writeTown } from './history';
+import {
+  placeOf,
+  readLook,
+  readPlace,
+  readTown,
+  scrollOf,
+  writeLook,
+  writePlace,
+  writeTown,
+} from './history';
 import { choiceAt, choicesOf, nextChoice, type Choice } from './hit';
 import { RUNTIME } from './limits';
 import { browserMeasurer } from './measure';
-import { startPainter } from './painter';
+import { startPainter, type PainterOverlay } from './painter';
 import { createPresenter, type Held, type Shown } from './present';
 import { AT_REST, jumpTo, scrollBy, scrollMax, scrollTo, settle, type Scroll } from './scroll';
 
@@ -109,10 +127,27 @@ const GRID_LIMITS: GridLimits = {
 };
 
 /**
- * A section's span, digest, crossings and smallest glyph, from the laid page.
- * The digest is everything its paint depends on: each box's rect, its words
- * with their run keys, and its role.
+ * Everything a tree's paint depends on, as a digest: each box's rect relative
+ * to the tree, its words with their run keys, and its role.
  */
+function digestOf(root: Laid): string {
+  const drawn: unknown[] = [];
+  for (const box of walk(root)) {
+    const meta = metaOf(box.element);
+    const { rect } = box;
+    drawn.push([
+      Math.round(rect.x - root.rect.x),
+      Math.round(rect.y - root.rect.y),
+      Math.round(rect.width),
+      Math.round(rect.height),
+      meta?.role ?? '',
+      box.lines?.map((line) => line.runs.map((run) => `${run.key}:${run.text}`).join('')) ?? '',
+    ]);
+  }
+  return digest(JSON.stringify(drawn));
+}
+
+/** A section's span, digest, crossings and smallest glyph, from the laid page. */
 function sectionsOf(
   laid: Laid,
   surfaces: ReadonlyMap<string, Surface>,
@@ -121,20 +156,11 @@ function sectionsOf(
   return laid.children.flatMap((child) => {
     const id = child.element.id;
     if (id === undefined) return [];
-    const drawn: unknown[] = [];
     const crossings: (readonly [number, number])[] = [];
     let smallestInk = Infinity;
     for (const box of walk(child)) {
       const meta = metaOf(box.element);
       const { rect } = box;
-      drawn.push([
-        Math.round(rect.x),
-        Math.round(rect.y - child.rect.y),
-        Math.round(rect.width),
-        Math.round(rect.height),
-        meta?.role ?? '',
-        box.lines?.map((line) => line.runs.map((run) => `${run.key}:${run.text}`).join('')) ?? '',
-      ]);
       // A join may not cut a glyph, a mark or a bar; a rule or a box may straddle one.
       const inked = box.lines
         ? box.lines.some((line) => line.runs.length > 0)
@@ -151,7 +177,7 @@ function sectionsOf(
         id,
         y: child.rect.y,
         height: child.rect.height,
-        digest: digest(JSON.stringify(drawn)),
+        digest: digestOf(child),
         surface: surfaces.get(id) ?? 'paper',
         crossings,
         smallestInk,
@@ -188,6 +214,16 @@ export async function main(): Promise<void> {
   let generation = 0;
   let desks: Desks = NO_DESKS;
   let recomposeWanted = false;
+
+  // The look (§13.2) and the style control, the first overlay root (§13.6):
+  // the catalogue names the looks; until it lands the control is not shown.
+  let look: Look = readLook(new URL(window.location.href));
+  let catalogue: readonly StyleLabel[] = [];
+  let controlOpen: boolean | null = null;
+  let overlays: PainterOverlay[] = [];
+  let overlayFrames: PlannedFrame[] = [];
+  /** Everything a frame key depends on beyond its section: the edition, the runtime, the look. */
+  const salt = () => `${locale}:v${RUNTIME.version}:${look}`;
 
   // Keyframes. A stale one is a keyframe of a section that has since changed,
   // shown shifted to the section's new rows until the new keyframe crossfades in.
@@ -232,16 +268,53 @@ export async function main(): Promise<void> {
     const page = homePage(t, { width: grid.width, height: grid.height }, { locale, desks });
     laid = layout(page.root, { width: grid.width, direction: t.direction }, yoga, measurer);
     sections = sectionsOf(laid, page.surfaces, inkRatio);
-    frames = planFrames(sections, grid, `${locale}:v${RUNTIME.version}`, GRID_LIMITS);
+    frames = planFrames(sections, grid, salt(), GRID_LIMITS);
     stats.hardJoins = frames.filter(({ hard }) => hard).length;
     choices = choicesOf(laid, toModel(RUNTIME.input.hitMinCss));
-    painter.page(laid, generation);
-    const live = new Map(frames.map((planned) => [planned.key, planned]));
+    // The overlay roots, each laid out at the viewport's size.
+    overlays = [];
+    overlayFrames = [];
+    if (catalogue.length > 0) {
+      controlOpen ??= viewport.width >= BREAKPOINTS.md;
+      const root = layout(
+        styleControl(
+          t,
+          { width: grid.width, height: grid.height },
+          { locale, look, open: controlOpen, styles: catalogue }
+        ),
+        { width: grid.width, direction: t.direction },
+        yoga,
+        measurer
+      );
+      const control = find(root, CONTROL_ID);
+      if (control) {
+        overlays.push({ id: CONTROL_ID, laid: root });
+        overlayFrames.push(
+          planOverlay(
+            { id: CONTROL_ID, rect: control.rect, digest: digestOf(control) },
+            salt(),
+            GRID_LIMITS
+          )
+        );
+        choices.push(...choicesOf(root, toModel(RUNTIME.input.hitMinCss), 'viewport'));
+      }
+    }
+    painter.page(laid, overlays, generation);
+    const live = new Map([...overlayFrames, ...frames].map((planned) => [planned.key, planned]));
     for (const [key, entry] of held) {
       const planned = live.get(key);
       if (planned) {
         entry.frame = planned;
         entry.stale = null;
+        continue;
+      }
+      if (entry.frame.space === 'viewport') {
+        // An overlay repainted: the old frame stays until the new one crossfades in.
+        const still = overlayFrames.some(({ section }) => section === entry.frame.section);
+        if (!still || entry.stale) {
+          presenter.release(entry.held);
+          held.delete(key);
+        } else entry.stale = { until: null };
         continue;
       }
       const was = before.find(({ id }) => id === entry.frame.section);
@@ -296,7 +369,7 @@ export async function main(): Promise<void> {
       orders.delete(key);
       // A keyframe is accepted while its key is in the plan: the key names the
       // sketch, so a frame painted a recompose ago is still the frame wanted.
-      const planned = frames.find((candidate) => candidate.key === key);
+      const planned = [...overlayFrames, ...frames].find((candidate) => candidate.key === key);
       if (!planned || lost || held.has(key)) {
         bitmap.close();
         return;
@@ -324,11 +397,19 @@ export async function main(): Promise<void> {
   });
 
   const overlapping = (a: PlannedFrame, b: PlannedFrame) =>
-    a.clip.top < b.clip.bottom && a.clip.bottom > b.clip.top;
+    a.space === b.space && a.clip.top < b.clip.bottom && a.clip.bottom > b.clip.top;
 
-  /** The frames worth holding now, nearest first, as many as the presenter holds. */
-  const wantedNow = () =>
-    wanted(frames, scroll.y, grid.height, scrollDirection, presenter.capacity());
+  /** The frames worth holding now: the overlays always, then the document's nearest first, as many as the presenter holds. */
+  const wantedNow = () => [
+    ...overlayFrames,
+    ...wanted(
+      frames,
+      scroll.y,
+      grid.height,
+      scrollDirection,
+      presenter.capacity() - overlayFrames.length
+    ),
+  ];
 
   /**
    * Frees a layer for `incoming` when none is free: a stale frame first, else
@@ -378,7 +459,7 @@ export async function main(): Promise<void> {
     orders.set(next.key, { frame: next, generation });
     painter.order({
       frame: next,
-      style: rendererStyle(next.surface),
+      style: rendererStyle(next.surface, look),
       palette: printPalette(next.surface),
       // One phase for the whole page: frames of one material share the noise field.
       phase: PAGE_PHASE,
@@ -466,8 +547,19 @@ export async function main(): Promise<void> {
   });
   const choiceUnder = (css: { x: number; y: number } | null) => {
     if (!css) return null;
+    // An overlay root's choices first, where the pointer is on screen.
+    const over = choiceAt(
+      choices.filter(({ space }) => space === 'viewport'),
+      toModel(css.x),
+      toModel(css.y)
+    );
+    if (over) return over;
     const point = documentPoint(css);
-    return choiceAt(choices, point.x, point.y);
+    return choiceAt(
+      choices.filter(({ space }) => space === 'document'),
+      point.x,
+      point.y
+    );
   };
   const activate = (choice: Choice) => {
     const { target } = choice;
@@ -485,8 +577,43 @@ export async function main(): Promise<void> {
     }
     if (target.act === 'town') chooseTown(target.town);
     else if (target.act === 'locate') locate();
-    else settleLocality({ ...desks.locality, detected: null, failed: null });
+    else if (target.act === 'look') chooseLook(target.look);
+    else if (target.act === 'fold') {
+      controlOpen = !(controlOpen ?? true);
+      recompose();
+    } else settleLocality({ ...desks.locality, detected: null, failed: null });
   };
+
+  // The look: in the URL, never stored; every frame re-keys and the page
+  // repaints viewport first, each frame crossfading from the old look (§13.2).
+  const chooseLook = (next: Look) => {
+    if (next === look) return;
+    look = next;
+    window.history.replaceState(
+      window.history.state,
+      '',
+      writeLook(new URL(window.location.href), look)
+    );
+    recompose();
+  };
+  const readCatalogue = async () => {
+    const endpoint = stylesUrlOf(config.service);
+    if (!endpoint) return;
+    for (let attempt = 0; catalogue.length === 0 && !lost; attempt += 1) {
+      try {
+        const response = await fetch(endpoint, { headers: { accept: 'application/json' } });
+        if (response.ok) catalogue = styleLabelsOf(await response.json());
+      } catch {
+        // A service still starting: asked again after the backoff.
+      }
+      if (catalogue.length > 0) {
+        recompose();
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, reconnectDelayMs(attempt)));
+    }
+  };
+  void readCatalogue();
 
   // The desks' data: the town's reads, cancelled together when the town changes; the Knesset's once.
   let townReads: AbortController | null = null;
@@ -601,7 +728,7 @@ export async function main(): Promise<void> {
         const next = nextChoice(choices, focus, event.shiftKey ? -1 : 1);
         focus = next?.id ?? null;
         if (
-          next &&
+          next?.space === 'document' &&
           (next.rect.y < scroll.target ||
             next.rect.y + next.rect.height > scroll.target + grid.height)
         ) {
@@ -706,6 +833,9 @@ export async function main(): Promise<void> {
     documentHeight: 0,
     /** Desk reads still in flight; the page recomposes when each lands. */
     reading: 0,
+    /** The look the page is in, and the overlay roots planned (§13.2, §13.6). */
+    look: 'plain' as Look,
+    overlays: 0,
     /** The frame plan: each frame's key and the rows and columns it shows, for a test to aim at a join. */
     plan: [] as readonly {
       key: string;
@@ -754,7 +884,8 @@ export async function main(): Promise<void> {
     const focused = focus === null ? null : (choices.find(({ id }) => id === focus) ?? null);
     const target = hovered ?? focused;
     canvas.style.cursor = hovered ? 'pointer' : 'default';
-    if (target) {
+    // An overlay root's choices are not lifted: the site's chips do not move.
+    if (target?.space === 'document') {
       lift.box = target.rect;
       lift.target =
         pressing?.choice?.id === target.id ? RUNTIME.present.press : RUNTIME.present.lift;
@@ -767,10 +898,14 @@ export async function main(): Promise<void> {
     const bottom = top + grid.height;
     const shown: Shown[] = [];
     for (const entry of held.values()) {
-      const { clip, rect } = entry.frame;
-      if (clip.bottom <= top || clip.top >= bottom) continue;
+      const { clip, rect, space } = entry.frame;
       const age = now - entry.since;
       const weight = reducedMotion.matches ? 1 : Math.min(1, age / RUNTIME.present.crossfadeMs);
+      if (space === 'viewport') {
+        shown.push({ held: entry.held, rect, clip, weight, covers: true });
+        continue;
+      }
+      if (clip.bottom <= top || clip.top >= bottom) continue;
       shown.push({ held: entry.held, rect, clip, weight });
     }
     stats.keyframes = held.size;
@@ -778,6 +913,8 @@ export async function main(): Promise<void> {
     stats.sections = sections.length;
     stats.planned = frames.length;
     stats.reading = reading;
+    stats.look = look;
+    stats.overlays = overlayFrames.length;
     if (stats.plan.length !== frames.length || stats.plan[0]?.key !== frames[0]?.key) {
       stats.plan = frames.map(({ key, column, row, rect, clip }) => ({
         key,

@@ -77,12 +77,17 @@ glyph ink (the red) waits on a second channel in the guide contract.
 ## Looks
 
 The site's live style is a **look** on the canvas (`src/tokens/materials.ts`,
-docs/REAL_TIME_DIFFUSION_UI.md §13.2): plain (the letterpress paper), riso,
-press, clay, woodcut - each a renderer surface style row restated from the
-site's restyle prompts as a blank material, with a dark twin for the ink
-paper. The look is in the URL (`?look=`) and chosen at the fixed style
-control; changing it repaints the page viewport first, every frame crossfading
-into the new look. The looks are alive: the page's noise phase runs on the
+docs/REAL_TIME_DIFFUSION_UI.md §13.2): plain (each surface its own paper),
+riso, press, clay, woodcut - each one renderer surface style row for the whole
+page, restated from the site's restyle prompts as a blank material, with a
+dark twin for the ink paper. The look is in the URL (`?look=`) and chosen at
+the fixed style control (`src/pages/control.ts`): the site's "עיצוב חי"
+label in the red, the look's name with its caret, one chip per look the
+service's catalogue names (the pressed one ink-filled with its label punched
+to paper, the rest hair-framed), "חי" in the red while a look is on. The
+control is an overlay root - laid out at the viewport's size, painted as its
+own frame, drawn over the document and never lifted. Changing the look
+repaints the page viewport first, every frame crossfading into the new look. The looks are alive: the page's noise phase runs on the
 site's 24 s drift loop and the visible frames are repainted at each step while
 nothing else is wanted, so the paper breathes and a plate is never twice the
 same. The look is in the URL, never stored.
