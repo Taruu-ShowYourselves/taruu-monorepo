@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { answerAt, modelFrame, questionPages, wrap, type TypeMetrics } from './layout';
+import { ANSWER_SYMBOLS, ZERO_DOM_LIMITS } from './limits';
+
+const { model, type } = ZERO_DOM_LIMITS;
+
+/** Every glyph as wide as half the font size: layout arithmetic without a font. */
+const metrics: TypeMetrics = { fontPx: 45, width: (text) => text.length * 22.5 };
+
+const options = (count: number) =>
+  Array.from({ length: count }, (_, index) => ({ id: `o${index}`, label: `תשובה ${index + 1}` }));
+
+describe('modelFrame', () => {
+  it.each([
+    [1600, 900],
+    [390, 844],
+    [1280, 683],
+  ])('holds the pixel budget at the viewport aspect for %ix%i', (width, height) => {
+    const frame = modelFrame(width, height);
+    expect(frame.width % model.grid).toBe(0);
+    expect(frame.height % model.grid).toBe(0);
+    expect(Math.max(frame.width, frame.height)).toBeLessThanOrEqual(model.maxSide);
+    expect(frame.content.width * frame.content.height).toBeLessThanOrEqual(model.pixelBudget + 1);
+    expect(frame.width).toBeGreaterThanOrEqual(frame.content.width);
+    expect(frame.height).toBeGreaterThanOrEqual(frame.content.height);
+    expect(frame.content.width / frame.content.height).toBeCloseTo(width / height, 6);
+  });
+});
+
+describe('wrap', () => {
+  it('breaks between words and keeps an over-wide word whole', () => {
+    expect(wrap('אחת שתיים שלוש', 10 * 22.5, metrics.width)).toEqual(['אחת שתיים', 'שלוש']);
+    expect(wrap('ארוכהארוכהארוכה', 5 * 22.5, metrics.width)).toEqual(['ארוכהארוכהארוכה']);
+  });
+});
+
+describe('questionPages', () => {
+  const frame = modelFrame(1440, 900);
+  const content = (count: number, title = 'צמחים רעילים שתולים על מדרכות ציבוריות') => ({
+    kicker: 'שאלה 1 מתוך 12',
+    title,
+    options: options(count),
+  });
+
+  it.each([2, 3, 5, 10])(
+    'places all %i answers once, in authoring order, one mark each',
+    (count) => {
+      const pages = questionPages(content(count), frame, metrics);
+      const placed = pages.flatMap((page) => page.answers);
+      expect(placed.map((answer) => answer.optionId)).toEqual(options(count).map((o) => o.id));
+      expect(placed.map((answer) => answer.symbol)).toEqual(ANSWER_SYMBOLS.slice(0, count));
+      const sizes = new Set(placed.map(({ box }) => `${box.width}x${box.height}`));
+      expect(sizes.size).toBeLessThanOrEqual(new Set(placed.map(({ box }) => box.height)).size);
+      expect(new Set(placed.map(({ box }) => box.width)).size).toBe(1);
+    }
+  );
+
+  it('keeps every line and answer inside the frame and opens every page with the kicker', () => {
+    const long = Array.from({ length: 30 }, (_, index) => `מילה${index}`).join(' ');
+    const pages = questionPages(content(10, long), frame, metrics);
+    expect(pages.length).toBeGreaterThan(1);
+    for (const page of pages) {
+      expect(page.lines[0].text).toBe('שאלה 1 מתוך 12');
+      for (const line of page.lines)
+        expect(line.baseline).toBeLessThanOrEqual(frame.content.height);
+      for (const { box } of page.answers) {
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height).toBeLessThanOrEqual(frame.content.height);
+      }
+    }
+  });
+
+  const answersPage = (count: number) => {
+    const page = questionPages(content(count), frame, metrics).find(
+      ({ answers }) => answers.length
+    );
+    if (!page) throw new Error('no answers placed');
+    return page;
+  };
+
+  it('sets each row of answers right to left', () => {
+    for (const { answers } of questionPages(content(5), frame, metrics)) {
+      for (const y of new Set(answers.map(({ box }) => box.y))) {
+        const xs = answers.filter(({ box }) => box.y === y).map(({ box }) => box.x);
+        expect([...xs].sort((a, b) => b - a)).toEqual(xs);
+      }
+    }
+  });
+
+  it('refuses a ballot with more answers than neutral marks', () => {
+    expect(() => questionPages(content(ANSWER_SYMBOLS.length + 1), frame, metrics)).toThrow(
+      RangeError
+    );
+  });
+
+  it('hit-tests an answer by its box', () => {
+    const page = answersPage(3);
+    const [first] = page.answers;
+    const { box } = first;
+    expect(answerAt(page, box.x + box.width / 2, box.y + box.height / 2)).toBe(first);
+    expect(answerAt(page, box.x - 1, box.y - type.inkFloor * 10)).toBeNull();
+  });
+});

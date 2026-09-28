@@ -79,6 +79,7 @@ supabase/.temp/
 apps/web/public/ocr/worker.min.js
 apps/web/public/ocr/tesseract-core-*
 apps/web/public/models/human/**
+apps/web/public/zero-dom/
 apps/web/*.traineddata
 
 # playwright artifacts

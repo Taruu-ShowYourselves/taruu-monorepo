@@ -1,0 +1,95 @@
+/**
+ * The zero-DOM surface's limits table (docs/ZERO_DOM.md §2): every size, scale
+ * and duration the surface uses, each row naming what measured or set it.
+ * Nothing else in the surface writes a number of its own; code derives from
+ * these rows.
+ */
+
+/** One neutral answer mark, named by its authoring index (§5). */
+export const ANSWER_SYMBOLS = [
+  'circle',
+  'triangle',
+  'diamond',
+  'hexagon',
+  'double-bar',
+  'semicircle',
+  'three-dots',
+  'wave',
+  'vertical-bars',
+  'lens',
+] as const;
+
+export type AnswerSymbol = (typeof ANSWER_SYMBOLS)[number];
+
+export const ZERO_DOM_LIMITS = {
+  /** Bumped when any row changes: a snapshot made under another version is stale. */
+  version: 1,
+  model: {
+    /**
+     * Pixels per model frame. bench6: 512 x 288 (147 456 px) renders in
+     * 150-167 ms on the reference M2 Pro, fp16 on MPS, one step.
+     */
+    pixelBudget: 147_456,
+    /** The latent grid: frame sides are multiples of it (the VAE's factor). */
+    grid: 8,
+    /** The service's longest accepted side (services/diffusion-renderer config `max_side`). */
+    maxSide: 768,
+    /** The surface style row (services/diffusion-renderer surfaces.py). */
+    style: 'letterpress',
+    /**
+     * A request unanswered this long is settled as timed out and asked again:
+     * bench6's slowest render in the budget (202 ms) with room for one queued
+     * request ahead of it and the socket.
+     */
+    deadlineMs: 1_000,
+  },
+  type: {
+    /**
+     * Glyph ink height in model px. The glyphs reach the frame as their own
+     * latent difference (the service's `render_glyphs`); at 32 px they read on
+     * the paper prompt at gain 1.3 (bench11).
+     */
+    inkFloor: 32,
+    /** Regular: bold glyphs merge into ink blots (bench3). */
+    weight: 400,
+    /** Line pitch over ink height. */
+    leading: 1.5,
+    /** The alphabet whose glyph bounds define ink height. */
+    inkSample: 'אבגדהוזחטיכלמנסעפצקרשת',
+  },
+  layout: {
+    /** Frame margin, in ink heights. */
+    margin: 0.5,
+    /** Space between blocks, in ink heights. */
+    gap: 0.5,
+    /**
+     * A mark's side over its panel's height, and its stroke over its side:
+     * bench7 "big" (no panel outline, mark two thirds of the panel), where all
+     * ten marks classify as themselves across eight noise phases.
+     */
+    symbol: 2 / 3,
+    stroke: 0.1,
+  },
+  present: {
+    /** A step between screens slides for this long. */
+    slideMs: 420,
+    /** A new keyframe of the screen on display crossfades in for this long. */
+    crossfadeMs: 220,
+    /** Hover and focus magnify the element's own pixels by up to this share. */
+    lift: 0.06,
+    /** A press presses them in by this share. */
+    press: -0.04,
+    /** Lift and press ease toward their target with this time constant. */
+    liftMs: 90,
+    /** Keyframes kept for steps back and forth. */
+    retained: 12,
+  },
+  input: {
+    /** Wheel travel (px) that makes one step; a gesture steps at most once. */
+    wheelStep: 60,
+    /** A wheel gesture ends after this long without events. */
+    wheelIdleMs: 180,
+    /** A swipe steps past this share of the viewport's height. */
+    swipe: 0.12,
+  },
+} as const;

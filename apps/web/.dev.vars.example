@@ -168,6 +168,9 @@ LIVING_CONSENSUS_LIVE=
 LIVING_CONSENSUS_DIFFUSION_URL=
 # Site-wide real-time restyle (docs/SITE_DIFFUSION.md §5): wss://, or ws:// on loopback.
 SITE_DIFFUSION_URL=
+# Zero-DOM surface at /zero (docs/ZERO_DOM.md §9): off unless "true"; its frame service, ws:// on loopback.
+ZERO_DOM_ENABLED=
+ZERO_DOM_DIFFUSION_URL=
 # Civic votes section in the homepage's local panel (docs/CIVIC_VOTES_SECTION.md §6):
 # next | closing | there-here | concerns | headline | agenda | record. Requires LIVING_CONSENSUS_ENABLED.
 CIVIC_VOTES_VARIANT=
