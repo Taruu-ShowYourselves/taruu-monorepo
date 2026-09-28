@@ -23,18 +23,23 @@ const previous = new Set();
 
 async function publish(bundle) {
   await mkdir(out, { recursive: true });
-  const manifest = { app: `app.${hashOf(bundle)}.js`, fonts: {} };
+  const manifest = {
+    app: `app.${hashOf(bundle.app)}.js`,
+    worker: `worker.${hashOf(bundle.worker)}.js`,
+    fonts: {},
+  };
   for (const [name, file] of Object.entries(FONT_FILES)) {
     const source = path.join(fonts, file);
     const target = `${name}.${hashOf(await readFile(source))}.ttf`;
     await copyFile(source, path.join(out, target));
     manifest.fonts[name] = target;
   }
-  await writeFile(path.join(out, manifest.app), bundle);
+  await writeFile(path.join(out, manifest.app), bundle.app);
+  await writeFile(path.join(out, manifest.worker), bundle.worker);
   const draft = path.join(out, 'manifest.json.next');
   await writeFile(draft, `${JSON.stringify(manifest)}\n`);
   await rename(draft, path.join(out, 'manifest.json'));
-  const current = [manifest.app, ...Object.values(manifest.fonts)];
+  const current = [manifest.app, manifest.worker, ...Object.values(manifest.fonts)];
   const keep = new Set([...current, 'manifest.json', ...previous]);
   for (const name of await readdir(out)) if (!keep.has(name)) await rm(path.join(out, name));
   previous.clear();
@@ -43,10 +48,10 @@ async function publish(bundle) {
 }
 
 /** Builds once, or keeps building; `onBuild` sees each manifest. */
-export async function bundle({ watch = false, onBuild = () => {} } = {}) {
+export async function bundle({ watch = false, onBuild = () => undefined } = {}) {
   const options = {
     absWorkingDir: root,
-    entryPoints: ['src/app.ts'],
+    entryPoints: ['src/app.ts', 'src/worker.ts'],
     bundle: true,
     format: 'esm',
     target: 'es2022',
@@ -56,14 +61,20 @@ export async function bundle({ watch = false, onBuild = () => {} } = {}) {
     write: false,
     tsconfig: 'tsconfig.json',
     logLevel: 'warning',
-    outfile: 'app.js',
+    outdir: 'dist-build',
     plugins: [
       {
         name: 'publish',
         setup(build) {
           build.onEnd(async (result) => {
-            const [file] = result.outputFiles ?? [];
-            if (result.errors.length === 0 && file) onBuild(await publish(file.contents));
+            const files = result.outputFiles ?? [];
+            const named = (entry) =>
+              files.find((file) => path.basename(file.path) === `${entry}.js`);
+            const app = named('app');
+            const worker = named('worker');
+            if (result.errors.length === 0 && app && worker) {
+              onBuild(await publish({ app: app.contents, worker: worker.contents }));
+            }
           });
         },
       },

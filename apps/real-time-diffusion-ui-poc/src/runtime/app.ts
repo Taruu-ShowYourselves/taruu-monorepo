@@ -12,16 +12,15 @@ import { localePath } from '@sync/civic/i18n/config';
 import { loadYoga } from 'yoga-layout/load';
 import { theme, type Locale, type Theme } from '../components';
 import { layout, type Laid, type Rect } from '../layout';
-import { drawGuide } from '../paint';
 import { homePage, type HomeInput } from '../pages/home';
 import { cached, type Measurer } from '../text';
 import { MODEL, press, rendererStyle, type Surface } from '../tokens';
-import { openFrameChannel } from './channel';
 import { digest, planFrames, wanted, type PlannedFrame, type SectionSpan } from './frames';
 import { placeOf, readPlace, scrollOf, writePlace } from './history';
 import { choiceAt, choicesOf, nextChoice, type Choice } from './hit';
 import { RUNTIME } from './limits';
 import { browserMeasurer } from './measure';
+import { startPainter } from './painter';
 import { createPresenter, type Held, type Shown } from './present';
 import { AT_REST, jumpTo, scrollBy, scrollMax, scrollTo, settle, type Scroll } from './scroll';
 
@@ -33,6 +32,7 @@ const INK_SAMPLE: Record<Locale, string> = {
 
 interface Config {
   readonly service: string;
+  readonly worker: string;
   readonly locale: Locale;
   readonly fonts: Readonly<Record<'heebo' | 'assistant', string>>;
 }
@@ -58,6 +58,7 @@ function boot(): { canvas: HTMLCanvasElement; config: Config } {
     canvas,
     config: {
       service: params.get('service') ?? '',
+      worker: params.get('worker') ?? '',
       locale: params.get('locale') === 'en' ? 'en' : 'he',
       fonts: { heebo: params.get('heebo') ?? '', assistant: params.get('assistant') ?? '' },
     },
@@ -148,7 +149,6 @@ export async function main(): Promise<void> {
   // Keyframes.
   const held = new Map<string, { held: Held; frame: PlannedFrame; since: number }>();
   const orders = new Map<string, { frame: PlannedFrame; generation: number }>();
-  let preparing = false;
   let lost = false;
 
   // Where the reader is, what they point at.
@@ -169,6 +169,7 @@ export async function main(): Promise<void> {
 
   /** The page again, for the frame; unchanged sections keep their keys and keyframes. */
   const compose = () => {
+    const composeStarted = performance.now();
     generation += 1;
     const page = homePage(t, { width: frame.width, height: frame.height }, input);
     laid = layout(page.root, { width: frame.width, direction: t.direction }, yoga, measurer);
@@ -180,6 +181,7 @@ export async function main(): Promise<void> {
       MODEL.grid
     );
     choices = choicesOf(laid, toModel(RUNTIME.input.hitMinCss));
+    painter.page(laid, generation);
     const live = new Set(frames.map(({ key }) => key));
     for (const [key, entry] of held) {
       if (!live.has(key)) {
@@ -188,39 +190,39 @@ export async function main(): Promise<void> {
       }
     }
     scroll = scrollTo(scroll, scroll.target, max());
+    stats.layoutMs = Math.max(stats.layoutMs, performance.now() - composeStarted);
     pump();
   };
 
-  // Keyframes: the frames under the viewport first, then ahead, then behind.
-  const channel = openFrameChannel({
-    url: config.service,
+  // Keyframes: the painter draws and sends each frame's guide off the main
+  // thread; the frames under the viewport first, then ahead, then behind.
+  const painter = startPainter({
+    url: config.worker,
+    init: { service: config.service, fonts: config.fonts, direction: t.direction, zoom: t.zoom },
     onIdle: () => {
       pump();
     },
-    onFailed: (scene) => {
-      orders.delete(scene);
+    onFailed: (key) => {
+      orders.delete(key);
     },
-    onFrame: (scene, jpeg) => {
-      const order = orders.get(scene);
-      if (!order) return;
-      void createImageBitmap(new Blob([jpeg as BlobPart], { type: 'image/jpeg' }))
-        .then((bitmap) => {
-          orders.delete(scene);
-          if (order.generation !== generation || lost || held.has(scene)) {
-            bitmap.close();
-            return;
-          }
-          evictFor(order.frame);
-          const slot = presenter.upload(bitmap);
-          bitmap.close();
-          if (slot) {
-            // The rate is measured from the first keyframe on: boot's layout is not a frame gap.
-            if (held.size === 0) stats.worstGapMs = 0;
-            held.set(scene, { held: slot, frame: order.frame, since: performance.now() });
-          }
-          pump();
-        })
-        .catch(() => orders.delete(scene));
+    onFrame: (key, painted, bitmap) => {
+      const order = orders.get(key);
+      orders.delete(key);
+      if (!order || painted !== generation || lost || held.has(key)) {
+        bitmap.close();
+        return;
+      }
+      evictFor(order.frame);
+      const uploadStarted = performance.now();
+      const slot = presenter.upload(bitmap);
+      stats.uploadMs = Math.max(stats.uploadMs, performance.now() - uploadStarted);
+      bitmap.close();
+      if (slot) {
+        // The rate is measured from the first keyframe on: boot's layout is not a frame gap.
+        if (held.size === 0) stats.worstGapMs = 0;
+        held.set(key, { held: slot, frame: order.frame, since: performance.now() });
+      }
+      pump();
     },
   });
 
@@ -237,47 +239,21 @@ export async function main(): Promise<void> {
     held.delete(farthest[0]);
   }
 
-  async function guidePng(planned: PlannedFrame): Promise<Uint8Array> {
-    if (!laid) throw new Error('no page');
-    const sheet = new OffscreenCanvas(planned.rect.width, planned.rect.height);
-    const context = sheet.getContext('2d');
-    if (!context) throw new Error('2D canvas is unavailable');
-    drawGuide(context, laid, planned.rect, { measurer, direction: t.direction, zoom: t.zoom });
-    const blob = await sheet.convertToBlob({ type: 'image/png' });
-    return new Uint8Array(await blob.arrayBuffer());
-  }
-
   function pump() {
-    if (preparing || lost || !laid || !channel.idle()) return;
+    if (lost || !laid || !painter.idle()) return;
     const next = wanted(frames, scroll.y, frame.height, scrollDirection).find(
       (candidate) => !held.has(candidate.key) && !orders.has(candidate.key)
     );
     if (!next) return;
-    const order = { frame: next, generation };
-    orders.set(next.key, order);
-    preparing = true;
-    void guidePng(next)
-      .then((png) => {
-        if (order.generation !== generation) {
-          orders.delete(next.key);
-          return;
-        }
-        channel.send({
-          scene: next.key,
-          style: rendererStyle(next.surface),
-          size: [next.rect.width, next.rect.height],
-          offset: [next.rect.x, next.rect.y],
-          // One phase for the whole page: frames of one material share the noise field.
-          phase: PAGE_PHASE,
-          png,
-          deadlineMs: deadlineMs(),
-        });
-      })
-      .catch(() => orders.delete(next.key))
-      .finally(() => {
-        preparing = false;
-        pump();
-      });
+    orders.set(next.key, { frame: next, generation });
+    painter.order({
+      frame: next,
+      style: rendererStyle(next.surface),
+      // One phase for the whole page: frames of one material share the noise field.
+      phase: PAGE_PHASE,
+      deadlineMs: deadlineMs(),
+      generation,
+    });
   }
 
   // The viewport, and the frame it is painted as.
@@ -485,11 +461,32 @@ export async function main(): Promise<void> {
   });
 
   // The frame loop: settle the scroll and the lift, pick the frames on screen, draw.
-  const stats = { frames: 0, worstGapMs: 0, last: 0, keyframes: 0, scrollY: 0, sections: 0 };
+  const stats = {
+    frames: 0,
+    worstGapMs: 0,
+    last: 0,
+    keyframes: 0,
+    scrollY: 0,
+    sections: 0,
+    uploadMs: 0,
+    layoutMs: 0,
+    gapAt: '',
+    /** Frames the plan holds, and how many of them the presenter holds. */
+    planned: 0,
+    /** CSS px per model px: what a test maps the box tree through. */
+    scale: 1,
+    /** The choices in document model px, for a test to aim at. */
+    choices: [] as readonly Choice[],
+    /** The document's height in model px. */
+    documentHeight: 0,
+  };
   (globalThis as { __rtd?: typeof stats }).__rtd = stats;
   const tick = (now: number) => {
     requestAnimationFrame(tick);
-    if (stats.last) stats.worstGapMs = Math.max(stats.worstGapMs, now - stats.last);
+    if (stats.last && now - stats.last > stats.worstGapMs) {
+      stats.worstGapMs = now - stats.last;
+      stats.gapAt = `${Math.round(now)}ms keyframes=${held.size}`;
+    }
     const dt = stats.last ? now - stats.last : 0;
     stats.last = now;
     stats.frames += 1;
@@ -528,6 +525,10 @@ export async function main(): Promise<void> {
     stats.keyframes = held.size;
     stats.scrollY = scroll.y;
     stats.sections = sections.length;
+    stats.planned = frames.length;
+    stats.scale = 1 / frame.scale;
+    stats.choices = choices;
+    stats.documentHeight = laid.rect.height;
     presenter.draw({
       scroll: { x: 0, y: scroll.y },
       viewport: { width: frame.width, height: frame.height },

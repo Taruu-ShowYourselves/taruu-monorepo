@@ -1,0 +1,101 @@
+/**
+ * The painter (docs/REAL_TIME_DIFFUSION_UI.md §7): guide painting, the
+ * channel to the renderer and keyframe decoding, in a Worker, so a frame's
+ * sketch and encode never take the main thread past the frame gap. The main
+ * thread hands it the page's box tree and orders frames; keyframes come back
+ * as ImageBitmaps, transferred.
+ */
+
+import type { Laid } from '../layout';
+import type { Direction } from '../text';
+import type { PlannedFrame } from './frames';
+
+export interface PainterInit {
+  readonly type: 'init';
+  readonly service: string;
+  readonly fonts: Readonly<Record<'heebo' | 'assistant', string>>;
+  readonly direction: Direction;
+  readonly zoom: number;
+}
+
+export interface PainterPage {
+  readonly type: 'page';
+  readonly laid: Laid;
+  readonly generation: number;
+}
+
+export interface PainterOrder {
+  readonly type: 'order';
+  readonly frame: PlannedFrame;
+  readonly style: string;
+  readonly phase: number;
+  readonly deadlineMs: number;
+  readonly generation: number;
+}
+
+export type ToPainter = PainterInit | PainterPage | PainterOrder;
+
+export type FromPainter =
+  | { readonly type: 'ready' }
+  | { readonly type: 'idle' }
+  | {
+      readonly type: 'frame';
+      readonly key: string;
+      readonly generation: number;
+      readonly bitmap: ImageBitmap;
+    }
+  | { readonly type: 'failed'; readonly key: string };
+
+export interface Painter {
+  /** Ready, nothing in flight. */
+  idle(): boolean;
+  page(laid: Laid, generation: number): void;
+  order(order: Omit<PainterOrder, 'type'>): void;
+}
+
+export interface PainterOptions {
+  readonly url: string;
+  readonly init: Omit<PainterInit, 'type'>;
+  readonly onFrame: (key: string, generation: number, bitmap: ImageBitmap) => void;
+  readonly onFailed: (key: string) => void;
+  readonly onIdle: () => void;
+}
+
+export function startPainter({ url, init, onFrame, onFailed, onIdle }: PainterOptions): Painter {
+  const worker = new Worker(url, { type: 'module' });
+  let ready = false;
+  let busy = false;
+  worker.onmessage = ({ data }: MessageEvent<FromPainter>) => {
+    switch (data.type) {
+      case 'ready':
+        ready = true;
+        onIdle();
+        break;
+      case 'idle':
+        busy = false;
+        onIdle();
+        break;
+      case 'frame':
+        busy = false;
+        onFrame(data.key, data.generation, data.bitmap);
+        onIdle();
+        break;
+      case 'failed':
+        busy = false;
+        onFailed(data.key);
+        onIdle();
+        break;
+    }
+  };
+  worker.postMessage({ type: 'init', ...init } satisfies PainterInit);
+  return {
+    idle: () => ready && !busy,
+    page(laid, generation) {
+      worker.postMessage({ type: 'page', laid, generation } satisfies PainterPage);
+    },
+    order(order) {
+      busy = true;
+      worker.postMessage({ type: 'order', ...order } satisfies PainterOrder);
+    },
+  };
+}
