@@ -458,14 +458,13 @@ worker → the old `apps/web` surface removed and its e2e spec moved.
 
 ## 12. Open decisions
 
-- **Noise `offset`** in the render request (§3): the service change and
-  bench23's third arm, with peak memory at the 1536 side recorded.
+- **bench23's third arm**: per-section frames with the noise `offset` against
+  one frame, with peak memory at the 1536 side recorded.
 - **A second glyph ink** (the press red) - a second glyph channel in the guide,
   its gain in the service, a contrast bench at the floor.
 - **Raising the type weight** above 400 for headlines - a bench at the floor.
-- **Font files**: `Heebo[wght].ttf` and `Assistant[wght].ttf` live in
-  `apps/web/assets/fonts`; both apps read them, so they belong in
-  `packages/design-tokens/fonts`.
+- **The grid pass** (§6) - when a component needs `fr` tracks; none does yet.
+- **Cache Storage** for the static sections' keyframes across visits.
 - **Exposure**: the poc is not linked from the site; docs/ZERO_DOM.md §11 holds.
 
 ## Second-opinion log
