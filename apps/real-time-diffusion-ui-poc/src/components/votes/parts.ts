@@ -15,7 +15,7 @@ import { sourceFacts } from '@sync/civic/press/sourceFacts';
 import type { BoxElement, Element, TextElement } from '../../layout';
 import type { FontSpec } from '../../text';
 import { ANSWER_SYMBOLS } from '../../tokens';
-import type { DeskName, Target } from '../meta';
+import type { DeskName, Press, Target } from '../meta';
 import {
   choice,
   column,
@@ -69,6 +69,8 @@ export const question = (desk: DeskName, item: CivicBallot): Target => ({
 
 /** An answer cell's hover (§13.5): the cell fills with ink, its label punched to paper. */
 export const ANSWER_HOVER: HoverSpec = { fill: { ink: 'ink' } };
+/** `.answer:active`: the red, its label to paper, down by the rule (`translateY(var(--np-rule))`). */
+export const ANSWER_PRESS: Press = { fill: { ink: 'red' }, move: { rule: 'rule' } };
 /** `.topicLink:hover`: the red, underlined at 0.08em. */
 export const TOPIC_LINK_HOVER: HoverSpec = { ink: 'red', underline: { em: 0.08 } };
 /** `.sourceLink:hover`: the red, its hair underline in the red. */
@@ -167,6 +169,7 @@ export function answers(t: Theme, item: CivicBallot, props: AnswersProps): BoxEl
         choice(t, option.label, {
           id: `${props.id}:answer:${option.id}`,
           hover: ANSWER_HOVER,
+          press: ANSWER_PRESS,
           target: { kind: 'leaves', path: topicPath(item.vote.id, option.id) },
           step: size.step,
           role: 'display',

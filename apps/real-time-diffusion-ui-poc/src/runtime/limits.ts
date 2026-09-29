@@ -33,7 +33,7 @@ export const RUNTIME = {
     /**
      * Keyframes held on the GPU, as bytes: the frame array's layers are what
      * this holds at the frame size (a 1536 x 1536 layer is 9.4 MB), at most
-     *  (the shader's uniform arrays; WebGL2 guarantees 256).
+     * `layersMax` (the shader's uniform arrays, three vectors a layer).
      */
     budgetBytes: 256 * 1024 * 1024,
     layersMax: 32,
@@ -47,14 +47,14 @@ export const RUNTIME = {
     spareLayers: 1,
     /** A frame's newer keyframe crossfades in for this long. */
     crossfadeMs: 220,
-    /** Hover and focus magnify the choice's own pixels by up to this share. */
-    lift: 0.06,
-    /** A press presses them in by this share. */
-    press: -0.04,
-    /** Lift and press ease toward their target with this time constant. */
-    liftMs: 90,
-    /** The share of a choice's box past which the lift tapers to nothing. */
-    liftTaper: 0.35,
+    /**
+     * Elements posed at once (docs/RTD_ANIMATION.md §4): the choice the
+     * pointer presses or points at, the one the keyboard focuses, and the two
+     * a snap transition leaves returning behind a pointer crossing a row of
+     * answers; ranked, so a fifth waits a snap for a slot. Fewer where the
+     * device's fragment uniforms hold fewer (ten vectors a pose).
+     */
+    poses: 4,
   },
   drift: {
     /**

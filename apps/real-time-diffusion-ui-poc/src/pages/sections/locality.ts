@@ -25,6 +25,7 @@ import {
   spacer,
   text,
   type Locale,
+  type Press,
   type Target,
   type Theme,
 } from '../../components';
@@ -58,6 +59,8 @@ export const LOCALITY = {
   stackBelowPx: 800,
   /** `.chip`: the body face at this weight. */
   chipWeight: 600,
+  /** `.chip:active`: `transform: scale(0.96)`. */
+  chipPress: { move: { scale: 0.96 } } satisfies Press,
 } as const;
 
 /** A hair-ruled quiet link (`.quiet`): the label in the meta face over its own rule. */
@@ -133,6 +136,7 @@ export function localityPanel(t: Theme, locale: Locale, locality: Locality): Ele
             target: { kind: 'acts', act: 'town', town: name },
             step: SMALL,
             weight: LOCALITY.chipWeight,
+            press: LOCALITY.chipPress,
           }),
         ],
         { radius: t.radius('pill') }

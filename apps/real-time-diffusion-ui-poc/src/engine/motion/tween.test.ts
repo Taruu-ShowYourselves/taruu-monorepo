@@ -2,18 +2,13 @@ import { press } from '@sync/design-tokens';
 import { describe, expect, it } from 'vitest';
 import { RUNTIME } from '../../runtime/limits';
 import { MOTION } from '../../tokens/motion';
-import { follow, leaving, progress, TRANSITIONS, tween, type Timed } from './index';
+import { leaving, progress, TRANSITIONS, tween, type Timed } from './index';
 
 const linear: Timed = { ms: 200, ease: 'linear' };
 const eased: Timed = { ms: 200, ease: press.motion.ease };
 
 describe('the transitions table', () => {
   it('reads every span and curve off the press tokens and the presenter limits', () => {
-    expect(TRANSITIONS.lift).toEqual({
-      timeMs: RUNTIME.present.liftMs,
-      amount: RUNTIME.present.lift,
-    });
-    expect(TRANSITIONS.press.amount).toBe(RUNTIME.present.press);
     expect(TRANSITIONS.variant.ms).toBe(RUNTIME.present.crossfadeMs);
     expect(TRANSITIONS.keyframe.ms).toBe(RUNTIME.present.crossfadeMs);
     expect(TRANSITIONS.reveal).toEqual({ ms: MOTION.dockRevealMs, ease: MOTION.easeReveal });
@@ -58,19 +53,5 @@ describe('progress and tween', () => {
       1
     );
     expect(leaving(until, 1100, linear, true)).toBe(0);
-  });
-});
-
-describe('follow', () => {
-  it('approaches its target by the time constant each tick, from wherever it is', () => {
-    const one = follow(0, 1, TRANSITIONS.lift.timeMs, TRANSITIONS.lift, false);
-    expect(one).toBeCloseTo(1 - Math.exp(-1));
-    const interrupted = follow(one, 0, TRANSITIONS.lift.timeMs, TRANSITIONS.lift, false);
-    expect(interrupted).toBeCloseTo(one * Math.exp(-1));
-    expect(follow(0, 1, 0, TRANSITIONS.lift, false)).toBe(0);
-  });
-
-  it('is at its target under reduced motion', () => {
-    expect(follow(0, 1, 1, TRANSITIONS.press, true)).toBe(1);
   });
 });

@@ -4,6 +4,7 @@
  * to pick an ink; the runtime reads it to hit-test and to act.
  */
 
+import type { press } from '@sync/design-tokens';
 import type { LedgerMarkKind } from '@sync/civic/press/ledger-marks';
 import type { MotifKind } from '@sync/civic/press/field';
 import type { Element } from '../layout';
@@ -86,6 +87,17 @@ export interface StateSheet {
   readonly disabled?: boolean;
 }
 
+/**
+ * A choice's press (the site's `:active`; docs/RTD_ANIMATION.md §2): a fill
+ * it turns, its glyphs to paper, and a move - down by a rule (`translateY`)
+ * or scaled about its centre. The presenter poses it within a frame; the
+ * model paints no press, so it is no painted state and no key reads it.
+ */
+export interface Press {
+  readonly fill?: { readonly ink: StateInk };
+  readonly move?: { readonly rule: keyof typeof press.rules } | { readonly scale: number };
+}
+
 /** The row a sheet prints in a state: focus falls back to hover. */
 export const stateRow = (sheet: StateSheet | undefined, state: PaintedState): Hover | undefined =>
   state === 'focus' ? (sheet?.focus ?? sheet?.hover) : sheet?.hover;
@@ -97,6 +109,8 @@ export type Meta =
       readonly states?: StateSheet;
       /** Composed selected: a tab showing, an option answered; prints the sheet's `selected` row. */
       readonly selected?: boolean;
+      /** Its press, posed by the presenter (docs/RTD_ANIMATION.md §4); the digest does not read it. */
+      readonly press?: Press;
     }
   | { readonly role: 'mark'; readonly symbol: AnswerSymbol }
   /** A rule: printed in the glyph ink, since a line in the layout ink splits the scene. */

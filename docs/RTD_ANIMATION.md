@@ -1,0 +1,250 @@
+# The animation engine
+
+The canvas homepage (`apps/real-time-diffusion-ui-poc`, docs/REAL_TIME_DIFFUSION_UI.md)
+paints every pixel with a diffusion model. This document specifies how it
+moves: the engine that gives every component its feedback and every section
+its motion, at the capability level of GSAP, anime.js and Motion (formerly
+Framer Motion), without a DOM. It extends docs/RTD_ENGINES.md §7 (the motion
+table) and §2 (the state sheet).
+
+## 1. The problem
+
+The site answers a pointer inside one frame: its `:hover` and `:active`
+rules change colours and transforms over its snap transition
+(`--np-dur-snap`, `--np-ease`). A painted state on the canvas is a variant
+keyframe the model paints on demand, and it lands a model round trip after
+the pointer arrives; a press is over before one could land. So feedback
+within a frame has to be an operation on pixels the model has already
+painted, and every feedback the site uses is one.
+
+## 2. What the site does, and what the canvas does with it
+
+The site's feedback, read off its stylesheets, is declared by each component
+beside its state sheet; no amount is chosen here.
+
+| Component | State | The site's rule | The canvas's operation |
+|---|---|---|---|
+| Answer (`CivicVotes.module.css` `.answer`) | hover | ink fill, paper text | reprint the box in ink with its glyphs to paper |
+| Answer | press (`:active`) | red fill, paper text, `translateY(var(--np-rule))` | reprint in red, move the cell down one rule |
+| Button (`NewsButton` `.btn`) | hover | the other ink's fill, paper label | reprint in the other ink |
+| Button | press | `translateY(1px)` | move down one hair rule |
+| Chip (`LocalityDesk` `.chip`) | press | `scale(0.96)` | scale the chip about its centre |
+| Red and ink links (`.quiet`, `.routeCta`, the dock's links) | hover | the label in another ink | reprint the label's ink |
+| Answer | disabled (`[aria-disabled]`) | `opacity: 0.6` | fade toward the surface's paper |
+| Every rule above | transition | `var(--np-dur-snap) var(--np-ease)` | the `snap` transition |
+| Every rule above | reduced motion | `transition: none` | instant |
+
+Every operation is either a **warp** (where the presenter reads the
+keyframe: move, scale, rotate) or a **palette map** of the pixels it reads.
+The model's pixels are moved and reprinted, never drawn from nothing: an
+underline or a ring the site adds arrives with the painted variant.
+
+## 3. Capability target
+
+The engine offers the vocabulary GSAP, anime.js and Motion share, named as
+they name it, so a transition written for any of them is written the same
+way here. The matrix of the three libraries' current capabilities, with its
+sources, is §9.
+
+| Capability | This engine |
+|---|---|
+| Eases | Every Penner family in, out, in-out and out-in; power by exponent; back with overshoot; elastic with amplitude and period; bounce; steps with CSS jump terms; cubic Bézier; CSS `linear()` points; Motion's `anticipate`. `parseEase` reads GSAP's (`power2.out`, `back.out(1.7)`), anime.js's (`outQuad`, `out(3)`, `inOutElastic(1, .5)`) and Motion's (`easeOut`, `backOut`, `[x1, y1, x2, y2]`) spellings, and refuses a name none of them uses. |
+| Springs | Closed-form damped oscillator: stiffness, damping, mass, initial velocity, rest delta and speed; Motion's perceptual spring (visual duration and bounce). Seekable: a spring is a function of time, not a stepped state. |
+| Tweens and keyframes | `fromTo`; keyframes with positions (Motion's `times`) and an ease per segment; delay; speed (GSAP `timeScale`, anime.js `playbackRate`); reverse; repeat with count or for ever, `loop`, `reverse` (GSAP `yoyo`, anime.js `alternate`) and `mirror`, and a delay between passes. |
+| Timelines | GSAP's position grammar: absolute, `+=`/`-=` from the end, `<`/`>` from the previous start and end with an offset or a share (`<25%`), labels with offsets, a share of the placed animation after `+=`/`-=`; nesting. anime.js's and Motion's positions translate onto it. |
+| Stagger | `each` or `amount`; from the start, the centre, the end, the edges, an index, or a seeded random order; a grid measured by distance or along one axis; an ease; a start offset. |
+| Values | Numbers; colours mixed in OKLab, where the three mix in RGB (§9); records key by key. |
+| Live values | A value that follows a moving target from where it is, carrying its velocity into a spring (Motion's motion values and `useSpring`, anime.js `createAnimatable`, GSAP `quickTo`). Interruptible by construction. |
+| Gestures | hover, press, keyboard focus, disabled, in view: the interaction engine's state (RTD_ENGINES §6) selects each choice's pose. |
+| Scroll | A section's progress through the viewport drives a timeline (GSAP ScrollTrigger's scrub, anime.js `onScroll`, Motion `scroll()`); entering the viewport plays a reveal once. |
+| Layout | An element whose box moves between two layouts animates from the old box to the new one (Motion's `layout`, GSAP Flip). |
+| Presence | A root that leaves plays its exit pose before it goes (Motion's `AnimatePresence`). |
+| Reduced motion | Every transition is instant, as the site's stylesheet makes them. |
+
+## 4. Architecture
+
+The engine is layered, each layer pure and tested on its own, and it lands
+inside the layers that already own each concern.
+
+**The core** (`engine/motion/`): `easing`, `spring`, `animation` (the
+`Animation<T>` type: a duration and a value at every elapsed ms, and its
+combinators), `mix`, `timeline`, `stagger`, `value` (live values and their
+`Transition`: spring, tween, instant). No clock, no DOM, no canvas; every
+function takes the time it answers for.
+
+**Poses** (`pose.ts`). A pose is what the presenter can do to an element's
+pixels:
+
+```ts
+interface Pose {
+  x: number; y: number;          // model px
+  scale: number;                 // about the body's centre
+  rotate: number;                // degrees
+  opacity: number;               // 1 the painted pixel, 0 the surface's paper
+  back: Rgb; fore: Rgb; accent: Rgb;  // the palette it prints in
+}
+```
+
+A painted element is its paper (`back`), its ink (`fore`) and its accent
+(the red of its marks, or the ink where the red is its paper or ink). Rest
+is the identity: the palette it was painted in, nothing moved.
+
+**Palette maps** (`palette.ts`). A pixel is a mix of the three colours plus
+what no mix explains (the paper's grain, the encoder's noise). The map from
+a painted palette to a posed one is the affine map of colour space that
+takes each colour to its counterpart and leaves the rest alone: with S the
+painted inks less the paper and D the posed ones, A = D·S⁺ + (I − S·S⁺) and
+out = A·(c − back) + back′, computed in the texture's sRGB-encoded values,
+where a glyph's coverage mixes its ink and paper linearly. The same palettes
+give the identity; opacity folds in as a fade toward the paper.
+
+**The motion sheet** (`sheet.ts`). Each choice's pose per state, derived
+once from what its component declares: the state sheet's rows (a `fill` row
+prints the box in that ink with glyphs and marks to the knockout's paper, an
+`ink` row prints the label in that ink, underlines and edges alone pose
+nothing) and its `press` (`Meta.choice.press`: a fill, and a move by a rule
+or a scale), which starts from the hover as the site's `:active` wins the
+cascade over its `:hover`. The press sits on the meta beside the state
+sheet; the digest does not read it, so declaring motion re-keys nothing.
+Each choice's painting (its palette at rest and its knockout's paper) and
+body (its box, or the frame or fill that holds only it: an answer's cell)
+come from the box tree when choices are flattened (`runtime/hit.ts`).
+
+**The driver** (`drive.ts`): a pure reducer. Each tick the runtime aims the
+choice the reader presses at its press pose, the one pointed at at its
+hover, the one the keyboard focuses at its focus row (the state sheet's
+focus falls back to hover); the driver retargets their live values from
+where they are, sends every element no longer aimed back to rest on its last
+transition, and drops what is at rest and settled. Colours travel in OKLab.
+A touch that turns into a scroll presses nothing.
+
+**The presenter's pose layer** (`runtime/present.ts`). For up to `poses`
+elements a frame, ranked by what the reader presses, then points at, then
+focuses, then what is returning, nearer the viewport's centre first within
+each, the fragment shader:
+
+1. finds, per space (document and viewport), the pose whose moved body
+   holds the point and reads the keyframes at the body point it shows;
+2. where a moved body left the point, reads the surface just past the
+   body's nearest edge, mirrored in, so the paper keeps its grain;
+3. puts each layer's pixels in the element's box through the palette map
+   from the palette that layer was painted in (the rest palette, or the
+   painted state's for its variant keyframe) to the pose's.
+
+The rest and variant layers then crossfade as they always have, so the
+model's own painting takes over from the map with no coupling between the
+two: once the variant has landed, its map is the identity. Moves land on
+whole texels, so a pressed label is not resampled soft. Covering frames
+crossfade within their stack; nothing under them is combined in. The box a
+palette prints in is the choice's own box, the rect its painted variant
+fills; the body that moves is its cell.
+
+**Scroll and reveal.** The driver reads each section's progress through the
+viewport (0 as its top meets the viewport's bottom, 1 as its bottom leaves
+the top: ScrollTrigger's `top bottom` to `bottom top`) and samples any
+timeline the section declares at that progress. A section entering the view
+the first time plays its reveal: its rows fade and rise from the paper,
+staggered from the top (`stagger`, `from: 'start'`), over the site's reveal
+transition.
+
+**Layout.** On a recompose, a choice whose body moved plays from its old box
+to its new one: its pose starts at the old offset and scale and springs to
+none.
+
+**Presence.** An overlay root that stops being composed keeps its last frame
+while its exit pose plays, then goes.
+
+## 5. Budget and performance
+
+A layer takes three uniform vectors and a pose ten (body, box, warp, space,
+two palette maps of three). The presenter reads the device's
+`MAX_FRAGMENT_UNIFORM_VECTORS` when it compiles and takes `RUNTIME.present.poses`
+(four: the pressed or pointed choice, the focused one, and two a snap leaves
+returning), or fewer where the device holds fewer; WebGL2's guaranteed 224
+holds 32 layers and 12 poses. The shader tests at most two passes over the
+poses per space, then one 3×3 map per layer read. The driver's work per tick
+is one retarget per changed aim and one sample per moving pose. Nothing in
+the engine asks the model for pixels. A3 holds with the pose layer on.
+
+## 6. Accessibility
+
+Reduced motion makes every transition instant: poses still change (a pressed
+answer still shows pressed), they do not move. Focus shows under the painted
+ring, as the state sheet prints it; its pose prints the focus row until the
+ring lands. Nothing animates that the reader did not cause or that the site
+does not animate.
+
+## 7. Acceptance
+
+Unit: the core under every builder and combinator; the palette map (each
+colour to its counterpart, mixes to the same mix, grain through, identity,
+fade); the motion sheet from each row and press; the driver (aim, retarget
+mid-move, return to rest, drop when settled, instant, ranking); the reducer
+(a touch scroll presses nothing).
+
+E2E A16: pointed at, the join door's pose is aimed within two frames and,
+over the snap transition, its red prints as the ink before its painted
+variant can land; pressed, it moves down one hair rule; left while held, it
+returns to rest within the snap and its pose is dropped; with reduced motion
+the pose is the hover's at once; the document stays one canvas. A17: a
+section entering the viewport the first time reveals its rows in order from
+the top; scrolled back, it does not again.
+
+## 8. Landing order
+
+1. The core: easing, spring, animation, mix, timeline, stagger, live values.
+   Standing.
+2. Poses, palette maps, motion sheets, the driver and the presenter's pose
+   layer, in place of the lift. A16. Standing.
+3. Scroll progress and reveal. A17.
+4. Layout and presence.
+
+Open: the state sheet's `.topicLink` and `.sourceLink` hovers print the
+label red where the site turns only the underline red
+(`CivicVotes.module.css` `.sourceLink:hover, .topicLink:hover`); the rows
+are corrected with the civic section's next re-key. A painted `fill` covers
+the choice's box where the site fills the whole cell; the state sheet's fill
+moves to the body with the same re-key.
+
+## 9. The three libraries' current capabilities
+
+Checked 2026-09-29 against GSAP 3.15.0, anime.js 4.5.0 and Motion 13.4.5:
+GSAP and anime.js from their documentation, Motion from its published
+source (`motion-dom`, `framer-motion`, `motion-utils`) and changelog, and
+versions from the npm registry. Sources at the end of the section.
+
+| Area | GSAP | anime.js | Motion | This engine |
+|---|---|---|---|---|
+| Default tween | 500 ms, `power1.out` | 1000 ms, `out(2)` | transforms spring; other values 300 ms | the site's `snap` (120 ms, `--np-ease`); defaults are the site's, not a library's |
+| Eases | Penner families in/out/inOut, `back(s)`, `elastic(a, p)`, `steps(n)`; CustomEase | `in`/`out`/`inOut`/`outIn` by power (1.675 unnamed); Penner families in all four; `cubicBezier`, `linear()`, `steps` | `easeIn`/`easeOut`/`easeInOut` Béziers (.42, .58), circ, back, `anticipate`; Bézier arrays; `steps(n, jump)` | every family in the four directions; `parseEase` reads the three spellings |
+| Spring | none (elastic ease, physics plugins) | `spring()`: perceived (bounce, duration) or physical (mass 1, stiffness 100, damping 10) | stiffness 100, damping 10, mass 1; or visual duration and bounce; rest speed and delta | closed form, physical or perceptual, settled by energy |
+| Keyframes, repeat | keyframe arrays or percentages; `repeat`, `yoyo`, `repeatDelay` | value and percentage keyframes; `loop`, `alternate`, `loopDelay` | values with `times` and per-segment eases; `repeatType` loop, reverse, mirror | the union: positions, per-segment eases, loop, reverse, mirror, delay |
+| Timeline positions | absolute, `+=`/`-=`, `<`/`>` (previous start/end) with offsets and shares, labels | `<` the previous end, `<<` its start, `+=`/`-=`, labels | `at`: seconds, `+x`/`-x` from the previous end, `<` its start, labels | GSAP's grammar natively; `animePosition` and `motionAt` translate the other two |
+| Stagger | `each`/`amount`, `from` (start, centre, end, edges, random, index), grid and axis, ease | value or range, `from`, grid in two or three axes, ease, `jitter`, `seed` | `stagger(each, {from, ease, startDelay})` | `each`/`amount`, every `from`, grid by distance or axis, ease, seeded random |
+| Colour | gamma RGB (HSL when given HSL) | approximately linear RGB | approximately linear RGB; modern formats via the browser | OKLab: lightness holds through the mix |
+| Live values | `quickTo` (restarts, no velocity) | `createAnimatable` (numbers) | motion values; new animations inherit velocity | tracks retarget from where they are and carry velocity into a spring |
+| Gestures | Observer (events, no states) | draggable only | `whileHover`, `whileTap`, `whileFocus`, `whileInView`, `whileDrag` | the interaction engine's state selects each choice's pose |
+| Scroll | ScrollTrigger (`top bottom` to `bottom top`, scrub, pin, snap) | `onScroll` (enter, leave, sync) | `scroll()`, `inView`, native scroll timelines | section progress drives a timeline; a reveal on first entry |
+| Layout, presence | Flip | `createLayout` (350 ms, `inOut(3.5)`), enter and leave | `layout`, `layoutId`, `AnimatePresence` | box-to-box on recompose; an exit pose before a root goes |
+| Reduced motion | `matchMedia`, by hand | scope media queries, by hand | `reducedMotion: "user"` makes transforms instant, other values still move | every transition instant, as the site's stylesheet makes them |
+| Output | JavaScript on requestAnimationFrame | JavaScript, WAAPI opt-in | WAAPI for opacity, transform, filter, colour; JavaScript otherwise | the presenter's shader: every pose is a uniform, no pixels re-painted |
+
+Not carried: GSAP's CustomEase and friends (a curve here is a function or
+CSS `linear()` points), anime.js's `'*='` position multiplier, and text
+splitting (the model paints the text; per-glyph motion needs glyph boxes the
+guide does not yet export).
+
+Sources: gsap.com/docs/v3 (Tween, Timeline, Eases, Staggers, keyframes,
+quickTo, InertiaPlugin, Observer, Draggable, ScrollTrigger, Flip, SplitText,
+matchMedia, ticker) and gsap.com/blog/3-15; animejs.com/documentation
+(tween parameters, easings and spring, time position, stagger, keyframes,
+colour values, animatable, draggable, onScroll, layout, splitText, scope,
+web animation API) and the v4.5.0 release notes; github.com/motiondivision/motion
+CHANGELOG and the npm source of `motion-dom`, `framer-motion`, `motion-utils`
+13.4.5; registry.npmjs.org for `gsap`, `animejs`, `motion`.
+
+## Second-opinion log
+
+| Reviewer | Scope | Date | Outcome |
+|---|---|---|---|
+| Plan agent (second opinion) | Pose layer, handover with painted variants, colour transform on model pixels, stacking, uniform budget, driver | 2026-09-29 | Incorporated: per-layer palette maps, mirrored vacated reads, covering-stack crossfade, priority ranking, device uniform check, whole-texel moves, touch-scroll press |

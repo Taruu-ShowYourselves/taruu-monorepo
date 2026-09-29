@@ -285,6 +285,14 @@ exports[`the closing board > prints the empty line when nothing closes, and the 
                               "id": "local:closing:a:answer:o1",
                               "kind": "box",
                               "meta": {
+                                "press": {
+                                  "fill": {
+                                    "ink": "red",
+                                  },
+                                  "move": {
+                                    "rule": "rule",
+                                  },
+                                },
                                 "role": "choice",
                                 "states": {
                                   "hover": {
@@ -362,6 +370,14 @@ exports[`the closing board > prints the empty line when nothing closes, and the 
                               "id": "local:closing:a:answer:o2",
                               "kind": "box",
                               "meta": {
+                                "press": {
+                                  "fill": {
+                                    "ink": "red",
+                                  },
+                                  "move": {
+                                    "rule": "rule",
+                                  },
+                                },
                                 "role": "choice",
                                 "states": {
                                   "hover": {
@@ -439,6 +455,14 @@ exports[`the closing board > prints the empty line when nothing closes, and the 
                               "id": "local:closing:a:answer:o3",
                               "kind": "box",
                               "meta": {
+                                "press": {
+                                  "fill": {
+                                    "ink": "red",
+                                  },
+                                  "move": {
+                                    "rule": "rule",
+                                  },
+                                },
                                 "role": "choice",
                                 "states": {
                                   "hover": {

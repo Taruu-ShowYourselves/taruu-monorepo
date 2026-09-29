@@ -2,12 +2,19 @@
  * The presenter (docs/REAL_TIME_DIFFUSION_UI.md §7): one WebGL2 canvas that
  * shows model keyframes and nothing else. Keyframes live as layers of one
  * texture array at the frame size; each fragment maps display -> document
- * (scroll, then the lift in document space) and takes a convex combination of
- * the frames covering it - weight 1 inside a frame's clip, a crossfade as two
- * layers weighted (1 - t), t. No colour is computed; nothing but keyframes is
- * uploaded; a pixel no frame covers presents nothing.
+ * (scroll) and takes a convex combination of the frames covering it - weight
+ * 1 inside a frame's clip, a crossfade as two layers weighted (1 - t), t.
+ *
+ * The pose layer (docs/RTD_ANIMATION.md §4) moves and reprints posed
+ * elements' pixels: a point inside a posed body's moved image reads the body
+ * point it shows; a point the body left reads the surface just past the
+ * body's nearest edge, mirrored in; each layer's pixels in the element's box
+ * go through the palette map from the palette that layer was painted in (at
+ * rest, or the painted state's variant) to the pose's. Nothing but keyframes
+ * is uploaded; a pixel no frame covers presents nothing.
  */
 
+import type { Affine } from '../engine/motion/palette';
 import type { Rect } from '../layout';
 import { RUNTIME } from './limits';
 
@@ -28,6 +35,8 @@ export interface Shown {
   readonly clip: { readonly top: number; readonly bottom: number };
   readonly weight: number;
   readonly covers?: boolean;
+  /** A painted state's variant (§13.5): its posed elements map from the variant's palette. */
+  readonly variant?: boolean;
   /**
    * Where it stacks (docs/RTD_ENGINES.md §10): the document at 0, each
    * overlay root above by its place in the registry. The higher is drawn.
@@ -43,10 +52,24 @@ export interface Shown {
 export const drawOrder = (frames: readonly Shown[]): Shown[] =>
   [...frames].sort((a, b) => b.stack - a.stack);
 
-/** A box in document model px, magnified at its centre; positive lifts, negative presses. */
-export interface Lift {
+/**
+ * A posed element: its body (what moves) and its box (where its palette
+ * prints), in model px of its space, the move about the body's centre, and
+ * the palette maps for the layers painted at rest and in its variant.
+ */
+export interface ShownPose {
+  readonly space: 'document' | 'viewport';
+  readonly body: Rect;
   readonly box: Rect;
-  readonly amount: number;
+  readonly move: {
+    readonly x: number;
+    readonly y: number;
+    readonly scale: number;
+    /** Degrees. */
+    readonly rotate: number;
+  };
+  readonly rest: Affine;
+  readonly variant: Affine;
 }
 
 export interface Scene {
@@ -55,7 +78,8 @@ export interface Scene {
   /** The viewport in model px. */
   readonly viewport: { readonly width: number; readonly height: number };
   readonly frames: readonly Shown[];
-  readonly lift: Lift | null;
+  /** Ranked: the presenter's budget takes the first (`poses`). */
+  readonly poses: readonly ShownPose[];
 }
 
 export interface Presenter {
@@ -71,6 +95,8 @@ export interface Presenter {
   release(held: Held): void;
   resize(width: number, height: number): void;
   draw(scene: Scene): void;
+  /** Elements it poses at once: `RUNTIME.present.poses`, or fewer where the device's uniforms hold fewer. */
+  readonly poses: number;
 }
 
 const { layersMax: LAYERS } = RUNTIME.present;
@@ -85,7 +111,26 @@ void main() {
   gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
-const FRAGMENT = `#version 300 es
+/** Uniform vectors the shader takes besides its arrays: scroll, viewport and the two counts. */
+const FIXED_VECTORS = 4;
+/** Uniform vectors a layer takes: its rect, its bounds, its info. */
+const LAYER_VECTORS = 3;
+/** Uniform vectors a pose takes: body, box, warp, space and two palette maps of three. */
+const POSE_VECTORS = 10;
+/** The vectors of one palette map: its three columns, each with a row of the offset. */
+const AFFINE_VECTORS = 3;
+
+/** Poses the device's fragment uniforms hold beside the layers, up to the budget. */
+export const poseSlots = (maxVectors: number): number =>
+  Math.max(
+    0,
+    Math.min(
+      RUNTIME.present.poses,
+      Math.floor((maxVectors - FIXED_VECTORS - LAYER_VECTORS * LAYERS) / POSE_VECTORS)
+    )
+  );
+
+const fragment = (poses: number) => `#version 300 es
 precision highp float;
 precision highp sampler2DArray;
 in vec2 display;
@@ -93,51 +138,111 @@ uniform sampler2DArray frames;
 uniform vec2 scroll;
 uniform vec2 viewport;
 uniform int count;
+uniform int poseCount;
 uniform vec4 rects[${LAYERS}];
-uniform vec2 clips[${LAYERS}];
-uniform vec2 sizes[${LAYERS}];
-uniform float weights[${LAYERS}];
-uniform int layers[${LAYERS}];
-uniform int covers[${LAYERS}];
-uniform vec4 liftBox;
-uniform float liftAmount;
-uniform float liftTaper;
+// clip top, clip bottom, the layer's painted share x and y
+uniform vec4 bounds[${LAYERS}];
+// weight, layer, flags (1 covers, 2 a variant), stack
+uniform vec4 infos[${LAYERS}];
+${
+  poses > 0
+    ? `uniform vec4 poseBody[${poses}];
+uniform vec4 poseBox[${poses}];
+// the move: x, y, then cos and sin of the turn over the scale
+uniform vec4 poseWarp[${poses}];
+uniform float poseSpace[${poses}];
+uniform vec4 poseRest[${poses * AFFINE_VECTORS}];
+uniform vec4 poseVariant[${poses * AFFINE_VECTORS}];`
+    : ''
+}
 out vec4 colour;
 
-vec2 lifted(vec2 p) {
-  if (liftAmount == 0.0 || p.x < liftBox.x || p.y < liftBox.y || p.x > liftBox.z || p.y > liftBox.w) return p;
-  vec2 centre = (liftBox.xy + liftBox.zw) * 0.5;
-  vec2 extentHalf = (liftBox.zw - liftBox.xy) * 0.5;
-  vec2 q = abs(p - centre) / extentHalf;
-  float taper = smoothstep(0.0, liftTaper, 1.0 - max(q.x, q.y));
-  return centre + (p - centre) / (1.0 + liftAmount * taper);
+const float DOCUMENT = 0.0;
+const float VIEWPORT = 1.0;
+
+bool inside(vec2 p, vec4 box) {
+  return p.x >= box.x && p.y >= box.y && p.x < box.z && p.y < box.w;
+}
+
+// Where a point is read under the poses of a space: the pose whose moved
+// body holds it and the body point it shows; where a moved body left it, the
+// surface just past the body's nearest edge, mirrored in; else the point.
+struct Read { int pose; vec2 at; };
+
+Read readAt(vec2 p, float space) {
+${
+  poses > 0
+    ? `  for (int i = 0; i < ${poses}; i++) {
+    if (i >= poseCount) break;
+    if (poseSpace[i] != space) continue;
+    vec4 b = poseBody[i];
+    vec4 w = poseWarp[i];
+    vec2 c = (b.xy + b.zw) * 0.5;
+    vec2 d = p - c - w.xy;
+    vec2 local = c + vec2(w.z * d.x + w.w * d.y, -w.w * d.x + w.z * d.y);
+    if (inside(local, b)) return Read(i, local);
+  }
+  for (int i = 0; i < ${poses}; i++) {
+    if (i >= poseCount) break;
+    if (poseSpace[i] != space || !inside(p, poseBody[i])) continue;
+    vec4 b = poseBody[i];
+    vec4 e = vec4(p.x - b.x, p.y - b.y, b.z - p.x, b.w - p.y);
+    float nearest = min(min(e.x, e.y), min(e.z, e.w));
+    if (nearest == e.x) return Read(-1, vec2(2.0 * b.x - p.x, p.y));
+    if (nearest == e.y) return Read(-1, vec2(p.x, 2.0 * b.y - p.y));
+    if (nearest == e.z) return Read(-1, vec2(2.0 * b.z - p.x, p.y));
+    return Read(-1, vec2(p.x, 2.0 * b.w - p.y));
+  }`
+    : ''
+}
+  return Read(-1, p);
+}
+
+// A layer's pixel in its pose's palette: from the palette the layer was
+// painted in to the palette posed, inside the element's box.
+vec3 reprinted(vec3 c, Read r, bool variant) {
+${
+  poses > 0
+    ? `  if (r.pose < 0 || !inside(r.at, poseBox[r.pose])) return c;
+  int k = r.pose * ${AFFINE_VECTORS};
+  vec4 c0 = variant ? poseVariant[k] : poseRest[k];
+  vec4 c1 = variant ? poseVariant[k + 1] : poseRest[k + 1];
+  vec4 c2 = variant ? poseVariant[k + 2] : poseRest[k + 2];
+  return clamp(mat3(c0.xyz, c1.xyz, c2.xyz) * c + vec3(c0.w, c1.w, c2.w), 0.0, 1.0);`
+    : '  return c;'
+}
 }
 
 void main() {
   vec2 onScreen = display * viewport;
-  vec2 p = lifted(scroll + onScreen);
-  vec4 sum = vec4(0.0);
+  Read onViewport = readAt(onScreen, VIEWPORT);
+  Read onDocument = readAt(scroll + onScreen, DOCUMENT);
+  vec3 sum = vec3(0.0);
   float total = 0.0;
+  // The stack of the covering frames read, once one is.
+  float covering = -1.0;
   for (int i = 0; i < ${LAYERS}; i++) {
     if (i >= count) break;
-    vec4 r = rects[i];
-    // A covering frame is read where the pixel is on screen, unlifted.
-    vec2 q = covers[i] == 1 ? onScreen : p;
-    if (q.x < r.x || q.x >= r.x + r.z || q.y < clips[i].x || q.y >= clips[i].y) continue;
-    // The layer holds the frame's painting in its top-left sizes[i] share.
-    vec2 uv = (q - r.xy) / r.zw * sizes[i];
-    vec4 painted = texture(frames, vec3(uv, float(layers[i])));
-    if (covers[i] == 1) {
-      // Covering frames come first: the first one over a pixel is the pixel,
-      // crossfaded in over whatever it covers.
-      colour = vec4(mix(sum.rgb / max(total, 1.0), painted.rgb, weights[i]), 1.0);
-      if (total == 0.0) colour = vec4(painted.rgb, 1.0);
-      return;
-    }
-    sum += weights[i] * painted;
-    total += weights[i];
+    vec4 info = infos[i];
+    int flags = int(info.z + 0.5);
+    bool covers = (flags & 1) == 1;
+    // Frames come highest stack first: a covering frame is the pixel, crossfaded
+    // with the others of its stack; what lies under it is not combined in.
+    if (covering >= 0.0 && (!covers || info.w != covering)) break;
+    // WebGL has no ternary over structures.
+    Read r = onDocument;
+    if (covers) r = onViewport;
+    vec4 rect = rects[i];
+    vec4 bound = bounds[i];
+    if (r.at.x < rect.x || r.at.x >= rect.x + rect.z || r.at.y < bound.x || r.at.y >= bound.y) continue;
+    // The layer holds the frame's painting in its top-left share.
+    vec2 uv = (r.at - rect.xy) / rect.zw * bound.zw;
+    vec3 painted = texture(frames, vec3(uv, info.y)).rgb;
+    sum += info.x * reprinted(painted, r, (flags & 2) == 2);
+    total += info.x;
+    if (covers) covering = info.w;
   }
-  colour = total > 0.0 ? vec4(sum.rgb / total, 1.0) : vec4(0.0);
+  colour = total > 0.0 ? vec4(sum / total, 1.0) : vec4(0.0);
 }`;
 
 function compile(gl: WebGL2RenderingContext, kind: number, source: string): WebGLShader {
@@ -151,6 +256,40 @@ function compile(gl: WebGL2RenderingContext, kind: number, source: string): WebG
   return shader;
 }
 
+const DEGREES = Math.PI / 180;
+
+/** The pose layer's uniforms for up to `slots` poses, packed as the shader reads them. */
+export function poseUniforms(poses: readonly ShownPose[], slots: number) {
+  const shown = poses.slice(0, slots);
+  const body = new Float32Array(Math.max(1, slots) * 4);
+  const box = new Float32Array(Math.max(1, slots) * 4);
+  const warp = new Float32Array(Math.max(1, slots) * 4);
+  const space = new Float32Array(Math.max(1, slots));
+  const rest = new Float32Array(Math.max(1, slots) * AFFINE_VECTORS * 4);
+  const variant = new Float32Array(Math.max(1, slots) * AFFINE_VECTORS * 4);
+  const corners = (r: Rect) => [r.x, r.y, r.x + r.width, r.y + r.height];
+  // Each column of the map with a row of its offset.
+  const columns = (map: Affine) =>
+    [0, 1, 2].flatMap((c) => [
+      map.m[c * 3] ?? 0,
+      map.m[c * 3 + 1] ?? 0,
+      map.m[c * 3 + 2] ?? 0,
+      map.b[c] ?? 0,
+    ]);
+  shown.forEach((pose, i) => {
+    const { x, y, rotate } = pose.move;
+    // A scale of zero has no inverse: the smallest positive one shows nothing either.
+    const scale = Math.max(pose.move.scale, Number.EPSILON);
+    body.set(corners(pose.body), i * 4);
+    box.set(corners(pose.box), i * 4);
+    warp.set([x, y, Math.cos(rotate * DEGREES) / scale, Math.sin(rotate * DEGREES) / scale], i * 4);
+    space[i] = pose.space === 'viewport' ? 1 : 0;
+    rest.set(columns(pose.rest), i * AFFINE_VECTORS * 4);
+    variant.set(columns(pose.variant), i * AFFINE_VECTORS * 4);
+  });
+  return { count: shown.length, body, box, warp, space, rest, variant };
+}
+
 export function createPresenter(canvas: HTMLCanvasElement): Presenter {
   const gl = canvas.getContext('webgl2', {
     alpha: true,
@@ -158,9 +297,10 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
     premultipliedAlpha: true,
   });
   if (!gl) throw new Error('WebGL2 is unavailable');
+  const slots = poseSlots(gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) as number);
   const program = gl.createProgram();
   gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, VERTEX));
-  gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, FRAGMENT));
+  gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, fragment(slots)));
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     throw new Error(gl.getProgramInfoLog(program) ?? 'program');
@@ -173,18 +313,18 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
     scroll: at('scroll'),
     viewport: at('viewport'),
     count: at('count'),
+    poseCount: at('poseCount'),
     rects: at('rects'),
-    clips: at('clips'),
-    sizes: at('sizes'),
-    weights: at('weights'),
-    layers: at('layers'),
-    covers: at('covers'),
-    liftBox: at('liftBox'),
-    liftAmount: at('liftAmount'),
-    liftTaper: at('liftTaper'),
+    bounds: at('bounds'),
+    infos: at('infos'),
+    poseBody: at('poseBody'),
+    poseBox: at('poseBox'),
+    poseWarp: at('poseWarp'),
+    poseSpace: at('poseSpace'),
+    poseRest: at('poseRest'),
+    poseVariant: at('poseVariant'),
   };
   gl.uniform1i(u.frames, 0);
-  gl.uniform1f(u.liftTaper, RUNTIME.present.liftTaper);
 
   let array: WebGLTexture | null = null;
   let size = { width: 0, height: 0 };
@@ -194,13 +334,11 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
   const free: number[] = [];
 
   const rects = new Float32Array(LAYERS * 4);
-  const clips = new Float32Array(LAYERS * 2);
-  const sizes = new Float32Array(LAYERS * 2);
-  const weights = new Float32Array(LAYERS);
-  const layers = new Int32Array(LAYERS);
-  const covers = new Int32Array(LAYERS);
+  const bounds = new Float32Array(LAYERS * 4);
+  const infos = new Float32Array(LAYERS * 4);
 
   return {
+    poses: slots,
     allocate(width, height, budgetBytes) {
       if (array) gl.deleteTexture(array);
       array = gl.createTexture();
@@ -256,29 +394,30 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (!array || scene.frames.length === 0) return;
       const shown = drawOrder(scene.frames).slice(0, LAYERS);
-      shown.forEach(({ held, rect, clip, weight, covers: covering }, i) => {
+      shown.forEach(({ held, rect, clip, weight, covers, variant, stack }, i) => {
         rects.set([rect.x, rect.y, rect.width, rect.height], i * 4);
-        clips.set([clip.top, clip.bottom], i * 2);
-        sizes.set([painted[held.layer * 2] ?? 1, painted[held.layer * 2 + 1] ?? 1], i * 2);
-        weights[i] = weight;
-        layers[i] = held.layer;
-        covers[i] = covering ? 1 : 0;
+        bounds.set(
+          [clip.top, clip.bottom, painted[held.layer * 2] ?? 1, painted[held.layer * 2 + 1] ?? 1],
+          i * 4
+        );
+        infos.set([weight, held.layer, (covers ? 1 : 0) + (variant ? 2 : 0), stack], i * 4);
       });
       gl.uniform2f(u.scroll, scene.scroll.x, scene.scroll.y);
       gl.uniform2f(u.viewport, scene.viewport.width, scene.viewport.height);
       gl.uniform1i(u.count, shown.length);
       gl.uniform4fv(u.rects, rects);
-      gl.uniform2fv(u.clips, clips);
-      gl.uniform2fv(u.sizes, sizes);
-      gl.uniform1fv(u.weights, weights);
-      gl.uniform1iv(u.layers, layers);
-      gl.uniform1iv(u.covers, covers);
-      const lift = scene.lift;
-      if (lift) {
-        const { x, y, width, height } = lift.box;
-        gl.uniform4f(u.liftBox, x, y, x + width, y + height);
-        gl.uniform1f(u.liftAmount, lift.amount);
-      } else gl.uniform1f(u.liftAmount, 0);
+      gl.uniform4fv(u.bounds, bounds);
+      gl.uniform4fv(u.infos, infos);
+      const poses = poseUniforms(scene.poses, slots);
+      gl.uniform1i(u.poseCount, poses.count);
+      if (slots > 0) {
+        gl.uniform4fv(u.poseBody, poses.body);
+        gl.uniform4fv(u.poseBox, poses.box);
+        gl.uniform4fv(u.poseWarp, poses.warp);
+        gl.uniform1fv(u.poseSpace, poses.space);
+        gl.uniform4fv(u.poseRest, poses.rest);
+        gl.uniform4fv(u.poseVariant, poses.variant);
+      }
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, array);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

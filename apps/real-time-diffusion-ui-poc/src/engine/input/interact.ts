@@ -172,7 +172,7 @@ export function liveChoice(
   readonly choice: Choice | null;
   readonly hovered: boolean;
   readonly pressed: boolean;
-  /** A disabled choice neither lifts nor presses. */
+  /** A disabled choice neither lifts nor presses; a press that became a touch scroll presses nothing. */
   readonly disabled: boolean;
 } {
   const hovered = choiceUnder(state, state.pointer, world);
@@ -183,7 +183,11 @@ export function liveChoice(
   return {
     choice,
     hovered: hovered !== null,
-    pressed: !disabled && choice !== null && state.pressing?.choice === choice.id,
+    pressed:
+      !disabled &&
+      choice !== null &&
+      state.pressing?.choice === choice.id &&
+      !state.pressing.scrolled,
     disabled,
   };
 }

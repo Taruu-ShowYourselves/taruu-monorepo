@@ -35,6 +35,7 @@ import { homePage, plateWidthPx, routePlates } from '../pages/home';
 import { cached, type Measurer } from '../text';
 import {
   fontFaces,
+  INKS,
   MODEL,
   press,
   printPalette,
@@ -98,16 +99,48 @@ import {
   type DataState,
   type ReadSource,
 } from '../engine/data';
-import { follow, leaving, progress, TRANSITIONS } from '../engine/motion';
+import {
+  cubicBezier,
+  drive,
+  faded,
+  leaving,
+  motionSheet,
+  NO_MOTION,
+  paletteMap,
+  paletteOf,
+  posesAt,
+  progress,
+  rgbOfHex,
+  TRANSITIONS,
+  type Aim,
+  type Motion,
+  type MotionSheet,
+  type Pose,
+  type Rgb,
+  type Transition,
+} from '../engine/motion';
 import { RUNTIME } from './limits';
 import { browserMeasurer } from './measure';
 import { startPainter, type PainterOverlay } from './painter';
-import { createPresenter, type Held, type Shown } from './present';
+import { createPresenter, type Held, type Shown, type ShownPose } from './present';
 import { scrollMax } from './scroll';
 
 /** The alphabet whose glyph bounds define the ink height, per script. */
 /** The advance that is a CSS `ch`. */
 const CH_SAMPLE = '0';
+
+/** A press colour in code values; the tokens are hex, so none reads as nothing. */
+const PRESS_RGB = new Map(
+  Object.entries(press.colors).map(([name, hex]) => [name, rgbOfHex(hex) ?? ([0, 0, 0] as Rgb)])
+);
+const pressRgb = (name: keyof typeof press.colors): Rgb => PRESS_RGB.get(name) ?? [0, 0, 0];
+
+/**
+ * The order the presenter's pose budget reads (docs/RTD_ANIMATION.md §4):
+ * what the reader presses, then points at, then focuses, then what is
+ * returning; nearer the viewport's centre first within each.
+ */
+const POSE_PRIORITY = { pressed: 0, hovered: 1, focused: 2, returning: 3 } as const;
 const INK_SAMPLE: Record<Locale, string> = {
   he: 'אבגדהוזחטיכלמנסעפצקרשת',
   en: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
@@ -322,7 +355,25 @@ export async function main(): Promise<void> {
   // is painted (§13.5): the interaction engine's state (docs/RTD_ENGINES.md
   // §6), folded one intent at a time; the runtime performs its effects.
   let interaction: Interaction = AT_START;
-  const lift = { box: null as Rect | null, amount: 0, target: 0 };
+  // The choices' poses (docs/RTD_ANIMATION.md §4): each choice's motion sheet,
+  // derived when the page is composed, and the live poses the driver holds.
+  let motion: Motion = NO_MOTION;
+  let sheets = new Map<string, MotionSheet>();
+  let choiceById = new Map<string, Choice>();
+  const sheetOf = (choice: Choice): MotionSheet =>
+    motionSheet(
+      {
+        states: choice.states,
+        press: choice.press,
+        palette: {
+          back: pressRgb(choice.painting.back),
+          fore: pressRgb(choice.painting.fore),
+          accent: pressRgb(choice.painting.accent),
+        },
+        knockout: pressRgb(choice.painting.knockout),
+      },
+      { ink: (ink) => pressRgb(INKS[ink]), rule: (kind) => t.rule(kind) }
+    );
 
   const toModel = (css: number) => css * grid.scale;
   const max = () => scrollMax(laid?.rect.height ?? 0, grid.height);
@@ -416,6 +467,8 @@ export async function main(): Promise<void> {
       );
       choices.push(...choicesOf(root, toModel(RUNTIME.input.hitMinCss), 'viewport', overlay.id));
     }
+    choiceById = new Map(choices.map((choice) => [choice.id, choice]));
+    sheets = new Map(choices.map((choice) => [choice.id, sheetOf(choice)]));
     painter.page(laid, overlays, generation);
     const live = new Map([...overlayFrames, ...frames].map((planned) => [planned.key, planned]));
     for (const [key, entry] of held) {
@@ -1020,6 +1073,15 @@ export async function main(): Promise<void> {
     focus: null as string | null,
     focusVisible: false,
     variants: 0,
+    /** The poses showing, ranked (docs/RTD_ANIMATION.md §4): each choice's move and the palette it shows in. */
+    poses: [] as readonly {
+      id: string;
+      x: number;
+      y: number;
+      scale: number;
+      back: Rgb;
+      fore: Rgb;
+    }[],
     /** Whether the nav dock stands over the page (§13.6). */
     dock: 'hidden' as 'hidden' | 'shown',
     /** The frame plan: each frame's key and the rows and columns it shows, for a test to aim at a join. */
@@ -1083,18 +1145,29 @@ export async function main(): Promise<void> {
     const live = liveChoice(interaction, world());
     const target = live.choice;
     canvas.style.cursor = live.hovered ? 'pointer' : 'default';
-    // An overlay root's choices are not lifted: the site's chips do not move.
-    if (target?.space === 'document' && !live.disabled) {
-      lift.box = target.rect;
-      lift.target = live.pressed ? TRANSITIONS.press.amount : TRANSITIONS.lift.amount;
-    } else lift.target = 0;
-    lift.amount = follow(
-      lift.amount,
-      lift.target,
-      dt,
-      live.pressed ? TRANSITIONS.press : TRANSITIONS.lift,
-      reducedMotion.matches
-    );
+    // Every choice the reader acts on is aimed at its sheet's pose for the
+    // state it is in, on the site's snap transition (instant under reduced
+    // motion, as the site's stylesheet makes it); the rest return to rest.
+    const snap: Transition = reducedMotion.matches
+      ? { type: 'instant' }
+      : { type: 'tween', duration: TRANSITIONS.snap.ms, ease: cubicBezier(TRANSITIONS.snap.ease) };
+    const priority = new Map<string, number>();
+    const aims: Aim[] = [];
+    const aim = (id: string, state: 'press' | 'hover' | 'focus', order: number) => {
+      const sheet = sheets.get(id);
+      const pose = sheet?.[state] ?? (state === 'press' ? sheet?.hover : null);
+      if (!sheet || !pose || priority.has(id)) return;
+      priority.set(id, order);
+      aims.push({ id, pose, rest: sheet.rest, transition: snap });
+    };
+    if (target && !live.disabled) {
+      if (live.pressed) aim(target.id, 'press', POSE_PRIORITY.pressed);
+      else if (live.hovered) aim(target.id, 'hover', POSE_PRIORITY.hovered);
+    }
+    if (interaction.focusVisible && interaction.focus !== null) {
+      aim(interaction.focus, 'focus', POSE_PRIORITY.focused);
+    }
+    motion = drive(motion, aims, now);
 
     const top = interaction.scroll.y;
     const bottom = top + grid.height;
@@ -1120,18 +1193,21 @@ export async function main(): Promise<void> {
     const parked = -dockHeight * DOCK.hiddenShare;
     const dockOffset = dockShown ? parked * (1 - slid) : parked * slid;
     const shown: Shown[] = [];
-    // The painted hover's variants crossfade in over their rest frames, the
+    // The painted state's variants crossfade in over their rest frames from
+    // when each lands - a model round trip after the state is painted - the
     // pair a convex combination; another choice's variants are not shown.
-    const variantWeight = progress(
-      interaction.paintedAt,
-      now,
-      TRANSITIONS.variant,
-      reducedMotion.matches
-    );
-    const underVariant = new Set<string>();
+    const variantWeight = (since: number) =>
+      progress(
+        Math.max(interaction.paintedAt, since),
+        now,
+        TRANSITIONS.variant,
+        reducedMotion.matches
+      );
+    const underVariant = new Map<string, number>();
     for (const entry of held.values()) {
       const named = variantNamed(entry.frame.key);
-      if (named && samePainted(named, interaction.painted)) underVariant.add(named.rest);
+      if (named && samePainted(named, interaction.painted))
+        underVariant.set(named.rest, entry.since);
     }
     let variants = 0;
     for (const entry of held.values()) {
@@ -1139,11 +1215,13 @@ export async function main(): Promise<void> {
       const named = variantNamed(key);
       if (named) variants += 1;
       if (named && !samePainted(named, interaction.painted)) continue;
+      const variantSince = underVariant.get(key);
       const weight = named
-        ? variantWeight
-        : underVariant.has(key)
-          ? 1 - variantWeight
+        ? variantWeight(entry.since)
+        : variantSince !== undefined
+          ? 1 - variantWeight(variantSince)
           : shownWeight(entry, now);
+      const variant = named !== null;
       if (space === 'viewport') {
         const stack = stackOf(entry.frame.section);
         if (overlayOf(entry.frame.section)?.stands === 'nav') {
@@ -1155,16 +1233,68 @@ export async function main(): Promise<void> {
             clip: { top: clip.top + dockOffset, bottom: clip.bottom + dockOffset },
             weight,
             covers: true,
+            variant,
             stack,
           });
           continue;
         }
-        shown.push({ held: entry.held, rect, clip, weight, covers: true, stack });
+        shown.push({ held: entry.held, rect, clip, weight, covers: true, variant, stack });
         continue;
       }
       if (clip.bottom <= top || clip.top >= bottom) continue;
-      shown.push({ held: entry.held, rect, clip, weight, stack: DOCUMENT_STACK });
+      shown.push({ held: entry.held, rect, clip, weight, variant, stack: DOCUMENT_STACK });
     }
+
+    // The poses that show, ranked for the presenter's budget: each choice's
+    // body moved and its box reprinted, in its space - the dock's with the
+    // dock's slide - from the palette each layer was painted in to the pose's.
+    const centre = top + grid.height / 2;
+    // A rank's span: past any distance on the page, so priority orders first.
+    const span = (laid.rect.height || grid.height) + grid.height;
+    const rank = (id: string) => {
+      const choice = choiceById.get(id);
+      const distance = choice
+        ? Math.abs(choice.body.y + choice.body.height / 2 - centre)
+        : Infinity;
+      return (priority.get(id) ?? POSE_PRIORITY.returning) * span + distance;
+    };
+    const posed = posesAt(motion, now, rank);
+    const poses = posed.flatMap(({ id, pose }): ShownPose[] => {
+      const choice = choiceById.get(id);
+      const sheet = sheets.get(id);
+      if (!choice || !sheet) return [];
+      const docked = overlayOf(choice.overlay ?? '')?.stands === 'nav' ? dockOffset : 0;
+      const shift = (r: Rect): Rect => ({ ...r, y: r.y + docked });
+      const knockout = pressRgb(choice.painting.knockout);
+      const to = paletteOf(pose);
+      const painted = interaction.painted?.id === id ? interaction.painted.state : null;
+      const variantPose: Pose = (painted ? sheet[painted] : null) ?? sheet.rest;
+      return [
+        {
+          space: choice.space,
+          body: shift(choice.body),
+          box: shift(choice.rect),
+          // A move lands on whole texels, so a pressed label is not resampled soft.
+          move: {
+            x: Math.round(pose.x),
+            y: Math.round(pose.y),
+            scale: pose.scale,
+            rotate: pose.rotate,
+          },
+          rest: faded(paletteMap(paletteOf(sheet.rest), to), pose.opacity, knockout),
+          variant: faded(paletteMap(paletteOf(variantPose), to), pose.opacity, knockout),
+        },
+      ];
+    });
+    stats.poses = posed.map(({ id, pose }) => ({
+      id,
+      x: pose.x,
+      y: pose.y,
+      scale: pose.scale,
+      back: pose.back,
+      fore: pose.fore,
+    }));
+
     stats.hover = interaction.painted?.id ?? null;
     stats.painted = interaction.painted;
     stats.focus = interaction.focus;
@@ -1203,7 +1333,7 @@ export async function main(): Promise<void> {
       scroll: { x: 0, y: interaction.scroll.y },
       viewport: { width: grid.width, height: grid.height },
       frames: shown,
-      lift: lift.box && lift.amount !== 0 ? { box: lift.box, amount: lift.amount } : null,
+      poses,
     });
     stats.drawMs = Math.max(stats.drawMs, performance.now() - drawStarted);
   };

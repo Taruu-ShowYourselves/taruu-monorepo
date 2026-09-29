@@ -7,7 +7,7 @@
  */
 
 import { cubicBezier } from '../../runtime/ease';
-import type { Follow, Timed } from './transitions';
+import type { Timed } from './transitions';
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 
@@ -48,17 +48,3 @@ export const leaving = (
   transition: Timed,
   reducedMotion: boolean
 ): number => 1 - progress(until - transition.ms, now, transition, reducedMotion);
-
-/**
- * A value one tick closer to its target: an exponential approach with the
- * follow's time constant, so a target that moves is followed from wherever
- * the value is. Reduced motion is at the target.
- */
-export const follow = (
-  current: number,
-  target: number,
-  dtMs: number,
-  transition: Follow,
-  reducedMotion: boolean
-): number =>
-  reducedMotion ? target : current + (target - current) * (1 - Math.exp(-dtMs / transition.timeMs));

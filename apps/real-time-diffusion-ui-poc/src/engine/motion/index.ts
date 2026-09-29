@@ -1,2 +1,13 @@
-export { TRANSITIONS, type Delay, type Follow, type Timed, type Transition } from './transitions';
-export { follow, leaving, progress, tween } from './tween';
+export { TRANSITIONS, type Delay, type Timed, type TransitionName } from './transitions';
+export { leaving, progress, tween } from './tween';
+export * from './easing';
+export * from './spring';
+export * from './mix';
+export * from './animation';
+export * from './timeline';
+export * from './stagger';
+export * from './value';
+export * from './pose';
+export * from './palette';
+export * from './sheet';
+export * from './drive';

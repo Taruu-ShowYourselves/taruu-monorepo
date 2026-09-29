@@ -287,9 +287,10 @@ cold start shows something.
 
 **The presenter** samples the frames under the viewport from a `sampler2DArray`
 (one layer per held frame, at most sixteen), with the frame rects in document
-model px as uniforms. Each fragment maps display → document (scroll, then the
-lift, in document space so an element straddling a join displaces
-consistently) and takes a convex combination of the covering frames: weight 1
+model px as uniforms. Each fragment maps display → document (scroll, then
+the pose layer's warp, in document space so an element straddling a join
+moves consistently; docs/RTD_ANIMATION.md §4) and takes a convex combination
+of the covering frames: weight 1
 inside a frame, a linear ramp across an overlap band (zero-width until §3's
 `offset` lands), a crossfade to a frame's newer keyframe as two layers with
 weights `(1 − t)`, `t`. A convex combination of keyframes is what A2 permits.
@@ -315,9 +316,10 @@ Rows neither covers present nothing; nothing is stretched. The reader keeps
 their place through a recompose as through a resize (the section and the
 offset into it).
 
-What moves between keyframes stays the model's pixels: the lift on hover and
-focus, the press, the crossfade. Reduced motion snaps the lift, drops the
-crossfade and snaps key and page scrolling.
+What moves between keyframes stays the model's pixels: hover, focus and
+press as poses (moved and reprinted through palette maps), the crossfade.
+Reduced motion lands every pose at once, drops the crossfade and snaps key
+and page scrolling.
 
 **States.** Until a frame arrives its region presents nothing (A2) - the page's
 loading state is the column filling in, and a section's copy is composed so its
@@ -350,8 +352,8 @@ two places on the page, and the hash names the one the reader is at.
   container, gutter).
 - A `Choice` carries a **stable id** (its target) so focus survives re-layout
   and resize, and a **hit rect** apart from its painted box: the box grown to
-  at least 44 CSS px each way, centred (the site's negative-margin idiom); the
-  lift displaces only the painted box. Hit-testing is the pre-order flatten of
+  at least 44 CSS px each way, centred (the site's negative-margin idiom); a
+  pose moves only the painted body. Hit-testing is the pre-order flatten of
   choices in document CSS px, searched in reverse paint order after pointer →
   viewport → document; focus order is that flatten; Tab to a choice below the
   viewport scrolls it into view. A press and a release count only on the same
@@ -372,8 +374,8 @@ two places on the page, and the hash names the one the reader is at.
   ballot rows.
 - Every component has its states: loading (the region unpainted, A2), empty
   (the copy's empty state), error (the copy's `unavailable`), and for a
-  `Choice` rest, hover (lift, then painted past the dwell, §13.5), focus (the
-  same, visible), pressed (press). The
+  `Choice` rest, hover (posed, then painted past the dwell, §13.5), focus (the
+  same, visible), pressed (posed). The
   words the canvas showed for teaching and empty desks (`SURFACE_WORDS`) become
   the civic section's own copy in `civic-votes/copy.ts`; nothing is written for
   the canvas alone.
@@ -395,15 +397,15 @@ the review's rubric.
 | Rule family | On the canvas |
 |---|---|
 | Accessibility (semantics, labels, keyboard) | No DOM semantics exist (owner decision; docs/ZERO_DOM.md §11 exposure). Keyboard: Tab/Shift-Tab move focus between choices in document order, Enter/Space activate, arrows and Page keys scroll, Escape clears focus. |
-| Focus states | Focus lifts the choice's own pixels and is always visible; never suppressed. |
-| Animation | `prefers-reduced-motion` snaps lifts, key and page scrolling, and drops crossfades; only the presenter's transform and blend move, nothing repaints. |
+| Focus states | Focus poses the choice's own pixels in its focus row and is always visible; never suppressed. |
+| Animation | `prefers-reduced-motion` lands poses at once, snaps key and page scrolling, and drops crossfades; only the presenter's warp, palette maps and blend move, nothing repaints. |
 | Typography | `…` for truncation, curly quotes in copy, `tabular-nums` where the font has them, balanced headlines, no widows. |
 | Content handling | Every text box has a clamp; long, short and empty copy each have a layout test. |
 | Navigation and state | The URL carries the section (`#`), the offset (`?y=`), the town (`?m=`) and the tab; Back/Forward/reload restore. |
 | Touch and interaction | `touch-action: pinch-zoom` on the canvas (nothing native to pan, zoom stays the user's), hit targets at least 44 CSS px, swipe scrolls, tap activates. |
 | Safe areas and layout | The canvas's padding is `env(safe-area-inset-*)` set through the CSSOM at boot and read back once into the document's gutter. |
 | Locale and i18n | `Intl` for dates and numbers; `dir` and the floor sample from the locale; the English edition at `/en/zero`. |
-| Hover and interactive states | Hover lifts; active presses; both more prominent than rest. |
+| Hover and interactive states | Hover and press are posed within a frame on the site's snap (docs/RTD_ANIMATION.md); both more prominent than rest. |
 | Content and copy | The site's copy modules, unchanged; nothing written for the canvas. |
 | Forms, images, hydration | Not applicable: the canvas holds no form or image and hydrates nothing. |
 
@@ -471,7 +473,7 @@ server, the document, the bundle; `channel`, `present`, the limits ported;
 A1 green) → tokens and the parity test → text → layout with goldens → paint →
 runtime (frame plan, presenter, scroll, hit-test, URL; A2, A3) → the static
 sections of the homepage at `/zero` → `@sync/civic` and the desks → the grid
-pass, lift and press, history, reduced motion, the cache, error states, the
+pass, poses, history, reduced motion, the cache, error states, the
 worker → the old `apps/web` surface removed and its e2e spec moved.
 
 ## 12. Open decisions
@@ -791,7 +793,7 @@ the model's rate. `stats.phase` and
 
 ### 13.5 Hover and press, painted
 
-A lift is immediate feedback (§7); the site's hover state is a painting - and
+A pose is immediate feedback (§7, docs/RTD_ANIMATION.md); the site's hover state is a painting - and
 a paint-time one, never a composition. A component declares a choice's hover
 in its meta (`Hover`: a `fill` in the ink or the red with the subtree punched
 to paper, the runs' `ink`, an `underline` under the label's lines, an `edge`
@@ -833,9 +835,8 @@ end as the site's `inset-block-end`, `inset-inline-end` put it), its one frame
 sized to its box on the latent grid (`planOverlay`, at a lower scale when the
 box is wider than a side), keyed by its box and its digest, always wanted
 ahead of the document's frames, painted by the worker from its own tree, its
-choices in viewport space (hit-tested first; not lifted, as the site's chips
-do not move), its frame drawn by the presenter as a **covering** frame: read
-where the pixel is on screen, unlifted, and where it lies nothing under it is
+choices in viewport space (hit-tested first; posed in the viewport's space), its frame drawn by the presenter as a **covering** frame: read
+where the pixel is on screen, and where it lies nothing under it is
 combined in - still a convex combination, one term. An overlay repainted (the
 look chosen, the chips folded) keeps its old frame until the new crossfades
 in. The control's chips are the catalogue's looks (§13.2), the pressed one a
@@ -1051,8 +1052,8 @@ The catalogue of the site's interactions maps to the canvas as follows:
 |---|---|
 | Lenis smooth scroll (1.2 s, expo-out) | The scroll eases with the site's curve and duration (tokens from the provider) |
 | Splash rise on load; reveals on scroll (`data-seen`) | Keyframes crossfade in as they land, viewport first; reduced motion snaps |
-| Hover tints, underline growth, chip fills | §13.5, the painted variant after the dwell; the lift meanwhile |
-| Press scale on chips and avatar | The press |
+| Hover tints, underline growth, chip fills | §13.5, the painted variant after the dwell; the hover pose meanwhile |
+| Press scale on chips and avatar | The press pose |
 | Tabs: click, arrows, Home/End, the tick | `opens`; the tick through the site's chime module (Web Audio, no DOM) |
 | Municipality band: drag, wheel, tick | Chips as choices (`acts town`), the tick |
 | Desk carousel drift and wheel | Not ported: the desk prints the day's queue in full |
@@ -1062,7 +1063,7 @@ The catalogue of the site's interactions maps to the canvas as follows:
 | Map zoom, drag, halo | Pins and rows choose the card's town; zoom not ported |
 | Subscribe typewriter placeholder, caret | Not ported: the field prints its label; the form leaves for the site |
 | Live-style chips, canvas fade, 24 s drift | §13.2 looks, §13.4 drift |
-| Cursor ink ring, crop marks, splash | Not ported: the pointer is the system's; the lift and press mark the choice |
+| Cursor ink ring, crop marks, splash | Not ported: the pointer is the system's; the hover and press poses mark the choice |
 | Nav dock reveal on hold sections | §13.6 |
 
 ### 13.9 Type

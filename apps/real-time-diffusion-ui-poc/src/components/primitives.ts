@@ -9,7 +9,7 @@ import { emphasisParts } from '@sync/civic/press/thesisBeats';
 import type { BoxElement, Element, Style, TextElement } from '../layout';
 import type { FontSpec, Run } from '../text';
 import { inkStrength, type AnswerSymbol, type Ink, type press, type Surface } from '../tokens';
-import type { Hover, Meta, StateInk, Target } from './meta';
+import type { Hover, Meta, Press, StateInk, Target } from './meta';
 import type { Theme } from './theme';
 
 /** Style names for runs: the ink they print in and whether they are stressed. */
@@ -235,6 +235,8 @@ export interface ChoiceProps {
   readonly target: Target;
   /** The site's hover on this choice, painted after the dwell (§13.5). */
   readonly hover?: HoverSpec;
+  /** The site's `:active` on this choice, posed by the presenter (docs/RTD_ANIMATION.md §2). */
+  readonly press?: Press;
   readonly step?: number;
   readonly role?: 'display' | 'body' | 'meta';
   /** An answer's mark; a link carries none. */
@@ -265,6 +267,7 @@ export const choice = (t: Theme, label: string, props: ChoiceProps): BoxElement 
       role: 'choice',
       target: props.target,
       ...(props.hover ? { states: { hover: hoverOf(t, font, props.hover) } } : {}),
+      ...(props.press ? { press: props.press } : {}),
     },
   });
 };
@@ -279,6 +282,8 @@ export type DoorVariant = 'red' | 'ink' | 'outline';
 
 /** The site's button hover (`NewsButton.module.css`): each variant fills with the other ink, its label to paper. */
 const DOOR_HOVER: Record<DoorVariant, StateInk> = { red: 'ink', ink: 'red', outline: 'ink' };
+/** The site's button press (`NewsButton.module.css` `.btn:active`, `translateY(1px)`): down by the hair rule. */
+const DOOR_PRESS: Press = { move: { rule: 'hair' } };
 
 export interface DoorProps {
   readonly id: string;
@@ -317,6 +322,7 @@ export const door = (t: Theme, label: string, props: DoorProps): BoxElement => {
       role: 'choice',
       target: props.target,
       states: { hover: { fill: { ink: DOOR_HOVER[variant] } } },
+      press: DOOR_PRESS,
     },
   });
 };

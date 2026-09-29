@@ -18,23 +18,12 @@ export interface Timed {
   readonly ease: Bezier | 'linear';
 }
 
-/** A movement that follows its target with a time constant: it is interruptible by construction. */
-export interface Follow {
-  readonly timeMs: number;
-  /** How far it goes, as a share of the choice's own size. */
-  readonly amount: number;
-}
-
 /** A wait before a movement: the dwell past which a hover is painted. */
 export interface Delay {
   readonly ms: number;
 }
 
 export const TRANSITIONS = {
-  /** Hover and focus magnify the choice's own pixels toward this share. */
-  lift: { timeMs: RUNTIME.present.liftMs, amount: RUNTIME.present.lift } satisfies Follow,
-  /** A press presses them in. */
-  press: { timeMs: RUNTIME.present.liftMs, amount: RUNTIME.present.press } satisfies Follow,
   /** A state's painted keyframe crossfades in over its rest frame (§13.5). */
   variant: { ms: RUNTIME.present.crossfadeMs, ease: 'linear' } satisfies Timed,
   /** A newer keyframe crossfades in over the one it replaces; a drift successor no faster than its predecessor aged (§13.4). */
@@ -47,4 +36,4 @@ export const TRANSITIONS = {
   snap: { ms: press.motion.durationSnapMs, ease: press.motion.ease } satisfies Timed,
 } as const;
 
-export type Transition = keyof typeof TRANSITIONS;
+export type TransitionName = keyof typeof TRANSITIONS;

@@ -45,7 +45,7 @@ motion engine moves between them.
 | **Interaction** (§6) | pointer, keys, touch → intents; focus, press, dwell | `runtime/hit.ts` + handlers in `app.ts` | `engine/input/` |
 | **Motion** (§7) | transitions, tweens, reduced motion, reveal | `RUNTIME.present.*`, `tokens/motion.ts`, ad-hoc in `app.ts` | `engine/motion/` |
 | **Render** (§8) | the frame plan, guides, the channel, keyframes, caches | `runtime/frames.ts`, `painter.ts`, `channel.ts`, `drift.ts` | `engine/render/` |
-| **Present** (§9) | the GPU scene: layers, crossfades, lift | `runtime/present.ts` | unchanged |
+| **Present** (§9) | the GPU scene: layers, crossfades, the pose layer | `runtime/present.ts` | poses (docs/RTD_ANIMATION.md §4) |
 | **Overlay** (§10) | fixed roots, sheets, focus traps, Escape | §13.6 in `app.ts` | `engine/overlay/` |
 | **Route** (§11) | URL ↔ state | `runtime/history.ts` | unchanged |
 
@@ -75,14 +75,15 @@ interface StateSheet {
 `digestOf` read it, and move with it). A painted state is a **variant
 keyframe** of the frames the choice crosses (as hover is, §13.5), keyed
 `:s=<state>:<id>` by the render engine, so every state is the model's
-pixels. The **press** stays the presenter's press (a translate of the
-model's pixels, parent §13.5), never a painting. The motion engine tweens
-the lift, the press and the crossfade between rest and variant.
+pixels. The **press** stays the presenter's (the site's `:active` as a
+pose of the model's pixels, docs/RTD_ANIMATION.md §4), never a painting. The
+motion engine poses hover, focus and press within a frame and crossfades
+rest and variant.
 
 **Feedback, per the guidelines (§9):** hover, pressed and focus more prominent
-than rest. Focus always lifts (parent §9: visible, never suppressed); the
-painted focus variant arrives from the keyboard alone (`focus-visible`: a
-pointer press lifts and presses, it paints no ring). A pending choice stays
+than rest. Focus is always posed (parent §9: visible, never suppressed);
+the painted focus variant arrives from the keyboard alone (`focus-visible`:
+a pointer press poses the press, it paints no ring). A pending choice stays
 a hit target and shows its copy; a disabled choice keeps its place in the
 focus order and says why on press. Hit targets 44 CSS px. A choice's label
 clamps; long, short and empty copy each lay out.
@@ -95,9 +96,10 @@ painted choice's row, the keyboard focus under the site's ring
 (`press.focus`: `--focus-ring-width` outside `--focus-ring-offset`, in the
 glyph ink), and a selected choice's row at rest; the reducer paints the
 hover past the dwell, else the focus while `focusVisible`; a disabled choice
-keeps its focus place and hit rect, neither lifts nor presses, and activates
-nothing; the section digest reads the sheet and the selected mark. A13
-holds; lift and press in the presenter, 44 px hit rects.
+keeps its focus place and hit rect, is neither posed nor pressed, and
+activates nothing; the section digest reads the sheet and the selected mark,
+not the press. `Meta.choice.press` declares the site's `:active` (a fill, a
+move by a rule or a scale). A13 and A16 hold; 44 px hit rects.
 **Missing:** the casting state (the confirm choice disabled under the
 site's submitting copy, §10); composers declaring `selected` and `disabled`
 rows (the desk tabs, a closed ballot's confirm) - the sheet prints them once
@@ -258,8 +260,7 @@ A6 as they stand; A13 for the states.
 
 ```ts
 const TRANSITIONS = {
-  lift:      { ms: press.motion.durationSnapMs, ease: press.motion.ease },   // hover/focus lift
-  press:     { ms: press.motion.durationSnapMs, ease: press.motion.ease },
+  snap:      { ms: press.motion.durationSnapMs, ease: press.motion.ease },   // hover, focus, press poses
   variant:   { ms: RUNTIME.present.crossfadeMs, ease: 'linear' },            // a state's keyframe in
   keyframe:  { ms: RUNTIME.present.crossfadeMs, ease: 'linear' },            // a newer keyframe in
   reveal:    { ms: press.motion.durationRevealMs, ease: press.motion.easeReveal }, // the dock
@@ -268,18 +269,20 @@ const TRANSITIONS = {
 ```
 
 with `tween(from, to, elapsed, transition, reducedMotion)` pure. Only the
-presenter's transform and blend move (§9: transform and opacity); nothing
-repaints for motion. Every tween is interruptible (it follows its target
-each tick). Reduced motion snaps every transition. A **reveal** is allowed
+presenter's warp, palette maps and blend move (§9); nothing repaints for
+motion. Every movement is interruptible: live values retarget from where
+they are (docs/RTD_ANIMATION.md §4). Reduced motion snaps every transition. A **reveal** is allowed
 by A2: a section's frames arriving crossfade in staggered by row, top to
 bottom, so a page fills as a column of paper rather than popping.
 
-**Stands:** `engine/motion/`: `TRANSITIONS` (lift, press, variant,
-keyframe, reveal, dwell, snap), each read off the press tokens and the
-presenter's limits; `progress`, `tween`, `leaving` (the convex partner of an
-arrival) and `follow` (an exponential approach, interruptible by
-construction), each taking the clock and reduced motion. The runtime's lift,
-crossfades and dock slide read the table; no motion constant is inline.
+**Stands:** `engine/motion/`: `TRANSITIONS` (variant, keyframe, reveal,
+dwell, snap), each read off the press tokens and the presenter's limits;
+`progress`, `tween` and `leaving` (the convex partner of an arrival), each
+taking the clock and reduced motion; and the animation engine
+(docs/RTD_ANIMATION.md): eases, springs, animations, timelines, staggers,
+live values, poses, palette maps, motion sheets and the driver. The
+runtime's poses, crossfades and dock slide read the table; no motion
+constant is inline.
 **Missing:** the stagger (step 7).
 
 **Acceptance.** Unit: `tween` at 0, mid, end, reduced. E2E A3 (the rate) and
@@ -301,8 +304,10 @@ engine names it, the render engine paints it).
 
 ## 9. The presenter
 
-Unchanged (§7 of the parent): layers, convex combinations, the lift. It
-gains nothing but the transitions' outputs.
+§7 of the parent: layers and convex combinations, with covering frames
+crossfading within their stack; and the pose layer (docs/RTD_ANIMATION.md
+§4): up to `poses` elements moved and reprinted through palette maps, per
+layer, from the palette each layer was painted in.
 
 ---
 
@@ -328,7 +333,7 @@ opaque (§9), so the order decides what shows.
 - The reducer reads `World.modal` - the modal root composed and shown, taken
   off the laid roots, never off the store, since a recompose lands a frame
   later. While it stands, only its choices are reachable (Tab cycles them),
-  `choiceUnder` returns none of the document's, nothing under it lifts or
+  `choiceUnder` returns none of the document's, nothing under it is posed or
   hovers, and the wheel, arrows, Page keys, Home, End and a bare Space do
   not scroll. A held Enter or Space does not repeat.
 - The reducer owns only `opener`: the choice that opened it. Escape, or a
@@ -388,7 +393,7 @@ an injected fetch (recorded, already cast, rejected, needs a session, needs
 verification, in flight twice). E2E A15: an answer focused and pressed by
 Enter opens the sheet; Tab cycles only its choices; confirm is refused until
 its keyframe shows; Escape closes it with focus back on the opener; the
-page's frames under it do not lift; the test fails on any request to
+page's choices under it are not posed; the test fails on any request to
 `/participate`.
 
 ---

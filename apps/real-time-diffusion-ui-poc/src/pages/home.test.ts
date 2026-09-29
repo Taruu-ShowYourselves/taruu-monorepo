@@ -191,8 +191,9 @@ describe('the homepage', () => {
     expect(metaOf(joinDoor!.element)).toEqual({
       role: 'choice',
       target: { kind: 'leaves', path: 'sign-up' },
-      // The site's red button hovers to ink, its label to paper.
+      // The site's red button hovers to ink, its label to paper; pressed, it drops a hair rule.
       states: { hover: { fill: { ink: 'ink' } } },
+      press: { move: { rule: 'hair' } },
     });
     expect(metaOf(joinDoor!.children[0]!.element)).toEqual({ role: 'fill', ink: 'red' });
     // The ballot's closing time in the red, the count beside it in the ink.
@@ -542,6 +543,7 @@ describe('the homepage', () => {
       role: 'choice',
       target: { kind: 'leaves', path: 'knesset' },
       states: { hover: { fill: { ink: 'ink' } } },
+      press: { move: { rule: 'hair' } },
     });
     expect(metaOf(chapterDoor.children[0]!.element)).toEqual({ role: 'fill', ink: 'red' });
     // A measured score is not stamped; a score in the down band prints in the red.

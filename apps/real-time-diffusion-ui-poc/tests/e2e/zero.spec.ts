@@ -8,7 +8,8 @@
  * look drifts once the plan is held - successors land at a stepped phase and
  * the rate holds - and the plain look, a hidden page and reduced motion do not,
  * A10 a choice pointed at past the dwell has its hover painted as a sibling
- * keyframe of the frames it crosses, shown over them and left at once, A11
+ * keyframe of the frames it crosses, shown over them and left at once, A16 a
+ * choice answers the pointer within a frame (docs/RTD_ANIMATION.md §7), A11
  * the nav dock stands over the locality desk and not over the opening, its
  * choices there only while it stands, A7 the section census of the readable
  * page against the canvas's plan (§13.10).
@@ -21,7 +22,7 @@
 import fs from 'node:fs/promises';
 import { test, expect, type Page } from '@playwright/test';
 import { packMessage } from '@sync/civic/living-consensus/frame-protocol';
-import { PRESS_INKS } from '../fixtures/press';
+import { PRESS_INKS, PRESS_SNAP_MS } from '../fixtures/press';
 import { TOWN } from '../fixtures/towns';
 import { WebSocketServer } from 'ws';
 import { RUNTIME } from '../../src/runtime/limits';
@@ -90,6 +91,15 @@ interface Stats {
   readonly focus: string | null;
   readonly focusVisible: boolean;
   readonly variants: number;
+  /** The poses showing, ranked: each choice's move and the palette it shows in. */
+  readonly poses: readonly {
+    readonly id: string;
+    readonly x: number;
+    readonly y: number;
+    readonly scale: number;
+    readonly back: Rgb;
+    readonly fore: Rgb;
+  }[];
   /** Whether the nav dock stands over the page. */
   readonly dock: 'hidden' | 'shown';
   /** Layers the presenter holds; keyframes it could not hold on arrival; joins cut through a crossing. */
@@ -940,6 +950,90 @@ test.describe('the canvas homepage', () => {
         const now = (globalThis as { __rtd?: Stats }).__rtd;
         return now?.painted?.state === 'focus' && now.focusVisible && now.focus !== id;
       }, opener.id);
+      await expectCensus(page);
+    });
+
+    test("A16: a choice answers the pointer within a frame - pointed at, the site's hover prints before its painted variant lands; pressed, it drops a rule; left, it returns; reduced motion lands at once", async ({
+      page,
+      context,
+    }) => {
+      test.setTimeout(KEYFRAME_MS * 4);
+      await page.goto('/zero');
+      await settled(page);
+      await allFrames(page);
+      const rtd = (await stats(page))!;
+      // The join door: the site's red button, hovering to ink and pressing down a hair rule.
+      const door = rtd.choices.find(({ id }) => id === 'join:door')!;
+      expect(door).toBeDefined();
+      const viewportHeight = (page.viewportSize()?.height ?? 0) / rtd.scale;
+      await page.mouse.move(1, 1);
+      await wheelTo(page, door.rect.y + door.rect.height / 2 - viewportHeight / 2);
+      await allFrames(page);
+      await page.mouse.move(1, (page.viewportSize()?.height ?? 0) - 1);
+      await page.waitForTimeout(RUNTIME.present.crossfadeMs * 2);
+      const scrolled = (await stats(page))!;
+      const clip = {
+        x: door.rect.x * rtd.scale,
+        y: (door.rect.y - scrolled.scrollY) * rtd.scale,
+        width: door.rect.width * rtd.scale,
+        height: door.rect.height * rtd.scale,
+      };
+      const helper = await context.newPage();
+      const tokens = [PRESS_INKS.paper, PRESS_INKS.ink, PRESS_INKS.red].map(hexRgb);
+      const shares = async () => {
+        const [paper, ink, red] = await inksOf(helper, await page.screenshot({ clip }), tokens);
+        return { paper: paper!.share, ink: ink!.share, red: red!.share };
+      };
+      const frames = (count: number) =>
+        page.evaluate(
+          (n) =>
+            new Promise<void>((resolve) => {
+              const step = (left: number) => {
+                if (left === 0) resolve();
+                else
+                  requestAnimationFrame(() => {
+                    step(left - 1);
+                  });
+              };
+              step(n);
+            }),
+          count
+        );
+      const atRest = await shares();
+      expect(atRest.red).toBeGreaterThan(atRest.ink);
+      const pose = async () => (await stats(page))!.poses.find(({ id }) => id === door.id);
+      // Pointed at: its pose is aimed at once, and over the snap transition the
+      // red prints as the ink - before the model's hover variant can land.
+      await page.mouse.move(clip.x + clip.width / 2, clip.y + clip.height / 2);
+      await frames(2);
+      expect(await pose()).toBeDefined();
+      await page.waitForTimeout(PRESS_SNAP_MS);
+      await frames(2);
+      const hovered = await shares();
+      expect(hovered.ink).toBeGreaterThan(hovered.red);
+      expect(hovered.ink).toBeGreaterThan(atRest.ink);
+      // Pressed: down by the hair rule, whole texels.
+      await page.mouse.down();
+      await page.waitForTimeout(PRESS_SNAP_MS);
+      await frames(2);
+      expect((await pose())?.y).toBeCloseTo(Math.round(1 / rtd.scale), 0);
+      // Left while held (no activation): it returns to rest within the snap, and its pose is dropped.
+      await page.mouse.move(1, (page.viewportSize()?.height ?? 0) - 1);
+      await page.waitForTimeout(PRESS_SNAP_MS);
+      await frames(2);
+      await page.mouse.up();
+      expect(await pose()).toBeUndefined();
+      const left = await shares();
+      expect(left.red).toBeGreaterThan(left.ink);
+      // Reduced motion: the pose is the hover's at once, with no transition.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.mouse.move(clip.x + clip.width / 2, clip.y + clip.height / 2);
+      await frames(2);
+      const instant = await pose();
+      hexRgb(PRESS_INKS.ink).forEach((channel, i) => {
+        expect(instant?.back[i]).toBeCloseTo(channel, 0);
+      });
+      await helper.close();
       await expectCensus(page);
     });
 

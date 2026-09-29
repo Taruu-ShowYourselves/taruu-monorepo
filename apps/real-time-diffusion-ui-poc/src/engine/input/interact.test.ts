@@ -20,7 +20,10 @@ const choice = (
   target: { kind: 'opens', section: id },
   space: overlay ? 'viewport' : 'document',
   rect: { x: 100, y, width: 200, height: 40 },
+  body: { x: 100, y, width: 200, height: 40 },
   hit: { x: 100, y, width: 200, height: 44 },
+  painting: { back: 'paper', fore: 'ink', accent: 'red', knockout: 'paper' },
+  press: null,
   states: hover || disabled ? { ...(hover ? { hover: { ink: 'red' } } : {}), disabled } : null,
   ...(overlay ? { overlay } : {}),
 });
@@ -101,6 +104,12 @@ describe('pointing and pressing', () => {
     expect(dragged.effects).toEqual([]);
     expect(dragged.state.scroll.target).toBe(80);
     expect(dragged.state.urlWritten).toBe(false);
+    // Held and scrolling, the touch shows no press on the choice it began on.
+    const scrolling = run([
+      { kind: 'press', pointer: 2, at: { x: 100, y: 60 } },
+      { kind: 'drag', pointer: 2, at: { x: 100, y: 20 }, touch: true },
+    ]);
+    expect(liveChoice(scrolling.state, world()).pressed).toBe(false);
     // A mouse that moves while down does not scroll.
     const moved = run([
       { kind: 'press', pointer: 3, at: { x: 100, y: 60 } },
