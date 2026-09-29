@@ -104,6 +104,15 @@ and the service settles the bare paper to it and encodes the inks on it, so the
 site's three papers keep their shades on one material and a red stroke decodes
 near the token (bench26: (204, 56, 19) against (224, 48, 30)).
 
+The model's ink is binary (bench29): a mark at any partial coverage prints as
+full ink, mottled. So nothing is drawn faint. A **veil** carries the site's
+opacity on a subtree and is a threshold: at or above half it prints whole in
+full ink, below it not at all, a nested veil on its own share - the intro's
+readings print whole, its dust and motif plates do not. The instruments (the ledger marks' strokes) print in the glyph
+ink, the pin heads in the red. A card (the mandate sheet) and a wash (the
+ground under the claim) lay opaque paper first: the field drawn beneath them
+is gone, as under the site's white card.
+
 ## Elevation & Depth
 
 None painted. The only movement between keyframes is the model's own pixels
@@ -190,3 +199,9 @@ canvas.
 - The grid pass, Cache Storage for static sections.
 - A knockout's holes decode light but warm ((254, 248, 223) against the paper):
   the latent cell under a punched stroke holds red and paper both.
+- The intro's field prints depth as size and the veil threshold, not blur or
+  fade: the dust and the motif plates fall under the floor and are not
+  printed (a screen is the candidate, bench29); the social rings carry no
+  icons; the pressing Knesset reading is the first national topic's title as
+  the ledger holds it, not the site's structured headline; the claim's wash is
+  opaque paper where the site's is paper at 74% over a blur, edges dissolving.

@@ -98,3 +98,36 @@ export const printPalette = (surface: Surface): PrintPalette => ({
   ink: press.colors[INKS.ink],
   spots: [press.colors[INKS.red]],
 });
+
+const channel = (hex: string, index: number): number =>
+  parseInt(
+    hex.length === 4 ? hex.charAt(index + 1).repeat(2) : hex.slice(1 + index * 2, 3 + index * 2),
+    16
+  );
+
+/** sRGB to linear light (WCAG's relative luminance). */
+const LINEAR = { knee: 0.03928, slope: 12.92, lift: 0.055, gamma: 2.4 } as const;
+const LUMA = { r: 0.2126, g: 0.7152, b: 0.0722 } as const;
+const linear = (byte: number): number => {
+  const share = byte / 255;
+  return share <= LINEAR.knee
+    ? share / LINEAR.slope
+    : ((share + LINEAR.lift) / (1 + LINEAR.lift)) ** LINEAR.gamma;
+};
+
+/** A colour's relative luminance. */
+const luminance = (hex: string): number =>
+  LUMA.r * linear(channel(hex, 0)) +
+  LUMA.g * linear(channel(hex, 1)) +
+  LUMA.b * linear(channel(hex, 2));
+
+/**
+ * How strongly an ink prints against the paper, as a share of the full ink's
+ * contrast: the soft and faint inks are the full ink let up, so on a guide
+ * that carries one glyph ink they print as that ink at this coverage.
+ */
+export const inkStrength = (ink: Ink): number => {
+  const paper = luminance(press.colors.paper);
+  const full = luminance(press.colors[INKS.ink]);
+  return Math.min(1, Math.max(0, (paper - luminance(press.colors[INKS[ink]])) / (paper - full)));
+};

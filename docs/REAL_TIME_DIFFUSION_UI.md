@@ -321,9 +321,12 @@ crossfade and snaps key and page scrolling.
 
 **States.** Until a frame arrives its region presents nothing (A2) - the page's
 loading state is the column filling in, and a section's copy is composed so its
-first frame holds its headline. If no keyframe arrives within the deadline
-(`deadlineMs × k`, a token) the surface has nothing to say and leaves for the
-readable site (`location.replace('/')`, docs/ZERO_DOM.md §11).
+first frame holds its headline. If no keyframe has ever arrived within the
+deadline (`deadlineMs × k`, a token) of the first order the surface has
+nothing to say and leaves for the readable site (`location.replace('/')`,
+docs/ZERO_DOM.md §11). Once one has, the renderer is there: a hold emptied
+later - every frame re-keyed by a look, a relayout, stale frames expired -
+is a wait, never a leave.
 
 **URL.** The section as a `#hash` (the web's idiom) and the offset within it in
 floor-rems (`?y=`, resize-proof), written by a throttled `replaceState` on
@@ -494,6 +497,16 @@ worker → the old `apps/web` surface removed and its e2e spec moved.
   band's own width: it is a few latent cells, so a frame's edge lands where a
   rule or a margin already lies (the grid cuts columns where nothing crosses,
   §13.1), and the layout channel's border stroke is the one candidate left.
+- **Coverage is binary** (bench29, `faint_bench.py`): a zigzag stroke and a
+  figure in the glyph ink at coverages 1, 0.5, 0.25, 0.12 and 0.07 on one
+  letterpress sheet, settled; darkest luminance per mark against paper 254 -
+  stroke 0, 7, 26, 53, 48; figure 0, 11, 43, 72, 57. A 7% mark prints as
+  ink, and every partial mark prints mottled with colour where the full one
+  is black. So no mark is drawn at a coverage: the veil is a threshold at
+  0.5 (§13.3), a card and a wash are opaque paper, and what the site prints
+  under the floor (the dust, the motif plates, an empty instrument's ghost
+  strokes) is not printed. A screen - coverage by area, the press's own
+  faintness - is the candidate for the plates, priced later.
 - **The settle as a field**: one gain per frame left a frame shaded across
   itself (a bare corner at (241, 232, 226) against (253, 253, 252)); the paper
   read as a field over an eighth of the frame's short side brings it to
@@ -617,6 +630,32 @@ the ink paper with the same red - benched when the colophon lands (§13.11); if
 light glyphs on a dark latent do not hold at the floor, the colophon prints on
 `paper-2` as the site's own fallback does.
 
+A **veil** (`{ role: 'veil', alpha }`) carries the site's opacity on a
+subtree - a far reading, the soft and faint inks on a label (`inked`: a veil
+at `inkStrength`, the ink's share of the full ink's contrast on the paper).
+The model's ink is binary (bench29, §12): a mark at a partial coverage prints
+as full ink mottled with colour, down to 7%, so the guide never draws at a
+coverage. A veil is a threshold - `VEIL_FLOOR`, 0.5, where bench29 still
+reads ink: a subtree at or above it prints whole, in full ink; below it,
+nothing. A nested veil is judged on its own share, not the product, so a
+printed reading keeps its label and its instrument (a reading at 0.6 with a
+label at 0.86 would otherwise lose the label and print a bare figure). So
+the guide still carries three inks and the
+presenter no alpha, and what the site prints faint the canvas prints or
+omits: the readings print (their depth opacities sit above the floor, so the
+field's own ground opacity, 0.62, is not applied as a veil - under it every
+reading would fall below the floor), the dust and the motif plates do not
+(0.16-0.33 and 0.05-0.21). Four more roles: an **instrument** (`ledger-marks`
+strokes scaled to the box; a stroke's own opacity is the same threshold, so
+an empty instrument's ghost strokes print nothing) and a **plate** (a motif's
+pattern over the box), both in the glyph ink; a **dot** in the red or the
+ink (a pin head, a bullet); and opaque paper - a **card** (`framed` with
+`opaque`, the mandate sheet, the score cards) or a **paper** wash (the
+claim's ground; the site's is paper at 74%, which is opaque here for the same
+reason) lays its rect in paper under source-over before its outline and its
+children, so the field drawn beneath it is gone, as the site's white card and
+its paper wash cover the field.
+
 ### 13.4 Drift: the live diffusion
 
 The site's riso is alive: its noise phase runs on a 24 s loop
@@ -681,17 +720,37 @@ with the intro (§13.7).
 Each section is composed from the readable page at `lg`, its copy from the
 same modules, its parts named as the site names them:
 
-- **Intro** (`opening`, full height): the wordmark with nikud and its red
-  period, over the headline (stress in red) and the standfirst, on the end
-  column; the **mandate sheet** on the start column - lead and demo stamp, up to
-  six clauses (share in red over its unit, the position, ballots and scope,
-  the share track as a bar) - from `@sync/civic`'s mandate and stage copy; the
-  **ledger field** behind them: the eight readings with their instruments
-  (`ledger-marks`: bars, dots, tally, ring, trace, hatch, plate), figures in
-  faint ink, the dust and the motif plates at the field's slots (`field.ts`) -
-  marks in the layout ink, figures in the faint glyph ink, the same
-  derivations as the site's (no clocks, no randomness). The locale link at the
-  top start; socials and the small wordmark at the bottom end (§13.6).
+- **Intro** (`pages/intro.ts`, `opening`, one full-height sheet): the claim
+  centred on the beat step - the wordmark with nikud and its red period at
+  step^5, the headline at step^3 (stress in the red, 24ch, balanced), the
+  standfirst at the step in the soft ink (36ch; `ch` is each face's "0"
+  advance, measured at boot) - on its opaque paper wash, yielding the sheet's column
+  at `lg` (the site's margin and lift); the **mandate sheet** on the far
+  side, a card on its own paper, vertically centred at `lg` and in flow under
+  the claim below it: the
+  lead in red mono over a rule, the demo stamp as a red knockout when the
+  ledger holds no decision, up to six clauses ruled apart (the share in red
+  over its unit, the position, ballots and scope in the soft ink, the share
+  track as a red fill over a veiled rule) - from `@sync/civic`'s mandate,
+  its demonstration and the stage copy; the **ledger field** behind them at
+  `lg` only, as the site prints it: the four motif plates (`MOTIF_PATTERNS`,
+  the CSS patterns as strokes, the map cut to `MAP_PLATE_CUT`), the dust
+  (a red dot and a town name from the active votes, `DUST_SLOTS`), and the
+  eight readings in the metric map (`METRIC_SLOTS`, the map's own insets):
+  a red pin head and its leader, the label in the soft ink, the instrument
+  (`ledger-marks` strokes in the glyph ink, scaled to the box), the figure
+  in the display face; each at its slot's depth - size by `METRIC_DEPTH.scale`,
+  printed or not by `METRIC_DEPTH.opacity` against the veil floor (§13.3;
+  the dust and the plates fall under it). The readings are the site's public
+  ledger read once at boot
+  (`readField`: the network's counts, the registrations, the active votes
+  split by the Knesset scope; the leading town by `civic-score`, the
+  site's own rule, moved to `@sync/civic` and imported back). The locale
+  switch at the top left (`acts locale`); the brand at the bottom start -
+  the small wordmark and the three social rings (`socials.ts`, `visits`).
+  Every size is the site's clamp (`fluid`) or rem at the theme's zoom, read
+  from `SIZES` with the stylesheet named beside each row. Depth prints as
+  size and through the **veil** threshold (below), not as blur.
 - **Consensus desk**: head (red kicker, the town as a display headline, the
   deck, the municipality band as chips with counts, "כל הרשויות"); a rule;
   two columns (2.2fr / 1fr): the ballot (meta line with the closing time in
@@ -784,7 +843,17 @@ heading and does not print.
   look in the URL, the style control's tree (its anchor per direction, one
   chip per catalogue look, the pressed chip filled, folded behind the
   toggle; goldens he/en), the guide's red runs, frames and knockouts (the
-  scratch sheet, `destination-out`, laid on under multiply), the catalogue's
+  scratch sheet, `destination-out`, laid on under multiply), stress in the
+  red, veils (a subtree above the floor whole and in full ink, a nested veil
+  on its own share, one under the floor nothing, a pin in the red, an
+  instrument's bars, a plate cut then ruled), cards and
+  washes (their paper under source-over, over what was drawn, before their
+  outline and children), the
+  opening (full height; the field, the aside and the yield at a laptop, the
+  sheet under the claim and no field at a phone; the stamp only on the
+  demonstration; the locale and social choices; an empty field as dashes and
+  empty instruments; goldens he/en), the civic field's depth terms and slots,
+  the civic score, the catalogue's
   labelled rows, the drift schedule (the
   phase step by clock; nothing ordered while something is wanted), overlay
   roots in the plan, each section's golden at `lg`, the hover variant of each

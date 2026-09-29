@@ -79,7 +79,14 @@ export const CARD_SLOTS: readonly FieldSlot[] = [
 ];
 
 /** Each card's instrument, one kind per slot, never repeated. */
-export const CARD_MARKS: readonly LedgerMarkKind[] = ['ring', 'bars', 'dots', 'tally', 'trace', 'hatch'];
+export const CARD_MARKS: readonly LedgerMarkKind[] = [
+  'ring',
+  'bars',
+  'dots',
+  'tally',
+  'trace',
+  'hatch',
+];
 
 /**
  * Demonstration scores for a ledger too young to have measured any: fixed,
@@ -93,3 +100,62 @@ export const DEMO_AUTHORITIES = [
   { municipality: 'חיפה', score: 27, openTopics: 21 },
   { municipality: 'עכו', score: -18, openTopics: 27 },
 ] as const;
+
+/**
+ * How depth prints (CinematicIntro.module.css): a term's value at a depth is
+ * `base + span * depth`, so a far mark (depth 0) is at the base and a near
+ * one (depth 1) at base + span. The site's transforms read these; the canvas
+ * derives its sizes and its ink strengths from the same rows.
+ */
+export interface DepthTerm {
+  readonly base: number;
+  readonly span: number;
+}
+
+export const atDepth = ({ base, span }: DepthTerm, depth: number): number => base + span * depth;
+
+/** `.ledgerMetric`: scale and opacity by depth. */
+export const METRIC_DEPTH = {
+  scale: { base: 0.7, span: 0.48 },
+  opacity: { base: 0.38, span: 0.62 },
+} as const satisfies Record<string, DepthTerm>;
+
+/** `.dustMark`: scale and opacity by depth. */
+export const DUST_DEPTH = {
+  scale: { base: 0.62, span: 0.55 },
+  opacity: { base: 0.16, span: 0.5 },
+} as const satisfies Record<string, DepthTerm>;
+
+/** `.motifPlate`: opacity by depth; the plates never scale. */
+export const PLATE_DEPTH = {
+  opacity: { base: 0.05, span: 0.16 },
+} as const satisfies Record<string, DepthTerm>;
+
+/**
+ * What each motif plate is drawn with (`.motifPlate[data-motif]`): a pattern
+ * of strokes, its pitch in rem, its stroke in px, and for the map the cut of
+ * the plate as shares of its box. A plate's ink is its surface's, at the
+ * plate's depth opacity.
+ */
+export type MotifPattern =
+  | { readonly kind: 'grid'; readonly pitchRem: number; readonly strokePx: number }
+  | { readonly kind: 'crosses'; readonly pitchRem: number; readonly strokeShare: number }
+  | { readonly kind: 'lines'; readonly pitchRem: number; readonly strokePx: number }
+  | { readonly kind: 'columns'; readonly pitchRem: number; readonly strokePx: number };
+
+export const MOTIF_PATTERNS: Readonly<Record<MotifKind, MotifPattern>> = {
+  map: { kind: 'grid', pitchRem: 2.1, strokePx: 1.5 },
+  ballot: { kind: 'crosses', pitchRem: 2.6, strokeShare: 0.08 },
+  statute: { kind: 'lines', pitchRem: 0.72, strokePx: 2 },
+  ledger: { kind: 'columns', pitchRem: 3.1, strokePx: 2 },
+};
+
+/** The map plate's cut (`clip-path: polygon(...)`), as shares of its box. */
+export const MAP_PLATE_CUT: readonly (readonly [number, number])[] = [
+  [0, 0.12],
+  [0.62, 0],
+  [1, 0.24],
+  [0.88, 0.78],
+  [0.34, 1],
+  [0.06, 0.66],
+];

@@ -37,3 +37,27 @@ export const leading = (
   fontPx: number,
   lineHeight: keyof typeof typography.lineHeights = 'normal'
 ): number => fontPx * typography.lineHeights[lineHeight];
+
+/** A CSS `clamp(min, rem + vw, max)` in rem and vw, as the site's fluid sizes are written. */
+export interface Fluid {
+  readonly minRem: number;
+  readonly rem?: number;
+  readonly vw?: number;
+  readonly vh?: number;
+  readonly maxRem: number;
+}
+
+/**
+ * A fluid size resolved for a viewport, in CSS px: the site's `clamp()` with
+ * rem at the CSS rem and vw/vh at the viewport's CSS size. Scaled by the
+ * theme's zoom it is the canvas's size.
+ */
+export const fluid = (
+  { minRem, rem = 0, vw = 0, vh = 0, maxRem }: Fluid,
+  viewport: { readonly width: number; readonly height: number }
+): number => {
+  const preferred = rem * CSS_REM + (vw / 100) * viewport.width + (vh / 100) * viewport.height;
+  return Math.min(maxRem * CSS_REM, Math.max(minRem * CSS_REM, preferred));
+};
+
+export { CSS_REM };

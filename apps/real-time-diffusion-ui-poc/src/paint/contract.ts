@@ -22,6 +22,7 @@ export type DrawContext = Pick<
   CanvasRenderingContext2D,
   | 'arc'
   | 'beginPath'
+  | 'clip'
   | 'closePath'
   | 'fill'
   | 'fillRect'
@@ -52,3 +53,16 @@ export interface Sheet {
 
 /** Makes scratch sheets: the paint layer is handed this so it stays pure. */
 export type SheetFactory = (width: number, height: number) => Sheet;
+
+/**
+ * The model's ink is binary (bench29, docs/REAL_TIME_DIFFUSION_UI.md §12): a
+ * mark at a partial coverage prints as full ink, mottled with colour, down
+ * to 7% - so nothing is drawn at a coverage, and a veil is a threshold. A
+ * veil at or above this share prints its subtree in full ink; below it,
+ * nothing. Half: at 0.5 the mark is still ink (luminance 7 on paper 254),
+ * at 0.25 it has begun to mottle (26).
+ */
+export const VEIL_FLOOR = 0.5;
+
+/** Whether a veil's share prints at all. */
+export const prints = (alpha: number): boolean => alpha >= VEIL_FLOOR;

@@ -1,26 +1,34 @@
 /**
  * Box tree -> the guide sketch of one frame (docs/REAL_TIME_DIFFUSION_UI.md
  * §7, §13.3): the boxes under the frame's rect, drawn at model size in the
- * three inks. Marks and bars in the layout ink; rules, frames, underlines and
- * every glyph in the glyph ink; red runs and red fills in the red. A fill is
- * composed on a scratch sheet with its glyphs punched out, then laid on the
- * guide under multiply, so the knockout's glyphs stay paper. The sketch is
- * never shown; only the model's painting of it is.
+ * three inks. Marks and bars in the layout ink; rules, frames, instruments,
+ * plates and every glyph in the glyph ink (the layout channel is binary to
+ * the ControlNet - a veiled plate painted at full weight - where the glyph
+ * ink grades by coverage); stressed runs, red runs, red fills and pin heads
+ * in the red - the site's `.stress` is its red. A card lays its own paper
+ * first, so the field under it is gone. A fill is composed on a scratch
+ * sheet with its glyphs punched out, then laid on the guide under multiply,
+ * so the knockout's glyphs stay paper. A veil is a threshold: its subtree
+ * prints whole in full ink at or above the floor and not at all below it,
+ * since the model's ink is binary (bench29). The sketch is never shown; only
+ * the model's painting of it is.
  */
 
 import { metaOf } from '../components';
 import { type Laid, type Rect } from '../layout';
 import { fontKey, type Direction, type Line, type Measurer } from '../text';
-import { press } from '../tokens';
 import {
   GLYPH_INK,
   MARK_INK,
   PAPER,
+  prints,
   RED_INK,
   type DrawContext,
   type SheetFactory,
 } from './contract';
+import { drawInstrument } from './instruments';
 import { drawMark } from './marks';
+import { drawPlate } from './plates';
 
 export interface PaintContext {
   readonly measurer: Measurer;
@@ -58,7 +66,6 @@ function drawLines(
   if (laid.element.kind !== 'text') return;
   const { content } = laid;
   const { lineHeight, textAlign = 'start' } = laid.element;
-  const underline = press.rules.rule * paint.zoom;
   lines.forEach((line, index) => {
     const first = line.runs[0];
     if (!first) return;
@@ -68,14 +75,12 @@ function drawLines(
     const baseline = top + (lineHeight - (ascent + descent) * size) / 2 + ascent * size;
     const left = lineLeft(content, line, textAlign, paint.direction);
     for (const run of line.runs) {
-      // Inside a knockout every run punches paper; elsewhere a red run prints in the drum.
-      context.fillStyle = ink ?? (run.key === 'red' ? RED_INK : GLYPH_INK);
+      // Inside a knockout every run punches paper; elsewhere a red or a stressed run prints in the drum.
+      const red = run.key === 'red' || run.key === 'stress';
+      context.fillStyle = ink ?? (red ? RED_INK : GLYPH_INK);
       context.font = fontKey(run.font);
       context.direction = run.level % 2 === 1 ? 'rtl' : 'ltr';
       context.fillText(run.text, left + run.x, baseline);
-      if (run.key === 'stress') {
-        context.fillRect(left + run.x, baseline + (descent * size) / 2, run.width, underline);
-      }
     }
   });
 }
@@ -87,10 +92,26 @@ const outline = (context: DrawContext, { x, y, width, height }: Rect, weight: nu
   context.fillRect(x + width - weight, y, weight, height);
 };
 
-/** One box and, unless it is a fill, its children. */
+const TAU = Math.PI * 2;
+
+/** Paper over a rect: laid under source-over, so the field beneath is gone, then back to the inks. */
+const cover = (context: DrawContext, { x, y, width, height }: Rect) => {
+  context.globalCompositeOperation = 'source-over';
+  context.fillStyle = PAPER;
+  context.fillRect(x, y, width, height);
+  context.globalCompositeOperation = 'multiply';
+};
+
+/**
+ * One box and, unless it is a fill, its children. A veil under the floor is
+ * not drawn at all; one at or above it prints whole, its nested veils judged
+ * on their own share, so a printed reading keeps its label (bench29).
+ */
 function drawBox(context: DrawContext, box: Laid, frame: Rect, paint: PaintContext): void {
   if (!intersects(box.rect, frame)) return;
   const meta = metaOf(box.element);
+  const { rect } = box;
+  if (meta?.role === 'veil' && !prints(meta.alpha)) return;
   if (meta?.role === 'fill') {
     drawFill(context, box, INKS[meta.ink], paint);
     return;
@@ -98,16 +119,28 @@ function drawBox(context: DrawContext, box: Laid, frame: Rect, paint: PaintConte
   if (meta?.role === 'mark') {
     context.fillStyle = MARK_INK;
     context.strokeStyle = MARK_INK;
-    drawMark(context, meta.symbol, box.rect);
+    drawMark(context, meta.symbol, rect);
   } else if (meta?.role === 'bar') {
     context.fillStyle = MARK_INK;
-    context.fillRect(box.rect.x, box.rect.y, box.rect.width, box.rect.height);
+    context.fillRect(rect.x, rect.y, rect.width, rect.height);
   } else if (meta?.role === 'rule') {
     context.fillStyle = GLYPH_INK;
-    context.fillRect(box.rect.x, box.rect.y, box.rect.width, box.rect.height);
+    context.fillRect(rect.x, rect.y, rect.width, rect.height);
   } else if (meta?.role === 'frame') {
+    if (meta.opaque) cover(context, rect);
     context.fillStyle = GLYPH_INK;
-    outline(context, box.rect, meta.weight);
+    outline(context, rect, meta.weight);
+  } else if (meta?.role === 'paper') {
+    cover(context, rect);
+  } else if (meta?.role === 'dot') {
+    context.fillStyle = INKS[meta.ink];
+    context.beginPath();
+    context.arc(rect.x + rect.width / 2, rect.y + rect.height / 2, rect.width / 2, 0, TAU);
+    context.fill();
+  } else if (meta?.role === 'instrument') {
+    drawInstrument(context, meta.kind, meta.value, rect);
+  } else if (meta?.role === 'plate') {
+    drawPlate(context, meta.kind, rect, paint.zoom);
   } else if (box.lines) {
     drawLines(context, box, box.lines, paint, null);
   }

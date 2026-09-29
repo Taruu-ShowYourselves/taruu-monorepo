@@ -6,6 +6,7 @@ import { layout, walk, type Laid } from '../layout';
 import { tableMeasurer } from '../text';
 import type { Desks } from './desks';
 import { HOME_SECTIONS, homePage } from './home';
+import { NO_FIELD } from './intro';
 
 let yoga: Yoga;
 beforeAll(async () => {
@@ -82,7 +83,7 @@ describe('the homepage', () => {
     expect(
       sectionsOf(
         layout(
-          homePage(t, frame, { locale: 'he', desks: withTown }).root,
+          homePage(t, frame, { locale: 'he', desks: withTown, field: NO_FIELD, mandate: [] }).root,
           { width: frame.width, direction: 'rtl' },
           yoga,
           measurer
@@ -92,7 +93,7 @@ describe('the homepage', () => {
     expect(
       sectionsOf(
         layout(
-          homePage(t, frame, { locale: 'he', desks: asking }).root,
+          homePage(t, frame, { locale: 'he', desks: asking, field: NO_FIELD, mandate: [] }).root,
           { width: frame.width, direction: 'rtl' },
           yoga,
           measurer
@@ -105,7 +106,7 @@ describe('the homepage', () => {
     for (const width of WIDTHS) {
       it(`lays out ${locale} at ${width} as the golden says`, () => {
         const t = theme(locale, INK_RATIO);
-        const page = homePage(t, { width, height: 960 }, { locale, desks: withTown });
+        const page = homePage(t, { width, height: 960 }, { locale, desks: withTown, field: NO_FIELD, mandate: [] });
         const laid = layout(page.root, { width, direction: t.direction }, yoga, measurer);
         expect(golden(laid)).toMatchSnapshot();
       });

@@ -8,7 +8,9 @@
 
 import type { CivicBallot } from '@sync/civic/living-consensus/ballot';
 import type { ClosedRecord } from '@sync/civic/living-consensus/closed';
+import { bestCivicCity, type ScoredSignal } from '@sync/civic/press/civic-score';
 import type { DeskState } from '../pages/desks';
+import type { FieldReadings } from '../pages/intro';
 
 const BALLOTS = '/api/civic-ballots';
 const RECORD = '/api/civic-record';
@@ -38,4 +40,54 @@ export async function readDesk(scope: string, signal: AbortSignal): Promise<Desk
   if (signal.aborted) return { kind: 'loading' };
   if (!ballots) return { kind: 'unavailable' };
   return { kind: 'ready', ballots: ballots.ballots, record: record?.record ?? null };
+}
+
+const NETWORK = '/api/stats/network';
+const REGISTRATIONS = '/api/stats/registrations';
+const ACTIVE_VOTES = '/api/votes?status=active';
+
+/** A vote as the site's active list carries it: what the field reads off it. */
+interface ActiveVote extends ScoredSignal {
+  readonly title: string;
+}
+
+/**
+ * The opening's field (§13.7): the site's public ledger - the network's
+ * counts, the registrations, and the active votes split by scope - read once
+ * at boot the way the readable intro reads them. A read that fails leaves its
+ * readings null: the field prints an empty instrument for each.
+ */
+export async function readField(
+  nationalScope: string,
+  signal: AbortSignal
+): Promise<FieldReadings> {
+  const [network, registrations, active] = await Promise.all([
+    readJson<{
+      stats?: {
+        municipalitiesInDatabase?: number;
+        facebookGroups?: number;
+        facebookPosts?: number;
+      };
+    }>(NETWORK, signal),
+    readJson<{ stats?: { registeredTotal?: number } }>(REGISTRATIONS, signal),
+    readJson<{ votes?: readonly ActiveVote[] }>(ACTIVE_VOTES, signal),
+  ]);
+  const count = (value: unknown): number | null => (typeof value === 'number' ? value : null);
+  const votes = active?.votes ?? [];
+  const national = votes.filter((vote) => vote.municipality === nationalScope);
+  const municipal = votes.filter((vote) => vote.municipality !== nationalScope);
+  const towns = [
+    ...new Set(municipal.flatMap((vote) => (vote.municipality ? [vote.municipality] : []))),
+  ];
+  return {
+    municipalities: count(network?.stats?.municipalitiesInDatabase),
+    facebookGroups: count(network?.stats?.facebookGroups),
+    facebookPosts: count(network?.stats?.facebookPosts),
+    peopleInvolved: count(registrations?.stats?.registeredTotal),
+    knessetTopics: active ? national.length : null,
+    municipalTopics: active ? municipal.length : null,
+    bestCity: bestCivicCity(municipal),
+    pressingKnesset: national[0]?.title ?? null,
+    dust: towns,
+  };
 }

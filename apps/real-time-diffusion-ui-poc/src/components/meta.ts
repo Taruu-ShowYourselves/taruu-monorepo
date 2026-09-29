@@ -4,6 +4,8 @@
  * to pick an ink; the runtime reads it to hit-test and to act.
  */
 
+import type { LedgerMarkKind } from '@sync/civic/press/ledger-marks';
+import type { MotifKind } from '@sync/civic/press/field';
 import type { Element } from '../layout';
 import type { AnswerSymbol, Ink, Look, Surface } from '../tokens';
 
@@ -11,6 +13,8 @@ import type { AnswerSymbol, Ink, Look, Surface } from '../tokens';
 export type Target =
   | { readonly kind: 'opens'; readonly section: string }
   | { readonly kind: 'leaves'; readonly path: string }
+  /** Leaves for an address off the site, in a new tab. */
+  | { readonly kind: 'visits'; readonly url: string }
   | { readonly kind: 'acts'; readonly act: 'locate' }
   | { readonly kind: 'acts'; readonly act: 'town'; readonly town: string }
   /** Lets go of the town the device's position matched, before it counts. */
@@ -18,7 +22,9 @@ export type Target =
   /** Chooses the page's look (§13.2). */
   | { readonly kind: 'acts'; readonly act: 'look'; readonly look: Look }
   /** Folds or unfolds the style control's chips. */
-  | { readonly kind: 'acts'; readonly act: 'fold' };
+  | { readonly kind: 'acts'; readonly act: 'fold' }
+  /** Switches the reading locale: the same page in the other language. */
+  | { readonly kind: 'acts'; readonly act: 'locale'; readonly locale: 'he' | 'en' };
 
 export type Meta =
   | { readonly role: 'choice'; readonly target: Target }
@@ -27,14 +33,32 @@ export type Meta =
   | { readonly role: 'rule' }
   /** A result bar: layout ink, the model paints it. */
   | { readonly role: 'bar' }
-  /** A bordered box: its outline printed as rules of `weight` px in the glyph ink. */
-  | { readonly role: 'frame'; readonly weight: number }
+  /**
+   * A bordered box: its outline printed as rules of `weight` px in the glyph
+   * ink. `opaque`: a card - its paper covers whatever the field drew under it.
+   */
+  | { readonly role: 'frame'; readonly weight: number; readonly opaque?: boolean }
+  /** A paper wash: covers what lies under it, no outline. */
+  | { readonly role: 'paper' }
   /**
    * A filled box: its rect in the named ink, its glyphs punched out of the
    * fill so they print as paper (a knockout, §13.3). Only the ink and the red
    * fill: the layout ink is the model's to paint.
    */
   | { readonly role: 'fill'; readonly ink: Extract<Ink, 'ink' | 'red'> }
+  /** A ledger instrument (`ledger-marks`): its strokes in the layout ink, scaled to the box. */
+  | { readonly role: 'instrument'; readonly kind: LedgerMarkKind; readonly value: number | null }
+  /** A motif plate (`field.ts`): its pattern in the layout ink over the box. */
+  | { readonly role: 'plate'; readonly kind: MotifKind }
+  /** A dot the box's size: a pin head in the red, a bullet in the ink. */
+  | { readonly role: 'dot'; readonly ink: Extract<Ink, 'ink' | 'red'> }
+  /**
+   * A veil: the site's opacity on a subtree - a far mark, the soft and faint
+   * inks on a label. The guide prints a subtree at or above the veil floor
+   * whole, in full ink, and one below it not at all (bench29); a nested veil
+   * is judged on its own share, so a printed reading keeps its label.
+   */
+  | { readonly role: 'veil'; readonly alpha: number }
   | { readonly role: 'section'; readonly surface: Surface };
 
 const ROLES: ReadonlySet<string> = new Set([
@@ -43,7 +67,12 @@ const ROLES: ReadonlySet<string> = new Set([
   'rule',
   'bar',
   'frame',
+  'paper',
   'fill',
+  'instrument',
+  'plate',
+  'dot',
+  'veil',
   'section',
 ]);
 

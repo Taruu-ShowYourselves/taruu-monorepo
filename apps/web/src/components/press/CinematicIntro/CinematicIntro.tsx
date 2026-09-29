@@ -28,6 +28,8 @@ import { LedgerMark, type LedgerMarkKind } from "./ledgerMarks";
 import { emphasisParts } from "./thesisBeats";
 import { INTRO_COPY as COPY, type IntroCopy } from "@sync/civic/press/Intro.copy";
 import { DUST_SLOTS, MOTIF_PLATES } from "@sync/civic/press/field";
+import { INTRO_SOCIALS } from "@sync/civic/press/socials";
+import { bestCivicCity as bestCivicCityOf } from "@sync/civic/press/civic-score";
 import styles from "./CinematicIntro.module.css";
 import { easings } from "@sync/design-tokens/animations";
 
@@ -553,23 +555,6 @@ function MunicipalDispatchContent({
   );
 }
 
-const INTRO_SOCIALS = [
-  {
-    href: "https://instagram.com/taro.il",
-    label: "Instagram",
-    icon: "instagram",
-  },
-  {
-    href: "https://facebook.com/taro.il",
-    label: "Facebook",
-    icon: "facebook",
-  },
-  {
-    href: "https://twitter.com/taro_il",
-    label: "X (Twitter)",
-    icon: "x",
-  },
-] as const;
 
 /**
  * How much of the three-act intro to run.
@@ -884,22 +869,10 @@ export function CinematicIntro({
     });
   }, [placedMunicipalSignals]);
 
-  const bestCivicCity = useMemo(() => {
-    const scores = new Map<string, number>();
-    for (const signal of municipalSignals) {
-      if (!signal.municipality) continue;
-      const score =
-        signal.participantCount * 4 +
-        (signal.source?.reactionsTotal ?? 0) +
-        (signal.source?.commentsCount ?? 0) * 3 +
-        (signal.source?.postCount ?? 0);
-      scores.set(
-        signal.municipality,
-        (scores.get(signal.municipality) ?? 0) + score,
-      );
-    }
-    return [...scores.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-  }, [municipalSignals]);
+  const bestCivicCity = useMemo(
+    () => bestCivicCityOf(municipalSignals),
+    [municipalSignals],
+  );
 
   const pressingKnesset = useMemo(() => {
     const signal = knessetSignals[0];

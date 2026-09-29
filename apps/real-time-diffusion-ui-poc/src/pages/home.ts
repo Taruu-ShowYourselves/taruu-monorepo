@@ -1,7 +1,7 @@
 /**
  * Taruu's homepage (docs/REAL_TIME_DIFFUSION_UI.md §11), composed in the
  * readable homepage's order from the copy modules the site prints: the
- * masthead, the opening, the town's desk, the locality desk, the Knesset's
+ * opening, the masthead, the town's desk, the locality desk, the Knesset's
  * desk, how to join, the score claim, the colophon. Pure: copy, the desks'
  * data and the theme in, an element tree out.
  */
@@ -17,7 +17,7 @@ import { HOW_TO_JOIN_COPY } from '@sync/civic/press/HowToJoin.copy';
 import { KNESSET_DESK_COPY } from '@sync/civic/press/KnessetDesk.copy';
 import { LOCALITY_DESK_COPY } from '@sync/civic/press/LocalityDesk.copy';
 import { MASTHEAD_COPY } from '@sync/civic/press/Masthead.copy';
-import { FRONT_PAGE_CHAPTERS, OPENING_COPY, THESIS_BEATS } from '@sync/civic/press/thesisBeats';
+import { FRONT_PAGE_CHAPTERS, THESIS_BEATS } from '@sync/civic/press/thesisBeats';
 import {
   ballot,
   choice,
@@ -36,9 +36,9 @@ import {
 import type { BoxElement, Element } from '../layout';
 import type { Surface } from '../tokens';
 import type { Desks, DeskState, Locality } from './desks';
+import { opening, type OpeningInput } from './intro';
 
-export interface HomeInput {
-  readonly locale: Locale;
+export interface HomeInput extends OpeningInput {
   readonly desks: Desks;
 }
 
@@ -58,8 +58,8 @@ export interface HomePage {
  * readable site's anchors, so its links into the page land.
  */
 export const HOME_SECTIONS = [
-  'masthead',
   'opening',
+  'masthead',
   'consensus-desk',
   'locality-desk',
   'knesset-desk',
@@ -114,21 +114,6 @@ function masthead(t: Theme, locale: Locale): BoxElement {
       rule(t, 'hair', { margin: { top: t.space(3) } }),
     ]
   );
-}
-
-function opening(t: Theme, locale: Locale): BoxElement {
-  const words = OPENING_COPY[locale];
-  return section(t, { id: 'opening' }, [
-    heading(t, words.headline, { step: STEPS.display, id: 'headline' }),
-    spacer(t.space(6)),
-    paragraph(t, words.standfirst, { step: STEPS.standfirst, id: 'standfirst' }),
-    spacer(t.space(8)),
-    choice(t, words.cta, {
-      id: 'opening:cta',
-      target: { kind: 'leaves', path: 'feed' },
-      step: STEPS.standfirst,
-    }),
-  ]);
 }
 
 /**
@@ -377,8 +362,8 @@ export function homePage(t: Theme, frame: FrameSize, input: HomeInput): HomePage
   const { locale, desks } = input;
   const town = desks.locality.town;
   const sections = [
+    opening(t, frame, input),
     masthead(t, locale),
-    opening(t, locale),
     ...(town !== null ? [localDesk(t, locale, desks, town)] : []),
     localityDesk(t, locale, desks.locality),
     nationalDesk(t, locale, desks),

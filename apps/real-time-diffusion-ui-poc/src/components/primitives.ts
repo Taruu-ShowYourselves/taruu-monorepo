@@ -3,10 +3,12 @@
  * frozen records, typed props, no transform. Every size is the theme's.
  */
 
+import type { MotifKind } from '@sync/civic/press/field';
+import { MARK_BOX, type LedgerMarkKind } from '@sync/civic/press/ledger-marks';
 import { emphasisParts } from '@sync/civic/press/thesisBeats';
 import type { BoxElement, Element, Style, TextElement } from '../layout';
 import type { FontSpec, Run } from '../text';
-import type { AnswerSymbol, press } from '../tokens';
+import { inkStrength, type AnswerSymbol, type Ink, type press } from '../tokens';
 import type { Meta, Target } from './meta';
 import type { Theme } from './theme';
 
@@ -172,6 +174,20 @@ export const framed = (
   named: Named = {}
 ): BoxElement => box(style, children, { ...named, meta: { role: 'frame', weight: t.rule(kind) } });
 
+/** A card: a bordered box on its own paper, covering what the field drew under it. */
+export const card = (
+  t: Theme,
+  kind: keyof typeof press.rules,
+  style: Style,
+  children: readonly Element[],
+  named: Named = {}
+): BoxElement =>
+  box(style, children, { ...named, meta: { role: 'frame', weight: t.rule(kind), opaque: true } });
+
+/** A wash of paper under its children, covering what lies beneath it. */
+export const ground = (style: Style, children: readonly Element[], named: Named = {}): BoxElement =>
+  box(style, children, { ...named, meta: { role: 'paper' } });
+
 /** A filled box: `ink` over its rect, its glyphs punched to paper. */
 export const filled = (
   ink: 'ink' | 'red',
@@ -179,6 +195,41 @@ export const filled = (
   children: readonly Element[],
   named: Named = {}
 ): BoxElement => box(style, children, { ...named, meta: { role: 'fill', ink } });
+
+/** A box under the site's opacity `alpha`: printed whole above the veil floor, not at all below it. */
+export const veil = (
+  alpha: number,
+  style: Style,
+  children: readonly Element[],
+  named: Named = {}
+): BoxElement => box(style, children, { ...named, meta: { role: 'veil', alpha } });
+
+/** A subtree in the soft or faint ink: a veil at that ink's strength. */
+export const inked = (
+  ink: Extract<Ink, 'soft' | 'faint'>,
+  style: Style,
+  children: readonly Element[],
+  named: Named = {}
+): BoxElement => veil(inkStrength(ink), style, children, named);
+
+/** A dot of `side` px in the ink or the red. */
+export const dot = (side: number, ink: 'ink' | 'red', style: Style = {}): BoxElement =>
+  box({ width: side, height: side, shrink: 0, ...style }, [], { meta: { role: 'dot', ink } });
+
+/** A ledger instrument `width` px wide, at the instrument box's aspect. */
+export const instrument = (
+  width: number,
+  kind: LedgerMarkKind,
+  value: number | null,
+  style: Style = {}
+): BoxElement =>
+  box({ width, height: (width * MARK_BOX.height) / MARK_BOX.width, shrink: 0, ...style }, [], {
+    meta: { role: 'instrument', kind, value },
+  });
+
+/** A motif plate over its box. */
+export const plate = (kind: MotifKind, style: Style, named: Named = {}): BoxElement =>
+  box(style, [], { ...named, meta: { role: 'plate', kind } });
 
 export interface SectionProps {
   readonly id: string;

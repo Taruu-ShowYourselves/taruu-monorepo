@@ -1,15 +1,21 @@
 import { loadYoga, type Yoga } from 'yoga-layout/load';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
+  card,
   choice,
   column,
+  dot,
   filled,
   framed,
+  ground,
+  instrument,
   paragraph,
+  plate,
   rule,
   runsOf,
   text,
   theme,
+  veil,
 } from '../components';
 import { layout } from '../layout';
 import { tableMeasurer } from '../text';
@@ -61,6 +67,7 @@ function recorder(): { context: DrawContext; calls: Call[] } {
   const context = {
     arc: record('arc'),
     beginPath: record('beginPath'),
+    clip: record('clip'),
     closePath: record('closePath'),
     fill: record('fill'),
     fillRect: record('fillRect'),
@@ -108,7 +115,7 @@ describe('the guide', () => {
     choice(t, 'כן', { id: 'yes', target: { kind: 'leaves', path: '/votes/1' }, symbol: 'circle' }),
   ]);
 
-  it('prints words, rules and underlines in the glyph ink and marks in the layout ink', () => {
+  it('prints words and rules in the glyph ink, stress in the red, marks in the layout ink', () => {
     const laid = layout(page, { width: 800, direction: 'rtl' }, yoga, measurer);
     const { context, calls } = recorder();
     drawGuide(
@@ -119,10 +126,11 @@ describe('the guide', () => {
     );
     const texts = calls.filter((c) => c.op === 'fillText');
     expect(texts.length).toBeGreaterThan(0);
-    expect(new Set(texts.map((c) => c.ink))).toEqual(new Set([GLYPH_INK]));
+    // The site's `.stress` is its red: the stressed run prints in the drum, the rest in the ink.
+    expect(new Set(texts.map((c) => c.ink))).toEqual(new Set([GLYPH_INK, RED_INK]));
     const rects = calls.filter((c) => c.op === 'fillRect' && c.ink === GLYPH_INK);
-    // The rule and the underline under the stressed run.
-    expect(rects.length).toBe(2);
+    // The rule alone: a stressed run carries no underline.
+    expect(rects.length).toBe(1);
     const strokes = calls.filter((c) => c.op === 'stroke');
     expect(strokes.length).toBe(1);
     expect(calls.find((c) => c.op === 'arc')?.ink).toBe(MARK_INK);
@@ -213,5 +221,86 @@ describe('the guide', () => {
     const laidOn = calls.find((c) => c.op === 'drawImage')!;
     expect(laidOn.composite).toBe('multiply');
     expect(laidOn.args).toEqual([{ sheet: 1 }, pressedBox.x, pressedBox.y]);
+  });
+
+  it('prints a veiled subtree whole above the floor, nested veils on their own share, and none below it; instruments and plates in the glyph ink', () => {
+    const font = t.font(0, 'meta');
+    const page = column({ width: 800 }, [
+      veil(0.6, {}, [
+        text(runsOf('רשויות', font), { lineHeight: t.lineHeight(font) }),
+        instrument(96, 'bars', 207),
+        dot(12, 'red'),
+      ]),
+      veil(0.6, {}, [
+        veil(0.6, {}, [text(runsOf('תווית', font), { lineHeight: t.lineHeight(font) })]),
+        veil(0.3, {}, [text(runsOf('אבק', font), { lineHeight: t.lineHeight(font) })]),
+      ]),
+      plate('map', { width: 200, height: 100 }),
+      plate('statute', { width: 200, height: 100 }),
+    ]);
+    const laid = layout(page, { width: 800, direction: 'rtl' }, yoga, measurer);
+    const { context, calls } = recorder();
+    drawGuide(
+      context,
+      laid,
+      { x: 0, y: 0, width: 800, height: 2000 },
+      { measurer, direction: 'rtl', zoom: t.zoom, sheet: sheets().sheet }
+    );
+    // The label at the full glyph ink; a nested veil above the floor prints, one below it not - each on its own share.
+    const texts = calls.filter((c) => c.op === 'fillText');
+    expect(texts.map((c) => [c.args[0], c.ink])).toEqual([
+      ['רשויות', GLYPH_INK],
+      ['תווית', GLYPH_INK],
+    ]);
+    // The bars: seven filled rects in the glyph ink, each at full ink.
+    const bars = calls.filter((c) => c.op === 'fillRect' && c.ink === GLYPH_INK);
+    expect(bars.length).toBeGreaterThanOrEqual(7);
+    // The pin: one arc filled in the red.
+    expect(calls.find((c) => c.op === 'fill')?.ink).toBe(RED_INK);
+    // The map plate is cut before its grid; the statute's lines are rects in the glyph ink.
+    const clipAt = calls.findIndex((c) => c.op === 'clip');
+    expect(clipAt).toBeGreaterThan(-1);
+    const lines = calls.filter(
+      (c, index) => index > clipAt && c.op === 'fillRect' && c.ink === GLYPH_INK
+    );
+    expect(lines.length).toBeGreaterThan(8);
+  });
+
+  it('lays a card and a wash on their own paper, over what the field drew', () => {
+    const font = t.font(0, 'meta');
+    const page = column({ width: 800 }, [
+      dot(12, 'red'),
+      card(t, 'rule', { padding: t.space(2) }, [
+        text(runsOf('הדגמה', font), { lineHeight: t.lineHeight(font) }),
+      ]),
+      ground({ width: 100, height: 40 }, []),
+    ]);
+    const laid = layout(page, { width: 800, direction: 'rtl' }, yoga, measurer);
+    const { context, calls } = recorder();
+    drawGuide(
+      context,
+      laid,
+      { x: 0, y: 0, width: 800, height: 2000 },
+      { measurer, direction: 'rtl', zoom: t.zoom, sheet: sheets().sheet }
+    );
+    const covers = calls.filter((c) => c.op === 'fillRect' && c.composite === 'source-over');
+    // The frame's paper first, then the card's, then the wash's, all opaque.
+    const cardBox = laid.children[1]!.rect;
+    const washBox = laid.children[2]!.rect;
+    expect(covers.map((c) => [c.ink, ...c.args])).toEqual([
+      [PAPER, 0, 0, 800, 2000],
+      [PAPER, cardBox.x, cardBox.y, cardBox.width, cardBox.height],
+      [PAPER, washBox.x, washBox.y, washBox.width, washBox.height],
+    ]);
+    // The pin drawn before the card, the card's outline and label after its paper, all under multiply.
+    const pinAt = calls.findIndex((c) => c.op === 'fill');
+    const coverAt = calls.findIndex(
+      (c, index) =>
+        index > 0 && c.op === 'fillRect' && c.ink === PAPER && c.composite === 'source-over'
+    );
+    const labelAt = calls.findIndex((c) => c.op === 'fillText');
+    expect(pinAt).toBeLessThan(coverAt);
+    expect(coverAt).toBeLessThan(labelAt);
+    expect(calls[labelAt]?.composite).toBe('multiply');
   });
 });

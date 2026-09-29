@@ -26,7 +26,9 @@ import { loadYoga } from 'yoga-layout/load';
 import { BREAKPOINTS, metaOf, theme, type Locale, type Theme } from '../components';
 import { find, layout, walk, type Laid, type Rect } from '../layout';
 import { CONTROL_ID, styleControl } from '../pages/control';
+import type { MandateDecision } from '@sync/civic/living-consensus/mandate';
 import { DESK_LOADING, NO_DESKS, type Desks, type LocateFailure } from '../pages/desks';
+import { NO_FIELD, type FieldReadings } from '../pages/intro';
 import { homePage } from '../pages/home';
 import { cached, type Measurer } from '../text';
 import {
@@ -50,7 +52,7 @@ import {
   type PlannedFrame,
   type SectionSpan,
 } from './frames';
-import { readDesk } from './data';
+import { readDesk, readField } from './data';
 import {
   placeOf,
   readLook,
@@ -69,6 +71,8 @@ import { createPresenter, type Held, type Shown } from './present';
 import { AT_REST, jumpTo, scrollBy, scrollMax, scrollTo, settle, type Scroll } from './scroll';
 
 /** The alphabet whose glyph bounds define the ink height, per script. */
+/** The advance that is a CSS `ch`. */
+const CH_SAMPLE = '0';
 const INK_SAMPLE: Record<Locale, string> = {
   he: 'אבגדהוזחטיכלמנסעפצקרשת',
   en: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
@@ -199,7 +203,13 @@ export async function main(): Promise<void> {
   const browser = browserMeasurer();
   const measurer: Measurer = cached(browser);
   const inkRatio = browser.inkRatio(press.fonts.display, MODEL.weight, INK_SAMPLE[locale]);
-  const t: Theme = theme(locale, inkRatio);
+  // Each face's `ch`, so a `max-inline-size: 24ch` is the site's width in that face.
+  const chEms = {
+    display: browser.advance(press.fonts.display, MODEL.weights.display, CH_SAMPLE),
+    body: browser.advance(press.fonts.body, MODEL.weights.body, CH_SAMPLE),
+    meta: browser.advance(press.fonts.meta, MODEL.weights.meta, CH_SAMPLE),
+  };
+  const t: Theme = theme(locale, inkRatio, chEms);
   const yoga = await loadYoga();
   let presenter = createPresenter(canvas);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -213,6 +223,9 @@ export async function main(): Promise<void> {
   let choices: Choice[] = [];
   let generation = 0;
   let desks: Desks = NO_DESKS;
+  // The opening's field and mandate: the site's public ledger, read once (§13.7).
+  let field: FieldReadings = NO_FIELD;
+  const mandate: readonly MandateDecision[] = [];
   let recomposeWanted = false;
 
   // The look (§13.2) and the style control, the first overlay root (§13.6):
@@ -265,7 +278,11 @@ export async function main(): Promise<void> {
     recomposeWanted = false;
     const before = sections;
     const place = laid ? placeOf(sections, scroll.target, t.floor) : null;
-    const page = homePage(t, { width: grid.width, height: grid.height }, { locale, desks });
+    const page = homePage(
+      t,
+      { width: grid.width, height: grid.height },
+      { locale, desks, field, mandate }
+    );
     laid = layout(page.root, { width: grid.width, direction: t.direction }, yoga, measurer);
     sections = sectionsOf(laid, page.surfaces, inkRatio);
     frames = planFrames(sections, grid, salt(), GRID_LIMITS);
@@ -366,6 +383,7 @@ export async function main(): Promise<void> {
       orders.delete(key);
     },
     onFrame: (key, _painted, bitmap) => {
+      everPainted = true;
       orders.delete(key);
       // A keyframe is accepted while its key is in the plan: the key names the
       // sketch, so a frame painted a recompose ago is still the frame wanted.
@@ -436,12 +454,15 @@ export async function main(): Promise<void> {
     held.delete(spare[0]);
   }
 
-  // The renderer not there: nothing painted within `lostAfter` deadlines of
-  // the first order, and the surface has nothing to say - it leaves for the
-  // readable site.
+  // The renderer not there: nothing ever painted within `lostAfter` deadlines
+  // of the first order, and the surface has nothing to say - it leaves for
+  // the readable site. Once a keyframe has landed the renderer is there; a
+  // later empty hold (every frame re-keyed by a look, a relayout) is a wait,
+  // not an absence.
   let firstOrderAt: number | null = null;
+  let everPainted = false;
   const watchRenderer = (now: number) => {
-    if (firstOrderAt === null || held.size > 0) return;
+    if (firstOrderAt === null || everPainted || held.size > 0) return;
     const first = frames[0];
     if (first && now - firstOrderAt > deadlineMs(first) * RUNTIME.model.lostAfter) {
       lost = true;
@@ -567,6 +588,10 @@ export async function main(): Promise<void> {
       window.location.assign(localePath(locale, `/${target.path}`));
       return;
     }
+    if (target.kind === 'visits') {
+      window.open(target.url, '_blank', 'noopener');
+      return;
+    }
     if (target.kind === 'opens') {
       const section = sections.find(({ id }) => id === target.section);
       if (section) {
@@ -576,6 +601,7 @@ export async function main(): Promise<void> {
       return;
     }
     if (target.act === 'town') chooseTown(target.town);
+    else if (target.act === 'locale') window.location.assign(localePath(target.locale));
     else if (target.act === 'locate') locate();
     else if (target.act === 'look') chooseLook(target.look);
     else if (target.act === 'fold') {
@@ -802,6 +828,10 @@ export async function main(): Promise<void> {
     void readDesk(KNESSET_SCOPE, new AbortController().signal).then((state) => {
       reading -= 1;
       desks = { ...desks, national: state, now: Date.now() };
+      recompose();
+    });
+    void readField(KNESSET_SCOPE, new AbortController().signal).then((next) => {
+      field = next;
       recompose();
     });
   }
