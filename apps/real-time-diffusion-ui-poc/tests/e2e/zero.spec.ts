@@ -8,7 +8,9 @@
  * look drifts once the plan is held - successors land at a stepped phase and
  * the rate holds - and the plain look, a hidden page and reduced motion do not,
  * A10 a choice pointed at past the dwell has its hover painted as a sibling
- * keyframe of the frames it crosses, shown over them and left at once.
+ * keyframe of the frames it crosses, shown over them and left at once, A11
+ * the nav dock stands over the locality desk and not over the opening, its
+ * choices there only while it stands.
  *
  * A1, A2 and A6 need no model; A3 and A4 need keyframes, so they run only
  * where the diffusion service (ZERO_DOM_DIFFUSION_URL) answers its health
@@ -29,6 +31,8 @@ const MAX_GAP_MS = 40;
 const KEYFRAME_MS = 40_000;
 /** The rate workload, sampled over this long. */
 const WORKLOAD_MS = 8_000;
+/** The nav dock's slide (press.motion.durationRevealMs): waited out before its links are pointed at. */
+const MOTION_REVEAL_MS = 320;
 
 interface Choice {
   readonly id: string;
@@ -71,6 +75,8 @@ interface Stats {
   /** The choice whose hover is painted, and the hover variants held. */
   readonly hover: string | null;
   readonly variants: number;
+  /** Whether the nav dock stands over the page. */
+  readonly dock: 'hidden' | 'shown';
   /** Layers the presenter holds; keyframes it could not hold on arrival; joins cut through a crossing. */
   readonly layers: number;
   readonly dropped: number;
@@ -113,13 +119,15 @@ const keyframes = (page: Page, count: number) =>
     { timeout: KEYFRAME_MS }
   );
 
-/** Waits until the desks' reads have landed and the whole plan is held. */
+/** Waits until the desks' reads have landed and the whole plan, with the overlays, is held (a layer stays spare). */
 const allFrames = (page: Page) =>
   page.waitForFunction(
     () => {
       const rtd = (globalThis as { __rtd?: Stats }).__rtd;
       return (
-        rtd?.reading === 0 && rtd.planned > 0 && rtd.keyframes >= Math.min(rtd.planned, rtd.layers)
+        rtd?.reading === 0 &&
+        rtd.planned > 0 &&
+        rtd.keyframes >= Math.min(rtd.planned + rtd.overlays, rtd.layers - 1)
       );
     },
     undefined,
@@ -529,9 +537,13 @@ test.describe('the canvas homepage', () => {
       test.setTimeout(KEYFRAME_MS * 4);
       await page.goto('/zero?look=riso');
       await settled(page);
-      // The catalogue lands and the control shows: an overlay root, its choices in viewport space.
+      // The catalogue lands and the control shows: an overlay root beside the
+      // dock's, its choices in viewport space.
       await page.waitForFunction(
-        () => ((globalThis as { __rtd?: Stats }).__rtd?.overlays ?? 0) > 0,
+        () =>
+          (globalThis as { __rtd?: Stats }).__rtd?.choices.some(({ id }) =>
+            id.startsWith('look:')
+          ) ?? false,
         undefined,
         { timeout: KEYFRAME_MS }
       );
@@ -565,10 +577,10 @@ test.describe('the canvas homepage', () => {
       const toggle = (await stats(page))!.choices.find(({ id }) => id === 'style-toggle')!;
       const fold = onScreen(toggle);
       await page.mouse.click(fold.x, fold.y);
-      await page.waitForFunction(() => {
+      await page.waitForFunction((count) => {
         const rtd = (globalThis as { __rtd?: Stats }).__rtd;
-        return rtd?.overlays === 1 && !rtd.choices.some(({ id }) => id.startsWith('look:'));
-      });
+        return rtd?.overlays === count && !rtd.choices.some(({ id }) => id.startsWith('look:'));
+      }, riso.overlays);
       expect(new URL(page.url()).hash).toBe('');
       await expectCensus(page);
     });
@@ -617,6 +629,44 @@ test.describe('the canvas homepage', () => {
       await expectCensus(page);
     });
 
+    test('A11: the nav dock stands over the locality desk and not over the opening, its choices there only while it stands', async ({
+      page,
+    }) => {
+      test.setTimeout(KEYFRAME_MS * 4);
+      await page.goto('/zero');
+      await settled(page);
+      await allFrames(page);
+      const opening = (await stats(page))!;
+      // The dock is an overlay root with the control; over the opening it is parked.
+      expect(opening.overlays).toBe(2);
+      expect(opening.dock).toBe('hidden');
+      const dockLink = opening.choices.find(({ id }) => id === 'dock:nav:feed')!;
+      expect(dockLink.space).toBe('viewport');
+      const at = {
+        x: (dockLink.rect.x + dockLink.rect.width / 2) * opening.scale,
+        y: (dockLink.rect.y + dockLink.rect.height / 2) * opening.scale,
+      };
+      await page.mouse.move(at.x, at.y);
+      await page.waitForTimeout(RUNTIME.input.scrollMs);
+      expect(await page.evaluate(() => document.querySelector('canvas')?.style.cursor)).toBe(
+        'default'
+      );
+      // Over the locality desk (a hold section) the dock stands, and its links are there to point at.
+      const desk = opening.plan.find(({ key }) => key.startsWith('locality-desk#'))!;
+      await wheelTo(page, desk.top);
+      await page.waitForFunction(() => (globalThis as { __rtd?: Stats }).__rtd?.dock === 'shown');
+      await page.waitForTimeout(MOTION_REVEAL_MS * 2);
+      await page.mouse.move(at.x + 1, at.y);
+      await page.waitForTimeout(RUNTIME.input.scrollMs);
+      expect(await page.evaluate(() => document.querySelector('canvas')?.style.cursor)).toBe(
+        'pointer'
+      );
+      // Back at the opening it parks again.
+      await page.keyboard.press('Home');
+      await page.waitForFunction(() => (globalThis as { __rtd?: Stats }).__rtd?.dock === 'hidden');
+      await expectCensus(page);
+    });
+
     test('A9: a look drifts once the plan is held; plain, hidden and reduced motion do not', async ({
       page,
     }) => {
@@ -625,9 +675,9 @@ test.describe('the canvas homepage', () => {
       await settled(page);
       await allFrames(page);
       const heldAll = (await stats(page))!;
-      expect(heldAll.phase).toBe(0);
-      expect(heldAll.drifted).toBe(0);
-      // With the whole plan held, the visible frames repaint at the next phase step.
+      expect(heldAll.dropped).toBe(0);
+      // With the whole plan held, the visible frames repaint at the next phase step
+      // (the first may already have landed as the plan filled).
       await page.evaluate(() => {
         const rtd = (globalThis as { __rtd?: { worstGapMs: number } }).__rtd;
         if (rtd) rtd.worstGapMs = 0;
@@ -641,7 +691,9 @@ test.describe('the canvas homepage', () => {
         { timeout: KEYFRAME_MS }
       );
       const drifting = (await stats(page))!;
-      expect(drifting.phase).toBeCloseTo(RUNTIME.drift.phaseStep, 6);
+      expect(drifting.phase).toBeGreaterThanOrEqual(RUNTIME.drift.phaseStep);
+      // Every successor found a layer beside its predecessor.
+      expect(drifting.dropped).toBe(0);
       // A successor is the same key: the plan does not grow, and the held count
       // grows only by the predecessors still leaving under their successors.
       expect(drifting.planned).toBe(heldAll.planned);

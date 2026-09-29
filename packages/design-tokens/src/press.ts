@@ -46,6 +46,9 @@ export const press = {
     ease: [0.2, 0, 0, 1],
     durationSnapMs: 120,
     durationMs: 200,
+    /** The nav dock's slide in and out (`Masthead` `.navDock`), on the CSS `ease` curve. */
+    durationRevealMs: 320,
+    easeReveal: [0.25, 0.1, 0.25, 1],
   },
 } as const;
 

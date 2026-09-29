@@ -11,6 +11,7 @@ import { DeskStream } from './DeskStream';
 import { MunicipalityDock } from './MunicipalityDock';
 import styles from './ConsensusDesk.module.css';
 import type { Locale } from '@/lib/i18n';
+import { navRevealAttr } from '@sync/civic/press/nav-reveal';
 
 export interface MunicipalityDesk {
   municipality: string;
@@ -266,7 +267,7 @@ export function ConsensusDeskClient({
   return (
     <section
       id="consensus-desk"
-      data-nav-reveal=""
+      data-nav-reveal={navRevealAttr('consensus-desk')}
       className={styles.desk}
       aria-labelledby="consensus-desk-headline"
     >

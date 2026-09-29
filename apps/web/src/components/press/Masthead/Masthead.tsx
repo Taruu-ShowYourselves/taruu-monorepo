@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { MASTHEAD_COPY } from '@sync/civic/press/Masthead.copy';
+import { dockRevealed, NAV_REVEAL_SLACK_PX, type NavReveal } from '@sync/civic/press/nav-reveal';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { NewsButton } from '@/components/press/NewsButton';
 import { MunicipalityLink } from '@/components/uikit/municipality-link';
@@ -15,9 +16,6 @@ import { localeDirections, localePath, localePrefix, localeSwitchPath } from '@/
 import { usePortalContainer } from '@/components/site-diffusion/SiteDiffusionContext';
 
 const WHATSAPP_LINK = WHATSAPP_FOUNDERS_LINK;
-
-/** Slack on the nav's reveal test, in pixels. See the note at its use. */
-const REVEAL_SLACK = 48;
 
 interface MastheadProps {
   locale?: Locale;
@@ -316,25 +314,23 @@ export function Masthead({ locale = 'he', liveDashboardHref, compact = false, ov
       // Measure pin state off the untransformed header - the dock's own rect
       // moves with the hide transform and would feed back into the check.
       const pinned = header ? header.getBoundingClientRect().bottom <= 0 : true;
-      // The page rests on section edges, and the edge it rests on puts the
-      // desk's top within a pixel or two of the dock's own height - a test
-      // for exactly that height lost the race by three pixels and left the
-      // reader on the desk with no nav until the next swipe.
-      //
-      // Two sentinel flavours. The default latches: once the section has
-      // reached the top, the dock stays for the rest of the page (the
-      // pitch deck's behaviour). `data-nav-reveal="hold"` shows the dock
-      // only WHILE that section is under it - the homepage marks the
-      // locality desk and the thesis chapters, so the nav stands over the
-      // sections that ask for it and stays out of the carousel's frame.
-      const threshold = dock.offsetHeight + REVEAL_SLACK;
-      const revealed = reveals.some((el) => {
-        const rect = el.getBoundingClientRect();
-        if (rect.top > threshold) return false;
-        return el.dataset.navReveal === 'hold'
-          ? rect.bottom >= dock.offsetHeight - REVEAL_SLACK
-          : true;
-      });
+      // Two sentinel flavours (nav-reveal.ts, shared with the canvas). The
+      // default latches: once the section has reached the top, the dock stays
+      // for the rest of the page (the pitch deck's behaviour).
+      // `data-nav-reveal="hold"` shows the dock only WHILE that section is
+      // under it - the homepage marks the locality desk and the thesis
+      // chapters, so the nav stands over the sections that ask for it and
+      // stays out of the carousel's frame. The test carries a slack: the page
+      // rests on section edges within a pixel or two of the dock's height.
+      const revealed = dockRevealed(
+        reveals.map((el) => {
+          const rect = el.getBoundingClientRect();
+          const mode: NavReveal = el.dataset.navReveal === 'hold' ? 'hold' : 'latch';
+          return { mode, top: rect.top, bottom: rect.bottom };
+        }),
+        dock.offsetHeight,
+        NAV_REVEAL_SLACK_PX
+      );
       setDockHidden(pinned && !revealed);
     };
     const schedule = () => {

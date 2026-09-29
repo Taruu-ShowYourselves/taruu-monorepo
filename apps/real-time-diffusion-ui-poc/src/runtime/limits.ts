@@ -37,6 +37,14 @@ export const RUNTIME = {
      */
     budgetBytes: 256 * 1024 * 1024,
     layersMax: 32,
+    /**
+     * Layers kept free of the wanted set: a keyframe landing over a held one
+     * - a drift successor (§13.4), a hover variant (§13.5) - shows beside its
+     * predecessor while it crossfades, so it needs a layer of its own; one
+     * request is in flight at a time, so one suffices, and a predecessor
+     * still leaving when the next lands gives way first.
+     */
+    spareLayers: 1,
     /** A frame's newer keyframe crossfades in for this long. */
     crossfadeMs: 220,
     /** Hover and focus magnify the choice's own pixels by up to this share. */

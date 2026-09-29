@@ -26,7 +26,7 @@
   backdrop-filter: blur(14px);
   /* visibility flips at transition end when hiding, instantly when showing,
      so the tucked-away dock is also removed from the tab order. */
-  transition: transform 0.32s ease, visibility 0.32s;
+  transition: transform var(--np-dur-reveal) var(--np-ease-reveal), visibility var(--np-dur-reveal);
 }
 
 /* The overlay dock owns no flow space: it stands over the page from the

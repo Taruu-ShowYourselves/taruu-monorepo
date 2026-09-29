@@ -32,6 +32,7 @@ import type { BoxElement, Element } from '../layout';
 import type { FontSpec } from '../text';
 import { fluid } from '../tokens';
 import type { Desks } from './desks';
+import { NAV_HEIGHT } from './dock';
 import type { FrameSize } from './home';
 import { rulers, type Rulers } from './intro';
 
@@ -41,7 +42,6 @@ import { rulers, type Rulers } from './intro';
  */
 const MAP = {
   /** `.section`: min-block-size 100svh less the nav (clamp(3.75rem, 5vw, 4.5rem)), padding-block clamp(space-4, 2.5vh, space-8), a heavy rule above. */
-  navHeight: { minRem: 3.75, vw: 5, maxRem: 4.5 },
   padBlock: { minRem: 1, vh: 2.5, maxRem: 2 },
   /** `.inner`: min(100% - 2 gutters, 78rem); columns minmax(20rem, 34rem) and the rest; column gap clamp(space-8, 5vw, space-16); row gap space-6. */
   innerMaxRem: 78,
@@ -401,7 +401,7 @@ export function mapDesk(
   );
   // The column stops at the section's height (`.column` max-block-size 100%):
   // what the head, the figures and the docket leave is the town rows that print.
-  const budget = frame.height - r.fl(MAP.navHeight) - 2 * r.fl(MAP.padBlock);
+  const budget = frame.height - r.fl(NAV_HEIGHT) - 2 * r.fl(MAP.padBlock);
   const linesOf = (copy: string, font: FontSpec, width: number): number =>
     Math.max(1, Math.ceil((copy.length * t.ch(font, 1)) / width));
   const kickerFont = t.font(STEP.xs, 'meta');
@@ -478,7 +478,7 @@ export function mapDesk(
       id: 'map-desk',
       surface: 'paper',
       style: {
-        minHeight: frame.height - r.fl(MAP.navHeight),
+        minHeight: frame.height - r.fl(NAV_HEIGHT),
         padding: { horizontal: t.space(6), vertical: 0 },
         maxWidth: frame.width,
       },

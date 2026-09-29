@@ -12,4 +12,7 @@ export const MOTION = {
    * site's snap transition, over which its hover state arrives.
    */
   hoverDwellMs: press.motion.durationSnapMs,
+  /** The nav dock slides in and out over this long, on this curve (`Masthead` `.navDock`). */
+  dockRevealMs: press.motion.durationRevealMs,
+  easeReveal: press.motion.easeReveal,
 } as const;

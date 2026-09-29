@@ -141,10 +141,18 @@ a state here. Reduced motion snaps the lift and drops the crossfade.
 
 ## Overlays
 
-The nav dock, the corner marks (locale, socials, the small wordmark) and the
-style control are fixed on the site and are overlay sections on the canvas:
-their frames are their own size and are drawn in viewport space over the
-document. The dock shows over every section but the opening.
+The nav dock and the style control are fixed on the site and are overlay
+roots on the canvas: their frames are their own size and are drawn in
+viewport space over the document, never lifted. The dock is the site's
+pinned nav on opaque paper over a rule at the site's height - the small
+wordmark, the live pulse, the three links, the founders' door and the
+sign-in - and shows by the site's own reveal test over the sections that ask
+for it (the town's desk latches it for the rest of the page; the locality
+desk and the score chapter hold it only while under), sliding in and out on
+the site's reveal transition; parked, it is not drawn and nothing in it can
+be pointed at. The corner marks (locale, socials, the small wordmark) land
+with the opening. Not ported: the "more" menu, the account cluster, the
+pulse's animation and hover, the dock's translucency and shadow.
 
 ## Shapes
 

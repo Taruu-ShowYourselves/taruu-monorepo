@@ -240,12 +240,14 @@ export interface ChoiceProps {
   readonly style?: Style;
   readonly ink?: Extract<RunKey, 'red'>;
   readonly weight?: number;
+  /** The label's face outright, where the site sizes it fluidly rather than on the scale. */
+  readonly font?: FontSpec;
 }
 
 /** A hit target: a label and, for an answer, its mark. */
 export const choice = (t: Theme, label: string, props: ChoiceProps): BoxElement => {
   const step = props.step ?? 0;
-  const font = t.font(step, props.role ?? 'body', props.weight);
+  const font = props.font ?? t.font(step, props.role ?? 'body', props.weight);
   const children: Element[] = [
     ...(props.symbol !== undefined ? [mark(t, props.symbol, step)] : []),
     text(runsOf(label, font, props.ink ?? 'body'), {

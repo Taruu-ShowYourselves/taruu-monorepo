@@ -26,6 +26,9 @@ import { loadYoga } from 'yoga-layout/load';
 import { BREAKPOINTS, metaOf, theme, type Locale, type Theme } from '../components';
 import { find, layout, walk, type Laid, type Rect } from '../layout';
 import { CONTROL_ID, styleControl } from '../pages/control';
+import { DOCK, DOCK_ID, navDock } from '../pages/dock';
+import { dockRevealed, NAV_REVEAL, NAV_REVEAL_SLACK_PX } from '@sync/civic/press/nav-reveal';
+import { cubicBezier } from './ease';
 import type { MandateDecision } from '@sync/civic/living-consensus/mandate';
 import { DESK_LOADING, NO_DESKS, type Desks, type LocateFailure } from '../pages/desks';
 import { NO_FIELD, type FieldReadings } from '../pages/intro';
@@ -286,6 +289,16 @@ export async function main(): Promise<void> {
   let dwell: { readonly id: string; readonly since: number } | null = null;
   let painted: string | null = null;
   let paintedAt = 0;
+  // The nav dock (§13.6): shown over the sections that reveal it, slid in
+  // and out over the site's reveal transition from `dockSince`.
+  let dockShown = false;
+  let dockSince = 0;
+  const easeReveal = cubicBezier(MOTION.easeReveal);
+  /** How far the dock has slid to where it is going, 0 to 1. */
+  const dockSlid = (now: number) =>
+    reducedMotion.matches ? 1 : easeReveal(Math.min(1, (now - dockSince) / MOTION.dockRevealMs));
+  /** An overlay root's choices are there only while it shows: the dock's, when it stands. */
+  const overlayShown = (overlay: string | undefined) => overlay !== DOCK_ID || dockShown;
 
   // Where the reader is, what they point at.
   let scroll: Scroll = AT_REST;
@@ -325,9 +338,25 @@ export async function main(): Promise<void> {
     frames = planFrames(sections, grid, salt(), GRID_LIMITS);
     stats.hardJoins = frames.filter(({ hard }) => hard).length;
     choices = choicesOf(laid, toModel(RUNTIME.input.hitMinCss));
-    // The overlay roots, each laid out at the viewport's size.
+    // The overlay roots, each laid out at the viewport's size: the nav dock, then the control.
     overlays = [];
     overlayFrames = [];
+    {
+      const root = layout(
+        navDock(t, { width: grid.width, height: grid.height }, { locale }),
+        { width: grid.width, direction: t.direction },
+        yoga,
+        measurer
+      );
+      const dock = find(root, DOCK_ID);
+      if (dock) {
+        overlays.push({ id: DOCK_ID, laid: root });
+        overlayFrames.push(
+          planOverlay({ id: DOCK_ID, rect: dock.rect, digest: digestOf(dock) }, salt(), GRID_LIMITS)
+        );
+        choices.push(...choicesOf(root, toModel(RUNTIME.input.hitMinCss), 'viewport', DOCK_ID));
+      }
+    }
     if (catalogue.length > 0) {
       controlOpen ??= viewport.width >= BREAKPOINTS.md;
       const root = layout(
@@ -350,7 +379,7 @@ export async function main(): Promise<void> {
             GRID_LIMITS
           )
         );
-        choices.push(...choicesOf(root, toModel(RUNTIME.input.hitMinCss), 'viewport'));
+        choices.push(...choicesOf(root, toModel(RUNTIME.input.hitMinCss), 'viewport', CONTROL_ID));
       }
     }
     painter.page(laid, overlays, generation);
@@ -509,33 +538,38 @@ export async function main(): Promise<void> {
    */
   const wantedNow = (): PlannedFrame[] => {
     const tiers = [
-      ...overlayFrames,
+      ...overlayFrames.filter(({ section }) => overlayShown(section)),
       ...underViewport(frames, scroll.y, grid.height),
       ...hoverFrames(),
+      ...overlayFrames.filter(({ section }) => !overlayShown(section)),
       ...wanted(frames, scroll.y, grid.height, scrollDirection),
     ];
     const seen = new Set<string>();
     const list: PlannedFrame[] = [];
+    // A layer stays free for a keyframe landing over a held one (a successor, a variant).
+    const room = Math.max(1, presenter.capacity() - RUNTIME.present.spareLayers);
     for (const frame of tiers) {
       if (seen.has(frame.key)) continue;
       seen.add(frame.key);
       list.push(frame);
-      if (list.length === presenter.capacity()) break;
+      if (list.length === room) break;
     }
     return list;
   };
 
   /**
-   * Frees a layer for `incoming` when none is free: a stale frame first, else
-   * a held frame that is not wanted now. One always exists: the wanted set is
-   * at most the capacity and the incoming frame is in it.
+   * Frees a layer for `incoming` when none is free: the stale frame soonest
+   * to leave first, else a held frame that is not wanted now. One always
+   * exists: the wanted set leaves a layer spare and the incoming frame is in it.
    */
   function makeRoomFor(incoming: PlannedFrame) {
     if (held.size < presenter.capacity()) return;
-    const stale = [...held.entries()].find(([, entry]) => entry.stale !== null);
-    if (stale) {
-      presenter.release(stale[1].held);
-      held.delete(stale[0]);
+    const leaving = [...held.entries()]
+      .filter(([, entry]) => entry.stale !== null)
+      .sort(([, a], [, b]) => (a.stale?.until ?? Infinity) - (b.stale?.until ?? Infinity))[0];
+    if (leaving) {
+      presenter.release(leaving[1].held);
+      held.delete(leaving[0]);
       return;
     }
     const keep = new Set(wantedNow().map(({ key }) => key));
@@ -697,7 +731,7 @@ export async function main(): Promise<void> {
     if (!css) return null;
     // An overlay root's choices first, where the pointer is on screen.
     const over = choiceAt(
-      choices.filter(({ space }) => space === 'viewport'),
+      choices.filter(({ space, overlay }) => space === 'viewport' && overlayShown(overlay)),
       toModel(css.x),
       toModel(css.y)
     );
@@ -885,7 +919,11 @@ export async function main(): Promise<void> {
         scrolled();
         break;
       case 'Tab': {
-        const next = nextChoice(choices, focus, event.shiftKey ? -1 : 1);
+        const next = nextChoice(
+          choices.filter(({ overlay }) => overlayShown(overlay)),
+          focus,
+          event.shiftKey ? -1 : 1
+        );
         focus = next?.id ?? null;
         if (
           next?.space === 'document' &&
@@ -1007,6 +1045,8 @@ export async function main(): Promise<void> {
     /** The choice whose hover is painted, and the hover variants held (§13.5). */
     hover: null as string | null,
     variants: 0,
+    /** Whether the nav dock stands over the page (§13.6). */
+    dock: 'hidden' as 'hidden' | 'shown',
     /** The frame plan: each frame's key and the rows and columns it shows, for a test to aim at a join. */
     plan: [] as readonly {
       key: string;
@@ -1089,6 +1129,27 @@ export async function main(): Promise<void> {
 
     const top = scroll.y;
     const bottom = top + grid.height;
+    // The dock shows over the sections that reveal it, by the site's own test
+    // in the dock's px; a change starts its slide.
+    const dockFrame = overlayFrames.find(({ section }) => section === DOCK_ID);
+    const dockHeight = dockFrame ? dockFrame.clip.bottom - dockFrame.clip.top : 0;
+    const revealed =
+      dockFrame !== undefined &&
+      dockRevealed(
+        sections.flatMap(({ id, y, height }) => {
+          const mode = NAV_REVEAL[id];
+          return mode ? [{ mode, top: y - top, bottom: y + height - top }] : [];
+        }),
+        dockHeight,
+        NAV_REVEAL_SLACK_PX * t.zoom
+      );
+    if (revealed !== dockShown) {
+      dockShown = revealed;
+      dockSince = now;
+    }
+    const slid = dockSlid(now);
+    const parked = -dockHeight * DOCK.hiddenShare;
+    const dockOffset = dockShown ? parked * (1 - slid) : parked * slid;
     const shown: Shown[] = [];
     // The painted hover's variants crossfade in over their rest frames, the
     // pair a convex combination; another choice's variants are not shown.
@@ -1112,6 +1173,18 @@ export async function main(): Promise<void> {
           ? 1 - variantWeight
           : shownWeight(entry, now);
       if (space === 'viewport') {
+        if (entry.frame.section === DOCK_ID) {
+          // Parked, the dock is not drawn; sliding, its frame moves with it.
+          if (!dockShown && slid >= 1) continue;
+          shown.push({
+            held: entry.held,
+            rect: { ...rect, y: rect.y + dockOffset },
+            clip: { top: clip.top + dockOffset, bottom: clip.bottom + dockOffset },
+            weight,
+            covers: true,
+          });
+          continue;
+        }
         shown.push({ held: entry.held, rect, clip, weight, covers: true });
         continue;
       }
@@ -1120,6 +1193,7 @@ export async function main(): Promise<void> {
     }
     stats.hover = painted;
     stats.variants = variants;
+    stats.dock = dockShown ? 'shown' : 'hidden';
     stats.keyframes = held.size;
     stats.scrollY = scroll.y;
     stats.sections = sections.length;

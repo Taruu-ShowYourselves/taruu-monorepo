@@ -437,7 +437,9 @@ no glows, no gradient text.
   reduced motion and a hidden page do not; A10 a masthead link pointed at
   past the dwell has its hover painted - a variant keyframe of each frame it
   crosses lands, the plan unchanged - and leaving shows the rest at once with
-  the variant still held. Model-backed tests run one at a time.
+  the variant still held; A11 the nav dock is parked over the opening and
+  stands over the town's desk, its links there to point at only while it
+  stands, and parks again at the top. Model-backed tests run one at a time.
 - **Benches** (`services/diffusion-renderer`): bench23 (§3) and its `offset`
   arm; legibility (OCR where a Hebrew model is installed, glyph contrast per
   ink otherwise) by glyph height.
@@ -695,7 +697,9 @@ stale keyframe under a new one leaves the same way, so no crossfade ends in a
 cut). A successor fades over the frame's own repaint interval - the time
 since its predecessor landed, never under a keyframe's crossfade
 (`successorFadeMs`) - so one frame is always mid-fade and the drift reads as
-breathing.
+breathing. A successor needs a layer beside its predecessor, so the wanted
+set leaves one free (`present.spareLayers`), and a predecessor still leaving
+when the next lands gives way first.
 
 Drift runs only while a look other than plain is on, the document is visible
 and motion is not reduced (`drifting`; the gate is read at each order, and a
@@ -766,13 +770,34 @@ in. The control's chips are the catalogue's looks (§13.2), the pressed one a
 filled box with its label punched to paper (`filled`, the knockout of §13.3),
 the others hair-framed (`framed`); the toggle folds them (`acts fold`, open
 by default from the site's 768 px up) and names the look the page is in; the
-status prints "חי" in the red while a look is on. The dock is opaque paper on
-the canvas (the site's translucency is not a combination of keyframes); it
-shows over the sections the site marks `data-nav-reveal` (a list in
-`@sync/civic`, not a rule of thumb) and slides in with the site's 0.32 s ease
-as a transform of its keyframe. The corner marks (locale, socials, the small
-wordmark) are the intro's own stage, not fixed marks of the page, and land
-with the intro (§13.7).
+status prints "חי" in the red while a look is on.
+
+The **nav dock** (`pages/dock.ts`) is the site's pinned masthead nav in its
+overlay mode: laid out at the viewport's size, its box at the viewport's top
+edge on opaque paper (`ground`; the site's translucency and blur are not a
+combination of keyframes) over the ink rule, the site's height (`NAV_HEIGHT`,
+`--np-nav-h`, which the map desk subtracts too) - the small wordmark with its
+red period at the start (a choice that opens the page's top), the live pulse
+as a red knockout with its dot and the three primary links in the centre, the
+founders' door (`NewsButton` sm, a visit) and the sign-in at the end; two rows
+on a phone at the taller height, every size the site's from the `DOCK` table.
+Its frame is always planned, ahead of the document's frames while it stands
+and behind the viewport's while parked. It shows by the site's own test,
+shared in `@sync/civic/press/nav-reveal` and read by both faces: the
+homepage's reveal sections by id (`NAV_REVEAL`: the town's desk latches the
+dock for the rest of the page; the locality desk and the score chapter hold
+it only while under it), the dock's height and the site's slack
+(`dockRevealed`; the site's three sentinels and the masthead read the same
+table and test). A change slides the dock's covering frame with the site's
+transition - the reveal duration and the CSS `ease` curve, now press tokens
+(`press.motion.durationRevealMs`, `easeReveal`; `--np-dur-reveal`,
+`--np-ease-reveal` on the site) sampled by `cubicBezier` - to and from its
+parked place a share of its height above the viewport (`translateY(-110%)`);
+parked, it is not drawn, its choices are not hit-tested and Tab skips them;
+reduced motion snaps. The corner marks (locale, socials, the small wordmark)
+are the intro's own stage, not fixed marks of the page, and land with the
+intro (§13.7). Not ported: the "more" menu and the account cluster (the
+canvas keeps no session), the pulse's animation and its hover.
 
 ### 13.7 The sections
 
@@ -1021,7 +1046,13 @@ heading and does not print.
   with its label punched, as the red with an underline of 0.08em under the
   line, as a heavy red rule at its start edge, and the rest at rest; the
   ballot's, the rail's, the doors', the routes' and the docket link's hovers
-  in their meta), the mandate sheet and score cards from their tables, the
+  in their meta), the nav dock (`dock.test.ts`: at the viewport's top on
+  paper over a rule at the site's height, its parts in the site's order
+  with their targets and hovers, two rows on a phone; goldens he/en), the
+  reveal (`nav-reveal.test.ts` in `@sync/civic`: the sentinels as the site
+  marks them, a section within the dock and the slack, a latched section
+  past, a held one only while under), a cubic Bézier ease against the
+  browser's `ease`, the mandate sheet and score cards from their tables, the
   score cards' builder (`score-cards.test.ts`: the demonstration stamped
   where nothing is read, a measured score over its demo, the busiest
   authorities in slot order, a slot and an instrument per card), the claim

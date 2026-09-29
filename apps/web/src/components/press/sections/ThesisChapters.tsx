@@ -5,6 +5,7 @@ import { CHAPTER_DOORS } from './ChapterCta.copy';
 import { Reveal } from './Reveal';
 import type { Locale } from '@/lib/i18n';
 import styles from './ThesisChapters.module.css';
+import { navRevealAttr } from '@sync/civic/press/nav-reveal';
 
 /**
  * The four claims of the thesis as four standing sections.
@@ -106,7 +107,7 @@ export function ThesisChapters({
             className={`${styles.chapter}${stacked ? ` ${styles.chapterStacked}` : ''}`}
             /* "hold": the pinned dock stands over the chapters while they are
              on screen and tucks away elsewhere - see Masthead. */
-            data-nav-reveal="hold"
+            data-nav-reveal={navRevealAttr('claim')}
             aria-label={`${t.sectionAria} - ${t.chapterUnit} ${index + 1}`}
           >
             <Reveal />

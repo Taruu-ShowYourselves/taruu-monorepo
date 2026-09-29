@@ -19,6 +19,8 @@ export interface Choice {
   readonly hit: Rect;
   /** Its painted hover, where the site paints one (§13.5). */
   readonly hover: Hover | null;
+  /** The overlay root it belongs to (§13.6); none for the document's. */
+  readonly overlay?: string;
 }
 
 const grown = (rect: Rect, minSide: number): Rect => {
@@ -33,7 +35,12 @@ const grown = (rect: Rect, minSide: number): Rect => {
 };
 
 /** Every choice in document order. */
-export function choicesOf(laid: Laid, minSide: number, space: FrameSpace = 'document'): Choice[] {
+export function choicesOf(
+  laid: Laid,
+  minSide: number,
+  space: FrameSpace = 'document',
+  overlay?: string
+): Choice[] {
   const choices: Choice[] = [];
   for (const box of walk(laid)) {
     const meta = metaOf(box.element);
@@ -45,6 +52,7 @@ export function choicesOf(laid: Laid, minSide: number, space: FrameSpace = 'docu
       rect: box.rect,
       hit: grown(box.rect, minSide),
       hover: meta.hover ?? null,
+      ...(overlay !== undefined ? { overlay } : {}),
     });
   }
   return choices;

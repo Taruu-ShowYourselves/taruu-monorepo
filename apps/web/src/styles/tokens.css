@@ -400,6 +400,9 @@
   --np-ease: cubic-bezier(0.2, 0, 0, 1);
   --np-dur-snap: 120ms;
   --np-dur: 200ms;
+  /* The nav dock's slide (press.motion.durationRevealMs, easeReveal: the CSS `ease` curve). */
+  --np-dur-reveal: 320ms;
+  --np-ease-reveal: cubic-bezier(0.25, 0.1, 0.25, 1);
 
   /* Shape - theme breakage, used sparingly and on purpose.
      Default stays square; cards may soften, avatars/pills go full round. */
