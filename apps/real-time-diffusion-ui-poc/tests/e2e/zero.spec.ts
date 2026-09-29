@@ -36,6 +36,8 @@ const MAX_GAP_MS = 40;
 const KEYFRAME_MS = 40_000;
 /** The rate workload, sampled over this long. */
 const WORKLOAD_MS = 8_000;
+/** A day: the clock step A14 takes, past every "closes in N days". */
+const DAY_MS = 24 * 60 * 60 * 1000;
 /** The nav dock's slide (press.motion.durationRevealMs): waited out before its links are pointed at. */
 const MOTION_REVEAL_MS = 320;
 
@@ -73,6 +75,9 @@ interface Stats {
     bottom: number;
   }[];
   readonly reading: number;
+  readonly sections: number;
+  /** The data store's clock: what time left is printed against. */
+  readonly clock: number;
   /** The look the page is in, and the overlay roots planned. */
   readonly look: string;
   readonly overlays: number;
@@ -186,6 +191,17 @@ const settled = (page: Page) =>
     () => {
       const rtd = (globalThis as { __rtd?: Stats }).__rtd;
       return Boolean(rtd);
+    },
+    undefined,
+    { timeout: KEYFRAME_MS }
+  );
+
+/** The page composed and its data read: nothing in flight. */
+const dataRead = (page: Page) =>
+  page.waitForFunction(
+    () => {
+      const rtd = (globalThis as { __rtd?: Stats }).__rtd;
+      return rtd !== undefined && rtd.sections > 0 && rtd.reading === 0;
     },
     undefined,
     { timeout: KEYFRAME_MS }
@@ -924,6 +940,68 @@ test.describe('the canvas homepage', () => {
         const now = (globalThis as { __rtd?: Stats }).__rtd;
         return now?.painted?.state === 'focus' && now.focusVisible && now.focus !== id;
       }, opener.id);
+      await expectCensus(page);
+    });
+
+    test('A14: the wall clock reprints the time left - a day on, the sections that print time re-key and the rest keep their keys', async ({
+      page,
+    }) => {
+      test.setTimeout(KEYFRAME_MS * 4);
+      // A town whose desk prints time: an open question closing past two days,
+      // so a day on its "closes in" still counts and reprints.
+      const active = (await (
+        await page.request.get('/api/votes?status=active&include=options')
+      ).json()) as { votes?: readonly { municipality?: string | null; endDate?: string | null }[] };
+      const soon = Date.now() + 2 * DAY_MS;
+      const towns = [
+        ...new Set(
+          (active.votes ?? []).flatMap(({ municipality, endDate }) =>
+            municipality && endDate && Date.parse(endDate) > soon ? [municipality] : []
+          )
+        ),
+      ];
+      test.skip(towns.length === 0, 'no open question closes past two days: nothing prints time');
+      // The page's clocks, faked from the start and flowing; stepped a day below.
+      await page.clock.install();
+      let town: string | null = null;
+      for (const candidate of towns) {
+        await page.goto(`/zero?m=${encodeURIComponent(candidate)}`);
+        await dataRead(page);
+        if ((await stats(page))!.plan.some(({ key }) => key.startsWith('consensus-desk#'))) {
+          town = candidate;
+          break;
+        }
+      }
+      test.skip(town === null, 'no town with a timed question is in the geo table');
+      await allFrames(page);
+      const before = (await stats(page))!;
+      const sectionOf = (key: string) => key.slice(0, key.indexOf('#'));
+      const keysBySection = (plan: Stats['plan']) =>
+        plan.reduce<Map<string, string[]>>((acc, { key }) => {
+          const section = sectionOf(key);
+          return acc.set(section, [...(acc.get(section) ?? []), key]);
+        }, new Map());
+      await page.clock.fastForward(DAY_MS);
+      await page.waitForFunction(
+        (clock) => ((globalThis as { __rtd?: Stats }).__rtd?.clock ?? 0) > clock,
+        before.clock,
+        { timeout: KEYFRAME_MS }
+      );
+      await dataRead(page);
+      const after = (await stats(page))!;
+      expect(after.clock - before.clock).toBeGreaterThanOrEqual(DAY_MS);
+      const was = keysBySection(before.plan);
+      const now = keysBySection(after.plan);
+      const rekeyed = [...now.keys()].filter(
+        (section) => JSON.stringify(now.get(section)) !== JSON.stringify(was.get(section))
+      );
+      // The town's desk prints "closes in N days" on its open questions: a day on, it reprints.
+      expect(rekeyed).toContain('consensus-desk');
+      // The sections that print no time keep every key: nothing re-orders for them.
+      for (const section of ['opening', 'join']) {
+        expect(now.get(section), section).toEqual(was.get(section));
+      }
+      await allFrames(page);
       await expectCensus(page);
     });
 

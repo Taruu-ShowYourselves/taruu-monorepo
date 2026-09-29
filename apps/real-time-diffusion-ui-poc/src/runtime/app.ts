@@ -29,8 +29,8 @@ import { CONTROL_ID, styleControl } from '../pages/control';
 import { DOCK, DOCK_ID, navDock } from '../pages/dock';
 import { dockRevealed, NAV_REVEAL, NAV_REVEAL_SLACK_PX } from '@sync/civic/press/nav-reveal';
 import type { MandateDecision } from '@sync/civic/living-consensus/mandate';
-import { DESK_LOADING, NO_DESKS, type Desks, type LocateFailure } from '../pages/desks';
-import { NO_FIELD, type FieldReadings } from '../pages/intro';
+import { NO_DESKS, type Desks, type LocateFailure } from '../pages/desks';
+import { NO_FIELD } from '../pages/intro';
 import { readPictures } from './pictures';
 import { homePage, plateWidthPx, routePlates } from '../pages/home';
 import { cached, type Measurer } from '../text';
@@ -83,6 +83,15 @@ import {
   type Interaction,
   type World,
 } from '../engine/input/interact';
+import {
+  initialData,
+  nextWake,
+  reduce as reduceData,
+  type DataEffect,
+  type DataIntent,
+  type DataState,
+  type ReadSource,
+} from '../engine/data';
 import { follow, leaving, progress, TRANSITIONS } from '../engine/motion';
 import { RUNTIME } from './limits';
 import { browserMeasurer } from './measure';
@@ -249,9 +258,9 @@ export async function main(): Promise<void> {
   let frames: PlannedFrame[] = [];
   let choices: Choice[] = [];
   let generation = 0;
-  let desks: Desks = NO_DESKS;
-  // The opening's field and mandate: the site's public ledger, read once (§13.7).
-  let field: FieldReadings = NO_FIELD;
+  // The page's data - the desks, the field (§13.7), the clock - is the data
+  // engine's store (docs/RTD_ENGINES.md §3), folded one intent at a time.
+  let data: DataState = initialData(NO_DESKS, NO_FIELD, KNESSET_SCOPE);
   const mandate: readonly MandateDecision[] = [];
   let recomposeWanted = false;
 
@@ -368,7 +377,7 @@ export async function main(): Promise<void> {
     const page = homePage(
       t,
       { width: grid.width, height: grid.height },
-      { locale, desks, field, mandate, version }
+      { locale, desks: data.desks, field: data.field, mandate, version }
     );
     laid = layout(page.root, { width: grid.width, direction: t.direction }, yoga, measurer);
     sections = sectionsOf(laid, page.surfaces, inkRatio);
@@ -784,19 +793,17 @@ export async function main(): Promise<void> {
     }
     if (target.act === 'town') chooseTown(target.town);
     else if (target.act === 'question') {
-      desks = { ...desks, showing: { ...desks.showing, [target.desk]: target.vote } };
-      recompose();
+      dispatchData({ kind: 'show', desk: target.desk, vote: target.vote });
     } else if (target.act === 'locale') window.location.assign(localePath(target.locale));
     else if (target.act === 'locate') locate();
-    else if (target.act === 'change') settleLocality({ ...desks.locality, asking: true });
+    else if (target.act === 'change') settleLocality({ ...data.desks.locality, asking: true });
     else if (target.act === 'map') {
-      desks = { ...desks, map: { chosen: target.town } };
-      recompose();
+      dispatchData({ kind: 'map', town: target.town });
     } else if (target.act === 'look') chooseLook(target.look);
     else if (target.act === 'fold') {
       controlOpen = !(controlOpen ?? true);
       recompose();
-    } else settleLocality({ ...desks.locality, detected: null, failed: null });
+    } else settleLocality({ ...data.desks.locality, detected: null, failed: null });
   };
 
   // The look: in the URL, never stored; every frame re-keys and the page
@@ -830,25 +837,69 @@ export async function main(): Promise<void> {
   };
   void readCatalogue();
 
-  // The desks' data: the town's reads, cancelled together when the town changes; the Knesset's once.
-  let townReads: AbortController | null = null;
-  let reading = 0;
-  const settleLocality = (locality: Desks['locality']) => {
-    desks = { ...desks, locality };
-    recompose();
-  };
-  const readTownDesk = (town: string) => {
-    townReads?.abort();
+  // The data engine's effects: a read sent (one per source in flight, a
+  // source's reads cancelled together), a recompose; and its one timer, set
+  // to the store's next wake - the clock's tick or a read going stale.
+  const inFlight = new Map<ReadSource, AbortController>();
+  let dataWake: ReturnType<typeof setTimeout> | undefined;
+  const readSource = (source: ReadSource, scope: string) => {
     const reads = new AbortController();
-    townReads = reads;
-    desks = { ...desks, local: DESK_LOADING, showing: { ...desks.showing, local: null } };
-    reading += 1;
-    void readDesk(town, reads.signal).then((state) => {
-      reading -= 1;
+    inFlight.set(source, reads);
+    const settle = (intent: DataIntent) => {
       if (reads.signal.aborted) return;
-      desks = { ...desks, local: state, now: Date.now() };
-      recompose();
-    });
+      inFlight.delete(source);
+      dispatchData(intent);
+    };
+    if (source === 'field') {
+      void readField(scope, reads.signal).then((read) => {
+        settle({ kind: 'field', read, now: Date.now() });
+      });
+    } else {
+      void readDesk(scope, reads.signal).then((read) => {
+        settle({ kind: 'arrived', source, scope, read, now: Date.now() });
+      });
+    }
+  };
+  const performData = (effect: DataEffect) => {
+    switch (effect.kind) {
+      case 'read':
+        readSource(effect.source, effect.scope);
+        break;
+      case 'cancel':
+        inFlight.get(effect.source)?.abort();
+        inFlight.delete(effect.source);
+        break;
+      case 'recompose':
+        recompose();
+        break;
+    }
+  };
+  /** One data intent folded into the store; its effects performed; its next wake set. */
+  function dispatchData(intent: DataIntent) {
+    const step = reduceData(data, intent);
+    data = step.state;
+    step.effects.forEach(performData);
+    clearTimeout(dataWake);
+    const now = Date.now();
+    dataWake = setTimeout(
+      () => {
+        dispatchData({ kind: 'clock', now: Date.now() });
+      },
+      nextWake(data, now) - now
+    );
+  }
+  const awake = () => document.visibilityState === 'visible' && navigator.onLine;
+  document.addEventListener('visibilitychange', () => {
+    dispatchData({ kind: 'awake', awake: awake(), now: Date.now() });
+  });
+  window.addEventListener('online', () => {
+    dispatchData({ kind: 'awake', awake: awake(), now: Date.now() });
+  });
+  window.addEventListener('offline', () => {
+    dispatchData({ kind: 'awake', awake: awake(), now: Date.now() });
+  });
+  const settleLocality = (locality: Desks['locality']) => {
+    dispatchData({ kind: 'locality', locality });
   };
   /** The reader's standing choice: kept on the device, in the URL, and read at once. */
   const chooseTown = (town: string) => {
@@ -858,25 +909,24 @@ export async function main(): Promise<void> {
       '',
       writeTown(new URL(window.location.href), town)
     );
-    settleLocality({ town, detected: null, failed: null, locating: false, asking: false });
-    readTownDesk(town);
+    dispatchData({ kind: 'town', town, now: Date.now() });
   };
   /** Asks the device where it is; a match waits for the reader to confirm it. The position never leaves the device. */
   const locate = () => {
     const unmatched = (failed: LocateFailure) => {
-      settleLocality({ ...desks.locality, detected: null, failed, locating: false });
+      settleLocality({ ...data.desks.locality, detected: null, failed, locating: false });
     };
     if (!('geolocation' in navigator)) {
       unmatched('unsupported');
       return;
     }
-    settleLocality({ ...desks.locality, failed: null, locating: true });
+    settleLocality({ ...data.desks.locality, failed: null, locating: true });
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         const match = municipalityFromCoords(coords.latitude, coords.longitude);
         if (match)
           settleLocality({
-            ...desks.locality,
+            ...data.desks.locality,
             detected: match.name,
             failed: null,
             locating: false,
@@ -933,18 +983,8 @@ export async function main(): Promise<void> {
     const stored = getStoredMunicipality();
     const town =
       readTown(new URL(window.location.href), isTown) ?? (isTown(stored) ? stored : null);
-    desks = { ...desks, locality: { ...desks.locality, town }, now: Date.now() };
-    if (town !== null) readTownDesk(town);
-    reading += 1;
-    void readDesk(KNESSET_SCOPE, new AbortController().signal).then((state) => {
-      reading -= 1;
-      desks = { ...desks, national: state, now: Date.now() };
-      recompose();
-    });
-    void readField(KNESSET_SCOPE, new AbortController().signal).then((next) => {
-      field = next;
-      recompose();
-    });
+    dispatchData({ kind: 'boot', town, now: Date.now() });
+    if (!awake()) dispatchData({ kind: 'awake', awake: false, now: Date.now() });
   }
 
   // The frame loop: settle the scroll and the lift, pick the frames on screen, draw.
@@ -977,6 +1017,8 @@ export async function main(): Promise<void> {
     gridHeight: 0,
     /** Desk reads still in flight; the page recomposes when each lands. */
     reading: 0,
+    /** The data store's clock: the moment time left is printed against (docs/RTD_ENGINES.md §3). */
+    clock: 0,
     /** The look the page is in, and the overlay roots planned (§13.2, §13.6). */
     look: 'plain' as Look,
     overlays: 0,
@@ -1143,7 +1185,8 @@ export async function main(): Promise<void> {
     stats.scrollY = interaction.scroll.y;
     stats.sections = sections.length;
     stats.planned = frames.length;
-    stats.reading = reading;
+    stats.reading = data.reading.size;
+    stats.clock = data.desks.now;
     stats.look = look;
     stats.overlays = overlayFrames.length;
     stats.phase = phase;

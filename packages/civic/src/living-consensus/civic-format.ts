@@ -11,6 +11,16 @@ const HOUR_MS = 3_600_000;
 
 export type TimeUnit = 'minute' | 'hour' | 'day';
 
+/** Each unit the section says time in, in ms. */
+export const TIME_UNIT_MS: Readonly<Record<TimeUnit, number>> = {
+  minute: HOUR_MS / 60,
+  hour: HOUR_MS,
+  day: 24 * HOUR_MS,
+};
+
+/** The finest unit the section says time in: a clock that reprints it ticks on this. */
+export const FINEST_TIME_UNIT: TimeUnit = 'minute';
+
 /** The time left as one unit a resident reads at a glance, rounded up. */
 export function timeLeftOf(endDate: string, now: number): { value: number; unit: TimeUnit } | null {
   const hours = hoursLeft(endDate, now);

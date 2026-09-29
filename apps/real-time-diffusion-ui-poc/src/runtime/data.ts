@@ -13,6 +13,7 @@ import { bestCivicCity, type ScoredSignal } from '@sync/civic/press/civic-score'
 import { pointForMunicipality } from '@sync/civic/press/israel-map';
 import { mapPins } from '@sync/civic/press/map-pins';
 import { NO_SCORES, type ScoreSource } from '@sync/civic/press/score-cards';
+import { soonest, windowOf, type Read } from '../engine/data';
 import type { DeskState } from '../pages/desks';
 import type { FieldReadings } from '../pages/intro';
 
@@ -25,25 +26,33 @@ const scoped = (path: string, scope: string): string => {
   return `${url.pathname}${url.search}`;
 };
 
-async function readJson<T>(path: string, signal: AbortSignal): Promise<T | null> {
+/** A JSON read and its response's freshness window; a failure is a null value with none. */
+async function readJson<T>(path: string, signal: AbortSignal): Promise<Read<T | null>> {
   try {
     const response = await fetch(path, { signal, headers: { accept: 'application/json' } });
-    if (!response.ok) return null;
-    return (await response.json()) as T;
+    if (!response.ok) return { value: null, windowMs: null };
+    return {
+      value: (await response.json()) as T,
+      windowMs: windowOf(response.headers.get('cache-control')),
+    };
   } catch {
-    return null;
+    return { value: null, windowMs: null };
   }
 }
 
 /** A scope's desk: its open ballots, and its record when that read succeeds too. */
-export async function readDesk(scope: string, signal: AbortSignal): Promise<DeskState> {
+export async function readDesk(scope: string, signal: AbortSignal): Promise<Read<DeskState>> {
   const [ballots, record] = await Promise.all([
     readJson<{ ballots: readonly CivicBallot[] }>(scoped(BALLOTS, scope), signal),
     readJson<{ record: ClosedRecord }>(scoped(RECORD, scope), signal),
   ]);
-  if (signal.aborted) return { kind: 'loading' };
-  if (!ballots) return { kind: 'unavailable' };
-  return { kind: 'ready', ballots: ballots.ballots, record: record?.record ?? null };
+  const windowMs = soonest([ballots.windowMs, record.windowMs]);
+  if (signal.aborted) return { value: { kind: 'loading' }, windowMs: null };
+  if (!ballots.value) return { value: { kind: 'unavailable' }, windowMs };
+  return {
+    value: { kind: 'ready', ballots: ballots.value.ballots, record: record.value?.record ?? null },
+    windowMs,
+  };
 }
 
 const NETWORK = '/api/stats/network';
@@ -110,8 +119,8 @@ const ballotsOf = (vote: ActiveVote): number =>
 export async function readField(
   nationalScope: string,
   signal: AbortSignal
-): Promise<FieldReadings> {
-  const [network, registrations, active, scores] = await Promise.all([
+): Promise<Read<FieldReadings>> {
+  const reads = await Promise.all([
     readJson<{
       stats?: {
         municipalitiesInDatabase?: number;
@@ -123,6 +132,13 @@ export async function readField(
     readJson<{ votes?: readonly ActiveVote[] }>(ACTIVE_VOTES, signal),
     readJson<ScoresBody>(SCORES, signal),
   ]);
+  const [network, registrations, active, scores] = [
+    reads[0].value,
+    reads[1].value,
+    reads[2].value,
+    reads[3].value,
+  ];
+  const windowMs = soonest(reads.map((read) => read.windowMs));
   const count = (value: unknown): number | null => (typeof value === 'number' ? value : null);
   const votes = active?.votes ?? [];
   const national = votes.filter((vote) => vote.municipality === nationalScope);
@@ -133,7 +149,7 @@ export async function readField(
   const addressed = municipal.filter(
     (vote): vote is ActiveVote & { municipality: string } => typeof vote.municipality === 'string'
   );
-  return {
+  const field: FieldReadings = {
     municipalities: count(network?.stats?.municipalitiesInDatabase),
     facebookGroups: count(network?.stats?.facebookGroups),
     facebookPosts: count(network?.stats?.facebookPosts),
@@ -152,4 +168,5 @@ export async function readField(
       count(registrations?.stats?.registeredTotal) ?? 0
     ),
   };
+  return { value: field, windowMs };
 }

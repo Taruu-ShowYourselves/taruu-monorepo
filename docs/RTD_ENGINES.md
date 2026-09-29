@@ -98,10 +98,10 @@ hover past the dwell, else the focus while `focusVisible`; a disabled choice
 keeps its focus place and hit rect, neither lifts nor presses, and activates
 nothing; the section digest reads the sheet and the selected mark. A13
 holds; lift and press in the presenter, 44 px hit rects.
-**Missing:** `pending` (the loading copy ending in "…", with the data
-engine's optimistic answer, §3); composers declaring `selected` and
-`disabled` rows (the desk tabs, an answered option) - the sheet prints them
-once declared.
+**Missing:** the casting state (the confirm choice disabled under the
+site's submitting copy, §10); composers declaring `selected` and `disabled`
+rows (the desk tabs, a closed ballot's confirm) - the sheet prints them once
+declared.
 
 **Acceptance.** Unit: a choice's sheet yields the variant guide per state and
 a byte-identical tree across states that do not change layout. E2E A13: a
@@ -130,10 +130,12 @@ declares its window (the site's edge-cache window for the civic reads); the
 engine refreshes on the window, on `visibilitychange` to visible, and on
 `online`. **The clock** is a source: it ticks on the minute so time left,
 "counted 19 days ago" and the closing board's cells move without a reload.
-**Optimism:** an answer chosen marks the ballot `answered` in the store before
-the page leaves for the site, so the choice shows `selected` at once (the
-site's `answered` state), and a refresh reconciles. A destructive act never
-completes optimistically (§9: confirm or undo).
+**No optimism for a cast.** A ballot shows answered only once the server
+has recorded it, and shows the option the server returns (a vote already
+cast returns the earlier ballot), never the option pressed. `answered` is
+held beside `desks`, not inside it, so a refresh that arrives cannot erase
+it; the sheet's state (§10) is store state for the same reason: an effect
+settles it and two compositions read it.
 
 **Recompose.** A source's change recomposes the page; the render engine
 re-renders only frames whose digest changed (the plan's rule), so the cost of
@@ -142,17 +144,28 @@ recomposing only those) wait until `stats.layoutMs` breaches A3's gap: the
 layout is measured first. The URL carries the state the guidelines say it
 should (town, version, look, place).
 
-**Stands:** `readDesk`, cancellation per town, `Desks` state, recompose on
-arrival, the URL.
-**Missing:** the store and subscriptions (state is `let` variables in
-`app.ts`); the wall clock as a source (`now` is set once per read); freshness
-windows and visibility refresh; the optimistic answered state.
+**Stands:** `engine/data/`: the store as a pure reducer (`reduce`) over
+`boot`, `town`, `arrived`, `field`, `clock`, `awake`, `show`, `map` and
+`locality`, naming `read`, `cancel` and `recompose` effects; `due` and
+`nextWake`. A read's freshness window is its response's shared-cache window
+(`windowOf` reads `s-maxage`, else `max-age`: the site's edge names how long
+its civic reads hold, 30 s today); several reads together go stale at the
+soonest (`soonest`). The clock ticks on the next boundary of the finest unit
+the section prints time in (`TIME_UNIT_MS`, `FINEST_TIME_UNIT` in
+`civic-format`). A town read arriving after another town was chosen is
+dropped; a refresh that fails keeps what the desk printed; a read that
+brings the same data recomposes nothing; refreshes go out only while the
+page is shown and the device online, and waking catches the clock up.
+`app.ts` holds one `DataState`, performs the effects, and keeps one timer
+set to the store's next wake. A14 holds.
+**Missing:** the sheet's state, the cast and `answered` (§10, step 6d);
+bindings (the store recomposes the page; layout stays inside A3).
 
-**Acceptance.** Unit: the store's reducer under every intent; a clock tick
-recomposes and re-keys only the sections whose print read it. E2E A14: with
-the clock stepped across a minute, the board's cell and the card's "closes
-in" reprint and only the desk's frames are re-ordered; a town chosen cancels
-the previous town's reads; an answer chosen shows selected before navigation.
+**Acceptance.** Unit: the store's reducer under every intent; a town chosen
+cancels the previous town's reads; a read with nothing new recomposes
+nothing. E2E A14: with the clock stepped a day on, the town's desk reprints
+its time left and re-keys, and the sections that print no time keep every
+key.
 
 ---
 
@@ -295,21 +308,88 @@ gains nothing but the transitions' outputs.
 
 ## 10. The overlay engine
 
-**Contract.** An overlay is a root laid in viewport space (§13.6) with a
-**policy**: `fixed` (the dock, the style control) or `modal` (a sheet). A
-modal traps focus in its choices, closes on Escape and on its scrim, returns
-focus to the choice that opened it, and contains its scroll. The site's
-participation dialog - the one act the canvas still leaves the page for -
-becomes a modal overlay: the ballot's answers, the confirmation, the pending
-state, the answered line.
+**Contract.** An overlay is a root laid in viewport space (parent §13.6),
+registered once:
 
-**Stands:** fixed roots, the dock's reveal, the control's fold; which roots
-stand is interaction state (§6), so Tab reaches a root's choices only while it
-shows.
-**Missing:** the policy; the modal; focus return.
+```ts
+interface Overlay { id: string; policy: 'fixed' | 'modal'; compose: (ctx) => BoxElement | null; shown: (ctx) => boolean }
+const OVERLAYS: readonly Overlay[];   // the dock, the style control, the participation sheet
+```
 
-**Acceptance.** E2E A15: a modal opened by Enter traps Tab, closes on Escape
-with focus back on its opener, and the frames under it do not lift.
+`compose()` walks the registry; which roots stand is read off it, so no
+root is special-cased by id. The presenter draws the shown frames in an
+explicit stacking order (document, then fixed roots in registry order, then
+the modal), not in the order their keyframes arrived: a covering frame is
+opaque (§9), so the order decides what shows.
+
+**A fixed root** (the dock, the style control) keeps the page live under it.
+**A modal root** (the participation sheet) takes the page while it stands:
+
+- The reducer reads `World.modal` - the modal root composed and shown, taken
+  off the laid roots, never off the store, since a recompose lands a frame
+  later. While it stands, only its choices are reachable (Tab cycles them),
+  `choiceUnder` returns none of the document's, nothing under it lifts or
+  hovers, and the wheel, arrows, Page keys, Home, End and a bare Space do
+  not scroll. A held Enter or Space does not repeat.
+- The reducer owns only `opener`: the choice that opened it. Escape, or a
+  press on the scrim, emits a `dismiss` effect; the runtime dispatches
+  `close` to the store, which holds whether the sheet stands. One source of
+  truth for open.
+- **The scrim** is a hit region over the page, a viewport choice that acts
+  `close` and paints no frame. Dimming the page under it waits for a partial
+  cover in the presenter or a painted variant (after step 7).
+- **Focus return** walks a fallback list of ids, as the site's `focusAfter`:
+  the opener, then the answered line's choice that replaced it, then the
+  section's first choice.
+- **Initial focus** lands on the sheet's back choice, never on confirm, and
+  a confirm press is refused until the confirm stage's keyframe is on
+  screen: hit targets follow the layout at once, pixels follow the model,
+  and no vote is cast from a sheet the reader has not seen.
+
+**The participation sheet** - the one act the canvas left the page for - is
+the site's participation flow on the canvas. The page's answers are the
+choice: an answer pressed opens the sheet at its confirm stage with that
+option, and its back choice closes the sheet onto the opener. Its stages:
+`confirm` (the ballot's title, the option chosen, confirm and back),
+`receipt` (the answered line, the option the server recorded; a vote already
+cast shows the earlier ballot under the site's already-cast lead), and
+`rejected` (the site's localized message; a terminal rejection disables
+confirm under the site's closed copy). While a cast is in flight, confirm is
+disabled under the site's submitting copy, and the store refuses a second
+cast. The sheet's state and `answered` are store state (§3).
+
+**Casting.** `submitParticipation` (pure, fetch injected, the site's
+localized rejection messages), the flow's copy and the pending-choice key
+live in `packages/civic`, which both faces import. The canvas posts to the
+same route on the same origin with the reader's session cookie, as the site
+does: no payment (participation is free), the server's unique ballot per
+reader and vote and its rate limit stand behind the store's in-flight
+refusal. A rejection that needs a session or a verification writes the
+pending choice under the site's key and leaves for the site's sign-in or
+verification page with the same return path, where the site's flow resumes
+it.
+
+**Parity gaps, named.** The canvas has no viewer read: a guest sees the
+confirm copy where the site shows its sign-in copy and gate note, and the
+site's score gate is not applied before the post; the server's rejection
+routes the guest. A viewer read closes both.
+
+**Stands:** fixed roots, the dock's reveal, the control's fold;
+`reachable` limits Tab to the roots shown.
+**Missing:** the registry and the stacking order; the modal policy; the
+sheet; focus return; the cast. `activate` dispatches acts in an exhaustive
+switch, so an act it does not know is a type error, not a dismissal of the
+locality.
+
+**Acceptance.** Unit: the reducer under a modal (Tab cycles its choices,
+Escape and the scrim dismiss, nothing under it is hit or scrolled, focus
+returns down the fallback list); the store's sheet intents; the cast under
+an injected fetch (recorded, already cast, rejected, needs a session, needs
+verification, in flight twice). E2E A15: an answer focused and pressed by
+Enter opens the sheet; Tab cycles only its choices; confirm is refused until
+its keyframe shows; Escape closes it with focus back on the opener; the
+page's frames under it do not lift; the test fails on any request to
+`/participate`.
 
 ---
 
@@ -358,12 +438,20 @@ unchanged unless the step is about pixels.
    from the first keyframe crossfaded in (the browser's first content frame
    is presented at its own one-time cost).
 4. **State sheet** (§2): `states` on the choice meta, the variant key with
-   its state, focus-visible, selected and pending painted, disabled. A13. The
-   goldens re-key once (the digest reads the sheet). Landed with hover,
-   focus, selected and disabled; `pending` lands with the data store (step 5).
-5. **Data store** (§3): sources, subscriptions, the wall clock, freshness,
-   the optimistic answer; the composers' context reads it. A14.
-6. **Modal overlay** (§10): the participation sheet on the canvas. A15.
+   its state, focus-visible, selected painted, disabled. A13. The goldens
+   re-key once (the digest reads the sheet). Landed.
+5. **Data store** (§3): sources, the store, the wall clock, freshness; the
+   composers' context reads it. A14. Landed.
+6. **Modal overlay** (§10), in four steps, each green on its own:
+   - 6a. The overlay registry and the presenter's explicit stacking order.
+     Pure refactor; goldens unchanged.
+   - 6b. The modal policy and the sheet, its confirm still leaving for the
+     topic's page with the option as the answers do today. A15, no writes.
+   - 6c. `submitParticipation`, the flow's copy and its pending-choice key
+     move into `packages/civic`, with their tests; `apps/web` keeps shims at
+     the old paths. Pure move.
+   - 6d. The cast: store intents and an effect, unit-tested with an injected
+     fetch; A15 fails on any request to `/participate`.
 7. **Reveal** (§7): the staggered arrival.
 
 ## Second-opinion log
@@ -371,3 +459,4 @@ unchanged unless the step is about pixels.
 | Reviewer | Scope | Date | Outcome |
 |---|---|---|---|
 | Plan agent, fresh context, read-only | The engine boundaries, the two clocks, state selection against declaration, the landing order against the frame key, bindings, the engines unnamed, the contract collisions with `Meta`, `Choice`, `variantOf`, §9 and §13.5 of the parent | 2026-09-29 | Incorporated |
+| Plan agent, fresh context, read-only | The modal overlay and the participation sheet: the overlay layer, the sheet's state split between store and reducer, the presenter's covering frames, casting from the canvas (moving `submitParticipation`, CSRF, the dev proxy's cookies, payment, duplicate casts, guests), focus return, the landing order | 2026-09-29 | Incorporated |
