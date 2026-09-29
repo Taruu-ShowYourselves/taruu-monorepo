@@ -28,6 +28,7 @@ import {
 } from './contract';
 import { drawInstrument } from './instruments';
 import { drawMark } from './marks';
+import { drawPicture, type Plate } from './pictures';
 import { drawPlate } from './plates';
 
 export interface PaintContext {
@@ -36,6 +37,8 @@ export interface PaintContext {
   /** Model px per site CSS px: what rules and underlines scale by. */
   readonly zoom: number;
   readonly sheet: SheetFactory;
+  /** The picture plates by source, in the guide's ink; a plate not here prints as a hatch block. */
+  readonly pictures?: ReadonlyMap<string, Plate>;
 }
 
 const INKS = { ink: GLYPH_INK, red: RED_INK } as const;
@@ -84,6 +87,9 @@ function drawLines(
     }
   });
 }
+
+/** The block a picture prints as before its plate is read: the statute's set lines. */
+const HATCH = 'statute';
 
 const TAU = Math.PI * 2;
 const QUARTER = TAU / 4;
@@ -180,6 +186,10 @@ function drawBox(context: DrawContext, box: Laid, frame: Rect, paint: PaintConte
     drawInstrument(context, meta.kind, meta.value, rect);
   } else if (meta?.role === 'plate') {
     drawPlate(context, meta.kind, rect, paint.zoom);
+  } else if (meta?.role === 'picture') {
+    const plate = paint.pictures?.get(meta.src);
+    if (plate) drawPicture(context, plate, rect);
+    else drawPlate(context, HATCH, rect, paint.zoom);
   } else if (box.lines) {
     drawLines(context, box, box.lines, paint, null);
   }

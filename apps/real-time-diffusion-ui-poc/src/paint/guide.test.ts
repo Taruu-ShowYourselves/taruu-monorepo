@@ -13,6 +13,7 @@ import {
   instrument,
   kicker,
   paragraph,
+  picture,
   plate,
   rule,
   runsOf,
@@ -24,6 +25,7 @@ import { layout } from '../layout';
 import { tableMeasurer } from '../text';
 import { GLYPH_INK, MARK_INK, PAPER, RED_INK, type DrawContext, type Sheet } from './contract';
 import { drawGuide } from './guide';
+import type { Plate } from './pictures';
 
 let yoga: Yoga;
 beforeAll(async () => {
@@ -360,6 +362,43 @@ describe('the guide', () => {
     expect(new Set(pillArcs.map((c) => Math.round((c.args[2] as number) * 100) / 100))).toEqual(
       new Set([Math.round(((pill.height - t.rule('hair')) / 2) * 100) / 100])
     );
+  });
+
+  it('lays a picture plate over its box from the covering crop, and a hatch block without it', () => {
+    const page = column({ width: 800 }, [
+      picture('/press/routes/a.webp', { width: 600, height: 150 }),
+      picture('/press/routes/missing.webp', { width: 600, height: 150 }),
+    ]);
+    const laid = layout(page, { width: 800, direction: 'rtl' }, yoga, measurer);
+    const plate = { width: 1200, height: 896 } as unknown as Plate;
+    const { context, calls } = recorder();
+    drawGuide(
+      context,
+      laid,
+      { x: 0, y: 0, width: 800, height: 2000 },
+      {
+        measurer,
+        direction: 'rtl',
+        zoom: t.zoom,
+        sheet: sheets().sheet,
+        pictures: new Map([['/press/routes/a.webp', plate]]),
+      }
+    );
+    const box = laid.children[0]!.rect;
+    const drawn = calls.filter((c) => c.op === 'drawImage');
+    expect(drawn).toHaveLength(1);
+    expect(drawn[0]!.args).toEqual([plate, 0, 298, 1200, 300, box.x, box.y, box.width, box.height]);
+    expect(drawn[0]!.composite).toBe('multiply');
+    // The missing plate prints as the statute's set lines in the glyph ink, inside its own box.
+    const second = laid.children[1]!.rect;
+    const lines = calls.filter(
+      (c) =>
+        c.op === 'fillRect' &&
+        c.ink === GLYPH_INK &&
+        (c.args[1] as number) >= second.y &&
+        (c.args[1] as number) < second.y + second.height
+    );
+    expect(lines.length).toBeGreaterThan(3);
   });
 
   it('lays a card and a wash on their own paper, over what the field drew', () => {

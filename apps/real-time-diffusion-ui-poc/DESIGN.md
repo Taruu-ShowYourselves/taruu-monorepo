@@ -115,7 +115,9 @@ full ink, below it not at all, a nested veil on its own share - the intro's
 readings print whole, its dust and motif plates do not. The instruments (the ledger marks' strokes) print in the glyph
 ink, the pin heads in the red. A card (the mandate sheet) and a wash (the
 ground under the claim) lay opaque paper first: the field drawn beneath them
-is gone, as under the site's white card.
+is gone, as under the site's white card. A photograph goes in as a field
+of lightness in the glyph channel and comes out a drawing in the look's ink
+(bench30): the model holds a field of tone where it snaps a thin mark.
 
 ## Elevation & Depth
 

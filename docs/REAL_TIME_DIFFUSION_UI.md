@@ -507,6 +507,14 @@ worker → the old `apps/web` surface removed and its e2e spec moved.
   under the floor (the dust, the motif plates, an empty instrument's ghost
   strokes) is not printed. A screen - coverage by area, the press's own
   faintness - is the candidate for the plates, priced later.
+- **A plate holds** (`plate_bench.py`, bench30): the join's photograph as
+  continuous lightness in the glyph channel beside halftones of it at 8, 12
+  and 16 px dot pitches, one sheet, letterpress. The continuous plate prints
+  as a drawing in the look's ink - the model reads a whole field of tone and
+  redraws it (tone correlation 0.966 over a 24 px grid); the halftones print
+  as dot fields, their tone held too (0.93-0.97) but mottled with colour
+  under the ink. bench29's binary mark is a thin mark; a field of tone is
+  held. Plates go in as lightness (§13.7).
 - **The settle as a field**: one gain per frame left a frame shaded across
   itself (a bare corner at (241, 232, 226) against (253, 253, 252)); the paper
   read as a field over an eighth of the frame's short side brings it to
@@ -809,13 +817,22 @@ same modules, its parts named as the site names them:
 - **Knesset desk**: as the consensus desk, the national edition (§11) - its
   own kicker with its square and its accented headline, no town band - the
   same card and rail at `lg`.
-- **How to join**: the kicker in the red, headline, standfirst, the red door
-  (`join:door`, to sign-up) and the "מהי תראו?" link beside it; three routes
-  across, each a hair rule, a **plate**, the index in the red, title, body
-  and link. A plate is the site's illustration as lightness in the
-  glyph channel - the continuous mask the service already injects, so the
-  plate lands as decoder output in the look's ink - and bench24 grades it; a
-  plate the model cannot hold prints as a hatch block.
+- **How to join** (`join`, `JOIN` from the stylesheet): centred in a 64rem
+  column - the kicker in the red, the headline (16ch), the standfirst in the
+  soft ink (46ch), the red door (`join:door`, to sign-up) and the "מהי
+  תראו?" link beside it; then the three routes across in a 68rem row (one
+  under another below 1000 CSS px), each a rule, its **plate**, the index in
+  the red, the label, the body in the soft ink (34ch) and its door in the
+  red over a rule. A plate (`picture`) is the site's illustration as
+  lightness in the glyph channel: read once at boot with the layout engine
+  (`readPictures`: the image fetched on the page's origin, drawn at the
+  widest a plate prints, its pixels turned to the guide's ink - red and blue
+  full, green the picture's luma) and handed to the painter, which lays it
+  over the plate's box as `object-fit: cover` lays the image (`coverCrop`);
+  the model holds the field of tone and redraws it in the look's ink
+  (bench30). A plate not yet read prints as a hatch block (the statute's
+  lines); the page opens without the plates after `RUNTIME.boot.platesWaitMs`.
+  The plate's border (26% ink) is under the veil floor and does not print.
 - **The claim** (`paper-2`): the score chapter's headline centred with its red
   pill door; the score cards behind it (six, faint: label, "הדגמה" stamp, the
   signed score with its arrow, the instrument, the track, the scope) from
@@ -897,7 +914,10 @@ heading and does not print.
   (`scopes.test.ts`: counts per town, the busiest first), the locality desk
   (a story beside a rounded card, stacked under 800 CSS px, the face by the
   reader's state), the rounded frame (the card's paper as a filled path, one
-  stroke, a pill held to its height), the
+  stroke, a pill held to its height), the join routes (three across at a
+  laptop with their plates, stacked on a phone), a picture plate (the
+  covering crop laid over its box, a hatch block without it; `coverCrop`;
+  the guide ink and plate size in `pictures.test.ts`), the
   guide's red runs, frames and knockouts, a kicker's square, an accented
   headline and a door in the drum (the
   scratch sheet, `destination-out`, laid on under multiply), stress in the

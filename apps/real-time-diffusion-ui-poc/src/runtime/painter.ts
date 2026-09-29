@@ -43,7 +43,13 @@ export interface PainterOrder {
   readonly generation: number;
 }
 
-export type ToPainter = PainterInit | PainterPage | PainterOrder;
+/** The picture plates, once read (§13.7): bitmaps in the guide's ink, by source. */
+export interface PainterPictures {
+  readonly type: 'pictures';
+  readonly pictures: ReadonlyMap<string, ImageBitmap>;
+}
+
+export type ToPainter = PainterInit | PainterPage | PainterOrder | PainterPictures;
 
 export type FromPainter =
   | { readonly type: 'ready' }
@@ -61,17 +67,27 @@ export interface Painter {
   idle(): boolean;
   page(laid: Laid, overlays: readonly PainterOverlay[], generation: number): void;
   order(order: Omit<PainterOrder, 'type'>): void;
+  pictures(pictures: ReadonlyMap<string, ImageBitmap>): void;
 }
 
 export interface PainterOptions {
   readonly url: string;
   readonly init: Omit<PainterInit, 'type'>;
+  /** The picture plates read at boot, handed to the worker after its init. */
+  readonly pictures?: ReadonlyMap<string, ImageBitmap>;
   readonly onFrame: (key: string, generation: number, bitmap: ImageBitmap) => void;
   readonly onFailed: (key: string) => void;
   readonly onIdle: () => void;
 }
 
-export function startPainter({ url, init, onFrame, onFailed, onIdle }: PainterOptions): Painter {
+export function startPainter({
+  url,
+  init,
+  pictures,
+  onFrame,
+  onFailed,
+  onIdle,
+}: PainterOptions): Painter {
   const worker = new Worker(url, { type: 'module' });
   let ready = false;
   let busy = false;
@@ -98,7 +114,16 @@ export function startPainter({ url, init, onFrame, onFailed, onIdle }: PainterOp
     }
   };
   worker.postMessage({ type: 'init', ...init } satisfies PainterInit);
+  const send = {
+    pictures(plates: ReadonlyMap<string, ImageBitmap>) {
+      worker.postMessage({ type: 'pictures', pictures: plates } satisfies PainterPictures, [
+        ...plates.values(),
+      ]);
+    },
+  };
+  if (pictures && pictures.size > 0) send.pictures(pictures);
   return {
+    ...send,
     idle: () => ready && !busy,
     page(laid, overlays, generation) {
       worker.postMessage({ type: 'page', laid, overlays, generation } satisfies PainterPage);

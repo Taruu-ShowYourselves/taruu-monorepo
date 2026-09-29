@@ -270,6 +270,49 @@ describe('the homepage', () => {
     });
   });
 
+  it('sets the join routes three across at a laptop with their plates, one under another on a phone', () => {
+    const t = theme('he', INK_RATIO);
+    const at = (cssWidth: number) => {
+      const width = Math.round(cssWidth * t.zoom);
+      return layout(
+        homePage(
+          t,
+          { width, height: 960 },
+          { locale: 'he', desks: asking, field: NO_FIELD, mandate: [] }
+        ).root,
+        { width, direction: 'rtl' },
+        yoga,
+        measurer
+      );
+    };
+    const find = (laid: Laid, id: string) => [...walk(laid)].find((box) => box.element.id === id)!;
+    const laptop = at(1536);
+    const routes = ['feed', 'knesset', 'votes/create'].map(
+      (href) => find(laptop, `join:route:${href}`).rect
+    );
+    expect(new Set(routes.map((r) => Math.round(r.y))).size).toBe(1);
+    expect(
+      Math.max(...routes.map((r) => r.width)) - Math.min(...routes.map((r) => r.width))
+    ).toBeLessThan(2);
+    const plate = find(laptop, 'join:plate:feed');
+    expect(metaOf(plate.element)).toEqual({
+      role: 'picture',
+      src: '/press/routes/route-vote.webp',
+    });
+    expect(Math.round(plate.rect.width)).toBe(Math.round(routes[0]!.width));
+    const phone = at(390);
+    const stacked = ['feed', 'knesset', 'votes/create'].map(
+      (href) => find(phone, `join:route:${href}`).rect
+    );
+    expect(stacked[1]!.y).toBeGreaterThan(stacked[0]!.y + stacked[0]!.height - 1);
+    expect(stacked[2]!.y).toBeGreaterThan(stacked[1]!.y + stacked[1]!.height - 1);
+    // The routes' doors leave for their pages, in the red.
+    expect(metaOf(find(laptop, 'join:feed').element)).toEqual({
+      role: 'choice',
+      target: { kind: 'leaves', path: 'feed' },
+    });
+  });
+
   for (const locale of ['he', 'en'] as const) {
     for (const width of WIDTHS) {
       it(`lays out ${locale} at ${width} as the golden says`, () => {

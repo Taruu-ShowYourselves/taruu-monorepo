@@ -30,6 +30,7 @@ let direction: Direction = 'rtl';
 let zoom = 1;
 let page: { laid: Laid; overlays: readonly PainterOverlay[]; generation: number } | null = null;
 let channel: FrameChannel | null = null;
+let pictures: ReadonlyMap<string, ImageBitmap> = new Map();
 const inFlight = new Map<string, PainterOrder>();
 
 async function loadFonts(fonts: PainterInit['fonts']): Promise<void> {
@@ -91,7 +92,7 @@ async function paint(order: PainterOrder): Promise<void> {
   if (!context) throw new Error('2D canvas is unavailable');
   // A frame at a lower scale: the sketch is drawn smaller than its rect.
   context.scale(size.width / rect.width, size.height / rect.height);
-  drawGuide(context, tree, rect, { measurer, direction, zoom, sheet: scratchSheet });
+  drawGuide(context, tree, rect, { measurer, direction, zoom, sheet: scratchSheet, pictures });
   const blob = await sheet.convertToBlob({ type: 'image/png' });
   const png = new Uint8Array(await blob.arrayBuffer());
   inFlight.set(order.frame.key, order);
@@ -116,6 +117,9 @@ self.onmessage = ({ data }: MessageEvent<ToPainter>) => {
       break;
     case 'page':
       page = { laid: data.laid, overlays: data.overlays, generation: data.generation };
+      break;
+    case 'pictures':
+      pictures = data.pictures;
       break;
     case 'order':
       void paint(data).catch(() => {

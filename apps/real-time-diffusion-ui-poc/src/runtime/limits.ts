@@ -5,7 +5,15 @@
  */
 export const RUNTIME = {
   /** Bumped when any row changes: a keyframe made under another version is stale. */
-  version: 2,
+  version: 3,
+  boot: {
+    /**
+     * The picture plates are read with the layout engine before the first
+     * page; past this, the page opens without them and they print as hatch
+     * blocks (a slow image never holds the page).
+     */
+    platesWaitMs: 3000,
+  },
   model: {
     /**
      * A request unanswered past its frame's model time times this, plus the

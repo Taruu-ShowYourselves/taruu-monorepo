@@ -352,6 +352,10 @@ export const instrument = (
 export const plate = (kind: MotifKind, style: Style, named: Named = {}): BoxElement =>
   box(style, [], { ...named, meta: { role: 'plate', kind } });
 
+/** A picture plate: the image at `src` covering its box. */
+export const picture = (src: string, style: Style, named: Named = {}): BoxElement =>
+  box(style, [], { ...named, meta: { role: 'picture', src } });
+
 export interface SectionProps {
   readonly id: string;
   readonly surface?: 'paper' | 'paper-2' | 'desk' | 'poster' | 'receipt';

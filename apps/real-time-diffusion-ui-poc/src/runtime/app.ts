@@ -29,7 +29,8 @@ import { CONTROL_ID, styleControl } from '../pages/control';
 import type { MandateDecision } from '@sync/civic/living-consensus/mandate';
 import { DESK_LOADING, NO_DESKS, type Desks, type LocateFailure } from '../pages/desks';
 import { NO_FIELD, type FieldReadings } from '../pages/intro';
-import { homePage } from '../pages/home';
+import { readPictures } from './pictures';
+import { homePage, plateWidthPx, routePlates } from '../pages/home';
 import { cached, type Measurer } from '../text';
 import {
   fontFaces,
@@ -210,7 +211,19 @@ export async function main(): Promise<void> {
     meta: browser.advance(press.fonts.meta, MODEL.weights.meta, CH_SAMPLE),
   };
   const t: Theme = theme(locale, inkRatio, chEms);
-  const yoga = await loadYoga();
+  // The join section's plates, read with the layout engine: a plate a frame is ordered without prints as a hatch block.
+  const plateSources = routePlates(locale);
+  const [yoga, pictures] = await Promise.all([
+    loadYoga(),
+    Promise.race([
+      readPictures(plateSources, plateWidthPx(t)),
+      new Promise<Map<string, ImageBitmap>>((resolve) => {
+        setTimeout(() => {
+          resolve(new Map());
+        }, RUNTIME.boot.platesWaitMs);
+      }),
+    ]),
+  ]);
   let presenter = createPresenter(canvas);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -376,6 +389,7 @@ export async function main(): Promise<void> {
   const painter = startPainter({
     url: config.worker,
     init: { service: config.service, fonts: config.fonts, direction: t.direction, zoom: t.zoom },
+    pictures,
     onIdle: () => {
       pump();
     },

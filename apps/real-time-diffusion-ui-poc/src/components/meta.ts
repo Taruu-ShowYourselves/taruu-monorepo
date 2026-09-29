@@ -68,6 +68,11 @@ export type Meta =
   | { readonly role: 'instrument'; readonly kind: LedgerMarkKind; readonly value: number | null }
   /** A motif plate (`field.ts`): its pattern in the layout ink over the box. */
   | { readonly role: 'plate'; readonly kind: MotifKind }
+  /**
+   * A picture plate: the site's illustration as lightness in the glyph
+   * channel, covering the box (bench30); without the picture, a hatch block.
+   */
+  | { readonly role: 'picture'; readonly src: string }
   /** A dot the box's size: a pin head in the red, a bullet in the ink. */
   | { readonly role: 'dot'; readonly ink: Extract<Ink, 'ink' | 'red'> }
   /**
@@ -89,6 +94,7 @@ const ROLES: ReadonlySet<string> = new Set([
   'fill',
   'instrument',
   'plate',
+  'picture',
   'dot',
   'veil',
   'section',

@@ -22,6 +22,7 @@ import { FRONT_PAGE_CHAPTERS, THESIS_BEATS } from '@sync/civic/press/thesisBeats
 import {
   accented,
   ballot,
+  box,
   card,
   choice,
   column,
@@ -33,6 +34,7 @@ import {
   kicker,
   ledger,
   paragraph,
+  picture,
   queue,
   row,
   rule,
@@ -44,10 +46,10 @@ import {
   type Target,
   type Theme,
 } from '../components';
-import type { BoxElement, Element } from '../layout';
-import type { Surface } from '../tokens';
+import type { BoxElement, Element, TextElement } from '../layout';
+import { CSS_REM, fluid, type Fluid, type Surface } from '../tokens';
 import type { DeskName, Desks, DeskState, Locality } from './desks';
-import { opening, rulers, type OpeningInput } from './intro';
+import { opening, rulers, type OpeningInput, type Rulers } from './intro';
 
 export interface HomeInput extends OpeningInput {
   readonly desks: Desks;
@@ -524,40 +526,205 @@ function nationalDesk(t: Theme, locale: Locale, desks: Desks, wide: boolean): Bo
   ]);
 }
 
-function join(t: Theme, locale: Locale): BoxElement {
+/**
+ * The join section's sizes: the stylesheet's rows (`HowToJoin.module.css`) in
+ * rem, vw, vh and ch, read at the theme's zoom.
+ */
+const JOIN = {
+  /** `.inner`: the column's width and the gap between the lead, the doors and the routes. */
+  innerMaxRem: 64,
+  innerGap: { minRem: 2, vh: 5, maxRem: 3.5 },
+  /** `.lead`, `.headline`, `.standfirst`, `.kicker`. */
+  leadGap: { minRem: 0.75, vh: 1.6, maxRem: 1.25 },
+  headlineFont: { minRem: 2.2, vw: 3.6, maxRem: 4 },
+  headlineWeight: 900,
+  headlineCh: 16,
+  standfirstFont: { minRem: 1, vw: 1.35, maxRem: 1.22 },
+  standfirstCh: 46,
+  kickerFont: { minRem: 0.6, vw: 0.75, maxRem: 0.72 },
+  kickerWeight: 800,
+  /** `.leadActions`. */
+  actionsGap: { minRem: 0.85, vw: 1.6, maxRem: 1.5 },
+  actionsTop: { minRem: 0.5, vh: 1.2, maxRem: 1 },
+  /** `.routes`: three across, then one under 1000 CSS px (`@media (max-width: 1000px)`). */
+  routesMaxRem: 68,
+  routesGap: { minRem: 1.25, vw: 2.5, maxRem: 2.5 },
+  stackBelowPx: 1000,
+  stackedMaxRem: 42,
+  stackedGap: { minRem: 1.1, vh: 3, maxRem: 1.75 },
+  /** `.route`: the rule above, the gap within. */
+  routeTop: { minRem: 0.85, vh: 1.8, maxRem: 1.35 },
+  routeGapRem: 0.55,
+  /** `.routePlate`: the plate's height and the space under it (its 26% border is under the veil floor). */
+  plateHeight: { minRem: 6, vh: 15, maxRem: 9.5 },
+  plateBottomRem: 0.35,
+  /** `.routeIndex`, `.routeLabel`, `.routeBody`, `.routeCta`. */
+  indexFont: { minRem: 0.62, vw: 0.8, maxRem: 0.76 },
+  indexWeight: 800,
+  labelFont: { minRem: 1.15, vw: 1.8, maxRem: 1.55 },
+  labelWeight: 850,
+  bodyFont: { minRem: 0.94, vw: 1.15, maxRem: 1.05 },
+  bodyCh: 34,
+  ctaFont: { minRem: 0.68, vw: 0.82, maxRem: 0.78 },
+  ctaWeight: 800,
+  ctaTopRem: 0.35,
+} as const;
+
+/** Where the site keeps the routes' plates. */
+const ROUTE_PLATES = '/press/routes/';
+
+/** The plates the join section prints, by source. */
+export const routePlates = (locale: Locale): string[] =>
+  HOW_TO_JOIN_COPY[locale].routes.map((route) => `${ROUTE_PLATES}${route.art}`);
+
+/** The widest a plate prints, model px: a route's third of the routes' width at the theme's zoom. */
+export const plateWidthPx = (t: Theme): number =>
+  Math.ceil((JOIN.routesMaxRem / HOW_TO_JOIN_COPY.he.routes.length) * CSS_REM * t.zoom);
+
+/** A line at a stylesheet size: the face at the clamp's CSS px, its weight, its ink, its measure. */
+function styled(
+  r: Rulers,
+  copy: string,
+  size: Fluid,
+  role: 'display' | 'body' | 'meta',
+  weight: number | undefined,
+  props: {
+    readonly ink?: 'red';
+    readonly align?: 'start' | 'center';
+    readonly ch?: number;
+    readonly id?: string;
+    readonly lead?: 'tight';
+  } = {}
+): TextElement {
+  const font = r.t.fontPx(fluid(size, r.css), role, weight);
+  return text(
+    runsOf(copy, font, props.ink ?? 'body'),
+    {
+      lineHeight: r.t.lineHeight(font, props.lead),
+      ...(props.align !== undefined ? { textAlign: props.align } : {}),
+      style: {
+        ...(props.ch !== undefined ? { maxWidth: r.t.ch(font, props.ch) } : {}),
+        ...(props.align === 'center' ? { alignSelf: 'center' } : {}),
+      },
+    },
+    props.id !== undefined ? { id: props.id } : {}
+  );
+}
+
+/**
+ * How to join (`.section`, centred): the lead - the kicker in the red, the
+ * headline, the standfirst in the soft ink - the red door and the quiet link
+ * beside it, then the three routes across (one under 1000 CSS px), each a
+ * rule, its **plate** (the site's illustration as lightness in the glyph
+ * channel, bench30; its border's share is under the veil floor), the index
+ * in the red, the label, the body and the door in the red over its rule.
+ */
+function join(t: Theme, locale: Locale, frame: FrameSize): BoxElement {
   const words = HOW_TO_JOIN_COPY[locale];
-  const routes: Element[] = words.routes.flatMap((route) => [
-    rule(t, 'hair'),
-    row({ gap: t.space(4), align: 'start' }, [
-      kicker(t, route.index),
-      column({ gap: t.space(2), grow: 1, shrink: 1 }, [
-        heading(t, route.label, { step: STEPS.standfirst, role: 'display' }),
-        paragraph(t, route.body, { step: STEPS.body }),
-        choice(t, route.cta, {
-          id: `join:${route.href}`,
-          target: { kind: 'leaves', path: route.href },
+  const r = rulers(t, frame);
+  const stacked = r.css.width <= JOIN.stackBelowPx;
+  const routes = words.routes.map((route) => {
+    return column(
+      {
+        gap: r.rem(JOIN.routeGapRem),
+        basis: 0,
+        grow: 1,
+        shrink: 1,
+        ...(stacked ? { alignSelf: 'stretch' } : {}),
+      },
+      [
+        rule(t, 'rule'),
+        spacer(r.fl(JOIN.routeTop) - r.rem(JOIN.routeGapRem)),
+        // The site's border on the plate (26% ink) is under the veil floor: the plate alone prints.
+        picture(
+          `${ROUTE_PLATES}${route.art}`,
+          { height: r.fl(JOIN.plateHeight), alignSelf: 'stretch' },
+          { id: `join:plate:${route.href}` }
+        ),
+        spacer(r.rem(JOIN.plateBottomRem)),
+        styled(r, route.index, JOIN.indexFont, 'meta', JOIN.indexWeight, { ink: 'red' }),
+        styled(r, route.label, JOIN.labelFont, 'display', JOIN.labelWeight, { lead: 'tight' }),
+        inked('soft', {}, [
+          styled(r, route.body, JOIN.bodyFont, 'body', undefined, { ch: JOIN.bodyCh }),
+        ]),
+        box({ height: r.rem(JOIN.ctaTopRem), grow: 1 }, []),
+        column({ alignSelf: 'start' }, [
+          choice(t, route.cta, {
+            id: `join:${route.href}`,
+            target: { kind: 'leaves', path: route.href },
+            role: 'meta',
+            ink: 'red',
+          }),
+          rule(t, 'rule'),
+        ]),
+      ],
+      { id: `join:route:${route.href}` }
+    );
+  });
+  const lead = column({ gap: r.fl(JOIN.leadGap), align: 'center' }, [
+    styled(r, words.kicker, JOIN.kickerFont, 'meta', JOIN.kickerWeight, {
+      ink: 'red',
+      align: 'center',
+    }),
+    styled(r, words.headline, JOIN.headlineFont, 'display', JOIN.headlineWeight, {
+      align: 'center',
+      ch: JOIN.headlineCh,
+      id: 'join:headline',
+      lead: 'tight',
+    }),
+    inked('soft', { alignSelf: 'center' }, [
+      styled(r, words.standfirst, JOIN.standfirstFont, 'body', undefined, {
+        align: 'center',
+        ch: JOIN.standfirstCh,
+      }),
+    ]),
+    row(
+      {
+        gap: r.fl(JOIN.actionsGap),
+        align: 'center',
+        wrap: true,
+        justify: 'center',
+        margin: { top: r.fl(JOIN.actionsTop) },
+      },
+      [
+        door(t, words.primaryCta, {
+          id: 'join:door',
+          target: { kind: 'leaves', path: JOIN_DOOR },
         }),
-      ]),
-    ]),
+        choice(t, words.secondaryCta, {
+          id: `join:${JOIN_ASIDE}`,
+          target: { kind: 'leaves', path: JOIN_ASIDE },
+          role: 'meta',
+        }),
+      ]
+    ),
   ]);
+  const grid = stacked
+    ? column(
+        { gap: r.fl(JOIN.stackedGap), maxWidth: r.rem(JOIN.stackedMaxRem), alignSelf: 'center' },
+        routes
+      )
+    : row(
+        {
+          gap: r.fl(JOIN.routesGap),
+          align: 'stretch',
+          alignSelf: 'center',
+          width: '100%',
+          maxWidth: r.rem(JOIN.routesMaxRem),
+        },
+        routes
+      );
   return section(t, { id: 'join' }, [
-    kicker(t, words.kicker),
-    heading(t, words.headline, { step: STEPS.headline, id: 'join:headline' }),
-    spacer(t.space(4)),
-    paragraph(t, words.standfirst, { step: STEPS.standfirst }),
-    spacer(t.space(4)),
-    row({ gap: t.space(6), align: 'center', wrap: true }, [
-      door(t, words.primaryCta, {
-        id: 'join:door',
-        target: { kind: 'leaves', path: JOIN_DOOR },
-      }),
-      choice(t, words.secondaryCta, {
-        id: `join:${JOIN_ASIDE}`,
-        target: { kind: 'leaves', path: JOIN_ASIDE },
-      }),
-    ]),
-    spacer(t.space(6)),
-    column({ gap: t.space(4) }, routes),
+    column(
+      {
+        gap: r.fl(JOIN.innerGap),
+        alignSelf: 'center',
+        width: '100%',
+        maxWidth: r.rem(JOIN.innerMaxRem),
+        align: 'stretch',
+      },
+      [lead, grid]
+    ),
   ]);
 }
 
@@ -623,7 +790,7 @@ export function homePage(t: Theme, frame: FrameSize, input: HomeInput): HomePage
     ...(town !== null ? [localDesk(t, locale, desks, town, input.field.towns, wide)] : []),
     localityDesk(t, locale, desks.locality, frame),
     nationalDesk(t, locale, desks, wide),
-    join(t, locale),
+    join(t, locale, frame),
     claim(t, locale, town),
     colophon(t, locale),
   ];
