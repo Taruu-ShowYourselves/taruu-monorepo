@@ -96,7 +96,8 @@ takes each colour to its counterpart and leaves the rest alone: with S the
 painted inks less the paper and D the posed ones, A = D·S⁺ + (I − S·S⁺) and
 out = A·(c − back) + back′, computed in the texture's sRGB-encoded values,
 where a glyph's coverage mixes its ink and paper linearly. The same palettes
-give the identity; opacity folds in as a fade toward the paper.
+give the identity. Opacity rides beside the map: the presenter shows the
+mapped pixel over what lies under the element, by its opacity.
 
 **The motion sheet** (`sheet.ts`). Each choice's pose per state, derived
 once from what its component declares: the state sheet's rows (a `fill` row
@@ -129,7 +130,10 @@ each, the fragment shader:
    body's nearest edge, mirrored in, so the paper keeps its grain;
 3. puts each layer's pixels in the element's box through the palette map
    from the palette that layer was painted in (the rest palette, or the
-   painted state's for its variant keyframe) to the pose's.
+   painted state's for its variant keyframe) to the pose's;
+4. shows the result over what lies under the element by its opacity: its
+   paper, or for an entrance row whose before frames are held, those frames
+   read where the row rests.
 
 The rest and variant layers then crossfade as they always have, so the
 model's own painting takes over from the map with no coupling between the
@@ -145,16 +149,19 @@ site's `<Reveal />`: a section declares its entrance beside its composition
 in CSS px and each row's delay, read off the section's component with the
 source beside each number), and its rows are boxes inside it, found by id in
 the laid tree. The reducer is pure. A host on screen and not yet seen holds
-its rows at opacity 0, lowered by the rise (a row that `fades`, a backdrop,
-is not lowered). It plays once its on-screen share, IntersectionObserver's
-ratio, reaches the share it plays at (its threshold, or the most of it the
-view can hold when it is taller than its threshold allows, so no host stays
-hidden) and the keyframes over its band are held. From then it is seen for
-good: each row tweens to rest over the host's duration after its own delay,
-on the site's ease, and is dropped settled. Rows are poses clipped to their
-bodies: a row reads only inside its own body, and where its lowered body
-leaves the top of its box, it shows what lies under it. Reduced motion
-marks every host seen at once.
+its rows back - at opacity 0, lowered by the rise (a row that `fades`, a
+backdrop, is not lowered) - once what lies under every row is the model's
+painting, and keeps them held while it is on screen. It is due once its
+on-screen share, IntersectionObserver's ratio, reaches the share it plays at
+(its threshold, or the most of it the view can hold when it is taller than
+its threshold allows, so no host stays hidden) with the keyframes over its
+band held; from then it is seen for good. Held back, it plays: each row
+tweens to rest over the host's duration after its own delay, on the site's
+ease, and is dropped settled. Never held back - reached before the model
+painted what lies under it - it is shown as it stands: a row is never held
+over a flat fill. Rows are poses clipped to their bodies: a row reads only
+inside its own body, and where its lowered body leaves the top of its box,
+it shows what lies under it. Reduced motion shows every host as it stands.
 
 What lies under a row is the model's painting of its section with every
 entrance row left unprinted: the before frame, the rest frame's sibling
@@ -163,8 +170,9 @@ frame's phase once the rest frame is held. Before frames are prefetched
 behind the rest frames ahead of the scroll, and each is kept until its
 host's last row settles. The shader reads before layers at the unmoved point,
 only inside an entrance row's body, and shows `mix(under, row, opacity)`,
-where `under` is the before frame where one is held and the section's paper
-where none is; a row whose before frames are not all held shows the paper.
+where `under` is the before frames, faded in as they land, over the
+section's paper; a row whose before frames are not all held reads the paper,
+which only a host held back before one of its before frames left can show.
 Drift does not re-phase a frame under a host that is armed or playing, so
 the before frame and the rest frame share their noise.
 
@@ -217,9 +225,12 @@ variant can land; pressed, it moves down one hair rule; left while held, it
 returns to rest within the snap and its pose is dropped; with reduced motion
 the pose is the hover's at once; the document stays one canvas. A17: a
 section entering the viewport the first time reveals its rows in order from
-the top: while armed, every row is held at the paper, lowered by the rise;
-once in, each row starts after its own delay and within half its tween of
-it, and the last is at rest and dropped within its delay and the tween;
+the top: while armed, once its before frames are held, every row is held
+back over them, lowered by the rise, the row that shows most holding many
+colours (the model's paper, not a flat fill) and less of the ink than it
+prints once in; once in, each row starts after its own delay and within
+half its tween of it, and the last is at rest and dropped within its delay
+and the tween;
 scrolled away and back, nothing is held back or played again; with reduced
 motion every host is seen at once and no row is held; the document stays
 one canvas.
@@ -231,8 +242,7 @@ one canvas.
 2. Poses, palette maps, motion sheets, the driver and the presenter's pose
    layer, in place of the lift. A16. Standing.
 3. Entrances: the reducer, the declarations, row poses clipped to their
-   bodies with the paper under them. A17. Standing. Then the before frame
-   under them.
+   bodies over the before frame. A17. Standing.
 4. Scroll progress: the opening's scroll-driven timelines.
 5. Layout and presence.
 

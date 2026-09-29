@@ -256,6 +256,9 @@ export function wanted(
 
 /** A variant's key: the rest key, then the state and the choice painted (§13.5; docs/RTD_ENGINES.md §2). */
 const VARIANT = ':s=';
+/** A before frame's key: the rest key, then a digest of the rows it leaves unprinted (docs/RTD_ANIMATION.md §4). */
+const BEFORE = ':b=';
+const DERIVED = /:[sb]=/;
 
 /** The frame painted with a choice in a state: the same sketch under a sibling key. */
 export const variantOf = (frame: PlannedFrame, painted: Painted): PlannedFrame => ({
@@ -263,16 +266,36 @@ export const variantOf = (frame: PlannedFrame, painted: Painted): PlannedFrame =
   key: `${frame.key}${VARIANT}${painted.state}:${painted.id}`,
 });
 
-/** The rest key and the painted choice a variant key names; null for a rest key. */
-export function variantNamed(key: string): ({ readonly rest: string } & Painted) | null {
-  const at = key.indexOf(VARIANT);
+/** The frame painted with its section's entrance rows unprinted: what lies under them. */
+export const beforeOf = (frame: PlannedFrame, unprinted: readonly string[]): PlannedFrame => ({
+  ...frame,
+  key: `${frame.key}${BEFORE}${digest(unprinted.join('\n'))}`,
+});
+
+/** What a sibling key derives from its rest key: a painted state, or the section before its entrance. */
+export type Derived =
+  | ({ readonly kind: 'state'; readonly rest: string } & Painted)
+  | { readonly kind: 'before'; readonly rest: string };
+
+/** The rest key and what a derived key paints beside it; null for a rest key. */
+export function derivedOf(key: string): Derived | null {
+  // A rest key holds no '=': the first marker is the derivation, whatever an id after it holds.
+  const at = key.search(DERIVED);
   if (at < 0) return null;
+  const rest = key.slice(0, at);
+  if (key.startsWith(BEFORE, at)) return { kind: 'before', rest };
   const tail = key.slice(at + VARIANT.length);
   const colon = tail.indexOf(':');
   if (colon < 0) return null;
   const state = tail.slice(0, colon);
-  return isPaintedState(state)
-    ? { rest: key.slice(0, at), id: tail.slice(colon + 1), state }
+  return isPaintedState(state) ? { kind: 'state', rest, id: tail.slice(colon + 1), state } : null;
+}
+
+/** The rest key and the painted choice a variant key names; null for any other key. */
+export function variantNamed(key: string): ({ readonly rest: string } & Painted) | null {
+  const derived = derivedOf(key);
+  return derived?.kind === 'state'
+    ? { rest: derived.rest, id: derived.id, state: derived.state }
     : null;
 }
 

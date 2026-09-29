@@ -7,7 +7,7 @@ import type { Desks } from '../pages/desks';
 import { homePage } from '../pages/home';
 import { NO_FIELD } from '../pages/intro';
 import { tableMeasurer } from '../text';
-import { entrancesOf } from './entrances';
+import { entrancesOf, unprintedOf } from './entrances';
 import { RUNTIME } from './limits';
 
 let yoga: Yoga;
@@ -80,7 +80,8 @@ describe('the homepage entrances', () => {
           : [];
       })
     );
-    const { hosts, paintings } = entrancesOf(laid, t.zoom);
+    const entrances = entrancesOf(laid, t.zoom);
+    const { hosts, paintings } = entrances;
 
     expect(hosts.map(({ id }) => id)).toEqual(
       expect.arrayContaining(['join', 'claim', 'map-desk'])
@@ -97,6 +98,8 @@ describe('the homepage entrances', () => {
         );
       }
       expect(host.rise).toBeGreaterThan(0);
+      // A host is its section: its before frame leaves every one of its rows unprinted.
+      expect(unprintedOf(entrances, host.id)).toEqual(host.rows.map(({ id }) => id));
     }
   });
 });

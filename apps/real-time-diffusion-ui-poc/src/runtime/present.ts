@@ -39,6 +39,11 @@ export interface Shown {
   /** A painted state's variant (§13.5): its posed elements map from the variant's palette. */
   readonly variant?: boolean;
   /**
+   * A before frame (docs/RTD_ANIMATION.md §4): its section painted with the
+   * entrance rows unprinted, read only under a row's body, where the row rests.
+   */
+  readonly before?: boolean;
+  /**
    * Where it stacks (docs/RTD_ENGINES.md §10): the document at 0, each
    * overlay root above by its place in the registry. The higher is drawn.
    */
@@ -60,10 +65,14 @@ export const drawOrder = (frames: readonly Shown[]): Shown[] =>
  */
 export interface ShownPose {
   readonly space: 'document' | 'viewport';
-  /** Moved within its body only (an entrance's row rising into place): what enters from outside is its paper. */
+  /** Moved within its body only (an entrance's row rising into place): what enters from outside is what lies under it. */
   readonly clip: boolean;
-  /** Its paper, code values: what a clipped body shows where nothing of it is. */
+  /** Its paper, code values: what lies under it where no before frame is held. */
   readonly paper: Rgb;
+  /** 1 the element, 0 what lies under it (the site's `opacity`). */
+  readonly opacity: number;
+  /** Every before frame over its body is held: what lies under it is the model's painting of it. */
+  readonly underlay: boolean;
   readonly body: Rect;
   readonly box: Rect;
   readonly move: {
@@ -120,10 +129,19 @@ void main() {
 const FIXED_VECTORS = 4;
 /** Uniform vectors a layer takes: its rect, its bounds, its info. */
 const LAYER_VECTORS = 3;
-/** Uniform vectors a pose takes: body, box, warp, its paper with its flags, and two palette maps of three. */
+/** Uniform vectors a pose takes: body, box, warp, its paper with its flags and opacity, and two palette maps of three. */
 const POSE_VECTORS = 10;
 /** The vectors of one palette map: its three columns, each with a row of the offset. */
 const AFFINE_VECTORS = 3;
+/**
+ * A pose's opacity rides under its flags: flags + this share of the opacity,
+ * short of the next integer, so the flags are the floor and the opacity the rest.
+ */
+const OPACITY_SHARE = 0.5;
+/** A pose's flags: in the viewport's space, clipped to its body, underlaid by before frames. */
+const POSE_FLAGS = { viewport: 1, clip: 2, underlay: 4 } as const;
+/** A layer's flags: covering, a painted state's variant, a before frame. */
+const LAYER_FLAGS = { covers: 1, variant: 2, before: 4 } as const;
 
 /** Poses the device's fragment uniforms hold beside the layers, up to the budget. */
 export const poseSlots = (maxVectors: number): number =>
@@ -147,7 +165,7 @@ uniform int poseCount;
 uniform vec4 rects[${LAYERS}];
 // clip top, clip bottom, the layer's painted share x and y
 uniform vec4 bounds[${LAYERS}];
-// weight, layer, flags (1 covers, 2 a variant), stack
+// weight, layer, flags (1 covers, 2 a variant, 4 a before frame), stack
 uniform vec4 infos[${LAYERS}];
 ${
   poses > 0
@@ -155,7 +173,8 @@ ${
 uniform vec4 poseBox[${poses}];
 // the move: x, y, then cos and sin of the turn over the scale
 uniform vec4 poseWarp[${poses}];
-// its paper, and its flags: 1 the viewport's space, 2 clipped to its body
+// its paper, and its flags (1 the viewport's space, 2 clipped to its body,
+// 4 underlaid by before frames) with its opacity in the share below the next
 uniform vec4 posePaper[${poses}];
 uniform vec4 poseRest[${poses * AFFINE_VECTORS}];
 uniform vec4 poseVariant[${poses * AFFINE_VECTORS}];`
@@ -173,11 +192,25 @@ bool inside(vec2 p, vec4 box) {
 // Where a point is read under the poses of a space: the pose whose moved
 // body holds it and the body point it shows; where a moved body left it, the
 // surface just past the body's nearest edge, mirrored in; a clipped body
-// shows its paper where nothing of it has entered yet; else the point.
+// shows what lies under it where nothing of it has entered yet; else the point.
 struct Read { int pose; vec2 at; bool blank; };
 
-int flagsOf(int i) { return int(posePaper[i].w + 0.5); }
-float spaceOf(int i) { return float(flagsOf(i) & 1); }
+${
+  poses > 0
+    ? `int flagsOf(int i) { return int(floor(posePaper[i].w)); }
+float opacityOf(int i) { return fract(posePaper[i].w) / ${OPACITY_SHARE.toFixed(1)}; }
+float spaceOf(int i) { return float(flagsOf(i) & ${POSE_FLAGS.viewport}); }`
+    : ''
+}
+
+bool within(vec2 at, vec4 rect, vec4 bound) {
+  return at.x >= rect.x && at.x < rect.x + rect.z && at.y >= bound.x && at.y < bound.y;
+}
+
+// A layer holds its frame's painting in its top-left share.
+vec3 texel(vec2 at, vec4 rect, vec4 bound, float layer) {
+  return texture(frames, vec3((at - rect.xy) / rect.zw * bound.zw, layer)).rgb;
+}
 
 Read readAt(vec2 p, float space) {
 ${
@@ -187,7 +220,7 @@ ${
     if (spaceOf(i) != space) continue;
     vec4 b = poseBody[i];
     vec4 w = poseWarp[i];
-    bool clipped = (flagsOf(i) & 2) == 2;
+    bool clipped = (flagsOf(i) & ${POSE_FLAGS.clip}) == ${POSE_FLAGS.clip};
     if (clipped && !inside(p, b)) continue;
     vec2 c = (b.xy + b.zw) * 0.5;
     vec2 d = p - c - w.xy;
@@ -228,35 +261,66 @@ ${
 
 void main() {
   vec2 onScreen = display * viewport;
+  vec2 onPage = scroll + onScreen;
   Read onViewport = readAt(onScreen, VIEWPORT);
-  Read onDocument = readAt(scroll + onScreen, DOCUMENT);
+  Read onDocument = readAt(onPage, DOCUMENT);
   vec3 sum = vec3(0.0);
   float total = 0.0;
+  // What lies under a row: its section's before frames, read where the row rests.
+  vec3 under = vec3(0.0);
+  float underTotal = 0.0;
+  bool underlaid = ${
+    poses > 0
+      ? `onDocument.pose >= 0 && (flagsOf(onDocument.pose) & ${POSE_FLAGS.underlay}) == ${POSE_FLAGS.underlay}`
+      : 'false'
+  };
   // The stack of the covering frames read, once one is.
   float covering = -1.0;
   for (int i = 0; i < ${LAYERS}; i++) {
     if (i >= count) break;
     vec4 info = infos[i];
     int flags = int(info.z + 0.5);
-    bool covers = (flags & 1) == 1;
+    bool covers = (flags & ${LAYER_FLAGS.covers}) == ${LAYER_FLAGS.covers};
     // Frames come highest stack first: a covering frame is the pixel, crossfaded
     // with the others of its stack; what lies under it is not combined in.
     if (covering >= 0.0 && (!covers || info.w != covering)) break;
+    vec4 rect = rects[i];
+    vec4 bound = bounds[i];
+    if ((flags & ${LAYER_FLAGS.before}) == ${LAYER_FLAGS.before}) {
+      if (!underlaid || !within(onPage, rect, bound)) continue;
+      under += info.x * texel(onPage, rect, bound, info.y);
+      underTotal += info.x;
+      continue;
+    }
     // WebGL has no ternary over structures.
     Read r = onDocument;
     if (covers) r = onViewport;
-    vec4 rect = rects[i];
-    vec4 bound = bounds[i];
-    if (r.at.x < rect.x || r.at.x >= rect.x + rect.z || r.at.y < bound.x || r.at.y >= bound.y) continue;
-    // The layer holds the frame's painting in its top-left share.
-    vec2 uv = (r.at - rect.xy) / rect.zw * bound.zw;
-    vec3 painted = texture(frames, vec3(uv, info.y)).rgb;
-${poses > 0 ? '    if (r.blank) painted = posePaper[r.pose].rgb;' : ''}
-    sum += info.x * reprinted(painted, r, (flags & 2) == 2);
+    if (!within(r.at, rect, bound)) continue;
+    bool variant = (flags & ${LAYER_FLAGS.variant}) == ${LAYER_FLAGS.variant};
+    sum += info.x * reprinted(texel(r.at, rect, bound, info.y), r, variant);
     total += info.x;
     if (covers) covering = info.w;
   }
-  colour = total > 0.0 ? vec4(sum / total, 1.0) : vec4(0.0);
+  if (total <= 0.0) {
+    colour = vec4(0.0);
+    return;
+  }
+  vec3 shown = sum / total;
+${
+  poses > 0
+    ? `  // The pose over the pixel shows over what lies under it, by its opacity;
+  // where its moved body left the pixel, what lies under it shows.
+  Read r = onDocument;
+  if (covering >= 0.0) r = onViewport;
+  if (r.pose >= 0) {
+    vec3 paper = posePaper[r.pose].rgb;
+    vec3 beneath = underTotal > 0.0 ? mix(paper, under / underTotal, min(1.0, underTotal)) : paper;
+    if (r.blank) shown = beneath;
+    else if (inside(r.at, poseBox[r.pose])) shown = mix(beneath, shown, opacityOf(r.pose));
+  }`
+    : ''
+}
+  colour = vec4(shown, 1.0);
 }`;
 
 function compile(gl: WebGL2RenderingContext, kind: number, source: string): WebGLShader {
@@ -304,7 +368,10 @@ export function poseUniforms(poses: readonly ShownPose[], slots: number) {
         pose.paper[0] / CODE_VALUES,
         pose.paper[1] / CODE_VALUES,
         pose.paper[2] / CODE_VALUES,
-        (pose.space === 'viewport' ? 1 : 0) + (pose.clip ? 2 : 0),
+        (pose.space === 'viewport' ? POSE_FLAGS.viewport : 0) +
+          (pose.clip ? POSE_FLAGS.clip : 0) +
+          (pose.underlay ? POSE_FLAGS.underlay : 0) +
+          OPACITY_SHARE * Math.min(1, Math.max(0, pose.opacity)),
       ],
       i * 4
     );
@@ -418,13 +485,17 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (!array || scene.frames.length === 0) return;
       const shown = drawOrder(scene.frames).slice(0, LAYERS);
-      shown.forEach(({ held, rect, clip, weight, covers, variant, stack }, i) => {
+      shown.forEach(({ held, rect, clip, weight, covers, variant, before, stack }, i) => {
         rects.set([rect.x, rect.y, rect.width, rect.height], i * 4);
         bounds.set(
           [clip.top, clip.bottom, painted[held.layer * 2] ?? 1, painted[held.layer * 2 + 1] ?? 1],
           i * 4
         );
-        infos.set([weight, held.layer, (covers ? 1 : 0) + (variant ? 2 : 0), stack], i * 4);
+        const flags =
+          (covers ? LAYER_FLAGS.covers : 0) +
+          (variant ? LAYER_FLAGS.variant : 0) +
+          (before ? LAYER_FLAGS.before : 0);
+        infos.set([weight, held.layer, flags, stack], i * 4);
       });
       gl.uniform2f(u.scroll, scene.scroll.x, scene.scroll.y);
       gl.uniform2f(u.viewport, scene.viewport.width, scene.viewport.height);

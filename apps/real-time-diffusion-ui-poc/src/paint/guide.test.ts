@@ -23,6 +23,7 @@ import {
   text,
   theme,
   veil,
+  withId,
 } from '../components';
 import { layout } from '../layout';
 import { tableMeasurer } from '../text';
@@ -607,6 +608,26 @@ describe('the guide', () => {
     ]);
     // A pointer's hover prints no ring.
     expect(link.calls.filter((c) => c.op === 'fillRect' && c.ink === GLYPH_INK)).toHaveLength(0);
+  });
+
+  it("leaves an entrance's rows unprinted for its before frame, subtree and all", () => {
+    const font = t.font(0, 'meta');
+    const line = (copy: string) => text(runsOf(copy, font), { lineHeight: t.lineHeight(font) });
+    const page = column({ width: 800 }, [
+      withId(column({}, [withId(line('כותרת'), 'lead:title')]), 'lead'),
+      withId(line('שורה'), 'row'),
+    ]);
+    const laid = layout(page, { width: 800, direction: 'rtl' }, yoga, measurer);
+    const frame = { x: 0, y: 0, width: 800, height: 400 };
+    const paint = { measurer, direction: 'rtl' as const, zoom: t.zoom, sheet: sheets().sheet };
+    const whole = recorder();
+    drawGuide(whole.context, laid, frame, paint);
+    const copies = (calls: typeof whole.calls) =>
+      calls.filter((c) => c.op === 'fillText').map((c) => c.args[0]);
+    expect(copies(whole.calls)).toEqual(['כותרת', 'שורה']);
+    const before = recorder();
+    drawGuide(before.context, laid, frame, paint, { painted: null, unprinted: ['lead'] });
+    expect(copies(before.calls)).toEqual(['שורה']);
   });
 
   it('lays a card and a wash on their own paper, over what the field drew', () => {

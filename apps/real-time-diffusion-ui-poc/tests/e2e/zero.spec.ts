@@ -106,6 +106,9 @@ interface Stats {
   readonly entrances: {
     readonly hosts: readonly EntranceHost[];
     readonly seen: Readonly<Record<string, number>>;
+    /** The before frames held, and the rows showing over theirs rather than the paper. */
+    readonly befores: number;
+    readonly underlaid: readonly string[];
   };
   /** Whether the nav dock stands over the page. */
   readonly dock: 'hidden' | 'shown';
@@ -124,6 +127,8 @@ interface EntranceHost {
   readonly rise: number;
   readonly rows: readonly {
     readonly id: string;
+    readonly left: number;
+    readonly right: number;
     readonly top: number;
     readonly bottom: number;
     readonly delayMs: number;
@@ -327,6 +332,24 @@ interface Reading {
  * token - a grain or an edge between two inks belongs to neither), each
  * cluster's median and its share of the frame.
  */
+/** How many colours a screenshot holds: one where a flat fill stands. */
+const coloursOf = (helper: Page, png: Buffer) =>
+  helper.evaluate(async (b64): Promise<number> => {
+    const bitmap = await createImageBitmap(
+      await (await fetch(`data:image/png;base64,${b64}`)).blob()
+    );
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('2D canvas is unavailable');
+    context.drawImage(bitmap, 0, 0);
+    const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+    const colours = new Set<number>();
+    for (let i = 0; i < data.length; i += 4) {
+      colours.add(((data[i] ?? 0) << 16) | ((data[i + 1] ?? 0) << 8) | (data[i + 2] ?? 0));
+    }
+    return colours.size;
+  }, png.toString('base64'));
+
 const inksOf = (helper: Page, png: Buffer, tokens: readonly Rgb[]) =>
   helper.evaluate(
     async ({ b64, tokens }): Promise<{ median: Rgb; share: number }[]> => {
@@ -1060,8 +1083,9 @@ test.describe('the canvas homepage', () => {
       await expectCensus(page);
     });
 
-    test('A17: a section entering the view the first time reveals its rows, each after its delay; scrolled back, it does not again; reduced motion shows every row at once', async ({
+    test("A17: a section entering the view the first time reveals its rows over the model's painting of it without them, each after its delay; scrolled back, it does not again; reduced motion shows every row at once", async ({
       page,
+      context,
     }) => {
       test.setTimeout(KEYFRAME_MS * 4);
       await page.goto('/zero');
@@ -1076,8 +1100,21 @@ test.describe('the canvas homepage', () => {
       // The share it plays at: its threshold, or the most of it the view holds.
       const due = Math.min(host.threshold, rtd.gridHeight / height);
       await page.mouse.move(1, 1);
-      // A sliver on screen, under the share it plays at: armed, every row at the paper, lowered.
-      await wheelTo(page, host.top - rtd.gridHeight + (height * due) / 2);
+      // A sliver on screen, under the share it plays at: once the model has
+      // painted the section without its rows, every row is held back over
+      // that painting, lowered.
+      // Most of the share it plays at, so its first rows show.
+      const ARMED_SHARE = 0.9;
+      await wheelTo(page, host.top - rtd.gridHeight + height * due * ARMED_SHARE);
+      await page.waitForFunction(
+        (rows) => {
+          const under = (globalThis as { __rtd?: Stats }).__rtd?.entrances.underlaid ?? [];
+          return rows.every((id) => under.includes(id));
+        },
+        ids,
+        { timeout: KEYFRAME_MS * 2 }
+      );
+      await page.waitForTimeout(RUNTIME.present.crossfadeMs * 2);
       const armed = (await stats(page))!;
       expect(armed.entrances.seen[host.id]).toBeUndefined();
       for (const row of host.rows) {
@@ -1085,6 +1122,27 @@ test.describe('the canvas homepage', () => {
         expect(pose?.opacity).toBe(0);
         expect(pose?.y).toBeCloseTo(row.fades ? 0 : host.rise, 3);
       }
+      // Held back, the row that shows most is the model's paper: many colours,
+      // not a flat fill, and less of the ink than it prints once in.
+      const viewBottom = armed.scrollY + rtd.gridHeight;
+      const shownOf = (row: EntranceHost['rows'][number]) =>
+        (row.right - row.left) * Math.max(0, Math.min(row.bottom, viewBottom) - row.top);
+      const measured = host.rows
+        .filter(({ fades }) => !fades)
+        .reduce((most, row) => (shownOf(row) > shownOf(most) ? row : most));
+      expect(shownOf(measured)).toBeGreaterThan(0);
+      const measuredBottom = Math.min(measured.bottom, viewBottom);
+      const clipOf = (scrollY: number) => ({
+        x: measured.left * rtd.scale,
+        y: (measured.top - scrollY) * rtd.scale,
+        width: (measured.right - measured.left) * rtd.scale,
+        height: (measuredBottom - measured.top) * rtd.scale,
+      });
+      const helper = await context.newPage();
+      const tokens = [PRESS_INKS.paper, PRESS_INKS.ink, PRESS_INKS.red].map(hexRgb);
+      const heldBack = await page.screenshot({ clip: clipOf(armed.scrollY) });
+      expect(await coloursOf(helper, heldBack)).toBeGreaterThan(1);
+      const [, heldInk] = await inksOf(helper, heldBack, tokens);
       // Wheeled in: it plays once, each row starting after its own delay and
       // within half its tween of it, all at rest and dropped when the last is done.
       const watch = (hostId: string, rowIds: readonly string[]) =>
@@ -1129,6 +1187,13 @@ test.describe('the canvas homepage', () => {
       }
       const last = Math.max(...host.rows.map(({ delayMs }) => delayMs));
       expect(played.doneAt - seenAt).toBeLessThanOrEqual(last + host.ms + 4 * frame);
+      const [, inInk] = await inksOf(
+        helper,
+        await page.screenshot({ clip: clipOf((await stats(page))!.scrollY) }),
+        tokens
+      );
+      expect(inInk!.share).toBeGreaterThan(heldInk!.share);
+      await helper.close();
       // Scrolled away and back: nothing is held back or played again.
       await wheelTo(page, host.top - rtd.gridHeight * 2);
       const again = watch(host.id, ids);

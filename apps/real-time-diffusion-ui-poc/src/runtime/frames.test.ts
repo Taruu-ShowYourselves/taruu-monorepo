@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  beforeOf,
   columnsOf,
+  derivedOf,
   gridOf,
   framesUnder,
   planFrames,
@@ -134,6 +136,25 @@ describe('a state variant', () => {
     });
     expect(variantNamed(frame!.key)).toBeNull();
     expect(variantNamed(`${frame!.key}:s=pressed:nav:about`)).toBeNull();
+  });
+
+  it('is told from a before frame, whose key names its rest key and the rows it leaves unprinted', () => {
+    const [frame] = planFrames(sections, laptop, 'he', limits);
+    const before = beforeOf(frame!, ['join:kicker', 'join:headline']);
+    expect({ ...before, key: frame!.key }).toEqual(frame);
+    expect(derivedOf(before.key)).toEqual({ kind: 'before', rest: frame!.key });
+    expect(variantNamed(before.key)).toBeNull();
+    // Another set of rows is another painting.
+    expect(beforeOf(frame!, ['join:kicker']).key).not.toBe(before.key);
+    // An id after a state's marker is the id, whatever it holds.
+    const odd = variantOf(frame!, { id: 'x:b=y', state: 'hover' });
+    expect(derivedOf(odd.key)).toEqual({
+      kind: 'state',
+      rest: frame!.key,
+      id: 'x:b=y',
+      state: 'hover',
+    });
+    expect(derivedOf(frame!.key)).toBeNull();
   });
 
   it('repaints the frames a choice crosses: the columns it spans and the rows it lies in, in its space', () => {

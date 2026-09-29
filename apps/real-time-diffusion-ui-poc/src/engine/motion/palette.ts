@@ -86,15 +86,6 @@ export function paletteMap(from: Palette, to: Palette): Affine {
   return { m, b };
 }
 
-/** The map then faded toward `paper` (the site's `opacity`): 1 is the map, 0 the paper. */
-export function faded(map: Affine, opacity: number, paper: Rgb): Affine {
-  const p = unit(paper);
-  return {
-    m: map.m.map((v) => v * opacity),
-    b: map.b.map((v, r) => v * opacity + (1 - opacity) * (p[r] ?? 0)),
-  };
-}
-
 /** A colour through a map, in code values. */
 export function mapped(map: Affine, colour: Rgb): Rgb {
   const c = unit(colour);

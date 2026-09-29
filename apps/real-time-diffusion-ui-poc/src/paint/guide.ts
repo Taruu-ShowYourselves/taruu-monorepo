@@ -34,9 +34,14 @@ import { drawMark } from './marks';
 import { drawPicture, type Plate } from './pictures';
 import { drawPlate } from './plates';
 
-/** What is painted beyond the tree: the choice printed in a state, and which (§13.5; docs/RTD_ENGINES.md §2). */
+/**
+ * What is painted beyond the tree: the choice printed in a state, and which
+ * (§13.5; docs/RTD_ENGINES.md §2); the boxes left unprinted, an entrance's
+ * rows under its before frame (docs/RTD_ANIMATION.md §4).
+ */
 export interface GuideState {
   readonly painted: Painted | null;
+  readonly unprinted?: readonly string[];
 }
 
 export const AT_REST: GuideState = { painted: null };
@@ -191,6 +196,7 @@ function drawBox(
   variant: Variant
 ): void {
   if (!intersects(box.rect, frame)) return;
+  if (box.element.id !== undefined && state.unprinted?.includes(box.element.id)) return;
   const meta = metaOf(box.element);
   const { rect } = box;
   if (meta?.role === 'veil' && !prints(meta.alpha)) return;

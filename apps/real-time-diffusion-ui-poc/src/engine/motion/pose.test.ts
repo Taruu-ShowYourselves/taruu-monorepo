@@ -1,7 +1,7 @@
 import { press } from '@sync/design-tokens';
 import { describe, expect, it } from 'vitest';
 import { rgbOfHex, type Rgb } from './mix';
-import { faded, IDENTITY, mapped, paletteMap, type Palette } from './palette';
+import { IDENTITY, mapped, paletteMap, type Palette } from './palette';
 import { motionSheet, type Declared, type Resolve } from './sheet';
 
 const colour = (name: keyof typeof press.colors): Rgb => rgbOfHex(press.colors[name])!;
@@ -53,12 +53,6 @@ describe('the palette map', () => {
       mapped(paletteMap(REST, HOVER), grain),
       INK.map((v, i) => v + (grain[i] ?? 0) - (PAPER[i] ?? 0)) as unknown as Rgb
     );
-  });
-
-  it('fades toward a paper', () => {
-    const half = faded(IDENTITY, 0.6, PAPER);
-    const out = mapped(half, INK);
-    close(out, [0, 1, 2].map((i) => 0.6 * (INK[i] ?? 0) + 0.4 * (PAPER[i] ?? 0)) as unknown as Rgb);
   });
 });
 

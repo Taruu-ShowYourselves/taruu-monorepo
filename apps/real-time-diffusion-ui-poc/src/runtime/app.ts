@@ -45,6 +45,8 @@ import {
   type Surface,
 } from '../tokens';
 import {
+  beforeOf,
+  derivedOf,
   digest,
   framesUnder,
   gridOf,
@@ -54,6 +56,7 @@ import {
   variantNamed,
   variantOf,
   wanted,
+  type Derived,
   type Grid,
   type GridLimits,
   type PlannedFrame,
@@ -103,20 +106,23 @@ import {
   cubicBezier,
   drive,
   entrances,
-  faded,
   leaving,
   motionSheet,
   NO_MOTION,
-  NOT_SEEN,
+  NOT_ENTERED,
   paletteMap,
   paletteOf,
   posesAt,
   progress,
   restPose,
   rgbOfHex,
+  settled,
+  SHOWN,
   TRANSITIONS,
   type Aim,
+  type Entering,
   type EntranceRow,
+  type Host,
   type Motion,
   type MotionSheet,
   type Pose,
@@ -124,7 +130,7 @@ import {
   type Seen,
   type Transition,
 } from '../engine/motion';
-import { entrancesOf, type Entrances } from './entrances';
+import { entrancesOf, NO_ENTRANCES, unprintedOf, type Entrances } from './entrances';
 import { RUNTIME } from './limits';
 import { browserMeasurer } from './measure';
 import { startPainter, type PainterOverlay } from './painter';
@@ -369,8 +375,8 @@ export async function main(): Promise<void> {
   let choiceById = new Map<string, Choice>();
   // The entrances (docs/RTD_ANIMATION.md §4): the hosts composed, their rows'
   // paintings, and the hosts already seen - seen for good, across recomposes.
-  let entranceHosts: Entrances = { hosts: [], paintings: new Map() };
-  let seen: Seen = NOT_SEEN;
+  let entranceHosts: Entrances = NO_ENTRANCES;
+  let entered: Entering = NOT_ENTERED;
   const rowById = new Map<string, EntranceRow>();
   /** An entrance row's rest: the palette of the surface it sits on. */
   const rowRest = (id: string): Pose => {
@@ -381,6 +387,37 @@ export async function main(): Promise<void> {
       accent: pressRgb(painting?.accent ?? 'red'),
     });
   };
+  /** A host still to settle: armed, or playing with a row not yet at rest. */
+  const unsettled = (host: Host, now: number) => !settled(host, entered.seen, now);
+  /** Whether a section holds a host still to settle: its frames keep their phase. */
+  const sectionEntering = (section: string, now: number) =>
+    (entranceHosts.sections.get(section) ?? []).some((host) => unsettled(host, now));
+  /**
+   * A frame's before frame (docs/RTD_ANIMATION.md §4): its section with every
+   * entrance row unprinted, while a host there is still to settle and a row
+   * of it lies over the frame; else none.
+   */
+  const beforeFor = (frame: PlannedFrame, now: number): PlannedFrame | null => {
+    if (frame.space !== 'document') return null;
+    const over = (entranceHosts.sections.get(frame.section) ?? []).some(
+      (host) =>
+        unsettled(host, now) &&
+        host.rows.some((row) => framesUnder([frame], row.body, 'document').length > 0)
+    );
+    return over ? beforeOf(frame, unprintedOf(entranceHosts, frame.section)) : null;
+  };
+  /**
+   * Whether what lies under a row is the model's painting of its section
+   * without it: every frame over its body has its before frame held.
+   */
+  const rowUnderlaid = (row: EntranceRow, now: number) =>
+    framesUnder(frames, row.body, 'document').every((frame) => {
+      const before = beforeFor(frame, now);
+      return before !== null && held.has(before.key);
+    });
+  /** A derived frame again from its rest frame: a state's variant, or the before frame while wanted. */
+  const rederive = (base: PlannedFrame, derived: Derived, now: number): PlannedFrame | null =>
+    derived.kind === 'state' ? variantOf(base, derived) : beforeFor(base, now);
   const sheetOf = (choice: Choice): MotionSheet =>
     motionSheet(
       {
@@ -502,12 +539,14 @@ export async function main(): Promise<void> {
         entry.stale = null;
         continue;
       }
-      // A hover variant follows its rest frame; without one it is gone.
-      const named = variantNamed(entry.frame.key);
-      if (named) {
-        const base = live.get(named.rest);
-        if (base) {
-          entry.frame = variantOf(base, named);
+      // A variant or a before frame follows its rest frame while it is still
+      // the same painting; without one it is gone.
+      const derived = derivedOf(entry.frame.key);
+      if (derived) {
+        const base = live.get(derived.rest);
+        const again = base ? rederive(base, derived, performance.now()) : null;
+        if (again?.key === key) {
+          entry.frame = again;
           entry.stale = null;
         } else {
           presenter.release(entry.held);
@@ -579,13 +618,15 @@ export async function main(): Promise<void> {
       orders.delete(key);
       // A keyframe is accepted while its key is in the plan: the key names the
       // sketch, so a frame painted a recompose ago is still the frame wanted;
-      // a hover variant while its rest key is (§13.5). Under a held frame it
-      // is the successor only at a newer phase (§13.4).
-      const named = variantNamed(key);
+      // a hover variant while its rest key is (§13.5), a before frame while
+      // its host is still to settle. Under a held frame it is the successor
+      // only at a newer phase (§13.4).
+      const derived = derivedOf(key);
       const base = [...overlayFrames, ...frames].find(
-        (candidate) => candidate.key === (named?.rest ?? key)
+        (candidate) => candidate.key === (derived?.rest ?? key)
       );
-      const planned = base && named ? variantOf(base, named) : base;
+      const again = base && derived ? rederive(base, derived, performance.now()) : base;
+      const planned = again?.key === key ? again : undefined;
       const current = held.get(key);
       const at = order?.phase ?? phase;
       if (!planned || lost || (current && current.phase >= at)) {
@@ -613,10 +654,13 @@ export async function main(): Promise<void> {
           stats.drifted += 1;
         }
         held.set(key, { held: slot, frame: planned, since: now, phase: at, fadeMs, stale: null });
-        // Stale keyframes under the new one leave once it has crossfaded in.
-        for (const entry of held.values()) {
-          if (entry.stale?.until === null && overlapping(entry.frame, planned)) {
-            entry.stale.until = now + fadeMs;
+        // Stale keyframes under a new rest frame leave once it has crossfaded in;
+        // a derived frame succeeds nothing.
+        if (!derived) {
+          for (const entry of held.values()) {
+            if (entry.stale?.until === null && overlapping(entry.frame, planned)) {
+              entry.stale.until = now + fadeMs;
+            }
           }
         }
       }
@@ -650,12 +694,27 @@ export async function main(): Promise<void> {
    * ordered.
    */
   const wantedNow = (): PlannedFrame[] => {
+    const now = performance.now();
+    const top = interaction.scroll.y;
+    const ahead = wanted(frames, top, grid.height, interaction.direction);
+    // The frames within a viewport of the view, and the before frames of
+    // those held (docs/RTD_ANIMATION.md §4): what lies under an entrance's
+    // rows, prefetched behind the rest frames it pairs with.
+    const near = ahead.filter(
+      ({ clip }) => clip.bottom > top - grid.height && clip.top < top + 2 * grid.height
+    );
+    const befores = near.flatMap((frame) => {
+      const before = held.has(frame.key) ? beforeFor(frame, now) : null;
+      return before ? [before] : [];
+    });
     const tiers = [
       ...overlayFrames.filter(({ section }) => overlayShown(section)),
-      ...underViewport(frames, interaction.scroll.y, grid.height),
+      ...underViewport(frames, top, grid.height),
       ...paintedFrames(),
       ...overlayFrames.filter(({ section }) => !overlayShown(section)),
-      ...wanted(frames, interaction.scroll.y, grid.height, interaction.direction),
+      ...near,
+      ...befores,
+      ...ahead,
     ];
     const seen = new Set<string>();
     const list: PlannedFrame[] = [];
@@ -727,10 +786,13 @@ export async function main(): Promise<void> {
    */
   const driftNow = () => {
     if (!driftGate()) return null;
+    const now = performance.now();
+    // A frame under an entrance still to settle keeps its phase: its before
+    // frame shares its noise (docs/RTD_ANIMATION.md §4).
     const visible = [
       ...overlayFrames,
       ...underViewport(frames, interaction.scroll.y, grid.height),
-    ].filter((frame) => !orders.has(frame.key));
+    ].filter((frame) => !orders.has(frame.key) && !sectionEntering(frame.section, now));
     return driftNext(visible, (key) => held.get(key)?.phase, phase, RUNTIME.drift.phaseStep);
   };
 
@@ -744,15 +806,20 @@ export async function main(): Promise<void> {
     if (!next) return;
     if (drift) phase = drift.phase;
     firstOrderAt ??= performance.now();
-    const named = variantNamed(next.key);
-    orders.set(next.key, { frame: next, generation, phase });
+    const derived = derivedOf(next.key);
+    // One phase for the whole page: frames of one material share the noise
+    // field; a before frame takes its rest frame's, so the paper is the same.
+    const at = derived?.kind === 'before' ? (held.get(derived.rest)?.phase ?? phase) : phase;
+    orders.set(next.key, { frame: next, generation, phase: at });
     painter.order({
       frame: next,
       style: rendererStyle(next.surface, look),
       palette: printPalette(next.surface),
-      // One phase for the whole page: frames of one material share the noise field.
-      phase,
-      state: { painted: named ? { id: named.id, state: named.state } : null },
+      phase: at,
+      state:
+        derived?.kind === 'before'
+          ? { painted: null, unprinted: unprintedOf(entranceHosts, next.section) }
+          : { painted: derived ? { id: derived.id, state: derived.state } : null },
       deadlineMs: deadlineMs(next),
       generation,
     });
@@ -1118,6 +1185,8 @@ export async function main(): Promise<void> {
         rise: number;
         rows: readonly {
           id: string;
+          left: number;
+          right: number;
           top: number;
           bottom: number;
           delayMs: number;
@@ -1125,6 +1194,9 @@ export async function main(): Promise<void> {
         }[];
       }[],
       seen: {} as Readonly<Record<string, number>>,
+      /** The before frames held, and the rows showing over theirs rather than the paper. */
+      befores: 0,
+      underlaid: [] as readonly string[],
     },
     /** Whether the nav dock stands over the page (§13.6). */
     dock: 'hidden' as 'hidden' | 'shown',
@@ -1219,16 +1291,20 @@ export async function main(): Promise<void> {
     const viewTop = interaction.scroll.y;
     const viewBottom = viewTop + grid.height;
     if (reducedMotion.matches) {
-      if (entranceHosts.hosts.some(({ id }) => !seen.has(id))) {
-        seen = new Map([
-          ...seen,
-          ...entranceHosts.hosts.map(({ id }): [string, number] => [id, now]),
-        ]);
+      const unseen = entranceHosts.hosts.filter(({ id }) => !entered.seen.has(id));
+      if (unseen.length > 0 || entered.held.size > 0) {
+        entered = {
+          seen: new Map([
+            ...entered.seen,
+            ...unseen.map(({ id }): [string, number] => [id, SHOWN]),
+          ]),
+          held: new Set(),
+        };
       }
     } else {
       const played = entrances({
         hosts: entranceHosts.hosts,
-        seen,
+        state: entered,
         view: { top: viewTop, bottom: viewBottom },
         painted: (host) => {
           const from = Math.max(viewTop, host.rect.y);
@@ -1237,15 +1313,16 @@ export async function main(): Promise<void> {
             ({ key, clip }) => clip.bottom <= from || clip.top >= to || held.has(key)
           );
         },
+        underlaid: (host) => host.rows.every((row) => rowUnderlaid(row, now)),
         rest: (row) => rowRest(row.id),
         ease: cubicBezier(press.motion.ease),
         now,
       });
-      seen = played.seen;
-      for (const entering of played.aims) {
-        if (priority.has(entering.id)) continue;
-        priority.set(entering.id, POSE_PRIORITY.entering);
-        aims.push(entering);
+      entered = played.state;
+      for (const row of played.aims) {
+        if (priority.has(row.id)) continue;
+        priority.set(row.id, POSE_PRIORITY.entering);
+        aims.push(row);
       }
     }
     motion = drive(motion, aims, now);
@@ -1291,8 +1368,20 @@ export async function main(): Promise<void> {
         underVariant.set(named.rest, entry.since);
     }
     let variants = 0;
-    for (const entry of held.values()) {
+    for (const [heldKey, entry] of held) {
       const { clip, rect, space, key } = entry.frame;
+      // A before frame shows under its rows while its host is still to settle, then leaves.
+      if (derivedOf(key)?.kind === 'before') {
+        if (!sectionEntering(entry.frame.section, now)) {
+          presenter.release(entry.held);
+          held.delete(heldKey);
+          continue;
+        }
+        if (clip.bottom <= top || clip.top >= bottom) continue;
+        const weight = shownWeight(entry, now);
+        shown.push({ held: entry.held, rect, clip, weight, before: true, stack: DOCUMENT_STACK });
+        continue;
+      }
       const named = variantNamed(key);
       if (named) variants += 1;
       if (named && !samePainted(named, interaction.painted)) continue;
@@ -1346,6 +1435,7 @@ export async function main(): Promise<void> {
       return order * span + distance;
     };
     const posed = posesAt(motion, now, rank);
+    const underlaid: string[] = [];
     const poses = posed.flatMap(({ id, pose }): ShownPose[] => {
       // A move lands on whole texels, so a moved label is not resampled soft.
       const move = {
@@ -1357,13 +1447,16 @@ export async function main(): Promise<void> {
       const row = rowById.get(id);
       if (row) {
         const rest = rowRest(id);
-        const paper = rest.back;
-        const map = faded(paletteMap(paletteOf(rest), paletteOf(pose)), pose.opacity, paper);
+        const map = paletteMap(paletteOf(rest), paletteOf(pose));
+        const underlay = rowUnderlaid(row, now);
+        if (underlay) underlaid.push(id);
         return [
           {
             space: 'document',
             clip: true,
-            paper,
+            paper: rest.back,
+            opacity: pose.opacity,
+            underlay,
             body: row.body,
             box: row.body,
             move,
@@ -1386,11 +1479,13 @@ export async function main(): Promise<void> {
           space: choice.space,
           clip: false,
           paper: knockout,
+          opacity: pose.opacity,
+          underlay: false,
           body: shift(choice.body),
           box: shift(choice.rect),
           move,
-          rest: faded(paletteMap(paletteOf(sheet.rest), to), pose.opacity, knockout),
-          variant: faded(paletteMap(paletteOf(variantPose), to), pose.opacity, knockout),
+          rest: paletteMap(paletteOf(sheet.rest), to),
+          variant: paletteMap(paletteOf(variantPose), to),
         },
       ];
     });
@@ -1415,6 +1510,8 @@ export async function main(): Promise<void> {
           rise,
           rows: rows.map((row) => ({
             id: row.id,
+            left: row.body.x,
+            right: row.body.x + row.body.width,
             top: row.body.y,
             bottom: row.body.y + row.body.height,
             delayMs: row.delayMs,
@@ -1423,9 +1520,13 @@ export async function main(): Promise<void> {
         })
       );
     }
-    if (statsSeen !== seen) {
-      stats.entrances.seen = Object.fromEntries(seen);
-      statsSeen = seen;
+    stats.entrances.befores = [...held.keys()].filter(
+      (key) => derivedOf(key)?.kind === 'before'
+    ).length;
+    stats.entrances.underlaid = underlaid;
+    if (statsSeen !== entered.seen) {
+      stats.entrances.seen = Object.fromEntries(entered.seen);
+      statsSeen = entered.seen;
     }
 
     stats.hover = interaction.painted?.id ?? null;
@@ -1434,7 +1535,8 @@ export async function main(): Promise<void> {
     stats.focusVisible = interaction.focusVisible;
     stats.variants = variants;
     stats.dock = dockShown ? 'shown' : 'hidden';
-    stats.keyframes = held.size;
+    // The page's keyframes: a before frame is what lies under a row, not a frame of the plan.
+    stats.keyframes = held.size - stats.entrances.befores;
     stats.scrollY = interaction.scroll.y;
     stats.sections = sections.length;
     stats.planned = frames.length;
