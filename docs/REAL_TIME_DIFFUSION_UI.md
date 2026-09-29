@@ -555,10 +555,37 @@ worker → the old `apps/web` surface removed and its e2e spec moved.
   stroke to (230, 45, 50), a punched fill to (244, 26, 55) and a printed one
   to (220, 35, 49) against (224, 48, 30). The twin's `drum` and `red_gain`
   (§13.3); a printed knockout's glyphs come out at (254, 254, 254).
+- **The paper row's drum** (`dark_bench.py --light-ladder`, bench33): the
+  paper row with the paper palette at four laid glyph inks, four laid reds
+  and three red gains, read as A7's colour arm reads a frame - the median
+  of every pixel within a token's reach - beside the reddest tenth. The
+  glyph cores decode to black at the legibility gain whatever ink is laid
+  ((5, 3, 2) to (13, 8, 5) against (25, 24, 22)), so no ink is laid. A red's
+  reddest tenth sits on the token at every rung while its median decodes
+  darker: the palette's red at the row's gains to (181, 59, 23) on a stroke
+  and (190, 64, 21) on a fill; a warm light red (255, 130, 110) at a full
+  fill gain nearest, (187, 63, 26) and (199, 61, 25), 40 and 29 under the
+  token - a block. What the opening prints in red is smaller.
+- **The settle for every ink** (`dark_bench.py --guide`, bench34): the
+  guides the canvas sends for the opening's first keyframes, captured off
+  the socket (scratch `ref/guidecap.mjs`), printed on the paper row at four
+  laid reds and three red gains and read as the arm reads, painted and
+  settled. Painted, the red's median sits 54 to 74 under the token at every
+  rung - the period, the pin heads and the share bars decode a dark brown
+  whatever red is laid, more laid red saturating - and the glyphs 36 to 38
+  under theirs. Settled onto the tokens as a shift by coverage (§13.1),
+  the red lands within 4, the ink within 1 and the paper within 5 at the
+  palette's own red; a lighter laid red lands no nearer. So the paper row
+  lays the palette's red and the settle lands every ink; on the screen the
+  arm reads (217, 51, 33), (25, 26, 29) and (253, 252, 251) - 8, 7 and 2
+  off through the keyframe's JPEG and the presenter's scaling - and
+  `PARITY.inkLevels` holds it to twice the widest.
 - **The settle as a field**: one gain per frame left a frame shaded across
   itself (a bare corner at (241, 232, 226) against (253, 253, 252)); the paper
   read as a field over an eighth of the frame's short side brings it to
-  (250, 248, 246) (§13.1).
+  (250, 248, 246) (§13.1). A gain blows up on a dark ink (a glyph decoded to
+  (3, 1, 1) would take ×22 in the blue); the field's distance to the token,
+  shifted by coverage, keeps the grain on every ink (bench34).
 - **The grid pass** (§6) - when a component needs `fr` tracks; the desks'
   columns (§13.7) are flex with a basis.
 - **Cache Storage** for the static sections' keyframes across visits.
@@ -603,19 +630,26 @@ across and down:
   **lower frame scale** when its smallest glyph allows it (`ink × scale ≥
   floor`, the display headline of the claim), and a section with neither
   composes narrower - a rule of the page, stated in its golden.
-- **Tone.** Two frames disagree in paper tone by ~35 grey levels and one
-  frame shades across itself (the model's tone follows the frame's content);
-  the service settles every surface frame's paper to the paper it prints on
-  before encoding (`inks.settle`): the bare pixels' tone is read as a field
-  over an eighth of the frame's short side - coarser than any grain, finer
-  than the shading - and one gain per channel and pixel maps that field onto
-  the paper token, weighed by each pixel's bareness, so the grain stays and
-  the ink is untouched. The paper is the client's: the request's `palette`
-  carries the surface's paper token (`PAPERS` in `tokens/materials.ts`, the
-  site's three papers on one material), the press ink and the red, as Site
-  Diffusion's requests carry theirs; a request without one prints the row's.
-  Frames then agree at a join to the texture, and the canvas's paper is the
-  token's - the colour arm of A7 (§13.10) measures it.
+- **Tone.** Two frames disagree in paper tone by ~35 grey levels, one
+  frame shades across itself (the model's tone follows the frame's content),
+  and a small mark's laid ink decodes short of its token however it is laid
+  (bench34: a period, a pin head, a thin bar); the service settles every
+  surface frame's three planes onto the inks it prints before encoding
+  (`inks.settle`): each plane's tone - the bare paper's, the glyph ink's,
+  the red's - is read as a field over an eighth of the frame's short side
+  (coarser than any grain, finer than the shading), and every pixel is
+  shifted by its field's distance to the token, by the pixel's coverage,
+  the planes partitioning a pixel as the look pastes them (a glyph over the
+  red is the glyph's). A shift keeps the model's grain on the dark inks
+  where a gain would amplify it. The inks are the client's: the request's
+  `palette` carries the surface's paper token (`PAPERS` in
+  `tokens/materials.ts`, the site's three papers on one material), the
+  press ink and the press `red` as its first spot - the red of the site's
+  marks, its period, pins, rules and bars; the site's `red-text` and
+  `red-ink` have no plane of their own - as Site Diffusion's requests carry
+  theirs; a request without one prints the row's. Frames then agree at a
+  join to the texture, and every ink on the canvas is the token's - the
+  colour arm of A7 (§13.10) measures it.
 - **The held set is a byte budget** (`present.budgetBytes`, a token), not a
   count: the presenter allocates `floor(budget / (w × h × 4))` layers of the
   frame size, and `wanted` returns only frames that fit around the viewport,
@@ -685,8 +719,9 @@ is settled to the ink - so the ink paper keeps its row under every look
 (`rendererStyle`): the looks are papers. The red does not decode on a dark
 latent at the paper row's gains (a salmon at any gain of the palette's red),
 so the twin lays its own **drum** for the red - a deep red the decoder brings
-to the palette's, `SurfaceStyle.drum` at the row's own `red_gain` - and the
-server lays it in place of the palette's spot. A knockout on the ink paper
+near the palette's, `SurfaceStyle.drum` at the row's own `red_gain` - the
+server handing the model the drum in the palette's place (`laid_inks`) and
+the settle bringing what it decodes to the palette's spot (§13.1). A knockout on the ink paper
 keeps the site's paper label: the look lays the glyph ink over the red where
 both lie, and the paint layer prints a red fill's glyphs and rules in the
 glyph ink multiplied onto the fill (G and B cleared) instead of punching
@@ -1154,14 +1189,15 @@ heading and does not print.
   opening painted at the plain look, every pixel classed to its nearest
   press token within that token's own reach (half the way to its nearest
   neighbour token), each cluster's median held to the token within
-  `PARITY.inkLevels`; the tokens read from `tests/fixtures/press.ts`, a copy
-  held to the palette by its unit test. The paper settles on its token. The
-  glyph ink and the red do not yet: at the paper row's gains (`GLYPH_GAIN`
-  1.3, bench11; `RED_GAIN` fill 0.7, bench26) the ink decodes near black
-  and the red fill a dark brown - the light row wants a laid ink and a drum
-  benched to decode to the tokens, as the dark row's were (§13.3, bench32):
-  the next step. Still to land: the arm per look; the look switch re-keys
-  and crossfades; the drift succeeds a visible frame's phase when idle and not
+  `PARITY.inkLevels`, a row per ink from the paper row's benches; the tokens
+  read from `tests/fixtures/press.ts`, a copy held to the palette by its unit
+  test; the readings ride the run's report as its `inks` attachment. The
+  glyph cores decode to black at the legibility gain whatever ink is laid
+  (bench33) and a small red mark decodes a dark brown whatever red is laid
+  (bench34), so every plane settles onto its token (§13.1) and the arm
+  holds each median within its allowance. Still to land: the arm per look
+  and on the ink paper; the look switch
+  re-keys and crossfades; the drift succeeds a visible frame's phase when idle and not
   under reduced motion; a dwelt answer's frame gains its `h=` sibling. A2
   holds under the grid; `stats.dropped` stays zero.
 

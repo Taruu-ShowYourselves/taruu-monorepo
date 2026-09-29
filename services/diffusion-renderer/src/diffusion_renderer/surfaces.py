@@ -162,6 +162,15 @@ GLYPH_GAIN = Gain(stroke=1.3, fill=1.3)
 # to (174, 37, 5), at 0.65 to (200, 73, 20) against the red (224, 48, 30) - the
 # nearest hue at 0.7, (192, 60, 14).
 RED_GAIN = Gain(stroke=1.0, fill=0.7)
+# The paper row's drum (bench33, A7's colour arm): read as the median of every
+# pixel within the red's reach - what a reader sees of a red line or fill -
+# the palette's red at the gains above decodes to (181, 59, 23) on a stroke
+# and (190, 64, 21) on a fill, 45 and 39 levels under the token, its reddest
+# tenth on the token; a warm light red laid at a full fill gain decodes
+# nearest, (187, 63, 26) and (199, 61, 25), 40 and 29 under, its reddest
+# tenth (225, 52, 14) and (227, 43, 13). The interior of a red decodes darker
+# than its edge whatever is laid (bench25); the row lays this and the arm's
+# allowance holds the rest.
 
 
 # The ink paper (§13.3, bench32): the site's ink as the paper, its paper as

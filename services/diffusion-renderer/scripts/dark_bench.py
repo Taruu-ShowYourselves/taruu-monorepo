@@ -17,7 +17,24 @@ With `--drum-ladder`, prints the dark twin at each drum colour and red gain of
 a ladder instead: the colour the look lays for the drum against the red it
 decodes to.
 
-    uv run python scripts/dark_bench.py --out /tmp/bench32 [--drum-ladder]
+With `--light-ladder`, prints the paper row with the paper palette at each
+laid glyph ink and each laid red and red gain of a ladder (bench33): the
+glyph cores decode to black at the row's glyph gain whatever ink is laid
+(33 to 41 levels under the token at every rung - the legibility gain of
+bench11 decides the tone, not the ink), and a red block's reddest tenth sits
+on the token while its median decodes darker.
+
+With `--guide DIR`, prints the paper row on the guides the canvas sent the
+service for the opening's first keyframes - captured off the socket into DIR
+as `req-<revision>.bin` (scratch `ref/guidecap.mjs`) - at each laid red and
+red gain of the ladder, and reads each print as A7's colour arm reads the
+screen (`arm_readings`: per press token the median of the pixels within its
+reach and their share), painted and settled (bench34): what the opening
+prints in red decodes 54 to 74 under the token at every rung, and the settle
+lands it within 4.
+
+    uv run python scripts/dark_bench.py --out /tmp/bench34 \\
+        [--drum-ladder | --light-ladder | --guide DIR]
 """
 
 from __future__ import annotations
@@ -32,6 +49,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from diffusion_renderer.config import RendererConfig
 from diffusion_renderer.inks import RGB, Gain, Inks, Planes, planes_of, settle
 from diffusion_renderer.pipeline import GuideRenderer
+from diffusion_renderer.protocol import unpack
+from diffusion_renderer.server import decode_image
 from diffusion_renderer.surfaces import SURFACE_BY_ID, SurfaceStyle
 
 FONT = pathlib.Path(__file__).resolve().parents[3] / "packages/design-tokens/fonts/Heebo[wght].ttf"
@@ -58,6 +77,11 @@ HALO = (3, 9)
 # The drum ladder: what the look lays for the red, and the drum's gains.
 DRUMS: tuple[RGB, ...] = ((224, 48, 30), (120, 0, 0), (90, 0, 0), (60, 0, 0))
 DRUM_GAINS = ((1.0, 0.7), (1.6, 1.3), (2.0, 1.6), (2.4, 2.0))
+# The light ladder (bench33): what the paper row lays for the glyph ink at its
+# glyph gain, and for the red at each red gain, against the tokens.
+INKS_LAID: tuple[RGB, ...] = ((25, 24, 22), (48, 46, 43), (70, 68, 64), (95, 92, 88))
+REDS_LAID: tuple[RGB, ...] = ((224, 48, 30), (240, 80, 60), (250, 105, 85), (255, 130, 110))
+LIGHT_RED_GAINS = ((1.0, 0.7), (1.0, 0.85), (1.0, 1.0))
 
 Box = tuple[int, int, int, int]
 
@@ -152,6 +176,20 @@ def mean_rgb(frame: Image.Image, box: Box) -> RGB:
     return rgb_of(pixels_in(frame, box))
 
 
+def cluster_rgb(frame: Image.Image, box: Box, token: RGB, neighbours: tuple[RGB, ...]) -> RGB:
+    """The median of a box's pixels nearest the token within the token's own
+    reach (half the way to its nearest neighbour token) - what A7's colour arm
+    reads of a painted frame - or the token's opposite where none lie there."""
+    pixels = pixels_in(frame, box)
+    reach = min(float(np.linalg.norm(np.subtract(token, other))) for other in neighbours) / 2
+    apart = np.linalg.norm(pixels - np.asarray(token, np.float32), axis=1)
+    near = pixels[apart <= reach]
+    if len(near) == 0:
+        return (0, 0, 0)
+    median = np.median(near, axis=0)
+    return (round(median[0]), round(median[1]), round(median[2]))
+
+
 def drum_rgb(frame: Image.Image, box: Box) -> RGB:
     """The reddest tenth of a box: the drum's own colour."""
     pixels = pixels_in(frame, box)
@@ -173,13 +211,24 @@ def grain(frame: Image.Image, box: Box) -> float:
     return float(np.abs(within(sharp, box) - within(soft, box)).mean())
 
 
+def paint_row(
+    renderer: GuideRenderer, planes: Planes, surface: SurfaceStyle, laid: Inks, red_gain: Gain
+) -> tuple[Image.Image, float]:
+    """The row as the model paints it with the inks it is handed, before the settle."""
+    frame = renderer.render_glyphs(
+        planes, surface.control, 0.0, surface.prompt, surface.glyph_gain, red_gain, laid
+    )
+    return frame.image, frame.latency_ms
+
+
 def print_row(
     renderer: GuideRenderer, planes: Planes, surface: SurfaceStyle, inks: Inks, red_gain: Gain
 ) -> tuple[Image.Image, float]:
-    frame = renderer.render_glyphs(
-        planes, surface.control, 0.0, surface.prompt, surface.glyph_gain, red_gain, inks
-    )
-    return settle(frame.image, planes.bare, inks.paper), frame.latency_ms
+    """The row as the service serves it: painted with the row's drum where it
+    lays one, then settled onto the inks it prints."""
+    laid = inks if surface.drum is None else Inks(inks.paper, inks.ink, surface.drum)
+    painted, ms = paint_row(renderer, planes, surface, laid, red_gain)
+    return settle(painted, planes, inks), ms
 
 
 def measure(printed: Image.Image, boxes: dict[str, Box], dark: bool) -> dict[str, object]:
@@ -211,8 +260,9 @@ def drum_ladder(
     rows = []
     for drum in DRUMS:
         for stroke, fill in DRUM_GAINS:
-            inks = Inks(paper=DARK.paper, ink=DARK.ink, red=drum)
-            printed, _ = print_row(renderer, planes, twin, inks, Gain(stroke, fill))
+            laid = Inks(paper=DARK.paper, ink=DARK.ink, red=drum)
+            painted, _ = paint_row(renderer, planes, twin, laid, Gain(stroke, fill))
+            printed = settle(painted, planes, DARK)
             printed.save(out / f"drum{drum[0]}-{drum[1]}-{drum[2]}-s{stroke}-f{fill}.png")
             rows.append(
                 {
@@ -228,20 +278,135 @@ def drum_ladder(
     return rows
 
 
+def light_ladder(
+    renderer: GuideRenderer, planes: Planes, boxes: dict[str, Box], out: pathlib.Path
+) -> list[dict[str, object]]:
+    paper = SURFACE_BY_ID["letterpress"]
+    rows = []
+    for ink in INKS_LAID:
+        for red in REDS_LAID:
+            for stroke, fill in LIGHT_RED_GAINS:
+                laid = Inks(paper=PAPER, ink=ink, red=red)
+                painted, _ = paint_row(renderer, planes, paper, laid, Gain(stroke, fill))
+                printed = settle(painted, planes, LIGHT)
+                printed.save(out / f"ink{ink[0]}-red{red[0]}-{red[1]}-{red[2]}-f{fill}.png")
+                rows.append(
+                    {
+                        "ink": ink,
+                        "red": red,
+                        "stroke": stroke,
+                        "fill": fill,
+                        "glyphs": {
+                            str(height): glyph_rgb(printed, boxes[f"line{height}"], False)
+                            for height in INK_HEIGHTS
+                        },
+                        "kickerRed": drum_rgb(printed, boxes["kicker"]),
+                        "kickerMedian": cluster_rgb(printed, boxes["kicker"], RED, (PAPER, INK)),
+                        "punchedFill": drum_rgb(printed, boxes["punched"]),
+                        "punchedMedian": cluster_rgb(printed, boxes["punched"], RED, (PAPER, INK)),
+                        "printedFill": drum_rgb(printed, boxes["printed"]),
+                        "printedGlyphs": glyph_rgb(printed, boxes["printed"], False),
+                        "inkMedian": cluster_rgb(printed, boxes["line32"], INK, (PAPER, RED)),
+                    }
+                )
+    return rows
+
+
+def arm_readings(frames: list[Image.Image]) -> dict[str, dict[str, object]]:
+    """What A7's colour arm reads of the screen: for each press token the
+    median of the pixels within its reach, and their share of the frame."""
+    tokens = {"paper": PAPER, "ink": INK, "red": RED}
+    pixels = np.concatenate(
+        [np.asarray(f.convert("RGB"), np.float32).reshape(-1, 3) for f in frames]
+    )
+    readings: dict[str, dict[str, object]] = {}
+    for name, token in tokens.items():
+        others = tuple(other for key, other in tokens.items() if key != name)
+        reach = min(float(np.linalg.norm(np.subtract(token, other))) for other in others) / 2
+        near = pixels[np.linalg.norm(pixels - np.asarray(token, np.float32), axis=1) <= reach]
+        median = np.median(near, axis=0) if len(near) else np.zeros(3)
+        apart = float(np.linalg.norm(median - np.asarray(token, np.float32)))
+        readings[name] = {
+            "median": (round(median[0]), round(median[1]), round(median[2])),
+            "apart": round(apart, 1),
+            "share": round(len(near) / len(pixels), 4),
+        }
+    return readings
+
+
+def live_guides(folder: pathlib.Path, section: str, max_side: int) -> list[tuple[str, Planes]]:
+    """The guides the canvas sent the service for a section's first keyframes,
+    captured off the socket (scratch `ref/guidecap.mjs`)."""
+    guides = []
+    for path in sorted(folder.glob("req-*.bin"), key=lambda p: int(p.stem.split("-")[1])):
+        header, payload = unpack(path.read_bytes())
+        scene = str(header.get("scene", ""))
+        if scene.startswith(f"{section}#") and ".0@" in scene:
+            guides.append((scene.split("@")[0], planes_of(decode_image(payload, max_side))))
+    return guides
+
+
+def guide_ladder(
+    renderer: GuideRenderer, guides: list[tuple[str, Planes]], out: pathlib.Path
+) -> list[dict[str, object]]:
+    """The paper row's drum ladder printed on the live guides and read as the
+    arm reads, as painted and as settled: the drum is the rung whose paint
+    lands nearest the tokens, the settle then closing the rest."""
+    paper = SURFACE_BY_ID["letterpress"]
+    rows = []
+    for red in REDS_LAID:
+        for stroke, fill in LIGHT_RED_GAINS:
+            laid = Inks(paper=PAPER, ink=INK, red=red)
+            painted, printed = [], []
+            for key, planes in guides:
+                frame, _ = paint_row(renderer, planes, paper, laid, Gain(stroke, fill))
+                painted.append(frame)
+                printed.append(settle(frame, planes, LIGHT))
+                printed[-1].save(out / f"{key}-red{red[0]}-{red[1]}-{red[2]}-s{stroke}-f{fill}.png")
+            rows.append(
+                {
+                    "red": red,
+                    "stroke": stroke,
+                    "fill": fill,
+                    "painted": arm_readings(painted),
+                    "arm": arm_readings(printed),
+                }
+            )
+            print(json.dumps(rows[-1]), flush=True)
+    return rows
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", required=True)
     parser.add_argument("--looks", nargs="*", default=["riso-look", "press-look"])
     parser.add_argument("--drum-ladder", action="store_true")
+    parser.add_argument("--light-ladder", action="store_true")
+    parser.add_argument(
+        "--guide", help="a folder of captured socket requests: the drum ladder on the live opening"
+    )
+    parser.add_argument(
+        "--settle", action="store_true", help="settle every ink plane, not the paper alone"
+    )
     args = parser.parse_args()
     out = pathlib.Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    renderer = GuideRenderer(RendererConfig.from_env())
+    config = RendererConfig.from_env()
+    renderer = GuideRenderer(config)
+    if args.guide:
+        guides = live_guides(pathlib.Path(args.guide), "opening", config.max_side)
+        ladder = guide_ladder(renderer, guides, out)
+        print(json.dumps({"guides": [key for key, _ in guides], "rows": ladder}, indent=1))
+        return
     sheet, boxes = guide()
     sheet.save(out / "guide.png")
     planes = planes_of(sheet)
     if args.drum_ladder:
         print(json.dumps({"red": RED, "rows": drum_ladder(renderer, planes, boxes, out)}, indent=1))
+        return
+    if args.light_ladder:
+        ladder = light_ladder(renderer, planes, boxes, out)
+        print(json.dumps({"ink": INK, "red": RED, "rows": ladder}, indent=1))
         return
     paper, twin = SURFACE_BY_ID["letterpress"], SURFACE_BY_ID["letterpress-dark"]
     rows = [(paper, LIGHT), (paper, DARK), (twin, DARK)]
@@ -249,9 +414,7 @@ def main() -> None:
     results = []
     for surface, inks in rows:
         dark = inks is DARK
-        # The twin lays its own drum for the red, as the server does.
-        laid = inks if surface.drum is None else Inks(inks.paper, inks.ink, surface.drum)
-        printed, ms = print_row(renderer, planes, surface, laid, surface.red_gain)
+        printed, ms = print_row(renderer, planes, surface, inks, surface.red_gain)
         tag = f"{surface.id}-{'ink' if dark else 'paper'}"
         printed.save(out / f"{tag}.png")
         results.append(

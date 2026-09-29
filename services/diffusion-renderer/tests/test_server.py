@@ -29,6 +29,7 @@ from diffusion_renderer.server import (
     check_request,
     config,
     decode_image,
+    laid_inks,
     render_sync,
     run_session,
     styles,
@@ -264,12 +265,15 @@ def test_a_dark_twin_lays_its_own_drum_for_the_palettes_red():
     paper = SURFACE_BY_ID["letterpress"]
     with_palette = parse_request(surface_request(1, palette=palette))
     bare = parse_request(surface_request(1))
-    # The paper row lays the palette's red; the twin its deep drum, on the palette's paper and ink.
+    # Every row prints the palette's red; the twin hands the model its deep drum for it.
     assert surface_inks(paper, with_palette).red == (224, 48, 30)
-    assert surface_inks(twin, with_palette) == Inks(
+    assert surface_inks(twin, with_palette).red == (224, 48, 30)
+    assert laid_inks(paper, surface_inks(paper, with_palette)).red == (224, 48, 30)
+    assert laid_inks(twin, surface_inks(twin, with_palette)) == Inks(
         paper=(25, 24, 22), ink=(253, 253, 252), red=DARK_DRUM
     )
-    assert surface_inks(twin, bare) == Inks(paper=DARK_INKS.paper, ink=DARK_INKS.ink, red=DARK_DRUM)
+    assert surface_inks(twin, bare) == DARK_INKS
+    assert laid_inks(twin, DARK_INKS).red == DARK_DRUM
     assert twin.red_gain != paper.red_gain and twin.prompt != paper.prompt
 
 

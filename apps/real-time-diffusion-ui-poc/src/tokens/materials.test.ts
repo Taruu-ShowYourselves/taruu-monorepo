@@ -14,7 +14,7 @@ describe('the ink paper', () => {
     expect(printPalette('ink')).toEqual({
       paper: press.colors.ink,
       ink: press.colors.paper,
-      spots: [press.colors['red-dark']],
+      spots: [press.colors.red],
     });
     expect(printPalette('paper').paper).toBe(press.colors.paper);
   });

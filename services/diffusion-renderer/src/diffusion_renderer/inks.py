@@ -123,32 +123,51 @@ def _window_sum(plane: np.ndarray, radius: int) -> np.ndarray:
     return summed.astype(np.float32)
 
 
-def settle(frame: Image.Image, bare: Image.Image, paper: RGB) -> Image.Image:
-    """The frame's bare pixels brought to the row's paper.
-
-    Two paintings of one paper disagree in tone by tens of grey levels, and one
-    painting shades across itself (the model's tone follows the frame's
-    content, bench23, bench26). The paper's tone is read as a field - the bare
-    pixels' mean over `SETTLE_SPAN` - and one gain per channel and pixel maps
-    that field onto the paper token, applied by each pixel's bareness, so the
-    model's grain is kept, the ink is untouched, the shading is gone and
-    frames agree at a join to the texture (§13.1). A frame with nothing bare
-    is returned as painted.
-    """
-    pixels = np.asarray(frame.convert("RGB"), np.float32)
-    weight = np.asarray(bare.resize(frame.size, Image.Resampling.BILINEAR), np.float32) / 255
+def _tone(pixels: np.ndarray, weight: np.ndarray, radius: int) -> np.ndarray | None:
+    """A plane's painted tone as a field: its covered pixels' mean over the
+    settle window at every pixel, the frame's own mean where none is in
+    reach; None where the plane covers nothing."""
     mass = weight.sum()
     if mass == 0:
-        return frame
-    radius = max(1, min(frame.size) // SETTLE_SPAN)
+        return None
     overall = (pixels * weight[..., None]).sum(axis=(0, 1)) / mass
     density = _window_sum(weight, radius)
     tone = (
         np.stack([_window_sum(pixels[..., c] * weight, radius) for c in range(3)], axis=-1)
         / np.maximum(density, np.finfo(np.float32).tiny)[..., None]
     )
-    # Where no bare pixel is in reach, the frame's own paper stands in.
-    tone = np.where(density[..., None] > 0, tone, overall)
-    gain = np.asarray(paper, np.float32) / np.maximum(tone, 1.0)
-    settled = pixels * (1.0 + (gain - 1.0) * weight[..., None])
-    return Image.fromarray(np.clip(np.rint(settled), 0, 255).astype(np.uint8), mode="RGB")
+    return np.where(density[..., None] > 0, tone, overall)
+
+
+def settle(frame: Image.Image, planes: Planes, inks: Inks) -> Image.Image:
+    """The frame's bare paper, glyph ink and red each brought to its token.
+
+    Two paintings of one paper disagree in tone by tens of grey levels, one
+    painting shades across itself (the model's tone follows the frame's
+    content, bench23, bench26), and a small mark's laid ink decodes short of
+    its token however it is laid (bench34: a period, a pin head, a thin bar).
+    Each plane's tone is read as a field - its covered pixels' mean over
+    `SETTLE_SPAN` - and every pixel is shifted by the field's distance to the
+    token, by the pixel's coverage, the planes partitioning the pixel as the
+    look pastes them (a glyph over the red is the glyph's). A shift keeps the
+    model's grain, flattens the shading, lands each ink's median on its token
+    and brings frames to agree at a join to the texture (§13.1).
+    """
+    pixels = np.asarray(frame.convert("RGB"), np.float32)
+    radius = max(1, min(frame.size) // SETTLE_SPAN)
+
+    def cover(plane: Image.Image) -> np.ndarray:
+        return np.asarray(plane.resize(frame.size, Image.Resampling.BILINEAR), np.float32) / 255
+
+    glyphs = cover(planes.glyphs)
+    laid = (
+        (cover(planes.bare), inks.paper),
+        (glyphs, inks.ink),
+        (cover(planes.red) * (1.0 - glyphs), inks.red),
+    )
+    shift = np.zeros_like(pixels)
+    for weight, token in laid:
+        tone = _tone(pixels, weight, radius)
+        if tone is not None:
+            shift += (np.asarray(token, np.float32) - tone) * weight[..., None]
+    return Image.fromarray(np.clip(np.rint(pixels + shift), 0, 255).astype(np.uint8), mode="RGB")

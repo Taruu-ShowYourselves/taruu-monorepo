@@ -75,7 +75,7 @@ def main() -> None:
             frame = renderer.render_glyphs(
                 planes, control, 0.0, prompt, surface.glyph_gain, surface.red_gain, INKS
             )
-            shown = settle(frame.image, planes.bare, INKS.paper)
+            shown = settle(frame.image, planes, INKS)
             shown.save(out / f"{args.style}-{name}-c{control}.png")
             rows.append({"variant": name, "control": control, **edge_drop(shown)})
     print(json.dumps({"style": args.style, "rows": rows}, indent=1))

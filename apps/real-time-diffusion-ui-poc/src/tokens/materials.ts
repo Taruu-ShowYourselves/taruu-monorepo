@@ -64,7 +64,8 @@ export const INKS = {
   ink: 'ink',
   soft: 'ink-soft',
   faint: 'ink-faint',
-  red: 'red-dark',
+  /** The one red plane prints the site's marks' red: its period, pins, rules and bars. */
+  red: 'red',
   blue: 'blue-ink',
   green: 'green-ink',
 } as const satisfies Record<string, PressColor>;

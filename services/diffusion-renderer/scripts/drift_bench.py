@@ -105,7 +105,7 @@ def main() -> None:
             surface.red_gain,
             INKS,
         )
-        return settle(frame.image, planes.bare, INKS.paper), frame.latency_ms
+        return settle(frame.image, planes, INKS), frame.latency_ms
 
     rest, _ = print_at(0.0)
     rest.save(out / f"{args.style}-p0.png")

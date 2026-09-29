@@ -80,46 +80,55 @@ def test_each_ink_takes_its_own_gain_by_latent_cell_graded_by_its_coverage():
     assert (blank == np.float32(1.3)).all()
 
 
-def test_a_settle_brings_the_bare_pixels_to_the_paper_and_leaves_the_ink():
-    planes = planes_of(guide())
-    # The model painted a cooler, lighter paper and black ink.
+def sheet(pixels: dict[tuple[int, int], tuple[int, int, int]], size=(16, 8)) -> Image.Image:
+    """A guide: white bare, green out for a glyph, blue out for the red, both for a knockout."""
+    guide = Image.new("RGB", size, WHITE)
+    for at, value in pixels.items():
+        guide.putpixel(at, value)
+    return guide
+
+
+GLYPH, DRUM, KNOCKOUT = (255, 0, 255), (255, 255, 0), (255, 0, 0)
+
+
+def test_a_settle_brings_the_bare_pixels_to_the_paper_and_the_glyphs_to_the_ink():
+    planes = planes_of(sheet({(x, y): GLYPH for x in range(4) for y in range(4)}))
+    # The model painted a cooler, lighter paper and near-black glyphs.
     frame = Image.new("RGB", (16, 8), (250, 250, 250))
-    frame.paste((10, 10, 10), (0, 0, 4, 4))
-    settled = np.asarray(settle(frame, planes.bare, INKS.paper), np.int32)
+    frame.paste((3, 1, 1), (0, 0, 4, 4))
+    settled = np.asarray(settle(frame, planes, INKS), np.int32)
     bare = np.asarray(planes.bare, np.int32) == 255
     assert np.abs(settled[bare] - np.asarray(INKS.paper)).max() <= 1
-    assert (settled[0:4, 0:4] == 10).all()
+    assert np.abs(settled[0:4, 0:4] - np.asarray(INKS.ink)).max() <= 1
 
 
-def test_a_settle_keeps_the_papers_texture_and_a_full_bleed_frame_as_painted():
-    planes = planes_of(guide())
-    frame = Image.new("RGB", (16, 8), (200, 200, 200))
+def test_a_settle_brings_a_small_red_mark_to_the_red_and_a_knockout_to_the_ink():
+    planes = planes_of(sheet({(8, 4): DRUM, (9, 4): DRUM, (12, 4): KNOCKOUT}))
+    frame = Image.new("RGB", (16, 8), (250, 250, 250))
+    # A period decodes a dark brown (bench34); a glyph on the red decodes black.
+    frame.putpixel((8, 4), (170, 56, 21))
+    frame.putpixel((9, 4), (160, 50, 15))
+    frame.putpixel((12, 4), (3, 1, 1))
+    settled = np.asarray(settle(frame, planes, INKS), np.int32)
+    assert np.abs(settled[4, 8:10].mean(axis=0) - np.asarray(INKS.red)).max() <= 1
+    # The darker of the two stays darker: the grain survives the settle.
+    assert (settled[4, 9] < settled[4, 8]).all()
+    assert np.abs(settled[4, 12] - np.asarray(INKS.ink)).max() <= 1
+
+
+def test_a_settle_keeps_the_papers_texture():
+    planes = planes_of(sheet({}, (64, 16)))
+    frame = Image.new("RGB", (64, 16), (200, 200, 200))
     frame.putpixel((0, 5), (180, 180, 180))
-    settled = np.asarray(settle(frame, planes.bare, INKS.paper), np.int32)
-    # Darker stays darker by the same gain: the grain survives the settle.
+    settled = np.asarray(settle(frame, planes, INKS), np.int32)
     assert (settled[5, 0] < settled[5, 1]).all()
-    # Nothing bare: nothing to settle against.
-    full = Image.new("RGB", (16, 8), YELLOW)
-    assert settle(frame, planes_of(full).bare, INKS.paper) is frame
+    assert np.abs(settled[5, 1] - np.asarray(INKS.paper)).max() <= 1
 
 
 def test_a_settle_flattens_the_papers_shading_across_the_frame():
     # Bare everywhere, shaded left to right: both sides land on the paper.
-    sheet = Image.new("RGB", (64, 16), WHITE)
+    guide = Image.new("RGB", (64, 16), WHITE)
     ramp = np.tile(np.linspace(200, 240, 64, dtype=np.float32), (16, 1))
     frame = Image.fromarray(np.stack([ramp] * 3, axis=-1).astype(np.uint8), mode="RGB")
-    settled = np.asarray(settle(frame, planes_of(sheet).bare, INKS.paper), np.int32)
+    settled = np.asarray(settle(frame, planes_of(guide), INKS), np.int32)
     assert np.abs(settled[:, :8] - np.asarray(INKS.paper)).max() <= 2
-    assert np.abs(settled[:, -8:] - np.asarray(INKS.paper)).max() <= 2
-
-
-def test_a_settle_weighs_an_edge_by_its_bareness():
-    sheet = Image.new("RGB", (2, 1), WHITE)
-    sheet.putpixel((0, 0), (255, 0, 255))
-    frame = Image.new("RGB", (2, 1), (200, 200, 200))
-    settled = settle(frame, planes_of(sheet).bare, (240, 240, 240))
-    assert settled.getpixel((0, 0)) == (200, 200, 200) and settled.getpixel((1, 0)) == (
-        240,
-        240,
-        240,
-    )

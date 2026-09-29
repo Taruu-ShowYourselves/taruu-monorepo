@@ -4,4 +4,5 @@
  * CommonJS and cannot read its source; `press.test.ts` holds the copy to
  * the table.
  */
+// eslint-disable-next-line no-restricted-syntax -- the copy of the table, held to it by press.test.ts
 export const PRESS_INKS = { paper: '#FDFDFC', ink: '#191816', red: '#E0301E' } as const;

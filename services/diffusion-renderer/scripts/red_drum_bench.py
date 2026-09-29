@@ -110,7 +110,7 @@ def main() -> None:
                 Gain(stroke=stroke, fill=fill),
                 INKS,
             )
-            shown = settle(frame.image, planes.bare, INKS.paper)
+            shown = settle(frame.image, planes, INKS)
             shown.save(out / f"{args.style}-s{stroke}-f{fill}.png")
             rows.append(
                 {

@@ -16,12 +16,14 @@ export const PARITY = {
    */
   sectionPx: 32,
   /**
-   * A painted frame's paper, ink and red may sit this far from the press
+   * How far a painted frame's paper, ink and red may sit from the press
    * tokens, in 8-bit levels along the RGB diagonal (the colour arm: each
-   * pixel to its nearest token, each cluster's median against it). Set from
-   * the first colour run (2026-09-29) at the plain look: the paper settles
-   * within a few levels, the glyph ink under ten, the red drum gained back
-   * to the site's red within the twenties (§13.3's bench).
+   * pixel to its nearest token within that token's reach, each cluster's
+   * median against it). Every plane settles onto its token before the frame
+   * is encoded (docs §13.1, bench34): on the opening's live guides the red
+   * lands within 4, the ink within 1 and the paper within 5 of the tokens,
+   * and on the screen - through the keyframe's JPEG and the presenter's
+   * scaling - within 8, 7 and 2. Twice the widest, one row for all.
    */
-  inkLevels: 32,
+  inkLevels: { paper: 16, ink: 16, red: 16 },
 } as const;

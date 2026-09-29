@@ -686,7 +686,7 @@ test.describe('the canvas homepage', () => {
     test("A7: the colour arm - the opening's paper, ink and red painted at the plain look sit on the press tokens", async ({
       page,
       context,
-    }) => {
+    }, testInfo) => {
       test.setTimeout(KEYFRAME_MS * 3);
       await page.goto('/zero');
       await allFrames(page);
@@ -696,14 +696,23 @@ test.describe('the canvas homepage', () => {
       const [paper, ink, red] = await inksOf(helper, await page.screenshot(), tokens);
       const distance = (p: Rgb, q: Rgb) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
       const readings = { paper, ink, red };
-      for (const [name, reading] of Object.entries(readings)) {
+      // The readings ride the report whether the arm passes or fails (docs §13.10).
+      await testInfo.attach('inks', {
+        body: JSON.stringify({ tokens: PRESS_INKS, readings }, null, 2),
+        contentType: 'application/json',
+      });
+      console.log('[a7] inks', JSON.stringify(readings));
+      for (const [name, reading] of Object.entries(readings) as [
+        keyof typeof PARITY.inkLevels,
+        (typeof readings)[keyof typeof readings],
+      ][]) {
         const token = tokens[['paper', 'ink', 'red'].indexOf(name)]!;
         expect
           .soft(
             distance(reading!.median, token),
             `${name}: painted ${reading!.median.join(',')} against ${token.join(',')} (${(reading!.share * 100).toFixed(1)}% of the frame)`
           )
-          .toBeLessThanOrEqual(PARITY.inkLevels);
+          .toBeLessThanOrEqual(PARITY.inkLevels[name]);
       }
       // The opening is mostly paper, its glyphs the ink, its period and pins the red.
       expect(paper!.share).toBeGreaterThan(0.5);

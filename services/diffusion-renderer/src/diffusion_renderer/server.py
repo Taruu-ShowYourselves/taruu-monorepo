@@ -265,26 +265,31 @@ def render_sync(renderer: GuideRenderer, request: Request) -> Rendered:
             surface.prompt,
             surface.glyph_gain,
             surface.red_gain,
-            inks,
+            laid_inks(surface, inks),
             request.offset,
         )
-        # Every surface frame's bare paper settles to the paper it prints on,
-        # so frames agree at a join (docs/REAL_TIME_DIFFUSION_UI.md §13.1).
-        return encode_jpeg(settle(frame.image, planes.bare, inks.paper)), frame.latency_ms, {}
+        # Every surface frame's paper and inks settle onto the tokens it prints
+        # with, so frames agree at a join (docs/REAL_TIME_DIFFUSION_UI.md §13.1).
+        return encode_jpeg(settle(frame.image, planes, inks)), frame.latency_ms, {}
     frame = renderer.render(guide, control, request.phase, prompt, request.offset)
     return encode_jpeg(frame.image), frame.latency_ms, {}
 
 
 def surface_inks(surface: SurfaceStyle, request: RenderRequest) -> Inks:
-    """What a surface prints with: the request's palette - the client's design
-    tokens, its paper, its ink, its first spot the red - else the row's own;
-    the drum the row lays for its red where it lays one (bench32)."""
+    """What a surface prints: the request's palette - the client's design
+    tokens, its paper, its ink, its first spot the red - else the row's own.
+    Every plane settles onto these (docs/REAL_TIME_DIFFUSION_UI.md §13.1)."""
     palette = request.palette
     if palette is None:
-        inks = surface.inks
-    else:
-        red = palette.spots[0] if palette.spots else surface.inks.red
-        inks = Inks(paper=palette.paper, ink=palette.ink, red=red)
+        return surface.inks
+    red = palette.spots[0] if palette.spots else surface.inks.red
+    return Inks(paper=palette.paper, ink=palette.ink, red=red)
+
+
+def laid_inks(surface: SurfaceStyle, inks: Inks) -> Inks:
+    """What the model is handed for the inks it prints: the same, but the red
+    the row's own drum where it lays one (bench32) - a latent hint the
+    settle then brings to the printed red."""
     return inks if surface.drum is None else Inks(paper=inks.paper, ink=inks.ink, red=surface.drum)
 
 
