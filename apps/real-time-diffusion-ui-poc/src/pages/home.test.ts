@@ -41,7 +41,7 @@ const ballot = (id: string, title: string): CivicBallot => ({
 });
 
 const withTown: Desks = {
-  locality: { town: 'רעננה', detected: null, failed: null, locating: false },
+  locality: { town: 'רעננה', detected: null, failed: null, locating: false, asking: false },
   local: {
     kind: 'ready',
     ballots: [ballot('v1', 'בטיחות מדרכות'), ballot('v2', 'חניה ברחוב הראשי')],
@@ -53,7 +53,7 @@ const withTown: Desks = {
 };
 
 const asking: Desks = {
-  locality: { town: null, detected: null, failed: null, locating: false },
+  locality: { town: null, detected: null, failed: null, locating: false, asking: false },
   local: { kind: 'loading' },
   national: { kind: 'loading' },
   showing: { local: null, national: null },
@@ -207,6 +207,67 @@ describe('the homepage', () => {
       target: { kind: 'acts', act: 'question', desk: 'local', vote: 'v1' },
     });
     expect(find(moved, 'local:ballot:next')).toBeUndefined();
+  });
+
+  it("sets the locality desk as a story beside a rounded card, stacked under 800 CSS px, its face by the reader's state", () => {
+    const t = theme('he', INK_RATIO);
+    const at = (desks: Desks, cssWidth: number) => {
+      const width = Math.round(cssWidth * t.zoom);
+      return layout(
+        homePage(t, { width, height: 960 }, { locale: 'he', desks, field: NO_FIELD, mandate: [] })
+          .root,
+        { width, direction: 'rtl' },
+        yoga,
+        measurer
+      );
+    };
+    const find = (laid: Laid, id: string) => [...walk(laid)].find((box) => box.element.id === id);
+    const ids = (laid: Laid) =>
+      [...walk(find(laid, 'locality-desk')!)].flatMap((box) =>
+        box.element.id ? [box.element.id] : []
+      );
+    // Asking: the red locate door, the quick picks, the country; the panel is a rounded card beside the story.
+    const asked = at(asking, 1536);
+    expect(ids(asked)).toEqual(
+      expect.arrayContaining([
+        'locality:locate',
+        'locality:town:0',
+        'locality:all',
+        'locality:panel',
+      ])
+    );
+    expect(metaOf(find(asked, 'locality:panel')!.element)).toMatchObject({
+      role: 'frame',
+      opaque: true,
+      radius: t.radius('card'),
+    });
+    const panel = find(asked, 'locality:panel')!.rect;
+    const headline = find(asked, 'locality-desk:headline')!.rect;
+    expect(Math.abs(panel.y - headline.y)).toBeLessThan(panel.height);
+    expect(panel.x + panel.width <= headline.x + 1).toBe(true);
+    // Stacked on a phone: the panel under the story.
+    const phone = at(asking, 390);
+    expect(find(phone, 'locality:panel')!.rect.y).toBeGreaterThan(
+      find(phone, 'locality-desk:headline')!.rect.y +
+        find(phone, 'locality-desk:headline')!.rect.height
+    );
+    // Settled: the change door and the country; no locate.
+    const settled = ids(at(withTown, 1536));
+    expect(settled).toEqual(expect.arrayContaining(['locality:change', 'locality:all']));
+    expect(settled).not.toContain('locality:locate');
+    // Asking again keeps the town and shows the ask.
+    const again = ids(at({ ...withTown, locality: { ...withTown.locality, asking: true } }, 1536));
+    expect(again).toContain('locality:locate');
+    expect(again).not.toContain('locality:change');
+    // Detected: confirm in the red, decline outlined.
+    const detected = at({ ...asking, locality: { ...asking.locality, detected: 'חולון' } }, 1536);
+    expect(metaOf(find(detected, 'locality:confirm')!.children[0]!.element)).toEqual({
+      role: 'fill',
+      ink: 'red',
+    });
+    expect(metaOf(find(detected, 'locality:dismiss')!.children[0]!.element)).toMatchObject({
+      role: 'frame',
+    });
   });
 
   for (const locale of ['he', 'en'] as const) {

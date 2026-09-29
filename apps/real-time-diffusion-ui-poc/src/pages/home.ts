@@ -22,10 +22,12 @@ import { FRONT_PAGE_CHAPTERS, THESIS_BEATS } from '@sync/civic/press/thesisBeats
 import {
   accented,
   ballot,
+  card,
   choice,
   column,
   door,
   filled,
+  framed,
   heading,
   inked,
   kicker,
@@ -34,15 +36,18 @@ import {
   queue,
   row,
   rule,
+  runsOf,
   section,
   spacer,
+  text,
   type Locale,
+  type Target,
   type Theme,
 } from '../components';
 import type { BoxElement, Element } from '../layout';
 import type { Surface } from '../tokens';
 import type { DeskName, Desks, DeskState, Locality } from './desks';
-import { opening, type OpeningInput } from './intro';
+import { opening, rulers, type OpeningInput } from './intro';
 
 export interface HomeInput extends OpeningInput {
   readonly desks: Desks;
@@ -80,6 +85,9 @@ export type HomeSection = (typeof HOME_SECTIONS)[number];
  * above its body, a display headline further, a kicker at the body.
  */
 const STEPS = { display: 5, headline: 3, standfirst: 1, body: 0, kicker: 0 } as const;
+
+/** The site's button label weight (`NewsButton` `.btn`), where a door prints as text. */
+const DOOR_LABEL_WEIGHT = 800;
 
 /** The desk's two columns at `lg` (`.next`): the card's share and the rail's. */
 const DESK_COLUMNS = { card: 2.2, rail: 1 } as const;
@@ -272,12 +280,75 @@ function localDesk(
 }
 
 /**
- * The locality desk: whose day this is. It asks for the reader's town - or,
- * once they chose, names it - and offers the device's position and the largest
- * towns as choices. A position the device matched asks before it counts.
+ * The locality desk's sizes: the stylesheet's rows (`LocalityDesk.module.css`)
+ * in rem, vw and CSS px, read at the theme's zoom.
  */
-function localityDesk(t: Theme, locale: Locale, locality: Locality): BoxElement {
+const LOCALITY = {
+  /** `.inner`: the panel column's bounds, the columns' gap, the inner width. */
+  panelMinRem: 20,
+  panelMaxRem: 26,
+  columnGap: { minRem: 2, vw: 4, maxRem: 3 },
+  rowGapRem: 1.5,
+  innerMaxRem: 74,
+  /** `.desk`: the block padding. */
+  padding: { minRem: 1.5, vw: 5, maxRem: 3 },
+  /** `@media (max-width: 800px) .inner`: one column under this CSS width. */
+  stackBelowPx: 800,
+  /** `.chip`: the body face at this weight. */
+  chipWeight: 600,
+} as const;
+
+/** The site's small steps: `text-sm` and `text-xs` are one and two steps under the base. */
+const SMALL = -1;
+const SMALLER = -2;
+
+/** A hair-ruled quiet link (`.quiet`): the label in the meta face over its own rule. */
+const quiet = (t: Theme, label: string, id: string, target: Target): BoxElement =>
+  column({ alignSelf: 'center' }, [
+    choice(t, label, { id, target, role: 'meta', step: SMALLER }),
+    rule(t, 'hair'),
+  ]);
+
+/**
+ * The locality panel's face: what the reader can do about their town. A
+ * settled reader may change it or read the whole country; a detected town
+ * asks to be confirmed; otherwise the ask - the red locate door, "או", the
+ * quick picks as pills, the town field (which takes no typing on the
+ * canvas) with its bordered door, the country, the privacy line - and the
+ * device's failure, if any, in the red.
+ */
+function localityPanel(t: Theme, locale: Locale, locality: Locality): Element[] {
   const words = LOCALITY_DESK_COPY[locale];
+  const country = quiet(t, words.readAll, 'locality:all', {
+    kind: 'leaves',
+    path: chapterDoor('desk', null, locale).path,
+  });
+  if (locality.detected) {
+    return [
+      door(t, `${words.confirmYes} ${words.confirmGlyph}`, {
+        id: 'locality:confirm',
+        target: { kind: 'acts', act: 'town', town: locality.detected },
+        stretch: true,
+      }),
+      door(t, words.confirmNo, {
+        id: 'locality:dismiss',
+        target: { kind: 'acts', act: 'dismiss' },
+        variant: 'outline',
+        stretch: true,
+      }),
+    ];
+  }
+  if (locality.town && !locality.asking) {
+    return [
+      door(t, words.change, {
+        id: 'locality:change',
+        target: { kind: 'acts', act: 'change' },
+        variant: 'ink',
+        stretch: true,
+      }),
+      country,
+    ];
+  }
   const failure = locality.failed
     ? {
         unsupported: words.errNoGeoSupport,
@@ -285,64 +356,142 @@ function localityDesk(t: Theme, locale: Locale, locality: Locality): BoxElement 
         permission: words.errNoPermission,
       }[locality.failed]
     : null;
-  const headline = { step: STEPS.headline, id: 'locality-desk:headline' } as const;
-  // The town in the red where the site names it (`.town`, `.townRise`).
-  const face = locality.town
-    ? {
-        kicker: words.settledKicker,
-        headline: accented(t, words.settledLede, locality.town, headline),
-        lede: words.settledNote,
-      }
-    : {
-        kicker: words.kicker,
-        headline: heading(t, words.askHeadline, headline),
-        lede: words.askLede,
-      };
-  const confirm: Element[] = locality.detected
-    ? [
-        spacer(t.space(6)),
-        accented(t, words.confirmLede, locality.detected, {
-          step: STEPS.standfirst,
-          id: 'locality-desk:detected',
-        }),
-        paragraph(t, words.confirmAsk, { step: STEPS.body }),
-        row({ gap: t.space(6), wrap: true, align: 'center' }, [
-          choice(t, words.confirmYes, {
-            id: 'locality:confirm',
-            target: { kind: 'acts', act: 'town', town: locality.detected },
+  const orFont = t.font(SMALLER, 'meta', DOOR_LABEL_WEIGHT);
+  const divider = row({ align: 'center', gap: t.space(2) }, [
+    rule(t, 'hair', { grow: 1, alignSelf: 'center' }),
+    inked('faint', {}, [text(runsOf(words.or, orFont), { lineHeight: t.lineHeight(orFont) })]),
+    rule(t, 'hair', { grow: 1, alignSelf: 'center' }),
+  ]);
+  const chips = row(
+    { gap: t.space(2), wrap: true, justify: 'center' },
+    quickPicksFor(locality.town).map(({ name }, index) =>
+      framed(
+        t,
+        'hair',
+        { padding: { vertical: t.space(2), horizontal: t.space(4) } },
+        [
+          choice(t, name, {
+            id: `locality:town:${index}`,
+            target: { kind: 'acts', act: 'town', town: name },
+            step: SMALL,
+            weight: LOCALITY.chipWeight,
           }),
-          choice(t, words.cancel, {
-            id: 'locality:dismiss',
-            target: { kind: 'acts', act: 'dismiss' },
-          }),
-        ]),
-      ]
-    : [];
-  const locate = locality.locating
-    ? label(t, words.locating)
-    : choice(t, words.locateCta, {
-        id: 'locality:locate',
-        target: { kind: 'acts', act: 'locate' },
-      });
-  return section(t, { id: 'locality-desk', surface: 'paper-2' }, [
-    kicker(t, face.kicker, { tick: true }),
-    face.headline,
-    spacer(t.space(4)),
-    paragraph(t, failure ?? face.lede, { step: STEPS.standfirst }),
-    label(t, words.privacy),
-    ...confirm,
-    spacer(t.space(6)),
-    row({ gap: t.space(6), wrap: true, align: 'center' }, [
-      locate,
-      label(t, words.or),
-      ...quickPicksFor(locality.town).map(({ name }, index) =>
-        choice(t, name, {
-          id: `locality:town:${index}`,
-          target: { kind: 'acts', act: 'town', town: name },
-        })
-      ),
+        ],
+        { radius: t.radius('pill') }
+      )
+    )
+  );
+  const fieldFont = t.font(STEPS.standfirst, 'body');
+  const field = row({ align: 'end', gap: t.space(3) }, [
+    column({ grow: 1, shrink: 1, gap: t.space(2) }, [
+      inked('soft', {}, [
+        text(runsOf(words.townPlaceholder, fieldFont), { lineHeight: t.lineHeight(fieldFont) }),
+      ]),
+      rule(t, 'rule'),
+    ]),
+    // The site's disabled button: paper, a hair outline, the label let up.
+    framed(t, 'hair', { padding: { vertical: t.space(3), horizontal: t.space(6) } }, [
+      inked('faint', {}, [
+        paragraph(t, words.openBoard, { role: 'display', weight: DOOR_LABEL_WEIGHT }),
+      ]),
     ]),
   ]);
+  const privacyFont = t.font(SMALLER, 'meta');
+  return [
+    locality.locating
+      ? label(t, words.locating)
+      : door(t, words.locateCta, {
+          id: 'locality:locate',
+          target: { kind: 'acts', act: 'locate' },
+          stretch: true,
+        }),
+    ...(failure ? [paragraph(t, failure, { step: SMALL, ink: 'red' })] : []),
+    divider,
+    chips,
+    field,
+    country,
+    inked('faint', { alignSelf: 'stretch' }, [
+      text(runsOf(words.privacy, privacyFont), {
+        lineHeight: t.lineHeight(privacyFont),
+        textAlign: 'center',
+      }),
+    ]),
+  ];
+}
+
+/**
+ * The locality desk: whose day this is. The story column asks for the
+ * reader's town - or, once they chose, names it in the red - and the panel
+ * beside it (a card, 20 to 26rem, under the story on a narrow frame) holds
+ * what they can do about it. Heavy rules close the desk above and below.
+ */
+function localityDesk(t: Theme, locale: Locale, locality: Locality, frame: FrameSize): BoxElement {
+  const words = LOCALITY_DESK_COPY[locale];
+  const r = rulers(t, frame);
+  const headline = { step: STEPS.headline, id: 'locality-desk:headline' } as const;
+  const face = locality.detected
+    ? {
+        kicker: words.kicker,
+        headline: accented(t, words.confirmLede, locality.detected, headline),
+        lede: words.confirmAsk,
+      }
+    : locality.town && !locality.asking
+      ? {
+          kicker: words.settledKicker,
+          headline: accented(t, words.settledLede, locality.town, headline),
+          lede: words.settledNote,
+        }
+      : {
+          kicker: words.kicker,
+          headline: heading(t, words.askHeadline, headline),
+          lede: words.askLede,
+        };
+  const story = column({ gap: t.space(3), grow: 1, shrink: 1, basis: 0 }, [
+    kicker(t, face.kicker, { tick: true }),
+    face.headline,
+    inked('soft', {}, [paragraph(t, face.lede, { step: STEPS.body })]),
+  ]);
+  const panel = card(
+    t,
+    'rule',
+    {
+      padding: t.space(6),
+      gap: t.space(3),
+      basis: r.rem(LOCALITY.panelMaxRem),
+      minWidth: r.rem(LOCALITY.panelMinRem),
+      shrink: 1,
+    },
+    localityPanel(t, locale, locality),
+    { id: 'locality:panel', radius: t.radius('card') }
+  );
+  const stacked = r.css.width <= LOCALITY.stackBelowPx;
+  const inner = stacked
+    ? column({ gap: r.rem(LOCALITY.rowGapRem), alignSelf: 'stretch' }, [story, panel])
+    : row(
+        {
+          gap: r.fl(LOCALITY.columnGap),
+          align: 'start',
+          alignSelf: 'center',
+          width: '100%',
+          maxWidth: r.rem(LOCALITY.innerMaxRem),
+        },
+        [story, panel]
+      );
+  return section(
+    t,
+    {
+      id: 'locality-desk',
+      surface: 'desk',
+      style: { padding: { horizontal: t.space(6), vertical: 0 } },
+    },
+    [
+      rule(t, 'heavy'),
+      spacer(r.fl(LOCALITY.padding)),
+      inner,
+      spacer(r.fl(LOCALITY.padding)),
+      rule(t, 'heavy'),
+    ]
+  );
 }
 
 /** The Knesset's desk: the national edition, read as the town's is. */
@@ -472,7 +621,7 @@ export function homePage(t: Theme, frame: FrameSize, input: HomeInput): HomePage
     opening(t, frame, input),
     masthead(t, locale),
     ...(town !== null ? [localDesk(t, locale, desks, town, input.field.towns, wide)] : []),
-    localityDesk(t, locale, desks.locality),
+    localityDesk(t, locale, desks.locality, frame),
     nationalDesk(t, locale, desks, wide),
     join(t, locale),
     claim(t, locale, town),

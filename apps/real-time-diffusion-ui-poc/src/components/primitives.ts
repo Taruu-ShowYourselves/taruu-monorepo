@@ -233,25 +233,57 @@ export const spacer = (px: number): BoxElement => box({ height: px }, []);
 /** The site's red button (`NewsButton` `.red.md`): the display face at this weight. */
 const DOOR_WEIGHT = 800;
 
+/** The site's button variants: a red or ink knockout, or the ink's rule around paper. */
+export type DoorVariant = 'red' | 'ink' | 'outline';
+
 export interface DoorProps {
   readonly id: string;
   readonly target: Target;
   readonly step?: number;
+  readonly variant?: DoorVariant;
+  /** Across its parent (`justify-items: stretch`), the label centred. */
+  readonly stretch?: boolean;
 }
 
-/** A door: a hit target printed as the site's red button - a knockout, its label punched to paper. */
+/**
+ * A door: a hit target printed as the site's button (`NewsButton`, md) - a
+ * red or ink knockout with its label punched to paper, or the outline with
+ * the label in the ink.
+ */
 export const door = (t: Theme, label: string, props: DoorProps): BoxElement => {
   const font = t.font(props.step ?? 0, 'display', DOOR_WEIGHT);
-  return row(
-    { alignSelf: 'start' },
-    [
-      filled('red', { padding: { vertical: t.space(3), horizontal: t.space(6) } }, [
-        text(runsOf(label, font), { lineHeight: t.lineHeight(font), textAlign: 'center' }),
-      ]),
-    ],
-    { id: props.id, meta: { role: 'choice', target: props.target } }
-  );
+  const variant = props.variant ?? 'red';
+  const padding = { vertical: t.space(3), horizontal: t.space(6) };
+  const label_ = text(runsOf(label, font), {
+    lineHeight: t.lineHeight(font),
+    textAlign: 'center',
+    style: { grow: 1 },
+  });
+  const face =
+    variant === 'outline'
+      ? framed(t, 'rule', { padding, grow: 1, justify: 'center' }, [label_])
+      : filled(variant, { padding, grow: 1, justify: 'center' }, [label_]);
+  return row({ alignSelf: props.stretch ? 'stretch' : 'start' }, [face], {
+    id: props.id,
+    meta: { role: 'choice', target: props.target },
+  });
 };
+
+/** A frame's name and, where the site rounds it, its radius. */
+type Framing = Named & { readonly radius?: number };
+
+const frameMeta = (t: Theme, kind: keyof typeof press.rules, framing: Framing, opaque: boolean) =>
+  ({
+    role: 'frame',
+    weight: t.rule(kind),
+    ...(opaque ? { opaque } : {}),
+    ...(framing.radius !== undefined ? { radius: framing.radius } : {}),
+  }) as const;
+
+const namedOf = ({ id, meta }: Framing): Named => ({
+  ...(id !== undefined ? { id } : {}),
+  ...(meta !== undefined ? { meta } : {}),
+});
 
 /** A bordered box: the outline is a rule of `kind` in the glyph ink. */
 export const framed = (
@@ -259,8 +291,9 @@ export const framed = (
   kind: keyof typeof press.rules,
   style: Style,
   children: readonly Element[],
-  named: Named = {}
-): BoxElement => box(style, children, { ...named, meta: { role: 'frame', weight: t.rule(kind) } });
+  framing: Framing = {}
+): BoxElement =>
+  box(style, children, { ...namedOf(framing), meta: frameMeta(t, kind, framing, false) });
 
 /** A card: a bordered box on its own paper, covering what the field drew under it. */
 export const card = (
@@ -268,9 +301,9 @@ export const card = (
   kind: keyof typeof press.rules,
   style: Style,
   children: readonly Element[],
-  named: Named = {}
+  framing: Framing = {}
 ): BoxElement =>
-  box(style, children, { ...named, meta: { role: 'frame', weight: t.rule(kind), opaque: true } });
+  box(style, children, { ...namedOf(framing), meta: frameMeta(t, kind, framing, true) });
 
 /** A wash of paper under its children, covering what lies beneath it. */
 export const ground = (style: Style, children: readonly Element[], named: Named = {}): BoxElement =>

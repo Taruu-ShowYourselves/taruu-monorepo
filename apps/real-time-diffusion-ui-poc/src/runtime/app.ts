@@ -606,6 +606,7 @@ export async function main(): Promise<void> {
       recompose();
     } else if (target.act === 'locale') window.location.assign(localePath(target.locale));
     else if (target.act === 'locate') locate();
+    else if (target.act === 'change') settleLocality({ ...desks.locality, asking: true });
     else if (target.act === 'look') chooseLook(target.look);
     else if (target.act === 'fold') {
       controlOpen = !(controlOpen ?? true);
@@ -672,7 +673,7 @@ export async function main(): Promise<void> {
       '',
       writeTown(new URL(window.location.href), town)
     );
-    settleLocality({ town, detected: null, failed: null, locating: false });
+    settleLocality({ town, detected: null, failed: null, locating: false, asking: false });
     readTownDesk(town);
   };
   /** Asks the device where it is; a match waits for the reader to confirm it. The position never leaves the device. */

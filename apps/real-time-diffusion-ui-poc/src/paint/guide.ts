@@ -85,20 +85,58 @@ function drawLines(
   });
 }
 
-const outline = (context: DrawContext, { x, y, width, height }: Rect, weight: number) => {
-  context.fillRect(x, y, width, weight);
-  context.fillRect(x, y + height - weight, width, weight);
-  context.fillRect(x, y, weight, height);
-  context.fillRect(x + width - weight, y, weight, height);
+const TAU = Math.PI * 2;
+const QUARTER = TAU / 4;
+
+/** A rounded rect's path, its radius held to half the shorter side (a pill). */
+const rounded = (context: DrawContext, { x, y, width, height }: Rect, radius: number) => {
+  const r = Math.min(radius, width / 2, height / 2);
+  context.beginPath();
+  context.moveTo(x + r, y);
+  context.lineTo(x + width - r, y);
+  context.arc(x + width - r, y + r, r, -QUARTER, 0);
+  context.lineTo(x + width, y + height - r);
+  context.arc(x + width - r, y + height - r, r, 0, QUARTER);
+  context.lineTo(x + r, y + height);
+  context.arc(x + r, y + height - r, r, QUARTER, 2 * QUARTER);
+  context.lineTo(x, y + r);
+  context.arc(x + r, y + r, r, 2 * QUARTER, 3 * QUARTER);
+  context.closePath();
 };
 
-const TAU = Math.PI * 2;
+/** A frame's outline inside its rect: four rules, or one stroke when the site rounds it. */
+const outline = (context: DrawContext, rect: Rect, weight: number, radius = 0) => {
+  if (radius <= 0) {
+    const { x, y, width, height } = rect;
+    context.fillRect(x, y, width, weight);
+    context.fillRect(x, y + height - weight, width, weight);
+    context.fillRect(x, y, weight, height);
+    context.fillRect(x + width - weight, y, weight, height);
+    return;
+  }
+  const inset = weight / 2;
+  rounded(
+    context,
+    {
+      x: rect.x + inset,
+      y: rect.y + inset,
+      width: rect.width - weight,
+      height: rect.height - weight,
+    },
+    radius - inset
+  );
+  context.lineWidth = weight;
+  context.stroke();
+};
 
 /** Paper over a rect: laid under source-over, so the field beneath is gone, then back to the inks. */
-const cover = (context: DrawContext, { x, y, width, height }: Rect) => {
+const cover = (context: DrawContext, rect: Rect, radius = 0) => {
   context.globalCompositeOperation = 'source-over';
   context.fillStyle = PAPER;
-  context.fillRect(x, y, width, height);
+  if (radius > 0) {
+    rounded(context, rect, radius);
+    context.fill();
+  } else context.fillRect(rect.x, rect.y, rect.width, rect.height);
   context.globalCompositeOperation = 'multiply';
 };
 
@@ -127,9 +165,10 @@ function drawBox(context: DrawContext, box: Laid, frame: Rect, paint: PaintConte
     context.fillStyle = GLYPH_INK;
     context.fillRect(rect.x, rect.y, rect.width, rect.height);
   } else if (meta?.role === 'frame') {
-    if (meta.opaque) cover(context, rect);
+    if (meta.opaque) cover(context, rect, meta.radius);
     context.fillStyle = GLYPH_INK;
-    outline(context, rect, meta.weight);
+    context.strokeStyle = GLYPH_INK;
+    outline(context, rect, meta.weight, meta.radius);
   } else if (meta?.role === 'paper') {
     cover(context, rect);
   } else if (meta?.role === 'dot') {

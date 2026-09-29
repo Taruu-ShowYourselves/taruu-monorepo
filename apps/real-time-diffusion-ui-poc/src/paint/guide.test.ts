@@ -313,6 +313,55 @@ describe('the guide', () => {
     expect(lines.length).toBeGreaterThan(8);
   });
 
+  it("rounds a frame the site rounds: the card's paper as a filled path, its outline as one stroke, a pill held to its height", () => {
+    const font = t.font(0, 'meta');
+    const page = column({ width: 800, gap: t.space(2) }, [
+      card(
+        t,
+        'rule',
+        { padding: t.space(4) },
+        [text(runsOf('לוח', font), { lineHeight: t.lineHeight(font) })],
+        {
+          radius: t.radius('card'),
+        }
+      ),
+      framed(
+        t,
+        'hair',
+        { padding: t.space(2), alignSelf: 'start' },
+        [text(runsOf('חיפה', font), { lineHeight: t.lineHeight(font) })],
+        {
+          radius: t.radius('pill'),
+        }
+      ),
+    ]);
+    const laid = layout(page, { width: 800, direction: 'rtl' }, yoga, measurer);
+    const { context, calls } = recorder();
+    drawGuide(
+      context,
+      laid,
+      { x: 0, y: 0, width: 800, height: 2000 },
+      { measurer, direction: 'rtl', zoom: t.zoom, sheet: sheets().sheet }
+    );
+    // The card's paper is a path filled under source-over, not a rect; the page's cover stays a rect.
+    const covers = calls.filter(
+      (c) =>
+        (c.op === 'fillRect' || c.op === 'fill') && c.ink === PAPER && c.composite === 'source-over'
+    );
+    expect(covers.map((c) => c.op)).toEqual(['fillRect', 'fill']);
+    // Two strokes in the glyph ink, one per rounded frame; no rule rects for them.
+    const strokes = calls.filter((c) => c.op === 'stroke');
+    expect(strokes).toHaveLength(2);
+    expect(calls.filter((c) => c.op === 'fillRect' && c.ink === GLYPH_INK)).toHaveLength(0);
+    // The pill's corner arcs use half its height, not the token's 9999.
+    const pill = laid.children[1]!.rect;
+    const arcs = calls.filter((c) => c.op === 'arc');
+    const pillArcs = arcs.slice(-4);
+    expect(new Set(pillArcs.map((c) => Math.round((c.args[2] as number) * 100) / 100))).toEqual(
+      new Set([Math.round(((pill.height - t.rule('hair')) / 2) * 100) / 100])
+    );
+  });
+
   it('lays a card and a wash on their own paper, over what the field drew', () => {
     const font = t.font(0, 'meta');
     const page = column({ width: 800 }, [

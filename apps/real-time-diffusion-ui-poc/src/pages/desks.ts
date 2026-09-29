@@ -34,6 +34,8 @@ export interface Locality {
   readonly failed: LocateFailure | null;
   /** The device is being asked. */
   readonly locating: boolean;
+  /** The reader opened the ask again, their town kept until another is chosen. */
+  readonly asking: boolean;
 }
 
 export interface Desks {
@@ -50,7 +52,7 @@ export interface Desks {
 export const DESK_LOADING: DeskState = { kind: 'loading' };
 
 export const NO_DESKS: Desks = {
-  locality: { town: null, detected: null, failed: null, locating: false },
+  locality: { town: null, detected: null, failed: null, locating: false, asking: false },
   local: DESK_LOADING,
   national: DESK_LOADING,
   showing: { local: null, national: null },

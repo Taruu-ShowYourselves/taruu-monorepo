@@ -789,11 +789,23 @@ same modules, its parts named as the site names them:
   town change lets the choice go. The record keeps its place beneath. The
   desk tabs stay as §8 has them: the desk names itself, the other is a
   choice that opens it.
-- **Locality desk** (`paper-2`): the kicker with its red square, the headline
-  (the chosen or detected town in the red) and lede on the end column; the
-  card on the start column: the red locate button (knockout), "או", the
-  quick-pick chips as pills, the town field with its underline and the
-  bordered "פתחו את הלוח", "להציג את כל הארץ", the privacy line.
+- **Locality desk** (`localityDesk`, on the desk surface between heavy
+  rules): the story column - the kicker with its red square, the headline
+  (the chosen or detected town in the red) and the lede in the soft ink -
+  beside the **panel** (`localityPanel`): a rounded card (`card` with the
+  site's card radius; a frame's `radius` prints as one stroke and a rounded
+  paper) 20 to 26rem wide at the site's column gap, under the story below
+  800 CSS px (`LOCALITY`, the stylesheet's rows). The panel's face follows
+  the reader's state: settled - the ink door "להחליף יישוב" (`acts change`,
+  which opens the ask again with the town kept) and the quiet country link;
+  detected - the red confirm door and the outlined decline; asking - the red
+  locate door across the card (or "מאתרים…"), the device's failure in the
+  red, "או" between hair rules, the quick picks as hair-ruled pills, the town
+  field (its placeholder in the soft ink over its rule, and the site's
+  disabled "פתחו את הלוח" as a hair frame with the label let up - the canvas
+  takes no typing), the quiet country link, the privacy line let up and
+  centred. Doors (`door`) come in the site's variants: a red or ink knockout,
+  or the outline.
 - **Knesset desk**: as the consensus desk, the national edition (§11) - its
   own kicker with its square and its accented headline, no town band - the
   same card and rail at `lg`.
@@ -882,7 +894,10 @@ heading and does not print.
   neutral under permutation, its place and closing time, its neighbours in
   place) and the rail (indices, the card's in the red, each a choice that
   brings its question in, the rest one link away), the scope builder
-  (`scopes.test.ts`: counts per town, the busiest first), the
+  (`scopes.test.ts`: counts per town, the busiest first), the locality desk
+  (a story beside a rounded card, stacked under 800 CSS px, the face by the
+  reader's state), the rounded frame (the card's paper as a filled path, one
+  stroke, a pill held to its height), the
   guide's red runs, frames and knockouts, a kicker's square, an accented
   headline and a door in the drum (the
   scratch sheet, `destination-out`, laid on under multiply), stress in the

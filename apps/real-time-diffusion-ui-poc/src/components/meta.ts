@@ -22,6 +22,8 @@ export type Target =
   | { readonly kind: 'acts'; readonly act: 'town'; readonly town: string }
   /** Lets go of the town the device's position matched, before it counts. */
   | { readonly kind: 'acts'; readonly act: 'dismiss' }
+  /** Opens the locality desk's ask again, the town kept until another is chosen. */
+  | { readonly kind: 'acts'; readonly act: 'change' }
   /** Brings a question of the day onto its desk's card, in place (the rail, prev, next). */
   | {
       readonly kind: 'acts';
@@ -47,7 +49,13 @@ export type Meta =
    * A bordered box: its outline printed as rules of `weight` px in the glyph
    * ink. `opaque`: a card - its paper covers whatever the field drew under it.
    */
-  | { readonly role: 'frame'; readonly weight: number; readonly opaque?: boolean }
+  | {
+      readonly role: 'frame';
+      readonly weight: number;
+      readonly opaque?: boolean;
+      /** Rounded corners (the site's card and pill radii), px. */
+      readonly radius?: number;
+    }
   /** A paper wash: covers what lies under it, no outline. */
   | { readonly role: 'paper' }
   /**

@@ -225,15 +225,15 @@ const LABELS: Record<LedgerMetricKey, CopyLine> = {
   pressingKnesset: 'metricPressingKnesset',
 };
 
-/** The intro's rulers for one frame: CSS px to model px, rem and fluid clamps. */
-interface Rulers {
+/** A page's rulers for one frame: CSS px to model px, rem and fluid clamps. */
+export interface Rulers {
   readonly t: Theme;
   readonly rem: (n: number) => number;
   readonly fl: (size: Fluid) => number;
   readonly css: { readonly width: number; readonly height: number };
 }
 
-const rulers = (t: Theme, frame: FrameSize): Rulers => {
+export const rulers = (t: Theme, frame: FrameSize): Rulers => {
   const css = { width: frame.width / t.zoom, height: frame.height / t.zoom };
   return {
     t,

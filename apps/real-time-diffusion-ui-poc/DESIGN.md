@@ -201,7 +201,8 @@ canvas.
 - Not ported from the site: the desk carousel's drift, swipe-to-vote, the
   map's zoom, the subscribe field's typewriter, the cursor ink, the card's
   "מה קורה עם התשובה שלי?" disclosure and the rail's answered marks (the
-  canvas keeps no answers).
+  canvas keeps no answers), the locality panel's radar glyph and its town
+  field's typing (the field prints; the quick picks and the device choose).
 - The grid pass, Cache Storage for static sections.
 - A knockout's holes decode light but warm ((254, 248, 223) against the paper):
   the latent cell under a punched stroke holds red and paper both.
