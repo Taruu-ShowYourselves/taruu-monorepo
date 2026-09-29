@@ -23,9 +23,20 @@ import {
 import { CIVIC_VOTES } from '@sync/civic/living-consensus/params';
 import type { CivicVotesCopy } from '@sync/civic/press/CivicVotes.copy';
 import { sourceFacts } from '@sync/civic/press/sourceFacts';
-import type { BoxElement, Element } from '../layout';
+import type { BoxElement, Element, TextElement } from '../layout';
 import { ANSWER_SYMBOLS } from '../tokens';
-import { bar, choice, column, heading, paragraph, row, rule, spacer } from './primitives';
+import {
+  bar,
+  choice,
+  column,
+  heading,
+  paragraph,
+  row,
+  rule,
+  runsOf,
+  spacer,
+  text,
+} from './primitives';
 import type { Locale, Theme } from './theme';
 
 /** Hierarchy as relative rules (§4). */
@@ -41,12 +52,38 @@ export const topicPath = (voteId: string, optionId?: string): string =>
     ? `votes/${voteId}`
     : `votes/${voteId}?${new URLSearchParams({ option: optionId }).toString()}`;
 
+/** The site's separator between the parts of one meta line. */
+const SEPARATOR = ' · ';
+
 /** Parts of one line, the empty ones left out. */
 export const joined = (...parts: readonly (string | null | false | undefined)[]): string =>
-  parts.filter((part): part is string => typeof part === 'string' && part.length > 0).join(' · ');
+  parts
+    .filter((part): part is string => typeof part === 'string' && part.length > 0)
+    .join(SEPARATOR);
 
 const meta = (t: Theme, copy: string, id?: string) =>
   paragraph(t, copy, { step: STEPS.meta, role: 'meta', ...(id !== undefined ? { id } : {}) });
+
+/** One part of a meta line; `red` where the site sets it in the drum (`.deadline`). */
+interface Part {
+  readonly text: string;
+  readonly red?: boolean;
+}
+
+const isPart = (part: Part | null | false | undefined): part is Part =>
+  typeof part === 'object' && part !== null && part.text.length > 0;
+
+/** A meta line of parts, each in its ink, the empty ones left out. */
+function metaLine(t: Theme, parts: readonly (Part | null | false | undefined)[]): TextElement {
+  const font = t.font(STEPS.meta, 'meta');
+  const runs = parts
+    .filter(isPart)
+    .flatMap((part, index) => [
+      ...(index > 0 ? runsOf(SEPARATOR, font) : []),
+      ...runsOf(part.text, font, part.red ? 'red' : 'body'),
+    ]);
+  return text(runs, { lineHeight: t.lineHeight(font), style: { maxWidth: t.measure(STEPS.meta) } });
+}
 
 export interface BallotProps {
   readonly id: string;
@@ -80,15 +117,15 @@ export function ballot(t: Theme, item: CivicBallot, props: BallotProps): BoxElem
     });
   });
   return column({ gap: t.space(3) }, [
-    meta(
-      t,
-      joined(
-        left ? copy.closes(left) : null,
-        vote.participants > 0
-          ? copy.answered(countOf(vote.participants, locale))
-          : copy.answeredNone
-      )
-    ),
+    metaLine(t, [
+      left ? { text: copy.closes(left), red: true } : null,
+      {
+        text:
+          vote.participants > 0
+            ? copy.answered(countOf(vote.participants, locale))
+            : copy.answeredNone,
+      },
+    ]),
     choice(t, vote.title, {
       id: `${props.id}:title`,
       target: { kind: 'leaves', path: topicPath(vote.id) },
@@ -126,13 +163,21 @@ export function queue(t: Theme, items: readonly CivicBallot[], props: QueueProps
     return [
       rule(t, 'hair'),
       row({ gap: t.space(4), align: 'start' }, [
-        meta(t, copy.ofTotal(countOf(position, locale).text, countOf(props.total, locale).text)),
+        paragraph(
+          t,
+          copy.ofTotal(countOf(position, locale).text, countOf(props.total, locale).text),
+          {
+            step: STEPS.meta,
+            role: 'meta',
+            ink: 'red',
+          }
+        ),
         column({ gap: t.space(1), grow: 1, shrink: 1 }, [
           choice(t, item.vote.title, {
             id: `${props.id}:${item.vote.id}`,
             target: { kind: 'leaves', path: topicPath(item.vote.id) },
           }),
-          ...(left ? [meta(t, copy.closes(left))] : []),
+          ...(left ? [metaLine(t, [{ text: copy.closes(left), red: true }])] : []),
         ]),
       ]),
     ];

@@ -96,8 +96,12 @@ same. The look is in the URL, never stored.
 
 Three channels in the guide, three inks on the paper: the layout ink (marks,
 bars, plates - what the ControlNet follows), the glyph ink (every letter, every
-rule) and the **red** (the press red: kickers, stress, shares, the wordmark's
-period, the live flag, doors, pins). A knockout is paper text on a red fill.
+rule) and the **red** (the press red: kickers and their squares, stress, the
+headlines' accents, the closing time, the queue's ordinals, shares, the
+wordmark's period, the live flag, doors, pins). A knockout is paper text on
+a red fill: a door is the site's red button. The red is a role in the
+primitives (`kicker`, `accented`, `door`, `ink: 'red'`), never a colour set
+on an element.
 The dark rows print paper-coloured glyphs on the ink paper with the same red.
 Every frame carries its palette - the surface's paper token, the ink, the red -
 and the service settles the bare paper to it and encodes the inks on it, so the

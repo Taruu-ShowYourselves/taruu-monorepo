@@ -73,12 +73,14 @@ export interface HeadingProps {
   readonly role?: 'display' | 'body' | 'meta';
   readonly lines?: number;
   readonly style?: Style;
+  /** The plain runs' ink: the glyph ink unless the site prints the line in the red. */
+  readonly ink?: Extract<RunKey, 'red'>;
 }
 
 export const heading = (t: Theme, copy: string, props: HeadingProps): TextElement => {
   const font = t.font(props.step, props.role ?? 'display');
   return text(
-    runsOf(copy, font),
+    runsOf(copy, font, props.ink ?? 'body'),
     {
       lineHeight: t.lineHeight(font, 'tight'),
       balance: BALANCE_SHARE,
@@ -95,18 +97,74 @@ export interface ParagraphProps {
   readonly role?: 'display' | 'body' | 'meta';
   readonly lines?: number;
   readonly style?: Style;
+  readonly ink?: Extract<RunKey, 'red'>;
 }
 
 export const paragraph = (t: Theme, copy: string, props: ParagraphProps = {}): TextElement => {
   const step = props.step ?? 0;
   const font = t.font(step, props.role ?? 'body');
   return text(
-    runsOf(copy, font),
+    runsOf(copy, font, props.ink ?? 'body'),
     {
       lineHeight: t.lineHeight(font),
       ...(props.lines !== undefined ? { lines: props.lines } : {}),
       style: { maxWidth: t.measure(step), ...props.style },
     },
+    props.id !== undefined ? { id: props.id } : {}
+  );
+};
+
+/**
+ * A headline whose last words the site sets in the red (`.headline` with its
+ * `.red` span: the desks' accents, the colophon's second line, the locality
+ * desk's town): the lead in the glyph ink, a space, the accent in the drum.
+ */
+export const accented = (
+  t: Theme,
+  lead: string,
+  accent: string,
+  props: HeadingProps
+): TextElement => {
+  const font = t.font(props.step, props.role ?? 'display');
+  return text(
+    [...runsOf(lead, font), { text: ` ${accent}`, font, key: 'red' }],
+    {
+      lineHeight: t.lineHeight(font, 'tight'),
+      balance: BALANCE_SHARE,
+      ...(props.lines !== undefined ? { lines: props.lines } : {}),
+      style: { maxWidth: t.measure(props.step), ...props.style },
+    },
+    props.id !== undefined ? { id: props.id } : {}
+  );
+};
+
+/** The site's kicker square (`.kickerTick`): its side in ems of the kicker. */
+const KICKER_TICK_EM = 0.7;
+
+export interface KickerProps {
+  readonly id?: string;
+  readonly step?: number;
+  /** The site's red square before the words (the desks, the locality desk, the colophon). */
+  readonly tick?: boolean;
+}
+
+/**
+ * A kicker: the section's small line in the meta face, in the red as the
+ * site sets `.kicker`, with its square where the site prints one.
+ */
+export const kicker = (t: Theme, copy: string, props: KickerProps = {}): Element => {
+  const step = props.step ?? 0;
+  const font = t.font(step, 'meta');
+  const words = text(
+    runsOf(copy, font, 'red'),
+    { lineHeight: t.lineHeight(font), style: { shrink: 1 } },
+    props.id !== undefined && !props.tick ? { id: props.id } : {}
+  );
+  if (!props.tick) return words;
+  const side = font.sizePx * KICKER_TICK_EM;
+  return row(
+    { align: 'center', gap: t.space(2) },
+    [filled('red', { width: side, height: side, shrink: 0 }, []), words],
     props.id !== undefined ? { id: props.id } : {}
   );
 };
@@ -147,6 +205,7 @@ export interface ChoiceProps {
   /** An answer's mark; a link carries none. */
   readonly symbol?: AnswerSymbol;
   readonly style?: Style;
+  readonly ink?: Extract<RunKey, 'red'>;
 }
 
 /** A hit target: a label and, for an answer, its mark. */
@@ -155,7 +214,10 @@ export const choice = (t: Theme, label: string, props: ChoiceProps): BoxElement 
   const font = t.font(step, props.role ?? 'body');
   const children: Element[] = [
     ...(props.symbol !== undefined ? [mark(t, props.symbol, step)] : []),
-    text(runsOf(label, font), { lineHeight: t.lineHeight(font), style: { shrink: 1 } }),
+    text(runsOf(label, font, props.ink ?? 'body'), {
+      lineHeight: t.lineHeight(font),
+      style: { shrink: 1 },
+    }),
   ];
   return row({ align: 'center', gap: t.space(3), ...props.style }, children, {
     id: props.id,
@@ -164,6 +226,29 @@ export const choice = (t: Theme, label: string, props: ChoiceProps): BoxElement 
 };
 
 export const spacer = (px: number): BoxElement => box({ height: px }, []);
+
+/** The site's red button (`NewsButton` `.red.md`): the display face at this weight. */
+const DOOR_WEIGHT = 800;
+
+export interface DoorProps {
+  readonly id: string;
+  readonly target: Target;
+  readonly step?: number;
+}
+
+/** A door: a hit target printed as the site's red button - a knockout, its label punched to paper. */
+export const door = (t: Theme, label: string, props: DoorProps): BoxElement => {
+  const font = t.font(props.step ?? 0, 'display', DOOR_WEIGHT);
+  return row(
+    { alignSelf: 'start' },
+    [
+      filled('red', { padding: { vertical: t.space(3), horizontal: t.space(6) } }, [
+        text(runsOf(label, font), { lineHeight: t.lineHeight(font), textAlign: 'center' }),
+      ]),
+    ],
+    { id: props.id, meta: { role: 'choice', target: props.target } }
+  );
+};
 
 /** A bordered box: the outline is a rule of `kind` in the glyph ink. */
 export const framed = (

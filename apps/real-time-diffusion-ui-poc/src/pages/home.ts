@@ -19,10 +19,13 @@ import { LOCALITY_DESK_COPY } from '@sync/civic/press/LocalityDesk.copy';
 import { MASTHEAD_COPY } from '@sync/civic/press/Masthead.copy';
 import { FRONT_PAGE_CHAPTERS, THESIS_BEATS } from '@sync/civic/press/thesisBeats';
 import {
+  accented,
   ballot,
   choice,
   column,
+  door,
   heading,
+  kicker,
   ledger,
   paragraph,
   queue,
@@ -75,11 +78,15 @@ export type HomeSection = (typeof HOME_SECTIONS)[number];
  */
 const STEPS = { display: 5, headline: 3, standfirst: 1, body: 0, kicker: 0 } as const;
 
+/** Where the join section's red door and its quiet link lead (`HowToJoin`'s lead actions). */
+const JOIN_DOOR = 'sign-up';
+const JOIN_ASIDE = 'what-is-taruu';
+
 /** The readable site's pages the colophon leaves for, in its order. */
 const COLOPHON_PAGES = ['about', 'votes', 'faq', 'privacy', 'terms'] as const;
 
-const kicker = (t: Theme, copy: string, id?: string) =>
-  paragraph(t, copy, { step: STEPS.kicker, role: 'meta', ...(id !== undefined ? { id } : {}) });
+/** A small line in the meta face and the glyph ink: the masthead's edition and tags, a desk's name, a note. */
+const label = (t: Theme, copy: string) => paragraph(t, copy, { step: STEPS.kicker, role: 'meta' });
 
 function masthead(t: Theme, locale: Locale): BoxElement {
   const words = MASTHEAD_COPY[locale];
@@ -88,8 +95,8 @@ function masthead(t: Theme, locale: Locale): BoxElement {
     { id: 'masthead', style: { padding: { horizontal: t.space(6), vertical: t.space(6) } } },
     [
       row({ justify: 'between', align: 'center', gap: t.space(4), wrap: true }, [
-        kicker(t, words.edition),
-        kicker(t, words.region),
+        label(t, words.edition),
+        label(t, words.region),
       ]),
       rule(t, 'hair', { margin: { vertical: t.space(3) } }),
       heading(t, words.wordmark, {
@@ -98,8 +105,8 @@ function masthead(t: Theme, locale: Locale): BoxElement {
         style: { alignSelf: 'center' },
       }),
       row({ justify: 'between', align: 'center', gap: t.space(4), wrap: true }, [
-        kicker(t, words.tagL),
-        kicker(t, words.tagR),
+        label(t, words.tagL),
+        label(t, words.tagR),
       ]),
       rule(t, 'masthead', { margin: { vertical: t.space(3) } }),
       row(
@@ -128,7 +135,7 @@ function tabs(t: Theme, locale: Locale, at: 'local' | 'national', hasTown: boole
   const national = { label: words.nationalTab, section: 'knesset-desk' };
   const [here, there] = at === 'local' ? [local, national] : [national, local];
   return row({ gap: t.space(6), align: 'center', wrap: true }, [
-    kicker(t, here.label),
+    label(t, here.label),
     choice(t, there.label, {
       id: `tab:${at}:${there.section}`,
       target: { kind: 'opens', section: there.section },
@@ -147,7 +154,7 @@ function deskBody(
   empty: string
 ): Element[] {
   const copy = CIVIC_VOTES_COPY[locale];
-  if (state.kind === 'loading') return [kicker(t, copy.opening)];
+  if (state.kind === 'loading') return [label(t, copy.opening)];
   if (state.kind === 'unavailable') return [paragraph(t, copy.unavailable, { step: STEPS.body })];
   const day = composeQueue(state.ballots, now);
   const [first, ...rest] = day.queue;
@@ -175,7 +182,7 @@ function localDesk(t: Theme, locale: Locale, desks: Desks, town: string): BoxEle
   return section(t, { id: 'consensus-desk', surface: 'desk' }, [
     tabs(t, locale, 'local', true),
     rule(t, 'hair', { margin: { vertical: t.space(3) } }),
-    kicker(t, copy.kicker),
+    kicker(t, copy.kicker, { tick: true }),
     heading(t, town, { step: STEPS.headline, id: 'consensus-desk:town' }),
     paragraph(t, copy.deck, { step: STEPS.standfirst }),
     spacer(t.space(6)),
@@ -197,17 +204,23 @@ function localityDesk(t: Theme, locale: Locale, locality: Locality): BoxElement 
         permission: words.errNoPermission,
       }[locality.failed]
     : null;
+  const headline = { step: STEPS.headline, id: 'locality-desk:headline' } as const;
+  // The town in the red where the site names it (`.town`, `.townRise`).
   const face = locality.town
     ? {
         kicker: words.settledKicker,
-        headline: `${words.settledLede} ${locality.town}`,
+        headline: accented(t, words.settledLede, locality.town, headline),
         lede: words.settledNote,
       }
-    : { kicker: words.kicker, headline: words.askHeadline, lede: words.askLede };
+    : {
+        kicker: words.kicker,
+        headline: heading(t, words.askHeadline, headline),
+        lede: words.askLede,
+      };
   const confirm: Element[] = locality.detected
     ? [
         spacer(t.space(6)),
-        heading(t, `${words.confirmLede} ${locality.detected}`, {
+        accented(t, words.confirmLede, locality.detected, {
           step: STEPS.standfirst,
           id: 'locality-desk:detected',
         }),
@@ -225,22 +238,22 @@ function localityDesk(t: Theme, locale: Locale, locality: Locality): BoxElement 
       ]
     : [];
   const locate = locality.locating
-    ? kicker(t, words.locating)
+    ? label(t, words.locating)
     : choice(t, words.locateCta, {
         id: 'locality:locate',
         target: { kind: 'acts', act: 'locate' },
       });
   return section(t, { id: 'locality-desk', surface: 'paper-2' }, [
-    kicker(t, face.kicker),
-    heading(t, face.headline, { step: STEPS.headline, id: 'locality-desk:headline' }),
+    kicker(t, face.kicker, { tick: true }),
+    face.headline,
     spacer(t.space(4)),
     paragraph(t, failure ?? face.lede, { step: STEPS.standfirst }),
-    kicker(t, words.privacy),
+    label(t, words.privacy),
     ...confirm,
     spacer(t.space(6)),
     row({ gap: t.space(6), wrap: true, align: 'center' }, [
       locate,
-      kicker(t, words.or),
+      label(t, words.or),
       ...quickPicksFor(locality.town).map(({ name }, index) =>
         choice(t, name, {
           id: `locality:town:${index}`,
@@ -268,8 +281,8 @@ function nationalDesk(t: Theme, locale: Locale, desks: Desks): BoxElement {
   return section(t, { id: 'knesset-desk', surface: 'desk' }, [
     tabs(t, locale, 'national', desks.locality.town !== null),
     rule(t, 'hair', { margin: { vertical: t.space(3) } }),
-    kicker(t, words.kicker),
-    heading(t, `${words.headlineLead} ${words.headlineAccent}`, {
+    kicker(t, words.kicker, { tick: true }),
+    accented(t, words.headlineLead, words.headlineAccent, {
       step: STEPS.headline,
       id: 'knesset-desk:headline',
     }),
@@ -302,6 +315,17 @@ function join(t: Theme, locale: Locale): BoxElement {
     heading(t, words.headline, { step: STEPS.headline, id: 'join:headline' }),
     spacer(t.space(4)),
     paragraph(t, words.standfirst, { step: STEPS.standfirst }),
+    spacer(t.space(4)),
+    row({ gap: t.space(6), align: 'center', wrap: true }, [
+      door(t, words.primaryCta, {
+        id: 'join:door',
+        target: { kind: 'leaves', path: JOIN_DOOR },
+      }),
+      choice(t, words.secondaryCta, {
+        id: `join:${JOIN_ASIDE}`,
+        target: { kind: 'leaves', path: JOIN_ASIDE },
+      }),
+    ]),
     spacer(t.space(6)),
     column({ gap: t.space(4) }, routes),
   ]);
@@ -332,8 +356,8 @@ function claim(t: Theme, locale: Locale, town: string | null): BoxElement {
 function colophon(t: Theme, locale: Locale): BoxElement {
   const words = COLOPHON_COPY[locale];
   return section(t, { id: 'colophon', surface: 'paper-2' }, [
-    kicker(t, words.kicker),
-    heading(t, `${words.subHead} ${words.subHeadRed}`, {
+    kicker(t, words.kicker, { tick: true }),
+    accented(t, words.subHead, words.subHeadRed, {
       step: STEPS.headline,
       id: 'colophon:head',
     }),
@@ -354,7 +378,7 @@ function colophon(t: Theme, locale: Locale): BoxElement {
       )
     ),
     spacer(t.space(8)),
-    kicker(t, words.copyright),
+    label(t, words.copyright),
   ]);
 }
 

@@ -1,14 +1,17 @@
 import { loadYoga, type Yoga } from 'yoga-layout/load';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
+  accented,
   card,
   choice,
   column,
+  door,
   dot,
   filled,
   framed,
   ground,
   instrument,
+  kicker,
   paragraph,
   plate,
   rule,
@@ -221,6 +224,50 @@ describe('the guide', () => {
     const laidOn = calls.find((c) => c.op === 'drawImage')!;
     expect(laidOn.composite).toBe('multiply');
     expect(laidOn.args).toEqual([{ sheet: 1 }, pressedBox.x, pressedBox.y]);
+  });
+
+  it('prints a kicker with its square, an accented headline and a door in the red drum', () => {
+    const page = column({ gap: t.space(2), width: 800 }, [
+      kicker(t, 'המהדורה המקומית', { tick: true, id: 'kicker' }),
+      accented(t, 'על סדר היום', 'בכנסת.', { step: 3, id: 'head' }),
+      door(t, 'להתחבר ולהצביע', { id: 'door', target: { kind: 'leaves', path: 'sign-up' } }),
+    ]);
+    const laid = layout(page, { width: 800, direction: 'rtl' }, yoga, measurer);
+    const { context, calls } = recorder();
+    const scratch = sheets();
+    drawGuide(
+      context,
+      laid,
+      { x: 0, y: 0, width: 800, height: 2000 },
+      { measurer, direction: 'rtl', zoom: t.zoom, sheet: scratch.sheet }
+    );
+    // The kicker's words in the red, the headline's lead in the ink and its accent in the red.
+    const inkOf = new Map(calls.filter((c) => c.op === 'fillText').map((c) => [c.args[0], c.ink]));
+    expect(inkOf).toEqual(
+      new Map([
+        ['המהדורה המקומית', RED_INK],
+        ['על סדר היום', GLYPH_INK],
+        [' בכנסת.', RED_INK],
+      ])
+    );
+    // Two scratch sheets: the square (a red fill, nothing punched) and the door (its label punched to paper).
+    expect(scratch.made).toHaveLength(2);
+    const [tick, doorSheet] = scratch.made;
+    const kickerFont = t.font(0, 'meta');
+    const tickBox = laid.children[0]!.children[0]!.rect;
+    expect(tickBox.width).toBeCloseTo(kickerFont.sizePx * 0.7, -1);
+    expect(tick!.size).toEqual([Math.ceil(tickBox.width), Math.ceil(tickBox.height)]);
+    expect(tick!.calls.filter((c) => c.op === 'fillRect').map((c) => c.ink)).toEqual([RED_INK]);
+    expect(tick!.calls.filter((c) => c.op === 'fillText')).toHaveLength(0);
+    expect(doorSheet!.calls.find((c) => c.op === 'fillRect')).toMatchObject({
+      ink: RED_INK,
+      composite: 'source-over',
+    });
+    expect(
+      doorSheet!.calls
+        .filter((c) => c.op === 'fillText' && c.composite === 'destination-out')
+        .map((c) => [c.args[0], c.ink])
+    ).toEqual([['להתחבר ולהצביע', PAPER]]);
   });
 
   it('prints a veiled subtree whole above the floor, nested veils on their own share, and none below it; instruments and plates in the glyph ink', () => {

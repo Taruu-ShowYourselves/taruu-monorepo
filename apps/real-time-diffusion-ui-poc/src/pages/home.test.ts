@@ -1,7 +1,7 @@
 import type { CivicBallot } from '@sync/civic/living-consensus/ballot';
 import { loadYoga, type Yoga } from 'yoga-layout/load';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { theme } from '../components';
+import { metaOf, theme } from '../components';
 import { layout, walk, type Laid } from '../layout';
 import { tableMeasurer } from '../text';
 import type { Desks } from './desks';
@@ -102,11 +102,59 @@ describe('the homepage', () => {
     ).toEqual(HOME_SECTIONS.filter((id) => id !== 'consensus-desk'));
   });
 
+  it('prints the red where the site does: kickers with their squares, accents, the join door, the closing time', () => {
+    const t = theme('he', INK_RATIO);
+    const frame = { width: 1536, height: 960 };
+    const laid = layout(
+      homePage(t, frame, { locale: 'he', desks: withTown, field: NO_FIELD, mandate: [] }).root,
+      { width: frame.width, direction: 'rtl' },
+      yoga,
+      measurer
+    );
+    const boxes = [...walk(laid)];
+    const byId = (id: string) => boxes.find((box) => box.element.id === id);
+    const runKeys = (box: Laid | undefined) =>
+      box?.element.kind === 'text' ? box.element.runs.map((run) => run.key) : [];
+    // The desks' and the colophon's headlines end in the red; the town's is its name alone.
+    expect(runKeys(byId('knesset-desk:headline'))).toEqual(['body', 'red']);
+    expect(runKeys(byId('colophon:head'))).toEqual(['body', 'red']);
+    expect(runKeys(byId('locality-desk:headline'))).toEqual(['body', 'red']);
+    expect(runKeys(byId('consensus-desk:town'))).toEqual(['body']);
+    // The join door is a red knockout that leaves for sign-up.
+    const joinDoor = byId('join:door');
+    expect(metaOf(joinDoor!.element)).toEqual({
+      role: 'choice',
+      target: { kind: 'leaves', path: 'sign-up' },
+    });
+    expect(metaOf(joinDoor!.children[0]!.element)).toEqual({ role: 'fill', ink: 'red' });
+    // The ballot's closing time in the red, the count beside it in the ink.
+    const ballotLine = [...walk(byId('consensus-desk')!)].find(
+      (box) =>
+        box.element.kind === 'text' &&
+        box.element.runs.some((run) => run.key === 'red') &&
+        box.element.runs.some((run) => run.key === 'body')
+    );
+    expect(runKeys(ballotLine)).toEqual(['red', 'body', 'body']);
+    // Every kicker's square is an empty red fill of one size: the kicker's em.
+    const ticks = boxes.filter((box) => {
+      const meta = metaOf(box.element);
+      const { width, height } = box.rect;
+      const square = Math.round(width) === Math.round(height);
+      return meta?.role === 'fill' && meta.ink === 'red' && box.children.length === 0 && square;
+    });
+    expect(ticks.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(ticks.map((tick) => Math.round(tick.rect.width))).size).toBe(1);
+  });
+
   for (const locale of ['he', 'en'] as const) {
     for (const width of WIDTHS) {
       it(`lays out ${locale} at ${width} as the golden says`, () => {
         const t = theme(locale, INK_RATIO);
-        const page = homePage(t, { width, height: 960 }, { locale, desks: withTown, field: NO_FIELD, mandate: [] });
+        const page = homePage(
+          t,
+          { width, height: 960 },
+          { locale, desks: withTown, field: NO_FIELD, mandate: [] }
+        );
         const laid = layout(page.root, { width, direction: t.direction }, yoga, measurer);
         expect(golden(laid)).toMatchSnapshot();
       });

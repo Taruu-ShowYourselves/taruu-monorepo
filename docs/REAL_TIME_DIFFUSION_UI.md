@@ -751,24 +751,41 @@ same modules, its parts named as the site names them:
   Every size is the site's clamp (`fluid`) or rem at the theme's zoom, read
   from `SIZES` with the stylesheet named beside each row. Depth prints as
   size and through the **veil** threshold (below), not as blur.
-- **Consensus desk**: head (red kicker, the town as a display headline, the
-  deck, the municipality band as chips with counts, "כל הרשויות"); a rule;
-  two columns (2.2fr / 1fr): the ballot (meta line with the closing time in
-  red, the title at the display step, the summary, the prompt, the note, the
-  answer cells as §8 sets them, "מה קורה עם התשובה שלי? +", the source facts
-  with the link, the teach line, prev / all details / next) and "השאלות של
-  היום" as a numbered list with hair rules, the current one's number in red.
-  The desk tabs stay as §8 has them: the desk names itself, the other is a
-  choice that opens it.
-- **Locality desk** (`paper-2`): the kicker with its red square, headline and
-  lede on the end column; the card on the start column: the red locate button
-  (knockout), "או", the quick-pick chips as pills, the town field with its
-  underline and the bordered "פתחו את הלוח", "להציג את כל הארץ", the privacy
-  line.
-- **Knesset desk**: as the consensus desk, the national edition (§11).
-- **How to join**: centred kicker, headline, standfirst, the red door and the
-  "מהי תראו?" link; three routes across, each a hair rule, a **plate**, index,
-  title, body and link. A plate is the site's illustration as lightness in the
+- **The red drum through the sections** (`primitives.ts`): the site's red is
+  a role, not a colour on an element, and the poc prints it by the same
+  roles. A **kicker** (`kicker`) is the section's small line in the meta
+  face and the red, with the site's square (`.kickerTick`, 0.7em of the
+  kicker, an empty red fill) where the stylesheet prints one - the desks,
+  the locality desk, the colophon; the join's kicker and route indices carry
+  none; the masthead's edition and tags and a desk's own tab name are labels
+  in the ink. An **accented** headline (`accented`) is the site's `.headline`
+  with its `.red` span: the lead in the ink, the accent in the drum (the
+  Knesset desk's "בכנסת.", the colophon's second line, the locality desk's
+  town). A **door** (`door`) is the site's red button (`NewsButton` red,
+  md): a red fill with the label punched to paper, a choice. A meta line's
+  parts each take their ink (`metaLine`): the ballot's closing time in the
+  red (`.deadline`), the count beside it in the ink; the queue's ordinals in
+  the red. Text props take `ink: 'red'` for a whole line in the drum.
+- **Consensus desk**: head (the kicker with its square, the town as a display
+  headline, the deck, the municipality band as chips with counts,
+  "כל הרשויות"); a rule; two columns (2.2fr / 1fr): the ballot (meta line
+  with the closing time in red, the title at the display step, the summary,
+  the prompt, the note, the answer cells as §8 sets them, "מה קורה עם התשובה
+  שלי? +", the source facts with the link, the teach line, prev / all details
+  / next) and "השאלות של היום" as a numbered list with hair rules, the
+  ordinals in red. The desk tabs stay as §8 has them: the desk names itself,
+  the other is a choice that opens it.
+- **Locality desk** (`paper-2`): the kicker with its red square, the headline
+  (the chosen or detected town in the red) and lede on the end column; the
+  card on the start column: the red locate button (knockout), "או", the
+  quick-pick chips as pills, the town field with its underline and the
+  bordered "פתחו את הלוח", "להציג את כל הארץ", the privacy line.
+- **Knesset desk**: as the consensus desk, the national edition (§11), its
+  headline accented.
+- **How to join**: the kicker in the red, headline, standfirst, the red door
+  (`join:door`, to sign-up) and the "מהי תראו?" link beside it; three routes
+  across, each a hair rule, a **plate**, the index in the red, title, body
+  and link. A plate is the site's illustration as lightness in the
   glyph channel - the continuous mask the service already injects, so the
   plate lands as decoder output in the look's ink - and bench24 grades it; a
   plate the model cannot hold prints as a hatch block.
@@ -786,8 +803,8 @@ same modules, its parts named as the site names them:
   legend at the foot. A pin and a town row are choices that choose the card's
   town (`acts map`), recomposing the section; the site's wheel and drag zoom
   are not ported.
-- **Colophon** (dark, §13.3): the subscribe half - kicker with its square, the
-  two-line headline (the second line red), the live flag as a red band, the
+- **Colophon** (dark, §13.3): the subscribe half - the kicker with its square,
+  the accented headline (its second line red), the live flag as a red band, the
   field label, the field with the red "הירשמו" knockout - over the rule; the
   imprint - paper wordmark, tagline, the red founders door, "כתבו לנו" and the
   address; the three columns of pages; the hair; copyright and credit.
@@ -842,7 +859,10 @@ heading and does not print.
   frame sized to the box, viewport space, the lower scale past a side), the
   look in the URL, the style control's tree (its anchor per direction, one
   chip per catalogue look, the pressed chip filled, folded behind the
-  toggle; goldens he/en), the guide's red runs, frames and knockouts (the
+  toggle; goldens he/en; the red where the site prints it - accented
+  headlines, the join door, the ballot's closing time, one tick size), the
+  guide's red runs, frames and knockouts, a kicker's square, an accented
+  headline and a door in the drum (the
   scratch sheet, `destination-out`, laid on under multiply), stress in the
   red, veils (a subtree above the floor whole and in full ink, a nested veil
   on its own share, one under the floor nothing, a pin in the red, an
