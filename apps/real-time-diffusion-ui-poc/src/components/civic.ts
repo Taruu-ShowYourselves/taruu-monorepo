@@ -8,12 +8,7 @@
  */
 
 import type { CivicBallot } from '@sync/civic/living-consensus/ballot';
-import {
-  countOf,
-  formatAgo,
-  formatCivicDay,
-  formatTimeLeft,
-} from '@sync/civic/living-consensus/civic-format';
+import { countOf, formatCivicDay } from '@sync/civic/living-consensus/civic-format';
 import {
   isUnanswered,
   sharesOf,
@@ -22,70 +17,32 @@ import {
 } from '@sync/civic/living-consensus/closed';
 import { CIVIC_VOTES } from '@sync/civic/living-consensus/params';
 import type { CivicVotesCopy } from '@sync/civic/press/CivicVotes.copy';
-import { sourceFacts } from '@sync/civic/press/sourceFacts';
-import type { BoxElement, Element, TextElement } from '../layout';
+import type { BoxElement, Element } from '../layout';
 import type { FontSpec } from '../text';
-import { ANSWER_SYMBOLS, type Fluid } from '../tokens';
-import type { DeskName, Target } from './meta';
-import {
-  bar,
-  choice,
-  column,
-  framed,
-  paragraph,
-  row,
-  rule,
-  runsOf,
-  text,
-  type HoverSpec,
-} from './primitives';
+import type { Fluid } from '../tokens';
+import type { DeskName } from './meta';
+import { bar, choice, column, paragraph, row, rule } from './primitives';
 import type { Locale, Theme } from './theme';
+import {
+  BOLD,
+  MORE_HOVER,
+  STEPS,
+  TOPIC_LINK_HOVER,
+  answeredHere,
+  answers,
+  joined,
+  meta,
+  metaLine,
+  question,
+  sourceLine,
+  timeLeft,
+  topicPath,
+  topicTitle,
+} from './votes/parts';
 
-/** Hierarchy as relative rules (§4). */
-const STEPS = { standfirst: 1, body: 0, meta: 0 } as const;
+export { chunked, joined, topicPath } from './votes/parts';
+
 const SUMMARY_LINES = 3;
-/** Answer cells: the option count up to four across, every cell one size (CIVIC §3). */
-const MAX_COLUMNS = 4;
-const PERCENT = 100;
-
-/** The readable site's page for a topic; an answer arrives on it as `?option=`. */
-export const topicPath = (voteId: string, optionId?: string): string =>
-  optionId === undefined
-    ? `votes/${voteId}`
-    : `votes/${voteId}?${new URLSearchParams({ option: optionId }).toString()}`;
-
-/** The site's separator between the parts of one meta line. */
-const SEPARATOR = ' · ';
-
-/** Parts of one line, the empty ones left out. */
-export const joined = (...parts: readonly (string | null | false | undefined)[]): string =>
-  parts
-    .filter((part): part is string => typeof part === 'string' && part.length > 0)
-    .join(SEPARATOR);
-
-const meta = (t: Theme, copy: string, id?: string) =>
-  paragraph(t, copy, { step: STEPS.meta, role: 'meta', ...(id !== undefined ? { id } : {}) });
-
-/** One part of a meta line; `red` where the site sets it in the drum (`.deadline`). */
-interface Part {
-  readonly text: string;
-  readonly red?: boolean;
-}
-
-const isPart = (part: Part | null | false | undefined): part is Part =>
-  typeof part === 'object' && part !== null && part.text.length > 0;
-
-/** A meta line of parts, each in its ink, the empty ones left out. */
-function metaLine(t: Theme, parts: readonly (Part | null | false | undefined)[]): TextElement {
-  const font = t.font(STEPS.meta, 'meta');
-  const runs = parts
-    .filter(isPart)
-    .flatMap((part, index) => [
-      ...(index > 0 ? runsOf(SEPARATOR, font) : []),
-      ...runsOf(part.text, font, part.red ? 'red' : 'body'),
-    ]);
-  return text(runs, { lineHeight: t.lineHeight(font), style: { maxWidth: t.measure(STEPS.meta) } });
-}
 
 export interface BallotProps {
   readonly id: string;
@@ -119,43 +76,9 @@ export const CARD = {
   },
   /** `.summary`: the body face, light, at `--text-lg`, leaded open. */
   summary: { step: 1, weight: 300, lead: 1.55 },
-  /** `.answer`: the display face at `--text-xl`, a touch target tall, its padding in spacing rows. */
-  answer: {
-    step: 2,
-    weight: 800,
-    lead: 1.1,
-    minHeightRow: 12,
-    padRows: { vertical: 3, horizontal: 4 },
-  },
   /** `.navButton` and `.topicLink`: a touch target tall; the nav buttons over a heavy rule. */
   nav: { minHeightRow: 12, padRow: 2 },
 } as const;
-/** An answer cell's hover (§13.5): the cell fills with ink, its label punched to paper. */
-const ANSWER_HOVER: HoverSpec = { fill: { ink: 'ink' } };
-/** `.topicLink:hover`: the red, underlined at 0.08em. */
-const TOPIC_LINK_HOVER: HoverSpec = { ink: 'red', underline: { em: 0.08 } };
-/** `.sourceLink:hover`: the red, its hair underline in the red. */
-const SOURCE_LINK_HOVER: HoverSpec = { ink: 'red', underline: { rule: 'hair', ink: 'red' } };
-/** `.briefMore:hover`: the ink. */
-const MORE_HOVER: HoverSpec = { ink: 'ink' };
-/** The site's count of answers here (`.here`) and its prompt (`.prompt`): bold. */
-const BOLD = 700;
-
-/** `items` in runs of `size`, the last run shorter. */
-export const chunked = <T>(items: readonly T[], size: number): T[][] =>
-  items.reduce<T[][]>((runs, item, index) => {
-    if (index % size === 0) runs.push([]);
-    runs[runs.length - 1]?.push(item);
-    return runs;
-  }, []);
-
-/** A question of the day brought onto the card, in place. */
-const question = (desk: DeskName, item: CivicBallot): Target => ({
-  kind: 'acts',
-  act: 'question',
-  desk,
-  vote: item.vote.id,
-});
 
 /**
  * The card: the site's question card - meta (the place in the queue, the
@@ -167,68 +90,7 @@ const question = (desk: DeskName, item: CivicBallot): Target => ({
 export function ballot(t: Theme, item: CivicBallot, props: BallotProps): BoxElement {
   const { copy, locale, now } = props;
   const { vote } = item;
-  const left = formatTimeLeft(vote.endDate, now, locale);
-  const columns = Math.min(MAX_COLUMNS, Math.max(1, item.options.length));
-  const cell = `${PERCENT / columns}%` as const;
-  const answers = item.options.map((option, index) => {
-    // The ten marks name ten slots; a ballot past them carries its labels alone.
-    const symbol = ANSWER_SYMBOLS[index];
-    return framed(
-      t,
-      'heavy',
-      // One size for every answer of a topic: equal cells that give way together.
-      {
-        basis: cell,
-        grow: 1,
-        shrink: 1,
-        minHeight: t.space(CARD.answer.minHeightRow),
-        padding: {
-          vertical: t.space(CARD.answer.padRows.vertical),
-          horizontal: t.space(CARD.answer.padRows.horizontal),
-        },
-        justify: 'center',
-      },
-      [
-        choice(t, option.label, {
-          id: `${props.id}:answer:${option.id}`,
-          hover: ANSWER_HOVER,
-          target: { kind: 'leaves', path: topicPath(vote.id, option.id) },
-          step: CARD.answer.step,
-          role: 'display',
-          weight: CARD.answer.weight,
-          lead: CARD.answer.lead,
-          style: { justify: 'center' },
-          ...(symbol !== undefined ? { symbol } : {}),
-        }),
-      ]
-    );
-  });
-  const source = item.source;
-  const facts = source ? sourceFacts(copy, source, locale) : null;
-  const ago = source ? formatAgo(source.observedAt, now, locale) : null;
-  const sourceLine: Element[] = !source
-    ? [meta(t, copy.noSource)]
-    : facts || source.url
-      ? [
-          row({ gap: t.space(4), align: 'center', wrap: true }, [
-            ...(facts
-              ? [metaLine(t, [{ text: facts }, ago ? { text: copy.counted(ago) } : null])]
-              : []),
-            ...(source.url
-              ? [
-                  choice(t, copy.sourceLink, {
-                    id: `${props.id}:source`,
-                    hover: SOURCE_LINK_HOVER,
-                    target: { kind: 'visits', url: source.url },
-                    role: 'meta',
-                  }),
-                ]
-              : []),
-          ]),
-        ]
-      : [];
-  const answeredHere =
-    vote.participants > 0 ? copy.answered(countOf(vote.participants, locale)) : copy.answeredNone;
+  const parts = { id: props.id, copy, locale, now };
   const tall = { minHeight: t.space(CARD.nav.minHeightRow), padding: t.space(CARD.nav.padRow) };
   const step = (neighbour: CivicBallot | null, label: string, name: string): Element[] =>
     neighbour
@@ -258,15 +120,9 @@ export function ballot(t: Theme, item: CivicBallot, props: BallotProps): BoxElem
             countOf(props.total, locale).text
           ),
         },
-        left ? { text: copy.closes(left), red: true } : null,
+        timeLeft(item, parts),
       ]),
-      choice(t, vote.title, {
-        id: `${props.id}:title`,
-        hover: TOPIC_LINK_HOVER,
-        target: { kind: 'leaves', path: topicPath(vote.id) },
-        font: props.questionFont,
-        lead: CARD.question.lead,
-      }),
+      topicTitle(t, item, { id: props.id, font: props.questionFont, lead: CARD.question.lead }),
       ...(item.summary !== null
         ? [
             paragraph(t, item.summary, {
@@ -279,14 +135,10 @@ export function ballot(t: Theme, item: CivicBallot, props: BallotProps): BoxElem
         : []),
       paragraph(t, copy.prompt, { step: STEPS.body, role: 'meta', weight: BOLD }),
       meta(t, copy.promptNote),
-      // Rows of at most `MAX_COLUMNS` cells, as the site's auto-fit grid lays them: no row wraps.
-      column(
-        { gap: t.space(2) },
-        chunked(answers, columns).map((cells) => row({ align: 'stretch', gap: t.space(2) }, cells))
-      ),
+      answers(t, item, { id: props.id, size: 'large' }),
       rule(t, 'hair'),
-      ...sourceLine,
-      paragraph(t, answeredHere, { step: STEPS.body, weight: BOLD }),
+      ...sourceLine(t, item, parts),
+      paragraph(t, answeredHere(item, parts), { step: STEPS.body, weight: BOLD }),
       rule(t, 'hair'),
       row({ justify: 'between', align: 'center', gap: t.space(3), wrap: true }, [
         ...step(props.previous, copy.previous, 'previous'),
