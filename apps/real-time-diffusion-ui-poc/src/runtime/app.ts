@@ -621,7 +621,10 @@ export async function main(): Promise<void> {
     } else if (target.act === 'locale') window.location.assign(localePath(target.locale));
     else if (target.act === 'locate') locate();
     else if (target.act === 'change') settleLocality({ ...desks.locality, asking: true });
-    else if (target.act === 'look') chooseLook(target.look);
+    else if (target.act === 'map') {
+      desks = { ...desks, map: { chosen: target.town } };
+      recompose();
+    } else if (target.act === 'look') chooseLook(target.look);
     else if (target.act === 'fold') {
       controlOpen = !(controlOpen ?? true);
       recompose();

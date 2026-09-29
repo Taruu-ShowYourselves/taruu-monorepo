@@ -24,6 +24,8 @@ export type Target =
   | { readonly kind: 'acts'; readonly act: 'dismiss' }
   /** Opens the locality desk's ask again, the town kept until another is chosen. */
   | { readonly kind: 'acts'; readonly act: 'change' }
+  /** The live map: a pin or a town row chooses the docket's town. */
+  | { readonly kind: 'acts'; readonly act: 'map'; readonly town: string }
   /** Brings a question of the day onto its desk's card, in place (the rail, prev, next). */
   | {
       readonly kind: 'acts';
@@ -63,7 +65,9 @@ export type Meta =
    * fill so they print as paper (a knockout, §13.3). Only the ink and the red
    * fill: the layout ink is the model's to paint.
    */
-  | { readonly role: 'fill'; readonly ink: Extract<Ink, 'ink' | 'red'> }
+  | { readonly role: 'fill'; readonly ink: Extract<Ink, 'ink' | 'red'>; readonly radius?: number }
+  /** The country: the Israel outline in the layout ink, fitted to the box at the desk's frame. */
+  | { readonly role: 'country' }
   /** A ledger instrument (`ledger-marks`): its strokes in the layout ink, scaled to the box. */
   | { readonly role: 'instrument'; readonly kind: LedgerMarkKind; readonly value: number | null }
   /** A motif plate (`field.ts`): its pattern in the layout ink over the box. */
@@ -95,6 +99,7 @@ const ROLES: ReadonlySet<string> = new Set([
   'instrument',
   'plate',
   'picture',
+  'country',
   'dot',
   'veil',
   'section',

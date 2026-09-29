@@ -10,6 +10,8 @@ import type { CivicBallot } from '@sync/civic/living-consensus/ballot';
 import type { ClosedRecord } from '@sync/civic/living-consensus/closed';
 import { buildScopes } from '@sync/civic/living-consensus/scopes';
 import { bestCivicCity, type ScoredSignal } from '@sync/civic/press/civic-score';
+import { pointForMunicipality } from '@sync/civic/press/israel-map';
+import { mapPins } from '@sync/civic/press/map-pins';
 import { NO_SCORES, type ScoreSource } from '@sync/civic/press/score-cards';
 import type { DeskState } from '../pages/desks';
 import type { FieldReadings } from '../pages/intro';
@@ -46,7 +48,7 @@ export async function readDesk(scope: string, signal: AbortSignal): Promise<Desk
 
 const NETWORK = '/api/stats/network';
 const REGISTRATIONS = '/api/stats/registrations';
-const ACTIVE_VOTES = '/api/votes?status=active';
+const ACTIVE_VOTES = '/api/votes?status=active&include=options';
 const SCORES = '/api/civic-scores';
 
 /** The scores route's body: the site's civic stats contracts, read for what the cards need. */
@@ -85,10 +87,19 @@ const scoresOf = (body: ScoresBody | null): ScoreSource => {
   };
 };
 
-/** A vote as the site's active list carries it: what the field reads off it. */
+/** A vote as the site's active list carries it: what the field and the map read off it. */
 interface ActiveVote extends ScoredSignal {
   readonly title: string;
+  readonly source?:
+    | (NonNullable<ScoredSignal['source']> & { readonly commentsCount?: number })
+    | null;
+  /** The option tallies, with `include=options`. */
+  readonly options?: readonly { readonly voteCount?: number }[];
 }
+
+/** Ballots cast on a vote: its options' tallies summed. */
+const ballotsOf = (vote: ActiveVote): number =>
+  (vote.options ?? []).reduce((sum, option) => sum + (option.voteCount ?? 0), 0);
 
 /**
  * The opening's field (§13.7): the site's public ledger - the network's
@@ -134,5 +145,11 @@ export async function readField(
     dust: towns,
     towns: buildScopes(addressed),
     scores: scoresOf(scores),
+    map: mapPins(
+      votes.map((vote) => ({ ...vote, ballots: ballotsOf(vote) })),
+      pointForMunicipality,
+      nationalScope,
+      count(registrations?.stats?.registeredTotal) ?? 0
+    ),
   };
 }

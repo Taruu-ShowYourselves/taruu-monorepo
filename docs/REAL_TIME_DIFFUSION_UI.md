@@ -850,16 +850,30 @@ same modules, its parts named as the site names them:
   down), the instrument at its magnitude, the track whose bar runs from the
   drawn zero by the deviation, the scope line. The card's border, the
   track's ground and the stage's radial wash are under the floor.
-- **The map desk** (composed here; §11 held it out while it was a live
-  visualisation - its pins and figures are copy and choices): the Israel
-  outline (`ISRAEL_MAP_PATH`, curves in the draw contract) in the layout
-  channel on the start column, its pins as red discs with the count beside
-  them at the floor (`pointForMunicipality`), the busiest town named; the
-  kicker, headline, lede, the figures, the chosen town's card (open topics as
-  hair-ruled lines, the desk link) and the town list on the end column; the
-  legend at the foot. A pin and a town row are choices that choose the card's
-  town (`acts map`), recomposing the section; the site's wheel and drag zoom
-  are not ported.
+- **The map desk** (`pages/map-desk.ts`; §11 held it out while it was a live
+  visualisation - its pins and figures are copy and choices): one spread a
+  viewport less the nav tall under a heavy rule, the reading column
+  (20-34rem) at the start and the country beside it, stacked under 800 CSS
+  px. The country is a `country` box at the desk frame's aspect
+  (`@sync/civic/press/israel-map`: the outline's points, `DESK_FRAME`, the
+  1.6 px non-scaling stroke) drawn as one closed stroke in the layout ink;
+  its pins come from the shared `mapPins` (`map-pins.ts`: one per town from
+  the open votes with option tallies, hottest first, the national rows and
+  unplaceable towns left off; the site's `IsraelMapDesk` reads the same
+  builder), each a rounded red knockout of `pinRadius` at its projected
+  point with the count punched in past one topic, inside a choice the
+  layout's 44 px floor wide; the chosen town's pin in the ink, last, its
+  name on a plate above it held inside the frame; the legend under a hair.
+  The reading: the kicker with its square, the headline, the standfirst in
+  the soft ink, the ruled figures (the signups in the red; the ballots only
+  once someone has voted), the chosen town's docket on its rounded card
+  (name and count in the red, its agenda in hair-ruled rows as far as the
+  list's height holds, the ballots at the end, the desk link over its
+  hair), and the ranked town list, the chosen row marked by the red rule at
+  its start. The town opens on the reader's choice (`acts map` from a pin or
+  a row, `desks.map.chosen`), else their home's pin or the nearest active
+  town (`homePick`), else the hottest. The site's wheel, drag and button
+  zoom are not ported.
 - **Colophon** (dark, §13.3): the subscribe half - the kicker with its square,
   the accented headline (its second line red), the live flag as a red band, the
   field label, the field with the red "הירשמו" knockout - over the rule; the
@@ -954,7 +968,17 @@ heading and does not print.
   (full height; six cards at a laptop inside the full-bleed stage, clear of
   the copy's centre and its door, every demo stamped, the door punched from
   the red; a measured score unstamped and a down band in the red; four cards
-  stacked in two rows under the copy on a phone).
+  stacked in two rows under the copy on a phone), the map's pins
+  (`map-pins.test.ts`: one per town with its topics hottest first, the
+  national and unplaceable rows off, the figures; the reader's town, the
+  nearest active one or the hottest opens), the map desk (the reading at the
+  start and the country beside it at the frame's aspect, stacked on a phone;
+  the hottest town's docket, its pin in the ink with its name above and its
+  row marked, pins as choices of the docket over the floor-wide target, the
+  count only past one topic, a chosen town's docket and desk link), the
+  guide's country (one closed stroke in the layout ink through every point
+  of the outline) and a rounded fill (its sheet filled along the rounded
+  path, its count punched).
 - Browser: **A7 parity** - the readable page's section census (order, each
   section's share of the document height in effective px, viewport-relative
   sections normalised) against the canvas's plan, within a tolerance token; a

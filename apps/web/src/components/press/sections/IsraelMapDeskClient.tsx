@@ -2,8 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { MUNICIPALITY_GEO } from '@sync/shared';
-import { ISRAEL_MAP_PATH } from '@/components/press/CinematicIntro/israel-map';
+import {
+  DESK_FRAME,
+  DESK_VIEWBOX,
+  ISRAEL_MAP_PATH,
+  LABEL_HALF,
+} from '@/components/press/CinematicIntro/israel-map';
+import { homePick, pinRadius, type MapPin, type MapStats } from '@sync/civic/press/map-pins';
 import { municipalityHref } from '@/components/uikit/municipality-link';
 import { getStoredMunicipality, LOCALITY_EVENT } from '@/lib/locality';
 import { chime } from '@/lib/feedback/chime';
@@ -11,28 +16,7 @@ import type { Locale } from '@/lib/i18n';
 import { MAP_COPY as COPY } from '@sync/civic/press/IsraelMap.copy';
 import styles from './IsraelMapDesk.module.css';
 
-/** One municipality on the map: place, weight, and its open topics. */
-export interface MapPin {
-  name: string;
-  x: number;
-  y: number;
-  /** Hottest topic's 0-100 heat - drives the pulse and the default pick. */
-  heat: number;
-  count: number;
-  /** Hottest-first topic headlines with their ballot tallies, capped server-side. */
-  topics: { title: string; ballots: number }[];
-}
-
-/** Platform-wide aggregates printed as the section's figures. */
-export interface MapStats {
-  signups: number;
-  topics: number;
-  towns: number;
-  ballots: number;
-}
-
-/** Pin radius from topic count: legible floor, capped so Tel Aviv cannot eclipse the Galilee. */
-const pinRadius = (count: number) => 4.5 + Math.min(6, count * 1.5);
+export type { MapPin, MapStats } from '@sync/civic/press/map-pins';
 
 /* ---- Walking into the map -------------------------------------------------
    Gush Dan prints as one knot of overlapping pins at country scale, so the
@@ -49,18 +33,9 @@ const pinRadius = (count: number) => 4.5 + Math.min(6, count * 1.5);
  * drawing's own coordinates, so nothing about the pins moves: the same ink
  * simply fills the box it is given.
  */
-const DESK_VIEWBOX = '26 8 234 694';
 
 /** The country's own frame, read off the desk's viewBox. */
-const VIEWBOX = (() => {
-  const [minX, minY, width, height] = DESK_VIEWBOX.trim()
-    .split(/\s+/)
-    .map(Number);
-  return { minX, minY, width, height };
-})();
-
-/** Half the printed width of a pin's name plate, in drawing units. */
-const LABEL_HALF = 70;
+const VIEWBOX = DESK_FRAME;
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 8;
@@ -118,49 +93,13 @@ function useCountUp(target: number, run: boolean) {
   return value;
 }
 
-/** Roster entry for a town, by canonical name or any alias the reader typed. */
-const geoOf = (name: string) =>
-  MUNICIPALITY_GEO.find(
-    (entry) => entry.name === name || entry.aliases.includes(name),
-  );
-
-/**
- * The town the map should open on for this reader: their own town when it
- * has open topics, otherwise the active town nearest to home. Squared
- * equirectangular distance - ordering is all that matters at this scale.
- */
-function homePick(pins: MapPin[]): string | null {
-  const home = getStoredMunicipality();
-  if (!home) return null;
-  if (pins.some((pin) => pin.name === home)) return home;
-
-  const homeGeo = geoOf(home);
-  if (!homeGeo) return null;
-  const stretch = Math.cos((homeGeo.lat * Math.PI) / 180);
-
-  let best: string | null = null;
-  let bestDistance = Infinity;
-  for (const pin of pins) {
-    const pinGeo = geoOf(pin.name);
-    if (!pinGeo) continue;
-    const dLat = pinGeo.lat - homeGeo.lat;
-    const dLng = (pinGeo.lng - homeGeo.lng) * stretch;
-    const distance = dLat * dLat + dLng * dLng;
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      best = pin.name;
-    }
-  }
-  return best;
-}
-
 export function IsraelMapDeskClient({
   locale = 'he',
   pins,
   stats,
 }: {
   locale?: Locale;
-  pins: MapPin[];
+  pins: readonly MapPin[];
   stats: MapStats;
 }) {
   const t = COPY[locale];
@@ -191,7 +130,7 @@ export function IsraelMapDeskClient({
         observer.disconnect();
         setSeen(true);
       },
-      { threshold: 0.25 },
+      { threshold: 0.25 }
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -205,7 +144,7 @@ export function IsraelMapDeskClient({
   useEffect(() => {
     const follow = () => {
       if (userPicked.current) return;
-      const home = homePick(pins);
+      const home = homePick(pins, getStoredMunicipality());
       if (home) setActive(home);
     };
     follow();
@@ -297,9 +236,7 @@ export function IsraelMapDeskClient({
       if (inward ? k >= MAX_ZOOM : k <= MIN_ZOOM) return;
       event.preventDefault();
       event.stopPropagation();
-      const pixels =
-        event.deltaY *
-        (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1);
+      const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1);
       const gain = event.ctrlKey || event.metaKey ? 0.01 : 0.0022;
       zoomAt(Math.exp(-pixels * gain), event.clientX, event.clientY);
     };
@@ -321,7 +258,7 @@ export function IsraelMapDeskClient({
             k: prev.k,
             x: VIEWBOX.minX + VIEWBOX.width / 2 - prev.k * pin.x,
             y: VIEWBOX.minY + VIEWBOX.height / 2 - prev.k * pin.y,
-          }),
+          })
     );
   }, [active, pins]);
 
@@ -365,16 +302,13 @@ export function IsraelMapDeskClient({
       const spread = Math.hypot(a.x - b.x, a.y - b.y) || 1;
       const middle = toLocal((a.x + b.x) / 2, (a.y + b.y) / 2);
       if (!middle) return;
-      const k = Math.min(
-        MAX_ZOOM,
-        Math.max(MIN_ZOOM, (start.k * spread) / start.spread),
-      );
+      const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (start.k * spread) / start.spread));
       setView(
         clampView({
           k,
           x: middle.x - k * start.cx,
           y: middle.y - k * start.cy,
-        }),
+        })
       );
       return;
     }
@@ -390,7 +324,7 @@ export function IsraelMapDeskClient({
         ...prev,
         x: prev.x + (to.x - from.x),
         y: prev.y + (to.y - from.y),
-      }),
+      })
     );
   };
 
@@ -436,7 +370,7 @@ export function IsraelMapDeskClient({
             if (scrollGlow.current) window.clearTimeout(scrollGlow.current);
             scrollGlow.current = window.setTimeout(
               () => column.removeAttribute('data-scrolling'),
-              700,
+              700
             );
           }}
         >
@@ -462,15 +396,11 @@ export function IsraelMapDeskClient({
               <dt className={styles.figureLabel}>{t.figSignups}</dt>
             </div>
             <div className={styles.figure}>
-              <dd className={styles.figureNum}>
-                {fmt.format(seen ? liveTopics : stats.topics)}
-              </dd>
+              <dd className={styles.figureNum}>{fmt.format(seen ? liveTopics : stats.topics)}</dd>
               <dt className={styles.figureLabel}>{t.figTopics}</dt>
             </div>
             <div className={styles.figure}>
-              <dd className={styles.figureNum}>
-                {fmt.format(seen ? liveTowns : stats.towns)}
-              </dd>
+              <dd className={styles.figureNum}>{fmt.format(seen ? liveTowns : stats.towns)}</dd>
               <dt className={styles.figureLabel}>{t.figTowns}</dt>
             </div>
             {/* A bold zero is a countdown that never started - the ballots
@@ -498,16 +428,12 @@ export function IsraelMapDeskClient({
                       <span key={current.name} className={styles.docketName}>
                         {current.name}
                       </span>
-                      <span className={styles.docketCount}>
-                        {t.topicsUnit(current.count)}
-                      </span>
+                      <span className={styles.docketCount}>{t.topicsUnit(current.count)}</span>
                     </h3>
                     <ol className={styles.docketList}>
                       {current.topics.map((topic) => (
                         <li key={topic.title} className={styles.docketItem}>
-                          <span className={styles.docketTitle}>
-                            {topic.title}
-                          </span>
+                          <span className={styles.docketTitle}>{topic.title}</span>
                           {topic.ballots > 0 ? (
                             <strong className={styles.docketBallots}>
                               {t.ballotsUnit(fmt.format(topic.ballots))}
@@ -516,12 +442,8 @@ export function IsraelMapDeskClient({
                         </li>
                       ))}
                     </ol>
-                    <Link
-                      className={styles.deskLink}
-                      href={municipalityHref(current.name, locale)}
-                    >
-                      {t.deskLink} {current.name}{' '}
-                      <span aria-hidden>{t.deskGlyph}</span>
+                    <Link className={styles.deskLink} href={municipalityHref(current.name, locale)}>
+                      {t.deskLink} {current.name} <span aria-hidden>{t.deskGlyph}</span>
                     </Link>
                   </>
                 ) : null}
@@ -537,9 +459,7 @@ export function IsraelMapDeskClient({
                     onClick={() => pick(pin.name)}
                   >
                     <span className={styles.townName}>{pin.name}</span>
-                    <span className={styles.townCount}>
-                      {t.topicsUnit(pin.count)}
-                    </span>
+                    <span className={styles.townCount}>{t.topicsUnit(pin.count)}</span>
                   </button>
                 ))}
               </nav>
@@ -575,10 +495,7 @@ export function IsraelMapDeskClient({
                     so they sit on top of their neighbours rather than under
                     them, sliced in half. */}
                 {[...pins]
-                  .sort(
-                    (a, b) =>
-                      Number(a.name === active) - Number(b.name === active),
-                  )
+                  .sort((a, b) => Number(a.name === active) - Number(b.name === active))
                   .map((pin) => (
                     <g
                       key={pin.name}
@@ -599,14 +516,8 @@ export function IsraelMapDeskClient({
                           pick(pin.name);
                         }}
                       />
-                      <circle
-                        className={styles.pinHalo}
-                        r={pinRadius(pin.count) + 4}
-                      />
-                      <circle
-                        className={styles.pinCore}
-                        r={pinRadius(pin.count)}
-                      />
+                      <circle className={styles.pinHalo} r={pinRadius(pin.count) + 4} />
+                      <circle className={styles.pinCore} r={pinRadius(pin.count)} />
                       {/* The count printed in the pin, when there is more than
                         one thing to count. */}
                       {pin.count > 1 ? (
@@ -632,11 +543,7 @@ export function IsraelMapDeskClient({
                            sliced in half by the edge. */
                           x={Math.min(
                             Math.max(-LABEL_HALF, VIEWBOX.minX + 2 - pin.x),
-                            VIEWBOX.minX +
-                              VIEWBOX.width -
-                              2 -
-                              2 * LABEL_HALF -
-                              pin.x,
+                            VIEWBOX.minX + VIEWBOX.width - 2 - 2 * LABEL_HALF - pin.x
                           )}
                           y={-(pinRadius(pin.count) + 7) - 15}
                           width={2 * LABEL_HALF}

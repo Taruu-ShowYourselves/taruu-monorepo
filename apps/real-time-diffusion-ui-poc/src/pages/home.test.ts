@@ -1,4 +1,6 @@
 import type { CivicBallot } from '@sync/civic/living-consensus/ballot';
+import { DESK_FRAME, pointForMunicipality } from '@sync/civic/press/israel-map';
+import { mapPins } from '@sync/civic/press/map-pins';
 import { loadYoga, type Yoga } from 'yoga-layout/load';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { metaOf, theme } from '../components';
@@ -49,6 +51,7 @@ const withTown: Desks = {
   },
   national: { kind: 'ready', ballots: [], record: null },
   showing: { local: null, national: null },
+  map: { chosen: null },
   now: NOW,
 };
 
@@ -57,6 +60,7 @@ const asking: Desks = {
   local: { kind: 'loading' },
   national: { kind: 'loading' },
   showing: { local: null, national: null },
+  map: { chosen: null },
   now: NOW,
 };
 
@@ -144,8 +148,8 @@ describe('the homepage', () => {
       const square = Math.round(width) === Math.round(height);
       return meta?.role === 'fill' && meta.ink === 'red' && box.children.length === 0 && square;
     });
-    // The locality desk, the Knesset desk and the colophon tick their kickers; the town desk does not.
-    expect(ticks).toHaveLength(3);
+    // The locality desk, the Knesset desk, the map desk and the colophon tick their kickers; the town desk does not.
+    expect(ticks).toHaveLength(4);
     expect(new Set(ticks.map((tick) => Math.round(tick.rect.width))).size).toBe(1);
   });
 
@@ -395,6 +399,79 @@ describe('the homepage', () => {
       phoneCopy.y + phoneCopy.height - 1
     );
     expect(new Set(stacked.map((card) => Math.round(card.rect.y))).size).toBe(2);
+  });
+
+  it('sets the map desk as the country beside the reading at a laptop, its pins choices of the docket, stacked on a phone', () => {
+    const t = theme('he', INK_RATIO);
+    const map = mapPins(
+      [
+        { title: 'חניה', municipality: 'חיפה', ballots: 3, source: null },
+        { title: 'חוף', municipality: 'בת ים', ballots: 0, source: { commentsCount: 9 } },
+        { title: 'גנים', municipality: 'בת ים', ballots: 2, source: null },
+      ],
+      pointForMunicipality,
+      'כנסת ישראל',
+      12
+    );
+    const at = (cssWidth: number, desks: Desks = asking) => {
+      const width = Math.round(cssWidth * t.zoom);
+      return layout(
+        homePage(
+          t,
+          { width, height: 960 },
+          { locale: 'he', desks, field: { ...NO_FIELD, map }, mandate: [] }
+        ).root,
+        { width, direction: 'rtl' },
+        yoga,
+        measurer
+      );
+    };
+    const find = (laid: Laid, id: string) => [...walk(laid)].find((box) => box.element.id === id)!;
+    const laptop = at(1536);
+    const reading = find(laptop, 'map-desk:reading').rect;
+    const field = find(laptop, 'map-desk:field').rect;
+    // The reading column at the start (the right, in Hebrew), the country beside it.
+    expect(reading.x).toBeGreaterThan(field.x + field.width - 1);
+    expect(Math.abs(reading.y - field.y)).toBeLessThan(2);
+    // The country's box keeps the desk frame's aspect; the outline is drawn in it.
+    const country = find(laptop, 'map-desk:map').rect;
+    expect(country.width / country.height).toBeCloseTo(DESK_FRAME.width / DESK_FRAME.height, 2);
+    expect(metaOf(find(laptop, 'map-desk:country').element)).toEqual({ role: 'country' });
+    // Bat Yam is the hottest: its docket opens, its pin is the ink one with its name over it, its row marked.
+    expect(runsOf(find(laptop, 'map-desk:docket:town'))).toEqual(['בת ים']);
+    const pin = find(laptop, 'map-desk:pin:בת ים');
+    expect(metaOf(pin.element)).toEqual({
+      role: 'choice',
+      target: { kind: 'acts', act: 'map', town: 'בת ים' },
+    });
+    expect(metaOf(pin.children[0]!.element)).toMatchObject({ role: 'fill', ink: 'ink' });
+    expect(metaOf(find(laptop, 'map-desk:pin:חיפה').children[0]!.element)).toMatchObject({
+      role: 'fill',
+      ink: 'red',
+    });
+    // Every pin's hit target is at least the layout's floor, and centred on its point.
+    expect(pin.rect.width).toBeGreaterThanOrEqual(44 * t.zoom - 1);
+    const label = find(laptop, 'map-desk:pin-label').rect;
+    expect(label.y + label.height).toBeLessThanOrEqual(pin.rect.y + pin.rect.height / 2);
+    // Haifa is one topic: no count in its pin; Bat Yam's carries its two.
+    expect(find(laptop, 'map-desk:pin:חיפה').children[0]!.children).toHaveLength(0);
+    expect(runsOf(find(laptop, 'map-desk:pin:בת ים').children[0]!.children[0]!)).toEqual(['2']);
+    // Choosing Haifa opens its docket.
+    const haifa = at(1536, { ...asking, map: { chosen: 'חיפה' } });
+    expect(runsOf(find(haifa, 'map-desk:docket:town'))).toEqual(['חיפה']);
+    expect(metaOf(find(haifa, 'map-desk:docket:desk').element)).toEqual({
+      role: 'choice',
+      target: { kind: 'leaves', path: `municipality/${encodeURIComponent('חיפה')}` },
+    });
+    // On a phone the country sets under the reading.
+    const phone = at(390);
+    const phoneReading = find(phone, 'map-desk:reading').rect;
+    const phoneField = find(phone, 'map-desk:field').rect;
+    expect(phoneField.y).toBeGreaterThan(phoneReading.y + phoneReading.height - 1);
+
+    function runsOf(box: Laid): string[] {
+      return box.element.kind === 'text' ? box.element.runs.map((run) => run.text) : [];
+    }
   });
 
   for (const locale of ['he', 'en'] as const) {

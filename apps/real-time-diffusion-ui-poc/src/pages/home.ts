@@ -65,6 +65,7 @@ import type { BoxElement, Element, Style, TextElement } from '../layout';
 import { CSS_REM, fluid, type Fluid, type Surface } from '../tokens';
 import type { DeskName, Desks, DeskState, Locality } from './desks';
 import { opening, rulers, slotInset, type OpeningInput, type Rulers } from './intro';
+import { mapDesk } from './map-desk';
 
 export interface HomeInput extends OpeningInput {
   readonly desks: Desks;
@@ -93,6 +94,7 @@ export const HOME_SECTIONS = [
   'knesset-desk',
   'join',
   'claim',
+  'map-desk',
   'colophon',
 ] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
@@ -1218,6 +1220,7 @@ export function homePage(t: Theme, frame: FrameSize, input: HomeInput): HomePage
     nationalDesk(t, locale, desks, wide),
     join(t, locale, frame),
     claim(t, locale, town, frame, input.field.scores),
+    mapDesk(t, locale, frame, input.field.map, desks),
     colophon(t, locale),
   ];
   const surfaces = new Map<string, Surface>();

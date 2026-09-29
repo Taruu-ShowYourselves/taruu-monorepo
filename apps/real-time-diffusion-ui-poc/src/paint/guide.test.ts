@@ -1,3 +1,4 @@
+import { DESK_FRAME, ISRAEL_OUTLINE } from '@sync/civic/press/israel-map';
 import { loadYoga, type Yoga } from 'yoga-layout/load';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -5,6 +6,7 @@ import {
   card,
   choice,
   column,
+  country,
   door,
   dot,
   filled,
@@ -399,6 +401,69 @@ describe('the guide', () => {
         (c.args[1] as number) < second.y + second.height
     );
     expect(lines.length).toBeGreaterThan(3);
+  });
+
+  it('strokes the country through every point of the outline in the layout ink, and fills a rounded pin along its path with the count punched', () => {
+    const font = t.font(0, 'meta');
+    const pin = filled(
+      'red',
+      { width: 40, height: 40, align: 'center', justify: 'center' },
+      [text(runsOf('7', font), { lineHeight: t.lineHeight(font) })],
+      { radius: 20 }
+    );
+    const laid = layout(
+      column({ width: 800 }, [country({ width: 234, height: 694 }), pin]),
+      { width: 800, direction: 'rtl' },
+      yoga,
+      measurer
+    );
+    const { context, calls } = recorder();
+    const scratch = sheets();
+    drawGuide(
+      context,
+      laid,
+      { x: 0, y: 0, width: 800, height: 2000 },
+      { measurer, direction: 'rtl', zoom: t.zoom, sheet: scratch.sheet }
+    );
+    // One closed stroke: a move, a line to every other point, then the close and the stroke.
+    const strokeAt = calls.findIndex((c) => c.op === 'stroke');
+    expect(strokeAt).toBeGreaterThan(0);
+    const path = calls.slice(0, strokeAt);
+    expect(path.filter((c) => c.op === 'moveTo')).toHaveLength(1);
+    expect(path.filter((c) => c.op === 'lineTo')).toHaveLength(ISRAEL_OUTLINE.length - 1);
+    expect(path.filter((c) => c.op === 'closePath')).toHaveLength(1);
+    expect(context.strokeStyle).toBe(MARK_INK);
+    // The first point lands at the frame's origin scaled to the box; every point inside the box.
+    const countryBox = laid.children[0]!.rect;
+    const scale = countryBox.width / DESK_FRAME.width;
+    const first = path.find((c) => c.op === 'moveTo')!.args as number[];
+    expect(first[0]).toBeCloseTo(
+      countryBox.x + (ISRAEL_OUTLINE[0]!.x - DESK_FRAME.minX) * scale,
+      5
+    );
+    for (const c of path.filter((c) => c.op === 'lineTo')) {
+      const [x, y] = c.args as number[];
+      expect(x).toBeGreaterThanOrEqual(countryBox.x - 1);
+      expect(x).toBeLessThanOrEqual(countryBox.x + countryBox.width + 1);
+      expect(y).toBeGreaterThanOrEqual(countryBox.y - 1);
+      expect(y).toBeLessThanOrEqual(countryBox.y + countryBox.height + 1);
+    }
+    // The pin's sheet is filled along a rounded path (four arcs), not a rect; its count punched.
+    expect(scratch.made).toHaveLength(1);
+    const sheet = scratch.made[0]!;
+    expect(
+      sheet.calls.filter((c) => c.op === 'fillRect' && c.composite === 'source-over')
+    ).toHaveLength(0);
+    expect(sheet.calls.filter((c) => c.op === 'arc' && c.composite === 'source-over')).toHaveLength(
+      4
+    );
+    expect(sheet.calls.find((c) => c.op === 'fill')).toMatchObject({
+      ink: RED_INK,
+      composite: 'source-over',
+    });
+    expect(
+      sheet.calls.filter((c) => c.op === 'fillText' && c.composite === 'destination-out')
+    ).toHaveLength(1);
   });
 
   it('lays a card and a wash on their own paper, over what the field drew', () => {

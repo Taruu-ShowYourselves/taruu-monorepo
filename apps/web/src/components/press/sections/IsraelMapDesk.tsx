@@ -3,13 +3,10 @@ import { KNESSET_SCOPE } from '@sync/shared';
 import { activeVotesWithOptions } from '@/server/read/active-votes';
 import { countRegisteredUsers } from '@/lib/supabase/db';
 import { pointForMunicipality } from '@/components/press/CinematicIntro/israel-map';
-import { hotnessOf, reactionsTotalOf } from '@sync/shared';
+import { reactionsTotalOf } from '@sync/shared';
+import { mapPins } from '@sync/civic/press/map-pins';
 import type { Locale } from '@/lib/i18n';
-import {
-  IsraelMapDeskClient,
-  type MapPin,
-  type MapStats,
-} from './IsraelMapDeskClient';
+import { IsraelMapDeskClient } from './IsraelMapDeskClient';
 
 /**
  * The live map - the whole country's open ledger, drawn as the country.
@@ -24,18 +21,17 @@ import {
  * Data is the request-memoised ledger every other desk reads, plus the
  * platform-wide registration aggregate - a public count with nothing
  * per-user in it (the same number /api/stats/registrations serves). The
- * page revalidates every minute, which is what "live" means here.
+ * page revalidates every minute, which is what "live" means here. The pins
+ * themselves come from the shared `mapPins`, the builder the diffusion
+ * canvas reads the same ledger through.
  */
 
 /** Ballots cast on one vote, read off the embedded option rows. The raw
  *  Supabase embed carries snake_case columns whatever the declared type
  *  says, so read both spellings. */
-function ballotsOf(
-  options: { votes?: number; voteCount?: number; vote_count?: number }[]
-) {
+function ballotsOf(options: { votes?: number; voteCount?: number; vote_count?: number }[]) {
   return options.reduce(
-    (sum, option) =>
-      sum + (option.votes ?? option.vote_count ?? option.voteCount ?? 0),
+    (sum, option) => sum + (option.votes ?? option.vote_count ?? option.voteCount ?? 0),
     0
   );
 }
@@ -47,74 +43,24 @@ export async function IsraelMapDesk({ locale = 'he' }: { locale?: Locale }) {
     countRegisteredUsers().catch(() => 0),
   ]);
 
-  /* One pin per municipality, carrying its open topics hottest-first. The
-     national (Knesset) rows have no single place on a map and stay off it -
-     the section is captioned as the municipal ledger. */
-  const byMuni = new Map<
-    string,
-    {
-      x: number;
-      y: number;
-      heat: number;
-      topics: { title: string; heat: number; ballots: number }[];
-    }
-  >();
-
-  let ballotsTotal = 0;
-  let topicsTotal = 0;
-
-  for (const vote of votes) {
-    const muni = vote.municipality_id;
-    if (!muni || muni === KNESSET_SCOPE) continue;
-    const point = pointForMunicipality(muni);
-    if (!point) continue;
-
-    const reactions = (vote.source?.reactions ?? {}) as Record<string, number>;
-    const heat = vote.source
-      ? hotnessOf(vote.source.comments_count ?? 0, reactionsTotalOf(reactions))
-      : 0;
-    const ballots = ballotsOf(vote.options ?? []);
-    ballotsTotal += ballots;
-    topicsTotal += 1;
-
-    const entry = byMuni.get(muni);
-    if (entry) {
-      entry.heat = Math.max(entry.heat, heat);
-      entry.topics.push({ title: vote.title, heat, ballots });
-    } else {
-      byMuni.set(muni, {
-        x: point.x,
-        y: point.y,
-        heat,
-        topics: [{ title: vote.title, heat, ballots }],
-      });
-    }
-  }
-
-  const pins: MapPin[] = [...byMuni.entries()]
-    .map(([name, entry]) => ({
-      name,
-      x: entry.x,
-      y: entry.y,
-      heat: entry.heat,
-      count: entry.topics.length,
-      topics: entry.topics
-        .sort((a, b) => b.heat - a.heat)
-        /* The docket scrolls now, so it carries the town's real agenda
-           rather than a four-line teaser; the cap only guards the payload. */
-        .slice(0, 24)
-        .map((t) => ({ title: t.title, ballots: t.ballots })),
-    }))
-    /* Hottest town first: it is the default selection, and the list column
-       prints in this order. */
-    .sort((a, b) => b.heat - a.heat || b.count - a.count);
-
-  const stats: MapStats = {
-    signups,
-    topics: topicsTotal,
-    towns: pins.length,
-    ballots: ballotsTotal,
-  };
+  const { pins, stats } = mapPins(
+    votes.map((vote) => ({
+      title: vote.title,
+      municipality: vote.municipality_id,
+      source: vote.source
+        ? {
+            commentsCount: vote.source.comments_count ?? 0,
+            reactionsTotal: reactionsTotalOf(
+              (vote.source.reactions ?? {}) as Record<string, number>
+            ),
+          }
+        : null,
+      ballots: ballotsOf(vote.options ?? []),
+    })),
+    pointForMunicipality,
+    KNESSET_SCOPE,
+    signups
+  );
 
   return <IsraelMapDeskClient locale={locale} pins={pins} stats={stats} />;
 }

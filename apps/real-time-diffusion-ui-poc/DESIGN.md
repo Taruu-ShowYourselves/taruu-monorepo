@@ -220,3 +220,8 @@ canvas.
   the glyph ink where the site turns it red on a down band; the arrow of a
   flat band prints in the ink, not the soft ink; the chapter's door is a
   square-cornered knockout where the site rounds it.
+- The map desk prints without the site's zoom (wheel, drag, pinch and the
+  foot's buttons), the pins' landing and the figures' count-up; the country's
+  paper-box fill and the chosen town row's paper-box ground are paper; a
+  pin's paper ring and the chosen pin's halo are not drawn; the docket holds
+  as many rows as its height, with no scroll for the rest.

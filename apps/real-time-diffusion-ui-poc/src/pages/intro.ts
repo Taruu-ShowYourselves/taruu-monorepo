@@ -30,6 +30,7 @@ import {
   type LedgerMetricKey,
 } from '@sync/civic/press/field';
 import { INTRO_COPY, type IntroCopy } from '@sync/civic/press/Intro.copy';
+import { NO_MAP, type MapReadings } from '@sync/civic/press/map-pins';
 import { NO_SCORES, type ScoreSource } from '@sync/civic/press/score-cards';
 import { INTRO_SOCIALS } from '@sync/civic/press/socials';
 import { OPENING_COPY } from '@sync/civic/press/thesisBeats';
@@ -73,6 +74,8 @@ export interface FieldReadings {
   readonly towns: readonly CivicScope[];
   /** The civic scores the claim's cards stand on. */
   readonly scores: ScoreSource;
+  /** The live map: every open municipal topic pinned to its town, and the figures. */
+  readonly map: MapReadings;
 }
 
 export const NO_FIELD: FieldReadings = {
@@ -87,6 +90,7 @@ export const NO_FIELD: FieldReadings = {
   dust: [],
   towns: [],
   scores: NO_SCORES,
+  map: NO_MAP,
 };
 
 export interface OpeningInput {

@@ -313,13 +313,25 @@ export const card = (
 export const ground = (style: Style, children: readonly Element[], named: Named = {}): BoxElement =>
   box(style, children, { ...named, meta: { role: 'paper' } });
 
-/** A filled box: `ink` over its rect, its glyphs punched to paper. */
+/** A filled box: `ink` over its rect (rounded where the site rounds it), its glyphs punched to paper. */
 export const filled = (
   ink: 'ink' | 'red',
   style: Style,
   children: readonly Element[],
-  named: Named = {}
-): BoxElement => box(style, children, { ...named, meta: { role: 'fill', ink } });
+  framing: Framing = {}
+): BoxElement =>
+  box(style, children, {
+    ...namedOf(framing),
+    meta: {
+      role: 'fill',
+      ink,
+      ...(framing.radius !== undefined ? { radius: framing.radius } : {}),
+    },
+  });
+
+/** The country: the Israel outline fitted to its box, in the layout ink. */
+export const country = (style: Style, named: Named = {}): BoxElement =>
+  box(style, [], { ...named, meta: { role: 'country' } });
 
 /** A box under the site's opacity `alpha`: printed whole above the veil floor, not at all below it. */
 export const veil = (

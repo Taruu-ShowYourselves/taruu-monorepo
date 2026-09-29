@@ -45,6 +45,8 @@ export interface Desks {
   readonly national: DeskState;
   /** The question each desk shows on its card: a vote id, or null for the day's first. */
   readonly showing: Readonly<Record<DeskName, string | null>>;
+  /** The live map: the town whose docket the reader chose, or null for the map's own pick. */
+  readonly map: { readonly chosen: string | null };
   /** The civic clock the compositions read time left against. */
   readonly now: number;
 }
@@ -56,5 +58,6 @@ export const NO_DESKS: Desks = {
   local: DESK_LOADING,
   national: DESK_LOADING,
   showing: { local: null, national: null },
+  map: { chosen: null },
   now: 0,
 };

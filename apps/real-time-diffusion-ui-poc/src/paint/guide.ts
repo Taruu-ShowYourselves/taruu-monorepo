@@ -26,6 +26,7 @@ import {
   type DrawContext,
   type SheetFactory,
 } from './contract';
+import { DESK_FRAME, ISRAEL_OUTLINE, OUTLINE_STROKE_PX } from '@sync/civic/press/israel-map';
 import { drawInstrument } from './instruments';
 import { drawMark } from './marks';
 import { drawPicture, type Plate } from './pictures';
@@ -157,7 +158,11 @@ function drawBox(context: DrawContext, box: Laid, frame: Rect, paint: PaintConte
   const { rect } = box;
   if (meta?.role === 'veil' && !prints(meta.alpha)) return;
   if (meta?.role === 'fill') {
-    drawFill(context, box, INKS[meta.ink], paint);
+    drawFill(context, box, INKS[meta.ink], paint, meta.radius);
+    return;
+  }
+  if (meta?.role === 'country') {
+    drawCountry(context, rect, paint.zoom);
     return;
   }
   if (meta?.role === 'mark') {
@@ -200,7 +205,13 @@ function drawBox(context: DrawContext, box: Laid, frame: Rect, paint: PaintConte
  * A knockout: the fill on a scratch sheet, every glyph and rule under it
  * punched out (`destination-out`), the sheet laid on the guide under multiply.
  */
-function drawFill(context: DrawContext, box: Laid, ink: string, paint: PaintContext): void {
+function drawFill(
+  context: DrawContext,
+  box: Laid,
+  ink: string,
+  paint: PaintContext,
+  radius = 0
+): void {
   const { x, y, width, height } = box.rect;
   const sheet = paint.sheet(Math.ceil(width), Math.ceil(height));
   const scratch = sheet.context;
@@ -208,7 +219,10 @@ function drawFill(context: DrawContext, box: Laid, ink: string, paint: PaintCont
   scratch.textBaseline = 'alphabetic';
   scratch.globalCompositeOperation = 'source-over';
   scratch.fillStyle = ink;
-  scratch.fillRect(0, 0, width, height);
+  if (radius > 0) {
+    rounded(scratch, { x: 0, y: 0, width, height }, radius);
+    scratch.fill();
+  } else scratch.fillRect(0, 0, width, height);
   scratch.globalCompositeOperation = 'destination-out';
   scratch.save();
   scratch.translate(-x, -y);
@@ -223,6 +237,27 @@ function drawFill(context: DrawContext, box: Laid, ink: string, paint: PaintCont
   for (const child of box.children) punch(child);
   scratch.restore();
   context.drawImage(sheet.image, x, y);
+}
+
+/**
+ * The country: the Israel outline (`ISRAEL_OUTLINE`) fitted to its box from
+ * the desk's frame, one closed stroke in the layout ink at the site's
+ * non-scaling width; its paper-box fill is paper here.
+ */
+function drawCountry(context: DrawContext, rect: Rect, zoom: number): void {
+  const scale = Math.min(rect.width / DESK_FRAME.width, rect.height / DESK_FRAME.height);
+  context.strokeStyle = MARK_INK;
+  context.lineWidth = OUTLINE_STROKE_PX * zoom;
+  context.lineJoin = 'round';
+  context.beginPath();
+  ISRAEL_OUTLINE.forEach((point, index) => {
+    const x = rect.x + (point.x - DESK_FRAME.minX) * scale;
+    const y = rect.y + (point.y - DESK_FRAME.minY) * scale;
+    if (index === 0) context.moveTo(x, y);
+    else context.lineTo(x, y);
+  });
+  context.closePath();
+  context.stroke();
 }
 
 /** The frame's sketch: paper, then every box under the frame in its ink. */
