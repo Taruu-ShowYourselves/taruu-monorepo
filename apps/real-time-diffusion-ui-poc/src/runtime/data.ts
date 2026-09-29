@@ -8,6 +8,7 @@
 
 import type { CivicBallot } from '@sync/civic/living-consensus/ballot';
 import type { ClosedRecord } from '@sync/civic/living-consensus/closed';
+import { buildScopes } from '@sync/civic/living-consensus/scopes';
 import { bestCivicCity, type ScoredSignal } from '@sync/civic/press/civic-score';
 import type { DeskState } from '../pages/desks';
 import type { FieldReadings } from '../pages/intro';
@@ -79,6 +80,9 @@ export async function readField(
   const towns = [
     ...new Set(municipal.flatMap((vote) => (vote.municipality ? [vote.municipality] : []))),
   ];
+  const addressed = municipal.filter(
+    (vote): vote is ActiveVote & { municipality: string } => typeof vote.municipality === 'string'
+  );
   return {
     municipalities: count(network?.stats?.municipalitiesInDatabase),
     facebookGroups: count(network?.stats?.facebookGroups),
@@ -89,5 +93,6 @@ export async function readField(
     bestCity: bestCivicCity(municipal),
     pressingKnesset: national[0]?.title ?? null,
     dust: towns,
+    towns: buildScopes(addressed),
   };
 }

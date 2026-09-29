@@ -48,6 +48,7 @@ const withTown: Desks = {
     record: { closed: 0, unanswered: 0, recent: [] },
   },
   national: { kind: 'ready', ballots: [], record: null },
+  showing: { local: null, national: null },
   now: NOW,
 };
 
@@ -55,6 +56,7 @@ const asking: Desks = {
   locality: { town: null, detected: null, failed: null, locating: false },
   local: { kind: 'loading' },
   national: { kind: 'loading' },
+  showing: { local: null, national: null },
   now: NOW,
 };
 
@@ -134,7 +136,7 @@ describe('the homepage', () => {
         box.element.runs.some((run) => run.key === 'red') &&
         box.element.runs.some((run) => run.key === 'body')
     );
-    expect(runKeys(ballotLine)).toEqual(['red', 'body', 'body']);
+    expect(runKeys(ballotLine)).toEqual(['body', 'body', 'red']);
     // Every kicker's square is an empty red fill of one size: the kicker's em.
     const ticks = boxes.filter((box) => {
       const meta = metaOf(box.element);
@@ -142,8 +144,69 @@ describe('the homepage', () => {
       const square = Math.round(width) === Math.round(height);
       return meta?.role === 'fill' && meta.ink === 'red' && box.children.length === 0 && square;
     });
-    expect(ticks.length).toBeGreaterThanOrEqual(4);
+    // The locality desk, the Knesset desk and the colophon tick their kickers; the town desk does not.
+    expect(ticks).toHaveLength(3);
     expect(new Set(ticks.map((tick) => Math.round(tick.rect.width))).size).toBe(1);
+  });
+
+  it('sets the desk in two columns at lg - the card 2.2 to the rail - and stacks them on a phone', () => {
+    const t = theme('he', INK_RATIO);
+    const field = {
+      ...NO_FIELD,
+      towns: [{ kind: 'municipality' as const, id: 'חולון', openCount: 3 }],
+    };
+    const laidAt = (width: number) =>
+      layout(
+        homePage(t, { width, height: 960 }, { locale: 'he', desks: withTown, field, mandate: [] })
+          .root,
+        { width, direction: 'rtl' },
+        yoga,
+        measurer
+      );
+    const find = (laid: Laid, id: string) => [...walk(laid)].find((box) => box.element.id === id)!;
+    // Frame widths are CSS widths at the theme's zoom: a laptop, a phone.
+    const wide = laidAt(Math.round(1536 * t.zoom));
+    const card = find(wide, 'local:ballot').rect;
+    const rail = find(wide, 'local:queue:head').rect;
+    expect(card.y).toBeCloseTo(rail.y, 0);
+    // Side by side, the card 2.2 to the rail's 1 (the rail's head spans its column).
+    const railColumn = find(wide, 'local:queue:head').rect;
+    expect(
+      card.x + card.width <= railColumn.x + 1 || railColumn.x + railColumn.width <= card.x + 1
+    ).toBe(true);
+    expect(card.width / railColumn.width).toBeCloseTo(2.2, 0);
+    const narrow = laidAt(Math.round(390 * t.zoom));
+    expect(find(narrow, 'local:queue:head').rect.y).toBeGreaterThan(
+      find(narrow, 'local:ballot').rect.y + find(narrow, 'local:ballot').rect.height - 1
+    );
+    // The band names the reader's town first with its open count, the field's towns after it.
+    expect(find(wide, 'consensus-desk:town:רעננה')).toBeDefined();
+    expect(find(wide, 'consensus-desk:town:חולון')).toBeDefined();
+    // The rail holds every question of the day; the card's is the first, its neighbour the next.
+    expect(find(wide, 'local:queue:v1')).toBeDefined();
+    expect(find(wide, 'local:queue:v2')).toBeDefined();
+    expect(metaOf(find(wide, 'local:ballot:next').element)).toEqual({
+      role: 'choice',
+      target: { kind: 'acts', act: 'question', desk: 'local', vote: 'v2' },
+    });
+    // Showing the second question: the card moves to it, previous leads back.
+    const showing = { ...withTown, showing: { local: 'v2', national: null } };
+    const laptop = Math.round(1536 * t.zoom);
+    const moved = layout(
+      homePage(
+        t,
+        { width: laptop, height: 960 },
+        { locale: 'he', desks: showing, field, mandate: [] }
+      ).root,
+      { width: laptop, direction: 'rtl' },
+      yoga,
+      measurer
+    );
+    expect(metaOf(find(moved, 'local:ballot:previous').element)).toEqual({
+      role: 'choice',
+      target: { kind: 'acts', act: 'question', desk: 'local', vote: 'v1' },
+    });
+    expect(find(moved, 'local:ballot:next')).toBeUndefined();
   });
 
   for (const locale of ['he', 'en'] as const) {

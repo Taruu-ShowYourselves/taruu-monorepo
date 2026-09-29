@@ -28,6 +28,7 @@ const field: FieldReadings = {
   bestCity: 'בת ים',
   pressingKnesset: null,
   dust: ['בת ים', 'חיפה', 'עכו'],
+  towns: [],
 };
 
 const decided: MandateDecision = {

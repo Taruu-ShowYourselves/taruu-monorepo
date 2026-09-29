@@ -10,6 +10,9 @@ import type { Element } from '../layout';
 import type { AnswerSymbol, Ink, Look, Surface } from '../tokens';
 
 /** The `opens | leaves | acts` grammar: one choice does one thing. */
+/** The two desks the page composes, by the reads that fill them. */
+export type DeskName = 'local' | 'national';
+
 export type Target =
   | { readonly kind: 'opens'; readonly section: string }
   | { readonly kind: 'leaves'; readonly path: string }
@@ -19,6 +22,13 @@ export type Target =
   | { readonly kind: 'acts'; readonly act: 'town'; readonly town: string }
   /** Lets go of the town the device's position matched, before it counts. */
   | { readonly kind: 'acts'; readonly act: 'dismiss' }
+  /** Brings a question of the day onto its desk's card, in place (the rail, prev, next). */
+  | {
+      readonly kind: 'acts';
+      readonly act: 'question';
+      readonly desk: DeskName;
+      readonly vote: string;
+    }
   /** Chooses the page's look (§13.2). */
   | { readonly kind: 'acts'; readonly act: 'look'; readonly look: Look }
   /** Folds or unfolds the style control's chips. */

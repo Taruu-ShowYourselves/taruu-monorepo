@@ -12,19 +12,7 @@ import { hash32 } from './seed';
 import type { CivicCluster, CivicSceneState, CivicScope, ClusterKey, SceneVote } from './domain';
 
 /** Every municipality with open topics, most open first, ties by name. */
-export function buildScopes(votes: readonly SceneVote[]): CivicScope[] {
-  const counts = new Map<string, number>();
-  for (const vote of votes) {
-    counts.set(vote.municipality, (counts.get(vote.municipality) ?? 0) + 1);
-  }
-  return [...counts.entries()]
-    .map(([id, openCount]) => ({
-      kind: 'municipality' as const,
-      id,
-      openCount,
-    }))
-    .sort((a, b) => b.openCount - a.openCount || a.id.localeCompare(b.id, 'he'));
-}
+export { buildScopes } from '@sync/civic/living-consensus/scopes';
 
 export interface SceneOptions {
   /** Regions the field can show, overflow included. Defaults to the full field. */

@@ -766,22 +766,37 @@ same modules, its parts named as the site names them:
   parts each take their ink (`metaLine`): the ballot's closing time in the
   red (`.deadline`), the count beside it in the ink; the queue's ordinals in
   the red. Text props take `ink: 'red'` for a whole line in the drum.
-- **Consensus desk**: head (the kicker with its square, the town as a display
-  headline, the deck, the municipality band as chips with counts,
-  "כל הרשויות"); a rule; two columns (2.2fr / 1fr): the ballot (meta line
-  with the closing time in red, the title at the display step, the summary,
-  the prompt, the note, the answer cells as §8 sets them, "מה קורה עם התשובה
-  שלי? +", the source facts with the link, the teach line, prev / all details
-  / next) and "השאלות של היום" as a numbered list with hair rules, the
-  ordinals in red. The desk tabs stay as §8 has them: the desk names itself,
-  the other is a choice that opens it.
+- **Consensus desk** (`localDesk`, `deskBody`): the head - the kicker in
+  the red (the site's `.kicker` carries no square here), the town as a
+  display headline, the deck in the soft ink, the **town band** (`townBand`:
+  every town with open votes from the field read, the busiest first by
+  `buildScopes` - the site's rule, moved to `@sync/civic` and imported back -
+  each a choice of that town with its count, the reader's own in the ink
+  with the site's rule under it in the red, the rest in the soft ink; and
+  "כל הרשויות", the door to every town) - over a heavy rule. Then, at `lg`
+  and up, two columns as the site's `.next` grid (`DESK_COLUMNS`, 2.2 to 1):
+  the **card** (`ballot`: the place in the queue with the closing time in
+  the red, the title at the display step, the summary, the prompt in bold
+  with its note, the answers as heavy-framed equal cells that give way
+  together (§8's marks by index), a hair rule, the source facts with "נספר"
+  and the link off the site, the count of answers here in bold, a hair rule,
+  previous / "לכל הפרטים" / next) and the **rail** (`queue`: "השאלות של
+  היום" over a rule, every question of the day in running order with its
+  index, the card's in the red); under `lg` the rail follows the card. The
+  card shows the question the reader brought in (`Desks.showing`, per desk):
+  a rail entry, previous and next are `acts question`, which recomposes the
+  page with that question on the card, in place, as the site's rail does; a
+  town change lets the choice go. The record keeps its place beneath. The
+  desk tabs stay as §8 has them: the desk names itself, the other is a
+  choice that opens it.
 - **Locality desk** (`paper-2`): the kicker with its red square, the headline
   (the chosen or detected town in the red) and lede on the end column; the
   card on the start column: the red locate button (knockout), "או", the
   quick-pick chips as pills, the town field with its underline and the
   bordered "פתחו את הלוח", "להציג את כל הארץ", the privacy line.
-- **Knesset desk**: as the consensus desk, the national edition (§11), its
-  headline accented.
+- **Knesset desk**: as the consensus desk, the national edition (§11) - its
+  own kicker with its square and its accented headline, no town band - the
+  same card and rail at `lg`.
 - **How to join**: the kicker in the red, headline, standfirst, the red door
   (`join:door`, to sign-up) and the "מהי תראו?" link beside it; three routes
   across, each a hair rule, a **plate**, the index in the red, title, body
@@ -860,7 +875,14 @@ heading and does not print.
   look in the URL, the style control's tree (its anchor per direction, one
   chip per catalogue look, the pressed chip filled, folded behind the
   toggle; goldens he/en; the red where the site prints it - accented
-  headlines, the join door, the ballot's closing time, one tick size), the
+  headlines, the join door, the ballot's closing time, one tick size; the
+  desk in two columns at `lg` and stacked on a phone, the band with the
+  reader's town, the rail with every question and the card's neighbours,
+  showing a question moves the card), the ballot (equal framed cells,
+  neutral under permutation, its place and closing time, its neighbours in
+  place) and the rail (indices, the card's in the red, each a choice that
+  brings its question in, the rest one link away), the scope builder
+  (`scopes.test.ts`: counts per town, the busiest first), the
   guide's red runs, frames and knockouts, a kicker's square, an accented
   headline and a door in the drum (the
   scratch sheet, `destination-out`, laid on under multiply), stress in the

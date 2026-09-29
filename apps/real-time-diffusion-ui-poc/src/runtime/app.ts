@@ -601,7 +601,10 @@ export async function main(): Promise<void> {
       return;
     }
     if (target.act === 'town') chooseTown(target.town);
-    else if (target.act === 'locale') window.location.assign(localePath(target.locale));
+    else if (target.act === 'question') {
+      desks = { ...desks, showing: { ...desks.showing, [target.desk]: target.vote } };
+      recompose();
+    } else if (target.act === 'locale') window.location.assign(localePath(target.locale));
     else if (target.act === 'locate') locate();
     else if (target.act === 'look') chooseLook(target.look);
     else if (target.act === 'fold') {
@@ -652,7 +655,7 @@ export async function main(): Promise<void> {
     townReads?.abort();
     const reads = new AbortController();
     townReads = reads;
-    desks = { ...desks, local: DESK_LOADING };
+    desks = { ...desks, local: DESK_LOADING, showing: { ...desks.showing, local: null } };
     reading += 1;
     void readDesk(town, reads.signal).then((state) => {
       reading -= 1;

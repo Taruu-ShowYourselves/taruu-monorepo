@@ -25,18 +25,8 @@ import type { CivicVotesCopy } from '@sync/civic/press/CivicVotes.copy';
 import { sourceFacts } from '@sync/civic/press/sourceFacts';
 import type { BoxElement, Element, TextElement } from '../layout';
 import { ANSWER_SYMBOLS } from '../tokens';
-import {
-  bar,
-  choice,
-  column,
-  heading,
-  paragraph,
-  row,
-  rule,
-  runsOf,
-  spacer,
-  text,
-} from './primitives';
+import type { DeskName, Target } from './meta';
+import { bar, choice, column, framed, paragraph, row, rule, runsOf, text } from './primitives';
 import type { Locale, Theme } from './theme';
 
 /** Hierarchy as relative rules (§4). */
@@ -90,59 +80,148 @@ export interface BallotProps {
   readonly locale: Locale;
   readonly copy: CivicVotesCopy;
   readonly now: number;
-  /** The day's first question teaches how to answer; the rest say what the source gathered. */
-  readonly first: boolean;
+  /** The question's place in the day's queue, one-based, and the queue's length. */
+  readonly position: number;
+  readonly total: number;
+  /** The queue's neighbours: where the card's previous and next bring in. */
+  readonly previous: CivicBallot | null;
+  readonly next: CivicBallot | null;
+  readonly desk: DeskName;
 }
 
-/** One open question: headline, summary, what is known, how to answer, the answers. */
+/** The site's answer cell (`.answer`): the label in the display face at this weight, in a heavy frame. */
+const ANSWER_WEIGHT = 800;
+/** The site's count of answers here (`.here`) and its prompt (`.prompt`): bold. */
+const BOLD = 700;
+
+/** `items` in runs of `size`, the last run shorter. */
+const chunked = <T>(items: readonly T[], size: number): T[][] =>
+  items.reduce<T[][]>((runs, item, index) => {
+    if (index % size === 0) runs.push([]);
+    runs[runs.length - 1]?.push(item);
+    return runs;
+  }, []);
+
+/** A question of the day brought onto the card, in place. */
+const question = (desk: DeskName, item: CivicBallot): Target => ({
+  kind: 'acts',
+  act: 'question',
+  desk,
+  vote: item.vote.id,
+});
+
+/**
+ * The card: the site's question card - meta (the place in the queue, the
+ * closing time in the red), the title, the summary, the prompt and its note,
+ * the answers as heavy-framed equal cells, the evidence (the source facts,
+ * the link, the count of answers here) between hair rules, then previous /
+ * the topic / next.
+ */
 export function ballot(t: Theme, item: CivicBallot, props: BallotProps): BoxElement {
   const { copy, locale, now } = props;
   const { vote } = item;
   const left = formatTimeLeft(vote.endDate, now, locale);
-  const facts = item.source ? sourceFacts(copy, item.source, locale) : null;
-  const observed = item.source ? formatAgo(item.source.observedAt, now, locale) : null;
-  const line = props.first ? copy.teach : (facts ?? copy.prompt);
   const columns = Math.min(MAX_COLUMNS, Math.max(1, item.options.length));
   const cell = `${PERCENT / columns}%` as const;
   const answers = item.options.map((option, index) => {
     // The ten marks name ten slots; a ballot past them carries its labels alone.
     const symbol = ANSWER_SYMBOLS[index];
-    return choice(t, option.label, {
-      id: `${props.id}:answer:${option.id}`,
-      target: { kind: 'leaves', path: topicPath(vote.id, option.id) },
-      step: STEPS.standfirst,
-      // One size for every answer of a topic: equal cells, a cell never narrower than a word.
-      style: { basis: cell, grow: 1, shrink: 0, padding: { vertical: t.space(2) } },
-      ...(symbol !== undefined ? { symbol } : {}),
-    });
-  });
-  return column({ gap: t.space(3) }, [
-    metaLine(t, [
-      left ? { text: copy.closes(left), red: true } : null,
+    return framed(
+      t,
+      'heavy',
+      // One size for every answer of a topic: equal cells that give way together.
       {
-        text:
-          vote.participants > 0
-            ? copy.answered(countOf(vote.participants, locale))
-            : copy.answeredNone,
+        basis: cell,
+        grow: 1,
+        shrink: 1,
+        padding: { vertical: t.space(3), horizontal: t.space(4) },
+        justify: 'center',
       },
-    ]),
-    choice(t, vote.title, {
-      id: `${props.id}:title`,
-      target: { kind: 'leaves', path: topicPath(vote.id) },
-      step: STEPS.title,
-      role: 'display',
-    }),
-    ...(item.summary !== null
-      ? [paragraph(t, item.summary, { step: STEPS.body, lines: SUMMARY_LINES })]
-      : []),
-    ...(facts !== null && !props.first
-      ? [meta(t, joined(facts, observed ? copy.counted(observed) : null))]
-      : []),
-    spacer(t.space(2)),
-    paragraph(t, line, { step: STEPS.body }),
-    meta(t, copy.promptNote),
-    row({ wrap: true, align: 'stretch' }, answers),
-  ]);
+      [
+        choice(t, option.label, {
+          id: `${props.id}:answer:${option.id}`,
+          target: { kind: 'leaves', path: topicPath(vote.id, option.id) },
+          step: STEPS.standfirst,
+          role: 'display',
+          weight: ANSWER_WEIGHT,
+          style: { justify: 'center' },
+          ...(symbol !== undefined ? { symbol } : {}),
+        }),
+      ]
+    );
+  });
+  const source = item.source;
+  const facts = source ? sourceFacts(copy, source, locale) : null;
+  const ago = source ? formatAgo(source.observedAt, now, locale) : null;
+  const sourceLine: Element[] = !source
+    ? [meta(t, copy.noSource)]
+    : facts || source.url
+      ? [
+          row({ gap: t.space(4), align: 'center', wrap: true }, [
+            ...(facts
+              ? [metaLine(t, [{ text: facts }, ago ? { text: copy.counted(ago) } : null])]
+              : []),
+            ...(source.url
+              ? [
+                  choice(t, copy.sourceLink, {
+                    id: `${props.id}:source`,
+                    target: { kind: 'visits', url: source.url },
+                    role: 'meta',
+                  }),
+                ]
+              : []),
+          ]),
+        ]
+      : [];
+  const answeredHere =
+    vote.participants > 0 ? copy.answered(countOf(vote.participants, locale)) : copy.answeredNone;
+  const step = (neighbour: CivicBallot | null, label: string, name: string): Element[] =>
+    neighbour
+      ? [choice(t, label, { id: `${props.id}:${name}`, target: question(props.desk, neighbour) })]
+      : [];
+  return column(
+    { gap: t.space(4) },
+    [
+      metaLine(t, [
+        {
+          text: copy.ofTotal(
+            countOf(props.position, locale).text,
+            countOf(props.total, locale).text
+          ),
+        },
+        left ? { text: copy.closes(left), red: true } : null,
+      ]),
+      choice(t, vote.title, {
+        id: `${props.id}:title`,
+        target: { kind: 'leaves', path: topicPath(vote.id) },
+        step: STEPS.title,
+        role: 'display',
+      }),
+      ...(item.summary !== null
+        ? [paragraph(t, item.summary, { step: STEPS.body, lines: SUMMARY_LINES })]
+        : []),
+      paragraph(t, copy.prompt, { step: STEPS.body, role: 'meta', weight: BOLD }),
+      meta(t, copy.promptNote),
+      // Rows of at most `MAX_COLUMNS` cells, as the site's auto-fit grid lays them: no row wraps.
+      column(
+        { gap: t.space(2) },
+        chunked(answers, columns).map((cells) => row({ align: 'stretch', gap: t.space(2) }, cells))
+      ),
+      rule(t, 'hair'),
+      ...sourceLine,
+      paragraph(t, answeredHere, { step: STEPS.body, weight: BOLD }),
+      rule(t, 'hair'),
+      row({ justify: 'between', align: 'center', gap: t.space(3), wrap: true }, [
+        ...step(props.previous, copy.previous, 'previous'),
+        choice(t, copy.readTopic, {
+          id: `${props.id}:details`,
+          target: { kind: 'leaves', path: topicPath(vote.id) },
+        }),
+        ...step(props.next, copy.next, 'next'),
+      ]),
+    ],
+    { id: props.id }
+  );
 }
 
 export interface QueueProps {
@@ -150,41 +229,48 @@ export interface QueueProps {
   readonly locale: Locale;
   readonly copy: CivicVotesCopy;
   readonly now: number;
-  /** How many open questions the queue ranks; those past it are one link away. */
+  readonly desk: DeskName;
+  /** The question on the card: its index prints in the red. */
+  readonly current: string;
+  /** How many open questions the day ranks; those past the rail are one link away. */
   readonly total: number;
 }
 
-/** The day's other questions, in running order, each leaving for its page. */
+/** The rail's title (`.railTitle`) and indices (`.railIndex`): the meta face at this weight. */
+const RAIL_WEIGHT = 700;
+
+/** The day's questions in running order, each a choice that brings it onto the card. */
 export function queue(t: Theme, items: readonly CivicBallot[], props: QueueProps): BoxElement {
-  const { copy, locale, now } = props;
+  const { copy, locale } = props;
   const entries: Element[] = items.flatMap((item, index) => {
-    const position = index + 1;
-    const left = formatTimeLeft(item.vote.endDate, now, locale);
+    const current = item.vote.id === props.current;
     return [
       rule(t, 'hair'),
-      row({ gap: t.space(4), align: 'start' }, [
-        paragraph(
-          t,
-          copy.ofTotal(countOf(position, locale).text, countOf(props.total, locale).text),
-          {
-            step: STEPS.meta,
-            role: 'meta',
-            ink: 'red',
-          }
-        ),
-        column({ gap: t.space(1), grow: 1, shrink: 1 }, [
-          choice(t, item.vote.title, {
-            id: `${props.id}:${item.vote.id}`,
-            target: { kind: 'leaves', path: topicPath(item.vote.id) },
-          }),
-          ...(left ? [metaLine(t, [{ text: copy.closes(left), red: true }])] : []),
-        ]),
+      row({ gap: t.space(3), align: 'start', padding: { vertical: t.space(3) } }, [
+        paragraph(t, countOf(index + 1, locale).text, {
+          step: STEPS.meta,
+          role: 'meta',
+          weight: RAIL_WEIGHT,
+          ...(current ? { ink: 'red' } : {}),
+        }),
+        choice(t, item.vote.title, {
+          id: `${props.id}:${item.vote.id}`,
+          target: question(props.desk, item),
+          style: { grow: 1, shrink: 1 },
+        }),
       ]),
     ];
   });
   const beyond = props.total - items.length;
-  return column({ gap: t.space(3) }, [
-    heading(t, copy.queue, { step: STEPS.standfirst, id: `${props.id}:head` }),
+  return column({}, [
+    paragraph(t, copy.queue, {
+      step: STEPS.meta,
+      role: 'meta',
+      weight: RAIL_WEIGHT,
+      id: `${props.id}:head`,
+      style: { padding: { bottom: t.space(2) } },
+    }),
+    rule(t, 'rule'),
     ...entries,
     ...(beyond > 0
       ? [
@@ -192,6 +278,7 @@ export function queue(t: Theme, items: readonly CivicBallot[], props: QueueProps
           choice(t, copy.more(countOf(beyond, locale).text), {
             id: `${props.id}:more`,
             target: { kind: 'leaves', path: 'votes' },
+            style: { padding: { vertical: t.space(3) } },
           }),
         ]
       : []),

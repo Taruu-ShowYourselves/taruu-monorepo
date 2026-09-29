@@ -98,11 +98,13 @@ export interface ParagraphProps {
   readonly lines?: number;
   readonly style?: Style;
   readonly ink?: Extract<RunKey, 'red'>;
+  /** The face's weight where the site sets one on the line (a bold prompt, a rail index). */
+  readonly weight?: number;
 }
 
 export const paragraph = (t: Theme, copy: string, props: ParagraphProps = {}): TextElement => {
   const step = props.step ?? 0;
-  const font = t.font(step, props.role ?? 'body');
+  const font = t.font(step, props.role ?? 'body', props.weight);
   return text(
     runsOf(copy, font, props.ink ?? 'body'),
     {
@@ -206,12 +208,13 @@ export interface ChoiceProps {
   readonly symbol?: AnswerSymbol;
   readonly style?: Style;
   readonly ink?: Extract<RunKey, 'red'>;
+  readonly weight?: number;
 }
 
 /** A hit target: a label and, for an answer, its mark. */
 export const choice = (t: Theme, label: string, props: ChoiceProps): BoxElement => {
   const step = props.step ?? 0;
-  const font = t.font(step, props.role ?? 'body');
+  const font = t.font(step, props.role ?? 'body', props.weight);
   const children: Element[] = [
     ...(props.symbol !== undefined ? [mark(t, props.symbol, step)] : []),
     text(runsOf(label, font, props.ink ?? 'body'), {

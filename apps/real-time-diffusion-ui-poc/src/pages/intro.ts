@@ -12,6 +12,7 @@
  * the theme's zoom.
  */
 
+import type { CivicScope } from '@sync/civic/living-consensus/domain';
 import { formatCount } from '@sync/civic/living-consensus/civic-format';
 import { DEMO_MANDATE } from '@sync/civic/living-consensus/demo-mandate';
 import type { MandateDecision } from '@sync/civic/living-consensus/mandate';
@@ -67,6 +68,8 @@ export interface FieldReadings {
   readonly pressingKnesset: string | null;
   /** Town names for the dust, the map's order. */
   readonly dust: readonly string[];
+  /** Every town with open votes, the busiest first: the desk's town band. */
+  readonly towns: readonly CivicScope[];
 }
 
 export const NO_FIELD: FieldReadings = {
@@ -79,6 +82,7 @@ export const NO_FIELD: FieldReadings = {
   bestCity: null,
   pressingKnesset: null,
   dust: [],
+  towns: [],
 };
 
 export interface OpeningInput {

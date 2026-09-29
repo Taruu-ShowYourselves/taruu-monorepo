@@ -9,6 +9,10 @@
 import type { CivicBallot } from '@sync/civic/living-consensus/ballot';
 import type { ClosedRecord } from '@sync/civic/living-consensus/closed';
 
+import type { DeskName } from '../components/meta';
+
+export type { DeskName };
+
 export type DeskState =
   | { readonly kind: 'loading' }
   | { readonly kind: 'unavailable' }
@@ -37,6 +41,8 @@ export interface Desks {
   /** The town's desk; loading while no town is chosen. */
   readonly local: DeskState;
   readonly national: DeskState;
+  /** The question each desk shows on its card: a vote id, or null for the day's first. */
+  readonly showing: Readonly<Record<DeskName, string | null>>;
   /** The civic clock the compositions read time left against. */
   readonly now: number;
 }
@@ -47,5 +53,6 @@ export const NO_DESKS: Desks = {
   locality: { town: null, detected: null, failed: null, locating: false },
   local: DESK_LOADING,
   national: DESK_LOADING,
+  showing: { local: null, national: null },
   now: 0,
 };

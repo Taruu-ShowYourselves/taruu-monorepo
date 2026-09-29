@@ -7,7 +7,8 @@
  */
 
 import { composeQueue } from '@sync/civic/living-consensus/civic-votes';
-import { countOf } from '@sync/civic/living-consensus/civic-format';
+import { countOf, formatCount } from '@sync/civic/living-consensus/civic-format';
+import type { CivicScope } from '@sync/civic/living-consensus/domain';
 import { quickPicksFor } from '@sync/civic/locality';
 import { CHAPTER_DOORS, chapterDoor } from '@sync/civic/press/ChapterCta.copy';
 import { CIVIC_VOTES_COPY } from '@sync/civic/press/CivicVotes.copy';
@@ -24,7 +25,9 @@ import {
   choice,
   column,
   door,
+  filled,
   heading,
+  inked,
   kicker,
   ledger,
   paragraph,
@@ -38,7 +41,7 @@ import {
 } from '../components';
 import type { BoxElement, Element } from '../layout';
 import type { Surface } from '../tokens';
-import type { Desks, DeskState, Locality } from './desks';
+import type { DeskName, Desks, DeskState, Locality } from './desks';
 import { opening, type OpeningInput } from './intro';
 
 export interface HomeInput extends OpeningInput {
@@ -77,6 +80,9 @@ export type HomeSection = (typeof HOME_SECTIONS)[number];
  * above its body, a display headline further, a kicker at the body.
  */
 const STEPS = { display: 5, headline: 3, standfirst: 1, body: 0, kicker: 0 } as const;
+
+/** The desk's two columns at `lg` (`.next`): the card's share and the rail's. */
+const DESK_COLUMNS = { card: 2.2, rail: 1 } as const;
 
 /** Where the join section's red door and its quiet link lead (`HowToJoin`'s lead actions). */
 const JOIN_DOOR = 'sign-up';
@@ -148,45 +154,120 @@ function tabs(t: Theme, locale: Locale, at: 'local' | 'national', hasTown: boole
 function deskBody(
   t: Theme,
   locale: Locale,
-  id: string,
+  desk: DeskName,
   state: DeskState,
-  now: number,
-  empty: string
+  desks: Desks,
+  empty: string,
+  wide: boolean
 ): Element[] {
   const copy = CIVIC_VOTES_COPY[locale];
+  const { now } = desks;
   if (state.kind === 'loading') return [label(t, copy.opening)];
   if (state.kind === 'unavailable') return [paragraph(t, copy.unavailable, { step: STEPS.body })];
   const day = composeQueue(state.ballots, now);
-  const [first, ...rest] = day.queue;
   const record = state.record
-    ? [spacer(t.space(8)), ledger(t, state.record, { id: `${id}:record`, locale, copy })]
+    ? [spacer(t.space(8)), ledger(t, state.record, { id: `${desk}:record`, locale, copy })]
     : [];
-  if (!first) return [paragraph(t, empty, { step: STEPS.standfirst }), ...record];
+  // The question the reader brought onto the card, or the day's first.
+  const at = Math.max(
+    0,
+    day.queue.findIndex((item) => item.vote.id === desks.showing[desk])
+  );
+  const current = day.queue[at];
+  if (!current) return [paragraph(t, empty, { step: STEPS.standfirst }), ...record];
+  const card = ballot(t, current, {
+    id: `${desk}:ballot`,
+    locale,
+    copy,
+    now,
+    desk,
+    position: at + 1,
+    total: day.total,
+    previous: day.queue[at - 1] ?? null,
+    next: day.queue[at + 1] ?? null,
+  });
+  const rail = queue(t, day.queue, {
+    id: `${desk}:queue`,
+    locale,
+    copy,
+    now,
+    desk,
+    current: current.vote.id,
+    total: day.total,
+  });
+  const body = wide
+    ? row({ gap: t.space(8), align: 'start' }, [
+        column({ basis: 0, grow: DESK_COLUMNS.card, shrink: 1 }, [card]),
+        column({ basis: 0, grow: DESK_COLUMNS.rail, shrink: 1 }, [rail]),
+      ])
+    : column({ gap: t.space(8) }, [card, rail]);
   return [
     paragraph(t, copy.openNow(countOf(day.total, locale)), { step: STEPS.standfirst }),
     spacer(t.space(6)),
-    ballot(t, first, { id: `${id}:ballot`, locale, copy, now, first: true }),
-    ...(rest.length > 0
-      ? [
-          spacer(t.space(8)),
-          queue(t, rest, { id: `${id}:queue`, locale, copy, now, total: day.total }),
-        ]
-      : []),
+    body,
     ...record,
   ];
 }
 
-/** The town's desk (V1 with the record beneath it), only once the reader has a town. */
-function localDesk(t: Theme, locale: Locale, desks: Desks, town: string): BoxElement {
+/**
+ * The town band (`.towns`): every town with open votes, the busiest first,
+ * each a choice of that town with its count; the reader's own in the ink
+ * with the site's rule under it in the red, the rest in the soft ink; and
+ * the door to every town.
+ */
+function townBand(
+  t: Theme,
+  locale: Locale,
+  towns: readonly CivicScope[],
+  town: string,
+  open: number
+): BoxElement {
   const copy = CIVIC_VOTES_COPY[locale];
+  const listed = towns.some((scope) => scope.id === town)
+    ? towns
+    : [{ kind: 'municipality' as const, id: town, openCount: open }, ...towns];
+  const chips = listed.map((scope) => {
+    const chip = choice(t, `${scope.id} (${formatCount(scope.openCount, locale)})`, {
+      id: `consensus-desk:town:${scope.id}`,
+      target: { kind: 'acts', act: 'town', town: scope.id },
+      role: 'meta',
+      style: { padding: { vertical: t.space(2) } },
+    });
+    return scope.id === town
+      ? column({}, [chip, filled('red', { height: t.rule('rule') }, [])])
+      : inked('soft', {}, [chip]);
+  });
+  return column({ gap: t.space(2) }, [
+    row({ gap: { row: t.space(1), column: t.space(4) }, wrap: true, align: 'center' }, chips),
+    choice(t, copy.allTowns, {
+      id: 'consensus-desk:all-towns',
+      target: { kind: 'leaves', path: chapterDoor('desk', null, locale).path },
+      role: 'meta',
+    }),
+  ]);
+}
+
+/** The town's desk (V1 with the record beneath it), only once the reader has a town. */
+function localDesk(
+  t: Theme,
+  locale: Locale,
+  desks: Desks,
+  town: string,
+  towns: readonly CivicScope[],
+  wide: boolean
+): BoxElement {
+  const copy = CIVIC_VOTES_COPY[locale];
+  const open = desks.local.kind === 'ready' ? desks.local.ballots.length : 0;
   return section(t, { id: 'consensus-desk', surface: 'desk' }, [
     tabs(t, locale, 'local', true),
     rule(t, 'hair', { margin: { vertical: t.space(3) } }),
-    kicker(t, copy.kicker, { tick: true }),
+    kicker(t, copy.kicker),
     heading(t, town, { step: STEPS.headline, id: 'consensus-desk:town' }),
-    paragraph(t, copy.deck, { step: STEPS.standfirst }),
-    spacer(t.space(6)),
-    ...deskBody(t, locale, 'local', desks.local, desks.now, copy.noneOpen(town)),
+    inked('soft', {}, [paragraph(t, copy.deck, { step: STEPS.standfirst })]),
+    spacer(t.space(4)),
+    townBand(t, locale, towns, town, open),
+    rule(t, 'heavy', { margin: { vertical: t.space(4) } }),
+    ...deskBody(t, locale, 'local', desks.local, desks, copy.noneOpen(town), wide),
   ]);
 }
 
@@ -265,7 +346,7 @@ function localityDesk(t: Theme, locale: Locale, locality: Locality): BoxElement 
 }
 
 /** The Knesset's desk: the national edition, read as the town's is. */
-function nationalDesk(t: Theme, locale: Locale, desks: Desks): BoxElement {
+function nationalDesk(t: Theme, locale: Locale, desks: Desks, wide: boolean): BoxElement {
   const words = KNESSET_DESK_COPY[locale];
   const empty: Element[] =
     desks.national.kind === 'ready' && desks.national.ballots.length === 0
@@ -290,7 +371,7 @@ function nationalDesk(t: Theme, locale: Locale, desks: Desks): BoxElement {
     spacer(t.space(6)),
     ...(empty.length > 0
       ? empty
-      : deskBody(t, locale, 'national', desks.national, desks.now, words.emptyLede)),
+      : deskBody(t, locale, 'national', desks.national, desks, words.emptyLede, wide)),
   ]);
 }
 
@@ -385,12 +466,14 @@ function colophon(t: Theme, locale: Locale): BoxElement {
 export function homePage(t: Theme, frame: FrameSize, input: HomeInput): HomePage {
   const { locale, desks } = input;
   const town = desks.locality.town;
+  const breakpoint = t.breakpoint(frame.width);
+  const wide = breakpoint === 'lg' || breakpoint === 'xl';
   const sections = [
     opening(t, frame, input),
     masthead(t, locale),
-    ...(town !== null ? [localDesk(t, locale, desks, town)] : []),
+    ...(town !== null ? [localDesk(t, locale, desks, town, input.field.towns, wide)] : []),
     localityDesk(t, locale, desks.locality),
-    nationalDesk(t, locale, desks),
+    nationalDesk(t, locale, desks, wide),
     join(t, locale),
     claim(t, locale, town),
     colophon(t, locale),
