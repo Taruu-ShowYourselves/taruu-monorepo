@@ -25,8 +25,7 @@ import { municipalityFromCoords, KNESSET_SCOPE } from '@sync/shared';
 import { loadYoga } from 'yoga-layout/load';
 import { BREAKPOINTS, metaOf, theme, type Locale, type Theme, type Painted } from '../components';
 import { find, layout, walk, type Laid, type Rect } from '../layout';
-import { CONTROL_ID, styleControl } from '../pages/control';
-import { DOCK, DOCK_ID, navDock } from '../pages/dock';
+import { DOCK } from '../pages/dock';
 import { dockRevealed, NAV_REVEAL, NAV_REVEAL_SLACK_PX } from '@sync/civic/press/nav-reveal';
 import type { MandateDecision } from '@sync/civic/living-consensus/mandate';
 import { NO_DESKS, type Desks, type LocateFailure } from '../pages/desks';
@@ -83,6 +82,13 @@ import {
   type Interaction,
   type World,
 } from '../engine/input/interact';
+import {
+  DOCUMENT_STACK,
+  OVERLAYS,
+  overlayOf,
+  stackOf,
+  type OverlayContext,
+} from '../engine/overlay';
 import {
   initialData,
   nextWake,
@@ -309,7 +315,8 @@ export async function main(): Promise<void> {
   const dockSlid = (now: number) =>
     progress(dockSince, now, TRANSITIONS.reveal, reducedMotion.matches);
   /** An overlay root's choices are there only while it shows: the dock's, when it stands. */
-  const overlayShown = (overlay: string | undefined) => overlay !== DOCK_ID || dockShown;
+  const overlayShown = (overlay: string | undefined) =>
+    overlay === undefined || overlayOf(overlay)?.stands !== 'nav' || dockShown;
 
   // Where the reader is, what they point at, what is pressed and what hover
   // is painted (§13.5): the interaction engine's state (docs/RTD_ENGINES.md
@@ -384,49 +391,30 @@ export async function main(): Promise<void> {
     frames = planFrames(sections, grid, salt(), GRID_LIMITS);
     stats.hardJoins = frames.filter(({ hard }) => hard).length;
     choices = choicesOf(laid, toModel(RUNTIME.input.hitMinCss));
-    // The overlay roots, each laid out at the viewport's size: the nav dock, then the control.
+    // The overlay roots (docs/RTD_ENGINES.md §10), each laid out at the
+    // viewport's size, in the registry's order.
     overlays = [];
     overlayFrames = [];
-    {
-      const root = layout(
-        navDock(t, { width: grid.width, height: grid.height }, { locale }),
-        { width: grid.width, direction: t.direction },
-        yoga,
-        measurer
+    if (catalogue.length > 0) controlOpen ??= viewport.width >= BREAKPOINTS.md;
+    const overlayContext: OverlayContext = {
+      t,
+      frame: { width: grid.width, height: grid.height },
+      locale,
+      look,
+      catalogue,
+      controlOpen: controlOpen ?? false,
+    };
+    for (const overlay of OVERLAYS) {
+      const composed = overlay.compose(overlayContext);
+      if (!composed) continue;
+      const root = layout(composed, { width: grid.width, direction: t.direction }, yoga, measurer);
+      const box = find(root, overlay.id);
+      if (!box) continue;
+      overlays.push({ id: overlay.id, laid: root });
+      overlayFrames.push(
+        planOverlay({ id: overlay.id, rect: box.rect, digest: digestOf(box) }, salt(), GRID_LIMITS)
       );
-      const dock = find(root, DOCK_ID);
-      if (dock) {
-        overlays.push({ id: DOCK_ID, laid: root });
-        overlayFrames.push(
-          planOverlay({ id: DOCK_ID, rect: dock.rect, digest: digestOf(dock) }, salt(), GRID_LIMITS)
-        );
-        choices.push(...choicesOf(root, toModel(RUNTIME.input.hitMinCss), 'viewport', DOCK_ID));
-      }
-    }
-    if (catalogue.length > 0) {
-      controlOpen ??= viewport.width >= BREAKPOINTS.md;
-      const root = layout(
-        styleControl(
-          t,
-          { width: grid.width, height: grid.height },
-          { locale, look, open: controlOpen, styles: catalogue }
-        ),
-        { width: grid.width, direction: t.direction },
-        yoga,
-        measurer
-      );
-      const control = find(root, CONTROL_ID);
-      if (control) {
-        overlays.push({ id: CONTROL_ID, laid: root });
-        overlayFrames.push(
-          planOverlay(
-            { id: CONTROL_ID, rect: control.rect, digest: digestOf(control) },
-            salt(),
-            GRID_LIMITS
-          )
-        );
-        choices.push(...choicesOf(root, toModel(RUNTIME.input.hitMinCss), 'viewport', CONTROL_ID));
-      }
+      choices.push(...choicesOf(root, toModel(RUNTIME.input.hitMinCss), 'viewport', overlay.id));
     }
     painter.page(laid, overlays, generation);
     const live = new Map([...overlayFrames, ...frames].map((planned) => [planned.key, planned]));
@@ -1112,7 +1100,7 @@ export async function main(): Promise<void> {
     const bottom = top + grid.height;
     // The dock shows over the sections that reveal it, by the site's own test
     // in the dock's px; a change starts its slide.
-    const dockFrame = overlayFrames.find(({ section }) => section === DOCK_ID);
+    const dockFrame = overlayFrames.find(({ section }) => overlayOf(section)?.stands === 'nav');
     const dockHeight = dockFrame ? dockFrame.clip.bottom - dockFrame.clip.top : 0;
     const revealed =
       dockFrame !== undefined &&
@@ -1157,7 +1145,8 @@ export async function main(): Promise<void> {
           ? 1 - variantWeight
           : shownWeight(entry, now);
       if (space === 'viewport') {
-        if (entry.frame.section === DOCK_ID) {
+        const stack = stackOf(entry.frame.section);
+        if (overlayOf(entry.frame.section)?.stands === 'nav') {
           // Parked, the dock is not drawn; sliding, its frame moves with it.
           if (!dockShown && slid >= 1) continue;
           shown.push({
@@ -1166,14 +1155,15 @@ export async function main(): Promise<void> {
             clip: { top: clip.top + dockOffset, bottom: clip.bottom + dockOffset },
             weight,
             covers: true,
+            stack,
           });
           continue;
         }
-        shown.push({ held: entry.held, rect, clip, weight, covers: true });
+        shown.push({ held: entry.held, rect, clip, weight, covers: true, stack });
         continue;
       }
       if (clip.bottom <= top || clip.top >= bottom) continue;
-      shown.push({ held: entry.held, rect, clip, weight });
+      shown.push({ held: entry.held, rect, clip, weight, stack: DOCUMENT_STACK });
     }
     stats.hover = interaction.painted?.id ?? null;
     stats.painted = interaction.painted;

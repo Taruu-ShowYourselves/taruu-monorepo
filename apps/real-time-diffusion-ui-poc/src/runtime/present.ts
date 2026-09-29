@@ -28,7 +28,20 @@ export interface Shown {
   readonly clip: { readonly top: number; readonly bottom: number };
   readonly weight: number;
   readonly covers?: boolean;
+  /**
+   * Where it stacks (docs/RTD_ENGINES.md §10): the document at 0, each
+   * overlay root above by its place in the registry. The higher is drawn.
+   */
+  readonly stack: number;
 }
+
+/**
+ * The frames in the order the shader reads them: the highest stack first,
+ * since the first covering frame over a pixel is the pixel; within a stack,
+ * the order given (a predecessor before the successor crossfading over it).
+ */
+export const drawOrder = (frames: readonly Shown[]): Shown[] =>
+  [...frames].sort((a, b) => b.stack - a.stack);
 
 /** A box in document model px, magnified at its centre; positive lifts, negative presses. */
 export interface Lift {
@@ -242,11 +255,7 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (!array || scene.frames.length === 0) return;
-      // Covering frames first, under the document's: the shader stops at the
-      // first one over a pixel, and a covering frame is read before any it covers.
-      const shown = [...scene.frames]
-        .sort((a, b) => Number(b.covers ?? false) - Number(a.covers ?? false))
-        .slice(0, LAYERS);
+      const shown = drawOrder(scene.frames).slice(0, LAYERS);
       shown.forEach(({ held, rect, clip, weight, covers: covering }, i) => {
         rects.set([rect.x, rect.y, rect.width, rect.height], i * 4);
         clips.set([clip.top, clip.bottom], i * 2);
