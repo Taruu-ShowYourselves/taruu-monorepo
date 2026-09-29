@@ -38,6 +38,15 @@ export const DOCK_ID = 'nav-dock';
 export const NAV_HEIGHT: Fluid = { minRem: 3.75, vw: 5, maxRem: 4.5 };
 
 /**
+ * What a sheet reserves above its content (`HomepageExperience.module.css`
+ * `.siteLayer main > section { padding-block-start: calc(var(--np-nav-h) +
+ * var(--space-2)) }`): the dock's height and a `--space-2`, so a kicker flush
+ * against the dock sits on its bottom rule.
+ */
+export const SHEET_RESERVE_ROW = 2;
+export const sheetReserve = (r: Rulers): number => r.fl(NAV_HEIGHT) + r.t.space(SHEET_RESERVE_ROW);
+
+/**
  * The dock's table, each row the site's rule (`Masthead.module.css`,
  * `tokens.css`): sizes in rems and vw, weights, shares.
  */

@@ -10,9 +10,10 @@
  * A10 a choice pointed at past the dwell has its hover painted as a sibling
  * keyframe of the frames it crosses, shown over them and left at once, A11
  * the nav dock stands over the locality desk and not over the opening, its
- * choices there only while it stands.
+ * choices there only while it stands, A7 the section census of the readable
+ * page against the canvas's plan (§13.10).
  *
- * A1, A2 and A6 need no model; A3 and A4 need keyframes, so they run only
+ * A1, A2, A6 and A7 need no model; A3 and A4 need keyframes, so they run only
  * where the diffusion service (ZERO_DOM_DIFFUSION_URL) answers its health
  * check - a missing service measures the environment, not the surface.
  */
@@ -22,6 +23,8 @@ import { packMessage } from '@sync/civic/living-consensus/frame-protocol';
 import { TOWN } from '../fixtures/towns';
 import { WebSocketServer } from 'ws';
 import { RUNTIME } from '../../src/runtime/limits';
+import { PARITY } from '../../src/tokens/parity';
+import { DESK_TABS } from '@sync/civic/press/home-sections';
 
 const SERVICE = process.env.ZERO_DOM_DIFFUSION_URL ?? '';
 /** A3: at least 25 presented frames per second, no gap over 40 ms. */
@@ -180,6 +183,52 @@ const settled = (page: Page) =>
     undefined,
     { timeout: KEYFRAME_MS }
   );
+
+/**
+ * A7: the readable page's section census - each marked root's flow extent
+ * (its top to the next root's; the opening's stage is two viewports with the
+ * next section pulled up one) - and the desk tab the site has active.
+ */
+const siteCensus = (page: Page) =>
+  page.evaluate((tabs) => {
+    const roots = [...document.querySelectorAll<HTMLElement>('[data-section]')].filter(
+      (root) => root.closest('[inert]') === null
+    );
+    const tops = roots.map((root) => root.getBoundingClientRect().top + scrollY);
+    const block = roots.find((root) => root.dataset.section === tabs.block);
+    const national = block?.querySelector<HTMLElement>(`[data-section="${tabs.panels.national}"]`);
+    const activeDesk = national?.inert === false ? tabs.panels.national : tabs.panels.local;
+    // The last root (the colophon, a footer) is its own height: the document's tail below it is the page's, not a section's.
+    const own = (root: HTMLElement) => root.getBoundingClientRect().height;
+    return {
+      activeDesk,
+      sections: roots.map((root, index) => ({
+        id: root.dataset.section ?? '',
+        top: tops[index]!,
+        height: index + 1 < tops.length ? tops[index + 1]! - tops[index]! : own(root),
+      })),
+    };
+  }, DESK_TABS);
+
+/** A7: the canvas's census from its plan - each section's band, the union of its frames' clips, CSS px. */
+const canvasCensus = (rtd: Stats) => {
+  const bands = new Map<string, { top: number; bottom: number }>();
+  for (const frame of rtd.plan) {
+    const id = frame.key.slice(0, frame.key.indexOf('#'));
+    const band = bands.get(id) ?? { top: Infinity, bottom: -Infinity };
+    bands.set(id, {
+      top: Math.min(band.top, frame.top),
+      bottom: Math.max(band.bottom, frame.bottom),
+    });
+  }
+  return [...bands]
+    .map(([id, band]) => ({
+      id,
+      top: band.top * rtd.scale,
+      height: (band.bottom - band.top) * rtd.scale,
+    }))
+    .sort((a, b) => a.top - b.top);
+};
 
 type Rgb = readonly [number, number, number];
 
@@ -477,6 +526,44 @@ test.describe('the canvas homepage', () => {
     expect(await page.evaluate(() => document.querySelector('canvas')?.style.cursor)).toBe(
       'default'
     );
+    await expectCensus(page);
+  });
+
+  test("A7: the census - the site's sections in its order, each as tall on the canvas within the parity token", async ({
+    page,
+  }) => {
+    test.setTimeout(KEYFRAME_MS * 3);
+    // The fixture town named on both faces, so both print its desk.
+    const town = `?m=${encodeURIComponent(TOWN.name)}`;
+    await page.goto(`/${town}`, { waitUntil: 'networkidle' });
+    const site = await siteCensus(page);
+    await page.goto(`/zero${town}`);
+    await settled(page);
+    await page.waitForFunction(
+      () => {
+        const rtd = (globalThis as { __rtd?: Stats }).__rtd;
+        return rtd?.reading === 0 && rtd.planned > 0;
+      },
+      undefined,
+      { timeout: KEYFRAME_MS }
+    );
+    const canvas = canvasCensus((await stats(page))!);
+    // The site's tab block is the canvas sheet of the tab the site has active; the other tab folds away.
+    const matched = site.sections.map((section) =>
+      section.id === DESK_TABS.block ? { ...section, id: site.activeDesk } : section
+    );
+    const folded = Object.values(DESK_TABS.panels).filter((panel) => panel !== site.activeDesk);
+    const compared = canvas.filter(({ id }) => !folded.includes(id as (typeof folded)[number]));
+    expect(compared.map(({ id }) => id)).toEqual(matched.map(({ id }) => id));
+    for (const [index, section] of matched.entries()) {
+      const twin = compared[index]!;
+      expect
+        .soft(
+          Math.abs(twin.height - section.height),
+          `${section.id}: site ${Math.round(section.height)}, canvas ${Math.round(twin.height)}`
+        )
+        .toBeLessThanOrEqual(PARITY.sectionPx);
+    }
     await expectCensus(page);
   });
 

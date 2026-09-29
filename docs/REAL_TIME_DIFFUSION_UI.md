@@ -889,11 +889,13 @@ same modules, its parts named as the site names them:
 - **Consensus desk** (`localDesk`, `deskBody`): the head - the kicker in
   the red (the site's `.kicker` carries no square here), the town as a
   display headline, the deck in the soft ink, the **town band** (`townBand`:
-  every town with open votes from the field read, the busiest first by
+  the towns with open votes from the field read, the busiest first by
   `buildScopes` - the site's rule, moved to `@sync/civic` and imported back -
-  each a choice of that town with its count, the reader's own in the ink
-  with the site's rule under it in the red, the rest in the soft ink; and
-  "כל הרשויות", the door to every town) - over a heavy rule. Then, at `lg`
+  the site's `scopeLinks` of them each a choice of that town with its count,
+  the reader's own in the ink with the site's rule under it in the red, the
+  others in the soft ink, the rest waiting behind "כל הרשויות" as the site's
+  `<details>` holds them - here the bold door to every town) - over a heavy
+  rule. Then, at `lg`
   and up, two columns as the site's `.next` grid (`DESK_COLUMNS`, 2.2 to 1):
   the **card** (`ballot`: the place in the queue with the closing time in
   the red, the title at the display step, the summary, the prompt in bold
@@ -906,9 +908,17 @@ same modules, its parts named as the site names them:
   card shows the question the reader brought in (`Desks.showing`, per desk):
   a rail entry, previous and next are `acts question`, which recomposes the
   page with that question on the card, in place, as the site's rail does; a
-  town change lets the choice go. The record keeps its place beneath. The
-  desk tabs stay as §8 has them: the desk names itself, the other is a
-  choice that opens it.
+  town change lets the choice go. The card counts its place in the day's
+  queue ("1 מתוך 12", `NextQuestion`), and the desk prints no line of every
+  open question and no record beneath, as the site's home desk prints
+  neither (the record is its own variant there). The desk's sheet is the
+  tab block's (`DeskTabs.module.css`, `DESK_TABS_STRIP`): a `--space-3`
+  under the dock instead of the sheet's reserve, the content from the top,
+  and the **tab strip** flush at its foot - a heavy rule, the two editions
+  centred under it as folder tabs, the open one a solid ink block with its
+  name in the paper, the resting one a hair outline rounded away from the
+  rule, in the soft ink, that opens the other desk (§8: the desk names
+  itself, the other is a choice that opens it).
 - **Locality desk** (`localityDesk`, on the desk surface between heavy
   rules): the story column - the kicker with its red square, the headline
   (the chosen or detected town in the red) and the lede in the soft ink -
@@ -1115,15 +1125,26 @@ heading and does not print.
   guide's country (one closed stroke in the layout ink through every point
   of the outline) and a rounded fill (its sheet filled along the rounded
   path, its count punched).
-- Browser: **A7 parity** - the readable page's section census (order, each
-  section's share of the document height in effective px, viewport-relative
-  sections normalised) against the canvas's plan, within a tolerance token; a
-  measured-colour arm (the median paper, ink and red of a painted frame
-  against the press tokens, per look); a screenshot per section beside the
-  reference for the review; the look switch re-keys and crossfades; the drift
-  succeeds a visible frame's phase when idle and not under reduced motion; a
-  dwelt answer's frame gains its `h=` sibling. A2 holds under the grid;
-  `stats.dropped` stays zero.
+- Browser: **A7 parity** - the readable page's section census against the
+  canvas's plan: the site's `[data-section]` roots in flow (each one's
+  extent to the next root's top; the opening's stage is two viewports with
+  the next section pulled up one; the colophon its own height) against the
+  canvas's plan grouped by section (the union of each section's frame
+  clips), both at the parity viewport with the fixture town named
+  (`?m=`), so both print its desk. The site's desk tab block matches the
+  canvas sheet of the tab the site has active and the other tab folds away
+  (`DESK_TABS`, `@sync/civic`); the order must agree and each section's
+  height within `PARITY.sectionPx` (`tokens/parity.ts`, set from the
+  measured residuals). Every `main > section` of the site is a viewport
+  sheet (`HomepageExperience.module.css`), so the canvas floors the desks,
+  the locality desk, the join, the claim and the map at the frame's height
+  with the dock's reserve above their content (`sheet`, `sheetReserve`).
+  Still to land: a measured-colour arm (the median paper, ink and red of a
+  painted frame against the press tokens, per look); a screenshot per
+  section beside the reference for the review; the look switch re-keys and
+  crossfades; the drift succeeds a visible frame's phase when idle and not
+  under reduced motion; a dwelt answer's frame gains its `h=` sibling. A2
+  holds under the grid; `stats.dropped` stays zero.
 
 ### 13.11 Sequence
 
@@ -1134,8 +1155,10 @@ the overlay roots (style control, corners) → the intro at parity → the red
 drum through every section → the desks at `lg` → the locality card → join
 with plates → the claim with its cards → the map desk → drift (the same-key
 successor) → painted hover and press → the nav dock → the colophon and its
-dark row's bench → A7 parity and the section goldens. Each step commits on its
-own with the tests it adds.
+dark row's bench → A7 parity (the census, the sheets, the desks' strip) → the
+desk's card at the site's type (A7's residual: the town desk reads shorter
+than the site's block by the card's display headline and its air) → the
+section goldens. Each step commits on its own with the tests it adds.
 
 ## Second-opinion log
 

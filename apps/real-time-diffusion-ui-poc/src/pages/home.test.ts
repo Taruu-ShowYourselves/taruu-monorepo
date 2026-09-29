@@ -8,7 +8,9 @@ import { layout, walk, type Laid } from '../layout';
 import { tableMeasurer } from '../text';
 import type { Desks } from './desks';
 import { LAUNCH_AT } from '@sync/civic/launch';
+import { sheetReserve } from './dock';
 import { HOME_SECTIONS, homePage } from './home';
+import { rulers } from './intro';
 import { NO_FIELD } from './intro';
 
 let yoga: Yoga;
@@ -107,6 +109,35 @@ describe('the homepage', () => {
         )
       )
     ).toEqual(HOME_SECTIONS.filter((id) => id !== 'consensus-desk'));
+  });
+
+  it("floors every section inside the site's main at the frame's height, the dock reserved above its content", () => {
+    const t = theme('he', INK_RATIO);
+    const frame = { width: 1536, height: 960 };
+    const laid = layout(
+      homePage(t, frame, { locale: 'he', desks: withTown, field: NO_FIELD, mandate: [] }).root,
+      { width: frame.width, direction: 'rtl' },
+      yoga,
+      measurer
+    );
+    const reserve = sheetReserve(rulers(t, frame));
+    const sectionOf = (id: string) => laid.children.find((child) => child.element.id === id)!;
+    // The desks' block reserves its own `--space-3` (`DeskTabs.module.css` outranks the site layer).
+    const desks = ['consensus-desk', 'knesset-desk'];
+    const reserveOf = (id: string) => (desks.includes(id) ? t.space(3) : reserve);
+    for (const id of [...desks, 'locality-desk', 'join', 'claim', 'map-desk']) {
+      const sheet = sectionOf(id);
+      expect(sheet.rect.height, id).toBeGreaterThanOrEqual(frame.height);
+      // Nothing prints in the reserve.
+      const first = Math.min(...sheet.children.map((child) => child.rect.y));
+      expect(first - sheet.rect.y, id).toBeGreaterThanOrEqual(reserveOf(id) - 1);
+    }
+    // The desks' tab strip closes the sheet.
+    for (const id of desks) {
+      const sheet = sectionOf(id);
+      const last = sheet.children[sheet.children.length - 1]!;
+      expect(last.rect.y + last.rect.height, id).toBeCloseTo(sheet.rect.y + sheet.rect.height, 0);
+    }
   });
 
   it('prints the red where the site does: kickers with their squares, accents, the join door, the closing time', () => {

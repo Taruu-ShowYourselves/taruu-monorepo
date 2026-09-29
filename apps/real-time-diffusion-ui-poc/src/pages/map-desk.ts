@@ -32,7 +32,7 @@ import type { BoxElement, Element } from '../layout';
 import type { FontSpec } from '../text';
 import { fluid } from '../tokens';
 import type { Desks } from './desks';
-import { NAV_HEIGHT } from './dock';
+import { sheetReserve } from './dock';
 import type { FrameSize } from './home';
 import { rulers, type Rulers } from './intro';
 
@@ -401,7 +401,7 @@ export function mapDesk(
   );
   // The column stops at the section's height (`.column` max-block-size 100%):
   // what the head, the figures and the docket leave is the town rows that print.
-  const budget = frame.height - r.fl(NAV_HEIGHT) - 2 * r.fl(MAP.padBlock);
+  const budget = frame.height - sheetReserve(r) - 2 * r.fl(MAP.padBlock);
   const linesOf = (copy: string, font: FontSpec, width: number): number =>
     Math.max(1, Math.ceil((copy.length * t.ch(font, 1)) / width));
   const kickerFont = t.font(STEP.xs, 'meta');
@@ -477,9 +477,11 @@ export function mapDesk(
     {
       id: 'map-desk',
       surface: 'paper',
+      // A sheet (`main > section`): a viewport tall, the dock reserved above the rule.
+      full: true,
+      frameHeight: frame.height,
       style: {
-        minHeight: frame.height - r.fl(NAV_HEIGHT),
-        padding: { horizontal: t.space(6), vertical: 0 },
+        padding: { horizontal: t.space(6), top: sheetReserve(r), bottom: 0 },
         maxWidth: frame.width,
       },
     },

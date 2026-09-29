@@ -8,7 +8,8 @@
  */
 
 import { composeQueue } from '@sync/civic/living-consensus/civic-votes';
-import { countOf, formatCount } from '@sync/civic/living-consensus/civic-format';
+import { CIVIC_VOTES } from '@sync/civic/living-consensus/params';
+import { formatCount } from '@sync/civic/living-consensus/civic-format';
 import type { CivicScope } from '@sync/civic/living-consensus/domain';
 import { quickPicksFor } from '@sync/civic/locality';
 import { formatScore, scoreBand } from '@sync/civic/living-consensus/score';
@@ -48,7 +49,6 @@ import {
   inked,
   instrument,
   kicker,
-  ledger,
   paragraph,
   picture,
   queue,
@@ -63,10 +63,12 @@ import {
   type Target,
   type Theme,
   type HoverSpec,
+  type SectionProps,
 } from '../components';
-import type { BoxElement, Element, Style, TextElement } from '../layout';
+import type { BoxElement, Edges, Element, Style, TextElement } from '../layout';
 import { CSS_REM, fluid, type Fluid, type Surface } from '../tokens';
 import type { DeskName, Desks, DeskState, Locality } from './desks';
+import { sheetReserve } from './dock';
 import { opening, rulers, slotInset, type OpeningInput, type Rulers } from './intro';
 import { mapDesk } from './map-desk';
 
@@ -91,13 +93,65 @@ export interface HomePage {
  * one census); the desks' ids are the readable site's anchors, so its links
  * into the page land.
  */
-export { HOME_SECTIONS, type HomeSection } from '@sync/civic/press/home-sections';
+import { HOME_SECTIONS, type DeskTab, type HomeSection } from '@sync/civic/press/home-sections';
+
+export { HOME_SECTIONS, type HomeSection };
 
 /**
  * Hierarchy as relative rules (§4): a section's headline sits this many steps
  * above its body, a display headline further, a kicker at the body.
  */
 const STEPS = { display: 5, headline: 3, standfirst: 1, body: 0, kicker: 0 } as const;
+
+/**
+ * The homepage's sheets (`HomepageExperience.module.css` `.siteLayer main >
+ * section`): every section inside the site's `<main>` is a viewport tall at
+ * least, reserves the dock's height at its top (`sheetReserve`) and centres
+ * its content in what is left (`align-content: center` in the desks', the
+ * locality's and the join's stylesheets). The opening is the intro's own
+ * stage and the colophon a footer outside `<main>`; the Knesset desk takes
+ * the floor as the tab block's other edition (`DeskTabs.module.css`
+ * `min-block-size: 100svh`).
+ */
+const SHEETS: ReadonlySet<HomeSection> = new Set<HomeSection>([
+  'consensus-desk',
+  'locality-desk',
+  'knesset-desk',
+  'join',
+  'claim',
+  'map-desk',
+]);
+
+/** A section's props on the homepage: a sheet's floor, reserve and centring where the site gives them. */
+const sheet = (
+  t: Theme,
+  frame: FrameSize,
+  props: SectionProps & {
+    readonly id: HomeSection;
+    readonly padding?: Edges;
+    /** What the section reserves above its content instead of the sheet's (a stylesheet that outranks the site layer's). */
+    readonly reserve?: number;
+  }
+): SectionProps => {
+  const { padding, reserve, ...rest } = props;
+  if (!SHEETS.has(props.id))
+    return { ...rest, style: { ...rest.style, ...(padding ? { padding } : {}) } };
+  return {
+    ...rest,
+    full: true,
+    frameHeight: frame.height,
+    style: {
+      justify: 'center',
+      ...rest.style,
+      padding: {
+        horizontal: t.space(6),
+        bottom: t.space(12),
+        ...padding,
+        top: reserve ?? sheetReserve(rulers(t, frame)),
+      },
+    },
+  };
+};
 
 /** The site's button label weight (`NewsButton` `.btn`), where a door prints as text. */
 const DOOR_LABEL_WEIGHT = 800;
@@ -186,23 +240,81 @@ const SUBSCRIBE_ANCHOR = '#subscribe';
 const label = (t: Theme, copy: string) => paragraph(t, copy, { step: STEPS.kicker, role: 'meta' });
 
 /**
- * The desk tabs as two places on the page: the desk the reader is at prints
- * its name as a kicker, the other as a choice that opens it - never a choice
- * that scrolls to itself. Without a town the local tab opens the locality
- * desk, where a town is chosen.
+ * The desks' tab strip (`DeskTabs.module.css`): the block sits a `--space-3`
+ * under the dock, not the sheet's reserve (`.section.section` outranks the
+ * site layer); its editions switch at the foot, under a heavy rule, the two
+ * tabs centred and hanging from it folder-style - the open one a solid ink
+ * block with its name in the paper, the resting one an outline on the
+ * paper's edge, rounded away from the rule, that opens the other desk
+ * (never a choice that scrolls to itself; without a town the local tab opens
+ * the locality desk, where a town is chosen).
  */
-function tabs(t: Theme, locale: Locale, at: 'local' | 'national', hasTown: boolean): BoxElement {
+const DESK_TABS_STRIP = {
+  /** `--np-desk-top-pad`: the block's own top padding, a spacing row. */
+  topPadRow: 3,
+  /** `--np-desk-tabs-h`: the strip's height at least. */
+  minHeightRem: 3.25,
+  /** `.tabs` gap, a spacing row. */
+  gapRow: 2,
+  /** `.tab`: the display face at `clamp(var(--text-base), 2vw, var(--text-xl))`, black. */
+  font: { minRem: 1, vw: 2, maxRem: 1.44 } satisfies Fluid,
+  weight: 900,
+  /** `.tab` padding: em above and below, a spacing row aside; the corners away from the rule. */
+  padEm: { top: 0.3, bottom: 0.25 },
+  padRow: 6,
+  radiusRow: 2,
+} as const;
+
+function deskTabs(t: Theme, r: Rulers, locale: Locale, at: DeskTab, hasTown: boolean): BoxElement {
   const words = DESK_TABS_COPY[locale];
-  const local = { label: words.localTab, section: hasTown ? 'consensus-desk' : 'locality-desk' };
-  const national = { label: words.nationalTab, section: 'knesset-desk' };
-  const [here, there] = at === 'local' ? [local, national] : [national, local];
-  return row({ gap: t.space(6), align: 'center', wrap: true }, [
-    label(t, here.label),
-    choice(t, there.label, {
-      id: `tab:${at}:${there.section}`,
-      target: { kind: 'opens', section: there.section },
-      role: 'meta',
-    }),
+  const font = t.fontPx(r.fl(DESK_TABS_STRIP.font) / t.zoom, 'display', DESK_TABS_STRIP.weight);
+  const pad = {
+    top: DESK_TABS_STRIP.padEm.top * font.sizePx,
+    bottom: DESK_TABS_STRIP.padEm.bottom * font.sizePx,
+    horizontal: t.space(DESK_TABS_STRIP.padRow),
+  };
+  const radius = t.space(DESK_TABS_STRIP.radiusRow);
+  const editions = {
+    local: { label: words.localTab, section: hasTown ? 'consensus-desk' : 'locality-desk' },
+    national: { label: words.nationalTab, section: 'knesset-desk' },
+  } as const;
+  const tab = (edition: DeskTab): BoxElement => {
+    const { label: name, section: opens } = editions[edition];
+    return edition === at
+      ? filled(
+          'ink',
+          { padding: pad },
+          [text(runsOf(name, font), { lineHeight: t.lineHeight(font) })],
+          { radius }
+        )
+      : card(
+          t,
+          'hair',
+          { padding: pad },
+          [
+            inked('soft', {}, [
+              choice(t, name, {
+                id: `tab:${at}:${opens}`,
+                target: { kind: 'opens', section: opens },
+                font,
+                hover: INK_HOVER,
+              }),
+            ]),
+          ],
+          { radius }
+        );
+  };
+  return column({ alignSelf: 'stretch' }, [
+    rule(t, 'heavy'),
+    row(
+      {
+        justify: 'center',
+        align: 'start',
+        gap: t.space(DESK_TABS_STRIP.gapRow),
+        minHeight: r.rem(DESK_TABS_STRIP.minHeightRem),
+      },
+      [tab('local'), tab('national')]
+    ),
   ]);
 }
 
@@ -221,24 +333,22 @@ function deskBody(
   if (state.kind === 'loading') return [label(t, copy.opening)];
   if (state.kind === 'unavailable') return [paragraph(t, copy.unavailable, { step: STEPS.body })];
   const day = composeQueue(state.ballots, now);
-  const record = state.record
-    ? [spacer(t.space(8)), ledger(t, state.record, { id: `${desk}:record`, locale, copy })]
-    : [];
   // The question the reader brought onto the card, or the day's first.
   const at = Math.max(
     0,
     day.queue.findIndex((item) => item.vote.id === desks.showing[desk])
   );
   const current = day.queue[at];
-  if (!current) return [paragraph(t, empty, { step: STEPS.standfirst }), ...record];
+  if (!current) return [paragraph(t, empty, { step: STEPS.standfirst })];
   const card = ballot(t, current, {
     id: `${desk}:ballot`,
     locale,
     copy,
     now,
     desk,
+    // "1 מתוך 12": the site counts the day's queue (`NextQuestion`), not every open question.
     position: at + 1,
-    total: day.total,
+    total: day.queue.length,
     previous: day.queue[at - 1] ?? null,
     next: day.queue[at + 1] ?? null,
   });
@@ -257,19 +367,15 @@ function deskBody(
         column({ basis: 0, grow: DESK_COLUMNS.rail, shrink: 1 }, [rail]),
       ])
     : column({ gap: t.space(8) }, [card, rail]);
-  return [
-    paragraph(t, copy.openNow(countOf(day.total, locale)), { step: STEPS.standfirst }),
-    spacer(t.space(6)),
-    body,
-    ...record,
-  ];
+  return [body];
 }
 
 /**
- * The town band (`.towns`): every town with open votes, the busiest first,
- * each a choice of that town with its count; the reader's own in the ink
- * with the site's rule under it in the red, the rest in the soft ink; and
- * the door to every town.
+ * The town band (`.towns`): the towns with open votes, the busiest first,
+ * the site's `scopeLinks` of them set as choices with their counts (the
+ * rest wait behind "כל הרשויות"); the reader's own in the ink with the
+ * site's rule under it in the red, the others in the soft ink; and the door
+ * to every town.
  */
 function townBand(
   t: Theme,
@@ -282,7 +388,8 @@ function townBand(
   const listed = towns.some((scope) => scope.id === town)
     ? towns
     : [{ kind: 'municipality' as const, id: town, openCount: open }, ...towns];
-  const chips = listed.map((scope) => {
+  // The site sets `scopeLinks` towns as links; the rest wait behind "כל הרשויות" (`SectionHead`).
+  const chips = listed.slice(0, CIVIC_VOTES.scopeLinks).map((scope) => {
     const chip = choice(t, `${scope.id} (${formatCount(scope.openCount, locale)})`, {
       id: `consensus-desk:town:${scope.id}`,
       target: { kind: 'acts', act: 'town', town: scope.id },
@@ -295,11 +402,14 @@ function townBand(
   });
   return column({ gap: t.space(2) }, [
     row({ gap: { row: t.space(1), column: t.space(4) }, wrap: true, align: 'center' }, chips),
+    // `.allTowns summary`: bold in the ink, a touch target tall; here the door to every town.
     choice(t, copy.allTowns, {
       id: 'consensus-desk:all-towns',
       hover: RED_HOVER,
       target: { kind: 'leaves', path: chapterDoor('desk', null, locale).path },
       role: 'meta',
+      weight: 700,
+      style: { minHeight: t.space(12), justify: 'center' },
     }),
   ]);
 }
@@ -311,13 +421,13 @@ function localDesk(
   desks: Desks,
   town: string,
   towns: readonly CivicScope[],
+  frame: FrameSize,
   wide: boolean
 ): BoxElement {
   const copy = CIVIC_VOTES_COPY[locale];
   const open = desks.local.kind === 'ready' ? desks.local.ballots.length : 0;
-  return section(t, { id: 'consensus-desk', surface: 'desk' }, [
-    tabs(t, locale, 'local', true),
-    rule(t, 'hair', { margin: { vertical: t.space(3) } }),
+  const r = rulers(t, frame);
+  return section(t, deskSheet(t, frame, 'consensus-desk'), [
     kicker(t, copy.kicker),
     heading(t, town, { step: STEPS.headline, id: 'consensus-desk:town' }),
     inked('soft', {}, [paragraph(t, copy.deck, { step: STEPS.standfirst })]),
@@ -325,8 +435,20 @@ function localDesk(
     townBand(t, locale, towns, town, open),
     rule(t, 'heavy', { margin: { vertical: t.space(4) } }),
     ...deskBody(t, locale, 'local', desks.local, desks, copy.noneOpen(town), wide),
+    box({ grow: 1 }, []),
+    deskTabs(t, r, locale, 'local', true),
   ]);
 }
+
+/** A desk's sheet: the tab block's own top padding, its content from the top, the strip flush at its foot. */
+const deskSheet = (t: Theme, frame: FrameSize, id: HomeSection): SectionProps =>
+  sheet(t, frame, {
+    id,
+    surface: 'desk',
+    reserve: t.space(DESK_TABS_STRIP.topPadRow),
+    padding: { horizontal: t.space(6), bottom: 0 },
+    style: { justify: 'start' },
+  });
 
 /**
  * The locality desk's sizes: the stylesheet's rows (`LocalityDesk.module.css`)
@@ -534,11 +656,11 @@ function localityDesk(t: Theme, locale: Locale, locality: Locality, frame: Frame
       );
   return section(
     t,
-    {
+    sheet(t, frame, {
       id: 'locality-desk',
       surface: 'desk',
-      style: { padding: { horizontal: t.space(6), vertical: 0 } },
-    },
+      padding: { horizontal: t.space(6), bottom: 0 },
+    }),
     [
       rule(t, 'heavy'),
       spacer(r.fl(LOCALITY.padding)),
@@ -550,7 +672,13 @@ function localityDesk(t: Theme, locale: Locale, locality: Locality, frame: Frame
 }
 
 /** The Knesset's desk: the national edition, read as the town's is. */
-function nationalDesk(t: Theme, locale: Locale, desks: Desks, wide: boolean): BoxElement {
+function nationalDesk(
+  t: Theme,
+  locale: Locale,
+  desks: Desks,
+  frame: FrameSize,
+  wide: boolean
+): BoxElement {
   const words = KNESSET_DESK_COPY[locale];
   const empty: Element[] =
     desks.national.kind === 'ready' && desks.national.ballots.length === 0
@@ -564,9 +692,8 @@ function nationalDesk(t: Theme, locale: Locale, desks: Desks, wide: boolean): Bo
           }),
         ]
       : [];
-  return section(t, { id: 'knesset-desk', surface: 'desk' }, [
-    tabs(t, locale, 'national', desks.locality.town !== null),
-    rule(t, 'hair', { margin: { vertical: t.space(3) } }),
+  const r = rulers(t, frame);
+  return section(t, deskSheet(t, frame, 'knesset-desk'), [
     kicker(t, words.kicker, { tick: true }),
     accented(t, words.headlineLead, words.headlineAccent, {
       step: STEPS.headline,
@@ -577,6 +704,8 @@ function nationalDesk(t: Theme, locale: Locale, desks: Desks, wide: boolean): Bo
     ...(empty.length > 0
       ? empty
       : deskBody(t, locale, 'national', desks.national, desks, words.emptyLede, wide)),
+    box({ grow: 1 }, []),
+    deskTabs(t, r, locale, 'national', desks.locality.town !== null),
   ]);
 }
 
@@ -770,7 +899,7 @@ function join(t: Theme, locale: Locale, frame: FrameSize): BoxElement {
         },
         routes
       );
-  return section(t, { id: 'join' }, [
+  return section(t, sheet(t, frame, { id: 'join' }), [
     column(
       {
         gap: r.fl(JOIN.innerGap),
@@ -1207,7 +1336,7 @@ function claim(
         maxWidth: frame.width,
         padding: {
           horizontal: t.space(6),
-          top: 0,
+          top: sheetReserve(r),
           bottom: r.fl(stacking ? CLAIM.stackedPadBottom : CLAIM.padBottom),
         },
         gap: stacking ? r.fl(CLAIM.stackedRowGap) : 0,
@@ -1439,9 +1568,9 @@ export function homePage(t: Theme, frame: FrameSize, input: HomeInput): HomePage
   const wide = breakpoint === 'lg' || breakpoint === 'xl';
   const sections = [
     opening(t, frame, input),
-    ...(town !== null ? [localDesk(t, locale, desks, town, input.field.towns, wide)] : []),
+    ...(town !== null ? [localDesk(t, locale, desks, town, input.field.towns, frame, wide)] : []),
     localityDesk(t, locale, desks.locality, frame),
-    nationalDesk(t, locale, desks, wide),
+    nationalDesk(t, locale, desks, frame, wide),
     join(t, locale, frame),
     claim(t, locale, town, frame, input.field.scores),
     mapDesk(t, locale, frame, input.field.map, desks),
