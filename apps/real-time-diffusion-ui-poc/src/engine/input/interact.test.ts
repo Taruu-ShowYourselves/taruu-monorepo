@@ -9,13 +9,19 @@ import {
   type World,
 } from './interact';
 
-const choice = (id: string, y: number, hover = true, overlay?: string): Choice => ({
+const choice = (
+  id: string,
+  y: number,
+  hover = true,
+  overlay?: string,
+  disabled = false
+): Choice => ({
   id,
   target: { kind: 'opens', section: id },
   space: overlay ? 'viewport' : 'document',
   rect: { x: 100, y, width: 200, height: 40 },
   hit: { x: 100, y, width: 200, height: 44 },
-  hover: hover ? { ink: 'red' } : null,
+  states: hover || disabled ? { ...(hover ? { hover: { ink: 'red' } } : {}), disabled } : null,
   ...(overlay ? { overlay } : {}),
 });
 
@@ -172,7 +178,7 @@ describe('the tick', () => {
     expect(started.state.dwell).toEqual({ id: 'a', since: 2000 });
     expect(started.state.painted).toBeNull();
     const matured = interact(started.state, { kind: 'tick', now: 2130, dt: 16 }, w);
-    expect(matured.state.painted).toBe('a');
+    expect(matured.state.painted).toEqual({ id: 'a', state: 'hover' });
     expect(matured.state.paintedAt).toBe(2130);
     expect(matured.effects.map((e) => e.kind)).toEqual(['pump']);
     const held = interact(matured.state, { kind: 'tick', now: 2200, dt: 16 }, w);
@@ -181,7 +187,12 @@ describe('the tick', () => {
     const left = interact({ ...held.state, pointer: null }, { kind: 'tick', now: 2300, dt: 16 }, w);
     expect(left.state.painted).toBeNull();
     expect(left.effects.map((e) => e.kind)).toEqual(['pump']);
-    expect(liveChoice(matured.state, w)).toEqual({ choice: a, hovered: true, pressed: false });
+    expect(liveChoice(matured.state, w)).toEqual({
+      choice: a,
+      hovered: true,
+      pressed: false,
+      disabled: false,
+    });
   });
 
   it('reads the pressed state off the press on the live choice', () => {
@@ -189,6 +200,69 @@ describe('the tick', () => {
     const pressed = run([{ kind: 'press', pointer: 1, at: { x: 100, y: 60 } }], w).state;
     expect(liveChoice(pressed, w).pressed).toBe(true);
     const focusedOnly = { ...AT_START, focus: 'b' };
-    expect(liveChoice(focusedOnly, w)).toEqual({ choice: b, hovered: false, pressed: false });
+    expect(liveChoice(focusedOnly, w)).toEqual({
+      choice: b,
+      hovered: false,
+      pressed: false,
+      disabled: false,
+    });
+  });
+});
+
+describe('the painted state', () => {
+  it('paints the focus from the keyboard alone, and a pointer press paints no ring', () => {
+    const w = world();
+    const tabbed = interact(AT_START, { kind: 'key', key: 'Tab', shift: false }, w, 1000);
+    const shown = interact(tabbed.state, { kind: 'tick', now: 1016, dt: 16 }, w);
+    expect(shown.state.painted).toEqual({ id: 'a', state: 'focus' });
+    expect(shown.effects.map((e) => e.kind)).toEqual(['pump']);
+    // Escape clears the focus and its painting.
+    const cleared = interact(shown.state, { kind: 'key', key: 'Escape', shift: false }, w, 1032);
+    expect(
+      interact(cleared.state, { kind: 'tick', now: 1048, dt: 16 }, w).state.painted
+    ).toBeNull();
+    // A pointer's activation focuses without the ring: no focus variant follows.
+    const pressed = run([
+      { kind: 'press', pointer: 1, at: { x: 100, y: 60 } },
+      { kind: 'release', pointer: 1, at: { x: 100, y: 60 } },
+    ]);
+    const after = interact(
+      { ...pressed.state, pointer: null },
+      { kind: 'tick', now: 2000, dt: 16 },
+      w
+    );
+    expect(after.state.focus).toBe('a');
+    expect(after.state.painted).toBeNull();
+  });
+
+  it('prefers the hover under the pointer to the focus, and returns to the focus on leaving', () => {
+    const w = world();
+    const focused = interact(AT_START, { kind: 'key', key: 'Tab', shift: false }, w, 1000).state;
+    const pointed = interact(focused, { kind: 'point', at: { x: 100, y: 15 } }, w, 1000).state;
+    const dwelt = interact(pointed, { kind: 'tick', now: 1000, dt: 16 }, w).state;
+    const matured = interact(dwelt, { kind: 'tick', now: 1130, dt: 16 }, w).state;
+    expect(matured.painted).toEqual({ id: 'chip', state: 'hover' });
+    const left = interact({ ...matured, pointer: null }, { kind: 'tick', now: 1146, dt: 16 }, w);
+    expect(left.state.painted).toEqual({ id: 'a', state: 'focus' });
+  });
+
+  it('keeps a disabled choice in the focus order and under the pointer, but activates nothing', () => {
+    const off = choice('off', 100, true, undefined, true);
+    const w: World = { ...world(), choices: [off, b] };
+    const tabbed = interact(AT_START, { kind: 'key', key: 'Tab', shift: false }, w, 1000).state;
+    expect(tabbed.focus).toBe('off');
+    expect(interact(tabbed, { kind: 'key', key: 'Enter', shift: false }, w, 1000).effects).toEqual(
+      []
+    );
+    const pressed = run(
+      [
+        { kind: 'press', pointer: 1, at: { x: 100, y: 60 } },
+        { kind: 'release', pointer: 1, at: { x: 100, y: 60 } },
+      ],
+      w
+    );
+    expect(pressed.effects).toEqual([]);
+    const held = run([{ kind: 'press', pointer: 1, at: { x: 100, y: 60 } }], w).state;
+    expect(liveChoice(held, w)).toMatchObject({ choice: off, pressed: false, disabled: true });
   });
 });

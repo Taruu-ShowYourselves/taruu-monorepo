@@ -118,14 +118,22 @@ describe('the frame plan', () => {
   });
 });
 
-describe('a hover variant', () => {
-  it('is the frame under a sibling key naming the choice, and names its rest key back', () => {
+describe('a state variant', () => {
+  it('is the frame under a sibling key naming the state and the choice, and names its rest key back', () => {
     const [frame] = planFrames(sections, laptop, 'he', limits);
-    const variant = variantOf(frame!, 'nav:about');
-    expect(variant.key).toBe(`${frame!.key}:h=nav:about`);
-    expect({ ...variant, key: frame!.key }).toEqual(frame);
-    expect(variantNamed(variant.key)).toEqual({ rest: frame!.key, id: 'nav:about' });
+    const hover = variantOf(frame!, { id: 'nav:about', state: 'hover' });
+    expect(hover.key).toBe(`${frame!.key}:s=hover:nav:about`);
+    expect({ ...hover, key: frame!.key }).toEqual(frame);
+    expect(variantNamed(hover.key)).toEqual({ rest: frame!.key, id: 'nav:about', state: 'hover' });
+    // A choice id may carry colons of its own: the state ends at the first.
+    const focus = variantOf(frame!, { id: 'desk:next:answer:yes', state: 'focus' });
+    expect(variantNamed(focus.key)).toEqual({
+      rest: frame!.key,
+      id: 'desk:next:answer:yes',
+      state: 'focus',
+    });
     expect(variantNamed(frame!.key)).toBeNull();
+    expect(variantNamed(`${frame!.key}:s=pressed:nav:about`)).toBeNull();
   });
 
   it('repaints the frames a choice crosses: the columns it spans and the rows it lies in, in its space', () => {

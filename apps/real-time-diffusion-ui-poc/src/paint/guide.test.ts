@@ -1,3 +1,4 @@
+import { press } from '@sync/design-tokens';
 import { DESK_FRAME, ISRAEL_OUTLINE } from '@sync/civic/press/israel-map';
 import { loadYoga, type Yoga } from 'yoga-layout/load';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -540,7 +541,13 @@ describe('the guide', () => {
     // The answer hovered: a knockout on a scratch sheet, its label punched; the others at rest.
     const scratch = sheets();
     const answer = recorder();
-    drawGuide(answer.context, laid, frame, { ...paint, sheet: scratch.sheet }, { hover: 'answer' });
+    drawGuide(
+      answer.context,
+      laid,
+      frame,
+      { ...paint, sheet: scratch.sheet },
+      { painted: { id: 'answer', state: 'hover' } }
+    );
     expect(texts(answer.calls)).toEqual([
       ['לנושא', GLYPH_INK],
       ['שורה', GLYPH_INK],
@@ -556,7 +563,7 @@ describe('the guide', () => {
 
     // The link hovered: its label in the red with an underline of 0.08em under the line.
     const link = recorder();
-    drawGuide(link.context, laid, frame, paint, { hover: 'link' });
+    drawGuide(link.context, laid, frame, paint, { painted: { id: 'link', state: 'hover' } });
     expect(texts(link.calls)).toEqual([
       ['כן', GLYPH_INK],
       ['לנושא', RED_INK],
@@ -572,7 +579,7 @@ describe('the guide', () => {
 
     // The row hovered: a heavy red rule at its start edge (the right, reading right to left).
     const rowHover = recorder();
-    drawGuide(rowHover.context, laid, frame, paint, { hover: 'row' });
+    drawGuide(rowHover.context, laid, frame, paint, { painted: { id: 'row', state: 'hover' } });
     const rowBox = laid.children[2]!.rect;
     const edge = rowHover.calls.find((c) => c.op === 'fillRect' && c.ink === RED_INK)!;
     expect(edge.args).toEqual([
@@ -582,6 +589,24 @@ describe('the guide', () => {
       rowBox.height,
     ]);
     expect(texts(rowHover.calls)[2]).toEqual(['שורה', GLYPH_INK]);
+
+    // The link focused by the keyboard: its hover row, under the site's ring
+    // in the glyph ink - the ring's width outside its offset, in site px.
+    const focused = recorder();
+    drawGuide(focused.context, laid, frame, paint, { painted: { id: 'link', state: 'focus' } });
+    expect(texts(focused.calls)[1]).toEqual(['לנושא', RED_INK]);
+    const ring = focused.calls.filter((c) => c.op === 'fillRect' && c.ink === GLYPH_INK);
+    expect(ring).toHaveLength(4);
+    const linkRect = laid.children[1]!.rect;
+    const out = (press.focus.ring + press.focus.offset) * t.zoom;
+    expect(ring[0]!.args).toEqual([
+      linkRect.x - out,
+      linkRect.y - out,
+      linkRect.width + 2 * out,
+      press.focus.ring * t.zoom,
+    ]);
+    // A pointer's hover prints no ring.
+    expect(link.calls.filter((c) => c.op === 'fillRect' && c.ink === GLYPH_INK)).toHaveLength(0);
   });
 
   it('lays a card and a wash on their own paper, over what the field drew', () => {

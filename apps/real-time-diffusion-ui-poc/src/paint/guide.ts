@@ -14,7 +14,8 @@
  * the model's painting of it is.
  */
 
-import { metaOf } from '../components';
+import { press } from '@sync/design-tokens';
+import { metaOf, stateRow, type Painted } from '../components';
 import type { PaperInk } from '../tokens';
 import { type Laid, type Rect } from '../layout';
 import { fontKey, type Direction, type Line, type Measurer } from '../text';
@@ -33,12 +34,12 @@ import { drawMark } from './marks';
 import { drawPicture, type Plate } from './pictures';
 import { drawPlate } from './plates';
 
-/** What is painted beyond the tree: the choice whose hover prints (§13.5). */
+/** What is painted beyond the tree: the choice printed in a state, and which (§13.5; docs/RTD_ENGINES.md §2). */
 export interface GuideState {
-  readonly hover: string | null;
+  readonly painted: Painted | null;
 }
 
-export const AT_REST: GuideState = { hover: null };
+export const AT_REST: GuideState = { painted: null };
 
 /** How a hovered choice's subtree prints: its runs' ink, the underline under its lines. */
 interface Variant {
@@ -193,25 +194,35 @@ function drawBox(
   const meta = metaOf(box.element);
   const { rect } = box;
   if (meta?.role === 'veil' && !prints(meta.alpha)) return;
-  if (meta?.role === 'choice' && meta.hover && box.element.id === state.hover) {
-    const { hover } = meta;
-    if (hover.fill) {
-      drawFill(context, box, INKS[hover.fill.ink], paint, hover.fill.radius);
+  if (meta?.role === 'choice') {
+    const painted =
+      state.painted !== null && state.painted.id === box.element.id ? state.painted.state : null;
+    // The keyboard's focus prints the site's ring around the box, whatever the sheet says.
+    if (painted === 'focus') drawRing(context, rect, paint);
+    const row = painted
+      ? stateRow(meta.states, painted)
+      : meta.selected
+        ? meta.states?.selected
+        : undefined;
+    if (row?.fill) {
+      drawFill(context, box, INKS[row.fill.ink], paint, row.fill.radius);
       return;
     }
-    if (hover.edge) {
-      const { weight } = hover.edge;
-      context.fillStyle = INKS[hover.edge.ink];
+    if (row?.edge) {
+      const { weight } = row.edge;
+      context.fillStyle = INKS[row.edge.ink];
       const x = paint.direction === 'rtl' ? rect.x + rect.width - weight : rect.x;
       context.fillRect(x, rect.y, weight, rect.height);
     }
-    const ink = hover.ink ? INKS[hover.ink] : variant.ink;
-    variant = {
-      ink,
-      underline: hover.underline
-        ? { weight: hover.underline.weight, ink: INKS[hover.underline.ink ?? hover.ink ?? 'ink'] }
-        : variant.underline,
-    };
+    if (row) {
+      const ink = row.ink ? INKS[row.ink] : variant.ink;
+      variant = {
+        ink,
+        underline: row.underline
+          ? { weight: row.underline.weight, ink: INKS[row.underline.ink ?? row.ink ?? 'ink'] }
+          : variant.underline,
+      };
+    }
   }
   if (meta?.role === 'fill') {
     drawFill(context, box, INKS[meta.ink], paint, meta.radius);
@@ -264,6 +275,24 @@ function drawBox(
  * it instead (multiplied onto the fill: G and B cleared), the site's paper
  * label on its red band; a glyph-ink fill still punches, to the ink paper.
  */
+/**
+ * The site's focus ring (`:focus-visible`: the ring outside its offset, both
+ * in site px) around a box, in the glyph ink: the press prints no blue.
+ */
+function drawRing(context: DrawContext, rect: Rect, paint: PaintContext): void {
+  const weight = press.focus.ring * paint.zoom;
+  const offset = press.focus.offset * paint.zoom;
+  const x = rect.x - offset - weight;
+  const y = rect.y - offset - weight;
+  const width = rect.width + 2 * (offset + weight);
+  const height = rect.height + 2 * (offset + weight);
+  context.fillStyle = GLYPH_INK;
+  context.fillRect(x, y, width, weight);
+  context.fillRect(x, y + height - weight, width, weight);
+  context.fillRect(x, y, weight, height);
+  context.fillRect(x + width - weight, y, weight, height);
+}
+
 function drawFill(
   context: DrawContext,
   box: Laid,

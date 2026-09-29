@@ -23,7 +23,7 @@ import {
 } from '@sync/civic/locality';
 import { municipalityFromCoords, KNESSET_SCOPE } from '@sync/shared';
 import { loadYoga } from 'yoga-layout/load';
-import { BREAKPOINTS, metaOf, theme, type Locale, type Theme } from '../components';
+import { BREAKPOINTS, metaOf, theme, type Locale, type Theme, type Painted } from '../components';
 import { find, layout, walk, type Laid, type Rect } from '../layout';
 import { CONTROL_ID, styleControl } from '../pages/control';
 import { DOCK, DOCK_ID, navDock } from '../pages/dock';
@@ -166,7 +166,7 @@ function digestOf(root: Laid): string {
       Math.round(rect.height),
       meta?.role ?? '',
       box.lines?.map((line) => line.runs.map((run) => `${run.key}:${run.text}`).join('')) ?? '',
-      meta?.role === 'choice' && meta.hover ? meta.hover : '',
+      meta?.role === 'choice' ? [meta.states ?? '', meta.selected ?? false] : '',
     ]);
   }
   return digest(JSON.stringify(drawn));
@@ -433,7 +433,7 @@ export async function main(): Promise<void> {
       if (named) {
         const base = live.get(named.rest);
         if (base) {
-          entry.frame = variantOf(base, named.id);
+          entry.frame = variantOf(base, named);
           entry.stale = null;
         } else {
           presenter.release(entry.held);
@@ -511,7 +511,7 @@ export async function main(): Promise<void> {
       const base = [...overlayFrames, ...frames].find(
         (candidate) => candidate.key === (named?.rest ?? key)
       );
-      const planned = base && named ? variantOf(base, named.id) : base;
+      const planned = base && named ? variantOf(base, named) : base;
       const current = held.get(key);
       const at = order?.phase ?? phase;
       if (!planned || lost || (current && current.phase >= at)) {
@@ -553,19 +553,20 @@ export async function main(): Promise<void> {
   const overlapping = (a: PlannedFrame, b: PlannedFrame) =>
     a.space === b.space && a.clip.top < b.clip.bottom && a.clip.bottom > b.clip.top;
 
-  /** The painted hover's frames: those the choice crosses, under the variant key (§13.5). */
-  const hoverFrames = (): PlannedFrame[] => {
+  /** The painted state's frames: those the choice crosses, under the variant key (§13.5). */
+  const paintedFrames = (): PlannedFrame[] => {
     const { painted } = interaction;
     if (painted === null) return [];
-    const choice = choices.find(({ id }) => id === painted);
-    if (!choice?.hover) return [];
-    const id = painted;
+    const choice = choices.find(({ id }) => id === painted.id);
+    if (!choice) return [];
     return framesUnder(
       choice.space === 'viewport' ? overlayFrames : frames,
       choice.rect,
       choice.space
-    ).map((frame) => variantOf(frame, id));
+    ).map((frame) => variantOf(frame, painted));
   };
+  const samePainted = (a: Painted, b: Painted | null) =>
+    b !== null && a.id === b.id && a.state === b.state;
 
   /**
    * The frames worth holding now, in the order they are asked for: the
@@ -578,7 +579,7 @@ export async function main(): Promise<void> {
     const tiers = [
       ...overlayFrames.filter(({ section }) => overlayShown(section)),
       ...underViewport(frames, interaction.scroll.y, grid.height),
-      ...hoverFrames(),
+      ...paintedFrames(),
       ...overlayFrames.filter(({ section }) => !overlayShown(section)),
       ...wanted(frames, interaction.scroll.y, grid.height, interaction.direction),
     ];
@@ -669,6 +670,7 @@ export async function main(): Promise<void> {
     if (!next) return;
     if (drift) phase = drift.phase;
     firstOrderAt ??= performance.now();
+    const named = variantNamed(next.key);
     orders.set(next.key, { frame: next, generation, phase });
     painter.order({
       frame: next,
@@ -676,7 +678,7 @@ export async function main(): Promise<void> {
       palette: printPalette(next.surface),
       // One phase for the whole page: frames of one material share the noise field.
       phase,
-      state: { hover: variantNamed(next.key)?.id ?? null },
+      state: { painted: named ? { id: named.id, state: named.state } : null },
       deadlineMs: deadlineMs(next),
       generation,
     });
@@ -981,8 +983,12 @@ export async function main(): Promise<void> {
     /** The page's noise phase, turns, and the successors drift has landed (§13.4). */
     phase: 0,
     drifted: 0,
-    /** The choice whose hover is painted, and the hover variants held (§13.5). */
+    /** The choice whose state is painted, which state, and the variants held (§13.5). */
     hover: null as string | null,
+    painted: null as Painted | null,
+    /** The focused choice, and whether the focus arrived by the keyboard, so its ring prints (docs/RTD_ENGINES.md §2). */
+    focus: null as string | null,
+    focusVisible: false,
     variants: 0,
     /** Whether the nav dock stands over the page (§13.6). */
     dock: 'hidden' as 'hidden' | 'shown',
@@ -1048,7 +1054,7 @@ export async function main(): Promise<void> {
     const target = live.choice;
     canvas.style.cursor = live.hovered ? 'pointer' : 'default';
     // An overlay root's choices are not lifted: the site's chips do not move.
-    if (target?.space === 'document') {
+    if (target?.space === 'document' && !live.disabled) {
       lift.box = target.rect;
       lift.target = live.pressed ? TRANSITIONS.press.amount : TRANSITIONS.lift.amount;
     } else lift.target = 0;
@@ -1095,14 +1101,14 @@ export async function main(): Promise<void> {
     const underVariant = new Set<string>();
     for (const entry of held.values()) {
       const named = variantNamed(entry.frame.key);
-      if (named?.id === interaction.painted) underVariant.add(named.rest);
+      if (named && samePainted(named, interaction.painted)) underVariant.add(named.rest);
     }
     let variants = 0;
     for (const entry of held.values()) {
       const { clip, rect, space, key } = entry.frame;
       const named = variantNamed(key);
       if (named) variants += 1;
-      if (named && named.id !== interaction.painted) continue;
+      if (named && !samePainted(named, interaction.painted)) continue;
       const weight = named
         ? variantWeight
         : underVariant.has(key)
@@ -1127,7 +1133,10 @@ export async function main(): Promise<void> {
       if (clip.bottom <= top || clip.top >= bottom) continue;
       shown.push({ held: entry.held, rect, clip, weight });
     }
-    stats.hover = interaction.painted;
+    stats.hover = interaction.painted?.id ?? null;
+    stats.painted = interaction.painted;
+    stats.focus = interaction.focus;
+    stats.focusVisible = interaction.focusVisible;
     stats.variants = variants;
     stats.dock = dockShown ? 'shown' : 'hidden';
     stats.keyframes = held.size;

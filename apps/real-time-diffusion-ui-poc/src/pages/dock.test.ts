@@ -95,13 +95,13 @@ describe('the nav dock', () => {
     expect(metaOf(find(laid, 'dock:founders')!.element)).toMatchObject({
       role: 'choice',
       target: { kind: 'visits' },
-      hover: { fill: { ink: 'ink' } },
+      states: { hover: { fill: { ink: 'ink' } } },
     });
     // A link's hover: the red, over a red rule.
     expect(metaOf(find(laid, 'dock:nav:feed')!.element)).toEqual({
       role: 'choice',
       target: { kind: 'leaves', path: 'feed' },
-      hover: { ink: 'red', underline: { weight: t.rule('rule'), ink: 'red' } },
+      states: { hover: { ink: 'red', underline: { weight: t.rule('rule'), ink: 'red' } } },
     });
   });
 

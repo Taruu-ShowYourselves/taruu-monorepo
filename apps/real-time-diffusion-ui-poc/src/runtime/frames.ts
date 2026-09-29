@@ -8,6 +8,7 @@
  * by the section's content digest. Pure.
  */
 
+import { isPaintedState, type Painted } from '../components';
 import type { Rect } from '../layout';
 import type { Surface } from '../tokens';
 
@@ -253,19 +254,26 @@ export function wanted(
   return [...under, ...ahead, ...behind].slice(0, Math.max(0, limit));
 }
 
-/** A hover variant's key: the rest key, then the choice (§13.5). */
-const VARIANT = ':h=';
+/** A variant's key: the rest key, then the state and the choice painted (§13.5; docs/RTD_ENGINES.md §2). */
+const VARIANT = ':s=';
 
-/** The frame painted with `id` hovered: the same sketch under a sibling key. */
-export const variantOf = (frame: PlannedFrame, id: string): PlannedFrame => ({
+/** The frame painted with a choice in a state: the same sketch under a sibling key. */
+export const variantOf = (frame: PlannedFrame, painted: Painted): PlannedFrame => ({
   ...frame,
-  key: `${frame.key}${VARIANT}${id}`,
+  key: `${frame.key}${VARIANT}${painted.state}:${painted.id}`,
 });
 
-/** The rest key and the choice a variant key names; null for a rest key. */
-export function variantNamed(key: string): { readonly rest: string; readonly id: string } | null {
+/** The rest key and the painted choice a variant key names; null for a rest key. */
+export function variantNamed(key: string): ({ readonly rest: string } & Painted) | null {
   const at = key.indexOf(VARIANT);
-  return at < 0 ? null : { rest: key.slice(0, at), id: key.slice(at + VARIANT.length) };
+  if (at < 0) return null;
+  const tail = key.slice(at + VARIANT.length);
+  const colon = tail.indexOf(':');
+  if (colon < 0) return null;
+  const state = tail.slice(0, colon);
+  return isPaintedState(state)
+    ? { rest: key.slice(0, at), id: tail.slice(colon + 1), state }
+    : null;
 }
 
 /** The frames a box crosses in its space: the columns it spans and the rows it lies in. */

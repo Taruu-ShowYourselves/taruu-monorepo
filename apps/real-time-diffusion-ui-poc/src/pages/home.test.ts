@@ -192,7 +192,7 @@ describe('the homepage', () => {
       role: 'choice',
       target: { kind: 'leaves', path: 'sign-up' },
       // The site's red button hovers to ink, its label to paper.
-      hover: { fill: { ink: 'ink' } },
+      states: { hover: { fill: { ink: 'ink' } } },
     });
     expect(metaOf(joinDoor!.children[0]!.element)).toEqual({ role: 'fill', ink: 'red' });
     // The ballot's closing time in the red, the count beside it in the ink.
@@ -253,7 +253,7 @@ describe('the homepage', () => {
     expect(metaOf(field.children[0]!.element)).toEqual({ role: 'fill', ink: 'ink' });
     expect(metaOf(byId(launched.boxes, 'colophon:subscribe')!.element)).toMatchObject({
       target: { kind: 'leaves', path: '#subscribe' },
-      hover: { fill: { ink: 'ink' } },
+      states: { hover: { fill: { ink: 'ink' } } },
     });
     // The imprint: the wordmark opens the top, the founders' door visits the group, the address is a choice over a red hair rule.
     expect(metaOf(byId(launched.boxes, 'colophon:home')!.element)).toMatchObject({
@@ -265,7 +265,7 @@ describe('the homepage', () => {
     const mail = byId(launched.boxes, 'colophon:mail')!;
     expect(metaOf(mail.element)).toMatchObject({
       target: { kind: 'visits', url: 'mailto:shalom@taruu.co.il' },
-      hover: { ink: 'red' },
+      states: { hover: { ink: 'red' } },
     });
     const under = launched.boxes.find(
       (box) =>
@@ -351,7 +351,7 @@ describe('the homepage', () => {
     expect(metaOf(find(wide, 'local:ballot:next').element)).toEqual({
       role: 'choice',
       target: { kind: 'acts', act: 'question', desk: 'local', vote: 'v2' },
-      hover: { ink: 'red', underline: { weight: expect.any(Number) as number } },
+      states: { hover: { ink: 'red', underline: { weight: expect.any(Number) as number } } },
     });
     // Showing the second question: the card moves to it, previous leads back.
     const showing = { ...withTown, showing: { local: 'v2', national: null } };
@@ -369,7 +369,7 @@ describe('the homepage', () => {
     expect(metaOf(find(moved, 'local:ballot:previous').element)).toEqual({
       role: 'choice',
       target: { kind: 'acts', act: 'question', desk: 'local', vote: 'v1' },
-      hover: { ink: 'red', underline: { weight: expect.any(Number) as number } },
+      states: { hover: { ink: 'red', underline: { weight: expect.any(Number) as number } } },
     });
     expect(find(moved, 'local:ballot:next')).toBeUndefined();
   });
@@ -479,7 +479,7 @@ describe('the homepage', () => {
       role: 'choice',
       target: { kind: 'leaves', path: 'feed' },
       // `.routeCta:hover`: the red link turns ink.
-      hover: { ink: 'ink' },
+      states: { hover: { ink: 'ink' } },
     });
   });
 
@@ -541,7 +541,7 @@ describe('the homepage', () => {
     expect(metaOf(chapterDoor.element)).toEqual({
       role: 'choice',
       target: { kind: 'leaves', path: 'knesset' },
-      hover: { fill: { ink: 'ink' } },
+      states: { hover: { fill: { ink: 'ink' } } },
     });
     expect(metaOf(chapterDoor.children[0]!.element)).toEqual({ role: 'fill', ink: 'red' });
     // A measured score is not stamped; a score in the down band prints in the red.
@@ -630,7 +630,7 @@ describe('the homepage', () => {
     expect(metaOf(find(haifa, 'map-desk:docket:desk').element)).toEqual({
       role: 'choice',
       target: { kind: 'leaves', path: `municipality/${encodeURIComponent('חיפה')}` },
-      hover: { ink: 'red' },
+      states: { hover: { ink: 'red' } },
     });
     // On a phone the country sets under the reading.
     const phone = at(390);

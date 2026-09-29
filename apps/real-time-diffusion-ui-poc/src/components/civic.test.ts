@@ -126,7 +126,7 @@ describe('a ballot on the canvas', () => {
           role: 'choice',
           target: { kind: 'acts', act: 'question', desk: 'local', vote: 'v2' },
           // `.topicLink:hover`: the red, underlined.
-          hover: { ink: 'red', underline: { weight: expect.any(Number) as number } },
+          states: { hover: { ink: 'red', underline: { weight: expect.any(Number) as number } } },
         },
       ],
     ]);
@@ -164,7 +164,11 @@ describe('the rail', () => {
       ],
       [
         'r:more',
-        { role: 'choice', target: { kind: 'leaves', path: 'votes' }, hover: { ink: 'ink' } },
+        {
+          role: 'choice',
+          target: { kind: 'leaves', path: 'votes' },
+          states: { hover: { ink: 'ink' } },
+        },
       ],
     ]);
   });

@@ -87,11 +87,21 @@ a hit target and shows its copy; a disabled choice keeps its place in the
 focus order and says why on press. Hit targets 44 CSS px. A choice's label
 clamps; long, short and empty copy each lay out.
 
-**Stands:** primitives, `choice` with `hover`, lift and press in the presenter,
-dwell, 44 px hit rects, Tab/Enter/Space/Escape.
-**Missing:** the state sheet (focus, selected, pending as painted states,
-disabled); focus-visible from the keyboard alone; the variant key with its
-state name; a component's states declared once rather than per call site.
+**Stands:** `Meta.choice.states` (the sheet: `hover`, `focus` defaulting to
+`hover`, `selected`, `disabled`) and `Meta.choice.selected`; `PaintedState`
+(`hover`, `focus`) and `Painted {id, state}`; the variant key
+`<rest>:s=<state>:<id>` (`variantOf`, `variantNamed`); the guide prints a
+painted choice's row, the keyboard focus under the site's ring
+(`press.focus`: `--focus-ring-width` outside `--focus-ring-offset`, in the
+glyph ink), and a selected choice's row at rest; the reducer paints the
+hover past the dwell, else the focus while `focusVisible`; a disabled choice
+keeps its focus place and hit rect, neither lifts nor presses, and activates
+nothing; the section digest reads the sheet and the selected mark. A13
+holds; lift and press in the presenter, 44 px hit rects.
+**Missing:** `pending` (the loading copy ending in "…", with the data
+engine's optimistic answer, §3); composers declaring `selected` and
+`disabled` rows (the desk tabs, an answered option) - the sheet prints them
+once declared.
 
 **Acceptance.** Unit: a choice's sheet yields the variant guide per state and
 a byte-identical tree across states that do not change layout. E2E A13: a
@@ -349,7 +359,8 @@ unchanged unless the step is about pixels.
    is presented at its own one-time cost).
 4. **State sheet** (§2): `states` on the choice meta, the variant key with
    its state, focus-visible, selected and pending painted, disabled. A13. The
-   goldens re-key once (the digest reads the sheet).
+   goldens re-key once (the digest reads the sheet). Landed with hover,
+   focus, selected and disabled; `pending` lands with the data store (step 5).
 5. **Data store** (§3): sources, subscriptions, the wall clock, freshness,
    the optimistic answer; the composers' context reads it. A14.
 6. **Modal overlay** (§10): the participation sheet on the canvas. A15.

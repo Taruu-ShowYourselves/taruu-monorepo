@@ -264,7 +264,7 @@ export const choice = (t: Theme, label: string, props: ChoiceProps): BoxElement 
     meta: {
       role: 'choice',
       target: props.target,
-      ...(props.hover ? { hover: hoverOf(t, font, props.hover) } : {}),
+      ...(props.hover ? { states: { hover: hoverOf(t, font, props.hover) } } : {}),
     },
   });
 };
@@ -313,7 +313,11 @@ export const door = (t: Theme, label: string, props: DoorProps): BoxElement => {
       : filled(variant, { padding, grow: 1, justify: 'center' }, [label_]);
   return row({ alignSelf: props.stretch ? 'stretch' : 'start' }, [face], {
     id: props.id,
-    meta: { role: 'choice', target: props.target, hover: { fill: { ink: DOOR_HOVER[variant] } } },
+    meta: {
+      role: 'choice',
+      target: props.target,
+      states: { hover: { fill: { ink: DOOR_HOVER[variant] } } },
+    },
   });
 };
 

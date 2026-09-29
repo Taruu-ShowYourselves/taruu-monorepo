@@ -12,6 +12,7 @@
  * scroll, not a press.
  */
 
+import type { Painted } from '../../components';
 import type { Choice } from '../../runtime/hit';
 import { choiceAt, nextChoice } from '../../runtime/hit';
 import { jumpTo, scrollBy, scrollTo, settle, type Scroll, AT_REST } from '../../runtime/scroll';
@@ -43,8 +44,8 @@ export interface Interaction {
   readonly focusVisible: boolean;
   readonly pressing: Pressing | null;
   readonly dwell: Dwell | null;
-  /** The choice whose hover is painted, past the dwell, and since when. */
-  readonly painted: string | null;
+  /** The choice painted in a state - its hover past the dwell, its focus from the keyboard - and since when. */
+  readonly painted: Painted | null;
   readonly paintedAt: number;
   readonly scroll: Scroll;
   /** The way the reader last scrolled: what the render engine orders ahead of. */
@@ -167,17 +168,28 @@ export function choiceUnder(state: Interaction, at: Point | null, world: World):
 export function liveChoice(
   state: Interaction,
   world: World
-): { readonly choice: Choice | null; readonly hovered: boolean; readonly pressed: boolean } {
+): {
+  readonly choice: Choice | null;
+  readonly hovered: boolean;
+  readonly pressed: boolean;
+  /** A disabled choice neither lifts nor presses. */
+  readonly disabled: boolean;
+} {
   const hovered = choiceUnder(state, state.pointer, world);
   const focused =
     state.focus === null ? null : (world.choices.find(({ id }) => id === state.focus) ?? null);
   const choice = hovered ?? focused;
+  const disabled = choice?.states?.disabled === true;
   return {
     choice,
     hovered: hovered !== null,
-    pressed: choice !== null && state.pressing?.choice === choice.id,
+    pressed: !disabled && choice !== null && state.pressing?.choice === choice.id,
+    disabled,
   };
 }
+
+const samePainted = (a: Painted | null, b: Painted | null): boolean =>
+  a === b || (a !== null && b !== null && a.id === b.id && a.state === b.state);
 
 const scrolled = (state: Interaction, scroll: Scroll, delta: number, now: number): Interaction => ({
   ...state,
@@ -237,7 +249,7 @@ export function interact(state: Interaction, intent: Intent, world: World, now =
       const released = { ...state, pressing: null };
       if (began.scrolled) return still(released);
       const choice = choiceUnder(released, intent.at, world);
-      if (choice?.id !== began.choice) return still(released);
+      if (choice?.id !== began.choice || choice.states?.disabled) return still(released);
       // A pointer's activation focuses without the ring: the focus arrived by hand.
       return {
         state: { ...released, focus: choice.id, focusVisible: false },
@@ -274,7 +286,9 @@ function keyed(state: Interaction, key: Key, shift: boolean, world: World, now: 
     still(scrolled(state, scrollBy(state.scroll, delta, world.max), delta, now));
   const activate = (): Step => {
     const choice = world.choices.find(({ id }) => id === state.focus);
-    return choice ? { state, effects: [{ kind: 'activate', id: choice.id }] } : still(state);
+    return choice && !choice.states?.disabled
+      ? { state, effects: [{ kind: 'activate', id: choice.id }] }
+      : still(state);
   };
   switch (key) {
     case 'ArrowDown':
@@ -324,16 +338,24 @@ function ticked(state: Interaction, now: number, dt: number, world: World): Step
   }
   // A moving viewport wants other frames.
   if (scroll.y !== state.scroll.y) effects.push({ kind: 'pump' });
-  // The hover, painted past the dwell for a choice the site paints one on;
-  // leaving shows the rest frames at once (§13.5).
-  const { choice } = liveChoice(next, world);
+  // The hover, painted past the dwell for a choice the site paints one on,
+  // leaving shows the rest frames at once (§13.5); else the focus, painted
+  // while it arrived by the keyboard (docs/RTD_ENGINES.md §2).
+  const { choice, hovered } = liveChoice(next, world);
   const dwell =
     choice?.id !== state.dwell?.id ? (choice ? { id: choice.id, since: now } : null) : state.dwell;
   const dwelled =
-    dwell && choice?.hover && now - dwell.since >= world.tokens.hoverDwellMs ? dwell.id : null;
+    dwell && hovered && choice?.states?.hover && now - dwell.since >= world.tokens.hoverDwellMs
+      ? dwell.id
+      : null;
+  const painted: Painted | null = dwelled
+    ? { id: dwelled, state: 'hover' }
+    : next.focusVisible && next.focus !== null
+      ? { id: next.focus, state: 'focus' }
+      : null;
   next = { ...next, dwell };
-  if (dwelled !== state.painted) {
-    next = { ...next, painted: dwelled, paintedAt: now };
+  if (!samePainted(painted, state.painted)) {
+    next = { ...next, painted, paintedAt: now };
     effects.push({ kind: 'pump' });
   }
   return { state: next, effects };

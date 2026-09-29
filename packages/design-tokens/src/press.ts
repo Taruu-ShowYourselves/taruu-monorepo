@@ -40,6 +40,11 @@ export const press = {
     card: 10,
     pill: 9999,
   },
+  /** The focus ring (`tokens.css` `--focus-ring-width` outside `--focus-ring-offset`), in px. */
+  focus: {
+    ring: 2,
+    offset: 2,
+  },
   /** The page's measure, in px. */
   container: 1600,
   motion: {

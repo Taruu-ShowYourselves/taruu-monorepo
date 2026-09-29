@@ -59,8 +59,45 @@ export interface Hover {
   readonly edge?: { readonly weight: number; readonly ink: StateInk };
 }
 
+/** The states a choice paints as variant keyframes (docs/RTD_ENGINES.md §2). */
+export const PAINTED_STATES = ['hover', 'focus'] as const;
+export type PaintedState = (typeof PAINTED_STATES)[number];
+export const isPaintedState = (state: string): state is PaintedState =>
+  (PAINTED_STATES as readonly string[]).includes(state);
+
+/** A choice painted in a state: which choice, which state. */
+export interface Painted {
+  readonly id: string;
+  readonly state: PaintedState;
+}
+
+/**
+ * A choice's state sheet (docs/RTD_ENGINES.md §2): the rows it prints in each
+ * state, declared once by its component. `hover` prints after the dwell;
+ * `focus` prints from the keyboard alone, under the site's focus ring, and
+ * defaults to `hover`; `selected` prints at rest on a choice its composer
+ * marks selected; a `disabled` choice is hit-tested, keeps its place in the
+ * focus order, and activates nothing.
+ */
+export interface StateSheet {
+  readonly hover?: Hover;
+  readonly focus?: Hover;
+  readonly selected?: Hover;
+  readonly disabled?: boolean;
+}
+
+/** The row a sheet prints in a state: focus falls back to hover. */
+export const stateRow = (sheet: StateSheet | undefined, state: PaintedState): Hover | undefined =>
+  state === 'focus' ? (sheet?.focus ?? sheet?.hover) : sheet?.hover;
+
 export type Meta =
-  | { readonly role: 'choice'; readonly target: Target; readonly hover?: Hover }
+  | {
+      readonly role: 'choice';
+      readonly target: Target;
+      readonly states?: StateSheet;
+      /** Composed selected: a tab showing, an option answered; prints the sheet's `selected` row. */
+      readonly selected?: boolean;
+    }
   | { readonly role: 'mark'; readonly symbol: AnswerSymbol }
   /** A rule: printed in the glyph ink, since a line in the layout ink splits the scene. */
   | { readonly role: 'rule' }

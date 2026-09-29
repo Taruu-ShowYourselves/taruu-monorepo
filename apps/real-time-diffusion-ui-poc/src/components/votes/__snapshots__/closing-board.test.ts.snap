@@ -167,13 +167,15 @@ exports[`the closing board > prints the empty line when nothing closes, and the 
                       "id": "local:closing:a:title",
                       "kind": "box",
                       "meta": {
-                        "hover": {
-                          "ink": "red",
-                          "underline": {
-                            "weight": 5.266285714285714,
+                        "role": "choice",
+                        "states": {
+                          "hover": {
+                            "ink": "red",
+                            "underline": {
+                              "weight": 5.266285714285714,
+                            },
                           },
                         },
-                        "role": "choice",
                         "target": {
                           "kind": "leaves",
                           "path": "votes/a",
@@ -283,12 +285,14 @@ exports[`the closing board > prints the empty line when nothing closes, and the 
                               "id": "local:closing:a:answer:o1",
                               "kind": "box",
                               "meta": {
-                                "hover": {
-                                  "fill": {
-                                    "ink": "ink",
+                                "role": "choice",
+                                "states": {
+                                  "hover": {
+                                    "fill": {
+                                      "ink": "ink",
+                                    },
                                   },
                                 },
-                                "role": "choice",
                                 "target": {
                                   "kind": "leaves",
                                   "path": "votes/a?option=o1",
@@ -358,12 +362,14 @@ exports[`the closing board > prints the empty line when nothing closes, and the 
                               "id": "local:closing:a:answer:o2",
                               "kind": "box",
                               "meta": {
-                                "hover": {
-                                  "fill": {
-                                    "ink": "ink",
+                                "role": "choice",
+                                "states": {
+                                  "hover": {
+                                    "fill": {
+                                      "ink": "ink",
+                                    },
                                   },
                                 },
-                                "role": "choice",
                                 "target": {
                                   "kind": "leaves",
                                   "path": "votes/a?option=o2",
@@ -433,12 +439,14 @@ exports[`the closing board > prints the empty line when nothing closes, and the 
                               "id": "local:closing:a:answer:o3",
                               "kind": "box",
                               "meta": {
-                                "hover": {
-                                  "fill": {
-                                    "ink": "ink",
+                                "role": "choice",
+                                "states": {
+                                  "hover": {
+                                    "fill": {
+                                      "ink": "ink",
+                                    },
                                   },
                                 },
-                                "role": "choice",
                                 "target": {
                                   "kind": "leaves",
                                   "path": "votes/a?option=o3",

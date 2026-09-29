@@ -4,7 +4,7 @@
  * rect grown to the smallest target, searched in reverse paint order. Pure.
  */
 
-import { metaOf, type Hover, type Target } from '../components';
+import { metaOf, type StateSheet, type Target } from '../components';
 import { contains, walk, type Laid, type Rect } from '../layout';
 import type { FrameSpace } from './frames';
 
@@ -17,8 +17,8 @@ export interface Choice {
   readonly rect: Rect;
   /** What a press lands on: the box grown to at least `minSide` each way, centred. */
   readonly hit: Rect;
-  /** Its painted hover, where the site paints one (§13.5). */
-  readonly hover: Hover | null;
+  /** Its state sheet, where its component declares one (docs/RTD_ENGINES.md §2). */
+  readonly states: StateSheet | null;
   /** The overlay root it belongs to (§13.6); none for the document's. */
   readonly overlay?: string;
 }
@@ -51,7 +51,7 @@ export function choicesOf(
       space,
       rect: box.rect,
       hit: grown(box.rect, minSide),
-      hover: meta.hover ?? null,
+      states: meta.states ?? null,
       ...(overlay !== undefined ? { overlay } : {}),
     });
   }

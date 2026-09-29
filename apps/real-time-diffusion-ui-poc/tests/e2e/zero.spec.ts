@@ -45,7 +45,7 @@ interface Choice {
   readonly space: 'document' | 'viewport';
   readonly rect: { x: number; y: number; width: number; height: number };
   readonly hit: { x: number; y: number; width: number; height: number };
-  readonly hover: object | null;
+  readonly states: { readonly hover?: object } | null;
 }
 
 interface Stats {
@@ -81,6 +81,9 @@ interface Stats {
   readonly drifted: number;
   /** The choice whose hover is painted, and the hover variants held. */
   readonly hover: string | null;
+  readonly painted: { readonly id: string; readonly state: 'hover' | 'focus' } | null;
+  readonly focus: string | null;
+  readonly focusVisible: boolean;
   readonly variants: number;
   /** Whether the nav dock stands over the page. */
   readonly dock: 'hidden' | 'shown';
@@ -833,7 +836,8 @@ test.describe('the canvas homepage', () => {
       expect(rtd.variants).toBe(0);
       // The locality desk's quiet link: the site paints its hover in the red.
       const link = rtd.choices.find(
-        ({ id, space, hover }) => id === 'locality:all' && space === 'document' && hover !== null
+        ({ id, space, states }) =>
+          id === 'locality:all' && space === 'document' && states?.hover !== undefined
       )!;
       expect(link).toBeDefined();
       // The desk sits under the full-height opening: brought to the viewport's middle.
@@ -862,6 +866,64 @@ test.describe('the canvas homepage', () => {
       await page.mouse.move(at.x, Math.min(880, at.y + link.rect.height * rtd.scale + 60));
       await page.waitForFunction(() => (globalThis as { __rtd?: Stats }).__rtd?.hover === null);
       expect((await stats(page))!.variants).toBe(painted.variants);
+      await expectCensus(page);
+    });
+
+    test("A13: the keyboard focus is painted under the site's ring as its own keyframe; a pointer press focuses without the ring", async ({
+      page,
+    }) => {
+      test.setTimeout(KEYFRAME_MS * 4);
+      await page.goto('/zero');
+      await settled(page);
+      await allFrames(page);
+      const rest = (await stats(page))!;
+      expect(rest.painted).toBeNull();
+      expect(rest.focusVisible).toBe(false);
+      // Tab from the top: the first choice in document order takes the focus
+      // by the keyboard, so its focus variant - the ring - lands beside its rest frame.
+      await page.keyboard.press('Tab');
+      await page.waitForFunction(
+        () => {
+          const now = (globalThis as { __rtd?: Stats }).__rtd;
+          return now?.painted?.state === 'focus' && now.focusVisible && now.variants >= 1;
+        },
+        undefined,
+        { timeout: KEYFRAME_MS }
+      );
+      const focused = (await stats(page))!;
+      const first = rest.choices.find(({ space }) => space === 'document')!;
+      expect(focused.focus).toBe(first.id);
+      expect(focused.painted).toEqual({ id: first.id, state: 'focus' });
+      expect(focused.planned).toBe(rest.planned);
+      expect(focused.keyframes).toBeGreaterThan(rest.keyframes);
+      // A pointer's press on a choice that opens a section: the focus
+      // arrives without the ring, and no focus variant is asked for.
+      const opener = rest.choices.find(
+        ({ target, space }) => target.kind === 'opens' && space === 'document'
+      )!;
+      expect(opener).toBeDefined();
+      const viewportHeight = (page.viewportSize()?.height ?? 0) / rest.scale;
+      await wheelTo(page, opener.rect.y + opener.rect.height / 2 - viewportHeight / 2);
+      const scrolled = (await stats(page))!;
+      await page.mouse.click(
+        (opener.rect.x + opener.rect.width / 2) * rest.scale,
+        (opener.rect.y + opener.rect.height / 2 - scrolled.scrollY) * rest.scale
+      );
+      await page.waitForFunction(
+        (id) => (globalThis as { __rtd?: Stats }).__rtd?.focus === id,
+        opener.id
+      );
+      await rested(page);
+      const pressed = (await stats(page))!;
+      expect(pressed.focusVisible).toBe(false);
+      expect(pressed.painted?.state).not.toBe('focus');
+      expect(pressed.variants).toBe(focused.variants);
+      // Tab again: the focus moves on by the keyboard, painted under the ring once more.
+      await page.keyboard.press('Tab');
+      await page.waitForFunction((id) => {
+        const now = (globalThis as { __rtd?: Stats }).__rtd;
+        return now?.painted?.state === 'focus' && now.focusVisible && now.focus !== id;
+      }, opener.id);
       await expectCensus(page);
     });
 
@@ -900,9 +962,9 @@ test.describe('the canvas homepage', () => {
       expect(paper).toBeGreaterThan(160);
       // The founders' door and the subscribe door fill on hover; the address turns red; the field leaves for the form.
       const ids = new Map(rtd.choices.map((choice) => [choice.id, choice]));
-      expect(ids.get('colophon:founders')?.hover).toMatchObject({ fill: { ink: 'ink' } });
-      expect(ids.get('colophon:subscribe')?.hover).toMatchObject({ fill: { ink: 'ink' } });
-      expect(ids.get('colophon:mail')?.hover).toMatchObject({ ink: 'red' });
+      expect(ids.get('colophon:founders')?.states?.hover).toMatchObject({ fill: { ink: 'ink' } });
+      expect(ids.get('colophon:subscribe')?.states?.hover).toMatchObject({ fill: { ink: 'ink' } });
+      expect(ids.get('colophon:mail')?.states?.hover).toMatchObject({ ink: 'red' });
       expect(ids.has('colophon:field')).toBe(true);
       expect(ids.has('colophon:home')).toBe(true);
       await expectCensus(page);

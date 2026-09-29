@@ -710,10 +710,12 @@ exports[`the record > is neutral: the leader flipped, the tree keeps its shape a
       "id": "local:record:open",
       "kind": "box",
       "meta": {
-        "hover": {
-          "ink": "ink",
-        },
         "role": "choice",
+        "states": {
+          "hover": {
+            "ink": "ink",
+          },
+        },
         "target": {
           "kind": "leaves",
           "path": "votes",
