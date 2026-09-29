@@ -833,10 +833,23 @@ same modules, its parts named as the site names them:
   (bench30). A plate not yet read prints as a hatch block (the statute's
   lines); the page opens without the plates after `RUNTIME.boot.platesWaitMs`.
   The plate's border (26% ink) is under the veil floor and does not print.
-- **The claim** (`paper-2`): the score chapter's headline centred with its red
-  pill door; the score cards behind it (six, faint: label, "הדגמה" stamp, the
-  signed score with its arrow, the instrument, the track, the scope) from
-  `field.ts` and the stage copy.
+- **The claim** (`paper-2`, full height, full-bleed like the site's
+  `.chapter`): the score chapter's copy centred - the headline with its stress
+  in the red, the note in the soft ink, the door as the chapter's `.cta` (the
+  meta face at `sm`, padded in ems, its glyph an en space on) - and the score
+  cards from the shared `score-cards` builder (the government's three axes,
+  then the three busiest authorities; where nothing is read the demonstration
+  stands in, stamped; a measured score wins), read at boot from
+  `/api/civic-scores` (the site's `governmentStats` and
+  `municipalityCivicStats` over HTTP). Past 1100 CSS px the cards hang at
+  `CARD_SLOTS` in the stage band, each scaled and veiled by `CARD_DEPTH` (all
+  above the floor), the kicker in the red at the foot; from there down they
+  stack under the copy on their own paper, three across, two on a phone with
+  the last two folded away. A card: the label in the soft ink with the red
+  stamp, the signed score with its arrow (both in the red when the band is
+  down), the instrument at its magnitude, the track whose bar runs from the
+  drawn zero by the deviation, the scope line. The card's border, the
+  track's ground and the stage's radial wash are under the floor.
 - **The map desk** (composed here; §11 held it out while it was a live
   visualisation - its pins and figures are copy and choices): the Israel
   outline (`ISRAEL_MAP_PATH`, curves in the draw contract) in the layout
@@ -934,7 +947,14 @@ heading and does not print.
   labelled rows, the drift schedule (the
   phase step by clock; nothing ordered while something is wanted), overlay
   roots in the plan, each section's golden at `lg`, the hover variant of each
-  choice kind, the mandate sheet and score cards from their tables.
+  choice kind, the mandate sheet and score cards from their tables, the
+  score cards' builder (`score-cards.test.ts`: the demonstration stamped
+  where nothing is read, a measured score over its demo, the busiest
+  authorities in slot order, a slot and an instrument per card), the claim
+  (full height; six cards at a laptop inside the full-bleed stage, clear of
+  the copy's centre and its door, every demo stamped, the door punched from
+  the red; a measured score unstamped and a down band in the red; four cards
+  stacked in two rows under the copy on a phone).
 - Browser: **A7 parity** - the readable page's section census (order, each
   section's share of the document height in effective px, viewport-relative
   sections normalised) against the canvas's plan, within a tolerance token; a

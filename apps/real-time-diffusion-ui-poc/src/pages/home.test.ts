@@ -313,6 +313,90 @@ describe('the homepage', () => {
     });
   });
 
+  it('sets the score claim full-height, its cards scattered at a laptop and stacked under it on a phone, the demo stamped', () => {
+    const t = theme('he', INK_RATIO);
+    const at = (cssWidth: number, scores = NO_FIELD.scores) => {
+      const width = Math.round(cssWidth * t.zoom);
+      const frame = { width, height: 960 };
+      return layout(
+        homePage(t, frame, {
+          locale: 'he',
+          desks: asking,
+          field: { ...NO_FIELD, scores },
+          mandate: [],
+        }).root,
+        { width, direction: 'rtl' },
+        yoga,
+        measurer
+      );
+    };
+    const find = (laid: Laid, id: string) => [...walk(laid)].find((box) => box.element.id === id)!;
+    const cardsOf = (laid: Laid) =>
+      [...walk(laid)].filter((box) => /^claim:card:[^:]+$/.test(box.element.id ?? ''));
+    const laptop = at(1536);
+    const claim = [...walk(laptop)].find(
+      (box) => box.element.id === 'claim' && metaOf(box.element)?.role === 'section'
+    )!;
+    expect(claim.rect.height).toBeGreaterThanOrEqual(960);
+    // Six cards at their slots inside the full-bleed stage, clear of the claim's centre and its door.
+    const cards = cardsOf(laptop);
+    expect(cards).toHaveLength(6);
+    const copy = find(laptop, 'claim:copy:2').rect;
+    const chapterDoorRect = find(laptop, 'claim:2:door').rect;
+    const centre = { x: copy.x + copy.width / 2, y: copy.y + copy.height / 2 };
+    const within = (point: { x: number; y: number }, rect: typeof copy) =>
+      point.x >= rect.x &&
+      point.x <= rect.x + rect.width &&
+      point.y >= rect.y &&
+      point.y <= rect.y + rect.height;
+    for (const card of cards) {
+      expect(card.rect.x).toBeGreaterThanOrEqual(claim.rect.x);
+      expect(card.rect.x + card.rect.width).toBeLessThanOrEqual(claim.rect.x + claim.rect.width);
+      expect(within(centre, card.rect)).toBe(false);
+      const overlapsDoor =
+        card.rect.x < chapterDoorRect.x + chapterDoorRect.width &&
+        card.rect.x + card.rect.width > chapterDoorRect.x &&
+        card.rect.y < chapterDoorRect.y + chapterDoorRect.height &&
+        card.rect.y + card.rect.height > chapterDoorRect.y;
+      expect(overlapsDoor).toBe(false);
+    }
+    expect(copy.width).toBeLessThanOrEqual(claim.rect.width);
+    // Every card a demonstration where nothing is read: each stamped in the red.
+    const stamped = (card: Laid) =>
+      [...walk(card)].some((box) => box.element.id === `${card.element.id}:stamp`);
+    expect(cards.every(stamped)).toBe(true);
+    // The door leaves for the government's score, punched from the red.
+    const chapterDoor = find(laptop, 'claim:2:door');
+    expect(metaOf(chapterDoor.element)).toEqual({
+      role: 'choice',
+      target: { kind: 'leaves', path: 'knesset' },
+    });
+    expect(metaOf(chapterDoor.children[0]!.element)).toEqual({ role: 'fill', ink: 'red' });
+    // A measured score is not stamped; a score in the down band prints in the red.
+    const measured = at(1536, {
+      gov: { knessetNum: 25, overallScore: -40, representationScore: 20, engagementScore: null },
+      authorities: [],
+    });
+    const overall = find(measured, 'claim:card:gov-overall');
+    expect(stamped(overall)).toBe(false);
+    const runKeys = (box: Laid) =>
+      box.element.kind === 'text' ? box.element.runs.map((run) => run.key) : [];
+    expect(runKeys(find(overall, 'claim:card:gov-overall:value'))).toEqual(['red', 'red']);
+    expect(runKeys(find(measured, 'claim:card:gov-representation:value'))).toEqual([
+      'body',
+      'body',
+    ]);
+    // On a phone the first four cards stack under the copy in two rows of two.
+    const phone = at(390);
+    const stacked = cardsOf(phone);
+    expect(stacked).toHaveLength(4);
+    const phoneCopy = find(phone, 'claim:copy:2').rect;
+    expect(Math.min(...stacked.map((card) => card.rect.y))).toBeGreaterThan(
+      phoneCopy.y + phoneCopy.height - 1
+    );
+    expect(new Set(stacked.map((card) => Math.round(card.rect.y))).size).toBe(2);
+  });
+
   for (const locale of ['he', 'en'] as const) {
     for (const width of WIDTHS) {
       it(`lays out ${locale} at ${width} as the golden says`, () => {

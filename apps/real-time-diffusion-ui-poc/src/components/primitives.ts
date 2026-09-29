@@ -243,6 +243,10 @@ export interface DoorProps {
   readonly variant?: DoorVariant;
   /** Across its parent (`justify-items: stretch`), the label centred. */
   readonly stretch?: boolean;
+  /** The label's face: the display face (`NewsButton`) or the meta face (a chapter's `.cta`). */
+  readonly face?: 'display' | 'meta';
+  /** The knockout's padding where the site sets it in ems of the label rather than the spacing scale. */
+  readonly padding?: { readonly vertical: number; readonly horizontal: number };
 }
 
 /**
@@ -251,9 +255,9 @@ export interface DoorProps {
  * the label in the ink.
  */
 export const door = (t: Theme, label: string, props: DoorProps): BoxElement => {
-  const font = t.font(props.step ?? 0, 'display', DOOR_WEIGHT);
+  const font = t.font(props.step ?? 0, props.face ?? 'display', DOOR_WEIGHT);
   const variant = props.variant ?? 'red';
-  const padding = { vertical: t.space(3), horizontal: t.space(6) };
+  const padding = props.padding ?? { vertical: t.space(3), horizontal: t.space(6) };
   const label_ = text(runsOf(label, font), {
     lineHeight: t.lineHeight(font),
     textAlign: 'center',

@@ -214,3 +214,9 @@ canvas.
   icons; the pressing Knesset reading is the first national topic's title as
   the ledger holds it, not the site's structured headline; the claim's wash is
   opaque paper where the site's is paper at 74% over a blur, edges dissolving.
+- The score claim prints without the site's faint furniture: the card's 24%
+  border and its paper-box tint, the track's 12% ground and the stage's
+  radial wash are under the floor or not a guide ink; an instrument prints in
+  the glyph ink where the site turns it red on a down band; the arrow of a
+  flat band prints in the ink, not the soft ink; the chapter's door is a
+  square-cornered knockout where the site rounds it.

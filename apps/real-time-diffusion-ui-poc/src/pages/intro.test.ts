@@ -1,5 +1,6 @@
 import type { MandateDecision } from '@sync/civic/living-consensus/mandate';
 import { LEDGER_METRICS } from '@sync/civic/press/field';
+import { NO_SCORES } from '@sync/civic/press/score-cards';
 import { loadYoga, type Yoga } from 'yoga-layout/load';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { metaOf, theme } from '../components';
@@ -19,6 +20,7 @@ const measurer = tableMeasurer({
 const INK_RATIO = 0.7;
 
 const field: FieldReadings = {
+  scores: NO_SCORES,
   municipalities: 207,
   knessetTopics: 12,
   municipalTopics: 46,

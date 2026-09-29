@@ -33,9 +33,10 @@ export function median(values: (number | null)[]): number | null {
   const measured = values.filter((v): v is number => v !== null).sort((a, b) => a - b);
   if (measured.length === 0) return null;
   const mid = Math.floor(measured.length / 2);
-  return measured.length % 2 === 1
-    ? measured[mid]
-    : Math.round((measured[mid - 1] + measured[mid]) / 2);
+  const upper = measured.at(mid);
+  const lower = measured.at(mid - 1);
+  if (upper === undefined) return null;
+  return measured.length % 2 === 1 || lower === undefined ? upper : Math.round((lower + upper) / 2);
 }
 
 /** `part` as a rounded percentage of `whole`; null when there is no whole. */

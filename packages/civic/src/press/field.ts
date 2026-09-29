@@ -131,6 +131,12 @@ export const PLATE_DEPTH = {
   opacity: { base: 0.05, span: 0.16 },
 } as const satisfies Record<string, DepthTerm>;
 
+/** `.scoreCard` (BeatStages.module.css): scale and opacity by depth in the scattered field. */
+export const CARD_DEPTH = {
+  scale: { base: 0.74, span: 0.4 },
+  opacity: { base: 0.52, span: 0.48 },
+} as const satisfies Record<string, DepthTerm>;
+
 /**
  * What each motif plate is drawn with (`.motifPlate[data-motif]`): a pattern
  * of strokes, its pitch in rem, its stroke in px, and for the map the cut of

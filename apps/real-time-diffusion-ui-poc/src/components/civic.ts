@@ -95,7 +95,7 @@ const ANSWER_WEIGHT = 800;
 const BOLD = 700;
 
 /** `items` in runs of `size`, the last run shorter. */
-const chunked = <T>(items: readonly T[], size: number): T[][] =>
+export const chunked = <T>(items: readonly T[], size: number): T[][] =>
   items.reduce<T[][]>((runs, item, index) => {
     if (index % size === 0) runs.push([]);
     runs[runs.length - 1]?.push(item);

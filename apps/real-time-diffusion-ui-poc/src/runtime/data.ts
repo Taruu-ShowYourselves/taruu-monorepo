@@ -10,6 +10,7 @@ import type { CivicBallot } from '@sync/civic/living-consensus/ballot';
 import type { ClosedRecord } from '@sync/civic/living-consensus/closed';
 import { buildScopes } from '@sync/civic/living-consensus/scopes';
 import { bestCivicCity, type ScoredSignal } from '@sync/civic/press/civic-score';
+import { NO_SCORES, type ScoreSource } from '@sync/civic/press/score-cards';
 import type { DeskState } from '../pages/desks';
 import type { FieldReadings } from '../pages/intro';
 
@@ -46,6 +47,43 @@ export async function readDesk(scope: string, signal: AbortSignal): Promise<Desk
 const NETWORK = '/api/stats/network';
 const REGISTRATIONS = '/api/stats/registrations';
 const ACTIVE_VOTES = '/api/votes?status=active';
+const SCORES = '/api/civic-scores';
+
+/** The scores route's body: the site's civic stats contracts, read for what the cards need. */
+interface ScoresBody {
+  readonly gov: {
+    readonly knessetNum?: number | null;
+    readonly overallScore?: number | null;
+    readonly representationScore?: number | null;
+    readonly engagementScore?: number | null;
+  } | null;
+  readonly authorities?: readonly {
+    readonly municipality: string;
+    readonly openTopics?: number;
+    readonly overallScore?: number | null;
+  }[];
+}
+
+/** The civic scores as the claim's cards read them; nothing read is every card a demonstration. */
+const scoresOf = (body: ScoresBody | null): ScoreSource => {
+  if (!body) return NO_SCORES;
+  const score = (value: unknown): number | null => (typeof value === 'number' ? value : null);
+  return {
+    gov: body.gov
+      ? {
+          knessetNum: score(body.gov.knessetNum),
+          overallScore: score(body.gov.overallScore),
+          representationScore: score(body.gov.representationScore),
+          engagementScore: score(body.gov.engagementScore),
+        }
+      : null,
+    authorities: (body.authorities ?? []).map((authority) => ({
+      municipality: authority.municipality,
+      openTopics: score(authority.openTopics) ?? 0,
+      overallScore: score(authority.overallScore),
+    })),
+  };
+};
 
 /** A vote as the site's active list carries it: what the field reads off it. */
 interface ActiveVote extends ScoredSignal {
@@ -62,7 +100,7 @@ export async function readField(
   nationalScope: string,
   signal: AbortSignal
 ): Promise<FieldReadings> {
-  const [network, registrations, active] = await Promise.all([
+  const [network, registrations, active, scores] = await Promise.all([
     readJson<{
       stats?: {
         municipalitiesInDatabase?: number;
@@ -72,6 +110,7 @@ export async function readField(
     }>(NETWORK, signal),
     readJson<{ stats?: { registeredTotal?: number } }>(REGISTRATIONS, signal),
     readJson<{ votes?: readonly ActiveVote[] }>(ACTIVE_VOTES, signal),
+    readJson<ScoresBody>(SCORES, signal),
   ]);
   const count = (value: unknown): number | null => (typeof value === 'number' ? value : null);
   const votes = active?.votes ?? [];
@@ -94,5 +133,6 @@ export async function readField(
     pressingKnesset: national[0]?.title ?? null,
     dust: towns,
     towns: buildScopes(addressed),
+    scores: scoresOf(scores),
   };
 }

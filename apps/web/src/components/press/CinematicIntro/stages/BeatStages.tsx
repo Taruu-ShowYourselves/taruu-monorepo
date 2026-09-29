@@ -6,7 +6,8 @@ import { governmentStats } from '@/server/read/government';
 import { civicMandate } from '@/server/read/mandate';
 import { localePrefix, type Locale } from '@/lib/i18n';
 import { LedgerMark } from '../ledgerMarks';
-import { CARD_MARKS, CARD_SLOTS, DEMO_AUTHORITIES, DEMO_GOV } from '@sync/civic/press/field';
+import { CARD_MARKS, CARD_SLOTS } from '@sync/civic/press/field';
+import { bandGlyph, scoreCards } from '@sync/civic/press/score-cards';
 import { MandateSheet } from './MandateSheet';
 import { STAGE_COPY as COPY } from '@sync/civic/press/BeatStages.copy';
 import styles from './BeatStages.module.css';
@@ -45,89 +46,28 @@ function slotStyle(index: number) {
 /* Beat: the rating - the scores the answers add up to.                 */
 /* ------------------------------------------------------------------ */
 
-interface ScoreCard {
-  key: string;
-  label: string;
-  sub: string;
-  score: number | null;
-  /** True where the printed score is a demonstration, not a measurement. */
-  demo?: boolean;
-}
-
-/**
- * Demonstration scores for a ledger too young to have measured any. Same
- * contract as DEMO_MANDATE: fixed, plausible, always stamped on the face of
- * the card, never written anywhere. The government reads critical and the
- * towns mixed because that is the shape a real reading would take - a wall
- * of positives would be the one dishonest way to fill this in.
- */
 /**
  * The score cards, on the same signed −100..+100 track the government and
- * municipality profiles use. An unmeasured axis prints an em-dash and says so
- * rather than showing a zero, which would read as a measured floor.
+ * municipality profiles use, built by the shared `scoreCards`: where the
+ * ledger has no reading yet, a fixed demonstration stands in, stamped on the
+ * face of the card (the same contract as the demo mandate); a measured score
+ * always wins over its demo.
  */
 export async function BeatScoresStage({ locale }: { locale: Locale }) {
   const t = COPY[locale];
-  const [gov, authorities] = await Promise.all([
-    governmentStats(),
-    municipalityCivicStats(),
-  ]);
-
-  const topAuthorities = [...authorities]
-    .sort((a, b) => (b.openTopics ?? 0) - (a.openTopics ?? 0))
-    .slice(0, 3);
-
-  /* An unmeasured axis used to print an em-dash and "not measured yet" six
-     times over - true, and unreadable as a backdrop about scoring. Where the
-     ledger has no reading yet, a fixed demonstration stands in, stamped on
-     the face of the card (same contract as the demo mandate). A measured
-     score always wins over its demo. */
-  const authorityLabel = t.authoritiesKicker.split(' · ')[0];
-  const shownAuthorities =
-    topAuthorities.length > 0
-      ? topAuthorities.map((authority, index) => ({
-          municipality: authority.municipality,
-          openTopics: authority.openTopics ?? 0,
-          score: authority.overallScore,
-          demoScore: DEMO_AUTHORITIES[index % DEMO_AUTHORITIES.length].score,
-        }))
-      : DEMO_AUTHORITIES.map((authority) => ({
-          municipality: authority.municipality,
-          openTopics: authority.openTopics,
-          score: null,
-          demoScore: authority.score,
-        }));
-
-  const cards: ScoreCard[] = [
+  const [gov, authorities] = await Promise.all([governmentStats(), municipalityCivicStats()]);
+  const cards = scoreCards(
     {
-      key: 'gov-overall',
-      label: t.scoreGovernment,
-      sub: gov?.knessetNum ? `כנסת ${gov.knessetNum}` : KNESSET_SCOPE,
-      score: gov?.overallScore ?? DEMO_GOV.overall,
-      demo: gov?.overallScore == null,
+      gov,
+      authorities: authorities.map((authority) => ({
+        municipality: authority.municipality,
+        openTopics: authority.openTopics ?? 0,
+        overallScore: authority.overallScore,
+      })),
     },
-    {
-      key: 'gov-representation',
-      label: t.scoreRepresentation,
-      sub: KNESSET_SCOPE,
-      score: gov?.representationScore ?? DEMO_GOV.representation,
-      demo: gov?.representationScore == null,
-    },
-    {
-      key: 'gov-engagement',
-      label: t.scoreEngagement,
-      sub: KNESSET_SCOPE,
-      score: gov?.engagementScore ?? DEMO_GOV.engagement,
-      demo: gov?.engagementScore == null,
-    },
-    ...shownAuthorities.map((authority) => ({
-      key: `muni-${authority.municipality}`,
-      label: authority.municipality,
-      sub: `${authority.openTopics} · ${authorityLabel}`,
-      score: authority.score ?? authority.demoScore,
-      demo: authority.score == null,
-    })),
-  ];
+    t,
+    KNESSET_SCOPE
+  );
 
   /* Each card carries its own instrument (see ledgerMarks): the reading and
      the drawing of it, the way the opening field prints its figures. One
@@ -152,11 +92,7 @@ export async function BeatScoresStage({ locale }: { locale: Locale }) {
           <b className={styles.scoreValue}>
             {formatScore(card.score)}
             <i className={styles.scoreBandGlyph} data-band={scoreBand(card.score)}>
-              {scoreBand(card.score) === 'up'
-                ? '▲'
-                : scoreBand(card.score) === 'down'
-                  ? '▼'
-                  : '•'}
+              {bandGlyph(scoreBand(card.score))}
             </i>
           </b>
           {/* The instrument draws the reading's magnitude on the 0-100 face. */}

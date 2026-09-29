@@ -30,6 +30,7 @@ import {
   type LedgerMetricKey,
 } from '@sync/civic/press/field';
 import { INTRO_COPY, type IntroCopy } from '@sync/civic/press/Intro.copy';
+import { NO_SCORES, type ScoreSource } from '@sync/civic/press/score-cards';
 import { INTRO_SOCIALS } from '@sync/civic/press/socials';
 import { OPENING_COPY } from '@sync/civic/press/thesisBeats';
 import {
@@ -70,6 +71,8 @@ export interface FieldReadings {
   readonly dust: readonly string[];
   /** Every town with open votes, the busiest first: the desk's town band. */
   readonly towns: readonly CivicScope[];
+  /** The civic scores the claim's cards stand on. */
+  readonly scores: ScoreSource;
 }
 
 export const NO_FIELD: FieldReadings = {
@@ -83,6 +86,7 @@ export const NO_FIELD: FieldReadings = {
   pressingKnesset: null,
   dust: [],
   towns: [],
+  scores: NO_SCORES,
 };
 
 export interface OpeningInput {
@@ -244,7 +248,7 @@ export const rulers = (t: Theme, frame: FrameSize): Rulers => {
 };
 
 /** A slot's insets in a box of `width` × `height`: shares from its edges. */
-const slotInset = (slot: FieldSlot, width: number, height: number): Edges => ({
+export const slotInset = (slot: FieldSlot, width: number, height: number): Edges => ({
   [slot.from]: slot.x * width,
   [slot.edge]: slot.y * height,
 });
