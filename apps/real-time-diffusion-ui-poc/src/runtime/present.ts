@@ -14,6 +14,7 @@
  * is uploaded; a pixel no frame covers presents nothing.
  */
 
+import type { HandoffPose } from '../engine/motion/handoff';
 import type { Rgb } from '../engine/motion/mix';
 import type { Affine } from '../engine/motion/palette';
 import type { Rect } from '../layout';
@@ -43,6 +44,8 @@ export interface Shown {
    * entrance rows unprinted, read only under a row's body, where the row rests.
    */
   readonly before?: boolean;
+  /** The handoff's stage (docs/RTD_ANIMATION.md §4): under the site layer, drawn where its lag puts it. */
+  readonly stage?: boolean;
   /**
    * Where it stacks (docs/RTD_ENGINES.md §10): the document at 0, each
    * overlay root above by its place in the registry. The higher is drawn.
@@ -86,6 +89,20 @@ export interface ShownPose {
   readonly variant: Affine;
 }
 
+/**
+ * The handoff drawn (docs/RTD_ANIMATION.md §4): the stage lowered by its
+ * lag, the site layer scaled about its pivot over it, the site layer's
+ * shadow on the stage in `shade`; where the stage leaves a gap above the
+ * layer, the bare strip about `siteTop` as its frames painted it, folded.
+ */
+export interface ShownHandoff {
+  readonly pose: HandoffPose;
+  readonly shade: Rgb;
+  readonly siteTop: number;
+  /** The bare strip about `siteTop` the stage's frames hold painted: above it, and below it past their clip. */
+  readonly bare: { readonly above: number; readonly below: number };
+}
+
 export interface Scene {
   /** The document's top-left on screen, model px. */
   readonly scroll: { readonly x: number; readonly y: number };
@@ -94,6 +111,8 @@ export interface Scene {
   readonly frames: readonly Shown[];
   /** Ranked: the presenter's budget takes the first (`poses`). */
   readonly poses: readonly ShownPose[];
+  /** The handoff while it runs; none, every document frame is where it scrolls. */
+  readonly handoff: ShownHandoff | null;
 }
 
 export interface Presenter {
@@ -125,8 +144,8 @@ void main() {
   gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
-/** Uniform vectors the shader takes besides its arrays: scroll, viewport and the two counts. */
-const FIXED_VECTORS = 4;
+/** Uniform vectors the shader takes besides its arrays: scroll, viewport, the two counts, the handoff's four. */
+const FIXED_VECTORS = 8;
 /** Uniform vectors a layer takes: its rect, its bounds, its info. */
 const LAYER_VECTORS = 3;
 /** Uniform vectors a pose takes: body, box, warp, its paper with its flags and opacity, and two palette maps of three. */
@@ -140,8 +159,8 @@ const AFFINE_VECTORS = 3;
 const OPACITY_SHARE = 0.5;
 /** A pose's flags: in the viewport's space, clipped to its body, underlaid by before frames. */
 const POSE_FLAGS = { viewport: 1, clip: 2, underlay: 4 } as const;
-/** A layer's flags: covering, a painted state's variant, a before frame. */
-const LAYER_FLAGS = { covers: 1, variant: 2, before: 4 } as const;
+/** A layer's flags: covering, a painted state's variant, a before frame, the handoff's stage. */
+const LAYER_FLAGS = { covers: 1, variant: 2, before: 4, stage: 8 } as const;
 
 /** Poses the device's fragment uniforms hold beside the layers, up to the budget. */
 export const poseSlots = (maxVectors: number): number =>
@@ -162,6 +181,13 @@ uniform vec2 scroll;
 uniform vec2 viewport;
 uniform int count;
 uniform int poseCount;
+// The handoff: the stage's lag, the site layer's scale and pivot on screen;
+// its shadow's offset, sigma and alpha, and whether it runs; the shadow's
+// ink; the stage's bottom in the document and the bare strip above and below it.
+uniform vec4 handoffMove;
+uniform vec4 handoffShade;
+uniform vec4 handoffInk;
+uniform vec4 handoffEdge;
 uniform vec4 rects[${LAYERS}];
 // clip top, clip bottom, the layer's painted share x and y
 uniform vec4 bounds[${LAYERS}];
@@ -201,6 +227,15 @@ ${
 float opacityOf(int i) { return fract(posePaper[i].w) / ${OPACITY_SHARE.toFixed(1)}; }
 float spaceOf(int i) { return float(flagsOf(i) & ${POSE_FLAGS.viewport}); }`
     : ''
+}
+
+// The standard normal's distribution: Abramowitz and Stegun 7.1.26.
+float normalCdf(float z) {
+  float x = abs(z) / sqrt(2.0);
+  float t = 1.0 / (1.0 + 0.3275911 * x);
+  float poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+  float erf = 1.0 - poly * exp(-x * x);
+  return z >= 0.0 ? (1.0 + erf) / 2.0 : (1.0 - erf) / 2.0;
 }
 
 bool within(vec2 at, vec4 rect, vec4 bound) {
@@ -262,6 +297,27 @@ ${
 void main() {
   vec2 onScreen = display * viewport;
   vec2 onPage = scroll + onScreen;
+  // The handoff: the site layer where its scaled box reaches, else the stage, lowered by its lag.
+  bool handing = handoffShade.w > 0.5;
+  bool onSite = true;
+  vec2 pivot = handoffMove.zw;
+  if (handing) {
+    vec2 site = pivot + (onScreen - pivot) / handoffMove.y;
+    onSite = site.x >= 0.0 && site.x < viewport.x && site.y >= pivot.y;
+    if (onSite) onPage = scroll + site;
+    else {
+      onPage.y -= handoffMove.x;
+      // Past the stage's bottom, the gap it leaves lagging above the site
+      // layer: the bare strip about the bottom as the stage's frames painted
+      // it, folded back into the strip beyond its end.
+      float strip = handoffEdge.y + handoffEdge.z;
+      if (onPage.y >= handoffEdge.x && strip > 0.0) {
+        float start = handoffEdge.x - handoffEdge.y;
+        float folded = strip - abs(mod(onPage.y - start, 2.0 * strip) - strip);
+        onPage.y = start + min(folded, strip - 0.5);
+      }
+    }
+  }
   Read onViewport = readAt(onScreen, VIEWPORT);
   Read onDocument = readAt(onPage, DOCUMENT);
   vec3 sum = vec3(0.0);
@@ -286,6 +342,12 @@ void main() {
     if (covering >= 0.0 && (!covers || info.w != covering)) break;
     vec4 rect = rects[i];
     vec4 bound = bounds[i];
+    // In the handoff a document frame is read only in its own layer's pixels;
+    // the stage's last row is read past its clip over the strip below it.
+    bool stage = (flags & ${LAYER_FLAGS.stage}) == ${LAYER_FLAGS.stage};
+    if (handing && !covers && stage == onSite) continue;
+    if (handing && stage && bound.y >= handoffEdge.x - 0.5)
+      bound.y = min(rect.y + rect.w, handoffEdge.x + handoffEdge.z);
     if ((flags & ${LAYER_FLAGS.before}) == ${LAYER_FLAGS.before}) {
       if (!underlaid || !within(onPage, rect, bound)) continue;
       under += info.x * texel(onPage, rect, bound, info.y);
@@ -320,6 +382,16 @@ ${
   }`
     : ''
 }
+  // The site layer's box shadow over the stage: its box moved by the offset,
+  // blurred by the Gaussian, in the ink at the shadow's alpha.
+  if (handing && !onSite && covering < 0.0) {
+    float sigma = max(handoffShade.y, 1e-3);
+    float left = pivot.x - pivot.x * handoffMove.y;
+    float right = left + viewport.x * handoffMove.y;
+    float vertical = normalCdf((onScreen.y - (pivot.y + handoffShade.x)) / sigma);
+    float across = normalCdf((onScreen.x - left) / sigma) - normalCdf((onScreen.x - right) / sigma);
+    shown = mix(shown, handoffInk.rgb, handoffShade.z * vertical * across);
+  }
   colour = vec4(shown, 1.0);
 }`;
 
@@ -337,6 +409,26 @@ function compile(gl: WebGL2RenderingContext, kind: number, source: string): WebG
 const DEGREES = Math.PI / 180;
 /** An eight-bit channel's top: a code value over this is the texture's [0, 1]. */
 const CODE_VALUES = 255;
+
+/** The handoff's uniforms, packed as the shader reads them: off where none runs. */
+export function handoffUniforms(handoff: ShownHandoff | null) {
+  if (!handoff) {
+    return {
+      move: new Float32Array([0, 1, 0, 0]),
+      shade: new Float32Array([0, 1, 0, 0]),
+      ink: new Float32Array(4),
+      edge: new Float32Array(4),
+    };
+  }
+  const { lag, scale, pivot, shadow } = handoff.pose;
+  const [r, g, b] = handoff.shade;
+  return {
+    move: new Float32Array([lag, scale, pivot.x, pivot.y]),
+    shade: new Float32Array([shadow.offset, shadow.sigma, shadow.alpha, 1]),
+    ink: new Float32Array([r / CODE_VALUES, g / CODE_VALUES, b / CODE_VALUES, 1]),
+    edge: new Float32Array([handoff.siteTop, handoff.bare.above, handoff.bare.below, 0]),
+  };
+}
 
 /** The pose layer's uniforms for up to `slots` poses, packed as the shader reads them. */
 export function poseUniforms(poses: readonly ShownPose[], slots: number) {
@@ -414,6 +506,10 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
     posePaper: at('posePaper'),
     poseRest: at('poseRest'),
     poseVariant: at('poseVariant'),
+    handoffMove: at('handoffMove'),
+    handoffShade: at('handoffShade'),
+    handoffInk: at('handoffInk'),
+    handoffEdge: at('handoffEdge'),
   };
   gl.uniform1i(u.frames, 0);
 
@@ -485,7 +581,7 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (!array || scene.frames.length === 0) return;
       const shown = drawOrder(scene.frames).slice(0, LAYERS);
-      shown.forEach(({ held, rect, clip, weight, covers, variant, before, stack }, i) => {
+      shown.forEach(({ held, rect, clip, weight, covers, variant, before, stage, stack }, i) => {
         rects.set([rect.x, rect.y, rect.width, rect.height], i * 4);
         bounds.set(
           [clip.top, clip.bottom, painted[held.layer * 2] ?? 1, painted[held.layer * 2 + 1] ?? 1],
@@ -494,7 +590,8 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
         const flags =
           (covers ? LAYER_FLAGS.covers : 0) +
           (variant ? LAYER_FLAGS.variant : 0) +
-          (before ? LAYER_FLAGS.before : 0);
+          (before ? LAYER_FLAGS.before : 0) +
+          (stage ? LAYER_FLAGS.stage : 0);
         infos.set([weight, held.layer, flags, stack], i * 4);
       });
       gl.uniform2f(u.scroll, scene.scroll.x, scene.scroll.y);
@@ -503,6 +600,11 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
       gl.uniform4fv(u.rects, rects);
       gl.uniform4fv(u.bounds, bounds);
       gl.uniform4fv(u.infos, infos);
+      const handoff = handoffUniforms(scene.handoff);
+      gl.uniform4fv(u.handoffMove, handoff.move);
+      gl.uniform4fv(u.handoffShade, handoff.shade);
+      gl.uniform4fv(u.handoffInk, handoff.ink);
+      gl.uniform4fv(u.handoffEdge, handoff.edge);
       const poses = poseUniforms(scene.poses, slots);
       gl.uniform1i(u.poseCount, poses.count);
       if (slots > 0) {

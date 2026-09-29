@@ -22,6 +22,8 @@ export const press = {
     'blue-ink': '#14328F',
     green: '#059669',
     'green-ink': '#046C4E',
+    /** The handoff's box shadow (`HomepageExperience`: rgba(20, 17, 14, a)), a warm black under the ink. */
+    shade: '#14110E',
   },
   fonts: {
     display: 'Heebo',

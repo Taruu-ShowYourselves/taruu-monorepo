@@ -4,7 +4,7 @@
  * to pick an ink; the runtime reads it to hit-test and to act.
  */
 
-import type { press } from '@sync/design-tokens';
+import type { press, PressColor } from '@sync/design-tokens';
 import type { LedgerMarkKind } from '@sync/civic/press/ledger-marks';
 import type { MotifKind } from '@sync/civic/press/field';
 import type { Element } from '../layout';
@@ -200,10 +200,39 @@ export interface Entrance {
   }[];
 }
 
+/** A CSS box shadow's vertical offset and blur (CSS px) and its alpha. */
+export interface BoxShadow {
+  readonly y: number;
+  readonly blur: number;
+  readonly alpha: number;
+}
+
+/**
+ * A stage's handoff (docs/RTD_ANIMATION.md §4): every section after it rises
+ * over it as a layer, scaled from `scaleFrom` to 1 and casting its shadow
+ * from `shadowFrom` to `shadowTo`, through a scrub of `scrubMs`.
+ */
+export interface Handoff {
+  readonly scrubMs: number;
+  readonly scaleFrom: number;
+  readonly shadowFrom: BoxShadow;
+  readonly shadowTo: BoxShadow;
+  /** The shadow's colour. */
+  readonly shade: PressColor;
+}
+
 /** What an element declares of its motion. */
 export interface Motion {
   readonly entrance?: Entrance;
+  readonly handoff?: Handoff;
 }
+
+/** A stage's handoff, where it declares one. */
+export const handoffOf = (element: Element): Handoff | null => {
+  const motion = element.motion;
+  if (typeof motion !== 'object' || motion === null) return null;
+  return (motion as Motion).handoff ?? null;
+};
 
 /** An element's entrance, where it hosts one. */
 export const entranceOf = (element: Element): Entrance | null => {

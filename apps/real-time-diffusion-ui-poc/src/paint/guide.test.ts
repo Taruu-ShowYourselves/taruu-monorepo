@@ -25,10 +25,11 @@ import {
   veil,
   withId,
 } from '../components';
-import { layout } from '../layout';
+import { layout, walk } from '../layout';
 import { tableMeasurer } from '../text';
 import { GLYPH_INK, MARK_INK, PAPER, RED_INK, type DrawContext, type Sheet } from './contract';
 import { drawGuide } from './guide';
+import { inks } from './inked';
 import type { Plate } from './pictures';
 
 let yoga: Yoga;
@@ -726,5 +727,49 @@ describe('the guide', () => {
     expect(pinAt).toBeLessThan(coverAt);
     expect(coverAt).toBeLessThan(labelAt);
     expect(calls[labelAt]?.composite).toBe('multiply');
+  });
+
+  it('names the boxes that ink as the guide inks them: every box drawn alone inks iff it says so', () => {
+    const font = t.font(0, 'meta');
+    const label = (words: string) => text(runsOf(words, font), { lineHeight: t.lineHeight(font) });
+    const page = column({ width: 800, gap: t.space(2) }, [
+      paragraph(t, 'רוב *אזרחי* בונה מנדט', { id: 'p' }),
+      rule(t, 'rule'),
+      choice(t, 'כן', {
+        id: 'yes',
+        target: { kind: 'leaves', path: '/votes/1' },
+        symbol: 'circle',
+      }),
+      kicker(t, 'המהדורה המקומית', { tick: true, id: 'kicker' }),
+      door(t, 'להתחבר ולהצביע', { id: 'door', target: { kind: 'leaves', path: 'sign-up' } }),
+      filled('red', { padding: t.space(2) }, [label('ההצבעה פתוחה')]),
+      card(t, 'rule', { padding: t.space(4) }, [label('לוח')], { radius: t.radius('card') }),
+      veil(0.6, {}, [label('רשויות'), instrument(96, 'bars', 207), dot(12, 'red')]),
+      veil(0.3, {}, [label('אבק')]),
+      plate('map', { width: 200, height: 100 }),
+      country({ width: 234, height: 694 }),
+      column({ height: 40 }, []),
+    ]);
+    const laid = layout(page, { width: 800, direction: 'rtl' }, yoga, measurer);
+    const drawn = [...walk(laid)].map((box) => {
+      const { context, calls } = recorder();
+      drawGuide(
+        context,
+        { ...box, children: [] },
+        { x: 0, y: 0, width: 800, height: 4000 },
+        { measurer, direction: 'rtl', zoom: t.zoom, sheet: sheets().sheet }
+      );
+      const inked = calls
+        .slice(1)
+        .some(
+          (c) =>
+            ['fillText', 'fill', 'stroke', 'drawImage'].includes(c.op) ||
+            (c.op === 'fillRect' && c.ink !== PAPER)
+        );
+      return { inked, says: inks(box) };
+    });
+    expect(drawn.filter(({ inked }) => inked).length).toBeGreaterThan(8);
+    expect(drawn.filter(({ inked }) => !inked).length).toBeGreaterThan(2);
+    for (const { inked, says } of drawn) expect(says).toBe(inked);
   });
 });

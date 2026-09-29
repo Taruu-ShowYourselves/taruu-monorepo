@@ -26,6 +26,7 @@ import { packMessage } from '@sync/civic/living-consensus/frame-protocol';
 import { PRESS_INKS, PRESS_SNAP_MS } from '../fixtures/press';
 import { TOWN } from '../fixtures/towns';
 import { WebSocketServer } from 'ws';
+import { shadowAt, type HandoffPose, type HandoffScene } from '../../src/engine/motion/handoff';
 import { RUNTIME } from '../../src/runtime/limits';
 import { PARITY } from '../../src/tokens/parity';
 import { DESK_TABS } from '@sync/civic/press/home-sections';
@@ -112,6 +113,29 @@ interface Stats {
   };
   /** Whether the nav dock stands over the page. */
   readonly dock: 'hidden' | 'shown';
+  /** The handoff's stage: its section, what it declares, where the site layer starts, its bare strip. */
+  readonly stage: {
+    readonly id: string;
+    readonly spec: {
+      readonly scrubMs: number;
+      readonly scaleFrom: number;
+      readonly shadowFrom: { readonly y: number; readonly blur: number; readonly alpha: number };
+      readonly shadowTo: { readonly y: number; readonly blur: number; readonly alpha: number };
+      readonly shade: string;
+    };
+    readonly top: number;
+    readonly siteTop: number;
+    readonly bare: { readonly above: number; readonly below: number };
+  } | null;
+  /** The handoff while it is drawn: progress, the scrub's, the stage's lag, the layer's scale and shadow. */
+  readonly handoff: {
+    readonly progress: number;
+    readonly shown: number;
+    readonly lag: number;
+    readonly scale: number;
+    readonly pivotY: number;
+    readonly shadow: { readonly offset: number; readonly sigma: number; readonly alpha: number };
+  } | null;
   /** Layers the presenter holds; keyframes it could not hold on arrival; joins cut through a crossing. */
   readonly layers: number;
   readonly dropped: number;
@@ -172,7 +196,11 @@ const keyframes = (page: Page, count: number) =>
     { timeout: KEYFRAME_MS }
   );
 
-/** Waits until the desks' reads have landed and the whole plan, with the overlays, is held (a layer stays spare). */
+/**
+ * Waits until the desks' reads have landed and the whole plan, with the
+ * overlays, is held - or every layer is, a layer spare, less those the
+ * before frames of an entrance near the view hold.
+ */
 const allFrames = (page: Page) =>
   page.waitForFunction(
     () => {
@@ -180,7 +208,8 @@ const allFrames = (page: Page) =>
       return (
         rtd?.reading === 0 &&
         rtd.planned > 0 &&
-        rtd.keyframes >= Math.min(rtd.planned + rtd.overlays, rtd.layers - 1)
+        rtd.keyframes >=
+          Math.min(rtd.planned + rtd.overlays, rtd.layers - 1 - rtd.entrances.befores)
       );
     },
     undefined,
@@ -408,6 +437,46 @@ const inksOf = (helper: Page, png: Buffer, tokens: readonly Rgb[]) =>
   );
 
 /** A press colour token as levels. */
+/**
+ * A18: how far each row of `shaded` is mixed toward `shade` from `plain`, the
+ * same pixels without the shadow - per pixel the share t in
+ * shaded = plain + t (shade - plain), each row's median over the pixels far
+ * enough from the shade to say.
+ */
+const shareToward = (helper: Page, plain: Buffer, shaded: Buffer, shade: Rgb) =>
+  helper.evaluate(
+    async ({ a, b, shade }): Promise<number[]> => {
+      const pixels = async (b64: string) => {
+        const bitmap = await createImageBitmap(
+          await (await fetch(`data:image/png;base64,${b64}`)).blob()
+        );
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('2D canvas is unavailable');
+        context.drawImage(bitmap, 0, 0);
+        return context.getImageData(0, 0, bitmap.width, bitmap.height);
+      };
+      const [from, to] = await Promise.all([pixels(a), pixels(b)]);
+      const rows: number[] = [];
+      for (let y = 0; y < from.height; y += 1) {
+        const shares: number[] = [];
+        for (let x = 0; x < from.width; x += 1) {
+          const i = (y * from.width + x) * 4;
+          const away = [0, 1, 2].map((c) => (shade[c] ?? 0) - (from.data[i + c] ?? 0));
+          const reach = away.reduce((sum, d) => sum + d * d, 0);
+          // A pixel near the shade's own colour cannot say how far it moved toward it.
+          if (reach < 64 * 64) continue;
+          const moved = [0, 1, 2].map((c) => (to.data[i + c] ?? 0) - (from.data[i + c] ?? 0));
+          shares.push(moved.reduce((sum, d, c) => sum + d * (away[c] ?? 0), 0) / reach);
+        }
+        shares.sort((p, q) => p - q);
+        rows.push(shares[Math.floor(shares.length / 2)] ?? NaN);
+      }
+      return rows;
+    },
+    { a: plain.toString('base64'), b: shaded.toString('base64'), shade }
+  );
+
 const hexRgb = (hex: string): Rgb =>
   [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as unknown as Rgb;
 
@@ -609,10 +678,22 @@ test.describe('the canvas homepage', () => {
     const first = (await stats(page))!;
     const rowCss = Math.floor(first.plan[0]!.height * first.scale) - 2;
     const viewport = page.viewportSize()!;
+    // Above the reach of the handoff's shadow, which A18 measures: four of its sigmas.
+    const shaded = first.handoff
+      ? Math.floor(
+          (first.handoff.pivotY + first.handoff.shadow.offset - 4 * first.handoff.shadow.sigma) *
+            first.scale
+        )
+      : viewport.height;
     const top = await read(
       helper,
       await page.screenshot({
-        clip: { x: 0, y: 0, width: viewport.width, height: Math.min(rowCss, viewport.height) },
+        clip: {
+          x: 0,
+          y: 0,
+          width: viewport.width,
+          height: Math.min(rowCss, viewport.height, shaded),
+        },
       }),
       MARKERS
     );
@@ -621,18 +702,23 @@ test.describe('the canvas homepage', () => {
 
     // Scrolled onto a join of two frames of different markers, every pixel
     // is one marker or the other - or, at the join's edge, the display's
-    // resampling between them.
+    // resampling between them. The join is past the handoff, which A18 measures.
     const rtd = (await stats(page))!;
     const bandOf = (frame: Stats['plan'][number]) => Math.floor(frame.y / frame.height) % 2;
-    const seam = rtd.plan.find(
-      (frame, at) => at > 0 && bandOf(frame) !== bandOf(rtd.plan[at - 1]!)
-    )!;
     const viewportHeight = (page.viewportSize()?.height ?? 0) / rtd.scale;
+    const settledFrom = rtd.stage?.siteTop ?? 0;
+    const seam = rtd.plan.find(
+      (frame, at) =>
+        at > 0 &&
+        bandOf(frame) !== bandOf(rtd.plan[at - 1]!) &&
+        frame.top - viewportHeight / 2 >= settledFrom
+    )!;
     await page.mouse.move(720, 450);
     await wheelTo(page, seam.top - viewportHeight / 2);
     expect(Math.abs((await stats(page))!.scrollY - (seam.top - viewportHeight / 2))).toBeLessThan(
       2
     );
+    await page.waitForFunction(() => (globalThis as { __rtd?: Stats }).__rtd?.handoff === null);
     const join = await read(helper, await page.screenshot(), MARKERS);
     expect(join.offMix).toBeLessThanOrEqual(top.spread + Math.sqrt(3) + 4);
     expect(join.reach).toBeGreaterThan(0.9);
@@ -1235,6 +1321,227 @@ test.describe('the canvas homepage', () => {
       );
       await wheelTo(page, farther.top);
       expect(Object.keys((await shown).first)).toEqual([]);
+      await expectCensus(page);
+    });
+
+    test("A18: the site layer rises over the opening as the site's does - the stage lags the scroll by the scrub and settles, the layer scales from its declared scale about its top centre and shades the stage by its shadow, the pointer hits what the transform puts there; reduced motion draws none of it", async ({
+      page,
+      context,
+    }) => {
+      test.setTimeout(KEYFRAME_MS * 6);
+      await page.goto('/zero');
+      await settled(page);
+      await dataRead(page);
+      const rtd = (await stats(page))!;
+      const stage = rtd.stage!;
+      expect(stage).not.toBeNull();
+      const { spec } = stage;
+      const height = rtd.gridHeight;
+      const width = page.viewportSize()!.width / rtd.scale;
+      const handoffOf = async () => (await stats(page))!.handoff;
+      const reduced = async (on: boolean) => {
+        await page.emulateMedia({ reducedMotion: on ? 'reduce' : 'no-preference' });
+        await page.waitForFunction(
+          (none) => ((globalThis as { __rtd?: Stats }).__rtd?.handoff === null) === none,
+          on
+        );
+        await page.evaluate(
+          () =>
+            new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        );
+      };
+      /** Every frame of the plan above `bottom` held: the stage's rows and the site layer's first. */
+      const heldAbove = (bottom: number) =>
+        page.waitForFunction(
+          (below) => {
+            const now = (globalThis as { __rtd?: Stats & { heldKeys(): string[] } }).__rtd!;
+            const keys = new Set(now.heldKeys());
+            return (
+              now.reading === 0 &&
+              now.plan.filter((f) => f.top < below).every((f) => keys.has(f.key))
+            );
+          },
+          bottom,
+          { timeout: KEYFRAME_MS * 3, polling: 250 }
+        );
+      await page.mouse.move(1, 1);
+
+      // At the top: the layer's declared start, its shadow over the stage's
+      // last rows - each row mixed toward the shade by the Gaussian's share,
+      // measured against the same keyframes without it.
+      await heldAbove(height);
+      const start = (await handoffOf())!;
+      expect(start.progress).toBe(0);
+      expect(start.shown).toBe(0);
+      expect(start.scale).toBeCloseTo(spec.scaleFrom, 9);
+      expect(start.shadow.alpha).toBeCloseTo(spec.shadowFrom.alpha, 9);
+      const scene: HandoffScene = {
+        siteTop: stage.siteTop,
+        width,
+        height,
+        zoom: 1,
+        bare: stage.bare,
+      };
+      const pose: HandoffPose = {
+        lag: start.lag,
+        scale: start.scale,
+        pivot: { x: width / 2, y: start.pivotY },
+        shadow: start.shadow,
+      };
+      const viewport = page.viewportSize()!;
+      const band = { x: viewport.width / 4, width: viewport.width / 2, height: 24 };
+      const bottomBand = { ...band, y: Math.floor(start.pivotY * rtd.scale) - band.height };
+      const topBand = { ...band, y: 0 };
+      const helper = await context.newPage();
+      const shade = hexRgb(PRESS_INKS[spec.shade as keyof typeof PRESS_INKS]);
+      const shoot = async () => ({
+        bottom: await page.screenshot({ clip: bottomBand }),
+        top: await page.screenshot({ clip: topBand }),
+      });
+      const withIt = await shoot();
+      await reduced(true);
+      const without = await shoot();
+      await reduced(false);
+      const rows = await shareToward(helper, without.bottom, withIt.bottom, shade);
+      rows.forEach((share, row) => {
+        const y = (bottomBand.y + row + 0.5) / rtd.scale;
+        expect(share, `row ${row}`).toBeCloseTo(shadowAt(pose, scene, { x: width / 2, y }), 1);
+      });
+      expect(rows[rows.length - 1]).toBeGreaterThan(spec.shadowFrom.alpha / 2);
+      for (const share of await shareToward(helper, without.top, withIt.top, shade))
+        expect(Math.abs(share)).toBeLessThan(0.01);
+
+      // Wheeled down half a viewport: the stage lags the scroll by the scrub,
+      // never leads it, and settles as GSAP's expo scrub does; the layer's scale
+      // and shadow run with the scrub.
+      const trace = page.evaluate(
+        (limit) =>
+          new Promise<NonNullable<Stats['handoff']>[]>((resolve) => {
+            const samples: NonNullable<Stats['handoff']>[] = [];
+            const begun = performance.now();
+            const step = (at: number) => {
+              const now = (globalThis as { __rtd?: Stats }).__rtd!.handoff;
+              if (now) samples.push(now);
+              if (at - begun > limit) resolve(samples);
+              else requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
+          }),
+        RUNTIME.input.scrollMs + spec.scrubMs * 3
+      );
+      await page.mouse.move(viewport.width / 2, viewport.height / 2);
+      await page.mouse.wheel(0, (height * rtd.scale) / 4);
+      const samples = await trace;
+      expect(samples.length).toBeGreaterThan(10);
+      expect(Math.max(...samples.map(({ lag }) => lag))).toBeGreaterThan(height / 20);
+      for (const sample of samples) {
+        expect(sample.lag).toBeGreaterThan(-1);
+        expect(sample.lag).toBeCloseTo((sample.progress - sample.shown) * height, 6);
+        expect(sample.scale).toBeCloseTo(spec.scaleFrom + (1 - spec.scaleFrom) * sample.shown, 9);
+        expect(sample.shadow.alpha).toBeCloseTo(
+          spec.shadowFrom.alpha + (spec.shadowTo.alpha - spec.shadowFrom.alpha) * sample.shown,
+          9
+        );
+      }
+      const last = samples[samples.length - 1]!;
+      expect(Math.abs(last.lag)).toBeLessThan(1);
+      expect(last.progress).toBeGreaterThan(0);
+      expect(last.progress).toBeLessThan(1);
+
+      // At rest partway: the pointer hits what the scaled layer puts under it.
+      // A choice on the site layer left of the centre is drawn right of its box;
+      // just left of where it is drawn - inside its box as laid - is not it.
+      await wheelTo(page, stage.siteTop - height / 2);
+      await page.waitForFunction(
+        () => {
+          const now = (globalThis as { __rtd?: Stats }).__rtd?.handoff;
+          return now !== null && now !== undefined && Math.abs(now.progress - now.shown) < 1e-4;
+        },
+        undefined,
+        { timeout: spec.scrubMs * 4 }
+      );
+      const partway = (await stats(page))!;
+      const at = partway.handoff!;
+      const onScreen = (x: number, y: number) => ({
+        x: width / 2 + (x - width / 2) * at.scale,
+        y: at.pivotY + (y - stage.siteTop) * at.scale,
+      });
+      const within = (choice: Choice, x: number, y: number) =>
+        x >= choice.hit.x &&
+        x <= choice.hit.x + choice.hit.width &&
+        y >= choice.hit.y &&
+        y <= choice.hit.y + choice.hit.height;
+      const toDocument = (x: number, y: number) => ({
+        x: width / 2 + (x - width / 2) / at.scale,
+        y: stage.siteTop + (y - at.pivotY) / at.scale,
+      });
+      const margin = 2 / rtd.scale;
+      const aimed = partway.choices
+        .filter(({ space, hit }) => space === 'document' && hit.y >= stage.siteTop)
+        .map((choice) => {
+          const drawn = onScreen(choice.hit.x, choice.hit.y + choice.hit.height / 2);
+          return {
+            choice,
+            outside: { x: drawn.x - margin, y: drawn.y },
+            inside: { x: drawn.x + margin, y: drawn.y },
+          };
+        })
+        .find(({ choice, outside }) => {
+          const drawnOver = toDocument(outside.x, outside.y);
+          return (
+            outside.y > at.pivotY &&
+            outside.y < height &&
+            within(choice, outside.x, outside.y + partway.scrollY) &&
+            !partway.choices.some((other) => within(other, drawnOver.x, drawnOver.y))
+          );
+        });
+      expect(aimed).toBeDefined();
+      const cursorAt = async (point: { x: number; y: number }) => {
+        await page.mouse.move(point.x * rtd.scale, point.y * rtd.scale);
+        await page.evaluate(
+          () =>
+            new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        );
+        return page.evaluate(() => document.querySelector('canvas')!.style.cursor);
+      };
+      expect(await cursorAt(aimed!.outside)).toBe('default');
+      expect(await cursorAt(aimed!.inside)).toBe('pointer');
+
+      // Past the end, none of it: the page as reduced motion shows it.
+      await page.mouse.move(1, 1);
+      await wheelTo(page, stage.siteTop + height / 4);
+      await page.waitForFunction(
+        () => (globalThis as { __rtd?: Stats }).__rtd?.handoff === null,
+        undefined,
+        {
+          timeout: spec.scrubMs * 4,
+        }
+      );
+      await heldAbove(stage.siteTop + height * 1.25);
+      const past = await page.screenshot();
+      await reduced(true);
+      const plainPast = await page.screenshot();
+      for (const share of await shareToward(helper, plainPast, past, shade))
+        expect(Math.abs(share)).toBeLessThan(0.01);
+      await helper.close();
+
+      // Reduced motion: wheeled back through it, nothing of it is drawn.
+      const quiet = page.evaluate(
+        (limit) =>
+          new Promise<number>((resolve) => {
+            let drawn = 0;
+            const begun = performance.now();
+            const step = (now: number) => {
+              if ((globalThis as { __rtd?: Stats }).__rtd?.handoff) drawn += 1;
+              if (now - begun > limit) resolve(drawn);
+              else requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
+          }),
+        RUNTIME.input.scrollMs * 4
+      );
+      await page.mouse.wheel(0, -(height * rtd.scale) / 2);
+      expect(await quiet).toBe(0);
       await expectCensus(page);
     });
 

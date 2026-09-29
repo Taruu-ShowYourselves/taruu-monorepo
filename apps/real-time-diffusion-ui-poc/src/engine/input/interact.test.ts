@@ -74,6 +74,17 @@ describe('pointing and pressing', () => {
     expect(choiceUnder(scrolled, { x: 100, y: 60 }, world())?.id).toBe('b');
   });
 
+  it('finds what is drawn under the point where the document is drawn through a stacking', () => {
+    // A layer drawn 1900 model px lower than it scrolls: the point finds `a` no longer, `b` there.
+    const lowered: World = {
+      ...world(),
+      documentAt: (x, y, scroll) => ({ x, y: y + scroll + 1900 }),
+    };
+    expect(choiceUnder(AT_START, { x: 100, y: 60 }, lowered)?.id).toBe('b');
+    // An overlay root is over it all the same.
+    expect(choiceUnder(AT_START, { x: 100, y: 15 }, lowered)?.id).toBe('chip');
+  });
+
   it('activates on a release over the choice the press began on, focusing it without the ring', () => {
     const same = run([
       { kind: 'press', pointer: 1, at: { x: 100, y: 60 } },

@@ -27,10 +27,12 @@ Each item is checked by an automated test (§10).
   node, shadow root or iframe exists.
 - **A2 Model pixels only.** Every pixel presented is a bounded resampling of model
   keyframes - a keyframe through the model-to-display transform, a convex blend
-  of keyframes over a seam or a crossfade, or a displacement inside one element's
-  box that tapers to zero at its edge. No colour is computed, nothing but
-  keyframes is uploaded, and before the first keyframe the canvas presents
-  nothing.
+  of keyframes over a seam or a crossfade, a pose's move of one element's pixels
+  and its palette map, or the handoff's layers moved and scaled with the site
+  layer's shadow over the stage (docs/RTD_ANIMATION.md §4) - a palette map being
+  an affine map of colour space applied to keyframe pixels toward declared
+  inks. No pixel is presented where no keyframe shows, nothing but keyframes is
+  uploaded, and before the first keyframe the canvas presents nothing.
 - **A3 Rate.** At least 25 presented frames per second and no frame gap over
   40 ms while a resident scrolls, points and presses, the model painting and
   keyframes arriving and uploading concurrently, on the reference machine.

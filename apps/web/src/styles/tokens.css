@@ -352,6 +352,9 @@
   --np-red: #E0301E;
   --np-red-dark: #B0220F;
   --np-red-ink: #7A1607;
+  /* The shadow the homepage's site layer casts on the cinematic stage as it
+     rises over it (HomepageExperience): a warm black under the ink. */
+  --np-shade: #14110E;
   /* Spot red set as small text. --np-red on --np-paper is 4.47:1, under WCAG
      1.4.3's 4.5:1 for text below the large size (18.66px bold / 24px); its own
      darker step --np-red-dark is 6.7:1 on --np-paper (6.3:1 on --np-paper-2),

@@ -9,7 +9,17 @@ import { emphasisParts } from '@sync/civic/press/thesisBeats';
 import type { BoxElement, Element, Style, TextElement } from '../layout';
 import type { FontSpec, Run } from '../text';
 import { inkStrength, type AnswerSymbol, type Ink, type press, type Surface } from '../tokens';
-import type { EdgeSide, Entrance, Hover, Meta, Motion, Press, StateInk, Target } from './meta';
+import type {
+  EdgeSide,
+  Entrance,
+  Handoff,
+  Hover,
+  Meta,
+  Motion,
+  Press,
+  StateInk,
+  Target,
+} from './meta';
 import type { Theme } from './theme';
 
 /** Style names for runs: the ink they print in and whether they are stressed. */
@@ -461,6 +471,8 @@ export interface SectionProps {
   readonly style?: Style;
   /** Its entrance, where the site reveals it (docs/RTD_ANIMATION.md §4). */
   readonly entrance?: Entrance;
+  /** Its handoff, where the sections after it rise over it (docs/RTD_ANIMATION.md §4). */
+  readonly handoff?: Handoff;
 }
 
 /** A section: the container, the gutter, and its material. */
@@ -477,6 +489,13 @@ export const section = (t: Theme, props: SectionProps, children: readonly Elemen
     {
       id: props.id,
       meta: { role: 'section', surface: props.surface ?? 'paper' },
-      ...(props.entrance ? { motion: { entrance: props.entrance } } : {}),
+      ...(props.entrance || props.handoff
+        ? {
+            motion: {
+              ...(props.entrance ? { entrance: props.entrance } : {}),
+              ...(props.handoff ? { handoff: props.handoff } : {}),
+            },
+          }
+        : {}),
     }
   );

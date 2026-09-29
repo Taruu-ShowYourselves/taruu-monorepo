@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { IDENTITY } from '../engine/motion';
 import { RUNTIME } from './limits';
-import { drawOrder, poseSlots, poseUniforms, type Shown, type ShownPose } from './present';
+import {
+  drawOrder,
+  handoffUniforms,
+  poseSlots,
+  poseUniforms,
+  type Shown,
+  type ShownPose,
+} from './present';
 
 const frame = (layer: number, stack: number, covers = stack > 0): Shown => ({
   held: { layer },
@@ -62,5 +69,31 @@ describe('the pose uniforms', () => {
     // WebGL2's guaranteed 224 vectors beside the layers.
     expect(poseSlots(224)).toBe(12);
     expect(poseSlots(4096)).toBe(RUNTIME.present.poses);
+  });
+});
+
+describe('the handoff uniforms', () => {
+  it('are off where none runs: no lag, unit scale, no shade', () => {
+    const { move, shade } = handoffUniforms(null);
+    expect([...move]).toEqual([0, 1, 0, 0]);
+    expect(shade[3]).toBe(0);
+  });
+
+  it("pack the stage's lag, the site layer's scale and pivot, the shadow, its ink and the stage's edge", () => {
+    const { move, shade, ink, edge } = handoffUniforms({
+      pose: {
+        lag: 120,
+        scale: 0.985,
+        pivot: { x: 1536, y: 400 },
+        shadow: { offset: -60, sigma: 90, alpha: 0.12 },
+      },
+      shade: [255, 0, 0],
+      siteTop: 2400,
+      bare: { above: 300, below: 120 },
+    });
+    expect([...move]).toEqual([120, Math.fround(0.985), 1536, 400]);
+    expect([...shade]).toEqual([-60, 90, Math.fround(0.12), 1]);
+    expect([...ink]).toEqual([1, 0, 0, 1]);
+    expect([...edge]).toEqual([2400, 300, 120, 0]);
   });
 });

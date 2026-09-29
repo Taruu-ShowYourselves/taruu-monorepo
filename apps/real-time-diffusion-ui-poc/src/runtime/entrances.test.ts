@@ -5,10 +5,11 @@ import { entranceOf, theme } from '../components';
 import { layout, walk } from '../layout';
 import type { Desks } from '../pages/desks';
 import { homePage } from '../pages/home';
-import { NO_FIELD } from '../pages/intro';
+import { HANDOFF, NO_FIELD } from '../pages/intro';
 import { tableMeasurer } from '../text';
 import { entrancesOf, unprintedOf } from './entrances';
 import { RUNTIME } from './limits';
+import { heldBy, stageOf } from './stage';
 
 let yoga: Yoga;
 beforeAll(async () => {
@@ -101,5 +102,25 @@ describe('the homepage entrances', () => {
       // A host is its section: its before frame leaves every one of its rows unprinted.
       expect(unprintedOf(entrances, host.id)).toEqual(host.rows.map(({ id }) => id));
     }
+    // The opening is the handoff's stage: the site layer starts at its bottom;
+    // its content, centred, leaves bare paper above that bottom, and the site
+    // layer's first section's padding bare paper below it.
+    const stage = stageOf(laid);
+    const opening = laid.children.find(({ element }) => element.id === 'opening')!;
+    expect(stage).toMatchObject({
+      id: 'opening',
+      spec: HANDOFF,
+      top: opening.rect.y,
+      siteTop: opening.rect.y + opening.rect.height,
+    });
+    expect(stage!.bare.above).toBeGreaterThan(0);
+    expect(stage!.bare.above).toBeLessThan(opening.rect.height / 2);
+    expect(stage!.bare.below).toBeGreaterThan(0);
+    // Below the bottom, only as deep as the stage's frames were painted past it.
+    const rect = { x: 0, y: stage!.siteTop - 100, width: 10, height: 130 };
+    expect(heldBy(stage!, [{ section: 'opening', rect }]).bare.below).toBe(
+      Math.min(stage!.bare.below, 30)
+    );
+    expect(heldBy(stage!, [{ section: 'desk', rect }]).bare.below).toBe(0);
   });
 });

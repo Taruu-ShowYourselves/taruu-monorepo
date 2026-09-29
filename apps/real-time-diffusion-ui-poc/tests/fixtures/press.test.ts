@@ -8,6 +8,7 @@ describe('the press inks the browser tests read', () => {
       paper: press.colors.paper,
       ink: press.colors.ink,
       red: press.colors.red,
+      shade: press.colors.shade,
     });
     expect(PRESS_SNAP_MS).toBe(press.motion.durationSnapMs);
   });

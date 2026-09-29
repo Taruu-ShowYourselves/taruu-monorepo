@@ -176,11 +176,47 @@ which only a host held back before one of its before frames left can show.
 Drift does not re-phase a frame under a host that is armed or playing, so
 the before frame and the rest frame share their noise.
 
-**Scroll progress.** The driver reads each section's progress through the
-viewport (0 as its top meets the viewport's bottom, 1 as its bottom leaves
-the top: ScrollTrigger's `top bottom` to `bottom top`) and samples any
-timeline the section declares at that progress: the homepage's
-scroll-driven opening (`CinematicIntro`, `HomepageExperience`).
+**The handoff** (`HomepageExperience`: the homepage's one scroll-driven
+motion). The opening is the stage and every section after it the site
+layer, stacked above it. As the site layer's top rises from the viewport's
+bottom to its top (ScrollTrigger `top bottom` to `top top`), a progress
+p = (scroll + H − siteTop) / H runs 0 to 1, H the viewport's height and
+siteTop the stage's bottom in the laid tree (the opening sets only a
+minimum height). The shown progress p̃ follows p as GSAP's numeric scrub
+does: an `expo` (out) tween of the scrub's span retargeted from where it is
+on every scroll (ScrollTrigger 3.13 `scrubDuration`, `resetTo`), which is a
+live value with a tween transition; a jump (a restored place, a resize)
+stands it at p. The site's stage is sticky and moves up by p̃·H
+(`yPercent: -100`), so on the canvas the stage is drawn where normal
+scrolling puts it, lowered by (p − p̃)·H: it lags. The site layer is scaled
+from its declared scale to 1 about its top centre and casts its declared
+box shadow onto the stage, both interpolated by p̃ (the timeline's ease is
+none); the shadow is a Gaussian of the declared blur (σ = blur / 2, scaled
+with the layer) under the layer's box moved up by its offset, in the
+declared shade (the press `shade`, the site's rgb(20, 17, 14)) at its
+alpha, a palette map of the stage's pixels toward that ink, drawn only
+where a keyframe shows. Where the scaled layer does not reach (its side
+gutters), the stage shows. Scrolling back, the stage lags above the layer
+and leaves a gap the site fills with its stage's paper: the canvas reads
+the bare strip about the stage's bottom there - the rows above it and
+below it no box prints on (`paint/inked.ts`, the guide's own rule for what
+inks), as the stage's last frames painted them past their clip - folded
+back into the strip beyond its end, so the gap is the model's paper. Each
+layer's frames are wanted and shown over the document band that layer
+shows, and the entrances and the nav dock's reveal see the site layer's
+sections through its scale, as the site's bounding boxes do. A pointer is
+mapped through the same transform, so what it hits is what it is over.
+Past the end with p̃ at rest, and under reduced motion (the site skips the
+handoff), nothing is drawn differently. The opening declares its handoff
+(`SectionProps.handoff`: the scrub's span, the scale, the two shadows and
+the shade, read off `HomepageExperience.tsx` with the source beside each
+number); `runtime/stage.ts` reads the stage, its bottom and its bare strip
+off the laid tree, and `engine/motion/handoff.ts` is the geometry the
+presenter draws and the pointer is mapped through.
+
+The opening's load splash (`CinematicIntro`'s GSAP timeline after its
+chunk loads) is not ported: rows held back before the first painting would
+hold back the first paint behind their before frames.
 
 **Layout.** On a recompose, a choice whose body moved plays from its old box
 to its new one: its pose starts at the old offset and scale and springs to
@@ -233,7 +269,15 @@ half its tween of it, and the last is at rest and dropped within its delay
 and the tween;
 scrolled away and back, nothing is held back or played again; with reduced
 motion every host is seen at once and no row is held; the document stays
-one canvas.
+one canvas. A18: at the top the layer stands at its declared scale and its
+shadow mixes the stage's last rows toward the shade by the Gaussian's
+share, row by row, against the same keyframes under reduced motion, and
+rows far above it not at all; wheeled into the site layer, the stage lags
+the scroll by the scrub, never leads it, and settles, the layer's scale and
+shadow running with the scrub; at rest partway, a point just outside where
+a choice is drawn - inside its box as laid - does not hit it, and just
+inside does; past the end the page is the page reduced motion shows; with
+reduced motion none of it is drawn.
 
 ## 8. Landing order
 
@@ -243,7 +287,9 @@ one canvas.
    layer, in place of the lift. A16. Standing.
 3. Entrances: the reducer, the declarations, row poses clipped to their
    bodies over the before frame. A17. Standing.
-4. Scroll progress: the opening's scroll-driven timelines.
+4. The handoff: the scrub, the stage's lag, the site layer's scale and
+   shadow, the gap's paper, the pointer through the same transform. A18.
+   Standing.
 5. Layout and presence.
 
 Open: a painted `fill` covers the choice's box where the site fills the
@@ -302,3 +348,4 @@ CHANGELOG and the npm source of `motion-dom`, `framer-motion`, `motion-utils`
 |---|---|---|---|
 | Plan agent (second opinion) | Pose layer, handover with painted variants, colour transform on model pixels, stacking, uniform budget, driver | 2026-09-29 | Incorporated: per-layer palette maps, mirrored vacated reads, covering-stack crossfade, priority ranking, device uniform check, whole-texel moves, touch-scroll press |
 | Plan agent (second opinion) | Entrance rows' underlay: the before frame's shape, its seam against the rest frame, uniform packing, derived keys, layer capacity and order, the hover crossfade and overlays | 2026-09-30 | Incorporated: one before frame per section, its phase from the rest frame, drift held under armed and playing hosts, opacity packed beside the pose's flags, one parser for derived keys, before frames kept to the last row's settle and prefetched behind the rest frames, a per-row flag for a complete underlay |
+| Plan agent (second opinion) | Handoff: presentation-time layers against a layout primitive, the scrub's home, the shader's layers and gap, the pointer, the uniform budget, the acceptance | 2026-09-30 | Incorporated: the range from the laid tree, the scrub as a live value snapped on jumps, off under reduced motion, the gap filled from model pixels, reads held to each layer, the shadow scaled with the layer in the site's shade and only over keyframes, per-layer bands for the wanted and shown frames, the entrances and the nav reveal through the layer's scale, A2 measured where the handoff is not drawn |

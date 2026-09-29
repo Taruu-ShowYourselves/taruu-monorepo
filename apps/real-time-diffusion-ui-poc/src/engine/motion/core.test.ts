@@ -77,6 +77,10 @@ describe('the eases', () => {
     expect(outIn(0.5)).toBeCloseTo(0.5, 9);
     expect(outIn(0.25)).toBeCloseTo(parsed('out(3)')(0.5) / 2, 9);
     expect(parsed('outInQuad')(0.75)).toBeCloseTo(0.5 + parsed('inQuad')(0.5) / 2, 9);
+    // GSAP: a bare family is its out (ScrollTrigger's scrub is `expo`).
+    for (const family of ['expo', 'power2', 'back', 'sine']) {
+      expect(parsed(family)(0.3), family).toBeCloseTo(parsed(`${family}.out`)(0.3), 9);
+    }
     expect(parseEase('wobble.sideways')).toBeNull();
     expect(parseEase('out(x)')).toBeNull();
   });

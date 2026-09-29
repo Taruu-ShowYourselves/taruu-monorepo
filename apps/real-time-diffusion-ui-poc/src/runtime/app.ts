@@ -103,7 +103,19 @@ import {
   type ReadSource,
 } from '../engine/data';
 import {
+  at as trackAt,
+  bandsAt,
   cubicBezier,
+  documentAt as handoffDocumentAt,
+  handoffPose,
+  handoffProgress,
+  retarget,
+  SCRUB_EASE,
+  valueOf,
+  type Band,
+  type HandoffPose,
+  type HandoffScene,
+  type Track,
   drive,
   entrances,
   leaving,
@@ -131,6 +143,7 @@ import {
   type Transition,
 } from '../engine/motion';
 import { entrancesOf, NO_ENTRANCES, unprintedOf, type Entrances } from './entrances';
+import { heldBy, stageOf, type Stage } from './stage';
 import { RUNTIME } from './limits';
 import { browserMeasurer } from './measure';
 import { startPainter, type PainterOverlay } from './painter';
@@ -377,6 +390,12 @@ export async function main(): Promise<void> {
   // paintings, and the hosts already seen - seen for good, across recomposes.
   let entranceHosts: Entrances = NO_ENTRANCES;
   let entered: Entering = NOT_ENTERED;
+  // The handoff (docs/RTD_ANIMATION.md §4): the stage composed, the scrub
+  // following its progress, and what it draws this tick - none at rest.
+  let stage: Stage | null = null;
+  // None until the next tick: after a jump the scrub stands where the scroll does.
+  let scrub: Track | null = null;
+  let handoffNow: { readonly pose: HandoffPose; readonly scene: HandoffScene } | null = null;
   const rowById = new Map<string, EntranceRow>();
   /** An entrance row's rest: the palette of the surface it sits on. */
   const rowRest = (id: string): Pose => {
@@ -439,6 +458,11 @@ export async function main(): Promise<void> {
   const world = (): World => ({
     choices,
     reachable: ({ overlay }) => overlayShown(overlay),
+    // The pointer finds what the handoff draws under it.
+    documentAt: (x, y, scroll) =>
+      handoffNow
+        ? handoffDocumentAt(handoffNow.pose, handoffNow.scene, scroll, { x, y })
+        : { x, y: y + scroll },
     scale: grid.scale,
     viewportHeight: grid.height,
     viewportCssHeight: viewport.height,
@@ -470,6 +494,7 @@ export async function main(): Promise<void> {
   };
   /** One intent folded into the interaction; its effects performed. */
   const dispatch = (intent: Intent, now = performance.now()) => {
+    if (intent.kind === 'go' && intent.jump) scrub = null;
     const step = interact(interaction, intent, world(), now);
     interaction = step.state;
     step.effects.forEach(perform);
@@ -528,6 +553,9 @@ export async function main(): Promise<void> {
     choiceById = new Map(choices.map((choice) => [choice.id, choice]));
     sheets = new Map(choices.map((choice) => [choice.id, sheetOf(choice)]));
     entranceHosts = entrancesOf(laid, t.zoom);
+    const staged = stageOf(laid);
+    stage = staged && heldBy(staged, frames);
+    stats.stage = stage;
     rowById.clear();
     for (const host of entranceHosts.hosts) for (const row of host.rows) rowById.set(row.id, row);
     painter.page(laid, overlays, generation);
@@ -693,6 +721,22 @@ export async function main(): Promise<void> {
    * many as the presenter holds, so a frame that would not be held is never
    * ordered.
    */
+  const underBand = (band: Band) => underViewport(frames, band.top, band.bottom - band.top);
+  /**
+   * The document band on screen: the viewport's, or while the handoff runs
+   * the span of both its layers' - the stage lowered by its lag, the site
+   * layer reading past the viewport's bottom by its scale.
+   */
+  const onScreen = (): Band => {
+    const top = interaction.scroll.y;
+    if (!handoffNow) return { top, bottom: top + grid.height };
+    const { stage: lowered, site } = bandsAt(handoffNow.pose, handoffNow.scene, top);
+    return {
+      top: Math.min(lowered.top, site.top),
+      bottom: Math.max(lowered.bottom, site.bottom),
+    };
+  };
+
   const wantedNow = (): PlannedFrame[] => {
     const now = performance.now();
     const top = interaction.scroll.y;
@@ -709,7 +753,7 @@ export async function main(): Promise<void> {
     });
     const tiers = [
       ...overlayFrames.filter(({ section }) => overlayShown(section)),
-      ...underViewport(frames, top, grid.height),
+      ...underBand(onScreen()),
       ...paintedFrames(),
       ...overlayFrames.filter(({ section }) => !overlayShown(section)),
       ...near,
@@ -789,10 +833,9 @@ export async function main(): Promise<void> {
     const now = performance.now();
     // A frame under an entrance still to settle keeps its phase: its before
     // frame shares its noise (docs/RTD_ANIMATION.md §4).
-    const visible = [
-      ...overlayFrames,
-      ...underViewport(frames, interaction.scroll.y, grid.height),
-    ].filter((frame) => !orders.has(frame.key) && !sectionEntering(frame.section, now));
+    const visible = [...overlayFrames, ...underBand(onScreen())].filter(
+      (frame) => !orders.has(frame.key) && !sectionEntering(frame.section, now)
+    );
     return driftNext(visible, (key) => held.get(key)?.phase, phase, RUNTIME.drift.phaseStep);
   };
 
@@ -1200,6 +1243,21 @@ export async function main(): Promise<void> {
     },
     /** Whether the nav dock stands over the page (§13.6). */
     dock: 'hidden' as 'hidden' | 'shown',
+    /** The handoff's stage (docs/RTD_ANIMATION.md §4): its section, its spec, where the site layer starts. */
+    stage: null as Stage | null,
+    /**
+     * The handoff (docs/RTD_ANIMATION.md §4): the site layer's progress, the
+     * scrub's, the stage's lag and the site layer's scale and shadow in model
+     * px; none while it is not drawn.
+     */
+    handoff: null as {
+      progress: number;
+      shown: number;
+      lag: number;
+      scale: number;
+      pivotY: number;
+      shadow: { offset: number; sigma: number; alpha: number };
+    } | null,
     /** The frame plan: each frame's key and the rows and columns it shows, for a test to aim at a join. */
     plan: [] as readonly {
       key: string;
@@ -1263,6 +1321,51 @@ export async function main(): Promise<void> {
     // viewport, so the frames it uncovers are ordered as it moves (the pump
     // finds nothing missing while the plan is held).
     dispatch({ kind: 'tick', now, dt }, now);
+    const top = interaction.scroll.y;
+    const bottom = top + grid.height;
+    // The handoff: the scrub follows the site layer's progress as GSAP's does;
+    // under reduced motion, and once both rest at the end, none of it is drawn.
+    handoffNow = null;
+    stats.handoff = null;
+    if (stage) {
+      const scene: HandoffScene = {
+        siteTop: stage.siteTop,
+        width: grid.width,
+        height: grid.height,
+        zoom: t.zoom,
+        bare: stage.bare,
+      };
+      const progress = handoffProgress(scene, top);
+      const track: Track =
+        reducedMotion.matches || scrub === null
+          ? trackAt(progress, now)
+          : retarget(scrub, progress, now, {
+              type: 'tween',
+              duration: stage.spec.scrubMs,
+              ease: SCRUB_EASE,
+            });
+      scrub = track;
+      const shown = valueOf(track, now);
+      if (!reducedMotion.matches && !(progress >= 1 && shown >= 1)) {
+        const pose = handoffPose(stage.spec, scene, top, shown);
+        handoffNow = { pose, scene };
+        stats.handoff = {
+          progress,
+          shown,
+          lag: pose.lag,
+          scale: pose.scale,
+          pivotY: pose.pivot.y,
+          shadow: pose.shadow,
+        };
+      }
+    }
+    const bands = handoffNow ? bandsAt(handoffNow.pose, handoffNow.scene, top) : null;
+    const onStage = (section: string) => stage !== null && section === stage.id;
+    /** Whether a document frame shows: in its layer's band while the handoff runs, else under the viewport. */
+    const inView = (section: string, clip: { top: number; bottom: number }) => {
+      const band = bands ? (onStage(section) ? bands.stage : bands.site) : { top, bottom };
+      return clip.bottom > band.top && clip.top < band.bottom;
+    };
     const live = liveChoice(interaction, world());
     const target = live.choice;
     canvas.style.cursor = live.hovered ? 'pointer' : 'default';
@@ -1289,9 +1392,9 @@ export async function main(): Promise<void> {
       aim(interaction.focus, 'focus', POSE_PRIORITY.focused);
     }
     // The entrances: held back while armed on screen, played once seen with
-    // their keyframes there; under reduced motion nothing is held back.
-    const viewTop = interaction.scroll.y;
-    const viewBottom = viewTop + grid.height;
+    // their keyframes there; under reduced motion nothing is held back. The
+    // hosts are the site layer's, seen through its scale while the handoff runs.
+    const { top: viewTop, bottom: viewBottom } = bands?.site ?? { top, bottom };
     if (reducedMotion.matches) {
       const unseen = entranceHosts.hosts.filter(({ id }) => !entered.seen.has(id));
       if (unseen.length > 0 || entered.held.size > 0) {
@@ -1329,10 +1432,14 @@ export async function main(): Promise<void> {
     }
     motion = drive(motion, aims, now);
 
-    const top = interaction.scroll.y;
-    const bottom = top + grid.height;
     // The dock shows over the sections that reveal it, by the site's own test
-    // in the dock's px; a change starts its slide.
+    // in the dock's px - their edges on screen, through the site layer's scale
+    // while the handoff runs, as the site's bounding boxes see it; a change
+    // starts its slide.
+    const onSiteScreen = (y: number) =>
+      handoffNow
+        ? handoffNow.pose.pivot.y + (y - handoffNow.scene.siteTop) * handoffNow.pose.scale
+        : y - top;
     const dockFrame = overlayFrames.find(({ section }) => overlayOf(section)?.stands === 'nav');
     const dockHeight = dockFrame ? dockFrame.clip.bottom - dockFrame.clip.top : 0;
     const revealed =
@@ -1340,7 +1447,7 @@ export async function main(): Promise<void> {
       dockRevealed(
         sections.flatMap(({ id, y, height }) => {
           const mode = NAV_REVEAL[id];
-          return mode ? [{ mode, top: y - top, bottom: y + height - top }] : [];
+          return mode ? [{ mode, top: onSiteScreen(y), bottom: onSiteScreen(y + height) }] : [];
         }),
         dockHeight,
         NAV_REVEAL_SLACK_PX * t.zoom
@@ -1379,7 +1486,7 @@ export async function main(): Promise<void> {
           held.delete(heldKey);
           continue;
         }
-        if (clip.bottom <= top || clip.top >= bottom) continue;
+        if (!inView(entry.frame.section, clip)) continue;
         const weight = shownWeight(entry, now);
         shown.push({ held: entry.held, rect, clip, weight, before: true, stack: DOCUMENT_STACK });
         continue;
@@ -1413,8 +1520,16 @@ export async function main(): Promise<void> {
         shown.push({ held: entry.held, rect, clip, weight, covers: true, variant, stack });
         continue;
       }
-      if (clip.bottom <= top || clip.top >= bottom) continue;
-      shown.push({ held: entry.held, rect, clip, weight, variant, stack: DOCUMENT_STACK });
+      if (!inView(entry.frame.section, clip)) continue;
+      shown.push({
+        held: entry.held,
+        rect,
+        clip,
+        weight,
+        variant,
+        stage: bands !== null && onStage(entry.frame.section),
+        stack: DOCUMENT_STACK,
+      });
     }
 
     // The poses that show, ranked for the presenter's budget: each choice's
@@ -1571,6 +1686,15 @@ export async function main(): Promise<void> {
       viewport: { width: grid.width, height: grid.height },
       frames: shown,
       poses,
+      handoff:
+        handoffNow && stage
+          ? {
+              pose: handoffNow.pose,
+              shade: pressRgb(stage.spec.shade),
+              siteTop: stage.siteTop,
+              bare: stage.bare,
+            }
+          : null,
     });
     stats.drawMs = Math.max(stats.drawMs, performance.now() - drawStarted);
   };

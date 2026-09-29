@@ -222,7 +222,7 @@ export function parseEase(spec: string | Bezier | Ease): Ease | null {
       const family = GSAP_POWER[Number(power[1])] ?? 'linear';
       return family === 'linear' ? linear : familyEase(family, direction, args);
     }
-    if (tail !== undefined && FAMILIES.has(head)) return familyEase(head, direction, args);
+    if (FAMILIES.has(head)) return familyEase(head, direction, args);
   }
   // anime.js: in(p), out(p), inOut(p), outIn(p); inQuad, outElastic(a, p), outInBack(s).
   if (name === 'in' || name === 'out' || name === 'inOut' || name === 'outIn') {

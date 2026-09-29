@@ -117,6 +117,12 @@ export interface World {
   readonly choices: readonly Choice[];
   /** Whether a choice can be reached: an overlay root's only while it shows. */
   readonly reachable: (choice: Choice) => boolean;
+  /**
+   * The document point under a viewport point (model px) at a scroll: what
+   * is drawn there - the scroll added, or through a stacking the presenter
+   * draws (docs/RTD_ANIMATION.md §4). Absent, the scroll added.
+   */
+  readonly documentAt?: (x: number, y: number, scroll: number) => { x: number; y: number };
   /** Model px per CSS px. */
   readonly scale: number;
   /** The viewport, model px tall, and CSS px tall. */
@@ -157,10 +163,13 @@ export function choiceUnder(state: Interaction, at: Point | null, world: World):
     toModel(world, at.y)
   );
   if (over) return over;
+  const x = toModel(world, at.x);
+  const y = toModel(world, at.y);
+  const onPage = world.documentAt?.(x, y, state.scroll.y) ?? { x, y: y + state.scroll.y };
   return choiceAt(
     world.choices.filter(({ space }) => space === 'document'),
-    toModel(world, at.x),
-    toModel(world, at.y) + state.scroll.y
+    onPage.x,
+    onPage.y
   );
 }
 

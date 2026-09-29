@@ -51,6 +51,7 @@ import {
   section,
   text,
   veil,
+  type Handoff,
   type Locale,
   type Theme,
 } from '../components';
@@ -623,6 +624,20 @@ function brand(r: Rulers, words: IntroCopy): BoxElement {
   );
 }
 
+/**
+ * The homepage's handoff (HomepageExperience.tsx:119-155): the site layer
+ * rises over the opening scaled from 0.985 to 1 with its shadow from
+ * `0 -28px 70px` at 0.16 to `0 -12px 38px` at 0, both on a 0.75 s scrub
+ * over the layer's `top bottom` to `top top`, eased none, in rgb(20, 17, 14).
+ */
+export const HANDOFF: Handoff = {
+  scrubMs: 750,
+  scaleFrom: 0.985,
+  shadowFrom: { y: -28, blur: 70, alpha: 0.16 },
+  shadowTo: { y: -12, blur: 38, alpha: 0 },
+  shade: 'shade',
+};
+
 /** The opening: one full-height sheet, the field behind the claim and the sheet at lg. */
 export function opening(t: Theme, frame: FrameSize, input: OpeningInput): BoxElement {
   const r = rulers(t, frame);
@@ -660,6 +675,7 @@ export function opening(t: Theme, frame: FrameSize, input: OpeningInput): BoxEle
       full: true,
       frameHeight: frame.height,
       style: { padding: pad, justify: 'center', align: 'center', maxWidth: '100%' },
+      handoff: HANDOFF,
     },
     children
   );
