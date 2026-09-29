@@ -92,7 +92,13 @@ describe('the homepage', () => {
     expect(
       sectionsOf(
         layout(
-          homePage(t, frame, { locale: 'he', desks: withTown, field: NO_FIELD, mandate: [], version: null }).root,
+          homePage(t, frame, {
+            locale: 'he',
+            desks: withTown,
+            field: NO_FIELD,
+            mandate: [],
+            version: null,
+          }).root,
           { width: frame.width, direction: 'rtl' },
           yoga,
           measurer
@@ -102,7 +108,13 @@ describe('the homepage', () => {
     expect(
       sectionsOf(
         layout(
-          homePage(t, frame, { locale: 'he', desks: asking, field: NO_FIELD, mandate: [], version: null }).root,
+          homePage(t, frame, {
+            locale: 'he',
+            desks: asking,
+            field: NO_FIELD,
+            mandate: [],
+            version: null,
+          }).root,
           { width: frame.width, direction: 'rtl' },
           yoga,
           measurer
@@ -115,7 +127,13 @@ describe('the homepage', () => {
     const t = theme('he', INK_RATIO);
     const frame = { width: 1536, height: 960 };
     const laid = layout(
-      homePage(t, frame, { locale: 'he', desks: withTown, field: NO_FIELD, mandate: [], version: null }).root,
+      homePage(t, frame, {
+        locale: 'he',
+        desks: withTown,
+        field: NO_FIELD,
+        mandate: [],
+        version: null,
+      }).root,
       { width: frame.width, direction: 'rtl' },
       yoga,
       measurer
@@ -148,7 +166,13 @@ describe('the homepage', () => {
     const t = theme('he', INK_RATIO);
     const frame = { width: 1536, height: 960 };
     const laid = layout(
-      homePage(t, frame, { locale: 'he', desks: withTown, field: NO_FIELD, mandate: [], version: null }).root,
+      homePage(t, frame, {
+        locale: 'he',
+        desks: withTown,
+        field: NO_FIELD,
+        mandate: [],
+        version: null,
+      }).root,
       { width: frame.width, direction: 'rtl' },
       yoga,
       measurer
@@ -293,8 +317,11 @@ describe('the homepage', () => {
     };
     const laidAt = (width: number) =>
       layout(
-        homePage(t, { width, height: 960 }, { locale: 'he', desks: withTown, field, mandate: [], version: null })
-          .root,
+        homePage(
+          t,
+          { width, height: 960 },
+          { locale: 'he', desks: withTown, field, mandate: [], version: null }
+        ).root,
         { width, direction: 'rtl' },
         yoga,
         measurer
@@ -352,8 +379,11 @@ describe('the homepage', () => {
     const at = (desks: Desks, cssWidth: number) => {
       const width = Math.round(cssWidth * t.zoom);
       return layout(
-        homePage(t, { width, height: 960 }, { locale: 'he', desks, field: NO_FIELD, mandate: [], version: null })
-          .root,
+        homePage(
+          t,
+          { width, height: 960 },
+          { locale: 'he', desks, field: NO_FIELD, mandate: [], version: null }
+        ).root,
         { width, direction: 'rtl' },
         yoga,
         measurer
