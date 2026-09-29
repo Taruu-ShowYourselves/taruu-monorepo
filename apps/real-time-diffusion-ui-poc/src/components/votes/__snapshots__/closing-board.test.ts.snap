@@ -1,0 +1,528 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the closing board > prints the empty line when nothing closes, and the narrow layout without the columns 1`] = `
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "kind": "text",
+              "lineHeight": 68.57142857142857,
+              "runs": [
+                {
+                  "font": {
+                    "family": "IBM Plex Sans Hebrew, Assistant",
+                    "sizePx": 45.714285714285715,
+                    "weight": 800,
+                  },
+                  "key": "body",
+                  "text": "נסגר היום",
+                },
+              ],
+              "style": {},
+            },
+          ],
+          "kind": "box",
+          "meta": {
+            "ink": "red",
+            "role": "fill",
+          },
+          "style": {
+            "padding": {
+              "horizontal": 45.714285714285715,
+              "vertical": 22.857142857142858,
+            },
+          },
+        },
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "children": [
+                    {
+                      "children": [
+                        {
+                          "children": [
+                            {
+                              "kind": "text",
+                              "lineHeight": 118.49142857142857,
+                              "runs": [
+                                {
+                                  "font": {
+                                    "family": "IBM Plex Sans Hebrew, Assistant",
+                                    "sizePx": 78.99428571428571,
+                                    "weight": 700,
+                                  },
+                                  "key": "body",
+                                  "text": "8",
+                                },
+                              ],
+                              "style": {},
+                              "textAlign": "center",
+                            },
+                          ],
+                          "kind": "box",
+                          "meta": {
+                            "ink": "red",
+                            "role": "fill",
+                          },
+                          "style": {
+                            "align": "center",
+                            "height": 137.14285714285714,
+                            "justify": "center",
+                            "width": 91.42857142857143,
+                          },
+                        },
+                        {
+                          "children": [
+                            {
+                              "kind": "text",
+                              "lineHeight": 118.49142857142857,
+                              "runs": [
+                                {
+                                  "font": {
+                                    "family": "IBM Plex Sans Hebrew, Assistant",
+                                    "sizePx": 78.99428571428571,
+                                    "weight": 700,
+                                  },
+                                  "key": "body",
+                                  "text": "0",
+                                },
+                              ],
+                              "style": {},
+                              "textAlign": "center",
+                            },
+                          ],
+                          "kind": "box",
+                          "meta": {
+                            "ink": "red",
+                            "role": "fill",
+                          },
+                          "style": {
+                            "align": "center",
+                            "height": 137.14285714285714,
+                            "justify": "center",
+                            "width": 91.42857142857143,
+                          },
+                        },
+                      ],
+                      "kind": "box",
+                      "style": {
+                        "flow": "row",
+                        "gap": 5.714285714285714,
+                      },
+                    },
+                    {
+                      "kind": "text",
+                      "lineHeight": 68.57142857142857,
+                      "runs": [
+                        {
+                          "font": {
+                            "family": "IBM Plex Sans Hebrew, Assistant",
+                            "sizePx": 45.714285714285715,
+                            "weight": 700,
+                          },
+                          "key": "red",
+                          "text": "שעות",
+                        },
+                      ],
+                      "style": {
+                        "maxWidth": 1485.7142857142858,
+                      },
+                    },
+                  ],
+                  "kind": "box",
+                  "style": {
+                    "align": "start",
+                    "flow": "column",
+                    "gap": 11.428571428571429,
+                  },
+                },
+                {
+                  "children": [
+                    {
+                      "children": [
+                        {
+                          "kind": "text",
+                          "lineHeight": 75.70285714285713,
+                          "runs": [
+                            {
+                              "font": {
+                                "family": "Assistant",
+                                "sizePx": 65.82857142857142,
+                                "weight": 800,
+                              },
+                              "key": "body",
+                              "text": "שאלה a",
+                            },
+                          ],
+                          "style": {
+                            "shrink": 1,
+                          },
+                        },
+                      ],
+                      "id": "local:closing:a:title",
+                      "kind": "box",
+                      "meta": {
+                        "hover": {
+                          "ink": "red",
+                          "underline": {
+                            "weight": 5.266285714285714,
+                          },
+                        },
+                        "role": "choice",
+                        "target": {
+                          "kind": "leaves",
+                          "path": "votes/a",
+                        },
+                      },
+                      "style": {
+                        "align": "center",
+                        "flow": "row",
+                        "gap": 34.285714285714285,
+                      },
+                    },
+                    {
+                      "children": [
+                        {
+                          "kind": "text",
+                          "lineHeight": 68.57142857142857,
+                          "runs": [
+                            {
+                              "font": {
+                                "family": "IBM Plex Sans Hebrew, Assistant",
+                                "sizePx": 45.714285714285715,
+                                "weight": 700,
+                              },
+                              "key": "body",
+                              "text": "6 תגובות · 59 סימונים בפוסט המקורי",
+                            },
+                            {
+                              "font": {
+                                "family": "IBM Plex Sans Hebrew, Assistant",
+                                "sizePx": 45.714285714285715,
+                                "weight": 700,
+                              },
+                              "key": "body",
+                              "text": " · ",
+                            },
+                            {
+                              "font": {
+                                "family": "IBM Plex Sans Hebrew, Assistant",
+                                "sizePx": 45.714285714285715,
+                                "weight": 700,
+                              },
+                              "key": "body",
+                              "text": "נספר לפני 24 שעות",
+                            },
+                          ],
+                          "style": {
+                            "maxWidth": 1485.7142857142858,
+                          },
+                        },
+                      ],
+                      "kind": "box",
+                      "style": {
+                        "align": "center",
+                        "flow": "row",
+                        "gap": 45.714285714285715,
+                        "wrap": true,
+                      },
+                    },
+                  ],
+                  "kind": "box",
+                  "style": {
+                    "flow": "column",
+                    "gap": 11.428571428571429,
+                    "shrink": 1,
+                  },
+                },
+                {
+                  "children": [
+                    {
+                      "children": [
+                        {
+                          "children": [
+                            {
+                              "children": [
+                                {
+                                  "children": [],
+                                  "kind": "box",
+                                  "meta": {
+                                    "role": "mark",
+                                    "symbol": "circle",
+                                  },
+                                  "style": {
+                                    "height": 45.714285714285715,
+                                    "shrink": 0,
+                                    "width": 45.714285714285715,
+                                  },
+                                },
+                                {
+                                  "kind": "text",
+                                  "lineHeight": 50.28571428571429,
+                                  "runs": [
+                                    {
+                                      "font": {
+                                        "family": "Heebo",
+                                        "sizePx": 45.714285714285715,
+                                        "weight": 800,
+                                      },
+                                      "key": "body",
+                                      "text": "בעד",
+                                    },
+                                  ],
+                                  "style": {
+                                    "shrink": 1,
+                                  },
+                                },
+                              ],
+                              "id": "local:closing:a:answer:o1",
+                              "kind": "box",
+                              "meta": {
+                                "hover": {
+                                  "fill": {
+                                    "ink": "ink",
+                                  },
+                                },
+                                "role": "choice",
+                                "target": {
+                                  "kind": "leaves",
+                                  "path": "votes/a?option=o1",
+                                },
+                              },
+                              "style": {
+                                "align": "center",
+                                "flow": "row",
+                                "gap": 34.285714285714285,
+                                "justify": "center",
+                              },
+                            },
+                          ],
+                          "kind": "box",
+                          "meta": {
+                            "role": "frame",
+                            "weight": 5.714285714285714,
+                          },
+                          "style": {
+                            "basis": "33.333333333333336%",
+                            "grow": 1,
+                            "justify": "center",
+                            "minHeight": 91.42857142857143,
+                            "padding": {
+                              "horizontal": 34.285714285714285,
+                              "vertical": 11.428571428571429,
+                            },
+                            "shrink": 1,
+                          },
+                        },
+                        {
+                          "children": [
+                            {
+                              "children": [
+                                {
+                                  "children": [],
+                                  "kind": "box",
+                                  "meta": {
+                                    "role": "mark",
+                                    "symbol": "triangle",
+                                  },
+                                  "style": {
+                                    "height": 45.714285714285715,
+                                    "shrink": 0,
+                                    "width": 45.714285714285715,
+                                  },
+                                },
+                                {
+                                  "kind": "text",
+                                  "lineHeight": 50.28571428571429,
+                                  "runs": [
+                                    {
+                                      "font": {
+                                        "family": "Heebo",
+                                        "sizePx": 45.714285714285715,
+                                        "weight": 800,
+                                      },
+                                      "key": "body",
+                                      "text": "נגד",
+                                    },
+                                  ],
+                                  "style": {
+                                    "shrink": 1,
+                                  },
+                                },
+                              ],
+                              "id": "local:closing:a:answer:o2",
+                              "kind": "box",
+                              "meta": {
+                                "hover": {
+                                  "fill": {
+                                    "ink": "ink",
+                                  },
+                                },
+                                "role": "choice",
+                                "target": {
+                                  "kind": "leaves",
+                                  "path": "votes/a?option=o2",
+                                },
+                              },
+                              "style": {
+                                "align": "center",
+                                "flow": "row",
+                                "gap": 34.285714285714285,
+                                "justify": "center",
+                              },
+                            },
+                          ],
+                          "kind": "box",
+                          "meta": {
+                            "role": "frame",
+                            "weight": 5.714285714285714,
+                          },
+                          "style": {
+                            "basis": "33.333333333333336%",
+                            "grow": 1,
+                            "justify": "center",
+                            "minHeight": 91.42857142857143,
+                            "padding": {
+                              "horizontal": 34.285714285714285,
+                              "vertical": 11.428571428571429,
+                            },
+                            "shrink": 1,
+                          },
+                        },
+                        {
+                          "children": [
+                            {
+                              "children": [
+                                {
+                                  "children": [],
+                                  "kind": "box",
+                                  "meta": {
+                                    "role": "mark",
+                                    "symbol": "diamond",
+                                  },
+                                  "style": {
+                                    "height": 45.714285714285715,
+                                    "shrink": 0,
+                                    "width": 45.714285714285715,
+                                  },
+                                },
+                                {
+                                  "kind": "text",
+                                  "lineHeight": 50.28571428571429,
+                                  "runs": [
+                                    {
+                                      "font": {
+                                        "family": "Heebo",
+                                        "sizePx": 45.714285714285715,
+                                        "weight": 800,
+                                      },
+                                      "key": "body",
+                                      "text": "נמנע",
+                                    },
+                                  ],
+                                  "style": {
+                                    "shrink": 1,
+                                  },
+                                },
+                              ],
+                              "id": "local:closing:a:answer:o3",
+                              "kind": "box",
+                              "meta": {
+                                "hover": {
+                                  "fill": {
+                                    "ink": "ink",
+                                  },
+                                },
+                                "role": "choice",
+                                "target": {
+                                  "kind": "leaves",
+                                  "path": "votes/a?option=o3",
+                                },
+                              },
+                              "style": {
+                                "align": "center",
+                                "flow": "row",
+                                "gap": 34.285714285714285,
+                                "justify": "center",
+                              },
+                            },
+                          ],
+                          "kind": "box",
+                          "meta": {
+                            "role": "frame",
+                            "weight": 5.714285714285714,
+                          },
+                          "style": {
+                            "basis": "33.333333333333336%",
+                            "grow": 1,
+                            "justify": "center",
+                            "minHeight": 91.42857142857143,
+                            "padding": {
+                              "horizontal": 34.285714285714285,
+                              "vertical": 11.428571428571429,
+                            },
+                            "shrink": 1,
+                          },
+                        },
+                      ],
+                      "kind": "box",
+                      "style": {
+                        "align": "stretch",
+                        "flow": "row",
+                        "gap": 22.857142857142858,
+                      },
+                    },
+                  ],
+                  "kind": "box",
+                  "style": {
+                    "flow": "column",
+                    "gap": 22.857142857142858,
+                  },
+                },
+              ],
+              "kind": "box",
+              "style": {
+                "flow": "column",
+                "gap": 34.285714285714285,
+                "padding": {
+                  "vertical": 45.714285714285715,
+                },
+              },
+            },
+            {
+              "children": [],
+              "kind": "box",
+              "meta": {
+                "role": "rule",
+              },
+              "style": {
+                "alignSelf": "stretch",
+                "height": 2.857142857142857,
+              },
+            },
+          ],
+          "kind": "box",
+          "style": {
+            "flow": "column",
+          },
+        },
+      ],
+      "kind": "box",
+      "style": {
+        "flow": "column",
+      },
+    },
+  ],
+  "id": "local:closing",
+  "kind": "box",
+  "style": {
+    "flow": "column",
+    "gap": 91.42857142857143,
+  },
+}
+`;

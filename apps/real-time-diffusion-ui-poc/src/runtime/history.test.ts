@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   placeOf,
   readLook,
+  readVersion,
   readPlace,
   readTown,
   scrollOf,
   writeLook,
+  writeVersion,
   writePlace,
   writeTown,
 } from './history';
@@ -45,5 +47,18 @@ describe('the place in the URL', () => {
     expect(writeLook(riso, 'plain').searchParams.has('look')).toBe(false);
     riso.searchParams.set('look', 'chalk');
     expect(readLook(riso)).toBe('plain');
+  });
+});
+
+describe('the version of the votes section', () => {
+  it('reads a version from the URL, none for the homepage, and writes it beside the town', () => {
+    const url = new URL('https://example.test/zero?m=%D7%A8%D7%A2%D7%A0%D7%A0%D7%94');
+    expect(readVersion(url)).toBeNull();
+    const closing = writeVersion(url, 'closing');
+    expect(closing.searchParams.get('v')).toBe('closing');
+    expect(closing.searchParams.get('m')).toBe('רעננה');
+    expect(readVersion(closing)).toBe('closing');
+    expect(readVersion(new URL('https://example.test/zero?v=nonsense'))).toBeNull();
+    expect(writeVersion(closing, null).searchParams.has('v')).toBe(false);
   });
 });

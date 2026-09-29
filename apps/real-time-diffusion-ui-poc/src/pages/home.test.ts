@@ -92,7 +92,7 @@ describe('the homepage', () => {
     expect(
       sectionsOf(
         layout(
-          homePage(t, frame, { locale: 'he', desks: withTown, field: NO_FIELD, mandate: [] }).root,
+          homePage(t, frame, { locale: 'he', desks: withTown, field: NO_FIELD, mandate: [], version: null }).root,
           { width: frame.width, direction: 'rtl' },
           yoga,
           measurer
@@ -102,7 +102,7 @@ describe('the homepage', () => {
     expect(
       sectionsOf(
         layout(
-          homePage(t, frame, { locale: 'he', desks: asking, field: NO_FIELD, mandate: [] }).root,
+          homePage(t, frame, { locale: 'he', desks: asking, field: NO_FIELD, mandate: [], version: null }).root,
           { width: frame.width, direction: 'rtl' },
           yoga,
           measurer
@@ -115,7 +115,7 @@ describe('the homepage', () => {
     const t = theme('he', INK_RATIO);
     const frame = { width: 1536, height: 960 };
     const laid = layout(
-      homePage(t, frame, { locale: 'he', desks: withTown, field: NO_FIELD, mandate: [] }).root,
+      homePage(t, frame, { locale: 'he', desks: withTown, field: NO_FIELD, mandate: [], version: null }).root,
       { width: frame.width, direction: 'rtl' },
       yoga,
       measurer
@@ -148,7 +148,7 @@ describe('the homepage', () => {
     const t = theme('he', INK_RATIO);
     const frame = { width: 1536, height: 960 };
     const laid = layout(
-      homePage(t, frame, { locale: 'he', desks: withTown, field: NO_FIELD, mandate: [] }).root,
+      homePage(t, frame, { locale: 'he', desks: withTown, field: NO_FIELD, mandate: [], version: null }).root,
       { width: frame.width, direction: 'rtl' },
       yoga,
       measurer
@@ -197,7 +197,7 @@ describe('the homepage', () => {
       const page = homePage(
         t,
         { width, height: 960 },
-        { locale: 'he', desks: { ...withTown, now }, field: NO_FIELD, mandate: [] }
+        { locale: 'he', desks: { ...withTown, now }, field: NO_FIELD, mandate: [], version: null }
       );
       const laid = layout(page.root, { width, direction: t.direction }, yoga, measurer);
       return { page, laid, boxes: [...walk(laid)] };
@@ -293,7 +293,7 @@ describe('the homepage', () => {
     };
     const laidAt = (width: number) =>
       layout(
-        homePage(t, { width, height: 960 }, { locale: 'he', desks: withTown, field, mandate: [] })
+        homePage(t, { width, height: 960 }, { locale: 'he', desks: withTown, field, mandate: [], version: null })
           .root,
         { width, direction: 'rtl' },
         yoga,
@@ -333,7 +333,7 @@ describe('the homepage', () => {
       homePage(
         t,
         { width: laptop, height: 960 },
-        { locale: 'he', desks: showing, field, mandate: [] }
+        { locale: 'he', desks: showing, field, mandate: [], version: null }
       ).root,
       { width: laptop, direction: 'rtl' },
       yoga,
@@ -352,7 +352,7 @@ describe('the homepage', () => {
     const at = (desks: Desks, cssWidth: number) => {
       const width = Math.round(cssWidth * t.zoom);
       return layout(
-        homePage(t, { width, height: 960 }, { locale: 'he', desks, field: NO_FIELD, mandate: [] })
+        homePage(t, { width, height: 960 }, { locale: 'he', desks, field: NO_FIELD, mandate: [], version: null })
           .root,
         { width, direction: 'rtl' },
         yoga,
@@ -416,7 +416,7 @@ describe('the homepage', () => {
         homePage(
           t,
           { width, height: 960 },
-          { locale: 'he', desks: asking, field: NO_FIELD, mandate: [] }
+          { locale: 'he', desks: asking, field: NO_FIELD, mandate: [], version: null }
         ).root,
         { width, direction: 'rtl' },
         yoga,
@@ -464,6 +464,7 @@ describe('the homepage', () => {
           desks: asking,
           field: { ...NO_FIELD, scores },
           mandate: [],
+          version: null,
         }).root,
         { width, direction: 'rtl' },
         yoga,
@@ -556,7 +557,7 @@ describe('the homepage', () => {
         homePage(
           t,
           { width, height: 960 },
-          { locale: 'he', desks, field: { ...NO_FIELD, map }, mandate: [] }
+          { locale: 'he', desks, field: { ...NO_FIELD, map }, mandate: [], version: null }
         ).root,
         { width, direction: 'rtl' },
         yoga,
@@ -619,7 +620,7 @@ describe('the homepage', () => {
         const page = homePage(
           t,
           { width, height: 960 },
-          { locale, desks: withTown, field: NO_FIELD, mandate: [] }
+          { locale, desks: withTown, field: NO_FIELD, mandate: [], version: null }
         );
         const laid = layout(page.root, { width, direction: t.direction }, yoga, measurer);
         expect(golden(laid)).toMatchSnapshot();

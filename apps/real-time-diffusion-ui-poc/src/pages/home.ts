@@ -7,7 +7,11 @@
  * data and the theme in, an element tree out.
  */
 
-import { composeQueue } from '@sync/civic/living-consensus/civic-votes';
+import {
+  composeBoard,
+  composeQueue,
+  type VoteVariant,
+} from '@sync/civic/living-consensus/civic-votes';
 import { CIVIC_VOTES } from '@sync/civic/living-consensus/params';
 import { formatCount } from '@sync/civic/living-consensus/civic-format';
 import type { CivicScope } from '@sync/civic/living-consensus/domain';
@@ -66,6 +70,7 @@ import {
   type HoverSpec,
   type SectionProps,
 } from '../components';
+import { closingBoard } from '../components/votes/closing-board';
 import type { BoxElement, Edges, Element, Style, TextElement } from '../layout';
 import { CSS_REM, fluid, type Fluid, type Surface } from '../tokens';
 import type { DeskName, Desks, DeskState, Locality } from './desks';
@@ -75,6 +80,8 @@ import { mapDesk } from './map-desk';
 
 export interface HomeInput extends OpeningInput {
   readonly desks: Desks;
+  /** The version of the votes section the local desk prints (§13.12); null for its own. */
+  readonly version: VoteVariant | null;
 }
 
 export interface FrameSize {
@@ -320,6 +327,17 @@ function deskTabs(t: Theme, r: Rulers, locale: Locale, at: DeskTab, hasTown: boo
 }
 
 /** A desk's body for its state: the loading copy, the unavailable copy, or the day's questions. */
+/**
+ * The site's wide board row (`.boardRow`: `9rem minmax(0, 1fr) minmax(14rem, 0.8fr)`): the
+ * time column in rems, the answers' floor in rems and their share of the topic's growth.
+ */
+const BOARD_COLUMNS = { timeRem: 9, answersRem: 14, answersGrow: 0.8 } as const;
+
+/**
+ * The desk's body in the version the URL names (§13.12): the closing board,
+ * or the homepage's own - the card and its queue - for V1 and every version
+ * not yet printed on the canvas.
+ */
 function deskBody(
   t: Theme,
   r: Rulers,
@@ -328,12 +346,30 @@ function deskBody(
   state: DeskState,
   desks: Desks,
   empty: string,
-  wide: boolean
+  wide: boolean,
+  version: VoteVariant | null
 ): Element[] {
   const copy = CIVIC_VOTES_COPY[locale];
   const { now } = desks;
   if (state.kind === 'loading') return [label(t, copy.opening)];
   if (state.kind === 'unavailable') return [paragraph(t, copy.unavailable, { step: STEPS.body })];
+  if (version === 'closing') {
+    return [
+      closingBoard(t, composeBoard(state.ballots, now), {
+        id: `${desk}:closing`,
+        copy,
+        locale,
+        now,
+        wide: wide
+          ? {
+              time: r.rem(BOARD_COLUMNS.timeRem),
+              answers: r.rem(BOARD_COLUMNS.answersRem),
+              answersGrow: BOARD_COLUMNS.answersGrow,
+            }
+          : null,
+      }),
+    ];
+  }
   const day = composeQueue(state.ballots, now);
   // The question the reader brought onto the card, or the day's first.
   const at = Math.max(
@@ -425,7 +461,8 @@ function localDesk(
   town: string,
   towns: readonly CivicScope[],
   frame: FrameSize,
-  wide: boolean
+  wide: boolean,
+  version: VoteVariant | null
 ): BoxElement {
   const copy = CIVIC_VOTES_COPY[locale];
   const open = desks.local.kind === 'ready' ? desks.local.ballots.length : 0;
@@ -450,7 +487,17 @@ function localDesk(
         ]),
         column({}, [
           rule(t, 'heavy'),
-          ...deskBody(t, r, locale, 'local', desks.local, desks, copy.noneOpen(town), wide),
+          ...deskBody(
+            t,
+            r,
+            locale,
+            'local',
+            desks.local,
+            desks,
+            copy.noneOpen(town),
+            wide,
+            version
+          ),
         ]),
       ]
     ),
@@ -725,7 +772,7 @@ function nationalDesk(
     spacer(t.space(6)),
     ...(empty.length > 0
       ? empty
-      : deskBody(t, r, locale, 'national', desks.national, desks, words.emptyLede, wide)),
+      : deskBody(t, r, locale, 'national', desks.national, desks, words.emptyLede, wide, null)),
     box({ grow: 1 }, []),
     deskTabs(t, r, locale, 'national', desks.locality.town !== null),
   ]);
@@ -1590,7 +1637,9 @@ export function homePage(t: Theme, frame: FrameSize, input: HomeInput): HomePage
   const wide = breakpoint === 'lg' || breakpoint === 'xl';
   const sections = [
     opening(t, frame, input),
-    ...(town !== null ? [localDesk(t, locale, desks, town, input.field.towns, frame, wide)] : []),
+    ...(town !== null
+      ? [localDesk(t, locale, desks, town, input.field.towns, frame, wide, input.version)]
+      : []),
     localityDesk(t, locale, desks.locality, frame),
     nationalDesk(t, locale, desks, frame, wide),
     join(t, locale, frame),

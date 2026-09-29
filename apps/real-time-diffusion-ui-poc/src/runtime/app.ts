@@ -66,6 +66,7 @@ import { driftNext, drifting, successorFadeMs } from './drift';
 import {
   placeOf,
   readLook,
+  readVersion,
   readPlace,
   readTown,
   scrollOf,
@@ -251,6 +252,8 @@ export async function main(): Promise<void> {
   // The look (§13.2) and the style control, the first overlay root (§13.6):
   // the catalogue names the looks; until it lands the control is not shown.
   let look: Look = readLook(new URL(window.location.href));
+  // The version of the votes section (§13.12): in the URL, read once; the homepage's own when absent.
+  const version = readVersion(new URL(window.location.href));
   let catalogue: readonly StyleLabel[] = [];
   let controlOpen: boolean | null = null;
   let overlays: PainterOverlay[] = [];
@@ -331,7 +334,7 @@ export async function main(): Promise<void> {
     const page = homePage(
       t,
       { width: grid.width, height: grid.height },
-      { locale, desks, field, mandate }
+      { locale, desks, field, mandate, version }
     );
     laid = layout(page.root, { width: grid.width, direction: t.direction }, yoga, measurer);
     sections = sectionsOf(laid, page.surfaces, inkRatio);

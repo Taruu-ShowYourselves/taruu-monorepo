@@ -1201,6 +1201,63 @@ heading and does not print.
   under reduced motion; a dwelt answer's frame gains its `h=` sibling. A2
   holds under the grid; `stats.dropped` stays zero.
 
+### 13.12 The desk's versions
+
+The site prints the local panel in one of ten **versions** of the votes
+section (`docs/CIVIC_VOTES_SECTION.md` §5: `VOTE_VARIANTS` in
+`@sync/civic/living-consensus/civic-votes`), each a pure composition -
+ballots and the time in, blocks out - the homepage taking the one
+`CIVIC_VOTES_VARIANT` names and `/votes/preview/<variant>` any of them.
+The canvas prints the same versions from the same compositions: the
+composition is the site's, the printing is the canvas's, so a version's
+order, its neutrality and its copy are decided once.
+
+- **Choosing.** `/zero?v=<variant>` names the version the local desk
+  prints, kept in the URL beside `m` and `look` (`runtime/history.ts`:
+  `readVersion`, `writeVersion`, validated against `VOTE_VARIANTS`),
+  unset for the homepage's own (V1, the card and its queue). No re-key:
+  a frame's key carries the digest of its laid boxes (§5), and two
+  versions lay different boxes, so a version's frames never join
+  another's - and two tallies of one version lay the same boxes, so
+  neutrality and the key agree.
+- **Printers.** One module per version under `components/votes/`, each a
+  pure `(theme, composition, props) → BoxElement` beside `ballot` and
+  `queue` (which print V1), on the parts of `components/votes/parts.ts`
+  (the site's `parts.tsx`): the answers row at its two sizes, the source
+  line, the time left, the topic title, the meta line - so an answer, a
+  source and a deadline print alike on every version. A version scopes
+  its choices' ids under its own name and the topic's
+  (`<desk>:<version>:<vote>:answer:<option>`), since a version sets many
+  topics' answers on one desk. The desk body (`pages/home.ts`) composes
+  the version the URL names and hands the printer its blocks. A version
+  dense with inline answers leaves the frame plan fewer glyph-free
+  columns to cut at and smaller ink for the floor (§13.1): its golden
+  states its cuts. Digits in cells (V2's time left) set in the meta face
+  in cells of one width - the canvas carries no mono face - as `filled`
+  knockouts, the red for today's horizon.
+- **Invariants** (CIVIC_VOTES_SECTION §3) hold on the canvas as on the
+  site: answers in authoring order in one ink style and one size; the
+  red on the deadline and the pressed answer only; no tallies before a
+  ballot closes; closed ballots in ink bars of one weight. Each printer's
+  unit test permutes the tallies and flips the leader and asserts the
+  box tree byte-identical.
+- **Order of landing**, the five the owner asked for first: V2 the
+  closing board (landed: `components/votes/closing-board.ts` - rows
+  grouped by horizon, the time left as digit cells punched to paper,
+  today's band and cells in the red, answers compact on every row, the
+  wide row's columns resolved by the page from the site's rems); V7 the record (`ledger` prints it already); V8 this
+  or that (two cards and "או"); V10 the noticeboard (notices with a
+  perforated foot of answers); V5 the headline ballot. Then V3, V4, V6,
+  V9. A version whose site printing leans on the DOM (V4's URL chips,
+  V9's visit mark) prints on the canvas with the same state kept where
+  the canvas keeps its own (the URL, `history.ts`).
+- **Parity.** The A7 goldens take each version: the site's preview
+  route beside the canvas at `?v=`, shot at the same viewport and town,
+  into `parity/<variant>.site.png` and `parity/<variant>.canvas.png`.
+  The census holds for the homepage's own version; a preview route
+  prints the masthead, the version and the colophon, so a version's
+  height is compared block to block, not section to section.
+
 ### 13.11 Sequence
 
 The viewport/frame split, the byte budget and `wanted` under it → the service:

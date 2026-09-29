@@ -4,6 +4,7 @@
  * survives a resize and a re-layout. Pure.
  */
 
+import { isVoteVariant, type VoteVariant } from '@sync/civic/living-consensus/civic-votes';
 import { isLook, type Look } from '../tokens';
 import type { SectionSpan } from './frames';
 
@@ -61,6 +62,24 @@ export function writeLook(url: URL, look: Look): URL {
   const next = new URL(url.href);
   if (look === 'plain') next.searchParams.delete('look');
   else next.searchParams.set('look', look);
+  return next;
+}
+
+/**
+ * The URL's version of the votes section (`?v=`, docs/REAL_TIME_DIFFUSION_UI.md
+ * §13.12), or null for the homepage's own; a version is only ever one of
+ * `VOTE_VARIANTS`.
+ */
+export const readVersion = (url: URL): VoteVariant | null => {
+  const named = url.searchParams.get('v');
+  return named !== null && isVoteVariant(named) ? named : null;
+};
+
+/** The URL with the version written; the homepage's own is the absence of one. */
+export function writeVersion(url: URL, version: VoteVariant | null): URL {
+  const next = new URL(url.href);
+  if (version === null) next.searchParams.delete('v');
+  else next.searchParams.set('v', version);
   return next;
 }
 
