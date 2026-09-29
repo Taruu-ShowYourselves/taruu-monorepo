@@ -74,12 +74,22 @@ import {
   writePlace,
   writeTown,
 } from './history';
-import { choiceAt, choicesOf, nextChoice, type Choice } from './hit';
+import { choicesOf, type Choice } from './hit';
+import {
+  AT_START,
+  interact,
+  isKey,
+  liveChoice,
+  type Effect,
+  type Intent,
+  type Interaction,
+  type World,
+} from '../engine/input/interact';
 import { RUNTIME } from './limits';
 import { browserMeasurer } from './measure';
 import { startPainter, type PainterOverlay } from './painter';
 import { createPresenter, type Held, type Shown } from './present';
-import { AT_REST, jumpTo, scrollBy, scrollMax, scrollTo, settle, type Scroll } from './scroll';
+import { scrollMax } from './scroll';
 
 /** The alphabet whose glyph bounds define the ink height, per script. */
 /** The advance that is a CSS `ch`. */
@@ -286,12 +296,6 @@ export async function main(): Promise<void> {
   let phase = 0;
   /** A predecessor's place in `held` while it leaves. */
   const leavingKey = (key: string, at: number) => `${key}@${at}`;
-  // The hover, painted (§13.5): the choice pointed at or focused, since when;
-  // past the dwell its hover is painted - the frames it crosses under a
-  // sibling key - and shown crossfaded over the rest frames from `paintedAt`.
-  let dwell: { readonly id: string; readonly since: number } | null = null;
-  let painted: string | null = null;
-  let paintedAt = 0;
   // The nav dock (§13.6): shown over the sections that reveal it, slid in
   // and out over the site's reveal transition from `dockSince`.
   let dockShown = false;
@@ -303,18 +307,53 @@ export async function main(): Promise<void> {
   /** An overlay root's choices are there only while it shows: the dock's, when it stands. */
   const overlayShown = (overlay: string | undefined) => overlay !== DOCK_ID || dockShown;
 
-  // Where the reader is, what they point at.
-  let scroll: Scroll = AT_REST;
-  let scrollDirection: 1 | -1 = 1;
-  let scrolledAt = 0;
-  let urlWritten = true;
-  let pointer: { x: number; y: number } | null = null;
-  let focus: string | null = null;
-  let pressing: { id: number; choice: Choice | null; y: number; scrolled: boolean } | null = null;
+  // Where the reader is, what they point at, what is pressed and what hover
+  // is painted (§13.5): the interaction engine's state (docs/RTD_ENGINES.md
+  // §6), folded one intent at a time; the runtime performs its effects.
+  let interaction: Interaction = AT_START;
   const lift = { box: null as Rect | null, amount: 0, target: 0 };
 
   const toModel = (css: number) => css * grid.scale;
   const max = () => scrollMax(laid?.rect.height ?? 0, grid.height);
+  /** What the reducer reads of the page, at this step. */
+  const world = (): World => ({
+    choices,
+    reachable: ({ overlay }) => overlayShown(overlay),
+    scale: grid.scale,
+    viewportHeight: grid.height,
+    viewportCssHeight: viewport.height,
+    max: max(),
+    reducedMotion: reducedMotion.matches,
+    tokens: {
+      arrowCss: RUNTIME.input.arrowCss,
+      pageShare: RUNTIME.input.pageShare,
+      dragShare: RUNTIME.input.dragShare,
+      scrollMs: RUNTIME.input.scrollMs,
+      urlIdleMs: RUNTIME.input.urlIdleMs,
+      hoverDwellMs: MOTION.hoverDwellMs,
+    },
+  });
+  const perform = (effect: Effect) => {
+    switch (effect.kind) {
+      case 'activate': {
+        const choice = choices.find(({ id }) => id === effect.id);
+        if (choice) activate(choice);
+        break;
+      }
+      case 'pump':
+        pump();
+        break;
+      case 'writeUrl':
+        writeUrl('replace');
+        break;
+    }
+  };
+  /** One intent folded into the interaction; its effects performed. */
+  const dispatch = (intent: Intent, now = performance.now()) => {
+    const step = interact(interaction, intent, world(), now);
+    interaction = step.state;
+    step.effects.forEach(perform);
+  };
   const deadlineMs = (planned: PlannedFrame) =>
     MODEL.msPerPixel * planned.paint.width * planned.paint.height * RUNTIME.model.deadlineHeadroom +
     RUNTIME.model.transferMs;
@@ -330,7 +369,7 @@ export async function main(): Promise<void> {
     generation += 1;
     recomposeWanted = false;
     const before = sections;
-    const place = laid ? placeOf(sections, scroll.target, t.floor) : null;
+    const place = laid ? placeOf(sections, interaction.scroll.target, t.floor) : null;
     const page = homePage(
       t,
       { width: grid.width, height: grid.height },
@@ -442,9 +481,9 @@ export async function main(): Promise<void> {
     }
     if (place) {
       const y = scrollOf(sections, place, t.floor);
-      if (y !== null) scroll = jumpTo(y, max());
+      if (y !== null) dispatch({ kind: 'go', y, jump: true });
     }
-    scroll = scrollTo(scroll, scroll.target, max());
+    dispatch({ kind: 'go', y: interaction.scroll.target, jump: false });
     stats.layoutMs = Math.max(stats.layoutMs, performance.now() - composeStarted);
     pump();
   };
@@ -521,6 +560,7 @@ export async function main(): Promise<void> {
 
   /** The painted hover's frames: those the choice crosses, under the variant key (§13.5). */
   const hoverFrames = (): PlannedFrame[] => {
+    const { painted } = interaction;
     if (painted === null) return [];
     const choice = choices.find(({ id }) => id === painted);
     if (!choice?.hover) return [];
@@ -542,10 +582,10 @@ export async function main(): Promise<void> {
   const wantedNow = (): PlannedFrame[] => {
     const tiers = [
       ...overlayFrames.filter(({ section }) => overlayShown(section)),
-      ...underViewport(frames, scroll.y, grid.height),
+      ...underViewport(frames, interaction.scroll.y, grid.height),
       ...hoverFrames(),
       ...overlayFrames.filter(({ section }) => !overlayShown(section)),
-      ...wanted(frames, scroll.y, grid.height, scrollDirection),
+      ...wanted(frames, interaction.scroll.y, grid.height, interaction.direction),
     ];
     const seen = new Set<string>();
     const list: PlannedFrame[] = [];
@@ -577,7 +617,7 @@ export async function main(): Promise<void> {
     }
     const keep = new Set(wantedNow().map(({ key }) => key));
     keep.add(incoming.key);
-    const centre = scroll.y + grid.height / 2;
+    const centre = interaction.scroll.y + grid.height / 2;
     const distance = (f: PlannedFrame) => Math.abs((f.clip.top + f.clip.bottom) / 2 - centre);
     const spare = [...held.entries()]
       .filter(([key]) => !keep.has(key))
@@ -617,9 +657,10 @@ export async function main(): Promise<void> {
    */
   const driftNow = () => {
     if (!driftGate()) return null;
-    const visible = [...overlayFrames, ...underViewport(frames, scroll.y, grid.height)].filter(
-      (frame) => !orders.has(frame.key)
-    );
+    const visible = [
+      ...overlayFrames,
+      ...underViewport(frames, interaction.scroll.y, grid.height),
+    ].filter((frame) => !orders.has(frame.key));
     return driftNext(visible, (key) => held.get(key)?.phase, phase, RUNTIME.drift.phaseStep);
   };
 
@@ -672,7 +713,7 @@ export async function main(): Promise<void> {
     if (width === 0 || height === 0 || (width === viewport.width && height === viewport.height))
       return;
     const place = laid
-      ? placeOf(sections, scroll.y, t.floor)
+      ? placeOf(sections, interaction.scroll.y, t.floor)
       : readPlace(new URL(window.location.href));
     viewport = { width, height };
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -688,7 +729,7 @@ export async function main(): Promise<void> {
     orders.clear();
     compose();
     const y = scrollOf(sections, place, t.floor);
-    scroll = jumpTo(y ?? 0, max());
+    dispatch({ kind: 'go', y: y ?? 0, jump: true });
   }
 
   // WebGL context loss: every keyframe is gone; ask for the frames again.
@@ -714,7 +755,7 @@ export async function main(): Promise<void> {
   const writeUrl = (record: 'push' | 'replace') => {
     const url = writePlace(
       new URL(window.location.href),
-      placeOf(sections, scroll.target, t.floor)
+      placeOf(sections, interaction.scroll.target, t.floor)
     );
     if (url.href === window.location.href) return;
     if (record === 'push') window.history.pushState(null, '', url);
@@ -722,30 +763,10 @@ export async function main(): Promise<void> {
   };
   window.addEventListener('popstate', () => {
     const y = scrollOf(sections, readPlace(new URL(window.location.href)), t.floor);
-    if (y !== null) scroll = scrollTo(scroll, y, max());
+    if (y !== null) dispatch({ kind: 'go', y, jump: false });
   });
 
   // What a choice does.
-  const documentPoint = (css: { x: number; y: number }) => ({
-    x: toModel(css.x),
-    y: toModel(css.y) + scroll.y,
-  });
-  const choiceUnder = (css: { x: number; y: number } | null) => {
-    if (!css) return null;
-    // An overlay root's choices first, where the pointer is on screen.
-    const over = choiceAt(
-      choices.filter(({ space, overlay }) => space === 'viewport' && overlayShown(overlay)),
-      toModel(css.x),
-      toModel(css.y)
-    );
-    if (over) return over;
-    const point = documentPoint(css);
-    return choiceAt(
-      choices.filter(({ space }) => space === 'document'),
-      point.x,
-      point.y
-    );
-  };
   const activate = (choice: Choice) => {
     const { target } = choice;
     if (target.kind === 'leaves') {
@@ -759,7 +780,7 @@ export async function main(): Promise<void> {
     if (target.kind === 'opens') {
       const section = sections.find(({ id }) => id === target.section);
       if (section) {
-        scroll = scrollTo(scroll, section.y, max());
+        dispatch({ kind: 'go', y: section.y, jump: false });
         writeUrl('push');
       }
       return;
@@ -871,125 +892,43 @@ export async function main(): Promise<void> {
       LOCATE_OPTIONS
     );
   };
-  const scrolled = () => {
-    scrolledAt = performance.now();
-    urlWritten = false;
-  };
-
-  // Input: wheel, keys, pointer and touch.
+  // Input: wheel, keys, pointer and touch - each an intent for the reducer.
   window.addEventListener(
     'wheel',
     (event) => {
       event.preventDefault();
       const css = event.deltaMode === 0 ? event.deltaY : event.deltaY * RUNTIME.input.wheelLineCss;
-      scroll = scrollBy(scroll, toModel(css), max());
-      scrollDirection = css >= 0 ? 1 : -1;
-      scrolled();
+      dispatch({ kind: 'wheel', css });
     },
     { passive: false }
   );
   window.addEventListener('keydown', (event) => {
-    const page = grid.height * RUNTIME.input.pageShare;
-    const arrow = toModel(RUNTIME.input.arrowCss);
-    const by = (delta: number) => {
-      scroll = scrollBy(scroll, delta, max());
-      scrollDirection = delta >= 0 ? 1 : -1;
-      scrolled();
-    };
-    switch (event.key) {
-      case 'ArrowDown':
-        by(arrow);
-        break;
-      case 'ArrowUp':
-        by(-arrow);
-        break;
-      case 'PageDown':
-      case ' ':
-        if (event.key === ' ' && focus !== null) {
-          const choice = choices.find(({ id }) => id === focus);
-          if (choice) activate(choice);
-        } else by(event.shiftKey ? -page : page);
-        break;
-      case 'PageUp':
-        by(-page);
-        break;
-      case 'Home':
-        scroll = scrollTo(scroll, 0, max());
-        scrolled();
-        break;
-      case 'End':
-        scroll = scrollTo(scroll, max(), max());
-        scrolled();
-        break;
-      case 'Tab': {
-        const next = nextChoice(
-          choices.filter(({ overlay }) => overlayShown(overlay)),
-          focus,
-          event.shiftKey ? -1 : 1
-        );
-        focus = next?.id ?? null;
-        if (
-          next?.space === 'document' &&
-          (next.rect.y < scroll.target ||
-            next.rect.y + next.rect.height > scroll.target + grid.height)
-        ) {
-          scroll = scrollTo(scroll, next.rect.y - grid.height / 2 + next.rect.height / 2, max());
-          scrolled();
-        }
-        break;
-      }
-      case 'Enter': {
-        const choice = choices.find(({ id }) => id === focus);
-        if (choice) activate(choice);
-        break;
-      }
-      case 'Escape':
-        focus = null;
-        break;
-      default:
-        return;
-    }
+    if (!isKey(event.key)) return;
+    dispatch({ kind: 'key', key: event.key, shift: event.shiftKey });
     event.preventDefault();
   });
+  const at = (event: PointerEvent) => ({ x: event.offsetX, y: event.offsetY });
   canvas.addEventListener('pointermove', (event) => {
     if (!event.isPrimary) return;
-    pointer = { x: event.offsetX, y: event.offsetY };
-    if (pressing?.id === event.pointerId && event.pointerType !== 'mouse') {
-      const travel = pressing.y - event.offsetY;
-      if (pressing.scrolled || Math.abs(travel) > RUNTIME.input.dragShare * viewport.height) {
-        pressing = { ...pressing, scrolled: true, y: event.offsetY };
-        scroll = jumpTo(scroll.target + toModel(travel), max());
-        scrollDirection = travel >= 0 ? 1 : -1;
-        scrolled();
-      }
-    }
+    dispatch({
+      kind: 'drag',
+      pointer: event.pointerId,
+      at: at(event),
+      touch: event.pointerType !== 'mouse',
+    });
   });
   canvas.addEventListener('pointerleave', () => {
-    pointer = null;
+    dispatch({ kind: 'leave' });
   });
   canvas.addEventListener('pointerdown', (event) => {
     if (!event.isPrimary || event.button !== 0) return;
-    pointer = { x: event.offsetX, y: event.offsetY };
-    pressing = {
-      id: event.pointerId,
-      choice: choiceUnder(pointer),
-      y: event.offsetY,
-      scrolled: false,
-    };
+    dispatch({ kind: 'press', pointer: event.pointerId, at: at(event) });
   });
   canvas.addEventListener('pointercancel', (event) => {
-    if (pressing?.id === event.pointerId) pressing = null;
+    dispatch({ kind: 'cancel', pointer: event.pointerId });
   });
   canvas.addEventListener('pointerup', (event) => {
-    const began = pressing;
-    if (began?.id !== event.pointerId) return;
-    pressing = null;
-    if (began.scrolled) return;
-    const choice = choiceUnder({ x: event.offsetX, y: event.offsetY });
-    if (choice && began.choice?.id === choice.id) {
-      focus = choice.id;
-      activate(choice);
-    }
+    dispatch({ kind: 'release', pointer: event.pointerId, at: at(event) });
   });
 
   // Whose day this is: the URL's town, else the stored choice, else the ask.
@@ -1101,42 +1040,25 @@ export async function main(): Promise<void> {
       }
     }
 
-    const wasY = scroll.y;
-    scroll = settle(scroll, dt, RUNTIME.input.scrollMs, reducedMotion.matches);
-    if (!urlWritten && now - scrolledAt > RUNTIME.input.urlIdleMs) {
-      urlWritten = true;
-      writeUrl('replace');
-    }
-    // A moving viewport wants other frames: a plan larger than the layers
-    // is held around the viewport, so the frames it uncovers are ordered as
-    // it moves (the pump finds nothing missing while the plan is held).
-    if (scroll.y !== wasY) pump();
-
-    const hovered = choiceUnder(pointer);
-    const focused = focus === null ? null : (choices.find(({ id }) => id === focus) ?? null);
-    const target = hovered ?? focused;
-    canvas.style.cursor = hovered ? 'pointer' : 'default';
-    // The hover, painted past the dwell for a choice the site paints one on;
-    // leaving shows the rest frames at once (§13.5).
-    if (target?.id !== dwell?.id) dwell = target ? { id: target.id, since: now } : null;
-    const dwelled =
-      dwell !== null && target?.hover && now - dwell.since >= MOTION.hoverDwellMs ? dwell.id : null;
-    if (dwelled !== painted) {
-      painted = dwelled;
-      paintedAt = now;
-      pump();
-    }
+    // The frame clock as an intent: the scroll settles, the URL write comes
+    // due, the dwell matures into a painted hover (§13.5). A moving viewport
+    // wants other frames: a plan larger than the layers is held around the
+    // viewport, so the frames it uncovers are ordered as it moves (the pump
+    // finds nothing missing while the plan is held).
+    dispatch({ kind: 'tick', now, dt }, now);
+    const live = liveChoice(interaction, world());
+    const target = live.choice;
+    canvas.style.cursor = live.hovered ? 'pointer' : 'default';
     // An overlay root's choices are not lifted: the site's chips do not move.
     if (target?.space === 'document') {
       lift.box = target.rect;
-      lift.target =
-        pressing?.choice?.id === target.id ? RUNTIME.present.press : RUNTIME.present.lift;
+      lift.target = live.pressed ? RUNTIME.present.press : RUNTIME.present.lift;
     } else lift.target = 0;
     lift.amount = reducedMotion.matches
       ? lift.target
       : easeAmount(lift.amount, lift.target, dt, RUNTIME.present.liftMs);
 
-    const top = scroll.y;
+    const top = interaction.scroll.y;
     const bottom = top + grid.height;
     // The dock shows over the sections that reveal it, by the site's own test
     // in the dock's px; a change starts its slide.
@@ -1164,18 +1086,18 @@ export async function main(): Promise<void> {
     // pair a convex combination; another choice's variants are not shown.
     const variantWeight = reducedMotion.matches
       ? 1
-      : Math.min(1, (now - paintedAt) / RUNTIME.present.crossfadeMs);
+      : Math.min(1, (now - interaction.paintedAt) / RUNTIME.present.crossfadeMs);
     const underVariant = new Set<string>();
     for (const entry of held.values()) {
       const named = variantNamed(entry.frame.key);
-      if (named?.id === painted) underVariant.add(named.rest);
+      if (named?.id === interaction.painted) underVariant.add(named.rest);
     }
     let variants = 0;
     for (const entry of held.values()) {
       const { clip, rect, space, key } = entry.frame;
       const named = variantNamed(key);
       if (named) variants += 1;
-      if (named && named.id !== painted) continue;
+      if (named && named.id !== interaction.painted) continue;
       const weight = named
         ? variantWeight
         : underVariant.has(key)
@@ -1200,11 +1122,11 @@ export async function main(): Promise<void> {
       if (clip.bottom <= top || clip.top >= bottom) continue;
       shown.push({ held: entry.held, rect, clip, weight });
     }
-    stats.hover = painted;
+    stats.hover = interaction.painted;
     stats.variants = variants;
     stats.dock = dockShown ? 'shown' : 'hidden';
     stats.keyframes = held.size;
-    stats.scrollY = scroll.y;
+    stats.scrollY = interaction.scroll.y;
     stats.sections = sections.length;
     stats.planned = frames.length;
     stats.reading = reading;
@@ -1230,7 +1152,7 @@ export async function main(): Promise<void> {
     stats.documentHeight = laid.rect.height;
     stats.gridHeight = grid.height;
     presenter.draw({
-      scroll: { x: 0, y: scroll.y },
+      scroll: { x: 0, y: interaction.scroll.y },
       viewport: { width: grid.width, height: grid.height },
       frames: shown,
       lift: lift.box && lift.amount !== 0 ? { box: lift.box, amount: lift.amount } : null,

@@ -192,15 +192,22 @@ into an interaction state, and the state names what to present:
 
 ```ts
 type Intent =
-  | { kind: 'point'; x: number; y: number } | { kind: 'leave' }
-  | { kind: 'press'; id: number; x: number; y: number } | { kind: 'release'; id: number; x: number; y: number }
-  | { kind: 'wheel'; dy: number } | { kind: 'key'; key: Key; shift: boolean } | { kind: 'tick'; now: number };  // the frame clock
-interface Interaction { pointer; focus: string | null; focusVisible: boolean; pressing: Pressing | null; dwell: Dwell | null; scroll: Scroll; shown: ReadonlySet<string> }  // `shown`: the overlay roots standing, whose choices are reachable
-const interact: (state: Interaction, intent: Intent, choices: readonly Choice[]) => { state: Interaction; effects: Effect[] };
+  | { kind: 'point'; at: Point } | { kind: 'leave' }
+  | { kind: 'press'; pointer: number; at: Point } | { kind: 'drag'; pointer: number; at: Point; touch: boolean }
+  | { kind: 'cancel'; pointer: number } | { kind: 'release'; pointer: number; at: Point }
+  | { kind: 'wheel'; css: number } | { kind: 'key'; key: Key; shift: boolean }
+  | { kind: 'go'; y: number; jump: boolean }      // the runtime moves the page: a place restored, a section opened, a resize
+  | { kind: 'tick'; now: number; dt: number };    // the frame clock
+interface Interaction { pointer; focus: string | null; focusVisible: boolean; pressing: Pressing | null; dwell: Dwell | null; painted: string | null; paintedAt: number; scroll: Scroll; direction: 1 | -1; scrolledAt: number; urlWritten: boolean }
+interface World { choices; reachable: (choice: Choice) => boolean; scale; viewportHeight; viewportCssHeight; max; reducedMotion; tokens }  // what the reducer reads of the page, per step
+const interact: (state: Interaction, intent: Intent, world: World, now: number) => { state: Interaction; effects: Effect[] };
+const liveChoice: (state: Interaction, world: World) => { choice: Choice | null; hovered: boolean; pressed: boolean };
 ```
 
-Effects are what the runtime performs: `activate(choice)`, `scrollTo`,
-`writeUrl`, `paintState(id, state)`. Hit-testing (`hit.ts`) stays pure. The
+Effects are what the runtime performs: `activate`, `pump` (the frames wanted
+changed), `writeUrl`; the state sheet adds `paintState(id, state)`. The
+scroll is interaction state, so the runtime's own moves are intents too
+(`go`), and the reducer alone writes it. Hit-testing (`hit.ts`) stays pure. The
 reducer selects the live state of every choice: pointed, dwelt (its painted
 hover), focused and how (keyboard or pointer), pressed. The keyboard:
 Tab/Shift-Tab in document order among the roots shown, Enter/Space activate,
@@ -208,10 +215,13 @@ Escape clears focus and closes an overlay, arrows and Page keys scroll,
 Home/End. Touch: `touch-action: pinch-zoom` on the canvas (parent §9: zoom
 stays the reader's); a swipe scrolls, a tap activates, a drag never selects.
 
-**Stands:** hit-testing, the handlers, keys, dwell, press-and-release on the
-same choice.
-**Missing:** the reducer (handlers mutate `let` state in `app.ts`, untested);
-`focusVisible`; effects as data.
+**Stands:** `engine/input/interact.ts`: the reducer over every intent,
+`liveChoice` (the choice the reader is on, hovered or focused, pressed),
+`focusVisible` (Tab sets it, a pointer's activation clears it), effects as
+data; `app.ts` turns events into intents and performs the effects, and holds
+one `Interaction` in place of its scroll, pointer, focus, press and dwell
+variables. Unit-tested under the intent sequences below.
+**Missing:** Escape closing an overlay (§10); the painted-state effect (§2).
 
 **Acceptance.** Unit: the reducer under every intent sequence (hover, dwell,
 press-release on the same and another choice, Tab wrap, Escape). E2E A4 and
@@ -328,7 +338,7 @@ unchanged unless the step is about pixels.
    goldens held (a frame's key carries the laid tree's digest, not a file).
 2. **Interaction reducer** (§6): `engine/input/interact.ts` with its tests;
    `app.ts` feeds it events and performs effects. Pure refactor; A4, A6 hold.
-   The prerequisite of every painted state.
+   The prerequisite of every painted state. Landed; A4, A6, A10 held.
 3. **Motion table** (§7): `TRANSITIONS`, `tween`; the presenter's inline
    constants read from it. Pure refactor; A3, A9 hold.
 4. **State sheet** (§2): `states` on the choice meta, the variant key with
