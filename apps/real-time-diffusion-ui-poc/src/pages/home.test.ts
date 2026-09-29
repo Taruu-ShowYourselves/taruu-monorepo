@@ -136,7 +136,11 @@ describe('the homepage', () => {
     for (const id of desks) {
       const sheet = sectionOf(id);
       const last = sheet.children[sheet.children.length - 1]!;
-      expect(last.rect.y + last.rect.height, id).toBeCloseTo(sheet.rect.y + sheet.rect.height, 0);
+      // Within the layout's rounding.
+      expect(
+        Math.abs(last.rect.y + last.rect.height - (sheet.rect.y + sheet.rect.height)),
+        id
+      ).toBeLessThanOrEqual(1);
     }
   });
 

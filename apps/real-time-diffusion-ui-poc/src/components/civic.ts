@@ -24,7 +24,8 @@ import { CIVIC_VOTES } from '@sync/civic/living-consensus/params';
 import type { CivicVotesCopy } from '@sync/civic/press/CivicVotes.copy';
 import { sourceFacts } from '@sync/civic/press/sourceFacts';
 import type { BoxElement, Element, TextElement } from '../layout';
-import { ANSWER_SYMBOLS } from '../tokens';
+import type { FontSpec } from '../text';
+import { ANSWER_SYMBOLS, type Fluid } from '../tokens';
 import type { DeskName, Target } from './meta';
 import {
   bar,
@@ -41,7 +42,7 @@ import {
 import type { Locale, Theme } from './theme';
 
 /** Hierarchy as relative rules (§4). */
-const STEPS = { title: 3, standfirst: 1, body: 0, meta: 0 } as const;
+const STEPS = { standfirst: 1, body: 0, meta: 0 } as const;
 const SUMMARY_LINES = 3;
 /** Answer cells: the option count up to four across, every cell one size (CIVIC §3). */
 const MAX_COLUMNS = 4;
@@ -98,10 +99,37 @@ export interface BallotProps {
   readonly previous: CivicBallot | null;
   readonly next: CivicBallot | null;
   readonly desk: DeskName;
+  /** The question's face at the frame (`CARD.question`, resolved by the page). */
+  readonly questionFont: FontSpec;
 }
 
-/** The site's answer cell (`.answer`): the label in the display face at this weight, in a heavy frame. */
-const ANSWER_WEIGHT = 800;
+/**
+ * The card's type and air (`CivicVotes.module.css`), the stylesheet named per
+ * row; the question's face is fluid, so the page resolves it for the frame.
+ */
+export const CARD = {
+  /** `.card`: the gap between its parts, the block padding above and below, in spacing rows. */
+  gapRow: 4,
+  padRows: { top: 2, bottom: 6 },
+  /** `.question`: the display face, black, `clamp(var(--text-3xl), 4.6vw, var(--text-6xl))`, set tight. */
+  question: {
+    font: { minRem: 2.074, vw: 4.6, maxRem: 3.583 } satisfies Fluid,
+    weight: 800,
+    lead: 1.02,
+  },
+  /** `.summary`: the body face, light, at `--text-lg`, leaded open. */
+  summary: { step: 1, weight: 300, lead: 1.55 },
+  /** `.answer`: the display face at `--text-xl`, a touch target tall, its padding in spacing rows. */
+  answer: {
+    step: 2,
+    weight: 800,
+    lead: 1.1,
+    minHeightRow: 12,
+    padRows: { vertical: 3, horizontal: 4 },
+  },
+  /** `.navButton` and `.topicLink`: a touch target tall; the nav buttons over a heavy rule. */
+  nav: { minHeightRow: 12, padRow: 2 },
+} as const;
 /** An answer cell's hover (§13.5): the cell fills with ink, its label punched to paper. */
 const ANSWER_HOVER: HoverSpec = { fill: { ink: 'ink' } };
 /** `.topicLink:hover`: the red, underlined at 0.08em. */
@@ -153,7 +181,11 @@ export function ballot(t: Theme, item: CivicBallot, props: BallotProps): BoxElem
         basis: cell,
         grow: 1,
         shrink: 1,
-        padding: { vertical: t.space(3), horizontal: t.space(4) },
+        minHeight: t.space(CARD.answer.minHeightRow),
+        padding: {
+          vertical: t.space(CARD.answer.padRows.vertical),
+          horizontal: t.space(CARD.answer.padRows.horizontal),
+        },
         justify: 'center',
       },
       [
@@ -161,9 +193,10 @@ export function ballot(t: Theme, item: CivicBallot, props: BallotProps): BoxElem
           id: `${props.id}:answer:${option.id}`,
           hover: ANSWER_HOVER,
           target: { kind: 'leaves', path: topicPath(vote.id, option.id) },
-          step: STEPS.standfirst,
+          step: CARD.answer.step,
           role: 'display',
-          weight: ANSWER_WEIGHT,
+          weight: CARD.answer.weight,
+          lead: CARD.answer.lead,
           style: { justify: 'center' },
           ...(symbol !== undefined ? { symbol } : {}),
         }),
@@ -196,18 +229,27 @@ export function ballot(t: Theme, item: CivicBallot, props: BallotProps): BoxElem
       : [];
   const answeredHere =
     vote.participants > 0 ? copy.answered(countOf(vote.participants, locale)) : copy.answeredNone;
+  const tall = { minHeight: t.space(CARD.nav.minHeightRow), padding: t.space(CARD.nav.padRow) };
   const step = (neighbour: CivicBallot | null, label: string, name: string): Element[] =>
     neighbour
       ? [
-          choice(t, label, {
-            id: `${props.id}:${name}`,
-            target: question(props.desk, neighbour),
-            hover: TOPIC_LINK_HOVER,
-          }),
+          // `.navButton`: the label over a heavy rule.
+          column({}, [
+            choice(t, label, {
+              id: `${props.id}:${name}`,
+              target: question(props.desk, neighbour),
+              hover: TOPIC_LINK_HOVER,
+              style: tall,
+            }),
+            rule(t, 'heavy'),
+          ]),
         ]
       : [];
   return column(
-    { gap: t.space(4) },
+    {
+      gap: t.space(CARD.gapRow),
+      padding: { top: t.space(CARD.padRows.top), bottom: t.space(CARD.padRows.bottom) },
+    },
     [
       metaLine(t, [
         {
@@ -222,11 +264,18 @@ export function ballot(t: Theme, item: CivicBallot, props: BallotProps): BoxElem
         id: `${props.id}:title`,
         hover: TOPIC_LINK_HOVER,
         target: { kind: 'leaves', path: topicPath(vote.id) },
-        step: STEPS.title,
-        role: 'display',
+        font: props.questionFont,
+        lead: CARD.question.lead,
       }),
       ...(item.summary !== null
-        ? [paragraph(t, item.summary, { step: STEPS.body, lines: SUMMARY_LINES })]
+        ? [
+            paragraph(t, item.summary, {
+              step: CARD.summary.step,
+              weight: CARD.summary.weight,
+              lead: CARD.summary.lead,
+              lines: SUMMARY_LINES,
+            }),
+          ]
         : []),
       paragraph(t, copy.prompt, { step: STEPS.body, role: 'meta', weight: BOLD }),
       meta(t, copy.promptNote),
@@ -245,6 +294,7 @@ export function ballot(t: Theme, item: CivicBallot, props: BallotProps): BoxElem
           id: `${props.id}:details`,
           hover: TOPIC_LINK_HOVER,
           target: { kind: 'leaves', path: topicPath(vote.id) },
+          style: tall,
         }),
         ...step(props.next, copy.next, 'next'),
       ]),
@@ -267,6 +317,8 @@ export interface QueueProps {
 
 /** The rail's title (`.railTitle`) and indices (`.railIndex`): the meta face at this weight. */
 const RAIL_WEIGHT = 700;
+/** The rail's rows (`.railItem`): the index and the title at `--text-sm`, the title leaded at 1.35. */
+const RAIL = { step: -1, lead: 1.35 } as const;
 
 /** The day's questions in running order, each a choice that brings it onto the card. */
 export function queue(t: Theme, items: readonly CivicBallot[], props: QueueProps): BoxElement {
@@ -277,14 +329,17 @@ export function queue(t: Theme, items: readonly CivicBallot[], props: QueueProps
       rule(t, 'hair'),
       row({ gap: t.space(3), align: 'start', padding: { vertical: t.space(3) } }, [
         paragraph(t, countOf(index + 1, locale).text, {
-          step: STEPS.meta,
+          step: RAIL.step,
           role: 'meta',
           weight: RAIL_WEIGHT,
+          lead: RAIL.lead,
           ...(current ? { ink: 'red' } : {}),
         }),
         choice(t, item.vote.title, {
           id: `${props.id}:${item.vote.id}`,
           target: question(props.desk, item),
+          step: RAIL.step,
+          lead: RAIL.lead,
           style: { grow: 1, shrink: 1 },
         }),
       ]),

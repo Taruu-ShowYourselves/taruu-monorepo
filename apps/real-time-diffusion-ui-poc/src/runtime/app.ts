@@ -1061,6 +1061,8 @@ export async function main(): Promise<void> {
     }[],
   };
   (globalThis as { __rtd?: typeof stats }).__rtd = stats;
+  /** The plan the stats describe: a recompose plans afresh even where the keys and count hold, and its clips move. */
+  let statsPlanned: readonly PlannedFrame[] | null = null;
   /**
    * A keyframe's weight: in over its fade; a stale one leaving, out over the
    * same fade, so the pair stays a convex combination (1 - t), t (§7); a
@@ -1206,7 +1208,8 @@ export async function main(): Promise<void> {
     stats.look = look;
     stats.overlays = overlayFrames.length;
     stats.phase = phase;
-    if (stats.plan.length !== frames.length || stats.plan[0]?.key !== frames[0]?.key) {
+    if (statsPlanned !== frames) {
+      statsPlanned = frames;
       stats.plan = frames.map(({ key, column, row, rect, clip }) => ({
         key,
         column,

@@ -48,6 +48,7 @@ const card = {
   total: 3,
   previous: null,
   next: null,
+  questionFont: t.font(3, 'display', 800),
 } as const;
 
 /** The heavy frames the answers sit in, in order. */

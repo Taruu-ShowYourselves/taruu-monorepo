@@ -897,14 +897,20 @@ same modules, its parts named as the site names them:
   `<details>` holds them - here the bold door to every town) - over a heavy
   rule. Then, at `lg`
   and up, two columns as the site's `.next` grid (`DESK_COLUMNS`, 2.2 to 1):
-  the **card** (`ballot`: the place in the queue with the closing time in
-  the red, the title at the display step, the summary, the prompt in bold
-  with its note, the answers as heavy-framed equal cells that give way
-  together (§8's marks by index), a hair rule, the source facts with "נספר"
-  and the link off the site, the count of answers here in bold, a hair rule,
-  previous / "לכל הפרטים" / next) and the **rail** (`queue`: "השאלות של
-  היום" over a rule, every question of the day in running order with its
-  index, the card's in the red); under `lg` the rail follows the card. The
+  the **card** (`ballot`, its type and air from the stylesheet's rows,
+  `CARD`: the place in the queue with the closing time in the red, the
+  title in the display face at the site's fluid size and its tight lead
+  (resolved by the page for the frame), the light summary at `--text-lg`
+  leaded open, the prompt in bold with its note, the answers as heavy-framed
+  equal cells a touch target tall at `--text-xl` that give way together
+  (§8's marks by index), a hair rule, the source facts with "נספר" and the
+  link off the site, the count of answers here in bold, a hair rule,
+  previous / "לכל הפרטים" / next as touch targets, the neighbours over a
+  heavy rule) and the **rail** (`queue`: "השאלות של היום" over a rule,
+  every question of the day in running order with its index, both at
+  `--text-sm` (`RAIL`), the card's in the red); under `lg` the rail follows
+  the card. The desk's own section (`DESK_SECTION`) sets its block padding
+  and the gap from the head to the card, as the site's `.section` does. The
   card shows the question the reader brought in (`Desks.showing`, per desk):
   a rail entry, previous and next are `acts question`, which recomposes the
   page with that question on the card, in place, as the site's rail does; a
@@ -1155,10 +1161,9 @@ the overlay roots (style control, corners) → the intro at parity → the red
 drum through every section → the desks at `lg` → the locality card → join
 with plates → the claim with its cards → the map desk → drift (the same-key
 successor) → painted hover and press → the nav dock → the colophon and its
-dark row's bench → A7 parity (the census, the sheets, the desks' strip) → the
-desk's card at the site's type (A7's residual: the town desk reads shorter
-than the site's block by the card's display headline and its air) → the
-section goldens. Each step commits on its own with the tests it adds.
+dark row's bench → A7 parity (the census, the sheets, the desks' strip, the
+desk's card at the site's type) → the section goldens. Each step commits on
+its own with the tests it adds.
 
 ## Second-opinion log
 

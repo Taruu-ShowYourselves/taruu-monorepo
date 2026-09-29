@@ -100,6 +100,8 @@ export interface ParagraphProps {
   readonly ink?: Extract<RunKey, 'red'>;
   /** The face's weight where the site sets one on the line (a bold prompt, a rail index). */
   readonly weight?: number;
+  /** The line's pitch as a share of the size, where the site leads a line off the scale. */
+  readonly lead?: number;
 }
 
 export const paragraph = (t: Theme, copy: string, props: ParagraphProps = {}): TextElement => {
@@ -108,7 +110,7 @@ export const paragraph = (t: Theme, copy: string, props: ParagraphProps = {}): T
   return text(
     runsOf(copy, font, props.ink ?? 'body'),
     {
-      lineHeight: t.lineHeight(font),
+      lineHeight: props.lead !== undefined ? props.lead * font.sizePx : t.lineHeight(font),
       ...(props.lines !== undefined ? { lines: props.lines } : {}),
       style: { maxWidth: t.measure(step), ...props.style },
     },
@@ -242,6 +244,8 @@ export interface ChoiceProps {
   readonly weight?: number;
   /** The label's face outright, where the site sizes it fluidly rather than on the scale. */
   readonly font?: FontSpec;
+  /** The label's pitch as a share of its size, where the site leads it off the scale. */
+  readonly lead?: number;
 }
 
 /** A hit target: a label and, for an answer, its mark. */
@@ -251,7 +255,7 @@ export const choice = (t: Theme, label: string, props: ChoiceProps): BoxElement 
   const children: Element[] = [
     ...(props.symbol !== undefined ? [mark(t, props.symbol, step)] : []),
     text(runsOf(label, font, props.ink ?? 'body'), {
-      lineHeight: t.lineHeight(font),
+      lineHeight: props.lead !== undefined ? props.lead * font.sizePx : t.lineHeight(font),
       style: { shrink: 1 },
     }),
   ];

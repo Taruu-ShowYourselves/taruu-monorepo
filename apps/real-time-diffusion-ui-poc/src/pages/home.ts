@@ -37,6 +37,7 @@ import {
   accented,
   ballot,
   box,
+  CARD,
   card,
   choice,
   chunked,
@@ -321,6 +322,7 @@ function deskTabs(t: Theme, r: Rulers, locale: Locale, at: DeskTab, hasTown: boo
 /** A desk's body for its state: the loading copy, the unavailable copy, or the day's questions. */
 function deskBody(
   t: Theme,
+  r: Rulers,
   locale: Locale,
   desk: DeskName,
   state: DeskState,
@@ -349,6 +351,7 @@ function deskBody(
     // "1 מתוך 12": the site counts the day's queue (`NextQuestion`), not every open question.
     position: at + 1,
     total: day.queue.length,
+    questionFont: t.fontPx(r.fl(CARD.question.font) / t.zoom, 'display', CARD.question.weight),
     previous: day.queue[at - 1] ?? null,
     next: day.queue[at + 1] ?? null,
   });
@@ -428,17 +431,36 @@ function localDesk(
   const open = desks.local.kind === 'ready' ? desks.local.ballots.length : 0;
   const r = rulers(t, frame);
   return section(t, deskSheet(t, frame, 'consensus-desk'), [
-    kicker(t, copy.kicker),
-    heading(t, town, { step: STEPS.headline, id: 'consensus-desk:town' }),
-    inked('soft', {}, [paragraph(t, copy.deck, { step: STEPS.standfirst })]),
-    spacer(t.space(4)),
-    townBand(t, locale, towns, town, open),
-    rule(t, 'heavy', { margin: { vertical: t.space(4) } }),
-    ...deskBody(t, locale, 'local', desks.local, desks, copy.noneOpen(town), wide),
+    // The desk's own section (`CivicVotes.module.css` `.section`): its block padding and the gap to the card.
+    column(
+      {
+        gap: t.space(DESK_SECTION.gapRow),
+        padding: {
+          top: t.space(DESK_SECTION.padRows.top),
+          bottom: t.space(DESK_SECTION.padRows.bottom),
+        },
+      },
+      [
+        column({}, [
+          kicker(t, copy.kicker),
+          heading(t, town, { step: STEPS.headline, id: 'consensus-desk:town' }),
+          inked('soft', {}, [paragraph(t, copy.deck, { step: STEPS.standfirst })]),
+          spacer(t.space(4)),
+          townBand(t, locale, towns, town, open),
+        ]),
+        column({}, [
+          rule(t, 'heavy'),
+          ...deskBody(t, r, locale, 'local', desks.local, desks, copy.noneOpen(town), wide),
+        ]),
+      ]
+    ),
     box({ grow: 1 }, []),
     deskTabs(t, r, locale, 'local', true),
   ]);
 }
+
+/** The town desk's section (`CivicVotes.module.css` `.section`): its grid gap and block padding, in spacing rows. */
+const DESK_SECTION = { gapRow: 6, padRows: { top: 6, bottom: 12 } } as const;
 
 /** A desk's sheet: the tab block's own top padding, its content from the top, the strip flush at its foot. */
 const deskSheet = (t: Theme, frame: FrameSize, id: HomeSection): SectionProps =>
@@ -703,7 +725,7 @@ function nationalDesk(
     spacer(t.space(6)),
     ...(empty.length > 0
       ? empty
-      : deskBody(t, locale, 'national', desks.national, desks, words.emptyLede, wide)),
+      : deskBody(t, r, locale, 'national', desks.national, desks, words.emptyLede, wide)),
     box({ grow: 1 }, []),
     deskTabs(t, r, locale, 'national', desks.locality.town !== null),
   ]);
