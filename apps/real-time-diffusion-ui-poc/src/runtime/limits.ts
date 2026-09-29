@@ -5,7 +5,7 @@
  */
 export const RUNTIME = {
   /** Bumped when any row changes: a keyframe made under another version is stale. */
-  version: 3,
+  version: 4,
   boot: {
     /**
      * The picture plates are read with the layout engine before the first
@@ -47,6 +47,16 @@ export const RUNTIME = {
     liftMs: 90,
     /** The share of a choice's box past which the lift tapers to nothing. */
     liftTaper: 0.35,
+  },
+  drift: {
+    /**
+     * The phase step between a frame's successive paintings, turns of the
+     * noise loop (§13.4): the widest step whose mean |Δ| over bare paper
+     * stays under the paper's own grain on the tightest paper benched -
+     * letterpress, grain 4.07: 3.68 at 1/24, 4.37 at 1/16; riso, grain 9.95,
+     * holds to 1/16 (bench31, `drift_bench.py`).
+     */
+    phaseStep: 1 / 24,
   },
   input: {
     /** The smallest hit target, CSS px (Web Interface Guidelines). */

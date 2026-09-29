@@ -47,6 +47,7 @@ import {
   gridOf,
   planFrames,
   planOverlay,
+  underViewport,
   wanted,
   type Grid,
   type GridLimits,
@@ -54,6 +55,7 @@ import {
   type SectionSpan,
 } from './frames';
 import { readDesk, readField } from './data';
+import { driftNext, drifting, successorFadeMs } from './drift';
 import {
   placeOf,
   readLook,
@@ -191,9 +193,6 @@ function sectionsOf(
   });
 }
 
-/** The page's place on the noise loop; the field, not the phase, tells frames apart. */
-const PAGE_PHASE = 0;
-
 const easeAmount = (current: number, target: number, dtMs: number, timeMs: number) =>
   current + (target - current) * (1 - Math.exp(-dtMs / timeMs));
 
@@ -257,11 +256,25 @@ export async function main(): Promise<void> {
     readonly held: Held;
     frame: PlannedFrame;
     readonly since: number;
+    /** The noise phase it was painted at (§13.4). */
+    readonly phase: number;
+    /** How long it crossfades in - and its predecessor out. */
+    readonly fadeMs: number;
     stale: { until: number | null } | null;
   }
+  /** By frame key; a predecessor leaving under its successor by its key at its phase. */
   const held = new Map<string, HeldFrame>();
-  const orders = new Map<string, { frame: PlannedFrame; generation: number }>();
+  const orders = new Map<string, { frame: PlannedFrame; generation: number; phase: number }>();
   let lost = false;
+  /**
+   * The page's place on the noise loop (§13.4): one phase for every frame,
+   * so frames of one material share the field; not in any key. It steps on
+   * while a look drifts, and a held frame behind it is painted again as its
+   * own successor.
+   */
+  let phase = 0;
+  /** A predecessor's place in `held` while it leaves. */
+  const leavingKey = (key: string, at: number) => `${key}@${at}`;
 
   // Where the reader is, what they point at.
   let scroll: Scroll = AT_REST;
@@ -398,11 +411,15 @@ export async function main(): Promise<void> {
     },
     onFrame: (key, _painted, bitmap) => {
       everPainted = true;
+      const order = orders.get(key);
       orders.delete(key);
       // A keyframe is accepted while its key is in the plan: the key names the
       // sketch, so a frame painted a recompose ago is still the frame wanted.
+      // Under a held frame it is the successor only at a newer phase (§13.4).
       const planned = [...overlayFrames, ...frames].find((candidate) => candidate.key === key);
-      if (!planned || lost || held.has(key)) {
+      const current = held.get(key);
+      const at = order?.phase ?? phase;
+      if (!planned || lost || (current && current.phase >= at)) {
         bitmap.close();
         return;
       }
@@ -416,11 +433,21 @@ export async function main(): Promise<void> {
         const now = performance.now();
         // The rate is measured from the first keyframe on: boot's layout is not a frame gap.
         if (held.size === 0) stats.worstGapMs = 0;
-        held.set(key, { held: slot, frame: planned, since: now, stale: null });
+        // A successor fades in over the frame's own repaint interval, its
+        // predecessor leaving under it; a first keyframe over the crossfade.
+        const fadeMs = current
+          ? successorFadeMs(current.since, now, RUNTIME.present.crossfadeMs)
+          : RUNTIME.present.crossfadeMs;
+        if (current) {
+          held.delete(key);
+          held.set(leavingKey(key, current.phase), { ...current, stale: { until: now + fadeMs } });
+          stats.drifted += 1;
+        }
+        held.set(key, { held: slot, frame: planned, since: now, phase: at, fadeMs, stale: null });
         // Stale keyframes under the new one leave once it has crossfaded in.
         for (const entry of held.values()) {
           if (entry.stale?.until === null && overlapping(entry.frame, planned)) {
-            entry.stale.until = now + RUNTIME.present.crossfadeMs;
+            entry.stale.until = now + fadeMs;
           }
         }
       }
@@ -484,24 +511,54 @@ export async function main(): Promise<void> {
     }
   };
 
+  /** Drift runs only while a look is on, the page is visible and motion is not reduced (§13.4). */
+  const driftGate = () =>
+    drifting({
+      look,
+      visible: document.visibilityState === 'visible',
+      reducedMotion: reducedMotion.matches,
+    });
+  /**
+   * What drift paints next: the visible frames - the overlays and those
+   * under the viewport, nearest the centre first - behind the page's phase,
+   * else the phase steps on. Strictly below every wanted frame.
+   */
+  const driftNow = () => {
+    if (!driftGate()) return null;
+    const visible = [...overlayFrames, ...underViewport(frames, scroll.y, grid.height)].filter(
+      (frame) => !orders.has(frame.key)
+    );
+    return driftNext(visible, (key) => held.get(key)?.phase, phase, RUNTIME.drift.phaseStep);
+  };
+
   function pump() {
     if (lost || !laid || !painter.idle()) return;
-    const next = wantedNow().find(
+    const missing = wantedNow().find(
       (candidate) => !held.has(candidate.key) && !orders.has(candidate.key)
     );
+    const drift = missing ? null : driftNow();
+    const next = missing ?? drift?.frame;
     if (!next) return;
+    if (drift) phase = drift.phase;
     firstOrderAt ??= performance.now();
-    orders.set(next.key, { frame: next, generation });
+    orders.set(next.key, { frame: next, generation, phase });
     painter.order({
       frame: next,
       style: rendererStyle(next.surface, look),
       palette: printPalette(next.surface),
       // One phase for the whole page: frames of one material share the noise field.
-      phase: PAGE_PHASE,
+      phase,
       deadlineMs: deadlineMs(next),
       generation,
     });
   }
+  // Drift resumes as the page shows again or motion is allowed again.
+  document.addEventListener('visibilitychange', () => {
+    pump();
+  });
+  reducedMotion.addEventListener('change', () => {
+    pump();
+  });
 
   // The viewport, and the frame it is painted as.
   let measured = { width: canvas.clientWidth, height: canvas.clientHeight };
@@ -887,6 +944,9 @@ export async function main(): Promise<void> {
     /** The look the page is in, and the overlay roots planned (§13.2, §13.6). */
     look: 'plain' as Look,
     overlays: 0,
+    /** The page's noise phase, turns, and the successors drift has landed (§13.4). */
+    phase: 0,
+    drifted: 0,
     /** The frame plan: each frame's key and the rows and columns it shows, for a test to aim at a join. */
     plan: [] as readonly {
       key: string;
@@ -901,6 +961,18 @@ export async function main(): Promise<void> {
     }[],
   };
   (globalThis as { __rtd?: typeof stats }).__rtd = stats;
+  /**
+   * A keyframe's weight: in over its fade; a stale one leaving, out over the
+   * same fade, so the pair stays a convex combination (1 - t), t (§7); a
+   * stale one waiting for its successor, whole. Reduced motion drops the fade.
+   */
+  const shownWeight = (entry: HeldFrame, now: number) => {
+    const until = entry.stale?.until;
+    if (until !== null && until !== undefined) {
+      return reducedMotion.matches ? 0 : Math.max(0, Math.min(1, (until - now) / entry.fadeMs));
+    }
+    return reducedMotion.matches ? 1 : Math.min(1, (now - entry.since) / entry.fadeMs);
+  };
   const tick = (now: number) => {
     requestAnimationFrame(tick);
     if (stats.last && now - stats.last > stats.worstGapMs) {
@@ -950,8 +1022,7 @@ export async function main(): Promise<void> {
     const shown: Shown[] = [];
     for (const entry of held.values()) {
       const { clip, rect, space } = entry.frame;
-      const age = now - entry.since;
-      const weight = reducedMotion.matches ? 1 : Math.min(1, age / RUNTIME.present.crossfadeMs);
+      const weight = shownWeight(entry, now);
       if (space === 'viewport') {
         shown.push({ held: entry.held, rect, clip, weight, covers: true });
         continue;
@@ -966,6 +1037,7 @@ export async function main(): Promise<void> {
     stats.reading = reading;
     stats.look = look;
     stats.overlays = overlayFrames.length;
+    stats.phase = phase;
     if (stats.plan.length !== frames.length || stats.plan[0]?.key !== frames[0]?.key) {
       stats.plan = frames.map(({ key, column, row, rect, clip }) => ({
         key,

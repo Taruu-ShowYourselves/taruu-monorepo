@@ -208,6 +208,24 @@ export function planFrames(
 const overlaps = (frame: PlannedFrame, top: number, bottom: number): boolean =>
   frame.clip.top < bottom && frame.clip.bottom > top;
 
+const middle = (frame: PlannedFrame) => (frame.clip.top + frame.clip.bottom) / 2;
+/** Nearer the viewport's centre first; across a row, the first column first. */
+const nearestTo =
+  (centre: number) =>
+  (a: PlannedFrame, b: PlannedFrame): number =>
+    Math.abs(middle(a) - centre) - Math.abs(middle(b) - centre) || a.column - b.column;
+
+/** The frames under the viewport, nearest its centre first. */
+export function underViewport(
+  frames: readonly PlannedFrame[],
+  viewportTop: number,
+  viewportHeight: number
+): PlannedFrame[] {
+  return frames
+    .filter((frame) => overlaps(frame, viewportTop, viewportTop + viewportHeight))
+    .sort(nearestTo(viewportTop + viewportHeight / 2));
+}
+
 /**
  * The frames worth holding, in the order they are asked for: those under the
  * viewport, nearest its centre first; then ahead of the scroll direction,
@@ -222,11 +240,8 @@ export function wanted(
   limit: number = frames.length
 ): PlannedFrame[] {
   const bottom = viewportTop + viewportHeight;
-  const centre = viewportTop + viewportHeight / 2;
-  const middle = (frame: PlannedFrame) => (frame.clip.top + frame.clip.bottom) / 2;
-  const nearest = (a: PlannedFrame, b: PlannedFrame) =>
-    Math.abs(middle(a) - centre) - Math.abs(middle(b) - centre) || a.column - b.column;
-  const under = frames.filter((frame) => overlaps(frame, viewportTop, bottom)).sort(nearest);
+  const nearest = nearestTo(viewportTop + viewportHeight / 2);
+  const under = underViewport(frames, viewportTop, viewportHeight);
   const ahead = frames
     .filter((frame) =>
       direction > 0 ? frame.clip.top >= bottom : frame.clip.bottom <= viewportTop

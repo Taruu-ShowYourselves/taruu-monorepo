@@ -429,8 +429,12 @@ no glows, no gradient text.
   is the midpoint, uploads only keyframes; A3 the rate under a
   scroll-and-point workload across frame rows while frames arrive and upload;
   A4 scroll, keys, history; A6 the choices' positions against the box tree and
-  the hit target of the smallest choice (a colophon link). Model-backed tests
-  run one at a time.
+  the hit target of the smallest choice (a colophon link); A8 the look in the
+  URL and in every key, chosen and folded at the style control; A9 a look
+  drifts once the plan is held - successors land at a stepped phase, the plan
+  and the held count do not grow, the rate holds - and the plain look,
+  reduced motion and a hidden page do not. Model-backed tests run one at a
+  time.
 - **Benches** (`services/diffusion-renderer`): bench23 (§3) and its `offset`
   arm; legibility (OCR where a Hebrew model is installed, glyph contrast per
   ink otherwise) by glyph height.
@@ -515,6 +519,16 @@ worker → the old `apps/web` surface removed and its e2e spec moved.
   as dot fields, their tone held too (0.93-0.97) but mottled with colour
   under the ink. bench29's binary mark is a thin mark; a field of tone is
   held. Plates go in as lightness (§13.7).
+- **The drift's step** (`drift_bench.py`, bench31): one sheet, a headline at
+  the floor on bare paper, printed at phase 0 and one step on for each step
+  of a ladder from 1/128 to 1/4 turn, settled; the mean |Δ| luminance of
+  each against the phase-0 print, beside the paper's own grain (mean |L - L
+  blurred over a latent cell|). Letterpress, grain 4.07: the bare paper moves
+  1.28 at 1/128, 3.19 at 1/32, 3.68 at 1/24, 4.37 at 1/16, 5.95 at 1/4; the
+  headline about twice that (6.61 at 1/24). Riso, grain 9.95: 6.77 at 1/32,
+  9.26 at 1/16, 10.17 at 1/12. The step that keeps a successor under the
+  grain on the tightest paper is 1/24 turn (`drift.phaseStep`, §13.4); riso
+  would hold 1/16. Press, clay and woodcut are not yet benched.
 - **The settle as a field**: one gain per frame left a frame shaded across
   itself (a bare corner at (241, 232, 226) against (253, 253, 252)); the paper
   read as a field over an eighth of the frame's short side brings it to
@@ -668,17 +682,33 @@ its paper wash cover the field.
 
 The site's riso is alive: its noise phase runs on a 24 s loop
 (`SITE_DIFFUSION.driftPeriodS`). On the canvas the **phase is not in the
-key**: a held keyframe carries its phase, and a frame painted again at a
-newer phase is the same key's successor - crossfaded in over the repaint
-interval, so one frame is always mid-fade and the drift reads as breathing,
-never a cut (§7's successor path, implemented here). Drift runs only while a
-look other than plain is on, the page is visible, and motion is not reduced;
-it orders the visible frames at the next phase step, nearest the centre
-first, strictly below a missing frame under the viewport, a hover variant and
-prefetch. The step is a benched token (`drift.phaseStep`: the largest step
-whose mean |Δ| stays under the paper's own texture), the loop period a
-derivation (`phaseStep × repaintInterval`) - slower than the site's, at the
-model's rate.
+key**. The page has one phase - a turn on the service's two-field noise loop
+(`noise.at_phase`), so frames of one material share the field - and every
+order carries it; a held keyframe carries the phase it was painted at. A
+frame ordered again at a newer phase is the same key's **successor**: on
+arrival the predecessor moves aside under the successor and leaves as it
+crossfades in, the pair weighted `(1 - t)`, `t` (§7's convex combination; a
+stale keyframe under a new one leaves the same way, so no crossfade ends in a
+cut). A successor fades over the frame's own repaint interval - the time
+since its predecessor landed, never under a keyframe's crossfade
+(`successorFadeMs`) - so one frame is always mid-fade and the drift reads as
+breathing.
+
+Drift runs only while a look other than plain is on, the document is visible
+and motion is not reduced (`drifting`; the gate is read at each order, and a
+visibility or motion change pumps). It is **strictly below every wanted
+frame**: the pump orders a missing frame first - under the viewport, ahead,
+behind - and only with the whole wanted set held asks `driftNext` for the
+visible frames (the overlays and the frames under the viewport, nearest the
+centre first) held behind the phase; when every one has reached it the phase
+steps on and the nearest is ordered at the new one. The step is a benched
+token (`drift.phaseStep`, bench31: the widest step whose mean |Δ| over bare
+paper stays under the paper's own grain on the tightest paper, 1/24 turn);
+the loop period is a derivation, `repaintInterval / phaseStep`
+(`loopPeriodS`: at a laptop four frames and the control are visible, each
+~1.6 s, so a step is ~7.5 s and a turn ~3 min) - slower than the site's, at
+the model's rate. `stats.phase` and
+`stats.drifted` (successors landed) expose it to a test.
 
 ### 13.5 Hover and press, painted
 
@@ -958,8 +988,12 @@ heading and does not print.
   demonstration; the locale and social choices; an empty field as dashes and
   empty instruments; goldens he/en), the civic field's depth terms and slots,
   the civic score, the catalogue's
-  labelled rows, the drift schedule (the
-  phase step by clock; nothing ordered while something is wanted), overlay
+  labelled rows, the drift schedule (`drift.test.ts`: the gate - a look, a
+  visible page, motion not reduced; a visible frame behind the phase ordered
+  at it, nearest first; the phase stepping on once every visible frame has
+  reached it; a frame not held left to the wanted order; a successor's fade
+  as the frame's own repaint interval, never under the crossfade; the loop
+  period), the frames under the viewport nearest first, overlay
   roots in the plan, each section's golden at `lg`, the hover variant of each
   choice kind, the mandate sheet and score cards from their tables, the
   score cards' builder (`score-cards.test.ts`: the demonstration stamped

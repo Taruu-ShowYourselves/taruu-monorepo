@@ -87,10 +87,16 @@ service's catalogue names (the pressed one ink-filled with its label punched
 to paper, the rest hair-framed), "חי" in the red while a look is on. The
 control is an overlay root - laid out at the viewport's size, painted as its
 own frame, drawn over the document and never lifted. Changing the look
-repaints the page viewport first, every frame crossfading into the new look. The looks are alive: the page's noise phase runs on the
-site's 24 s drift loop and the visible frames are repainted at each step while
-nothing else is wanted, so the paper breathes and a plate is never twice the
-same. The look is in the URL, never stored.
+repaints the page viewport first, every frame crossfading into the new look.
+The looks are alive: the page has one noise phase, and while a look is on,
+the page is visible and motion is not reduced, the visible frames are painted
+again at the next phase step whenever nothing else is wanted - each the same
+frame's successor, fading in over its own repaint interval as its predecessor
+leaves, so the paper breathes and a plate is never twice the same. The step
+is the widest the paper's own grain hides (bench31: 1/24 turn); a turn takes
+the visible frames' model time twenty-four times over, about three minutes
+at a laptop - the site's 24 s loop at the model's rate. The look is in the URL,
+never stored.
 
 ## Inks
 

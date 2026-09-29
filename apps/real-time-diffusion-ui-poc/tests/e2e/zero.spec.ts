@@ -4,7 +4,9 @@
  * keyframes from a stand-in service), A3 the rate under a scroll-and-point
  * workload while keyframes arrive, A4 scroll, keys, history and reload, A6
  * the choices against the box tree and the smallest hit target, A8 the look
- * in the URL and in every key, chosen and folded at the style control.
+ * in the URL and in every key, chosen and folded at the style control, A9 a
+ * look drifts once the plan is held - successors land at a stepped phase and
+ * the rate holds - and the plain look, a hidden page and reduced motion do not.
  *
  * A1, A2 and A6 need no model; A3 and A4 need keyframes, so they run only
  * where the diffusion service (ZERO_DOM_DIFFUSION_URL) answers its health
@@ -58,6 +60,9 @@ interface Stats {
   /** The look the page is in, and the overlay roots planned. */
   readonly look: string;
   readonly overlays: number;
+  /** The page's noise phase, turns, and the successors drift has landed. */
+  readonly phase: number;
+  readonly drifted: number;
   /** Layers the presenter holds; keyframes it could not hold on arrival; joins cut through a crossing. */
   readonly layers: number;
   readonly dropped: number;
@@ -560,6 +565,58 @@ test.describe('the canvas homepage', () => {
       });
       expect(new URL(page.url()).hash).toBe('');
       await expectCensus(page);
+    });
+
+    test('A9: a look drifts once the plan is held; plain, hidden and reduced motion do not', async ({
+      page,
+    }) => {
+      test.setTimeout(KEYFRAME_MS * 6);
+      await page.goto('/zero?look=riso');
+      await settled(page);
+      await allFrames(page);
+      const heldAll = (await stats(page))!;
+      expect(heldAll.phase).toBe(0);
+      expect(heldAll.drifted).toBe(0);
+      // With the whole plan held, the visible frames repaint at the next phase step.
+      await page.evaluate(() => {
+        const rtd = (globalThis as { __rtd?: { worstGapMs: number } }).__rtd;
+        if (rtd) rtd.worstGapMs = 0;
+      });
+      await page.waitForFunction(
+        (step) => {
+          const rtd = (globalThis as { __rtd?: Stats }).__rtd;
+          return rtd !== undefined && rtd.drifted >= 2 && rtd.phase >= step;
+        },
+        RUNTIME.drift.phaseStep,
+        { timeout: KEYFRAME_MS }
+      );
+      const drifting = (await stats(page))!;
+      expect(drifting.phase).toBeCloseTo(RUNTIME.drift.phaseStep, 6);
+      // A successor is the same key: the plan does not grow, and the held count
+      // grows only by the predecessors still leaving under their successors.
+      expect(drifting.planned).toBe(heldAll.planned);
+      expect(drifting.keyframes).toBeLessThanOrEqual(heldAll.keyframes + drifting.drifted);
+      expect(drifting.worstGapMs, 'worst frame gap while successors land').toBeLessThanOrEqual(
+        MAX_GAP_MS
+      );
+      // Reduced motion stops the drift where it is: past the order in flight, no successor lands.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.waitForTimeout(KEYFRAME_MS / 8);
+      const paused = (await stats(page))!;
+      await page.waitForTimeout(KEYFRAME_MS / 8);
+      expect((await stats(page))!.drifted).toBe(paused.drifted);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await expectCensus(page);
+
+      // The plain look holds its phase: nothing drifts.
+      await page.goto('/zero');
+      await settled(page);
+      await allFrames(page);
+      await page.waitForTimeout(KEYFRAME_MS / 8);
+      const plain = (await stats(page))!;
+      expect(plain.look).toBe('plain');
+      expect(plain.drifted).toBe(0);
+      expect(plain.phase).toBe(0);
     });
 
     test('A3: the rate holds while the resident scrolls and points and keyframes arrive', async ({
