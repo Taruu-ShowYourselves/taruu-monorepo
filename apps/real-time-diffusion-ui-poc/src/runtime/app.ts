@@ -28,7 +28,6 @@ import { find, layout, walk, type Laid, type Rect } from '../layout';
 import { CONTROL_ID, styleControl } from '../pages/control';
 import { DOCK, DOCK_ID, navDock } from '../pages/dock';
 import { dockRevealed, NAV_REVEAL, NAV_REVEAL_SLACK_PX } from '@sync/civic/press/nav-reveal';
-import { cubicBezier } from './ease';
 import type { MandateDecision } from '@sync/civic/living-consensus/mandate';
 import { DESK_LOADING, NO_DESKS, type Desks, type LocateFailure } from '../pages/desks';
 import { NO_FIELD, type FieldReadings } from '../pages/intro';
@@ -44,7 +43,6 @@ import {
   type FontFile,
   type Look,
   type Surface,
-  MOTION,
 } from '../tokens';
 import {
   digest,
@@ -85,6 +83,7 @@ import {
   type Interaction,
   type World,
 } from '../engine/input/interact';
+import { follow, leaving, progress, TRANSITIONS } from '../engine/motion';
 import { RUNTIME } from './limits';
 import { browserMeasurer } from './measure';
 import { startPainter, type PainterOverlay } from './painter';
@@ -212,9 +211,6 @@ function sectionsOf(
   });
 }
 
-const easeAmount = (current: number, target: number, dtMs: number, timeMs: number) =>
-  current + (target - current) * (1 - Math.exp(-dtMs / timeMs));
-
 export async function main(): Promise<void> {
   const { canvas, config } = boot();
   const { locale } = config;
@@ -300,10 +296,9 @@ export async function main(): Promise<void> {
   // and out over the site's reveal transition from `dockSince`.
   let dockShown = false;
   let dockSince = 0;
-  const easeReveal = cubicBezier(MOTION.easeReveal);
   /** How far the dock has slid to where it is going, 0 to 1. */
   const dockSlid = (now: number) =>
-    reducedMotion.matches ? 1 : easeReveal(Math.min(1, (now - dockSince) / MOTION.dockRevealMs));
+    progress(dockSince, now, TRANSITIONS.reveal, reducedMotion.matches);
   /** An overlay root's choices are there only while it shows: the dock's, when it stands. */
   const overlayShown = (overlay: string | undefined) => overlay !== DOCK_ID || dockShown;
 
@@ -330,7 +325,7 @@ export async function main(): Promise<void> {
       dragShare: RUNTIME.input.dragShare,
       scrollMs: RUNTIME.input.scrollMs,
       urlIdleMs: RUNTIME.input.urlIdleMs,
-      hoverDwellMs: MOTION.hoverDwellMs,
+      hoverDwellMs: TRANSITIONS.dwell.ms,
     },
   });
   const perform = (effect: Effect) => {
@@ -536,8 +531,8 @@ export async function main(): Promise<void> {
         // A successor fades in over the frame's own repaint interval, its
         // predecessor leaving under it; a first keyframe over the crossfade.
         const fadeMs = current
-          ? successorFadeMs(current.since, now, RUNTIME.present.crossfadeMs)
-          : RUNTIME.present.crossfadeMs;
+          ? successorFadeMs(current.since, now, TRANSITIONS.keyframe.ms)
+          : TRANSITIONS.keyframe.ms;
         if (current) {
           held.delete(key);
           held.set(leavingKey(key, current.phase), { ...current, stale: { until: now + fadeMs } });
@@ -960,6 +955,8 @@ export async function main(): Promise<void> {
     sections: 0,
     uploadMs: 0,
     layoutMs: 0,
+    /** The longest draw call: a GPU stall shows here, not in the upload. */
+    drawMs: 0,
     gapAt: '',
     /** Frames the plan holds, and how many of them the presenter holds. */
     planned: 0,
@@ -1011,11 +1008,12 @@ export async function main(): Promise<void> {
    * stale one waiting for its successor, whole. Reduced motion drops the fade.
    */
   const shownWeight = (entry: HeldFrame, now: number) => {
+    const fade = { ...TRANSITIONS.keyframe, ms: entry.fadeMs };
     const until = entry.stale?.until;
     if (until !== null && until !== undefined) {
-      return reducedMotion.matches ? 0 : Math.max(0, Math.min(1, (until - now) / entry.fadeMs));
+      return leaving(until, now, fade, reducedMotion.matches);
     }
-    return reducedMotion.matches ? 1 : Math.min(1, (now - entry.since) / entry.fadeMs);
+    return progress(entry.since, now, fade, reducedMotion.matches);
   };
   const tick = (now: number) => {
     requestAnimationFrame(tick);
@@ -1052,11 +1050,15 @@ export async function main(): Promise<void> {
     // An overlay root's choices are not lifted: the site's chips do not move.
     if (target?.space === 'document') {
       lift.box = target.rect;
-      lift.target = live.pressed ? RUNTIME.present.press : RUNTIME.present.lift;
+      lift.target = live.pressed ? TRANSITIONS.press.amount : TRANSITIONS.lift.amount;
     } else lift.target = 0;
-    lift.amount = reducedMotion.matches
-      ? lift.target
-      : easeAmount(lift.amount, lift.target, dt, RUNTIME.present.liftMs);
+    lift.amount = follow(
+      lift.amount,
+      lift.target,
+      dt,
+      live.pressed ? TRANSITIONS.press : TRANSITIONS.lift,
+      reducedMotion.matches
+    );
 
     const top = interaction.scroll.y;
     const bottom = top + grid.height;
@@ -1084,9 +1086,12 @@ export async function main(): Promise<void> {
     const shown: Shown[] = [];
     // The painted hover's variants crossfade in over their rest frames, the
     // pair a convex combination; another choice's variants are not shown.
-    const variantWeight = reducedMotion.matches
-      ? 1
-      : Math.min(1, (now - interaction.paintedAt) / RUNTIME.present.crossfadeMs);
+    const variantWeight = progress(
+      interaction.paintedAt,
+      now,
+      TRANSITIONS.variant,
+      reducedMotion.matches
+    );
     const underVariant = new Set<string>();
     for (const entry of held.values()) {
       const named = variantNamed(entry.frame.key);
@@ -1151,12 +1156,14 @@ export async function main(): Promise<void> {
     stats.choices = choices;
     stats.documentHeight = laid.rect.height;
     stats.gridHeight = grid.height;
+    const drawStarted = performance.now();
     presenter.draw({
       scroll: { x: 0, y: interaction.scroll.y },
       viewport: { width: grid.width, height: grid.height },
       frames: shown,
       lift: lift.box && lift.amount !== 0 ? { box: lift.box, amount: lift.amount } : null,
     });
+    stats.drawMs = Math.max(stats.drawMs, performance.now() - drawStarted);
   };
   requestAnimationFrame(tick);
 }

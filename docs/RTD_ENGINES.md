@@ -251,9 +251,13 @@ each tick). Reduced motion snaps every transition. A **reveal** is allowed
 by A2: a section's frames arriving crossfade in staggered by row, top to
 bottom, so a page fills as a column of paper rather than popping.
 
-**Stands:** lift/press easing, the crossfade, the dock's reveal, reduced
-motion for each - as separate constants and inline code.
-**Missing:** the table; `tween`; the stagger.
+**Stands:** `engine/motion/`: `TRANSITIONS` (lift, press, variant,
+keyframe, reveal, dwell, snap), each read off the press tokens and the
+presenter's limits; `progress`, `tween`, `leaving` (the convex partner of an
+arrival) and `follow` (an exponential approach, interruptible by
+construction), each taking the clock and reduced motion. The runtime's lift,
+crossfades and dock slide read the table; no motion constant is inline.
+**Missing:** the stagger (step 7).
 
 **Acceptance.** Unit: `tween` at 0, mid, end, reduced. E2E A3 (the rate) and
 A9 (drift) as they stand; A13's variant crossfade timed within the table.
@@ -340,7 +344,9 @@ unchanged unless the step is about pixels.
    `app.ts` feeds it events and performs effects. Pure refactor; A4, A6 hold.
    The prerequisite of every painted state. Landed; A4, A6, A10 held.
 3. **Motion table** (§7): `TRANSITIONS`, `tween`; the presenter's inline
-   constants read from it. Pure refactor; A3, A9 hold.
+   constants read from it. Pure refactor; A3, A9 hold. Landed; A3 counts
+   from the first keyframe crossfaded in (the browser's first content frame
+   is presented at its own one-time cost).
 4. **State sheet** (§2): `states` on the choice meta, the variant key with
    its state, focus-visible, selected and pending painted, disabled. A13. The
    goldens re-key once (the digest reads the sheet).

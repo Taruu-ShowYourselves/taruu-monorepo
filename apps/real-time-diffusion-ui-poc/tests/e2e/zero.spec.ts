@@ -51,6 +51,8 @@ interface Choice {
 interface Stats {
   readonly frames: number;
   readonly worstGapMs: number;
+  /** Where the worst gap fell: the clock and the keyframes held. */
+  readonly gapAt: string;
   readonly keyframes: number;
   readonly planned: number;
   readonly scrollY: number;
@@ -1004,6 +1006,11 @@ test.describe('the canvas homepage', () => {
       test.setTimeout(KEYFRAME_MS + WORKLOAD_MS * 3);
       await page.goto('/zero');
       await keyframes(page, 1);
+      // The rate is measured from the first keyframe on screen: the browser
+      // presents a canvas's first content frame at its own cost, once, so
+      // the count starts once that keyframe has crossfaded in (the suite's
+      // "on screen", as A10 and A4 wait for it).
+      await page.waitForTimeout(RUNTIME.present.crossfadeMs * 2);
       const before = (await stats(page))!;
       await page.evaluate(() => {
         const rtd = (globalThis as { __rtd?: { worstGapMs: number } }).__rtd;
@@ -1018,7 +1025,9 @@ test.describe('the canvas homepage', () => {
       const seconds = (Date.now() - started) / 1000;
       const fps = (after.frames - before.frames) / seconds;
       expect(fps, 'presented frames per second').toBeGreaterThanOrEqual(MIN_FPS);
-      expect(after.worstGapMs, 'worst frame gap').toBeLessThanOrEqual(MAX_GAP_MS);
+      expect(after.worstGapMs, `worst frame gap, at ${after.gapAt}`).toBeLessThanOrEqual(
+        MAX_GAP_MS
+      );
       expect(after.keyframes, 'keyframes arrived during the workload').toBeGreaterThan(
         before.keyframes
       );
