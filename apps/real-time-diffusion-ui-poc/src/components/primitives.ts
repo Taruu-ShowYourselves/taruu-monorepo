@@ -9,7 +9,7 @@ import { emphasisParts } from '@sync/civic/press/thesisBeats';
 import type { BoxElement, Element, Style, TextElement } from '../layout';
 import type { FontSpec, Run } from '../text';
 import { inkStrength, type AnswerSymbol, type Ink, type press, type Surface } from '../tokens';
-import type { Hover, Meta, Press, StateInk, Target } from './meta';
+import type { Entrance, Hover, Meta, Motion, Press, StateInk, Target } from './meta';
 import type { Theme } from './theme';
 
 /** Style names for runs: the ink they print in and whether they are stressed. */
@@ -18,6 +18,7 @@ export type RunKey = 'body' | 'stress' | 'red';
 interface Named {
   readonly id?: string;
   readonly meta?: Meta;
+  readonly motion?: Motion;
 }
 
 export const box = (
@@ -25,6 +26,10 @@ export const box = (
   children: readonly Element[] = [],
   named: Named = {}
 ): BoxElement => Object.freeze({ kind: 'box', style, children, ...named });
+
+/** An element under a name: what an entrance's row, a test or the runtime finds it by; no key reads it. */
+export const withId = <E extends Element>(element: E, id: string): E =>
+  Object.freeze({ ...element, id });
 
 export const column = (style: Style, children: readonly Element[], named?: Named): BoxElement =>
   box({ flow: 'column', ...style }, children, named);
@@ -433,6 +438,8 @@ export interface SectionProps {
   readonly full?: boolean;
   readonly frameHeight?: number;
   readonly style?: Style;
+  /** Its entrance, where the site reveals it (docs/RTD_ANIMATION.md §4). */
+  readonly entrance?: Entrance;
 }
 
 /** A section: the container, the gutter, and its material. */
@@ -446,5 +453,9 @@ export const section = (t: Theme, props: SectionProps, children: readonly Elemen
       ...props.style,
     },
     children,
-    { id: props.id, meta: { role: 'section', surface: props.surface ?? 'paper' } }
+    {
+      id: props.id,
+      meta: { role: 'section', surface: props.surface ?? 'paper' },
+      ...(props.entrance ? { motion: { entrance: props.entrance } } : {}),
+    }
   );

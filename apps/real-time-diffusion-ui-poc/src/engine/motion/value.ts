@@ -7,14 +7,23 @@
  * a track is data; the clock is an argument.
  */
 
-import { numberTween, spring, velocityAt, type Animation } from './animation';
+import { delay as delayed, numberTween, spring, velocityAt, type Animation } from './animation';
 import type { Ease } from './easing';
 import type { SpringPhysics } from './spring';
 
-/** How a value moves to a new target. */
+/** How a value moves to a new target; `delay` ms held first (GSAP's and Motion's `delay`). */
 export type Transition =
-  | { readonly type: 'spring'; readonly physics: Omit<SpringPhysics, 'velocity'> }
-  | { readonly type: 'tween'; readonly duration: number; readonly ease: Ease }
+  | {
+      readonly type: 'spring';
+      readonly physics: Omit<SpringPhysics, 'velocity'>;
+      readonly delay?: number;
+    }
+  | {
+      readonly type: 'tween';
+      readonly duration: number;
+      readonly ease: Ease;
+      readonly delay?: number;
+    }
   /** At once: reduced motion, or an instant state. */
   | { readonly type: 'instant' };
 
@@ -43,19 +52,22 @@ export function retarget(track: Track, target: number, now: number, transition: 
   if (target === track.target) return track;
   const from = valueOf(track, now);
   if (transition.type === 'instant' || from === target) return at(target, now);
+  const wait = transition.delay ?? 0;
   if (transition.type === 'tween') {
     return {
-      animation: numberTween(from, target, {
-        duration: transition.duration,
-        ease: transition.ease,
-      }),
+      animation: delayed(
+        numberTween(from, target, { duration: transition.duration, ease: transition.ease }),
+        wait
+      ),
       startedAt: now,
       target,
     };
   }
-  const velocity = isMoving(track, now) ? velocityAt(track.animation, now - track.startedAt) : 0;
+  // A delayed spring starts from rest: the value holds through the delay.
+  const velocity =
+    wait === 0 && isMoving(track, now) ? velocityAt(track.animation, now - track.startedAt) : 0;
   return {
-    animation: spring(from, target, { ...transition.physics, velocity }),
+    animation: delayed(spring(from, target, { ...transition.physics, velocity }), wait),
     startedAt: now,
     target,
   };

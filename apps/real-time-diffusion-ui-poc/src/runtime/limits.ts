@@ -3,6 +3,17 @@
  * duration, share and count the presenter and input use, each row naming
  * what set it. Nothing in the runtime writes a number of its own.
  */
+/**
+ * The poses feedback takes (docs/RTD_ANIMATION.md §4): the choice the pointer
+ * presses or points at, the one the keyboard focuses, and the two a snap
+ * transition leaves returning behind a pointer crossing a row of answers.
+ */
+const FEEDBACK_POSES = 4;
+/** The rows an entrance may hold back: the site's largest, the join section's lead and routes; a unit test holds every composed entrance to it. */
+const ENTRANCE_ROWS = 7;
+/** Entrances a viewport can hold armed at once: the end of one host and the start of the next. */
+const ENTRANCES_ON_SCREEN = 2;
+
 export const RUNTIME = {
   /** Bumped when any row changes: a keyframe made under another version is stale. */
   version: 5,
@@ -47,14 +58,14 @@ export const RUNTIME = {
     spareLayers: 1,
     /** A frame's newer keyframe crossfades in for this long. */
     crossfadeMs: 220,
+    entranceRows: ENTRANCE_ROWS,
     /**
-     * Elements posed at once (docs/RTD_ANIMATION.md §4): the choice the
-     * pointer presses or points at, the one the keyboard focuses, and the two
-     * a snap transition leaves returning behind a pointer crossing a row of
-     * answers; ranked, so a fifth waits a snap for a slot. Fewer where the
-     * device's fragment uniforms hold fewer (ten vectors a pose).
+     * Elements posed at once (docs/RTD_ANIMATION.md §4): feedback, and the
+     * rows of the entrances a viewport holds armed at once. Fewer where the
+     * device's fragment uniforms hold fewer (ten vectors a pose); ranked, so
+     * feedback comes first.
      */
-    poses: 4,
+    poses: FEEDBACK_POSES + ENTRANCES_ON_SCREEN * ENTRANCE_ROWS,
   },
   drift: {
     /**

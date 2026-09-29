@@ -54,6 +54,8 @@ interface Common {
   readonly style: Style;
   /** What the element means to paint and to input; the components layer types it. */
   readonly meta?: unknown;
+  /** How it moves (docs/RTD_ANIMATION.md): nothing it paints, so no key reads it; the components layer types it. */
+  readonly motion?: unknown;
 }
 
 export interface BoxElement extends Common {

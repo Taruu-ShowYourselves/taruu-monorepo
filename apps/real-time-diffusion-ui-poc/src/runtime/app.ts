@@ -102,23 +102,29 @@ import {
 import {
   cubicBezier,
   drive,
+  entrances,
   faded,
   leaving,
   motionSheet,
   NO_MOTION,
+  NOT_SEEN,
   paletteMap,
   paletteOf,
   posesAt,
   progress,
+  restPose,
   rgbOfHex,
   TRANSITIONS,
   type Aim,
+  type EntranceRow,
   type Motion,
   type MotionSheet,
   type Pose,
   type Rgb,
+  type Seen,
   type Transition,
 } from '../engine/motion';
+import { entrancesOf, type Entrances } from './entrances';
 import { RUNTIME } from './limits';
 import { browserMeasurer } from './measure';
 import { startPainter, type PainterOverlay } from './painter';
@@ -137,10 +143,11 @@ const pressRgb = (name: keyof typeof press.colors): Rgb => PRESS_RGB.get(name) ?
 
 /**
  * The order the presenter's pose budget reads (docs/RTD_ANIMATION.md §4):
- * what the reader presses, then points at, then focuses, then what is
- * returning; nearer the viewport's centre first within each.
+ * what the reader presses, then points at, then focuses, then the rows of
+ * entrances, then what is returning; nearer the viewport's centre first
+ * within each.
  */
-const POSE_PRIORITY = { pressed: 0, hovered: 1, focused: 2, returning: 3 } as const;
+const POSE_PRIORITY = { pressed: 0, hovered: 1, focused: 2, entering: 3, returning: 4 } as const;
 const INK_SAMPLE: Record<Locale, string> = {
   he: 'אבגדהוזחטיכלמנסעפצקרשת',
   en: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
@@ -360,6 +367,20 @@ export async function main(): Promise<void> {
   let motion: Motion = NO_MOTION;
   let sheets = new Map<string, MotionSheet>();
   let choiceById = new Map<string, Choice>();
+  // The entrances (docs/RTD_ANIMATION.md §4): the hosts composed, their rows'
+  // paintings, and the hosts already seen - seen for good, across recomposes.
+  let entranceHosts: Entrances = { hosts: [], paintings: new Map() };
+  let seen: Seen = NOT_SEEN;
+  const rowById = new Map<string, EntranceRow>();
+  /** An entrance row's rest: the palette of the surface it sits on. */
+  const rowRest = (id: string): Pose => {
+    const painting = entranceHosts.paintings.get(id);
+    return restPose({
+      back: pressRgb(painting?.back ?? 'paper'),
+      fore: pressRgb(painting?.fore ?? 'ink'),
+      accent: pressRgb(painting?.accent ?? 'red'),
+    });
+  };
   const sheetOf = (choice: Choice): MotionSheet =>
     motionSheet(
       {
@@ -469,6 +490,9 @@ export async function main(): Promise<void> {
     }
     choiceById = new Map(choices.map((choice) => [choice.id, choice]));
     sheets = new Map(choices.map((choice) => [choice.id, sheetOf(choice)]));
+    entranceHosts = entrancesOf(laid, t.zoom);
+    rowById.clear();
+    for (const host of entranceHosts.hosts) for (const row of host.rows) rowById.set(row.id, row);
     painter.page(laid, overlays, generation);
     const live = new Map([...overlayFrames, ...frames].map((planned) => [planned.key, planned]));
     for (const [key, entry] of held) {
@@ -1079,9 +1103,29 @@ export async function main(): Promise<void> {
       x: number;
       y: number;
       scale: number;
+      opacity: number;
       back: Rgb;
       fore: Rgb;
     }[],
+    /** The entrances (docs/RTD_ANIMATION.md §4): each host, its rows, and the hosts seen - when each played. */
+    entrances: {
+      hosts: [] as readonly {
+        id: string;
+        top: number;
+        bottom: number;
+        threshold: number;
+        ms: number;
+        rise: number;
+        rows: readonly {
+          id: string;
+          top: number;
+          bottom: number;
+          delayMs: number;
+          fades: boolean;
+        }[];
+      }[],
+      seen: {} as Readonly<Record<string, number>>,
+    },
     /** Whether the nav dock stands over the page (§13.6). */
     dock: 'hidden' as 'hidden' | 'shown',
     /** The frame plan: each frame's key and the rows and columns it shows, for a test to aim at a join. */
@@ -1100,6 +1144,9 @@ export async function main(): Promise<void> {
   (globalThis as { __rtd?: typeof stats }).__rtd = stats;
   /** The plan the stats describe: a recompose plans afresh even where the keys and count hold, and its clips move. */
   let statsPlanned: readonly PlannedFrame[] | null = null;
+  /** The entrances and the seen hosts the stats describe, rebuilt only when either changes. */
+  let statsEntrances: Entrances | null = null;
+  let statsSeen: Seen | null = null;
   /**
    * A keyframe's weight: in over its fade; a stale one leaving, out over the
    * same fade, so the pair stays a convex combination (1 - t), t (§7); a
@@ -1166,6 +1213,40 @@ export async function main(): Promise<void> {
     }
     if (interaction.focusVisible && interaction.focus !== null) {
       aim(interaction.focus, 'focus', POSE_PRIORITY.focused);
+    }
+    // The entrances: held back while armed on screen, played once seen with
+    // their keyframes there; under reduced motion nothing is held back.
+    const viewTop = interaction.scroll.y;
+    const viewBottom = viewTop + grid.height;
+    if (reducedMotion.matches) {
+      if (entranceHosts.hosts.some(({ id }) => !seen.has(id))) {
+        seen = new Map([
+          ...seen,
+          ...entranceHosts.hosts.map(({ id }): [string, number] => [id, now]),
+        ]);
+      }
+    } else {
+      const played = entrances({
+        hosts: entranceHosts.hosts,
+        seen,
+        view: { top: viewTop, bottom: viewBottom },
+        painted: (host) => {
+          const from = Math.max(viewTop, host.rect.y);
+          const to = Math.min(viewBottom, host.rect.y + host.rect.height);
+          return frames.every(
+            ({ key, clip }) => clip.bottom <= from || clip.top >= to || held.has(key)
+          );
+        },
+        rest: (row) => rowRest(row.id),
+        ease: cubicBezier(press.motion.ease),
+        now,
+      });
+      seen = played.seen;
+      for (const entering of played.aims) {
+        if (priority.has(entering.id)) continue;
+        priority.set(entering.id, POSE_PRIORITY.entering);
+        aims.push(entering);
+      }
     }
     motion = drive(motion, aims, now);
 
@@ -1251,15 +1332,46 @@ export async function main(): Promise<void> {
     const centre = top + grid.height / 2;
     // A rank's span: past any distance on the page, so priority orders first.
     const span = (laid.rect.height || grid.height) + grid.height;
+    // Within a class, nearer the centre first; an entrance's rows smaller first,
+    // since the shader takes the first pose over a point and a row may lie
+    // over a larger one (a chapter's copy over its evidence layer).
     const rank = (id: string) => {
-      const choice = choiceById.get(id);
-      const distance = choice
-        ? Math.abs(choice.body.y + choice.body.height / 2 - centre)
-        : Infinity;
-      return (priority.get(id) ?? POSE_PRIORITY.returning) * span + distance;
+      const order = priority.get(id) ?? POSE_PRIORITY.returning;
+      const row = rowById.get(id);
+      if (row && order === POSE_PRIORITY.entering) {
+        return order * span + (row.body.width * row.body.height) / grid.width;
+      }
+      const body = choiceById.get(id)?.body ?? row?.body;
+      const distance = body ? Math.abs(body.y + body.height / 2 - centre) : Infinity;
+      return order * span + distance;
     };
     const posed = posesAt(motion, now, rank);
     const poses = posed.flatMap(({ id, pose }): ShownPose[] => {
+      // A move lands on whole texels, so a moved label is not resampled soft.
+      const move = {
+        x: Math.round(pose.x),
+        y: Math.round(pose.y),
+        scale: pose.scale,
+        rotate: pose.rotate,
+      };
+      const row = rowById.get(id);
+      if (row) {
+        const rest = rowRest(id);
+        const paper = rest.back;
+        const map = faded(paletteMap(paletteOf(rest), paletteOf(pose)), pose.opacity, paper);
+        return [
+          {
+            space: 'document',
+            clip: true,
+            paper,
+            body: row.body,
+            box: row.body,
+            move,
+            rest: map,
+            variant: map,
+          },
+        ];
+      }
       const choice = choiceById.get(id);
       const sheet = sheets.get(id);
       if (!choice || !sheet) return [];
@@ -1272,15 +1384,11 @@ export async function main(): Promise<void> {
       return [
         {
           space: choice.space,
+          clip: false,
+          paper: knockout,
           body: shift(choice.body),
           box: shift(choice.rect),
-          // A move lands on whole texels, so a pressed label is not resampled soft.
-          move: {
-            x: Math.round(pose.x),
-            y: Math.round(pose.y),
-            scale: pose.scale,
-            rotate: pose.rotate,
-          },
+          move,
           rest: faded(paletteMap(paletteOf(sheet.rest), to), pose.opacity, knockout),
           variant: faded(paletteMap(paletteOf(variantPose), to), pose.opacity, knockout),
         },
@@ -1291,9 +1399,34 @@ export async function main(): Promise<void> {
       x: pose.x,
       y: pose.y,
       scale: pose.scale,
+      opacity: pose.opacity,
       back: pose.back,
       fore: pose.fore,
     }));
+    if (statsEntrances !== entranceHosts) {
+      statsEntrances = entranceHosts;
+      stats.entrances.hosts = entranceHosts.hosts.map(
+        ({ id, rect, threshold, ms, rise, rows }) => ({
+          id,
+          top: rect.y,
+          bottom: rect.y + rect.height,
+          threshold,
+          ms,
+          rise,
+          rows: rows.map((row) => ({
+            id: row.id,
+            top: row.body.y,
+            bottom: row.body.y + row.body.height,
+            delayMs: row.delayMs,
+            fades: row.fades,
+          })),
+        })
+      );
+    }
+    if (statsSeen !== seen) {
+      stats.entrances.seen = Object.fromEntries(seen);
+      statsSeen = seen;
+    }
 
     stats.hover = interaction.painted?.id ?? null;
     stats.painted = interaction.painted;

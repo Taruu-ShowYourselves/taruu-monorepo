@@ -175,6 +175,37 @@ const ROLES: ReadonlySet<string> = new Set([
   'section',
 ]);
 
+/**
+ * An entrance (docs/RTD_ANIMATION.md §4): the site's `<Reveal />` and its
+ * `[data-armed]:not([data-seen])` rules. From when its host is composed, the
+ * rows are held back; the first time `threshold` of the host is on screen
+ * with its keyframes there, each row rises `riseCss` CSS px (a row that
+ * `fades` does not rise) and fades in from the paper over `ms`, after its
+ * own delay. Played once; under reduced motion, never held back.
+ */
+export interface Entrance {
+  readonly threshold: number;
+  readonly ms: number;
+  readonly riseCss: number;
+  readonly rows: readonly {
+    readonly id: string;
+    readonly delayMs: number;
+    readonly fades?: true;
+  }[];
+}
+
+/** What an element declares of its motion. */
+export interface Motion {
+  readonly entrance?: Entrance;
+}
+
+/** An element's entrance, where it hosts one. */
+export const entranceOf = (element: Element): Entrance | null => {
+  const motion = element.motion;
+  if (typeof motion !== 'object' || motion === null) return null;
+  return (motion as Motion).entrance ?? null;
+};
+
 export const metaOf = (element: Element): Meta | null => {
   const meta = element.meta;
   if (typeof meta !== 'object' || meta === null) return null;

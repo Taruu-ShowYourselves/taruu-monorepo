@@ -254,6 +254,17 @@ describe('the live value', () => {
     expect(retarget(back, 0, 60, { type: 'spring', physics })).toBe(back);
     expect(valueOf(retarget(back, 5, 60, { type: 'instant' }), 60)).toBe(5);
   });
+
+  it('holds where it is through a delay, then moves', () => {
+    const tween = { type: 'tween', duration: 100, ease: (t: number) => t, delay: 50 } as const;
+    const late = retarget(at(0), 1, 0, tween);
+    expect(valueOf(late, 40)).toBe(0);
+    expect(valueOf(late, 100)).toBeCloseTo(0.5, 9);
+    expect(valueOf(late, 150)).toBe(1);
+    const sprung = retarget(at(0), 1, 0, { type: 'spring', physics, delay: 50 });
+    expect(valueOf(sprung, 50)).toBe(0);
+    expect(valueOf(sprung, 80)).toBeGreaterThan(0);
+  });
 });
 
 describe('the colour mix', () => {

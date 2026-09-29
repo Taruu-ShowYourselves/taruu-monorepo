@@ -125,6 +125,19 @@ export const CLAIM = {
   phoneCardGapRem: 0.22,
   phoneCardPadRem: { vertical: 0.6, horizontal: 0.7 },
   phoneKickerRem: 0.5,
+  /**
+   * The entrance (`ThesisChapters.module.css`, "Entrance", armed by
+   * `<Reveal />` at its default threshold): the copy's children rise 18 px
+   * and fade in over 0.65 s on `--np-ease`, 120 ms apart; the evidence layer
+   * behind them fades in after 80 ms.
+   */
+  entrance: {
+    threshold: 0.25,
+    ms: 650,
+    riseCss: 18,
+    copyDelaysMs: [0, 120, 240],
+    stageDelayMs: 80,
+  },
 } as const;
 
 /** The signed track's length in score points: −100 to +100. */
@@ -406,27 +419,36 @@ export function chapterCopy(
       ),
       ...(beat.note !== undefined
         ? [
-            inked('soft', { maxWidth: t.ch(noteFont, CLAIM.noteCh) }, [
-              text(runsOf(beat.note, noteFont), {
-                lineHeight: noteFont.sizePx * CLAIM.noteLead,
-                textAlign: 'center',
-                balance: 0.5,
-              }),
-            ]),
+            inked(
+              'soft',
+              { maxWidth: t.ch(noteFont, CLAIM.noteCh) },
+              [
+                text(runsOf(beat.note, noteFont), {
+                  lineHeight: noteFont.sizePx * CLAIM.noteLead,
+                  textAlign: 'center',
+                  balance: 0.5,
+                }),
+              ],
+              { id: `claim:${index}:note` }
+            ),
           ]
         : []),
-      box({ margin: { top: r.rem(CLAIM.ctaTopRem) } }, [
-        door(t, `${chapterDoor_.label}${EN_SPACE}${CHAPTER_CTA_COPY[locale].glyph}`, {
-          id: `claim:${index}:door`,
-          target: { kind: 'leaves', path: chapterDoor_.path },
-          face: 'meta',
-          step: SMALL,
-          padding: {
-            vertical: ctaFont.sizePx * CLAIM.ctaPadEm.vertical,
-            horizontal: ctaFont.sizePx * CLAIM.ctaPadEm.horizontal,
-          },
-        }),
-      ]),
+      box(
+        { margin: { top: r.rem(CLAIM.ctaTopRem) } },
+        [
+          door(t, `${chapterDoor_.label}${EN_SPACE}${CHAPTER_CTA_COPY[locale].glyph}`, {
+            id: `claim:${index}:door`,
+            target: { kind: 'leaves', path: chapterDoor_.path },
+            face: 'meta',
+            step: SMALL,
+            padding: {
+              vertical: ctaFont.sizePx * CLAIM.ctaPadEm.vertical,
+              horizontal: ctaFont.sizePx * CLAIM.ctaPadEm.horizontal,
+            },
+          }),
+        ],
+        { id: `claim:${index}:cta` }
+      ),
     ],
     { id: `claim:copy:${index}` }
   );
@@ -458,11 +480,29 @@ export function claim(
     : stacking
       ? [stackedStage(r, words, cards, stacking, frame)]
       : scatteredStage(r, words, cards, frame);
+  const { entrance } = CLAIM;
+  // The copy's children, each chapter's in its order: the head, the note where there is one, the door.
+  const copyRows = copies.flatMap((copy) =>
+    copy.children.flatMap((child, index) =>
+      child.id === undefined ? [] : [{ id: child.id, delayMs: entrance.copyDelaysMs[index] ?? 0 }]
+    )
+  );
   return section(
     t,
     {
       id: 'claim',
       surface: 'paper-2',
+      entrance: {
+        threshold: entrance.threshold,
+        ms: entrance.ms,
+        riseCss: entrance.riseCss,
+        rows: [
+          ...(scored
+            ? [{ id: 'claim:stage', delayMs: entrance.stageDelayMs, fades: true as const }]
+            : []),
+          ...copyRows,
+        ],
+      },
       full: true,
       frameHeight: frame.height,
       // The chapter is full-bleed: its field scatters to the frame's edges, not the container's.

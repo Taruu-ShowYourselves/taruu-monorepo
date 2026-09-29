@@ -139,13 +139,40 @@ crossfade within their stack; nothing under them is combined in. The box a
 palette prints in is the choice's own box, the rect its painted variant
 fills; the body that moves is its cell.
 
-**Scroll and reveal.** The driver reads each section's progress through the
+**Entrances** (`engine/motion/entrance.ts`, `runtime/entrances.ts`). The
+site's `<Reveal />`: a section declares its entrance beside its composition
+(`SectionProps.entrance`: the observer's threshold, the duration, the rise
+in CSS px and each row's delay, read off the section's component with the
+source beside each number), and its rows are boxes inside it, found by id in
+the laid tree. The reducer is pure. A host on screen and not yet seen holds
+its rows at opacity 0, lowered by the rise (a row that `fades`, a backdrop,
+is not lowered). It plays once its on-screen share, IntersectionObserver's
+ratio, reaches the share it plays at (its threshold, or the most of it the
+view can hold when it is taller than its threshold allows, so no host stays
+hidden) and the keyframes over its band are held. From then it is seen for
+good: each row tweens to rest over the host's duration after its own delay,
+on the site's ease, and is dropped settled. Rows are poses clipped to their
+bodies: a row reads only inside its own body, and where its lowered body
+leaves the top of its box, it shows what lies under it. Reduced motion
+marks every host seen at once.
+
+What lies under a row is the model's painting of its section with every
+entrance row left unprinted: the before frame, the rest frame's sibling
+under `${rest}:b`, sketched with the rows unprinted and ordered at the rest
+frame's phase once the rest frame is held. Before frames are prefetched
+behind the rest frames ahead of the scroll, and each is kept until its
+host's last row settles. The shader reads before layers at the unmoved point,
+only inside an entrance row's body, and shows `mix(under, row, opacity)`,
+where `under` is the before frame where one is held and the section's paper
+where none is; a row whose before frames are not all held shows the paper.
+Drift does not re-phase a frame under a host that is armed or playing, so
+the before frame and the rest frame share their noise.
+
+**Scroll progress.** The driver reads each section's progress through the
 viewport (0 as its top meets the viewport's bottom, 1 as its bottom leaves
 the top: ScrollTrigger's `top bottom` to `bottom top`) and samples any
-timeline the section declares at that progress. A section entering the view
-the first time plays its reveal: its rows fade and rise from the paper,
-staggered from the top (`stagger`, `from: 'start'`), over the site's reveal
-transition.
+timeline the section declares at that progress: the homepage's
+scroll-driven opening (`CinematicIntro`, `HomepageExperience`).
 
 **Layout.** On a recompose, a choice whose body moved plays from its old box
 to its new one: its pose starts at the old offset and scale and springs to
@@ -156,12 +183,14 @@ while its exit pose plays, then goes.
 
 ## 5. Budget and performance
 
-A layer takes three uniform vectors and a pose ten (body, box, warp, space,
-two palette maps of three). The presenter reads the device's
-`MAX_FRAGMENT_UNIFORM_VECTORS` when it compiles and takes `RUNTIME.present.poses`
-(four: the pressed or pointed choice, the focused one, and two a snap leaves
-returning), or fewer where the device holds fewer; WebGL2's guaranteed 224
-holds 32 layers and 12 poses. The shader tests at most two passes over the
+A layer takes three uniform vectors and a pose ten (body, box, warp, its
+paper with its flags and opacity, two palette maps of three). The presenter
+reads the device's `MAX_FRAGMENT_UNIFORM_VECTORS` when it compiles and takes
+`RUNTIME.present.poses` (eighteen: four for feedback - the pressed or pointed
+choice, the focused one, and two a snap leaves returning - and seven rows for
+each of the two entrances a view can show at once), or fewer where the device
+holds fewer; WebGL2's guaranteed 224 holds 32 layers and 12 poses. Feedback
+ranks first; entrance rows past the budget show at rest. The shader tests at most two passes over the
 poses per space, then one 3×3 map per layer read. The driver's work per tick
 is one retarget per changed aim and one sample per moving pose. Nothing in
 the engine asks the model for pixels. A3 holds with the pose layer on.
@@ -188,7 +217,12 @@ variant can land; pressed, it moves down one hair rule; left while held, it
 returns to rest within the snap and its pose is dropped; with reduced motion
 the pose is the hover's at once; the document stays one canvas. A17: a
 section entering the viewport the first time reveals its rows in order from
-the top; scrolled back, it does not again.
+the top: while armed, every row is held at the paper, lowered by the rise;
+once in, each row starts after its own delay and within half its tween of
+it, and the last is at rest and dropped within its delay and the tween;
+scrolled away and back, nothing is held back or played again; with reduced
+motion every host is seen at once and no row is held; the document stays
+one canvas.
 
 ## 8. Landing order
 
@@ -196,8 +230,11 @@ the top; scrolled back, it does not again.
    Standing.
 2. Poses, palette maps, motion sheets, the driver and the presenter's pose
    layer, in place of the lift. A16. Standing.
-3. Scroll progress and reveal. A17.
-4. Layout and presence.
+3. Entrances: the reducer, the declarations, row poses clipped to their
+   bodies with the paper under them. A17. Standing. Then the before frame
+   under them.
+4. Scroll progress: the opening's scroll-driven timelines.
+5. Layout and presence.
 
 Open: the state sheet's `.topicLink` and `.sourceLink` hovers print the
 label red where the site turns only the underline red
@@ -248,3 +285,4 @@ CHANGELOG and the npm source of `motion-dom`, `framer-motion`, `motion-utils`
 | Reviewer | Scope | Date | Outcome |
 |---|---|---|---|
 | Plan agent (second opinion) | Pose layer, handover with painted variants, colour transform on model pixels, stacking, uniform budget, driver | 2026-09-29 | Incorporated: per-layer palette maps, mirrored vacated reads, covering-stack crossfade, priority ranking, device uniform check, whole-texel moves, touch-scroll press |
+| Plan agent (second opinion) | Entrance rows' underlay: the before frame's shape, its seam against the rest frame, uniform packing, derived keys, layer capacity and order, the hover crossfade and overlays | 2026-09-30 | Incorporated: one before frame per section, its phase from the rest frame, drift held under armed and playing hosts, opacity packed beside the pose's flags, one parser for derived keys, before frames kept to the last row's settle and prefetched behind the rest frames, a per-row flag for a complete underlay |

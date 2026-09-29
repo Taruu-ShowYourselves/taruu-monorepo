@@ -9,7 +9,8 @@
  * the rate holds - and the plain look, a hidden page and reduced motion do not,
  * A10 a choice pointed at past the dwell has its hover painted as a sibling
  * keyframe of the frames it crosses, shown over them and left at once, A16 a
- * choice answers the pointer within a frame (docs/RTD_ANIMATION.md §7), A11
+ * choice answers the pointer within a frame (docs/RTD_ANIMATION.md §7), A17
+ * a section entering the view reveals its rows once (the same §7), A11
  * the nav dock stands over the locality desk and not over the opening, its
  * choices there only while it stands, A7 the section census of the readable
  * page against the canvas's plan (§13.10).
@@ -97,15 +98,37 @@ interface Stats {
     readonly x: number;
     readonly y: number;
     readonly scale: number;
+    readonly opacity: number;
     readonly back: Rgb;
     readonly fore: Rgb;
   }[];
+  /** The entrances: each host, its rows, and the hosts seen - when each played. */
+  readonly entrances: {
+    readonly hosts: readonly EntranceHost[];
+    readonly seen: Readonly<Record<string, number>>;
+  };
   /** Whether the nav dock stands over the page. */
   readonly dock: 'hidden' | 'shown';
   /** Layers the presenter holds; keyframes it could not hold on arrival; joins cut through a crossing. */
   readonly layers: number;
   readonly dropped: number;
   readonly hardJoins: number;
+}
+
+interface EntranceHost {
+  readonly id: string;
+  readonly top: number;
+  readonly bottom: number;
+  readonly threshold: number;
+  readonly ms: number;
+  readonly rise: number;
+  readonly rows: readonly {
+    readonly id: string;
+    readonly top: number;
+    readonly bottom: number;
+    readonly delayMs: number;
+    readonly fades: boolean;
+  }[];
 }
 
 const stats = (page: Page) => page.evaluate(() => (globalThis as { __rtd?: Stats }).__rtd ?? null);
@@ -1034,6 +1057,105 @@ test.describe('the canvas homepage', () => {
         expect(instant?.back[i]).toBeCloseTo(channel, 0);
       });
       await helper.close();
+      await expectCensus(page);
+    });
+
+    test('A17: a section entering the view the first time reveals its rows, each after its delay; scrolled back, it does not again; reduced motion shows every row at once', async ({
+      page,
+    }) => {
+      test.setTimeout(KEYFRAME_MS * 4);
+      await page.goto('/zero');
+      await settled(page);
+      await allFrames(page);
+      const rtd = (await stats(page))!;
+      const host = rtd.entrances.hosts.find(({ id }) => id === 'join')!;
+      expect(host).toBeDefined();
+      expect(rtd.entrances.seen[host.id]).toBeUndefined();
+      const ids = host.rows.map(({ id }) => id);
+      const height = host.bottom - host.top;
+      // The share it plays at: its threshold, or the most of it the view holds.
+      const due = Math.min(host.threshold, rtd.gridHeight / height);
+      await page.mouse.move(1, 1);
+      // A sliver on screen, under the share it plays at: armed, every row at the paper, lowered.
+      await wheelTo(page, host.top - rtd.gridHeight + (height * due) / 2);
+      const armed = (await stats(page))!;
+      expect(armed.entrances.seen[host.id]).toBeUndefined();
+      for (const row of host.rows) {
+        const pose = armed.poses.find(({ id }) => id === row.id);
+        expect(pose?.opacity).toBe(0);
+        expect(pose?.y).toBeCloseTo(row.fades ? 0 : host.rise, 3);
+      }
+      // Wheeled in: it plays once, each row starting after its own delay and
+      // within half its tween of it, all at rest and dropped when the last is done.
+      const watch = (hostId: string, rowIds: readonly string[]) =>
+        page.evaluate(
+          ([id, rows, limit]) =>
+            new Promise<{
+              seenAt: number | undefined;
+              first: Record<string, number>;
+              doneAt: number;
+            }>((resolve) => {
+              const first: Record<string, number> = {};
+              const start = performance.now();
+              const step = (at: number) => {
+                const now = (globalThis as { __rtd?: Stats }).__rtd!;
+                for (const pose of now.poses) {
+                  if (rows.includes(pose.id) && pose.opacity > 0 && first[pose.id] === undefined)
+                    first[pose.id] = at;
+                }
+                const seenAt = now.entrances.seen[id];
+                const posed = now.poses.some((pose) => rows.includes(pose.id));
+                if ((seenAt !== undefined && !posed) || at - start > limit) {
+                  resolve({ seenAt, first, doneAt: at });
+                  return;
+                }
+                requestAnimationFrame(step);
+              };
+              requestAnimationFrame(step);
+            }),
+          [hostId, rowIds, KEYFRAME_MS] as const
+        );
+      const playing = watch(host.id, ids);
+      await wheelTo(page, host.top);
+      const played = await playing;
+      expect(played.seenAt).toBeDefined();
+      const seenAt = played.seenAt!;
+      const frame = 1000 / MIN_FPS;
+      for (const row of host.rows) {
+        const started = played.first[row.id];
+        expect(started, row.id).toBeDefined();
+        expect(started! - seenAt, row.id).toBeGreaterThanOrEqual(row.delayMs - frame);
+        expect(started! - seenAt, row.id).toBeLessThanOrEqual(row.delayMs + host.ms / 2);
+      }
+      const last = Math.max(...host.rows.map(({ delayMs }) => delayMs));
+      expect(played.doneAt - seenAt).toBeLessThanOrEqual(last + host.ms + 4 * frame);
+      // Scrolled away and back: nothing is held back or played again.
+      await wheelTo(page, host.top - rtd.gridHeight * 2);
+      const again = watch(host.id, ids);
+      await wheelTo(page, host.top);
+      const replay = await again;
+      expect(Object.keys(replay.first)).toEqual([]);
+      expect(replay.seenAt).toBe(seenAt);
+      // Reduced motion: every host is seen at once, and no row is ever held back.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.waitForFunction(
+        (all) => {
+          const seen = (globalThis as { __rtd?: Stats }).__rtd?.entrances.seen ?? {};
+          return all.every((id) => seen[id] !== undefined);
+        },
+        rtd.entrances.hosts.map(({ id }) => id),
+        { timeout: RUNTIME.present.crossfadeMs * 4 }
+      );
+      const farther = rtd.entrances.hosts.find(
+        ({ id }) => id !== host.id && !(id in rtd.entrances.seen)
+      )!;
+      expect(farther).toBeDefined();
+      const shown = watch(
+        farther.id,
+        farther.rows.map(({ id }) => id)
+      );
+      await wheelTo(page, farther.top);
+      expect(Object.keys((await shown).first)).toEqual([]);
       await expectCensus(page);
     });
 

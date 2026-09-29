@@ -11,3 +11,4 @@ export * from './pose';
 export * from './palette';
 export * from './sheet';
 export * from './drive';
+export * from './entrance';

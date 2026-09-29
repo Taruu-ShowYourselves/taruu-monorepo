@@ -25,6 +25,7 @@ import {
   runsOf,
   section,
   text,
+  withId,
   type Locale,
   type Theme,
 } from '../components';
@@ -100,6 +101,18 @@ const MAP = {
   stackBelowPx: 800,
   /** A pin's hit target: the layout's floor, 44 CSS px (the site's is a 16-unit disc). */
   hitPx: 44,
+  /**
+   * The entrance (`IsraelMapDesk.module.css`, "Entrance", its own observer
+   * at 0.25): the reading column's children rise 14 px and fade in over
+   * 0.6 s on `--np-ease`, 80 ms apart; the map after 120 ms.
+   */
+  entrance: {
+    threshold: 0.25,
+    ms: 600,
+    riseCss: 14,
+    columnDelaysMs: [0, 80, 160, 240, 320],
+    mapDelayMs: 120,
+  },
 } as const;
 
 /** The type steps the desk sets its small faces at. */
@@ -442,13 +455,16 @@ export function mapDesk(
       ...(stacked ? { alignSelf: 'stretch' } : { width: columnWidth, shrink: 0 }),
     },
     [
-      head,
-      figures(r, words, map.stats),
+      withId(head, 'map-desk:head'),
+      withId(figures(r, words, map.stats), 'map-desk:figures'),
       ...(current === null
         ? [
-            inked('soft', {}, [
-              text(runsOf(words.empty, emptyFont), { lineHeight: t.lineHeight(emptyFont) }),
-            ]),
+            inked(
+              'soft',
+              {},
+              [text(runsOf(words.empty, emptyFont), { lineHeight: t.lineHeight(emptyFont) })],
+              { id: 'map-desk:empty' }
+            ),
           ]
         : [docket(r, locale, words, current), townList(r, words, map.pins, current, held)]),
     ],
@@ -472,11 +488,25 @@ export function mapDesk(
     [reading, mapColumn],
     { id: 'map-desk:inner' }
   );
+  const { entrance } = MAP;
   return section(
     t,
     {
       id: 'map-desk',
       surface: 'paper',
+      entrance: {
+        threshold: entrance.threshold,
+        ms: entrance.ms,
+        riseCss: entrance.riseCss,
+        rows: [
+          ...reading.children.flatMap((child, index) =>
+            child.id === undefined
+              ? []
+              : [{ id: child.id, delayMs: entrance.columnDelaysMs[index] ?? 0 }]
+          ),
+          { id: 'map-desk:field', delayMs: entrance.mapDelayMs },
+        ],
+      },
       // A sheet (`main > section`): a viewport tall, the dock reserved above the rule.
       full: true,
       frameHeight: frame.height,

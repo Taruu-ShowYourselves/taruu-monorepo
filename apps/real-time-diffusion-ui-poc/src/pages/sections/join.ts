@@ -78,6 +78,20 @@ export const JOIN = {
   ctaFont: { minRem: 0.68, vw: 0.82, maxRem: 0.78 },
   ctaWeight: 800,
   ctaTopRem: 0.35,
+  /**
+   * The entrance (`HowToJoin.module.css`, "Entrance", armed by `<Reveal />`
+   * at its default threshold): the lead's rows and the routes rise 16 px and
+   * fade in over 0.6 s on `--np-ease`, the lead's children 90 ms apart, the
+   * first two routes after 240 and 380 ms; the stylesheet names no delay for
+   * a third, so it plays at once.
+   */
+  entrance: {
+    threshold: 0.25,
+    ms: 600,
+    riseCss: 16,
+    leadDelaysMs: [0, 90, 180, 270],
+    routeDelaysMs: [240, 380],
+  },
 } as const;
 
 /** Where the site keeps the routes' plates. */
@@ -146,6 +160,7 @@ export function join(t: Theme, locale: Locale, frame: FrameSize): BoxElement {
     styled(r, words.kicker, JOIN.kickerFont, 'meta', JOIN.kickerWeight, {
       ink: 'red',
       align: 'center',
+      id: 'join:kicker',
     }),
     styled(r, words.headline, JOIN.headlineFont, 'display', JOIN.headlineWeight, {
       align: 'center',
@@ -153,12 +168,17 @@ export function join(t: Theme, locale: Locale, frame: FrameSize): BoxElement {
       id: 'join:headline',
       lead: 'tight',
     }),
-    inked('soft', { alignSelf: 'center' }, [
-      styled(r, words.standfirst, JOIN.standfirstFont, 'body', undefined, {
-        align: 'center',
-        ch: JOIN.standfirstCh,
-      }),
-    ]),
+    inked(
+      'soft',
+      { alignSelf: 'center' },
+      [
+        styled(r, words.standfirst, JOIN.standfirstFont, 'body', undefined, {
+          align: 'center',
+          ch: JOIN.standfirstCh,
+        }),
+      ],
+      { id: 'join:standfirst' }
+    ),
     row(
       {
         gap: r.fl(JOIN.actionsGap),
@@ -178,7 +198,8 @@ export function join(t: Theme, locale: Locale, frame: FrameSize): BoxElement {
           target: { kind: 'leaves', path: JOIN_ASIDE },
           role: 'meta',
         }),
-      ]
+      ],
+      { id: 'join:actions' }
     ),
   ]);
   const grid = stacked
@@ -196,16 +217,36 @@ export function join(t: Theme, locale: Locale, frame: FrameSize): BoxElement {
         },
         routes
       );
-  return section(t, sheet(t, frame, { id: 'join' }), [
-    column(
-      {
-        gap: r.fl(JOIN.innerGap),
-        alignSelf: 'center',
-        width: '100%',
-        maxWidth: r.rem(JOIN.innerMaxRem),
-        align: 'stretch',
+  const { entrance } = JOIN;
+  const leadRows = ['join:kicker', 'join:headline', 'join:standfirst', 'join:actions'];
+  return section(
+    t,
+    sheet(t, frame, {
+      id: 'join',
+      entrance: {
+        threshold: entrance.threshold,
+        ms: entrance.ms,
+        riseCss: entrance.riseCss,
+        rows: [
+          ...leadRows.map((id, index) => ({ id, delayMs: entrance.leadDelaysMs[index] ?? 0 })),
+          ...words.routes.map((route, index) => ({
+            id: `join:route:${route.href}`,
+            delayMs: entrance.routeDelaysMs[index] ?? 0,
+          })),
+        ],
       },
-      [lead, grid]
-    ),
-  ]);
+    }),
+    [
+      column(
+        {
+          gap: r.fl(JOIN.innerGap),
+          alignSelf: 'center',
+          width: '100%',
+          maxWidth: r.rem(JOIN.innerMaxRem),
+          align: 'stretch',
+        },
+        [lead, grid]
+      ),
+    ]
+  );
 }

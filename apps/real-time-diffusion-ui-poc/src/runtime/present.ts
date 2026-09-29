@@ -14,6 +14,7 @@
  * is uploaded; a pixel no frame covers presents nothing.
  */
 
+import type { Rgb } from '../engine/motion/mix';
 import type { Affine } from '../engine/motion/palette';
 import type { Rect } from '../layout';
 import { RUNTIME } from './limits';
@@ -59,6 +60,10 @@ export const drawOrder = (frames: readonly Shown[]): Shown[] =>
  */
 export interface ShownPose {
   readonly space: 'document' | 'viewport';
+  /** Moved within its body only (an entrance's row rising into place): what enters from outside is its paper. */
+  readonly clip: boolean;
+  /** Its paper, code values: what a clipped body shows where nothing of it is. */
+  readonly paper: Rgb;
   readonly body: Rect;
   readonly box: Rect;
   readonly move: {
@@ -115,7 +120,7 @@ void main() {
 const FIXED_VECTORS = 4;
 /** Uniform vectors a layer takes: its rect, its bounds, its info. */
 const LAYER_VECTORS = 3;
-/** Uniform vectors a pose takes: body, box, warp, space and two palette maps of three. */
+/** Uniform vectors a pose takes: body, box, warp, its paper with its flags, and two palette maps of three. */
 const POSE_VECTORS = 10;
 /** The vectors of one palette map: its three columns, each with a row of the offset. */
 const AFFINE_VECTORS = 3;
@@ -150,7 +155,8 @@ ${
 uniform vec4 poseBox[${poses}];
 // the move: x, y, then cos and sin of the turn over the scale
 uniform vec4 poseWarp[${poses}];
-uniform float poseSpace[${poses}];
+// its paper, and its flags: 1 the viewport's space, 2 clipped to its body
+uniform vec4 posePaper[${poses}];
 uniform vec4 poseRest[${poses * AFFINE_VECTORS}];
 uniform vec4 poseVariant[${poses * AFFINE_VECTORS}];`
     : ''
@@ -166,36 +172,43 @@ bool inside(vec2 p, vec4 box) {
 
 // Where a point is read under the poses of a space: the pose whose moved
 // body holds it and the body point it shows; where a moved body left it, the
-// surface just past the body's nearest edge, mirrored in; else the point.
-struct Read { int pose; vec2 at; };
+// surface just past the body's nearest edge, mirrored in; a clipped body
+// shows its paper where nothing of it has entered yet; else the point.
+struct Read { int pose; vec2 at; bool blank; };
+
+int flagsOf(int i) { return int(posePaper[i].w + 0.5); }
+float spaceOf(int i) { return float(flagsOf(i) & 1); }
 
 Read readAt(vec2 p, float space) {
 ${
   poses > 0
     ? `  for (int i = 0; i < ${poses}; i++) {
     if (i >= poseCount) break;
-    if (poseSpace[i] != space) continue;
+    if (spaceOf(i) != space) continue;
     vec4 b = poseBody[i];
     vec4 w = poseWarp[i];
+    bool clipped = (flagsOf(i) & 2) == 2;
+    if (clipped && !inside(p, b)) continue;
     vec2 c = (b.xy + b.zw) * 0.5;
     vec2 d = p - c - w.xy;
     vec2 local = c + vec2(w.z * d.x + w.w * d.y, -w.w * d.x + w.z * d.y);
-    if (inside(local, b)) return Read(i, local);
+    if (inside(local, b)) return Read(i, local, false);
+    if (clipped) return Read(i, p, true);
   }
   for (int i = 0; i < ${poses}; i++) {
     if (i >= poseCount) break;
-    if (poseSpace[i] != space || !inside(p, poseBody[i])) continue;
+    if (spaceOf(i) != space || !inside(p, poseBody[i])) continue;
     vec4 b = poseBody[i];
     vec4 e = vec4(p.x - b.x, p.y - b.y, b.z - p.x, b.w - p.y);
     float nearest = min(min(e.x, e.y), min(e.z, e.w));
-    if (nearest == e.x) return Read(-1, vec2(2.0 * b.x - p.x, p.y));
-    if (nearest == e.y) return Read(-1, vec2(p.x, 2.0 * b.y - p.y));
-    if (nearest == e.z) return Read(-1, vec2(2.0 * b.z - p.x, p.y));
-    return Read(-1, vec2(p.x, 2.0 * b.w - p.y));
+    if (nearest == e.x) return Read(-1, vec2(2.0 * b.x - p.x, p.y), false);
+    if (nearest == e.y) return Read(-1, vec2(p.x, 2.0 * b.y - p.y), false);
+    if (nearest == e.z) return Read(-1, vec2(2.0 * b.z - p.x, p.y), false);
+    return Read(-1, vec2(p.x, 2.0 * b.w - p.y), false);
   }`
     : ''
 }
-  return Read(-1, p);
+  return Read(-1, p, false);
 }
 
 // A layer's pixel in its pose's palette: from the palette the layer was
@@ -238,6 +251,7 @@ void main() {
     // The layer holds the frame's painting in its top-left share.
     vec2 uv = (r.at - rect.xy) / rect.zw * bound.zw;
     vec3 painted = texture(frames, vec3(uv, info.y)).rgb;
+${poses > 0 ? '    if (r.blank) painted = posePaper[r.pose].rgb;' : ''}
     sum += info.x * reprinted(painted, r, (flags & 2) == 2);
     total += info.x;
     if (covers) covering = info.w;
@@ -257,6 +271,8 @@ function compile(gl: WebGL2RenderingContext, kind: number, source: string): WebG
 }
 
 const DEGREES = Math.PI / 180;
+/** An eight-bit channel's top: a code value over this is the texture's [0, 1]. */
+const CODE_VALUES = 255;
 
 /** The pose layer's uniforms for up to `slots` poses, packed as the shader reads them. */
 export function poseUniforms(poses: readonly ShownPose[], slots: number) {
@@ -264,7 +280,7 @@ export function poseUniforms(poses: readonly ShownPose[], slots: number) {
   const body = new Float32Array(Math.max(1, slots) * 4);
   const box = new Float32Array(Math.max(1, slots) * 4);
   const warp = new Float32Array(Math.max(1, slots) * 4);
-  const space = new Float32Array(Math.max(1, slots));
+  const paper = new Float32Array(Math.max(1, slots) * 4);
   const rest = new Float32Array(Math.max(1, slots) * AFFINE_VECTORS * 4);
   const variant = new Float32Array(Math.max(1, slots) * AFFINE_VECTORS * 4);
   const corners = (r: Rect) => [r.x, r.y, r.x + r.width, r.y + r.height];
@@ -283,11 +299,19 @@ export function poseUniforms(poses: readonly ShownPose[], slots: number) {
     body.set(corners(pose.body), i * 4);
     box.set(corners(pose.box), i * 4);
     warp.set([x, y, Math.cos(rotate * DEGREES) / scale, Math.sin(rotate * DEGREES) / scale], i * 4);
-    space[i] = pose.space === 'viewport' ? 1 : 0;
+    paper.set(
+      [
+        pose.paper[0] / CODE_VALUES,
+        pose.paper[1] / CODE_VALUES,
+        pose.paper[2] / CODE_VALUES,
+        (pose.space === 'viewport' ? 1 : 0) + (pose.clip ? 2 : 0),
+      ],
+      i * 4
+    );
     rest.set(columns(pose.rest), i * AFFINE_VECTORS * 4);
     variant.set(columns(pose.variant), i * AFFINE_VECTORS * 4);
   });
-  return { count: shown.length, body, box, warp, space, rest, variant };
+  return { count: shown.length, body, box, warp, paper, rest, variant };
 }
 
 export function createPresenter(canvas: HTMLCanvasElement): Presenter {
@@ -320,7 +344,7 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
     poseBody: at('poseBody'),
     poseBox: at('poseBox'),
     poseWarp: at('poseWarp'),
-    poseSpace: at('poseSpace'),
+    posePaper: at('posePaper'),
     poseRest: at('poseRest'),
     poseVariant: at('poseVariant'),
   };
@@ -414,7 +438,7 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
         gl.uniform4fv(u.poseBody, poses.body);
         gl.uniform4fv(u.poseBox, poses.box);
         gl.uniform4fv(u.poseWarp, poses.warp);
-        gl.uniform1fv(u.poseSpace, poses.space);
+        gl.uniform4fv(u.posePaper, poses.paper);
         gl.uniform4fv(u.poseRest, poses.rest);
         gl.uniform4fv(u.poseVariant, poses.variant);
       }
