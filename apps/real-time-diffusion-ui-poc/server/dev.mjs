@@ -145,8 +145,12 @@ function proxy(request, response) {
     }
   );
   forwarded.on('error', () => {
-    response.writeHead(502).end('The site is not running');
+    if (!response.headersSent) response.writeHead(502);
+    response.end('The site is not running');
   });
+  // A client that leaves mid-answer resets its socket: drop the upstream leg, never throw.
+  request.on('error', () => forwarded.destroy());
+  response.on('error', () => forwarded.destroy());
   request.pipe(forwarded);
 }
 
@@ -183,8 +187,13 @@ server.on('upgrade', (request, socket, head) => {
     for (const [name, value] of Object.entries(answer.headers)) lines.push(`${name}: ${value}`);
     socket.write(`${lines.join('\r\n')}\r\n\r\n`);
     if (upstreamHead.length) socket.write(upstreamHead);
+    // Either leg reset (a tab closed, the site's HMR restarted) closes the other; an
+    // unhandled socket error would take the whole dev server down.
+    upstreamSocket.on('error', () => socket.destroy());
+    socket.on('error', () => upstreamSocket.destroy());
     upstreamSocket.pipe(socket).pipe(upstreamSocket);
   });
+  socket.on('error', () => forwarded.destroy());
   forwarded.on('error', () => socket.destroy());
   forwarded.on('response', () => socket.destroy());
   if (head.length) forwarded.write(head);
