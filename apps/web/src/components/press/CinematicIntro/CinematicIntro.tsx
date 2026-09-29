@@ -32,6 +32,7 @@ import { INTRO_SOCIALS } from "@sync/civic/press/socials";
 import { bestCivicCity as bestCivicCityOf } from "@sync/civic/press/civic-score";
 import styles from "./CinematicIntro.module.css";
 import { easings } from "@sync/design-tokens/animations";
+import { homeSectionAttr } from '@sync/civic/press/home-sections';
 
 interface SignalSource {
   reactions: Record<string, number>;
@@ -1552,6 +1553,7 @@ export function CinematicIntro({
   return (
     <section
       ref={rootRef}
+      data-section={homeSectionAttr('opening')}
       className={`${styles.cinematic} ${shouldReduceMotion ? styles.reduced : ""} ${
         thesisOnly ? styles.thesisOnly : ""
       } ${openingOnly ? styles.openingRunway : ""} ${

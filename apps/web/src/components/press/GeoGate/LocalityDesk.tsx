@@ -18,6 +18,7 @@ import { easings } from '@sync/design-tokens/animations';
 import { LOCALITY_DESK_COPY } from './LocalityDesk.copy';
 import styles from './LocalityDesk.module.css';
 import { navRevealAttr } from '@sync/civic/press/nav-reveal';
+import { homeSectionAttr } from '@sync/civic/press/home-sections';
 
 /**
  * The locality desk - where the reader says which town's board they want.
@@ -149,6 +150,7 @@ export function LocalityDesk({ locale = 'he' }: { locale?: Locale }) {
   return (
     <section
       className={styles.desk}
+      data-section={homeSectionAttr('locality-desk')}
       data-locality-gate
       /* "hold": the pinned dock stands over this section while it is on
          screen and tucks away elsewhere - see Masthead's sentinel logic. */

@@ -15,6 +15,7 @@ import { chime } from '@/lib/feedback/chime';
 import type { Locale } from '@/lib/i18n';
 import { MAP_COPY as COPY } from '@sync/civic/press/IsraelMap.copy';
 import styles from './IsraelMapDesk.module.css';
+import { homeSectionAttr } from '@sync/civic/press/home-sections';
 
 export type { MapPin, MapStats } from '@sync/civic/press/map-pins';
 
@@ -348,6 +349,7 @@ export function IsraelMapDeskClient({
     <section
       ref={sectionRef}
       className={styles.section}
+      data-section={homeSectionAttr('map-desk')}
       aria-labelledby="israel-map-headline"
       data-armed={armed || undefined}
       data-seen={seen || undefined}

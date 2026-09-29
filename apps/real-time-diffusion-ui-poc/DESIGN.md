@@ -178,7 +178,7 @@ Primitives (`src/components/primitives.ts`): `box`, `column`, `row`, `text`,
 what is known, how to answer, the answers as equal cells with marks by
 authoring index), `queue` (the day's other questions), `ledger` (what was
 decided: the window's counts, the closures with their final split as equal
-bars). Taruu's sections (`src/pages/home.ts`): the masthead, the opening, the
+bars). Taruu's sections (`src/pages/home.ts`): the opening, the
 town's desk, the locality desk, the Knesset's desk, how to join, the score
 claim, the colophon - each from the site's copy module in `@sync/civic`; the
 desks' ids are the readable site's anchors. A choice does one thing: opens a

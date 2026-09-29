@@ -595,12 +595,12 @@ test.describe('the canvas homepage', () => {
       const rtd = (await stats(page))!;
       expect(rtd.hover).toBeNull();
       expect(rtd.variants).toBe(0);
-      // A masthead link: the site paints its hover in the red.
+      // The locality desk's quiet link: the site paints its hover in the red.
       const link = rtd.choices.find(
-        ({ id, space, hover }) => id.startsWith('nav:') && space === 'document' && hover !== null
+        ({ id, space, hover }) => id === 'locality:all' && space === 'document' && hover !== null
       )!;
       expect(link).toBeDefined();
-      // The masthead sits under the full-height opening: brought to the viewport's middle.
+      // The desk sits under the full-height opening: brought to the viewport's middle.
       const viewportHeight = (page.viewportSize()?.height ?? 0) / rtd.scale;
       await wheelTo(page, link.rect.y + link.rect.height / 2 - viewportHeight / 2);
       const scrolled = (await stats(page))!;

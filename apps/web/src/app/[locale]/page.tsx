@@ -133,6 +133,7 @@ export default async function HomePage({ params }: HomePageProps) {
           <ThesisChapters
             locale={locale}
             chapters={FRONT_PAGE_CHAPTERS}
+            section="claim"
             backdrops={[
               {
                 node: <BeatScoresStage key="scores" locale={locale} />,

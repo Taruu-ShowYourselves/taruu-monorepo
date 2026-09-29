@@ -6,6 +6,7 @@ import { Reveal } from './Reveal';
 import type { Locale } from '@/lib/i18n';
 import styles from './ThesisChapters.module.css';
 import { navRevealAttr } from '@sync/civic/press/nav-reveal';
+import { homeSectionAttr, type HomeSection } from '@sync/civic/press/home-sections';
 
 /**
  * The four claims of the thesis as four standing sections.
@@ -80,6 +81,7 @@ export function ThesisChapters({
   locale = 'he',
   backdrops = [],
   chapters,
+  section,
 }: {
   locale?: Locale;
   /** Per-chapter evidence layer, index-aligned with the *rendered* chapters; null = plain paper. */
@@ -91,6 +93,8 @@ export function ThesisChapters({
    * beat it argues, not of its position on the page.
    */
   chapters?: readonly number[];
+  /** The homepage's name for the one chapter it prints (the score claim), for the section census. */
+  section?: HomeSection;
 }) {
   const t = COPY[locale];
   const beats = THESIS_BEATS[locale];
@@ -108,6 +112,9 @@ export function ThesisChapters({
             /* "hold": the pinned dock stands over the chapters while they are
              on screen and tucks away elsewhere - see Masthead. */
             data-nav-reveal={navRevealAttr('claim')}
+            data-section={
+              section !== undefined && printed.length === 1 ? homeSectionAttr(section) : undefined
+            }
             aria-label={`${t.sectionAria} - ${t.chapterUnit} ${index + 1}`}
           >
             <Reveal />

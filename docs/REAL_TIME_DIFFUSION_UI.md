@@ -434,8 +434,8 @@ no glows, no gradient text.
   URL and in every key, chosen and folded at the style control; A9 a look
   drifts once the plan is held - successors land at a stepped phase, the plan
   and the held count do not grow, the rate holds - and the plain look,
-  reduced motion and a hidden page do not; A10 a masthead link pointed at
-  past the dwell has its hover painted - a variant keyframe of each frame it
+  reduced motion and a hidden page do not; A10 a quiet link pointed at past
+  the dwell has its hover painted - a variant keyframe of each frame it
   crosses lands, the plan unchanged - and leaving shows the rest at once with
   the variant still held; A11 the nav dock is parked over the opening and
   stands over the town's desk, its links there to point at only while it
@@ -452,8 +452,9 @@ no glows, no gradient text.
 ## 11. The first page: Taruu's homepage
 
 `src/pages/home.ts` composes the readable homepage's order
-(`apps/web/src/app/[locale]/page.tsx`): Masthead; the opening (headline,
-standfirst, the mandate sheet); the desks in tabs (the town's open questions,
+(`apps/web/src/app/[locale]/page.tsx`): the opening (headline, standfirst,
+the mandate sheet; the site's masthead is its pinned dock, an overlay on
+both faces (§13.6), never a section in flow); the desks in tabs (the town's open questions,
 the Knesset's); the locality desk; how to join; the score claim with its door;
 the colophon. The live map and the event dashboard are not composed: each is a
 live visualisation, not copy and choices (docs/ZERO_DOM.md §4).
@@ -877,8 +878,7 @@ same modules, its parts named as the site names them:
   face and the red, with the site's square (`.kickerTick`, 0.7em of the
   kicker, an empty red fill) where the stylesheet prints one - the desks,
   the locality desk, the colophon; the join's kicker and route indices carry
-  none; the masthead's edition and tags and a desk's own tab name are labels
-  in the ink. An **accented** headline (`accented`) is the site's `.headline`
+  none; a desk's own tab name is a label in the ink. An **accented** headline (`accented`) is the site's `.headline`
   with its `.red` span: the lead in the ink, the accent in the drum (the
   Knesset desk's "בכנסת.", the colophon's second line, the locality desk's
   town). A **door** (`door`) is the site's red button (`NewsButton` red,

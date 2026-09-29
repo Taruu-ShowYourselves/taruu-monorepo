@@ -1,8 +1,9 @@
 /**
  * Taruu's homepage (docs/REAL_TIME_DIFFUSION_UI.md §11), composed in the
  * readable homepage's order from the copy modules the site prints: the
- * opening, the masthead, the town's desk, the locality desk, the Knesset's
- * desk, how to join, the score claim, the colophon. Pure: copy, the desks'
+ * opening (the nav dock stands over the page as the site's masthead, §13.6),
+ * the town's desk, the locality desk, the Knesset's desk, how to join, the
+ * score claim, the map desk, the colophon. Pure: copy, the desks'
  * data and the theme in, an element tree out.
  */
 
@@ -30,7 +31,6 @@ import { DESK_TABS_COPY } from '@sync/civic/press/DeskTabs.copy';
 import { HOW_TO_JOIN_COPY } from '@sync/civic/press/HowToJoin.copy';
 import { KNESSET_DESK_COPY } from '@sync/civic/press/KnessetDesk.copy';
 import { LOCALITY_DESK_COPY } from '@sync/civic/press/LocalityDesk.copy';
-import { MASTHEAD_COPY } from '@sync/civic/press/Masthead.copy';
 import { FRONT_PAGE_CHAPTERS, THESIS_BEATS } from '@sync/civic/press/thesisBeats';
 import {
   accented,
@@ -86,21 +86,12 @@ export interface HomePage {
 }
 
 /**
- * The sections, in the readable homepage's order; the desks' ids are the
- * readable site's anchors, so its links into the page land.
+ * The sections, in the readable homepage's order, by the names both faces use
+ * (`@sync/civic`'s list, the site's `[data-section]` marks; A7 holds the two to
+ * one census); the desks' ids are the readable site's anchors, so its links
+ * into the page land.
  */
-export const HOME_SECTIONS = [
-  'opening',
-  'masthead',
-  'consensus-desk',
-  'locality-desk',
-  'knesset-desk',
-  'join',
-  'claim',
-  'map-desk',
-  'colophon',
-] as const;
-export type HomeSection = (typeof HOME_SECTIONS)[number];
+export { HOME_SECTIONS, type HomeSection } from '@sync/civic/press/home-sections';
 
 /**
  * Hierarchy as relative rules (§4): a section's headline sits this many steps
@@ -191,44 +182,8 @@ const COLOPHON_COLUMNS = [
 /** The site's anchor for the subscribe form on its homepage. */
 const SUBSCRIBE_ANCHOR = '#subscribe';
 
-/** A small line in the meta face and the glyph ink: the masthead's edition and tags, a desk's name, a note. */
+/** A small line in the meta face and the glyph ink: a desk's name, a note. */
 const label = (t: Theme, copy: string) => paragraph(t, copy, { step: STEPS.kicker, role: 'meta' });
-
-function masthead(t: Theme, locale: Locale): BoxElement {
-  const words = MASTHEAD_COPY[locale];
-  return section(
-    t,
-    { id: 'masthead', style: { padding: { horizontal: t.space(6), vertical: t.space(6) } } },
-    [
-      row({ justify: 'between', align: 'center', gap: t.space(4), wrap: true }, [
-        label(t, words.edition),
-        label(t, words.region),
-      ]),
-      rule(t, 'hair', { margin: { vertical: t.space(3) } }),
-      heading(t, words.wordmark, {
-        step: STEPS.display,
-        id: 'wordmark',
-        style: { alignSelf: 'center' },
-      }),
-      row({ justify: 'between', align: 'center', gap: t.space(4), wrap: true }, [
-        label(t, words.tagL),
-        label(t, words.tagR),
-      ]),
-      rule(t, 'masthead', { margin: { vertical: t.space(3) } }),
-      row(
-        { gap: t.space(6), wrap: true, justify: 'center' },
-        words.nav.map((item) =>
-          choice(t, item.label, {
-            id: `nav:${item.href}`,
-            hover: RED_HOVER,
-            target: { kind: 'leaves', path: item.href },
-          })
-        )
-      ),
-      rule(t, 'hair', { margin: { top: t.space(3) } }),
-    ]
-  );
-}
 
 /**
  * The desk tabs as two places on the page: the desk the reader is at prints
@@ -395,7 +350,7 @@ const LOCALITY = {
 /** The site's small steps: `text-sm` and `text-xs` are one and two steps under the base. */
 const SMALL = -1;
 const SMALLER = -2;
-/** `.textLink:hover` (the masthead's links) and `.leadQuiet:hover` (the quiet links): the red. */
+/** `.textLink:hover` and `.leadQuiet:hover` (the quiet links): the red. */
 const RED_HOVER: HoverSpec = { ink: 'red' };
 /** `.routeCta:hover` and `.questionSecondary:hover`: a red link turns ink. */
 const INK_HOVER: HoverSpec = { ink: 'ink' };
@@ -1484,7 +1439,6 @@ export function homePage(t: Theme, frame: FrameSize, input: HomeInput): HomePage
   const wide = breakpoint === 'lg' || breakpoint === 'xl';
   const sections = [
     opening(t, frame, input),
-    masthead(t, locale),
     ...(town !== null ? [localDesk(t, locale, desks, town, input.field.towns, wide)] : []),
     localityDesk(t, locale, desks.locality, frame),
     nationalDesk(t, locale, desks, wide),

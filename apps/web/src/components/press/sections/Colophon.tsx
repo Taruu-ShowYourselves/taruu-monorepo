@@ -8,6 +8,7 @@ import { CONTACT_EMAIL, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { localePath, localePrefix } from '@/lib/i18n';
 import { hasLaunched } from '@/lib/launch';
 import { COLOPHON_COPY } from './Colophon.copy';
+import { homeSectionAttr } from '@sync/civic/press/home-sections';
 
 const WHATSAPP_LINK = WHATSAPP_FOUNDERS_LINK;
 
@@ -19,7 +20,7 @@ export function Colophon({ locale = 'he' }: ColophonProps) {
   const t = COLOPHON_COPY[locale];
   const launched = hasLaunched(Date.now());
   return (
-    <footer id="subscribe" className={styles.colophon}>
+    <footer id="subscribe" className={styles.colophon} data-section={homeSectionAttr('colophon')}>
       {/* Subscribe */}
       <div className={styles.subscribe}>
         <div className={styles.subLeft}>

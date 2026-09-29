@@ -11,6 +11,7 @@ import styles from './ConsensusDesk.module.css';
 import { localePrefix } from '@/lib/i18n';
 import { knessetHeat, printRun } from '@/lib/knesset/printRun';
 import { KNESSET_DESK_COPY } from './KnessetDesk.copy';
+import { homeSectionAttr } from '@sync/civic/press/home-sections';
 
 interface KnessetDeskProps {
   locale?: Locale;
@@ -127,6 +128,7 @@ export async function KnessetDesk({ locale = 'he', embedded = false }: KnessetDe
   return (
     <section
       id="knesset-desk"
+      data-section={homeSectionAttr('knesset-desk')}
       className={styles.desk}
       style={{ background: 'var(--np-paper-2)' }}
       aria-labelledby="knesset-desk-headline"

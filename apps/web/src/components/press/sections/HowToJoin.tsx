@@ -8,6 +8,7 @@ import { useParallaxBackdrop } from '@/hooks';
 import { localePrefix, type Locale } from '@/lib/i18n';
 import styles from './HowToJoin.module.css';
 import { HOW_TO_JOIN_COPY } from './HowToJoin.copy';
+import { homeSectionAttr } from '@sync/civic/press/home-sections';
 
 /** One live topic, reduced to what a blurred backdrop tile can carry. */
 interface JoinTile {
@@ -62,7 +63,12 @@ export function HowToJoin({ locale = 'he' }: HowToJoinProps) {
   const arrow = locale === 'he' ? '←' : '→';
 
   return (
-    <section ref={sectionRef} className={styles.section} aria-labelledby="how-to-join-headline">
+    <section
+      ref={sectionRef}
+      className={styles.section}
+      data-section={homeSectionAttr('join')}
+      aria-labelledby="how-to-join-headline"
+    >
       <Reveal />
       {/* The bare half of this spread is the backdrop's, not the copy's: the
           two routes sit on the reading side and everything below them was

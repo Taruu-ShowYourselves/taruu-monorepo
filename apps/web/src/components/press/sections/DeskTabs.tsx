@@ -7,6 +7,7 @@ import type { Locale } from '@/lib/i18n';
 import { chime } from '@/lib/feedback/chime';
 import { DeskPanelActiveContext } from './deskPanelActive';
 import styles from './DeskTabs.module.css';
+import { homeSectionAttr } from '@sync/civic/press/home-sections';
 
 /**
  * The desk, as one section with two editions.
@@ -101,6 +102,7 @@ export function DeskTabs({
        chapters instead (their data-nav-reveal="hold"). */
     <section
       id="consensus-desk"
+      data-section={homeSectionAttr('consensus-desk')}
       className={styles.section}
       aria-labelledby="consensus-desk-headline"
     >
