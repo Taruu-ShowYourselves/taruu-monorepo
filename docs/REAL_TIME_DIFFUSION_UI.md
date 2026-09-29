@@ -1245,7 +1245,10 @@ order, its neutrality and its copy are decided once.
   closing board (landed: `components/votes/closing-board.ts` - rows
   grouped by horizon, the time left as digit cells punched to paper,
   today's band and cells in the red, answers compact on every row, the
-  wide row's columns resolved by the page from the site's rems); V7 the record (`ledger` prints it already); V8 this
+  wide row's columns resolved by the page from the site's rems); V7 the
+  record (landed: `components/votes/record.ts` - the city's and the
+  Knesset's closures side by side, each opening on the window's figure,
+  final counts in authoring order, one ink, equal bars, no winner); V8 this
   or that (two cards and "או"); V10 the noticeboard (notices with a
   perforated foot of answers); V5 the headline ballot. Then V3, V4, V6,
   V9. A version whose site printing leans on the DOM (V4's URL chips,
