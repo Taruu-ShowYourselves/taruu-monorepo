@@ -1221,3 +1221,4 @@ its own with the tests it adds.
 | Plan agent, fresh context, read-only | §1-§12 against docs/ZERO_DOM.md, the zero runtime, the tokens, the renderer, the research | 2026-09-28 | Incorporated |
 | Plan agent, fresh context, read-only | The desks on the canvas: tabs, locality acts, the frame plan under recompose, neutrality of the answers, the town default (§7, §8, §11) | 2026-09-28 | Incorporated |
 | Plan agent, fresh context, read-only | Parity with the readable homepage (§13): the frame grid and its joins, the byte budget, looks, the red drum and knockouts, drift, painted hover, overlays, plates, weights, A7 | 2026-09-29 | Incorporated |
+| Plan agent, fresh context, read-only | The settle for every ink (§13.1, bench34): the layer, a shift over a gain, the planes' partition, the twin's drum as a laid hint | 2026-09-29 | Incorporated |
