@@ -1,0 +1,739 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the record > is neutral: the leader flipped, the tree keeps its shape and order 1`] = `
+{
+  "children": [
+    {
+      "children": [
+        {
+          "kind": "text",
+          "lineHeight": 142.18971428571427,
+          "runs": [
+            {
+              "font": {
+                "family": "Heebo",
+                "sizePx": 94.79314285714285,
+                "weight": 900,
+              },
+              "key": "body",
+              "text": "מה הוכרע",
+            },
+          ],
+          "style": {
+            "maxWidth": 3080.7771428571427,
+          },
+        },
+        {
+          "children": [
+            {
+              "kind": "text",
+              "lineHeight": 82.28571428571428,
+              "runs": [
+                {
+                  "font": {
+                    "family": "Assistant",
+                    "sizePx": 54.857142857142854,
+                    "weight": 300,
+                  },
+                  "key": "body",
+                  "text": "הנושאים שנסגרו לאחרונה - בעיר ובכנסת - ומה נשאר מהם בפרוטוקול.",
+                },
+              ],
+              "style": {
+                "maxWidth": 1782.8571428571427,
+              },
+            },
+          ],
+          "kind": "box",
+          "meta": {
+            "alpha": 0.9683341518488737,
+            "role": "veil",
+          },
+          "style": {},
+        },
+      ],
+      "kind": "box",
+      "style": {
+        "flow": "column",
+        "gap": 22.857142857142858,
+      },
+    },
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "kind": "text",
+                  "lineHeight": 118.49142857142857,
+                  "runs": [
+                    {
+                      "font": {
+                        "family": "Heebo",
+                        "sizePx": 78.99428571428571,
+                        "weight": 900,
+                      },
+                      "key": "body",
+                      "text": "בעיר · רעננה",
+                    },
+                  ],
+                  "style": {
+                    "maxWidth": 2567.3142857142857,
+                  },
+                },
+                {
+                  "children": [
+                    {
+                      "children": [],
+                      "kind": "box",
+                      "meta": {
+                        "role": "rule",
+                      },
+                      "style": {
+                        "alignSelf": "stretch",
+                        "height": 11.428571428571429,
+                      },
+                    },
+                    {
+                      "children": [
+                        {
+                          "kind": "text",
+                          "lineHeight": 122.85191314285711,
+                          "runs": [
+                            {
+                              "font": {
+                                "family": "Heebo",
+                                "sizePx": 136.50212571428568,
+                                "weight": 900,
+                              },
+                              "key": "body",
+                              "text": "2",
+                            },
+                          ],
+                          "style": {},
+                        },
+                        {
+                          "kind": "text",
+                          "lineHeight": 71.31428571428572,
+                          "runs": [
+                            {
+                              "font": {
+                                "family": "Heebo",
+                                "sizePx": 54.857142857142854,
+                                "weight": 700,
+                              },
+                              "key": "body",
+                              "text": "מתוך 5 נושאים שנסגרו ב-30 הימים האחרונים - נסגרו בלי אף תשובה.",
+                            },
+                          ],
+                          "style": {
+                            "maxWidth": 1782.8571428571427,
+                          },
+                        },
+                      ],
+                      "kind": "box",
+                      "style": {
+                        "flow": "column",
+                        "gap": 11.428571428571429,
+                        "padding": {
+                          "vertical": 34.285714285714285,
+                        },
+                      },
+                    },
+                    {
+                      "children": [],
+                      "kind": "box",
+                      "meta": {
+                        "role": "rule",
+                      },
+                      "style": {
+                        "alignSelf": "stretch",
+                        "height": 11.428571428571429,
+                      },
+                    },
+                  ],
+                  "kind": "box",
+                  "style": {
+                    "flow": "column",
+                    "gap": 11.428571428571429,
+                  },
+                },
+                {
+                  "children": [
+                    {
+                      "children": [
+                        {
+                          "kind": "text",
+                          "lineHeight": 68.57142857142857,
+                          "runs": [
+                            {
+                              "font": {
+                                "family": "IBM Plex Sans Hebrew, Assistant",
+                                "sizePx": 45.714285714285715,
+                                "weight": 700,
+                              },
+                              "key": "body",
+                              "text": "נסגר 20 בספט׳ 2026 · 13 ענו",
+                            },
+                          ],
+                          "style": {
+                            "maxWidth": 1485.7142857142858,
+                          },
+                        },
+                        {
+                          "kind": "text",
+                          "lineHeight": 75.70285714285713,
+                          "runs": [
+                            {
+                              "font": {
+                                "family": "Heebo",
+                                "sizePx": 65.82857142857142,
+                                "weight": 800,
+                              },
+                              "key": "body",
+                              "text": "נושא a",
+                            },
+                          ],
+                          "style": {
+                            "maxWidth": 2139.428571428571,
+                          },
+                        },
+                        {
+                          "children": [
+                            {
+                              "children": [
+                                {
+                                  "kind": "text",
+                                  "lineHeight": 68.57142857142857,
+                                  "runs": [
+                                    {
+                                      "font": {
+                                        "family": "IBM Plex Sans Hebrew, Assistant",
+                                        "sizePx": 45.714285714285715,
+                                        "weight": 700,
+                                      },
+                                      "key": "body",
+                                      "text": "תשובה 0",
+                                    },
+                                  ],
+                                  "style": {
+                                    "maxWidth": 1485.7142857142858,
+                                  },
+                                },
+                                {
+                                  "children": [
+                                    {
+                                      "children": [],
+                                      "kind": "box",
+                                      "meta": {
+                                        "role": "bar",
+                                      },
+                                      "style": {
+                                        "height": 34.285714285714285,
+                                        "width": "23%",
+                                      },
+                                    },
+                                  ],
+                                  "kind": "box",
+                                  "meta": {
+                                    "role": "frame",
+                                    "weight": 2.857142857142857,
+                                  },
+                                  "style": {
+                                    "grow": 1,
+                                    "height": 34.285714285714285,
+                                    "shrink": 1,
+                                  },
+                                },
+                                {
+                                  "kind": "text",
+                                  "lineHeight": 68.57142857142857,
+                                  "runs": [
+                                    {
+                                      "font": {
+                                        "family": "IBM Plex Sans Hebrew, Assistant",
+                                        "sizePx": 45.714285714285715,
+                                        "weight": 700,
+                                      },
+                                      "key": "body",
+                                      "text": "3",
+                                    },
+                                  ],
+                                  "style": {
+                                    "maxWidth": 1485.7142857142858,
+                                  },
+                                },
+                              ],
+                              "kind": "box",
+                              "style": {
+                                "align": "center",
+                                "flow": "row",
+                                "gap": 34.285714285714285,
+                              },
+                            },
+                            {
+                              "children": [
+                                {
+                                  "kind": "text",
+                                  "lineHeight": 68.57142857142857,
+                                  "runs": [
+                                    {
+                                      "font": {
+                                        "family": "IBM Plex Sans Hebrew, Assistant",
+                                        "sizePx": 45.714285714285715,
+                                        "weight": 700,
+                                      },
+                                      "key": "body",
+                                      "text": "תשובה 1",
+                                    },
+                                  ],
+                                  "style": {
+                                    "maxWidth": 1485.7142857142858,
+                                  },
+                                },
+                                {
+                                  "children": [
+                                    {
+                                      "children": [],
+                                      "kind": "box",
+                                      "meta": {
+                                        "role": "bar",
+                                      },
+                                      "style": {
+                                        "height": 34.285714285714285,
+                                        "width": "69%",
+                                      },
+                                    },
+                                  ],
+                                  "kind": "box",
+                                  "meta": {
+                                    "role": "frame",
+                                    "weight": 2.857142857142857,
+                                  },
+                                  "style": {
+                                    "grow": 1,
+                                    "height": 34.285714285714285,
+                                    "shrink": 1,
+                                  },
+                                },
+                                {
+                                  "kind": "text",
+                                  "lineHeight": 68.57142857142857,
+                                  "runs": [
+                                    {
+                                      "font": {
+                                        "family": "IBM Plex Sans Hebrew, Assistant",
+                                        "sizePx": 45.714285714285715,
+                                        "weight": 700,
+                                      },
+                                      "key": "body",
+                                      "text": "9",
+                                    },
+                                  ],
+                                  "style": {
+                                    "maxWidth": 1485.7142857142858,
+                                  },
+                                },
+                              ],
+                              "kind": "box",
+                              "style": {
+                                "align": "center",
+                                "flow": "row",
+                                "gap": 34.285714285714285,
+                              },
+                            },
+                            {
+                              "children": [
+                                {
+                                  "kind": "text",
+                                  "lineHeight": 68.57142857142857,
+                                  "runs": [
+                                    {
+                                      "font": {
+                                        "family": "IBM Plex Sans Hebrew, Assistant",
+                                        "sizePx": 45.714285714285715,
+                                        "weight": 700,
+                                      },
+                                      "key": "body",
+                                      "text": "תשובה 2",
+                                    },
+                                  ],
+                                  "style": {
+                                    "maxWidth": 1485.7142857142858,
+                                  },
+                                },
+                                {
+                                  "children": [
+                                    {
+                                      "children": [],
+                                      "kind": "box",
+                                      "meta": {
+                                        "role": "bar",
+                                      },
+                                      "style": {
+                                        "height": 34.285714285714285,
+                                        "width": "8%",
+                                      },
+                                    },
+                                  ],
+                                  "kind": "box",
+                                  "meta": {
+                                    "role": "frame",
+                                    "weight": 2.857142857142857,
+                                  },
+                                  "style": {
+                                    "grow": 1,
+                                    "height": 34.285714285714285,
+                                    "shrink": 1,
+                                  },
+                                },
+                                {
+                                  "kind": "text",
+                                  "lineHeight": 68.57142857142857,
+                                  "runs": [
+                                    {
+                                      "font": {
+                                        "family": "IBM Plex Sans Hebrew, Assistant",
+                                        "sizePx": 45.714285714285715,
+                                        "weight": 700,
+                                      },
+                                      "key": "body",
+                                      "text": "1",
+                                    },
+                                  ],
+                                  "style": {
+                                    "maxWidth": 1485.7142857142858,
+                                  },
+                                },
+                              ],
+                              "kind": "box",
+                              "style": {
+                                "align": "center",
+                                "flow": "row",
+                                "gap": 34.285714285714285,
+                              },
+                            },
+                          ],
+                          "kind": "box",
+                          "style": {
+                            "flow": "column",
+                            "gap": 11.428571428571429,
+                          },
+                        },
+                      ],
+                      "kind": "box",
+                      "style": {
+                        "flow": "column",
+                        "gap": 22.857142857142858,
+                        "padding": {
+                          "vertical": 45.714285714285715,
+                        },
+                      },
+                    },
+                    {
+                      "children": [],
+                      "kind": "box",
+                      "meta": {
+                        "role": "rule",
+                      },
+                      "style": {
+                        "alignSelf": "stretch",
+                        "height": 2.857142857142857,
+                      },
+                    },
+                    {
+                      "children": [
+                        {
+                          "kind": "text",
+                          "lineHeight": 68.57142857142857,
+                          "runs": [
+                            {
+                              "font": {
+                                "family": "IBM Plex Sans Hebrew, Assistant",
+                                "sizePx": 45.714285714285715,
+                                "weight": 700,
+                              },
+                              "key": "body",
+                              "text": "נסגר 20 בספט׳ 2026",
+                            },
+                          ],
+                          "style": {
+                            "maxWidth": 1485.7142857142858,
+                          },
+                        },
+                        {
+                          "kind": "text",
+                          "lineHeight": 75.70285714285713,
+                          "runs": [
+                            {
+                              "font": {
+                                "family": "Heebo",
+                                "sizePx": 65.82857142857142,
+                                "weight": 800,
+                              },
+                              "key": "body",
+                              "text": "נושא b",
+                            },
+                          ],
+                          "style": {
+                            "maxWidth": 2139.428571428571,
+                          },
+                        },
+                        {
+                          "children": [
+                            {
+                              "kind": "text",
+                              "lineHeight": 68.57142857142857,
+                              "runs": [
+                                {
+                                  "font": {
+                                    "family": "IBM Plex Sans Hebrew, Assistant",
+                                    "sizePx": 45.714285714285715,
+                                    "weight": 800,
+                                  },
+                                  "key": "body",
+                                  "text": "נסגר בלי אף תשובה",
+                                },
+                              ],
+                              "style": {
+                                "maxWidth": 1485.7142857142858,
+                              },
+                            },
+                          ],
+                          "kind": "box",
+                          "meta": {
+                            "role": "frame",
+                            "weight": 11.428571428571429,
+                          },
+                          "style": {
+                            "alignSelf": "start",
+                            "padding": {
+                              "horizontal": 34.285714285714285,
+                              "vertical": 11.428571428571429,
+                            },
+                          },
+                        },
+                      ],
+                      "kind": "box",
+                      "style": {
+                        "flow": "column",
+                        "gap": 22.857142857142858,
+                        "padding": {
+                          "vertical": 45.714285714285715,
+                        },
+                      },
+                    },
+                    {
+                      "children": [],
+                      "kind": "box",
+                      "meta": {
+                        "role": "rule",
+                      },
+                      "style": {
+                        "alignSelf": "stretch",
+                        "height": 2.857142857142857,
+                      },
+                    },
+                  ],
+                  "kind": "box",
+                  "style": {
+                    "flow": "column",
+                  },
+                },
+              ],
+              "kind": "box",
+              "style": {
+                "flow": "column",
+                "gap": 34.285714285714285,
+              },
+            },
+          ],
+          "kind": "box",
+          "style": {
+            "basis": 0,
+            "flow": "column",
+            "grow": 1,
+            "shrink": 1,
+          },
+        },
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "kind": "text",
+                  "lineHeight": 118.49142857142857,
+                  "runs": [
+                    {
+                      "font": {
+                        "family": "Heebo",
+                        "sizePx": 78.99428571428571,
+                        "weight": 900,
+                      },
+                      "key": "body",
+                      "text": "בכנסת",
+                    },
+                  ],
+                  "style": {
+                    "maxWidth": 2567.3142857142857,
+                  },
+                },
+                {
+                  "children": [
+                    {
+                      "kind": "text",
+                      "lineHeight": 68.57142857142857,
+                      "runs": [
+                        {
+                          "font": {
+                            "family": "IBM Plex Sans Hebrew, Assistant",
+                            "sizePx": 45.714285714285715,
+                            "weight": 700,
+                          },
+                          "key": "body",
+                          "text": "לא נסגרו נושאים ב-30 הימים האחרונים.",
+                        },
+                      ],
+                      "style": {
+                        "maxWidth": 1485.7142857142858,
+                      },
+                    },
+                  ],
+                  "kind": "box",
+                  "meta": {
+                    "alpha": 0.9683341518488737,
+                    "role": "veil",
+                  },
+                  "style": {},
+                },
+              ],
+              "kind": "box",
+              "style": {
+                "flow": "column",
+                "gap": 34.285714285714285,
+              },
+            },
+          ],
+          "kind": "box",
+          "style": {
+            "basis": 0,
+            "flow": "column",
+            "grow": 1,
+            "shrink": 1,
+          },
+        },
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "kind": "text",
+                  "lineHeight": 118.49142857142857,
+                  "runs": [
+                    {
+                      "font": {
+                        "family": "Heebo",
+                        "sizePx": 78.99428571428571,
+                        "weight": 900,
+                      },
+                      "key": "body",
+                      "text": "x",
+                    },
+                  ],
+                  "style": {
+                    "maxWidth": 2567.3142857142857,
+                  },
+                },
+                {
+                  "kind": "text",
+                  "lineHeight": 68.57142857142857,
+                  "runs": [
+                    {
+                      "font": {
+                        "family": "Assistant",
+                        "sizePx": 45.714285714285715,
+                        "weight": 400,
+                      },
+                      "key": "body",
+                      "text": "לא הצלחנו לקרוא את הנושאים הפתוחים כרגע. נסו לרענן בעוד רגע.",
+                    },
+                  ],
+                  "style": {
+                    "maxWidth": 1485.7142857142858,
+                  },
+                },
+              ],
+              "kind": "box",
+              "style": {
+                "flow": "column",
+                "gap": 34.285714285714285,
+              },
+            },
+          ],
+          "kind": "box",
+          "style": {
+            "basis": 0,
+            "flow": "column",
+            "grow": 1,
+            "shrink": 1,
+          },
+        },
+      ],
+      "kind": "box",
+      "style": {
+        "flow": "column",
+        "gap": 91.42857142857143,
+      },
+    },
+    {
+      "children": [
+        {
+          "kind": "text",
+          "lineHeight": 68.57142857142857,
+          "runs": [
+            {
+              "font": {
+                "family": "IBM Plex Sans Hebrew, Assistant",
+                "sizePx": 45.714285714285715,
+                "weight": 800,
+              },
+              "key": "body",
+              "text": "לשאלות שעוד פתוחות - לפני שגם הן ייסגרו",
+            },
+          ],
+          "style": {
+            "shrink": 1,
+          },
+        },
+      ],
+      "id": "local:record:open",
+      "kind": "box",
+      "meta": {
+        "hover": {
+          "ink": "ink",
+        },
+        "role": "choice",
+        "target": {
+          "kind": "leaves",
+          "path": "votes",
+        },
+      },
+      "style": {
+        "align": "center",
+        "alignSelf": "start",
+        "flow": "row",
+        "gap": 34.285714285714285,
+        "justify": "center",
+        "minHeight": 137.14285714285714,
+      },
+    },
+  ],
+  "id": "local:record",
+  "kind": "box",
+  "style": {
+    "flow": "column",
+    "gap": 91.42857142857143,
+  },
+}
+`;

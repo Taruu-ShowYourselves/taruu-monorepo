@@ -8,20 +8,13 @@
  */
 
 import type { CivicBallot } from '@sync/civic/living-consensus/ballot';
-import { countOf, formatCivicDay } from '@sync/civic/living-consensus/civic-format';
-import {
-  isUnanswered,
-  sharesOf,
-  type ClosedBallot,
-  type ClosedRecord,
-} from '@sync/civic/living-consensus/closed';
-import { CIVIC_VOTES } from '@sync/civic/living-consensus/params';
+import { countOf } from '@sync/civic/living-consensus/civic-format';
 import type { CivicVotesCopy } from '@sync/civic/press/CivicVotes.copy';
 import type { BoxElement, Element } from '../layout';
 import type { FontSpec } from '../text';
 import type { Fluid } from '../tokens';
 import type { DeskName } from './meta';
-import { bar, choice, column, paragraph, row, rule } from './primitives';
+import { choice, column, paragraph, row, rule } from './primitives';
 import type { Locale, Theme } from './theme';
 import {
   BOLD,
@@ -30,7 +23,6 @@ import {
   TOPIC_LINK_HOVER,
   answeredHere,
   answers,
-  joined,
   meta,
   metaLine,
   question,
@@ -222,52 +214,4 @@ export function queue(t: Theme, items: readonly CivicBallot[], props: QueueProps
   ]);
 }
 
-export interface LedgerProps {
-  readonly id: string;
-  readonly locale: Locale;
-  readonly copy: CivicVotesCopy;
-}
-
-/** A closed ballot's final counts: authoring order, one ink, equal bars. */
-function closure(t: Theme, item: ClosedBallot, props: LedgerProps): Element[] {
-  const { copy, locale } = props;
-  const closedOn = formatCivicDay(item.closedAt, locale);
-  const shares = sharesOf(item);
-  const results = isUnanswered(item)
-    ? [meta(t, copy.closedEmpty)]
-    : item.results.flatMap((result, index) => [
-        column({ gap: t.space(1) }, [
-          meta(t, joined(result.label, countOf(result.votes, locale).text)),
-          bar(t, shares[index] ?? 0),
-        ]),
-      ]);
-  return [
-    rule(t, 'hair'),
-    column({ gap: t.space(2) }, [
-      paragraph(t, item.title, { step: STEPS.body, role: 'display' }),
-      meta(
-        t,
-        joined(
-          closedOn ? copy.closedOn(closedOn) : null,
-          item.participants > 0 ? copy.answeredCount(countOf(item.participants, locale)) : null
-        )
-      ),
-      ...results,
-    ]),
-  ];
-}
-
-/** What was decided: the window's counts, then the latest closures. */
-export function ledger(t: Theme, record: ClosedRecord, props: LedgerProps): BoxElement {
-  const { copy, locale } = props;
-  const days = countOf(CIVIC_VOTES.record.windowDays, locale);
-  const summary =
-    record.closed > 0
-      ? copy.recordSummary(countOf(record.unanswered, locale), countOf(record.closed, locale), days)
-      : copy.recordEmpty(days);
-  return column({ gap: t.space(3) }, [
-    meta(t, copy.recordTitle),
-    paragraph(t, summary, { step: STEPS.standfirst, id: `${props.id}:summary` }),
-    ...record.recent.flatMap((item) => closure(t, item, props)),
-  ]);
-}
+export { ledger, type LedgerProps } from './votes/record';
