@@ -932,8 +932,22 @@ test.describe('the canvas homepage', () => {
       );
       const painted = (await stats(page))!;
       expect(painted.planned).toBe(rtd.planned);
-      // Held beside the rest frames, not in their place.
-      expect(painted.keyframes).toBeGreaterThan(rtd.keyframes);
+      // Held beside the rest frames, not in their place: every frame the link
+      // crosses is still held under its own key.
+      const crossed = painted.plan
+        .filter(
+          ({ left, right, top, bottom }) =>
+            left < link.rect.x + link.rect.width &&
+            right > link.rect.x &&
+            top < link.rect.y + link.rect.height &&
+            bottom > link.rect.y
+        )
+        .map(({ key }) => key);
+      expect(crossed.length).toBeGreaterThan(0);
+      const heldKeys = await page.evaluate(() =>
+        (globalThis as { __rtd?: { heldKeys: () => readonly string[] } }).__rtd!.heldKeys()
+      );
+      expect(crossed.filter((key) => !heldKeys.includes(key))).toEqual([]);
       // Leaving shows the rest frames at once; the variant stays held for the next dwell.
       await page.mouse.move(at.x, Math.min(880, at.y + link.rect.height * rtd.scale + 60));
       await page.waitForFunction(() => (globalThis as { __rtd?: Stats }).__rtd?.hover === null);

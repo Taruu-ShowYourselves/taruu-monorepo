@@ -71,10 +71,19 @@ export const question = (desk: DeskName, item: CivicBallot): Target => ({
 export const ANSWER_HOVER: HoverSpec = { fill: { ink: 'ink' } };
 /** `.answer:active`: the red, its label to paper, down by the rule (`translateY(var(--np-rule))`). */
 export const ANSWER_PRESS: Press = { fill: { ink: 'red' }, move: { rule: 'rule' } };
-/** `.topicLink:hover`: the red, underlined at 0.08em. */
-export const TOPIC_LINK_HOVER: HoverSpec = { ink: 'red', underline: { em: 0.08 } };
-/** `.sourceLink:hover`: the red, its hair underline in the red. */
-export const SOURCE_LINK_HOVER: HoverSpec = { ink: 'red', underline: { rule: 'hair', ink: 'red' } };
+/** `.titleLink:hover`: an ink underline at the rule's weight under the title, its ink unchanged. */
+export const TITLE_LINK_HOVER: HoverSpec = { underline: { rule: 'rule' } };
+/** `.topicLink`, `.sourceLink`: the ink, underlined at the hair rule. */
+export const LINK_REST: HoverSpec = { underline: { rule: 'hair' } };
+/** `.topicLink:hover`, `.sourceLink:hover`: the underline to the red at the rule's weight; the label stays ink. */
+export const LINK_HOVER: HoverSpec = { underline: { rule: 'rule', ink: 'red' } };
+/** `.navButton`: a heavy rule under it (`border-block-end`). */
+export const NAV_REST: HoverSpec = { edge: { rule: 'heavy', ink: 'ink', side: 'below' } };
+/** `.navButton:hover`: its label and its rule to the red. */
+export const NAV_HOVER: HoverSpec = {
+  ink: 'red',
+  edge: { rule: 'heavy', ink: 'red', side: 'below' },
+};
 /** `.briefMore:hover`: the ink. */
 export const MORE_HOVER: HoverSpec = { ink: 'ink' };
 
@@ -219,7 +228,8 @@ export function sourceLine(t: Theme, item: CivicBallot, props: PartProps): Eleme
         ? [
             choice(t, copy.sourceLink, {
               id: `${props.id}:source`,
-              hover: SOURCE_LINK_HOVER,
+              rest: LINK_REST,
+              hover: LINK_HOVER,
               target: { kind: 'visits', url: source.url },
               role: 'meta',
             }),
@@ -248,7 +258,7 @@ export interface TitleProps {
 export const topicTitle = (t: Theme, item: CivicBallot, props: TitleProps): BoxElement =>
   choice(t, item.vote.title, {
     id: `${props.id}:title`,
-    hover: TOPIC_LINK_HOVER,
+    hover: TITLE_LINK_HOVER,
     target: { kind: 'leaves', path: topicPath(item.vote.id) },
     ...(props.font !== undefined ? { font: props.font } : {}),
     ...(props.step !== undefined ? { step: props.step } : {}),

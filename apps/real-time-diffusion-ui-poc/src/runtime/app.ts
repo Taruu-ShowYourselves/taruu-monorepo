@@ -1213,7 +1213,9 @@ export async function main(): Promise<void> {
       bottom: number;
     }[],
   };
-  (globalThis as { __rtd?: typeof stats }).__rtd = stats;
+  // The keys held, asked for when a test needs them rather than kept each frame.
+  const statsHook = Object.assign(stats, { heldKeys: () => [...held.keys()] });
+  (globalThis as { __rtd?: typeof statsHook }).__rtd = statsHook;
   /** The plan the stats describe: a recompose plans afresh even where the keys and count hold, and its clips move. */
   let statsPlanned: readonly PlannedFrame[] | null = null;
   /** The entrances and the seen hosts the stats describe, rebuilt only when either changes. */

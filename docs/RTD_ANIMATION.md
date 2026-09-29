@@ -246,12 +246,18 @@ one canvas.
 4. Scroll progress: the opening's scroll-driven timelines.
 5. Layout and presence.
 
-Open: the state sheet's `.topicLink` and `.sourceLink` hovers print the
-label red where the site turns only the underline red
-(`CivicVotes.module.css` `.sourceLink:hover, .topicLink:hover`); the rows
-are corrected with the civic section's next re-key. A painted `fill` covers
-the choice's box where the site fills the whole cell; the state sheet's fill
-moves to the body with the same re-key.
+Open: a painted `fill` covers the choice's box where the site fills the
+whole cell; the state sheet's fill moves to the body with the civic
+section's next re-key. `.titleLink:hover` grows its underline across the
+title over `--np-dur` (`background-size` 0% to 100% from the inline end);
+the painted variant prints it whole, and the growth is a wipe pose the
+presenter does not yet have.
+A pose's palette map is linear in the ink's direction, and the model's
+paper grain lies partly along it: a label posed from the ink to the red
+tints the paper's creases in its box toward the red until the painted
+variant lands. The map is to weigh each pixel by its ink coverage past the
+paper's own grain, the grain measured from the model's paper (its coverage
+spread in painted keyframes, a table with its bench) rather than chosen.
 
 ## 9. The three libraries' current capabilities
 

@@ -56,9 +56,12 @@ export interface Hover {
   readonly ink?: StateInk;
   /** Under each of the label's lines, model px. */
   readonly underline?: { readonly weight: number; readonly ink?: StateInk };
-  /** At the box's start edge, model px. */
-  readonly edge?: { readonly weight: number; readonly ink: StateInk };
+  /** A rule along one side of the box, inside it, model px: its start edge, or under it (a `border-block-end`). */
+  readonly edge?: { readonly weight: number; readonly ink: StateInk; readonly side?: EdgeSide };
 }
+
+/** Where a state's rule lies on its box: the start edge, or the block end. */
+export type EdgeSide = 'start' | 'below';
 
 /** The states a choice paints as variant keyframes (docs/RTD_ENGINES.md §2). */
 export const PAINTED_STATES = ['hover', 'focus'] as const;
@@ -77,10 +80,13 @@ export interface Painted {
  * state, declared once by its component. `hover` prints after the dwell;
  * `focus` prints from the keyboard alone, under the site's focus ring, and
  * defaults to `hover`; `selected` prints at rest on a choice its composer
- * marks selected; a `disabled` choice is hit-tested, keeps its place in the
- * focus order, and activates nothing.
+ * marks selected; `rest` prints at rest otherwise - the standing decoration
+ * a state restyles (a link's hair underline, a button's bottom rule); a
+ * `disabled` choice is hit-tested, keeps its place in the focus order, and
+ * activates nothing.
  */
 export interface StateSheet {
+  readonly rest?: Hover;
   readonly hover?: Hover;
   readonly focus?: Hover;
   readonly selected?: Hover;

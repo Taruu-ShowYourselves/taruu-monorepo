@@ -610,6 +610,66 @@ describe('the guide', () => {
     expect(link.calls.filter((c) => c.op === 'fillRect' && c.ink === GLYPH_INK)).toHaveLength(0);
   });
 
+  it("prints a choice's rest row at rest, and its state over it: a standing underline, a rule under it", () => {
+    const paint = { measurer, direction: 'rtl' as const, zoom: t.zoom, sheet: sheets().sheet };
+    const page = column({ width: 800 }, [
+      // `.topicLink`: a hair underline in the ink, to the red at the rule's weight on hover.
+      choice(t, 'לנושא', {
+        id: 'link',
+        target: { kind: 'leaves', path: 'x' },
+        rest: { underline: { rule: 'hair' } },
+        hover: { underline: { rule: 'rule', ink: 'red' } },
+      }),
+      // `.navButton`: a heavy rule under it, the label and the rule to the red on hover.
+      choice(t, 'הבא', {
+        id: 'nav',
+        target: { kind: 'leaves', path: 'y' },
+        rest: { edge: { rule: 'heavy', ink: 'ink', side: 'below' } },
+        hover: { ink: 'red', edge: { rule: 'heavy', ink: 'red', side: 'below' } },
+      }),
+    ]);
+    const laid = layout(page, { width: 800, direction: 'rtl' }, yoga, measurer);
+    const frame = { x: 0, y: 0, width: 800, height: 400 };
+    const [link, nav] = laid.children;
+    const texts = (calls: Call[]) =>
+      calls.filter((c) => c.op === 'fillText').map((c) => [c.args[0], c.ink]);
+    const at = recorder();
+    drawGuide(at.context, laid, frame, paint);
+    const rects = (calls: Call[], ink: string) =>
+      calls.filter((c) => c.op === 'fillRect' && c.ink === ink).map((c) => c.args);
+    // At rest: the hair underline and the heavy rule under the nav, both in the ink.
+    expect(rects(at.calls, GLYPH_INK)).toEqual([
+      [expect.any(Number), expect.any(Number), expect.any(Number), t.rule('hair')],
+      [
+        nav!.rect.x,
+        nav!.rect.y + nav!.rect.height - t.rule('heavy'),
+        nav!.rect.width,
+        t.rule('heavy'),
+      ],
+    ]);
+    expect(rects(at.calls, RED_INK)).toEqual([]);
+    // The link hovered: its underline in the red at the rule's weight, its label still ink.
+    const hovered = recorder();
+    drawGuide(hovered.context, laid, frame, paint, { painted: { id: 'link', state: 'hover' } });
+    expect(rects(hovered.calls, RED_INK)).toEqual([
+      [expect.any(Number), expect.any(Number), expect.any(Number), t.rule('rule')],
+    ]);
+    expect(texts(hovered.calls)[0]).toEqual(['לנושא', GLYPH_INK]);
+    // The nav hovered: its rule and its label in the red.
+    const navHovered = recorder();
+    drawGuide(navHovered.context, laid, frame, paint, { painted: { id: 'nav', state: 'hover' } });
+    expect(rects(navHovered.calls, RED_INK)).toEqual([
+      [
+        nav!.rect.x,
+        nav!.rect.y + nav!.rect.height - t.rule('heavy'),
+        nav!.rect.width,
+        t.rule('heavy'),
+      ],
+    ]);
+    expect(texts(navHovered.calls)[1]).toEqual(['הבא', RED_INK]);
+    expect(link).toBeDefined();
+  });
+
   it("leaves an entrance's rows unprinted for its before frame, subtree and all", () => {
     const font = t.font(0, 'meta');
     const line = (copy: string) => text(runsOf(copy, font), { lineHeight: t.lineHeight(font) });

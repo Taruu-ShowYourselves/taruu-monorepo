@@ -170,9 +170,8 @@ exports[`the closing board > prints the empty line when nothing closes, and the 
                         "role": "choice",
                         "states": {
                           "hover": {
-                            "ink": "red",
                             "underline": {
-                              "weight": 5.266285714285714,
+                              "weight": 5.714285714285714,
                             },
                           },
                         },

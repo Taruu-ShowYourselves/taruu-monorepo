@@ -62,7 +62,8 @@ with a stable id, a target (`opens | leaves | acts`), and a **state sheet**:
 ```ts
 type Painted = 'hover' | 'focus' | 'selected' | 'pending';
 interface StateSheet {
-  readonly hover?: Hover;      // painted (§13.5): fill, ink, underline, edge
+  readonly rest?: Hover;       // at rest: the standing decoration a state restyles
+  readonly hover?: Hover;      // painted (§13.5): fill, ink, underline, edge (start or below)
   readonly focus?: Hover;      // defaults to hover
   readonly selected?: Hover;   // a tab, a chip, an answered option
   readonly pending?: string;   // the loading copy, ending in "…"
@@ -88,13 +89,16 @@ a hit target and shows its copy; a disabled choice keeps its place in the
 focus order and says why on press. Hit targets 44 CSS px. A choice's label
 clamps; long, short and empty copy each lay out.
 
-**Stands:** `Meta.choice.states` (the sheet: `hover`, `focus` defaulting to
-`hover`, `selected`, `disabled`) and `Meta.choice.selected`; `PaintedState`
-(`hover`, `focus`) and `Painted {id, state}`; the variant key
-`<rest>:s=<state>:<id>` (`variantOf`, `variantNamed`); the guide prints a
+**Stands:** `Meta.choice.states` (the sheet: `rest`, `hover`, `focus`
+defaulting to `hover`, `selected`, `disabled`) and `Meta.choice.selected`;
+`PaintedState` (`hover`, `focus`) and `Painted {id, state}`; the variant key
+`<rest>:s=<state>:<id>` (`variantOf`, `derivedOf`); the guide prints a
 painted choice's row, the keyboard focus under the site's ring
 (`press.focus`: `--focus-ring-width` outside `--focus-ring-offset`, in the
-glyph ink), and a selected choice's row at rest; the reducer paints the
+glyph ink), a selected choice's row at rest, and otherwise its rest row (a
+link's standing hair underline, a nav button's heavy rule under it: rows
+the hover restyles, as the site's `:hover` restyles its `text-decoration`
+and `border-block-end`); the reducer paints the
 hover past the dwell, else the focus while `focusVisible`; a disabled choice
 keeps its focus place and hit rect, is neither posed nor pressed, and
 activates nothing; the section digest reads the sheet and the selected mark,

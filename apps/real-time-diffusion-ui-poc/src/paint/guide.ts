@@ -184,8 +184,9 @@ const cover = (context: DrawContext, rect: Rect, radius = 0) => {
  * One box and, unless it is a fill, its children. A veil under the floor is
  * not drawn at all; one at or above it prints whole, its nested veils judged
  * on their own share, so a printed reading keeps its label (bench29). The
- * hovered choice prints its hover (§13.5): a fill with its subtree punched to
- * paper, else its edge rule, and its runs' ink and underline down its subtree.
+ * hovered choice prints its hover (§13.5), a choice at rest its rest row: a
+ * fill with its subtree punched to paper, else its edge rule, and its runs'
+ * ink and underline down its subtree.
  */
 function drawBox(
   context: DrawContext,
@@ -209,16 +210,20 @@ function drawBox(
       ? stateRow(meta.states, painted)
       : meta.selected
         ? meta.states?.selected
-        : undefined;
+        : meta.states?.rest;
     if (row?.fill) {
       drawFill(context, box, INKS[row.fill.ink], paint, row.fill.radius);
       return;
     }
     if (row?.edge) {
-      const { weight } = row.edge;
+      const { weight, side } = row.edge;
       context.fillStyle = INKS[row.edge.ink];
-      const x = paint.direction === 'rtl' ? rect.x + rect.width - weight : rect.x;
-      context.fillRect(x, rect.y, weight, rect.height);
+      if (side === 'below')
+        context.fillRect(rect.x, rect.y + rect.height - weight, rect.width, weight);
+      else {
+        const x = paint.direction === 'rtl' ? rect.x + rect.width - weight : rect.x;
+        context.fillRect(x, rect.y, weight, rect.height);
+      }
     }
     if (row) {
       const ink = row.ink ? INKS[row.ink] : variant.ink;

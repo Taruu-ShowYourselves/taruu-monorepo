@@ -9,7 +9,7 @@ import { emphasisParts } from '@sync/civic/press/thesisBeats';
 import type { BoxElement, Element, Style, TextElement } from '../layout';
 import type { FontSpec, Run } from '../text';
 import { inkStrength, type AnswerSymbol, type Ink, type press, type Surface } from '../tokens';
-import type { Entrance, Hover, Meta, Motion, Press, StateInk, Target } from './meta';
+import type { EdgeSide, Entrance, Hover, Meta, Motion, Press, StateInk, Target } from './meta';
 import type { Theme } from './theme';
 
 /** Style names for runs: the ink they print in and whether they are stressed. */
@@ -217,7 +217,11 @@ export interface HoverSpec {
   readonly underline?:
     | { readonly em: number; readonly ink?: StateInk }
     | { readonly rule: keyof typeof press.rules; readonly ink?: StateInk };
-  readonly edge?: { readonly rule: keyof typeof press.rules; readonly ink: StateInk };
+  readonly edge?: {
+    readonly rule: keyof typeof press.rules;
+    readonly ink: StateInk;
+    readonly side?: EdgeSide;
+  };
 }
 
 const hoverOf = (t: Theme, font: FontSpec, spec: HoverSpec): Hover => ({
@@ -232,7 +236,15 @@ const hoverOf = (t: Theme, font: FontSpec, spec: HoverSpec): Hover => ({
         },
       }
     : {}),
-  ...(spec.edge ? { edge: { weight: t.rule(spec.edge.rule), ink: spec.edge.ink } } : {}),
+  ...(spec.edge
+    ? {
+        edge: {
+          weight: t.rule(spec.edge.rule),
+          ink: spec.edge.ink,
+          ...(spec.edge.side ? { side: spec.edge.side } : {}),
+        },
+      }
+    : {}),
 });
 
 export interface ChoiceProps {
@@ -240,6 +252,8 @@ export interface ChoiceProps {
   readonly target: Target;
   /** The site's hover on this choice, painted after the dwell (§13.5). */
   readonly hover?: HoverSpec;
+  /** What it prints at rest that a state restyles: a standing underline, a bottom rule. */
+  readonly rest?: HoverSpec;
   /** The site's `:active` on this choice, posed by the presenter (docs/RTD_ANIMATION.md §2). */
   readonly press?: Press;
   readonly step?: number;
@@ -271,7 +285,14 @@ export const choice = (t: Theme, label: string, props: ChoiceProps): BoxElement 
     meta: {
       role: 'choice',
       target: props.target,
-      ...(props.hover ? { states: { hover: hoverOf(t, font, props.hover) } } : {}),
+      ...(props.hover || props.rest
+        ? {
+            states: {
+              ...(props.hover ? { hover: hoverOf(t, font, props.hover) } : {}),
+              ...(props.rest ? { rest: hoverOf(t, font, props.rest) } : {}),
+            },
+          }
+        : {}),
       ...(props.press ? { press: props.press } : {}),
     },
   });

@@ -352,7 +352,14 @@ describe('the homepage', () => {
     expect(metaOf(find(wide, 'local:ballot:next').element)).toEqual({
       role: 'choice',
       target: { kind: 'acts', act: 'question', desk: 'local', vote: 'v2' },
-      states: { hover: { ink: 'red', underline: { weight: expect.any(Number) as number } } },
+      // `.navButton`: its heavy rule under it; hovered, the label and the rule in the red.
+      states: {
+        rest: { edge: { weight: expect.any(Number) as number, ink: 'ink', side: 'below' } },
+        hover: {
+          ink: 'red',
+          edge: { weight: expect.any(Number) as number, ink: 'red', side: 'below' },
+        },
+      },
     });
     // Showing the second question: the card moves to it, previous leads back.
     const showing = { ...withTown, showing: { local: 'v2', national: null } };
@@ -370,7 +377,13 @@ describe('the homepage', () => {
     expect(metaOf(find(moved, 'local:ballot:previous').element)).toEqual({
       role: 'choice',
       target: { kind: 'acts', act: 'question', desk: 'local', vote: 'v1' },
-      states: { hover: { ink: 'red', underline: { weight: expect.any(Number) as number } } },
+      states: {
+        rest: { edge: { weight: expect.any(Number) as number, ink: 'ink', side: 'below' } },
+        hover: {
+          ink: 'red',
+          edge: { weight: expect.any(Number) as number, ink: 'red', side: 'below' },
+        },
+      },
     });
     expect(find(moved, 'local:ballot:next')).toBeUndefined();
   });

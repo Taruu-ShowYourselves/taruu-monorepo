@@ -18,9 +18,12 @@ import { choice, column, paragraph, row, rule } from './primitives';
 import type { Locale, Theme } from './theme';
 import {
   BOLD,
+  LINK_HOVER,
+  LINK_REST,
   MORE_HOVER,
+  NAV_HOVER,
+  NAV_REST,
   STEPS,
-  TOPIC_LINK_HOVER,
   answeredHere,
   answers,
   meta,
@@ -68,7 +71,7 @@ export const CARD = {
   },
   /** `.summary`: the body face, light, at `--text-lg`, leaded open. */
   summary: { step: 1, weight: 300, lead: 1.55 },
-  /** `.navButton` and `.topicLink`: a touch target tall; the nav buttons over a heavy rule. */
+  /** `.navButton` and `.topicLink`: a touch target tall (`min-block-size`); the nav buttons padded, their heavy rule inside. */
   nav: { minHeightRow: 12, padRow: 2 },
 } as const;
 
@@ -83,20 +86,23 @@ export function ballot(t: Theme, item: CivicBallot, props: BallotProps): BoxElem
   const { copy, locale, now } = props;
   const { vote } = item;
   const parts = { id: props.id, copy, locale, now };
-  const tall = { minHeight: t.space(CARD.nav.minHeightRow), padding: t.space(CARD.nav.padRow) };
+  const tall = t.space(CARD.nav.minHeightRow);
+  const pad = t.space(CARD.nav.padRow);
+  // `.navButton`: padded, its heavy rule its `border-block-end`, inside its box.
+  const navStyle = {
+    minHeight: tall,
+    padding: { top: pad, bottom: pad + t.rule('heavy'), start: pad, end: pad },
+  };
   const step = (neighbour: CivicBallot | null, label: string, name: string): Element[] =>
     neighbour
       ? [
-          // `.navButton`: the label over a heavy rule.
-          column({}, [
-            choice(t, label, {
-              id: `${props.id}:${name}`,
-              target: question(props.desk, neighbour),
-              hover: TOPIC_LINK_HOVER,
-              style: tall,
-            }),
-            rule(t, 'heavy'),
-          ]),
+          choice(t, label, {
+            id: `${props.id}:${name}`,
+            target: question(props.desk, neighbour),
+            rest: NAV_REST,
+            hover: NAV_HOVER,
+            style: navStyle,
+          }),
         ]
       : [];
   return column(
@@ -136,9 +142,10 @@ export function ballot(t: Theme, item: CivicBallot, props: BallotProps): BoxElem
         ...step(props.previous, copy.previous, 'previous'),
         choice(t, copy.readTopic, {
           id: `${props.id}:details`,
-          hover: TOPIC_LINK_HOVER,
+          rest: LINK_REST,
+          hover: LINK_HOVER,
           target: { kind: 'leaves', path: topicPath(vote.id) },
-          style: tall,
+          style: { minHeight: tall },
         }),
         ...step(props.next, copy.next, 'next'),
       ]),

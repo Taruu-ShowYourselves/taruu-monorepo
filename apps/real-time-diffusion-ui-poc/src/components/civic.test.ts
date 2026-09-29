@@ -125,8 +125,14 @@ describe('a ballot on the canvas', () => {
         {
           role: 'choice',
           target: { kind: 'acts', act: 'question', desk: 'local', vote: 'v2' },
-          // `.topicLink:hover`: the red, underlined.
-          states: { hover: { ink: 'red', underline: { weight: expect.any(Number) as number } } },
+          // `.navButton`: its heavy rule under it; hovered, the label and the rule in the red.
+          states: {
+            rest: { edge: { weight: expect.any(Number) as number, ink: 'ink', side: 'below' } },
+            hover: {
+              ink: 'red',
+              edge: { weight: expect.any(Number) as number, ink: 'red', side: 'below' },
+            },
+          },
         },
       ],
     ]);
