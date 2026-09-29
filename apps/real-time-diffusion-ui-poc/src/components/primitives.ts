@@ -8,7 +8,7 @@ import { MARK_BOX, type LedgerMarkKind } from '@sync/civic/press/ledger-marks';
 import { emphasisParts } from '@sync/civic/press/thesisBeats';
 import type { BoxElement, Element, Style, TextElement } from '../layout';
 import type { FontSpec, Run } from '../text';
-import { inkStrength, type AnswerSymbol, type Ink, type press } from '../tokens';
+import { inkStrength, type AnswerSymbol, type Ink, type press, type Surface } from '../tokens';
 import type { Hover, Meta, StateInk, Target } from './meta';
 import type { Theme } from './theme';
 
@@ -414,7 +414,7 @@ export const picture = (src: string, style: Style, named: Named = {}): BoxElemen
 
 export interface SectionProps {
   readonly id: string;
-  readonly surface?: 'paper' | 'paper-2' | 'desk' | 'poster' | 'receipt';
+  readonly surface?: Surface;
   /** A full-height section: `min-height: 100dvh`. */
   readonly full?: boolean;
   readonly frameHeight?: number;

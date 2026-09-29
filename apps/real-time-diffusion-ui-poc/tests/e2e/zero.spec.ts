@@ -629,6 +629,49 @@ test.describe('the canvas homepage', () => {
       await expectCensus(page);
     });
 
+    test('A12: the colophon prints on the ink paper at the foot, darker than the paper above it, its doors and address choices', async ({
+      page,
+      context,
+    }) => {
+      test.setTimeout(KEYFRAME_MS * 6);
+      const helper = await context.newPage();
+      await page.goto('/zero');
+      await settled(page);
+      await allFrames(page);
+      await page.mouse.move(720, 450);
+      await page.keyboard.press('End');
+      await rested(page);
+      const rtd = (await stats(page))!;
+      const colophon = rtd.plan.filter(({ key }) => key.startsWith('colophon#'));
+      expect(colophon.length).toBeGreaterThan(0);
+      // The colophon's band on screen, under the paper section above it, over the control.
+      const viewport = page.viewportSize()!;
+      const top = Math.ceil((colophon[0]!.top - rtd.scrollY) * rtd.scale);
+      const band = { x: 0, y: top + 8, width: viewport.width, height: viewport.height - top - 96 };
+      const above = { x: 0, y: 0, width: viewport.width, height: Math.max(8, top - 8) };
+      const luma = ([r, g, b]: Rgb) => (r + g + b) / 3;
+      // Both columns land in their own time: the band reads as ink once they have.
+      await expect
+        .poll(
+          async () =>
+            luma((await read(helper, await page.screenshot({ clip: band }), MARKERS)).median),
+          { timeout: KEYFRAME_MS * 3, intervals: [500] }
+        )
+        .toBeLessThan(64);
+      const paper = luma(
+        (await read(helper, await page.screenshot({ clip: above }), MARKERS)).median
+      );
+      expect(paper).toBeGreaterThan(160);
+      // The founders' door and the subscribe door fill on hover; the address turns red; the field leaves for the form.
+      const ids = new Map(rtd.choices.map((choice) => [choice.id, choice]));
+      expect(ids.get('colophon:founders')?.hover).toMatchObject({ fill: { ink: 'ink' } });
+      expect(ids.get('colophon:subscribe')?.hover).toMatchObject({ fill: { ink: 'ink' } });
+      expect(ids.get('colophon:mail')?.hover).toMatchObject({ ink: 'red' });
+      expect(ids.has('colophon:field')).toBe(true);
+      expect(ids.has('colophon:home')).toBe(true);
+      await expectCensus(page);
+    });
+
     test('A11: the nav dock stands over the locality desk and not over the opening, its choices there only while it stands', async ({
       page,
     }) => {

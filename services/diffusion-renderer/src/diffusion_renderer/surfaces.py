@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .inks import Gain, Inks
+from .inks import RGB, Gain, Inks
 
 PROMPTS: dict[str, str] = {
     "letterpress-v1": (
@@ -102,6 +102,14 @@ PROMPTS: dict[str, str] = {
         "blank, full frame, top-down flat lay, edge to edge texture, no objects, no edges, "
         "no shadows"
     ),
+    # The ink paper (docs/REAL_TIME_DIFFUSION_UI.md §13.3): the paper row's
+    # prompt restated for black card, so the model paints a dark latent and
+    # the settle keeps its grain (bench32: 3.7 against 0.5 when the paper
+    # row's cream is settled to the ink).
+    "paper-dark-v1": (
+        "matte black card stock paper texture, subtle grain, blank, full frame, top-down "
+        "flat lay, edge to edge texture, no objects, no edges, no shadows"
+    ),
 }
 
 
@@ -127,6 +135,11 @@ class SurfaceStyle:
     # its red. The site's tokens ride the request's palette (paper, ink,
     # spots[0]) and take precedence, so the canvas prints the client's colours.
     inks: Inks = DEFAULT_INKS
+    # What the look lays for the red drum where that is not the palette's red:
+    # on the ink paper the decoder desaturates the red over a dark latent
+    # (bench32), so the look lays a deep red that decodes to the palette's.
+    # None: the look lays the palette's red itself.
+    drum: RGB | None = None
 
     @property
     def prompt(self) -> str:
@@ -151,14 +164,43 @@ GLYPH_GAIN = Gain(stroke=1.3, fill=1.3)
 RED_GAIN = Gain(stroke=1.0, fill=0.7)
 
 
+# The ink paper (§13.3, bench32): the site's ink as the paper, its paper as
+# the glyph ink, its red. Light glyphs hold at the floor on the dark latent
+# (contrast 231 against 250 for the ink on paper, no halo) and the paper
+# settles to the token. The red does not: the palette's red at the paper
+# row's gains decodes to a salmon (221, 120, 95), and no gain of it reaches
+# the red; a deep red laid for the drum at a higher gain does - (60, 0, 0)
+# at stroke 2.4 and fill 2.0 decodes a stroke to (230, 45, 50), a fill to
+# (244, 26, 55) punched and (220, 35, 49) with its glyphs printed over it,
+# against (224, 48, 30).
+DARK_INKS = Inks(paper=(25, 24, 22), ink=(253, 253, 252), red=(224, 48, 30))
+DARK_DRUM: RGB = (60, 0, 0)
+DARK_RED_GAIN = Gain(stroke=2.4, fill=2.0)
+
+
 def _row(style_id: str, prompt_version: str) -> SurfaceStyle:
     return SurfaceStyle(
         style_id, prompt_version, SURFACE_CONTROL, glyph_gain=GLYPH_GAIN, red_gain=RED_GAIN
     )
 
 
+def _dark_row(style_id: str, prompt_version: str) -> SurfaceStyle:
+    """A row's dark twin: the ink paper, its drum laid deep at its own gains."""
+    return SurfaceStyle(
+        style_id,
+        prompt_version,
+        SURFACE_CONTROL,
+        glyph_gain=GLYPH_GAIN,
+        red_gain=DARK_RED_GAIN,
+        inks=DARK_INKS,
+        drum=DARK_DRUM,
+    )
+
+
 SURFACE_STYLES: tuple[SurfaceStyle, ...] = (
     _row("letterpress", "paper-v4"),
+    # The ink paper: the colophon's, under every look (§13.3).
+    _dark_row("letterpress-dark", "paper-dark-v1"),
     _row("poster", "poster-v2"),
     _row("newsprint", "newsprint-v2"),
     _row("receipt", "receipt-v2"),

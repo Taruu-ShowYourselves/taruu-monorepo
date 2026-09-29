@@ -255,6 +255,24 @@ def test_the_surface_table_is_well_formed_and_its_own():
     assert PROMPTS.keys().isdisjoint(FIELD_PROMPTS)
 
 
+def test_a_dark_twin_lays_its_own_drum_for_the_palettes_red():
+    from diffusion_renderer.server import surface_inks
+    from diffusion_renderer.surfaces import DARK_DRUM, DARK_INKS
+
+    palette = {"paper": "#191816", "ink": "#fdfdfc", "spots": ["#e0301e"]}
+    twin = SURFACE_BY_ID["letterpress-dark"]
+    paper = SURFACE_BY_ID["letterpress"]
+    with_palette = parse_request(surface_request(1, palette=palette))
+    bare = parse_request(surface_request(1))
+    # The paper row lays the palette's red; the twin its deep drum, on the palette's paper and ink.
+    assert surface_inks(paper, with_palette).red == (224, 48, 30)
+    assert surface_inks(twin, with_palette) == Inks(
+        paper=(25, 24, 22), ink=(253, 253, 252), red=DARK_DRUM
+    )
+    assert surface_inks(twin, bare) == Inks(paper=DARK_INKS.paper, ink=DARK_INKS.ink, red=DARK_DRUM)
+    assert twin.red_gain != paper.red_gain and twin.prompt != paper.prompt
+
+
 def test_the_catalogue_lists_site_diffusion_styles_only():
     listed = [row["id"] for row in asyncio.run(styles())["styles"]]
     assert listed == [style.id for style in STYLES]
@@ -343,7 +361,13 @@ def test_a_glyph_surface_reads_its_layers_from_three_channels_at_the_rows_gains(
     assert planes.glyphs.getpixel((0, 0)) == 255 and planes.red.getpixel((0, 0)) == 0
     assert planes.red.getpixel((1, 0)) == 255 and planes.glyphs.getpixel((1, 0)) == 0
     assert planes.layout.getpixel((2, 0)) == 0 and planes.bare.getpixel((3, 0)) == 255
-    assert (glyph_gain, red_gain, inks) == (surface.glyph_gain, surface.red_gain, surface.inks)
+    # The row's inks, its drum laid for the red where it lays one (bench32).
+    laid = (
+        surface.inks
+        if surface.drum is None
+        else Inks(surface.inks.paper, surface.inks.ink, surface.drum)
+    )
+    assert (glyph_gain, red_gain, inks) == (surface.glyph_gain, surface.red_gain, laid)
 
 
 def test_a_surface_prints_with_the_requests_palette_else_the_rows_inks():

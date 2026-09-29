@@ -55,6 +55,11 @@ def test_the_look_is_paper_with_the_glyph_ink_and_the_red_where_the_guide_lays_t
     assert look.getpixel((0, 6)) == INKS.ink
     # A knockout leaves paper; so does the bare sheet.
     assert look.getpixel((11, 1)) == INKS.paper and look.getpixel((0, 5)) == INKS.paper
+    # A glyph laid on the red (G and B cleared) prints in the glyph ink over it.
+    sheet = guide()
+    sheet.putpixel((9, 1), (255, 0, 0))
+    over = look_of(planes_of(sheet), INKS, (16, 8))
+    assert over.getpixel((9, 1)) == INKS.ink and over.getpixel((9, 2)) == INKS.red
 
 
 def test_each_ink_takes_its_own_gain_by_latent_cell_graded_by_its_coverage():

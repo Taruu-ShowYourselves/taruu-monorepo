@@ -174,6 +174,41 @@ describe('the guide', () => {
     expect((drawn.args[1] as number) + last.width).toBeCloseTo(p.content.x + p.content.width, 3);
   });
 
+  it('prints a red knockout’s words in the glyph ink over the fill on the ink paper, and still punches an ink fill', () => {
+    const font = t.font(0, 'meta');
+    const band = filled('red', { padding: t.space(2) }, [
+      text(runsOf('ההצבעה פתוחה', font), { lineHeight: t.lineHeight(font) }),
+      rule(t, 'hair'),
+    ]);
+    const field = filled('ink', { padding: t.space(2) }, [
+      text(runsOf('כתובת אימייל', font), { lineHeight: t.lineHeight(font) }),
+    ]);
+    const laid = layout(
+      column({ gap: t.space(2), width: 800 }, [band, field]),
+      { width: 800, direction: 'rtl' },
+      yoga,
+      measurer
+    );
+    const { context } = recorder();
+    const scratch = sheets();
+    drawGuide(
+      context,
+      laid,
+      { x: 0, y: 0, width: 800, height: 2000 },
+      { measurer, direction: 'rtl', zoom: t.zoom, sheet: scratch.sheet, paperInk: 'glyph' }
+    );
+    const [red, ink] = scratch.made;
+    // The red fill: its words and its rule multiplied on in the glyph ink (G and B cleared: a glyph on the red).
+    const printed = red!.calls.filter(
+      (c) => c.op === 'fillText' || (c.op === 'fillRect' && c.ink !== RED_INK)
+    );
+    expect(printed.length).toBeGreaterThan(0);
+    expect(printed.every((c) => c.composite === 'multiply' && c.ink === GLYPH_INK)).toBe(true);
+    // The ink fill still punches its label to the paper - the ink paper itself.
+    const punched = ink!.calls.filter((c) => c.op === 'fillText');
+    expect(punched.every((c) => c.composite === 'destination-out' && c.ink === PAPER)).toBe(true);
+  });
+
   it('prints a red run in the drum, a frame as four rules, and a knockout on a scratch sheet', () => {
     const font = t.font(0, 'meta');
     const chip = framed(t, 'hair', { padding: t.space(2) }, [

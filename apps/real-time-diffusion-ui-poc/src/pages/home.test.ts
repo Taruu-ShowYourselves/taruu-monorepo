@@ -7,6 +7,7 @@ import { metaOf, theme } from '../components';
 import { layout, walk, type Laid } from '../layout';
 import { tableMeasurer } from '../text';
 import type { Desks } from './desks';
+import { LAUNCH_AT } from '@sync/civic/launch';
 import { HOME_SECTIONS, homePage } from './home';
 import { NO_FIELD } from './intro';
 
@@ -153,6 +154,100 @@ describe('the homepage', () => {
     // The locality desk, the Knesset desk, the map desk and the colophon tick their kickers; the town desk does not.
     expect(ticks).toHaveLength(4);
     expect(new Set(ticks.map((tick) => Math.round(tick.rect.width))).size).toBe(1);
+  });
+
+  it('prints the colophon on the ink paper: the live flag once launched, the field and its door, the imprint, the columns', () => {
+    const t = theme('he', INK_RATIO);
+    const at = (width: number, now: number) => {
+      const page = homePage(
+        t,
+        { width, height: 960 },
+        { locale: 'he', desks: { ...withTown, now }, field: NO_FIELD, mandate: [] }
+      );
+      const laid = layout(page.root, { width, direction: t.direction }, yoga, measurer);
+      return { page, laid, boxes: [...walk(laid)] };
+    };
+    const launched = at(1536, LAUNCH_AT);
+    const byId = (boxes: Laid[], id: string) => boxes.find((box) => box.element.id === id);
+    expect(launched.page.surfaces.get('colophon')).toBe('ink');
+    // The headline's second line is the next vote's once launched, the first vote's before.
+    const runs = (box: Laid | undefined) =>
+      box?.element.kind === 'text' ? box.element.runs.map((run) => run.text).join('') : '';
+    expect(runs(byId(launched.boxes, 'colophon:head'))).toContain('ההצבעה הבאה');
+    expect(runs(byId(at(1536, LAUNCH_AT - 1).boxes, 'colophon:head'))).toContain('ההצבעה הראשונה');
+    // The live flag: a red fill with the flag's words, only once launched.
+    const flags = (boxes: Laid[]) =>
+      boxes.filter((box) => {
+        const meta = metaOf(box.element);
+        return (
+          meta?.role === 'fill' && meta.ink === 'red' && runs(box.children[0]).includes('LIVE')
+        );
+      });
+    expect(flags(launched.boxes)).toHaveLength(1);
+    expect(flags(at(1536, LAUNCH_AT - 1).boxes)).toHaveLength(0);
+    // The field is a glyph-ink fill (the site's paper input) that leaves for the form, beside the red door.
+    const field = byId(launched.boxes, 'colophon:field')!;
+    expect(metaOf(field.element)).toEqual({
+      role: 'choice',
+      target: { kind: 'leaves', path: '#subscribe' },
+    });
+    expect(metaOf(field.children[0]!.element)).toEqual({ role: 'fill', ink: 'ink' });
+    expect(metaOf(byId(launched.boxes, 'colophon:subscribe')!.element)).toMatchObject({
+      target: { kind: 'leaves', path: '#subscribe' },
+      hover: { fill: { ink: 'ink' } },
+    });
+    // The imprint: the wordmark opens the top, the founders' door visits the group, the address is a choice over a red hair rule.
+    expect(metaOf(byId(launched.boxes, 'colophon:home')!.element)).toMatchObject({
+      target: { kind: 'opens', section: 'opening' },
+    });
+    expect(metaOf(byId(launched.boxes, 'colophon:founders')!.element)).toMatchObject({
+      target: { kind: 'visits' },
+    });
+    const mail = byId(launched.boxes, 'colophon:mail')!;
+    expect(metaOf(mail.element)).toMatchObject({
+      target: { kind: 'visits', url: 'mailto:shalom@taruu.co.il' },
+      hover: { ink: 'red' },
+    });
+    const under = launched.boxes.find(
+      (box) =>
+        metaOf(box.element)?.role === 'fill' &&
+        Math.round(box.rect.y) === Math.round(mail.rect.y + mail.rect.height)
+    );
+    expect(metaOf(under!.element)).toEqual({ role: 'fill', ink: 'red' });
+    expect(under!.rect.height).toBeCloseTo(t.rule('hair'), 0);
+    // Ten pages in three columns, in the site's order; two columns at the laptop set side by side.
+    const pages = launched.boxes.flatMap((box) =>
+      box.element.id?.startsWith('colophon:') &&
+      metaOf(box.element)?.role === 'choice' &&
+      ![
+        'colophon:home',
+        'colophon:founders',
+        'colophon:mail',
+        'colophon:field',
+        'colophon:subscribe',
+      ].includes(box.element.id)
+        ? [box.element.id.slice('colophon:'.length)]
+        : []
+    );
+    expect(pages).toEqual([
+      'about',
+      'votes',
+      'economics',
+      'treasury',
+      'faq',
+      'pricing',
+      'support',
+      'privacy',
+      'terms',
+      'refund',
+    ]);
+    const head = byId(launched.boxes, 'colophon:head')!.rect;
+    const flag = flags(launched.boxes)[0]!.rect;
+    expect(Math.abs(head.y - flag.y)).toBeLessThan(head.height + flag.height);
+    // On a phone the halves stack: the form under the ask.
+    const phone = at(390, LAUNCH_AT);
+    const phoneHead = byId(phone.boxes, 'colophon:head')!.rect;
+    expect(flags(phone.boxes)[0]!.rect.y).toBeGreaterThan(phoneHead.y + phoneHead.height - 1);
   });
 
   it('sets the desk in two columns at lg - the card 2.2 to the rail - and stacks them on a phone', () => {

@@ -8,6 +8,7 @@ import type { Locale } from '@/lib/i18n';
 import styles from './SubscribeForm.module.css';
 /* The footer's on-ink hover override lives with the footer that needs it. */
 import colophonStyles from './Colophon.module.css';
+import { SUBSCRIBE_FORM_COPY } from '@sync/civic/press/SubscribeForm.copy';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -22,46 +23,11 @@ const HOLD_TICKS = 26;
 const GAP_TICKS = 7;
 
 const prefersReducedMotion = () =>
-  typeof window !== 'undefined' &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 interface SubscribeFormProps {
   locale?: Locale;
 }
-
-interface SubscribeFormCopy {
-  invalidEmail: string;
-  successFallback: string;
-  failFallback: string;
-  networkFail: string;
-  fieldKicker: string;
-  emailLabel: string;
-  sending: string;
-  submit: string;
-}
-
-const COPY: Record<Locale, SubscribeFormCopy> = {
-  he: {
-    invalidEmail: 'כתובת האימייל לא נראית תקינה. בדקו ונסו שוב.',
-    successFallback: 'אתם בפנים. נעדכן אתכם ברגע שההצבעה תיפתח.',
-    failFallback: 'משהו השתבש. נסו שוב.',
-    networkFail: 'משהו השתבש אצלנו, לא אצלכם. נסו שוב בעוד רגע.',
-    fieldKicker: 'האימייל שלכם · FIELD 01',
-    emailLabel: 'כתובת אימייל',
-    sending: 'שולח',
-    submit: 'הירשמו',
-  },
-  en: {
-    invalidEmail: 'That email address does not look right. Check it and try again.',
-    successFallback: 'You’re in. We’ll let you know the moment the vote opens.',
-    failFallback: 'Something went wrong. Try again.',
-    networkFail: 'Something went wrong on our end, not yours. Try again in a moment.',
-    fieldKicker: 'Your email · FIELD 01',
-    emailLabel: 'Email address',
-    sending: 'Sending',
-    submit: 'Subscribe',
-  },
-};
 
 /**
  * Colophon subscribe form. Placeholder types itself through real-looking
@@ -69,7 +35,7 @@ const COPY: Record<Locale, SubscribeFormCopy> = {
  * as a rotated press stamp.
  */
 export function SubscribeForm({ locale = 'he' }: SubscribeFormProps) {
-  const t = COPY[locale];
+  const t = SUBSCRIBE_FORM_COPY[locale];
   const [email, setEmail] = useState('');
   const [state, setState] = useState<'idle' | 'loading' | 'ok' | 'err'>('idle');
   const [msg, setMsg] = useState('');
@@ -104,7 +70,9 @@ export function SubscribeForm({ locale = 'he' }: SubscribeFormProps) {
       play();
       return;
     }
-    targets.forEach((t) => { t.style.opacity = '0'; });
+    targets.forEach((t) => {
+      t.style.opacity = '0';
+    });
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
@@ -112,7 +80,7 @@ export function SubscribeForm({ locale = 'he' }: SubscribeFormProps) {
           play();
         }
       },
-      { threshold: 0.3 },
+      { threshold: 0.3 }
     );
     io.observe(root);
     return () => io.disconnect();
@@ -128,7 +96,10 @@ export function SubscribeForm({ locale = 'he' }: SubscribeFormProps) {
 
     const id = window.setInterval(() => {
       if (pausedRef.current) return;
-      if (hold > 0) { hold -= 1; return; }
+      if (hold > 0) {
+        hold -= 1;
+        return;
+      }
       pos += dir;
       if (pos >= PLACEHOLDER_EMAILS[i].length) {
         pos = PLACEHOLDER_EMAILS[i].length;
@@ -207,7 +178,9 @@ export function SubscribeForm({ locale = 'he' }: SubscribeFormProps) {
       {state === 'ok' ? (
         <p ref={stampRef} className={styles.stamp} role="status">
           <span aria-hidden data-sheen className={styles.sheen} />
-          <span className={styles.stampMark} aria-hidden>✓</span>
+          <span className={styles.stampMark} aria-hidden>
+            ✓
+          </span>
           {msg}
         </p>
       ) : (
@@ -239,8 +212,12 @@ export function SubscribeForm({ locale = 'he' }: SubscribeFormProps) {
                   pausedRef.current = e.target.value.length > 0;
                   if (state === 'err') setState('idle');
                 }}
-                onFocus={() => { pausedRef.current = true; }}
-                onBlur={() => { pausedRef.current = email.length > 0; }}
+                onFocus={() => {
+                  pausedRef.current = true;
+                }}
+                onBlur={() => {
+                  pausedRef.current = email.length > 0;
+                }}
                 disabled={state === 'loading'}
                 aria-label={t.emailLabel}
               />
@@ -258,7 +235,11 @@ export function SubscribeForm({ locale = 'he' }: SubscribeFormProps) {
           </div>
         </form>
       )}
-      {state === 'err' && <p className={styles.err} role="alert">{msg}</p>}
+      {state === 'err' && (
+        <p className={styles.err} role="alert">
+          {msg}
+        </p>
+      )}
     </div>
   );
 }

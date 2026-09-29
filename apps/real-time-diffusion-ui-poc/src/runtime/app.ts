@@ -1096,12 +1096,16 @@ export async function main(): Promise<void> {
       }
     }
 
+    const wasY = scroll.y;
     scroll = settle(scroll, dt, RUNTIME.input.scrollMs, reducedMotion.matches);
     if (!urlWritten && now - scrolledAt > RUNTIME.input.urlIdleMs) {
       urlWritten = true;
       writeUrl('replace');
     }
-    if (Math.abs(scroll.target - scroll.y) > 0 && held.size < frames.length) pump();
+    // A moving viewport wants other frames: a plan larger than the layers
+    // is held around the viewport, so the frames it uncovers are ordered as
+    // it moves (the pump finds nothing missing while the plan is held).
+    if (scroll.y !== wasY) pump();
 
     const hovered = choiceUnder(pointer);
     const focused = focus === null ? null : (choices.find(({ id }) => id === focus) ?? null);

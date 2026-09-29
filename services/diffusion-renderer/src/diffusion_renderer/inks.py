@@ -58,12 +58,14 @@ def planes_of(guide: Image.Image) -> Planes:
 
 
 def look_of(planes: Planes, inks: Inks, size: tuple[int, int]) -> Image.Image:
-    """One image the encoder reads: the paper, the glyph ink where the glyphs
-    lie, the red where the drum prints. Its latent difference from the bare
-    paper is what the model's denoised latent gains (docs/ZERO_DOM.md §2)."""
+    """One image the encoder reads: the paper, the red where the drum prints,
+    the glyph ink where the glyphs lie - over the red where both lie, so a
+    glyph laid on a red fill prints in the glyph ink (the ink paper's knockouts,
+    §13.3; bench32). Its latent difference from the bare paper is what the
+    model's denoised latent gains (docs/ZERO_DOM.md §2)."""
     look = Image.new("RGB", size, inks.paper)
-    look.paste(inks.ink, mask=planes.glyphs.resize(size, Image.Resampling.BILINEAR))
     look.paste(inks.red, mask=planes.red.resize(size, Image.Resampling.BILINEAR))
+    look.paste(inks.ink, mask=planes.glyphs.resize(size, Image.Resampling.BILINEAR))
     return look
 
 

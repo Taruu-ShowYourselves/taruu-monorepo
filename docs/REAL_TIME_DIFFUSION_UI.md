@@ -439,7 +439,12 @@ no glows, no gradient text.
   crosses lands, the plan unchanged - and leaving shows the rest at once with
   the variant still held; A11 the nav dock is parked over the opening and
   stands over the town's desk, its links there to point at only while it
-  stands, and parks again at the top. Model-backed tests run one at a time.
+  stands, and parks again at the top; A12 the colophon at the foot prints on
+  the ink paper - its band reads darker than the paper section above it once
+  both its columns land, a plan one frame larger than the layers ordering
+  the frames the viewport uncovers as it moves - with its doors' fill hovers,
+  the address's red hover, the field and the wordmark as choices. Model-backed
+  tests run one at a time.
 - **Benches** (`services/diffusion-renderer`): bench23 (§3) and its `offset`
   arm; legibility (OCR where a Hebrew model is installed, glyph contrast per
   ink otherwise) by glyph height.
@@ -534,6 +539,21 @@ worker → the old `apps/web` surface removed and its e2e spec moved.
   9.26 at 1/16, 10.17 at 1/12. The step that keeps a successor under the
   grain on the tightest paper is 1/24 turn (`drift.phaseStep`, §13.4); riso
   would hold 1/16. Press, clay and woodcut are not yet benched.
+- **The ink paper** (`dark_bench.py`, bench32): one sheet - lines at the floor
+  and above, a red kicker, a knockout punched and one with its glyphs printed
+  over the red, a rule, bare paper - printed with the ink palette (the ink as
+  the paper, the paper as the glyph ink) on the paper row, its dark twin and
+  the look rows. Light glyphs hold on every row (contrast 231 at 32, 40 and
+  56 px of ink against 250 for ink on paper; halo within 1.4 grey levels)
+  and the bare paper settles to (25, 24, 22). The paper row's grain collapses
+  under the settle (0.46 against 4.96 on paper; the look rows 0.43-0.55); the
+  twin's black-card prompt keeps 3.67. The red decodes to a salmon at the
+  paper row's gains ((221, 120, 95) on the twin, pink (249, 215, 190) on the
+  paper row) and to no better at any gain of the palette's red; a deep red
+  laid for the drum does: (60, 0, 0) at stroke 2.4 and fill 2.0 decodes a
+  stroke to (230, 45, 50), a punched fill to (244, 26, 55) and a printed one
+  to (220, 35, 49) against (224, 48, 30). The twin's `drum` and `red_gain`
+  (§13.3); a printed knockout's glyphs come out at (254, 254, 254).
 - **The settle as a field**: one gain per frame left a frame shaded across
   itself (a bare corner at (241, 232, 226) against (253, 253, 252)); the paper
   read as a field over an eighth of the frame's short side brings it to
@@ -651,11 +671,27 @@ paint stays pure): the fill in the red channel, the glyphs punched out
 (`destination-out`), the sheet composited under multiply. Everything the site
 sets in red prints in the drum: kickers, the headline's stress, the wordmark's
 period, shares, the live flag, doors and buttons, the pins. Rules stay in the
-glyph ink; the layout ink keeps the marks, the bars and the plates. The ink
-paper (the colophon) is a `*-dark` twin of a row - paper-coloured glyphs on
-the ink paper with the same red - benched when the colophon lands (§13.11); if
-light glyphs on a dark latent do not hold at the floor, the colophon prints on
-`paper-2` as the site's own fallback does.
+glyph ink; the layout ink keeps the marks, the bars and the plates.
+
+The **ink paper** (the colophon) is the paper row's dark twin,
+`letterpress-dark`: the row's prompt restated for black card, printed with
+the site's ink as the paper and its paper as the glyph ink (`printPalette`
+swaps them for a surface whose paper token is the ink, `inkPaper`). Light
+glyphs hold at the floor on the dark latent (bench32, §12: contrast 231
+against 250 for ink on paper, no halo), the bare paper settles to the token,
+and the twin's own prompt keeps the grain the paper row loses when its cream
+is settled to the ink - so the ink paper keeps its row under every look
+(`rendererStyle`): the looks are papers. The red does not decode on a dark
+latent at the paper row's gains (a salmon at any gain of the palette's red),
+so the twin lays its own **drum** for the red - a deep red the decoder brings
+to the palette's, `SurfaceStyle.drum` at the row's own `red_gain` - and the
+server lays it in place of the palette's spot. A knockout on the ink paper
+keeps the site's paper label: the look lays the glyph ink over the red where
+both lie, and the paint layer prints a red fill's glyphs and rules in the
+glyph ink multiplied onto the fill (G and B cleared) instead of punching
+them (`PaintContext.paperInk`, from the frame's surface: `paperInk`); a
+glyph-ink fill - the site's paper input, a hovered door - still punches, to
+the ink paper.
 
 A **veil** (`{ role: 'veil', alpha }`) carries the site's opacity on a
 subtree - a far reading, the soft and faint inks on a label (`inked`: a veil
@@ -1023,7 +1059,16 @@ heading and does not print.
   the guide ink and plate size in `pictures.test.ts`), the
   guide's red runs, frames and knockouts, a kicker's square, an accented
   headline and a door in the drum (the
-  scratch sheet, `destination-out`, laid on under multiply), stress in the
+  scratch sheet, `destination-out`, laid on under multiply; on the ink paper
+  a red knockout's words multiplied on in the glyph ink, an ink fill still
+  punched), the ink paper's materials (`materials.test.ts`: the twin under
+  every look, the swapped palette, the paper as the glyph ink in a
+  knockout), the colophon (`home.test.ts`: on the ink surface; the live flag
+  and the next vote's line once launched; the field a glyph-ink fill and a
+  choice beside the red door, both leaving for the form; the wordmark, the
+  founders' door and the address over its red hair rule; the ten pages in
+  the site's order; the halves side by side at a laptop, stacked on a
+  phone), stress in the
   red, veils (a subtree above the floor whole and in full ink, a nested veil
   on its own share, one under the floor nothing, a pin in the red, an
   instrument's bars, a plate cut then ruled), cards and

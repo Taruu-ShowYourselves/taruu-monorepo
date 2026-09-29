@@ -114,6 +114,13 @@ and the service settles the bare paper to it and encodes the inks on it, so the
 site's three papers keep their shades on one material and a red stroke decodes
 near the token (bench26: (204, 56, 19) against (224, 48, 30)).
 
+The colophon prints on the **ink paper**: the paper row's dark twin (black
+card, its own grain), the site's ink as the paper and its paper as the glyph
+ink, the red laid deep for the drum so it decodes to the site's red on the
+dark latent (bench32). It keeps its row under every look. A red knockout
+there keeps its paper label - the words print in the glyph ink over the fill
+- and the paper input is a glyph-ink fill with its label punched to the ink.
+
 The model's ink is binary (bench29): a mark at any partial coverage prints as
 full ink, mottled. So nothing is drawn faint. A **veil** carries the site's
 opacity on a subtree and is a threshold: at or above half it prints whole in
@@ -218,7 +225,10 @@ canvas.
 - A join is a hard edge on paper: two paintings of one band disagree, so no
   band is blended and nothing but paper crosses one.
 - Not ported from the site: the desk carousel's drift, swipe-to-vote, the
-  map's zoom, the subscribe field's typewriter, the cursor ink, the card's
+  map's zoom, the subscribe field's typewriter and its focus marks, the
+  colophon's countdown clock before launch (the live flag prints once
+  launched), letter-spacing on its mono lines, the page links' hover to full
+  paper (they already print whole), the cursor ink, the card's
   "מה קורה עם התשובה שלי?" disclosure and the rail's answered marks (the
   canvas keeps no answers), the locality panel's radar glyph and its town
   field's typing (the field prints; the quick picks and the device choose).

@@ -15,6 +15,7 @@
  */
 
 import { metaOf } from '../components';
+import type { PaperInk } from '../tokens';
 import { type Laid, type Rect } from '../layout';
 import { fontKey, type Direction, type Line, type Measurer } from '../text';
 import {
@@ -55,6 +56,11 @@ export interface PaintContext {
   readonly sheet: SheetFactory;
   /** The picture plates by source, in the guide's ink; a plate not here prints as a hatch block. */
   readonly pictures?: ReadonlyMap<string, Plate>;
+  /**
+   * What the site's paper prints as inside a red knockout: bare (the default),
+   * or the glyph ink on the ink paper, where the paper is the glyph ink (§13.3).
+   */
+  readonly paperInk?: PaperInk;
 }
 
 const INKS = { ink: GLYPH_INK, red: RED_INK } as const;
@@ -254,6 +260,9 @@ function drawBox(
 /**
  * A knockout: the fill on a scratch sheet, every glyph and rule under it
  * punched out (`destination-out`), the sheet laid on the guide under multiply.
+ * On the ink paper a red fill's glyphs and rules print in the glyph ink over
+ * it instead (multiplied onto the fill: G and B cleared), the site's paper
+ * label on its red band; a glyph-ink fill still punches, to the ink paper.
  */
 function drawFill(
   context: DrawContext,
@@ -273,15 +282,17 @@ function drawFill(
     rounded(scratch, { x: 0, y: 0, width, height }, radius);
     scratch.fill();
   } else scratch.fillRect(0, 0, width, height);
-  scratch.globalCompositeOperation = 'destination-out';
+  const printed = ink === RED_INK && paint.paperInk === 'glyph';
+  scratch.globalCompositeOperation = printed ? 'multiply' : 'destination-out';
+  const paper = printed ? GLYPH_INK : PAPER;
   scratch.save();
   scratch.translate(-x, -y);
   const punch = (inner: Laid) => {
     const meta = metaOf(inner.element);
     if (meta?.role === 'rule') {
-      scratch.fillStyle = PAPER;
+      scratch.fillStyle = paper;
       scratch.fillRect(inner.rect.x, inner.rect.y, inner.rect.width, inner.rect.height);
-    } else if (inner.lines) drawLines(scratch, inner, inner.lines, paint, PAPER);
+    } else if (inner.lines) drawLines(scratch, inner, inner.lines, paint, paper);
     for (const child of inner.children) punch(child);
   };
   for (const child of box.children) punch(child);

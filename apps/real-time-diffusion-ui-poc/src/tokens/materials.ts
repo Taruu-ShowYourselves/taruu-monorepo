@@ -10,6 +10,7 @@ import { press, type PressColor } from '@sync/design-tokens';
 
 export const RENDERER_STYLES = [
   'letterpress',
+  'letterpress-dark',
   'poster',
   'newsprint',
   'receipt',
@@ -44,7 +45,9 @@ export const LOOK_ROWS = {
  * The site's surfaces, each painted as one of the renderer's materials. The
  * site's second paper and its desk are the same sheet a shade warmer, so they
  * print on the letterpress paper too: one material keeps the glyphs crisp
- * and the joins in one noise field.
+ * and the joins in one noise field. The ink paper (the colophon, §13.3) is
+ * the paper row's dark twin: black card, its glyphs in the paper, its red
+ * laid deep (bench32).
  */
 export const SURFACES = {
   paper: 'letterpress',
@@ -52,6 +55,7 @@ export const SURFACES = {
   desk: 'letterpress',
   poster: 'poster',
   receipt: 'receipt',
+  ink: 'letterpress-dark',
 } as const satisfies Record<string, RendererStyle>;
 export type Surface = keyof typeof SURFACES;
 
@@ -67,9 +71,13 @@ export const INKS = {
 export type Ink = keyof typeof INKS;
 
 export const inkColor = (ink: Ink): string => press.colors[INKS[ink]];
-/** The row that paints a surface under a look. */
+/**
+ * The row that paints a surface under a look. The looks are papers, so the
+ * ink paper keeps its own row under every look: a look row settled to the
+ * ink loses its grain and its red (bench32).
+ */
 export const rendererStyle = (surface: Surface, look: Look = 'plain'): RendererStyle =>
-  look === 'plain' ? SURFACES[surface] : LOOK_ROWS[look];
+  look === 'plain' || inkPaper(surface) ? SURFACES[surface] : LOOK_ROWS[look];
 
 /**
  * The paper token each surface prints on: the service settles a frame's bare
@@ -83,7 +91,23 @@ export const PAPERS = {
   desk: 'desk',
   poster: 'paper-2',
   receipt: 'paper-box',
+  ink: 'ink',
 } as const satisfies Record<Surface, PressColor>;
+
+/** A surface printed on the site's ink (the colophon): its glyphs print in the paper. */
+export const inkPaper = (surface: Surface): boolean => PAPERS[surface] === 'ink';
+
+/** The glyph ink a surface prints: the site's ink, or its paper on the ink paper. */
+export const glyphInk = (surface: Surface): PressColor =>
+  inkPaper(surface) ? PAPERS.paper : INKS.ink;
+
+/**
+ * What the site's paper prints as inside a knockout on a surface: bare paper,
+ * or the glyph ink where the surface's glyph ink is the paper - the ink
+ * paper's red band and doors keep their paper labels (§13.3).
+ */
+export type PaperInk = 'bare' | 'glyph';
+export const paperInk = (surface: Surface): PaperInk => (inkPaper(surface) ? 'glyph' : 'bare');
 
 /** What a surface prints with, as the wire carries it (protocol `palette`). */
 export interface PrintPalette {
@@ -95,7 +119,7 @@ export interface PrintPalette {
 
 export const printPalette = (surface: Surface): PrintPalette => ({
   paper: press.colors[PAPERS[surface]],
-  ink: press.colors[INKS.ink],
+  ink: press.colors[glyphInk(surface)],
   spots: [press.colors[INKS.red]],
 });
 

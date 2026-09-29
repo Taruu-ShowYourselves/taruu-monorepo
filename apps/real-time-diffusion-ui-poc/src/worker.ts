@@ -16,7 +16,7 @@ import type {
   ToPainter,
 } from './runtime/painter';
 import { cached, type Direction, type Measurer } from './text';
-import { fontFaces } from './tokens';
+import { fontFaces, paperInk } from './tokens';
 
 // A module worker: the DOM lib types the global as a Window, so the worker scope is named here.
 declare const self: Worker & { readonly fonts: FontFaceSet };
@@ -96,7 +96,14 @@ async function paint(order: PainterOrder): Promise<void> {
     context,
     tree,
     rect,
-    { measurer, direction, zoom, sheet: scratchSheet, pictures },
+    {
+      measurer,
+      direction,
+      zoom,
+      sheet: scratchSheet,
+      pictures,
+      paperInk: paperInk(order.frame.surface),
+    },
     order.state
   );
   const blob = await sheet.convertToBlob({ type: 'image/png' });
