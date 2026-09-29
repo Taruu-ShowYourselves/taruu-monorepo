@@ -15,4 +15,13 @@ export const PARITY = {
    * a ballot, a route, a queue line - is more.
    */
   sectionPx: 32,
+  /**
+   * A painted frame's paper, ink and red may sit this far from the press
+   * tokens, in 8-bit levels along the RGB diagonal (the colour arm: each
+   * pixel to its nearest token, each cluster's median against it). Set from
+   * the first colour run (2026-09-29) at the plain look: the paper settles
+   * within a few levels, the glyph ink under ten, the red drum gained back
+   * to the site's red within the twenties (§13.3's bench).
+   */
+  inkLevels: 32,
 } as const;

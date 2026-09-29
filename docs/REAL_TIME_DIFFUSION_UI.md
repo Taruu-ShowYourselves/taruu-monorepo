@@ -1145,10 +1145,23 @@ heading and does not print.
   sheet (`HomepageExperience.module.css`), so the canvas floors the desks,
   the locality desk, the join, the claim and the map at the frame's height
   with the dock's reserve above their content (`sheet`, `sheetReserve`).
-  Still to land: a measured-colour arm (the median paper, ink and red of a
-  painted frame against the press tokens, per look); a screenshot per
-  section beside the reference for the review; the look switch re-keys and
-  crossfades; the drift succeeds a visible frame's phase when idle and not
+  The **section goldens** (with the model): each face shot section by
+  section at the same viewport and town - the site scrolled to each root's
+  top, the canvas wheeled to each band's top and held until its frames land
+  - into the run's `parity/` folder as `<section>.site.png` beside
+  `<section>.canvas.png`, with the census as `census.json`, retaken on
+  every run for the review. The **colour arm** (with the model): the
+  opening painted at the plain look, every pixel classed to its nearest
+  press token within that token's own reach (half the way to its nearest
+  neighbour token), each cluster's median held to the token within
+  `PARITY.inkLevels`; the tokens read from `tests/fixtures/press.ts`, a copy
+  held to the palette by its unit test. The paper settles on its token. The
+  glyph ink and the red do not yet: at the paper row's gains (`GLYPH_GAIN`
+  1.3, bench11; `RED_GAIN` fill 0.7, bench26) the ink decodes near black
+  and the red fill a dark brown - the light row wants a laid ink and a drum
+  benched to decode to the tokens, as the dark row's were (§13.3, bench32):
+  the next step. Still to land: the arm per look; the look switch re-keys
+  and crossfades; the drift succeeds a visible frame's phase when idle and not
   under reduced motion; a dwelt answer's frame gains its `h=` sibling. A2
   holds under the grid; `stats.dropped` stays zero.
 

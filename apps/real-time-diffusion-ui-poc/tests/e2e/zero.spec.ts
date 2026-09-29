@@ -18,8 +18,10 @@
  * check - a missing service measures the environment, not the surface.
  */
 
+import fs from 'node:fs/promises';
 import { test, expect, type Page } from '@playwright/test';
 import { packMessage } from '@sync/civic/living-consensus/frame-protocol';
+import { PRESS_INKS } from '../fixtures/press';
 import { TOWN } from '../fixtures/towns';
 import { WebSocketServer } from 'ws';
 import { RUNTIME } from '../../src/runtime/limits';
@@ -264,6 +266,73 @@ interface Reading {
   /** How far the pixels reach along the segment from the first marker to the second. */
   readonly reach: number;
 }
+
+/**
+ * A7's colour arm: every pixel to its nearest press token, counted only
+ * within that token's own reach (half the way to its nearest neighbour
+ * token - a grain or an edge between two inks belongs to neither), each
+ * cluster's median and its share of the frame.
+ */
+const inksOf = (helper: Page, png: Buffer, tokens: readonly Rgb[]) =>
+  helper.evaluate(
+    async ({ b64, tokens }): Promise<{ median: Rgb; share: number }[]> => {
+      const bitmap = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${b64}`)).blob()
+      );
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('2D canvas is unavailable');
+      context.drawImage(bitmap, 0, 0);
+      const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+      const histograms = tokens.map(() => [0, 1, 2].map(() => new Array<number>(256).fill(0)));
+      const counts = tokens.map(() => 0);
+      const apart = (p: readonly number[], q: readonly number[]) =>
+        ((p[0] ?? 0) - (q[0] ?? 0)) ** 2 +
+        ((p[1] ?? 0) - (q[1] ?? 0)) ** 2 +
+        ((p[2] ?? 0) - (q[2] ?? 0)) ** 2;
+      const reach = tokens.map(
+        (token, at) =>
+          Math.min(
+            ...tokens.filter((_, other) => other !== at).map((other) => apart(token, other))
+          ) / 4
+      );
+      for (let i = 0; i < data.length; i += 4) {
+        const pixel = [data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0];
+        const [r, g, b] = pixel as [number, number, number];
+        let nearest = 0;
+        let best = Infinity;
+        tokens.forEach((token, at) => {
+          const d = apart(pixel, token);
+          if (d < best) {
+            best = d;
+            nearest = at;
+          }
+        });
+        if (best > (reach[nearest] ?? 0)) continue;
+        counts[nearest] = (counts[nearest] ?? 0) + 1;
+        const cluster = histograms[nearest] ?? [];
+        [r, g, b].forEach((level, channel) => {
+          const histogram = cluster[channel] ?? [];
+          histogram[level] = (histogram[level] ?? 0) + 1;
+        });
+      }
+      const pixels = data.length / 4;
+      return tokens.map((_, at) => {
+        const half = (counts[at] ?? 0) / 2;
+        const median = histograms[at]!.map((histogram) => {
+          let seen = 0;
+          const level = histogram.findIndex((count) => (seen += count) >= half);
+          return level < 0 ? 0 : level;
+        }) as unknown as Rgb;
+        return { median, share: (counts[at] ?? 0) / pixels };
+      });
+    },
+    { b64: png.toString('base64'), tokens }
+  );
+
+/** A press colour token as levels. */
+const hexRgb = (hex: string): Rgb =>
+  [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as unknown as Rgb;
 
 /** Every pixel of a screenshot, read in a blank page, with no image library. */
 const read = (helper: Page, png: Buffer, between: readonly [Rgb, Rgb]) =>
@@ -573,6 +642,75 @@ test.describe('the canvas homepage', () => {
 
     test.beforeAll(async () => {
       test.skip(!(await serviceUp()), 'the diffusion service is not up');
+    });
+
+    test('A7: the section goldens - each section shot on both faces at the same place, beside each other for the review', async ({
+      page,
+    }, testInfo) => {
+      test.setTimeout(KEYFRAME_MS * 6);
+      const town = `?m=${encodeURIComponent(TOWN.name)}`;
+      const shot = (name: string) => testInfo.outputPath('parity', name);
+      // The readable page, section by section, scrolled to each root's top.
+      await page.goto(`/${town}`, { waitUntil: 'networkidle' });
+      const site = await siteCensus(page);
+      for (const section of site.sections) {
+        await page.evaluate((y) => {
+          scrollTo(0, y);
+        }, section.top);
+        await page.waitForTimeout(MOTION_REVEAL_MS * 3);
+        await page.screenshot({ path: shot(`${section.id}.site.png`) });
+      }
+      // The canvas, section by section, wheeled to each band's top and held until its frames land.
+      await page.goto(`/zero${town}`);
+      await allFrames(page);
+      const rtd = (await stats(page))!;
+      const canvas = canvasCensus(rtd);
+      await page.mouse.move(720, 450);
+      for (const section of canvas) {
+        await wheelTo(page, section.top / rtd.scale);
+        await rested(page);
+        await allFrames(page);
+        await page.waitForTimeout(RUNTIME.present.crossfadeMs * 2);
+        await page.screenshot({ path: shot(`${section.id}.canvas.png`) });
+      }
+      await fs.writeFile(
+        shot('census.json'),
+        JSON.stringify({ viewport: PARITY.viewport, town: TOWN.name, site, canvas }, null, 2)
+      );
+      // Every section of either face has its shot; the pairs are the review's.
+      const written = (await fs.readdir(shot(''))).filter((name) => name.endsWith('.png'));
+      expect(written.length).toBe(site.sections.length + canvas.length);
+      await expectCensus(page);
+    });
+
+    test("A7: the colour arm - the opening's paper, ink and red painted at the plain look sit on the press tokens", async ({
+      page,
+      context,
+    }) => {
+      test.setTimeout(KEYFRAME_MS * 3);
+      await page.goto('/zero');
+      await allFrames(page);
+      await page.waitForTimeout(RUNTIME.present.crossfadeMs * 2);
+      const helper = await context.newPage();
+      const tokens = [PRESS_INKS.paper, PRESS_INKS.ink, PRESS_INKS.red].map(hexRgb);
+      const [paper, ink, red] = await inksOf(helper, await page.screenshot(), tokens);
+      const distance = (p: Rgb, q: Rgb) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+      const readings = { paper, ink, red };
+      for (const [name, reading] of Object.entries(readings)) {
+        const token = tokens[['paper', 'ink', 'red'].indexOf(name)]!;
+        expect
+          .soft(
+            distance(reading!.median, token),
+            `${name}: painted ${reading!.median.join(',')} against ${token.join(',')} (${(reading!.share * 100).toFixed(1)}% of the frame)`
+          )
+          .toBeLessThanOrEqual(PARITY.inkLevels);
+      }
+      // The opening is mostly paper, its glyphs the ink, its period and pins the red.
+      expect(paper!.share).toBeGreaterThan(0.5);
+      expect(ink!.share).toBeGreaterThan(0.005);
+      expect(red!.share).toBeGreaterThan(0.0005);
+      await helper.close();
+      await expectCensus(page);
     });
 
     test('A4: wheel, keys, a choice, Back, Forward and reload return to the same place', async ({
