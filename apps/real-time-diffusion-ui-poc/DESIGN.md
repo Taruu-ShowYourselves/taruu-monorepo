@@ -130,11 +130,14 @@ of lightness in the glyph channel and comes out a drawing in the look's ink
 None painted. The only movement between keyframes is the model's own pixels
 displaced: hover and focus lift a choice's box by up to 6 %, a press presses
 it in by 4 %, both tapering to nothing at the box's edge; a frame's newer
-keyframe crossfades in over 220 ms. A choice dwelt on or focused is also
-painted in its hover state (the site's fill, underline or lift) as a sibling
-keyframe of its frames, crossfaded in when it lands and out at once on
-leaving; the lift covers the wait. Reduced motion snaps the lift and drops the
-crossfade.
+keyframe crossfades in over 220 ms. A choice dwelt on or focused past the
+site's snap transition is also painted in its hover state - the site's own,
+per component: a door or an answer cell filled with its label punched to
+paper, a link turned red or ink with its underline, a rule at a row's edge -
+as a sibling keyframe of each frame it crosses, crossfaded in over the rest
+frame when it lands and left at once; the lift covers the wait, and the
+variant stays held for the next dwell. A tint the site paints on hover is not
+a state here. Reduced motion snaps the lift and drops the crossfade.
 
 ## Overlays
 

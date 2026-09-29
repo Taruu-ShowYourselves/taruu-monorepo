@@ -26,7 +26,18 @@ import { sourceFacts } from '@sync/civic/press/sourceFacts';
 import type { BoxElement, Element, TextElement } from '../layout';
 import { ANSWER_SYMBOLS } from '../tokens';
 import type { DeskName, Target } from './meta';
-import { bar, choice, column, framed, paragraph, row, rule, runsOf, text } from './primitives';
+import {
+  bar,
+  choice,
+  column,
+  framed,
+  paragraph,
+  row,
+  rule,
+  runsOf,
+  text,
+  type HoverSpec,
+} from './primitives';
 import type { Locale, Theme } from './theme';
 
 /** Hierarchy as relative rules (§4). */
@@ -91,6 +102,14 @@ export interface BallotProps {
 
 /** The site's answer cell (`.answer`): the label in the display face at this weight, in a heavy frame. */
 const ANSWER_WEIGHT = 800;
+/** An answer cell's hover (§13.5): the cell fills with ink, its label punched to paper. */
+const ANSWER_HOVER: HoverSpec = { fill: { ink: 'ink' } };
+/** `.topicLink:hover`: the red, underlined at 0.08em. */
+const TOPIC_LINK_HOVER: HoverSpec = { ink: 'red', underline: { em: 0.08 } };
+/** `.sourceLink:hover`: the red, its hair underline in the red. */
+const SOURCE_LINK_HOVER: HoverSpec = { ink: 'red', underline: { rule: 'hair', ink: 'red' } };
+/** `.briefMore:hover`: the ink. */
+const MORE_HOVER: HoverSpec = { ink: 'ink' };
 /** The site's count of answers here (`.here`) and its prompt (`.prompt`): bold. */
 const BOLD = 700;
 
@@ -140,6 +159,7 @@ export function ballot(t: Theme, item: CivicBallot, props: BallotProps): BoxElem
       [
         choice(t, option.label, {
           id: `${props.id}:answer:${option.id}`,
+          hover: ANSWER_HOVER,
           target: { kind: 'leaves', path: topicPath(vote.id, option.id) },
           step: STEPS.standfirst,
           role: 'display',
@@ -165,6 +185,7 @@ export function ballot(t: Theme, item: CivicBallot, props: BallotProps): BoxElem
               ? [
                   choice(t, copy.sourceLink, {
                     id: `${props.id}:source`,
+                    hover: SOURCE_LINK_HOVER,
                     target: { kind: 'visits', url: source.url },
                     role: 'meta',
                   }),
@@ -177,7 +198,13 @@ export function ballot(t: Theme, item: CivicBallot, props: BallotProps): BoxElem
     vote.participants > 0 ? copy.answered(countOf(vote.participants, locale)) : copy.answeredNone;
   const step = (neighbour: CivicBallot | null, label: string, name: string): Element[] =>
     neighbour
-      ? [choice(t, label, { id: `${props.id}:${name}`, target: question(props.desk, neighbour) })]
+      ? [
+          choice(t, label, {
+            id: `${props.id}:${name}`,
+            target: question(props.desk, neighbour),
+            hover: TOPIC_LINK_HOVER,
+          }),
+        ]
       : [];
   return column(
     { gap: t.space(4) },
@@ -193,6 +220,7 @@ export function ballot(t: Theme, item: CivicBallot, props: BallotProps): BoxElem
       ]),
       choice(t, vote.title, {
         id: `${props.id}:title`,
+        hover: TOPIC_LINK_HOVER,
         target: { kind: 'leaves', path: topicPath(vote.id) },
         step: STEPS.title,
         role: 'display',
@@ -215,6 +243,7 @@ export function ballot(t: Theme, item: CivicBallot, props: BallotProps): BoxElem
         ...step(props.previous, copy.previous, 'previous'),
         choice(t, copy.readTopic, {
           id: `${props.id}:details`,
+          hover: TOPIC_LINK_HOVER,
           target: { kind: 'leaves', path: topicPath(vote.id) },
         }),
         ...step(props.next, copy.next, 'next'),
@@ -277,6 +306,7 @@ export function queue(t: Theme, items: readonly CivicBallot[], props: QueueProps
           rule(t, 'hair'),
           choice(t, copy.more(countOf(beyond, locale).text), {
             id: `${props.id}:more`,
+            hover: MORE_HOVER,
             target: { kind: 'leaves', path: 'votes' },
             style: { padding: { vertical: t.space(3) } },
           }),

@@ -208,6 +208,8 @@ function docket(r: Rulers, locale: Locale, words: MapCopy, town: MapPin): BoxEle
         choice(t, `${words.deskLink} ${town.name} ${words.deskGlyph}`, {
           id: 'map-desk:docket:desk',
           target: { kind: 'leaves', path: townPath(town.name) },
+          // `.deskLink:hover`: the red.
+          hover: { ink: 'red' },
           step: STEP.xs,
           role: 'meta',
           weight: MAP.linkWeight,

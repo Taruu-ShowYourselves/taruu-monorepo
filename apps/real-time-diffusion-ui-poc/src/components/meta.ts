@@ -40,8 +40,27 @@ export type Target =
   /** Switches the reading locale: the same page in the other language. */
   | { readonly kind: 'acts'; readonly act: 'locale'; readonly locale: 'he' | 'en' };
 
+/** The inks a state prints in: the glyph ink or the red; the layout ink is the model's. */
+export type StateInk = Extract<Ink, 'ink' | 'red'>;
+
+/**
+ * A choice's hover, painted (§13.5): the site's `:hover` and `:focus-visible`
+ * restated in the inks - the box filled with its glyphs punched to paper, the
+ * label's runs in another ink, an underline under its lines, a rule at its
+ * start edge; any together. Only what the drums print: the site's tints
+ * (`--np-paper-box`, `--np-ink-soft`) are no state here.
+ */
+export interface Hover {
+  readonly fill?: { readonly ink: StateInk; readonly radius?: number };
+  readonly ink?: StateInk;
+  /** Under each of the label's lines, model px. */
+  readonly underline?: { readonly weight: number; readonly ink?: StateInk };
+  /** At the box's start edge, model px. */
+  readonly edge?: { readonly weight: number; readonly ink: StateInk };
+}
+
 export type Meta =
-  | { readonly role: 'choice'; readonly target: Target }
+  | { readonly role: 'choice'; readonly target: Target; readonly hover?: Hover }
   | { readonly role: 'mark'; readonly symbol: AnswerSymbol }
   /** A rule: printed in the glyph ink, since a line in the layout ink splits the scene. */
   | { readonly role: 'rule' }

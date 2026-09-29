@@ -9,7 +9,8 @@
     "./colors": "./src/colors.ts",
     "./typography": "./src/typography.ts",
     "./spacing": "./src/spacing.ts",
-    "./animations": "./src/animations.ts"
+    "./animations": "./src/animations.ts",
+    "./press": "./src/press.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",

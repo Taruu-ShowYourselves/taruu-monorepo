@@ -92,7 +92,13 @@ async function paint(order: PainterOrder): Promise<void> {
   if (!context) throw new Error('2D canvas is unavailable');
   // A frame at a lower scale: the sketch is drawn smaller than its rect.
   context.scale(size.width / rect.width, size.height / rect.height);
-  drawGuide(context, tree, rect, { measurer, direction, zoom, sheet: scratchSheet, pictures });
+  drawGuide(
+    context,
+    tree,
+    rect,
+    { measurer, direction, zoom, sheet: scratchSheet, pictures },
+    order.state
+  );
   const blob = await sheet.convertToBlob({ type: 'image/png' });
   const png = new Uint8Array(await blob.arrayBuffer());
   inFlight.set(order.frame.key, order);

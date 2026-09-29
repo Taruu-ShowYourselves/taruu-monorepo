@@ -466,6 +466,89 @@ describe('the guide', () => {
     ).toHaveLength(1);
   });
 
+  it('prints the hovered choice in its hover - a fill with its label punched, an ink with an underline, an edge rule - and the rest at rest', () => {
+    const font = t.font(0, 'meta');
+    const page = column({ gap: t.space(4), width: 800 }, [
+      choice(t, 'כן', {
+        id: 'answer',
+        target: { kind: 'leaves', path: '/votes/1' },
+        hover: { fill: { ink: 'ink' } },
+      }),
+      choice(t, 'לנושא', {
+        id: 'link',
+        target: { kind: 'leaves', path: '/votes/1' },
+        role: 'meta',
+        hover: { ink: 'red', underline: { em: 0.08 } },
+      }),
+      choice(t, 'שורה', {
+        id: 'row',
+        target: { kind: 'leaves', path: '/votes/1' },
+        hover: { edge: { rule: 'heavy', ink: 'red' } },
+      }),
+    ]);
+    const laid = layout(page, { width: 800, direction: 'rtl' }, yoga, measurer);
+    const frame = { x: 0, y: 0, width: 800, height: 2000 };
+    const paint = { measurer, direction: 'rtl' as const, zoom: t.zoom, sheet: sheets().sheet };
+    const texts = (calls: Call[]) =>
+      calls.filter((c) => c.op === 'fillText').map((c) => [c.args[0], c.ink]);
+
+    // At rest every label prints in the glyph ink, nothing filled or ruled.
+    const rest = recorder();
+    drawGuide(rest.context, laid, frame, paint);
+    expect(texts(rest.calls)).toEqual([
+      ['כן', GLYPH_INK],
+      ['לנושא', GLYPH_INK],
+      ['שורה', GLYPH_INK],
+    ]);
+    expect(rest.calls.filter((c) => c.op === 'fillRect' && c.ink !== PAPER)).toHaveLength(0);
+
+    // The answer hovered: a knockout on a scratch sheet, its label punched; the others at rest.
+    const scratch = sheets();
+    const answer = recorder();
+    drawGuide(answer.context, laid, frame, { ...paint, sheet: scratch.sheet }, { hover: 'answer' });
+    expect(texts(answer.calls)).toEqual([
+      ['לנושא', GLYPH_INK],
+      ['שורה', GLYPH_INK],
+    ]);
+    expect(scratch.made).toHaveLength(1);
+    expect(scratch.made[0]!.calls.find((c) => c.op === 'fillRect')).toMatchObject({
+      ink: GLYPH_INK,
+      composite: 'source-over',
+    });
+    expect(
+      scratch.made[0]!.calls.filter((c) => c.op === 'fillText').map((c) => [c.args[0], c.ink])
+    ).toEqual([['כן', PAPER]]);
+
+    // The link hovered: its label in the red with an underline of 0.08em under the line.
+    const link = recorder();
+    drawGuide(link.context, laid, frame, paint, { hover: 'link' });
+    expect(texts(link.calls)).toEqual([
+      ['כן', GLYPH_INK],
+      ['לנושא', RED_INK],
+      ['שורה', GLYPH_INK],
+    ]);
+    const linkBox = laid.children[1]!.children[0]!;
+    const underline = link.calls.find((c) => c.op === 'fillRect' && c.ink === RED_INK)!;
+    const weight = font.sizePx * 0.08;
+    expect(underline.args[3]).toBeCloseTo(weight);
+    const lineHeight = (linkBox.element as { lineHeight: number }).lineHeight;
+    expect(underline.args[1]).toBeCloseTo(linkBox.content.y + lineHeight - weight);
+    expect(underline.args[2]).toBeCloseTo(linkBox.lines![0]!.width);
+
+    // The row hovered: a heavy red rule at its start edge (the right, reading right to left).
+    const rowHover = recorder();
+    drawGuide(rowHover.context, laid, frame, paint, { hover: 'row' });
+    const rowBox = laid.children[2]!.rect;
+    const edge = rowHover.calls.find((c) => c.op === 'fillRect' && c.ink === RED_INK)!;
+    expect(edge.args).toEqual([
+      rowBox.x + rowBox.width - t.rule('heavy'),
+      rowBox.y,
+      t.rule('heavy'),
+      rowBox.height,
+    ]);
+    expect(texts(rowHover.calls)[2]).toEqual(['שורה', GLYPH_INK]);
+  });
+
   it('lays a card and a wash on their own paper, over what the field drew', () => {
     const font = t.font(0, 'meta');
     const page = column({ width: 800 }, [

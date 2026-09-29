@@ -41,13 +41,17 @@ import {
   type FontFile,
   type Look,
   type Surface,
+  MOTION,
 } from '../tokens';
 import {
   digest,
+  framesUnder,
   gridOf,
   planFrames,
   planOverlay,
   underViewport,
+  variantNamed,
+  variantOf,
   wanted,
   type Grid,
   type GridLimits,
@@ -149,6 +153,7 @@ function digestOf(root: Laid): string {
       Math.round(rect.height),
       meta?.role ?? '',
       box.lines?.map((line) => line.runs.map((run) => `${run.key}:${run.text}`).join('')) ?? '',
+      meta?.role === 'choice' && meta.hover ? meta.hover : '',
     ]);
   }
   return digest(JSON.stringify(drawn));
@@ -275,6 +280,12 @@ export async function main(): Promise<void> {
   let phase = 0;
   /** A predecessor's place in `held` while it leaves. */
   const leavingKey = (key: string, at: number) => `${key}@${at}`;
+  // The hover, painted (§13.5): the choice pointed at or focused, since when;
+  // past the dwell its hover is painted - the frames it crosses under a
+  // sibling key - and shown crossfaded over the rest frames from `paintedAt`.
+  let dwell: { readonly id: string; readonly since: number } | null = null;
+  let painted: string | null = null;
+  let paintedAt = 0;
 
   // Where the reader is, what they point at.
   let scroll: Scroll = AT_REST;
@@ -351,6 +362,19 @@ export async function main(): Promise<void> {
         entry.stale = null;
         continue;
       }
+      // A hover variant follows its rest frame; without one it is gone.
+      const named = variantNamed(entry.frame.key);
+      if (named) {
+        const base = live.get(named.rest);
+        if (base) {
+          entry.frame = variantOf(base, named.id);
+          entry.stale = null;
+        } else {
+          presenter.release(entry.held);
+          held.delete(key);
+        }
+        continue;
+      }
       if (entry.frame.space === 'viewport') {
         // An overlay repainted: the old frame stays until the new one crossfades in.
         const still = overlayFrames.some(({ section }) => section === entry.frame.section);
@@ -414,9 +438,14 @@ export async function main(): Promise<void> {
       const order = orders.get(key);
       orders.delete(key);
       // A keyframe is accepted while its key is in the plan: the key names the
-      // sketch, so a frame painted a recompose ago is still the frame wanted.
-      // Under a held frame it is the successor only at a newer phase (§13.4).
-      const planned = [...overlayFrames, ...frames].find((candidate) => candidate.key === key);
+      // sketch, so a frame painted a recompose ago is still the frame wanted;
+      // a hover variant while its rest key is (§13.5). Under a held frame it
+      // is the successor only at a newer phase (§13.4).
+      const named = variantNamed(key);
+      const base = [...overlayFrames, ...frames].find(
+        (candidate) => candidate.key === (named?.rest ?? key)
+      );
+      const planned = base && named ? variantOf(base, named.id) : base;
       const current = held.get(key);
       const at = order?.phase ?? phase;
       if (!planned || lost || (current && current.phase >= at)) {
@@ -458,17 +487,43 @@ export async function main(): Promise<void> {
   const overlapping = (a: PlannedFrame, b: PlannedFrame) =>
     a.space === b.space && a.clip.top < b.clip.bottom && a.clip.bottom > b.clip.top;
 
-  /** The frames worth holding now: the overlays always, then the document's nearest first, as many as the presenter holds. */
-  const wantedNow = () => [
-    ...overlayFrames,
-    ...wanted(
-      frames,
-      scroll.y,
-      grid.height,
-      scrollDirection,
-      presenter.capacity() - overlayFrames.length
-    ),
-  ];
+  /** The painted hover's frames: those the choice crosses, under the variant key (§13.5). */
+  const hoverFrames = (): PlannedFrame[] => {
+    if (painted === null) return [];
+    const choice = choices.find(({ id }) => id === painted);
+    if (!choice?.hover) return [];
+    const id = painted;
+    return framesUnder(
+      choice.space === 'viewport' ? overlayFrames : frames,
+      choice.rect,
+      choice.space
+    ).map((frame) => variantOf(frame, id));
+  };
+
+  /**
+   * The frames worth holding now, in the order they are asked for: the
+   * overlays and the frames under the viewport, nearest the centre first;
+   * the painted hover's variants; then ahead of the scroll and behind - as
+   * many as the presenter holds, so a frame that would not be held is never
+   * ordered.
+   */
+  const wantedNow = (): PlannedFrame[] => {
+    const tiers = [
+      ...overlayFrames,
+      ...underViewport(frames, scroll.y, grid.height),
+      ...hoverFrames(),
+      ...wanted(frames, scroll.y, grid.height, scrollDirection),
+    ];
+    const seen = new Set<string>();
+    const list: PlannedFrame[] = [];
+    for (const frame of tiers) {
+      if (seen.has(frame.key)) continue;
+      seen.add(frame.key);
+      list.push(frame);
+      if (list.length === presenter.capacity()) break;
+    }
+    return list;
+  };
 
   /**
    * Frees a layer for `incoming` when none is free: a stale frame first, else
@@ -548,6 +603,7 @@ export async function main(): Promise<void> {
       palette: printPalette(next.surface),
       // One phase for the whole page: frames of one material share the noise field.
       phase,
+      state: { hover: variantNamed(next.key)?.id ?? null },
       deadlineMs: deadlineMs(next),
       generation,
     });
@@ -937,8 +993,9 @@ export async function main(): Promise<void> {
     scale: 1,
     /** The choices in document model px, for a test to aim at. */
     choices: [] as readonly Choice[],
-    /** The document's height in model px. */
+    /** The document's height in model px, and the viewport's on the latent grid: the foot is their difference. */
     documentHeight: 0,
+    gridHeight: 0,
     /** Desk reads still in flight; the page recomposes when each lands. */
     reading: 0,
     /** The look the page is in, and the overlay roots planned (§13.2, §13.6). */
@@ -947,6 +1004,9 @@ export async function main(): Promise<void> {
     /** The page's noise phase, turns, and the successors drift has landed (§13.4). */
     phase: 0,
     drifted: 0,
+    /** The choice whose hover is painted, and the hover variants held (§13.5). */
+    hover: null as string | null,
+    variants: 0,
     /** The frame plan: each frame's key and the rows and columns it shows, for a test to aim at a join. */
     plan: [] as readonly {
       key: string;
@@ -1007,6 +1067,16 @@ export async function main(): Promise<void> {
     const focused = focus === null ? null : (choices.find(({ id }) => id === focus) ?? null);
     const target = hovered ?? focused;
     canvas.style.cursor = hovered ? 'pointer' : 'default';
+    // The hover, painted past the dwell for a choice the site paints one on;
+    // leaving shows the rest frames at once (§13.5).
+    if (target?.id !== dwell?.id) dwell = target ? { id: target.id, since: now } : null;
+    const dwelled =
+      dwell !== null && target?.hover && now - dwell.since >= MOTION.hoverDwellMs ? dwell.id : null;
+    if (dwelled !== painted) {
+      painted = dwelled;
+      paintedAt = now;
+      pump();
+    }
     // An overlay root's choices are not lifted: the site's chips do not move.
     if (target?.space === 'document') {
       lift.box = target.rect;
@@ -1020,9 +1090,27 @@ export async function main(): Promise<void> {
     const top = scroll.y;
     const bottom = top + grid.height;
     const shown: Shown[] = [];
+    // The painted hover's variants crossfade in over their rest frames, the
+    // pair a convex combination; another choice's variants are not shown.
+    const variantWeight = reducedMotion.matches
+      ? 1
+      : Math.min(1, (now - paintedAt) / RUNTIME.present.crossfadeMs);
+    const underVariant = new Set<string>();
     for (const entry of held.values()) {
-      const { clip, rect, space } = entry.frame;
-      const weight = shownWeight(entry, now);
+      const named = variantNamed(entry.frame.key);
+      if (named?.id === painted) underVariant.add(named.rest);
+    }
+    let variants = 0;
+    for (const entry of held.values()) {
+      const { clip, rect, space, key } = entry.frame;
+      const named = variantNamed(key);
+      if (named) variants += 1;
+      if (named && named.id !== painted) continue;
+      const weight = named
+        ? variantWeight
+        : underVariant.has(key)
+          ? 1 - variantWeight
+          : shownWeight(entry, now);
       if (space === 'viewport') {
         shown.push({ held: entry.held, rect, clip, weight, covers: true });
         continue;
@@ -1030,6 +1118,8 @@ export async function main(): Promise<void> {
       if (clip.bottom <= top || clip.top >= bottom) continue;
       shown.push({ held: entry.held, rect, clip, weight });
     }
+    stats.hover = painted;
+    stats.variants = variants;
     stats.keyframes = held.size;
     stats.scrollY = scroll.y;
     stats.sections = sections.length;
@@ -1054,6 +1144,7 @@ export async function main(): Promise<void> {
     stats.scale = 1 / grid.scale;
     stats.choices = choices;
     stats.documentHeight = laid.rect.height;
+    stats.gridHeight = grid.height;
     presenter.draw({
       scroll: { x: 0, y: scroll.y },
       viewport: { width: grid.width, height: grid.height },

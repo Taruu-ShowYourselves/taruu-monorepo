@@ -60,6 +60,7 @@ import {
   type Locale,
   type Target,
   type Theme,
+  type HoverSpec,
 } from '../components';
 import type { BoxElement, Element, Style, TextElement } from '../layout';
 import { CSS_REM, fluid, type Fluid, type Surface } from '../tokens';
@@ -147,6 +148,7 @@ function masthead(t: Theme, locale: Locale): BoxElement {
         words.nav.map((item) =>
           choice(t, item.label, {
             id: `nav:${item.href}`,
+            hover: RED_HOVER,
             target: { kind: 'leaves', path: item.href },
           })
         )
@@ -268,6 +270,7 @@ function townBand(
     row({ gap: { row: t.space(1), column: t.space(4) }, wrap: true, align: 'center' }, chips),
     choice(t, copy.allTowns, {
       id: 'consensus-desk:all-towns',
+      hover: RED_HOVER,
       target: { kind: 'leaves', path: chapterDoor('desk', null, locale).path },
       role: 'meta',
     }),
@@ -320,11 +323,17 @@ const LOCALITY = {
 /** The site's small steps: `text-sm` and `text-xs` are one and two steps under the base. */
 const SMALL = -1;
 const SMALLER = -2;
+/** `.textLink:hover` (the masthead's links) and `.leadQuiet:hover` (the quiet links): the red. */
+const RED_HOVER: HoverSpec = { ink: 'red' };
+/** `.routeCta:hover` and `.questionSecondary:hover`: a red link turns ink. */
+const INK_HOVER: HoverSpec = { ink: 'ink' };
+/** `.voteCta:hover`: its rule under the label turns red. */
+const VOTE_CTA_HOVER: HoverSpec = { underline: { rule: 'rule', ink: 'red' } };
 
 /** A hair-ruled quiet link (`.quiet`): the label in the meta face over its own rule. */
 const quiet = (t: Theme, label: string, id: string, target: Target): BoxElement =>
   column({ alignSelf: 'center' }, [
-    choice(t, label, { id, target, role: 'meta', step: SMALLER }),
+    choice(t, label, { id, target, role: 'meta', step: SMALLER, hover: RED_HOVER }),
     rule(t, 'hair'),
   ]);
 
@@ -523,6 +532,7 @@ function nationalDesk(t: Theme, locale: Locale, desks: Desks, wide: boolean): Bo
           paragraph(t, words.emptyNote, { step: STEPS.body }),
           choice(t, words.emptyCta, {
             id: 'knesset:about',
+            hover: VOTE_CTA_HOVER,
             target: { kind: 'leaves', path: 'knesset' },
           }),
         ]
@@ -668,6 +678,7 @@ function join(t: Theme, locale: Locale, frame: FrameSize): BoxElement {
         column({ alignSelf: 'start' }, [
           choice(t, route.cta, {
             id: `join:${route.href}`,
+            hover: INK_HOVER,
             target: { kind: 'leaves', path: route.href },
             role: 'meta',
             ink: 'red',
@@ -710,6 +721,7 @@ function join(t: Theme, locale: Locale, frame: FrameSize): BoxElement {
         }),
         choice(t, words.secondaryCta, {
           id: `join:${JOIN_ASIDE}`,
+          hover: INK_HOVER,
           target: { kind: 'leaves', path: JOIN_ASIDE },
           role: 'meta',
         }),

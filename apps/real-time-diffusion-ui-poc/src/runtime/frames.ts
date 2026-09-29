@@ -253,6 +253,36 @@ export function wanted(
   return [...under, ...ahead, ...behind].slice(0, Math.max(0, limit));
 }
 
+/** A hover variant's key: the rest key, then the choice (§13.5). */
+const VARIANT = ':h=';
+
+/** The frame painted with `id` hovered: the same sketch under a sibling key. */
+export const variantOf = (frame: PlannedFrame, id: string): PlannedFrame => ({
+  ...frame,
+  key: `${frame.key}${VARIANT}${id}`,
+});
+
+/** The rest key and the choice a variant key names; null for a rest key. */
+export function variantNamed(key: string): { readonly rest: string; readonly id: string } | null {
+  const at = key.indexOf(VARIANT);
+  return at < 0 ? null : { rest: key.slice(0, at), id: key.slice(at + VARIANT.length) };
+}
+
+/** The frames a box crosses in its space: the columns it spans and the rows it lies in. */
+export const framesUnder = (
+  frames: readonly PlannedFrame[],
+  rect: Rect,
+  space: FrameSpace
+): PlannedFrame[] =>
+  frames.filter(
+    (frame) =>
+      frame.space === space &&
+      frame.rect.x < rect.x + rect.width &&
+      frame.rect.x + frame.rect.width > rect.x &&
+      frame.clip.top < rect.y + rect.height &&
+      frame.clip.bottom > rect.y
+  );
+
 /** An overlay root's box in viewport model px, and what its paint depends on. */
 export interface OverlaySpan {
   readonly id: string;

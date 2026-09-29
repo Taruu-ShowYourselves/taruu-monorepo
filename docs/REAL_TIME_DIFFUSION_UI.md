@@ -372,7 +372,8 @@ two places on the page, and the hash names the one the reader is at.
   ballot rows.
 - Every component has its states: loading (the region unpainted, A2), empty
   (the copy's empty state), error (the copy's `unavailable`), and for a
-  `Choice` rest, hover (lift), focus (lift, visible), pressed (press). The
+  `Choice` rest, hover (lift, then painted past the dwell, §13.5), focus (the
+  same, visible), pressed (press). The
   words the canvas showed for teaching and empty desks (`SURFACE_WORDS`) become
   the civic section's own copy in `civic-votes/copy.ts`; nothing is written for
   the canvas alone.
@@ -433,8 +434,10 @@ no glows, no gradient text.
   URL and in every key, chosen and folded at the style control; A9 a look
   drifts once the plan is held - successors land at a stepped phase, the plan
   and the held count do not grow, the rate holds - and the plain look,
-  reduced motion and a hidden page do not. Model-backed tests run one at a
-  time.
+  reduced motion and a hidden page do not; A10 a masthead link pointed at
+  past the dwell has its hover painted - a variant keyframe of each frame it
+  crosses lands, the plan unchanged - and leaving shows the rest at once with
+  the variant still held. Model-backed tests run one at a time.
 - **Benches** (`services/diffusion-renderer`): bench23 (§3) and its `offset`
   arm; legibility (OCR where a Hebrew model is installed, glyph contrast per
   ink otherwise) by glyph height.
@@ -714,18 +717,36 @@ the model's rate. `stats.phase` and
 
 A lift is immediate feedback (§7); the site's hover state is a painting - and
 a paint-time one, never a composition. A component declares a choice's hover
-in its meta (`hover: { fill: 'ink' | 'red', knockout, underline }`), the guide
-takes a state (`{ hover?: id, press?: id }`) and draws the variant, and the
-plan keys only the frames whose rect the choice intersects with the state as
-a sibling key (`…:h=<id>`). Both keys are held at once, the presenter
-crossfades between them, and leaving shows the rest keyframe at once. A dwell
-token (`input.hoverDwellMs`, the site's transition duration) gates the order
-and a leave cancels it; the order ranks above prefetch and below a missing
-frame under the viewport. No layout, no recompose. The painted states are the
-site's, per component: an answer cell fills with ink and its label knocks out
-to paper; a link's underline thickens to the rule; a chip fills; a door lifts
-a step. The digest carries run keys and meta roles, so a stress or a role
-change re-keys as geometry does.
+in its meta (`Hover`: a `fill` in the ink or the red with the subtree punched
+to paper, the runs' `ink`, an `underline` under the label's lines, an `edge`
+rule at the box's start; any together, stated by the component in the site's
+own terms - an underline in ems of the label or as a rule kind - and resolved
+to model px by `choice` and `door`). The guide takes a state (`{ hover: id |
+null }`) and draws that choice's variant: the fill as a knockout, else the
+edge rule, and the ink and underline down its subtree. The frames the choice
+crosses (`framesUnder`: the columns it spans, the rows it lies in, in its
+space) are planned again under a sibling key (`variantOf`: `…:h=<id>`) - the
+same sketch, the state in the order - and held beside the rest frames; the
+presenter crossfades the variant in over its rest frame as a convex pair, and
+leaving shows the rest at once while the variant stays held for the next
+dwell (released as any unwanted frame). A dwell token (`MOTION.hoverDwellMs`,
+the site's snap transition, read off the press tokens) gates the order: a
+choice pointed at or focused past it has its hover painted; a leave before
+it orders nothing. The variants rank below the frames under the viewport and
+above the prefetch ahead and behind, and above drift. No layout, no
+recompose; a variant follows its rest frame through a recompose and goes
+when the rest key does. The painted states are the site's, per component,
+from its stylesheet: an answer cell fills with ink and its label knocks out
+to paper; the doors fill with the other ink (`NewsButton`: red to ink, ink to
+red, outline to ink); a topic link turns red with its 0.08em underline; the
+source link red with its hair underline; the masthead's and the quiet links
+red; a route's and the join aside's red link turns ink; the Knesset vote
+link's rule turns red; the docket's desk link red. What the site paints as a
+tint (`--np-paper-box` on a row or a chip, `--np-ink-soft` on a station) is
+no state here: the drums print no tint (bench29). The digest carries run
+keys, meta roles and the hover, so a stress, a role or a hover change re-keys
+as geometry does. The press stays the presenter's press (§7): the site's
+`:active` is a translate, not a painting.
 
 ### 13.6 Fixed overlays
 
@@ -994,8 +1015,13 @@ heading and does not print.
   reached it; a frame not held left to the wanted order; a successor's fade
   as the frame's own repaint interval, never under the crossfade; the loop
   period), the frames under the viewport nearest first, overlay
-  roots in the plan, each section's golden at `lg`, the hover variant of each
-  choice kind, the mandate sheet and score cards from their tables, the
+  roots in the plan, each section's golden at `lg`, the hover variant (a
+  sibling key naming the choice and its rest key back; the frames a box
+  crosses in its space; the guide printing the hovered choice as a knockout
+  with its label punched, as the red with an underline of 0.08em under the
+  line, as a heavy red rule at its start edge, and the rest at rest; the
+  ballot's, the rail's, the doors', the routes' and the docket link's hovers
+  in their meta), the mandate sheet and score cards from their tables, the
   score cards' builder (`score-cards.test.ts`: the demonstration stamped
   where nothing is read, a measured score over its demo, the busiest
   authorities in slot order, a slot and an instrument per card), the claim

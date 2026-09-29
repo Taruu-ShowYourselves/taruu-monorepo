@@ -6,7 +6,9 @@
  * the choices against the box tree and the smallest hit target, A8 the look
  * in the URL and in every key, chosen and folded at the style control, A9 a
  * look drifts once the plan is held - successors land at a stepped phase and
- * the rate holds - and the plain look, a hidden page and reduced motion do not.
+ * the rate holds - and the plain look, a hidden page and reduced motion do not,
+ * A10 a choice pointed at past the dwell has its hover painted as a sibling
+ * keyframe of the frames it crosses, shown over them and left at once.
  *
  * A1, A2 and A6 need no model; A3 and A4 need keyframes, so they run only
  * where the diffusion service (ZERO_DOM_DIFFUSION_URL) answers its health
@@ -34,6 +36,7 @@ interface Choice {
   readonly space: 'document' | 'viewport';
   readonly rect: { x: number; y: number; width: number; height: number };
   readonly hit: { x: number; y: number; width: number; height: number };
+  readonly hover: object | null;
 }
 
 interface Stats {
@@ -45,6 +48,8 @@ interface Stats {
   readonly scale: number;
   readonly choices: readonly Choice[];
   readonly documentHeight: number;
+  /** The viewport's height on the latent grid, model px. */
+  readonly gridHeight: number;
   readonly plan: readonly {
     key: string;
     column: number;
@@ -63,6 +68,9 @@ interface Stats {
   /** The page's noise phase, turns, and the successors drift has landed. */
   readonly phase: number;
   readonly drifted: number;
+  /** The choice whose hover is painted, and the hover variants held. */
+  readonly hover: string | null;
+  readonly variants: number;
   /** Layers the presenter holds; keyframes it could not hold on arrival; joins cut through a crossing. */
   readonly layers: number;
   readonly dropped: number;
@@ -491,11 +499,9 @@ test.describe('the canvas homepage', () => {
       await rested(page);
       const end = (await stats(page))!;
       expect(end.scrollY).toBeGreaterThan(scrolled);
-      // End rests at the document's foot; the URL names the section at the viewport's top.
-      const viewportHeight = page.viewportSize()?.height ?? 0;
-      expect(
-        Math.abs(end.scrollY - (end.documentHeight - viewportHeight / end.scale))
-      ).toBeLessThan(2);
+      // End rests at the document's foot - the viewport on the latent grid
+      // under it; the URL names the section at the viewport's top.
+      expect(Math.abs(end.scrollY - (end.documentHeight - end.gridHeight))).toBeLessThan(1);
       expect(new URL(page.url()).hash).not.toBe(url.hash);
 
       // Reload lands at the same place.
@@ -564,6 +570,50 @@ test.describe('the canvas homepage', () => {
         return rtd?.overlays === 1 && !rtd.choices.some(({ id }) => id.startsWith('look:'));
       });
       expect(new URL(page.url()).hash).toBe('');
+      await expectCensus(page);
+    });
+
+    test('A10: a choice pointed at past the dwell has its hover painted beside the rest frame, and leaving shows the rest at once', async ({
+      page,
+    }) => {
+      test.setTimeout(KEYFRAME_MS * 4);
+      await page.goto('/zero');
+      await settled(page);
+      await allFrames(page);
+      const rtd = (await stats(page))!;
+      expect(rtd.hover).toBeNull();
+      expect(rtd.variants).toBe(0);
+      // A masthead link: the site paints its hover in the red.
+      const link = rtd.choices.find(
+        ({ id, space, hover }) => id.startsWith('nav:') && space === 'document' && hover !== null
+      )!;
+      expect(link).toBeDefined();
+      // The masthead sits under the full-height opening: brought to the viewport's middle.
+      const viewportHeight = (page.viewportSize()?.height ?? 0) / rtd.scale;
+      await wheelTo(page, link.rect.y + link.rect.height / 2 - viewportHeight / 2);
+      const scrolled = (await stats(page))!;
+      const at = {
+        x: (link.rect.x + link.rect.width / 2) * rtd.scale,
+        y: (link.rect.y + link.rect.height / 2 - scrolled.scrollY) * rtd.scale,
+      };
+      await page.mouse.move(at.x, at.y);
+      // Past the dwell the hover is painted: a variant keyframe of each frame the link crosses lands.
+      await page.waitForFunction(
+        (id) => {
+          const now = (globalThis as { __rtd?: Stats }).__rtd;
+          return now?.hover === id && now.variants >= 1;
+        },
+        link.id,
+        { timeout: KEYFRAME_MS }
+      );
+      const painted = (await stats(page))!;
+      expect(painted.planned).toBe(rtd.planned);
+      // Held beside the rest frames, not in their place.
+      expect(painted.keyframes).toBeGreaterThan(rtd.keyframes);
+      // Leaving shows the rest frames at once; the variant stays held for the next dwell.
+      await page.mouse.move(at.x, Math.min(880, at.y + link.rect.height * rtd.scale + 60));
+      await page.waitForFunction(() => (globalThis as { __rtd?: Stats }).__rtd?.hover === null);
+      expect((await stats(page))!.variants).toBe(painted.variants);
       await expectCensus(page);
     });
 

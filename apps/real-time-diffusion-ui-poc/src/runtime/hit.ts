@@ -4,7 +4,7 @@
  * rect grown to the smallest target, searched in reverse paint order. Pure.
  */
 
-import { metaOf, type Target } from '../components';
+import { metaOf, type Hover, type Target } from '../components';
 import { contains, walk, type Laid, type Rect } from '../layout';
 import type { FrameSpace } from './frames';
 
@@ -17,6 +17,8 @@ export interface Choice {
   readonly rect: Rect;
   /** What a press lands on: the box grown to at least `minSide` each way, centred. */
   readonly hit: Rect;
+  /** Its painted hover, where the site paints one (§13.5). */
+  readonly hover: Hover | null;
 }
 
 const grown = (rect: Rect, minSide: number): Rect => {
@@ -42,6 +44,7 @@ export function choicesOf(laid: Laid, minSide: number, space: FrameSpace = 'docu
       space,
       rect: box.rect,
       hit: grown(box.rect, minSide),
+      hover: meta.hover ?? null,
     });
   }
   return choices;

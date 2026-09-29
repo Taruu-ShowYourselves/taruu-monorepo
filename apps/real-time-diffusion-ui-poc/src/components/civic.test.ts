@@ -121,7 +121,12 @@ describe('a ballot on the canvas', () => {
     expect(nav.map((e) => [e.id, metaOf(e)])).toEqual([
       [
         'd:next',
-        { role: 'choice', target: { kind: 'acts', act: 'question', desk: 'local', vote: 'v2' } },
+        {
+          role: 'choice',
+          target: { kind: 'acts', act: 'question', desk: 'local', vote: 'v2' },
+          // `.topicLink:hover`: the red, underlined.
+          hover: { ink: 'red', underline: { weight: expect.any(Number) as number } },
+        },
       ],
     ]);
   });
@@ -156,7 +161,10 @@ describe('the rail', () => {
         'r:v2',
         { role: 'choice', target: { kind: 'acts', act: 'question', desk: 'local', vote: 'v2' } },
       ],
-      ['r:more', { role: 'choice', target: { kind: 'leaves', path: 'votes' } }],
+      [
+        'r:more',
+        { role: 'choice', target: { kind: 'leaves', path: 'votes' }, hover: { ink: 'ink' } },
+      ],
     ]);
   });
 });

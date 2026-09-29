@@ -5,7 +5,7 @@
  */
 export const RUNTIME = {
   /** Bumped when any row changes: a keyframe made under another version is stale. */
-  version: 4,
+  version: 5,
   boot: {
     /**
      * The picture plates are read with the layout engine before the first

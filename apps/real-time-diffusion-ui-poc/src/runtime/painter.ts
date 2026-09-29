@@ -9,6 +9,7 @@
 import type { Laid } from '../layout';
 import type { Direction } from '../text';
 import type { FontFile, PrintPalette } from '../tokens';
+import type { GuideState } from '../paint/guide';
 import type { PlannedFrame } from './frames';
 
 export interface PainterInit {
@@ -39,6 +40,8 @@ export interface PainterOrder {
   /** What the frame prints with: its surface's paper, the ink, the red. */
   readonly palette: PrintPalette;
   readonly phase: number;
+  /** The hovered choice the sketch prints, for a variant (§13.5). */
+  readonly state: GuideState;
   readonly deadlineMs: number;
   readonly generation: number;
 }

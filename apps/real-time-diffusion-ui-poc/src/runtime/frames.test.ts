@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   columnsOf,
   gridOf,
+  framesUnder,
   planFrames,
   planOverlay,
+  variantNamed,
+  variantOf,
   wanted,
   type GridLimits,
   type SectionSpan,
@@ -112,6 +115,34 @@ describe('the frame plan', () => {
     expect(order.slice(0, 4)).toEqual(['desk#0.0', 'desk#1.0', 'desk#0.1', 'desk#1.1']);
     expect(order[order.length - 1]).toBe('opening#1.0');
     expect(wanted(frames, 1500, 1920, 1, 3)).toHaveLength(3);
+  });
+});
+
+describe('a hover variant', () => {
+  it('is the frame under a sibling key naming the choice, and names its rest key back', () => {
+    const [frame] = planFrames(sections, laptop, 'he', limits);
+    const variant = variantOf(frame!, 'nav:about');
+    expect(variant.key).toBe(`${frame!.key}:h=nav:about`);
+    expect({ ...variant, key: frame!.key }).toEqual(frame);
+    expect(variantNamed(variant.key)).toEqual({ rest: frame!.key, id: 'nav:about' });
+    expect(variantNamed(frame!.key)).toBeNull();
+  });
+
+  it('repaints the frames a choice crosses: the columns it spans and the rows it lies in, in its space', () => {
+    const frames = planFrames(sections, laptop, 'he', limits);
+    const name = (f: { section: string; column: number; row: number }) =>
+      `${f.section}#${f.column}.${f.row}`;
+    // A link in the first column of the desk's second row.
+    expect(
+      framesUnder(frames, { x: 100, y: 3000, width: 300, height: 40 }, 'document').map(name)
+    ).toEqual(['desk#0.1']);
+    // A headline across the join, straddling two rows.
+    expect(
+      framesUnder(frames, { x: 1400, y: 2700, width: 400, height: 100 }, 'document').map(name)
+    ).toEqual(['desk#0.0', 'desk#1.0', 'desk#0.1', 'desk#1.1']);
+    expect(framesUnder(frames, { x: 100, y: 3000, width: 300, height: 40 }, 'viewport')).toEqual(
+      []
+    );
   });
 });
 

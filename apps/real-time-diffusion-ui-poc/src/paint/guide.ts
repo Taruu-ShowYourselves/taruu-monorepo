@@ -32,6 +32,21 @@ import { drawMark } from './marks';
 import { drawPicture, type Plate } from './pictures';
 import { drawPlate } from './plates';
 
+/** What is painted beyond the tree: the choice whose hover prints (§13.5). */
+export interface GuideState {
+  readonly hover: string | null;
+}
+
+export const AT_REST: GuideState = { hover: null };
+
+/** How a hovered choice's subtree prints: its runs' ink, the underline under its lines. */
+interface Variant {
+  readonly ink: string | null;
+  readonly underline: { readonly weight: number; readonly ink: string } | null;
+}
+
+const PLAIN: Variant = { ink: null, underline: null };
+
 export interface PaintContext {
   readonly measurer: Measurer;
   readonly direction: Direction;
@@ -65,7 +80,8 @@ function drawLines(
   laid: Laid,
   lines: readonly Line[],
   paint: PaintContext,
-  ink: string | null
+  ink: string | null,
+  underline: Variant['underline'] = null
 ): void {
   if (laid.element.kind !== 'text') return;
   const { content } = laid;
@@ -85,6 +101,11 @@ function drawLines(
       context.font = fontKey(run.font);
       context.direction = run.level % 2 === 1 ? 'rtl' : 'ltr';
       context.fillText(run.text, left + run.x, baseline);
+    }
+    if (underline) {
+      // The site's underline: at the line's foot, the line's width.
+      context.fillStyle = underline.ink;
+      context.fillRect(left, top + lineHeight - underline.weight, line.width, underline.weight);
     }
   });
 }
@@ -150,13 +171,42 @@ const cover = (context: DrawContext, rect: Rect, radius = 0) => {
 /**
  * One box and, unless it is a fill, its children. A veil under the floor is
  * not drawn at all; one at or above it prints whole, its nested veils judged
- * on their own share, so a printed reading keeps its label (bench29).
+ * on their own share, so a printed reading keeps its label (bench29). The
+ * hovered choice prints its hover (§13.5): a fill with its subtree punched to
+ * paper, else its edge rule, and its runs' ink and underline down its subtree.
  */
-function drawBox(context: DrawContext, box: Laid, frame: Rect, paint: PaintContext): void {
+function drawBox(
+  context: DrawContext,
+  box: Laid,
+  frame: Rect,
+  paint: PaintContext,
+  state: GuideState,
+  variant: Variant
+): void {
   if (!intersects(box.rect, frame)) return;
   const meta = metaOf(box.element);
   const { rect } = box;
   if (meta?.role === 'veil' && !prints(meta.alpha)) return;
+  if (meta?.role === 'choice' && meta.hover && box.element.id === state.hover) {
+    const { hover } = meta;
+    if (hover.fill) {
+      drawFill(context, box, INKS[hover.fill.ink], paint, hover.fill.radius);
+      return;
+    }
+    if (hover.edge) {
+      const { weight } = hover.edge;
+      context.fillStyle = INKS[hover.edge.ink];
+      const x = paint.direction === 'rtl' ? rect.x + rect.width - weight : rect.x;
+      context.fillRect(x, rect.y, weight, rect.height);
+    }
+    const ink = hover.ink ? INKS[hover.ink] : variant.ink;
+    variant = {
+      ink,
+      underline: hover.underline
+        ? { weight: hover.underline.weight, ink: INKS[hover.underline.ink ?? hover.ink ?? 'ink'] }
+        : variant.underline,
+    };
+  }
   if (meta?.role === 'fill') {
     drawFill(context, box, INKS[meta.ink], paint, meta.radius);
     return;
@@ -196,9 +246,9 @@ function drawBox(context: DrawContext, box: Laid, frame: Rect, paint: PaintConte
     if (plate) drawPicture(context, plate, rect);
     else drawPlate(context, HATCH, rect, paint.zoom);
   } else if (box.lines) {
-    drawLines(context, box, box.lines, paint, null);
+    drawLines(context, box, box.lines, paint, variant.ink, variant.underline);
   }
-  for (const child of box.children) drawBox(context, child, frame, paint);
+  for (const child of box.children) drawBox(context, child, frame, paint, state, variant);
 }
 
 /**
@@ -260,12 +310,13 @@ function drawCountry(context: DrawContext, rect: Rect, zoom: number): void {
   context.stroke();
 }
 
-/** The frame's sketch: paper, then every box under the frame in its ink. */
+/** The frame's sketch: paper, then every box under the frame in its ink, the hovered choice in its hover. */
 export function drawGuide(
   context: DrawContext,
   laid: Laid,
   frame: Rect,
-  paint: PaintContext
+  paint: PaintContext,
+  state: GuideState = AT_REST
 ): void {
   context.globalCompositeOperation = 'source-over';
   context.fillStyle = PAPER;
@@ -275,6 +326,6 @@ export function drawGuide(
   context.textBaseline = 'alphabetic';
   context.save();
   context.translate(-frame.x, -frame.y);
-  drawBox(context, laid, frame, paint);
+  drawBox(context, laid, frame, paint, state, PLAIN);
   context.restore();
 }

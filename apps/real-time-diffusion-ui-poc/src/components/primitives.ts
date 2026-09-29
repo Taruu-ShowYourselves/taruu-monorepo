@@ -9,7 +9,7 @@ import { emphasisParts } from '@sync/civic/press/thesisBeats';
 import type { BoxElement, Element, Style, TextElement } from '../layout';
 import type { FontSpec, Run } from '../text';
 import { inkStrength, type AnswerSymbol, type Ink, type press } from '../tokens';
-import type { Meta, Target } from './meta';
+import type { Hover, Meta, StateInk, Target } from './meta';
 import type { Theme } from './theme';
 
 /** Style names for runs: the ink they print in and whether they are stressed. */
@@ -199,9 +199,40 @@ export const mark = (t: Theme, symbol: AnswerSymbol, step = 0): BoxElement => {
   return box({ width: side, height: side, shrink: 0 }, [], { meta: { role: 'mark', symbol } });
 };
 
+/**
+ * A hover as a component states it: the site's rule with its underline in
+ * ems of the label (`text-decoration-thickness: 0.08em`) or as a rule kind
+ * (a coloured `border-block-end`), resolved to model px by the label's font.
+ */
+export interface HoverSpec {
+  readonly fill?: Hover['fill'];
+  readonly ink?: StateInk;
+  readonly underline?:
+    | { readonly em: number; readonly ink?: StateInk }
+    | { readonly rule: keyof typeof press.rules; readonly ink?: StateInk };
+  readonly edge?: { readonly rule: keyof typeof press.rules; readonly ink: StateInk };
+}
+
+const hoverOf = (t: Theme, font: FontSpec, spec: HoverSpec): Hover => ({
+  ...(spec.fill ? { fill: spec.fill } : {}),
+  ...(spec.ink ? { ink: spec.ink } : {}),
+  ...(spec.underline
+    ? {
+        underline: {
+          weight:
+            'em' in spec.underline ? font.sizePx * spec.underline.em : t.rule(spec.underline.rule),
+          ...(spec.underline.ink ? { ink: spec.underline.ink } : {}),
+        },
+      }
+    : {}),
+  ...(spec.edge ? { edge: { weight: t.rule(spec.edge.rule), ink: spec.edge.ink } } : {}),
+});
+
 export interface ChoiceProps {
   readonly id: string;
   readonly target: Target;
+  /** The site's hover on this choice, painted after the dwell (§13.5). */
+  readonly hover?: HoverSpec;
   readonly step?: number;
   readonly role?: 'display' | 'body' | 'meta';
   /** An answer's mark; a link carries none. */
@@ -224,7 +255,11 @@ export const choice = (t: Theme, label: string, props: ChoiceProps): BoxElement 
   ];
   return row({ align: 'center', gap: t.space(3), ...props.style }, children, {
     id: props.id,
-    meta: { role: 'choice', target: props.target },
+    meta: {
+      role: 'choice',
+      target: props.target,
+      ...(props.hover ? { hover: hoverOf(t, font, props.hover) } : {}),
+    },
   });
 };
 
@@ -235,6 +270,9 @@ const DOOR_WEIGHT = 800;
 
 /** The site's button variants: a red or ink knockout, or the ink's rule around paper. */
 export type DoorVariant = 'red' | 'ink' | 'outline';
+
+/** The site's button hover (`NewsButton.module.css`): each variant fills with the other ink, its label to paper. */
+const DOOR_HOVER: Record<DoorVariant, StateInk> = { red: 'ink', ink: 'red', outline: 'ink' };
 
 export interface DoorProps {
   readonly id: string;
@@ -269,7 +307,7 @@ export const door = (t: Theme, label: string, props: DoorProps): BoxElement => {
       : filled(variant, { padding, grow: 1, justify: 'center' }, [label_]);
   return row({ alignSelf: props.stretch ? 'stretch' : 'start' }, [face], {
     id: props.id,
-    meta: { role: 'choice', target: props.target },
+    meta: { role: 'choice', target: props.target, hover: { fill: { ink: DOOR_HOVER[variant] } } },
   });
 };
 
