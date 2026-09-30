@@ -620,7 +620,10 @@ across and down:
   grid.acrossMax)` (a token, 2: two 1536 px frames reach `lg` at any desktop
   width). A phone keeps one frame across at its own width; its viewport is
   taller than a frame, so it is rows as well. The scale `s` is the model width
-  over the CSS width; the effective width the model width over `zoom`. At
+  over the CSS width; the effective width the model width over `zoom`. The
+  viewport's model height is the CSS height times `s`, exact: it is what the
+  canvas shows, so the presenter, the scroll and the layout's `100vh` read it
+  as it is; only a frame's height keeps to the latent grid. At
   1536 × 960 CSS: 3072 model px across, `s` 2, effective 1074 (`lg`), a
   viewport of four frames, ~5 s of model time a viewport, first viewport
   first.

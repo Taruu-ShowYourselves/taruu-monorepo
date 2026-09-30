@@ -24,9 +24,9 @@ export interface Grid {
   readonly scale: number;
   /** The document's model width. */
   readonly width: number;
-  /** The viewport's model height. */
+  /** The viewport's model height: what the canvas shows, exact. */
   readonly height: number;
-  /** A frame's height: the viewport's, at most a model side. */
+  /** A frame's height: the viewport's on the latent grid, at most a model side. */
   readonly frameHeight: number;
 }
 
@@ -51,8 +51,14 @@ export function gridOf(viewport: Viewport, zoom: number, limits: GridLimits): Gr
     Math.max(limits.minSide, snapDown(viewport.width * zoom, limits.grid))
   );
   const scale = width / viewport.width;
-  const height = snapUp(viewport.height * scale, limits.grid);
-  return { scale, width, height, frameHeight: Math.min(limits.maxSide, height) };
+  // What the canvas shows is exact; only what is painted keeps to the latent grid.
+  const height = viewport.height * scale;
+  return {
+    scale,
+    width,
+    height,
+    frameHeight: Math.min(limits.maxSide, snapUp(height, limits.grid)),
+  };
 }
 
 export interface SectionSpan {
