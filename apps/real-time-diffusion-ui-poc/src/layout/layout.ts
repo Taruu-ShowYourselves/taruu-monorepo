@@ -174,18 +174,52 @@ function build(yoga: Yoga, element: Element, cache: TextCache): Node {
   return node;
 }
 
+/**
+ * Whether a box's insets hold it by its far edge on an axis (right, bottom):
+ * set there and not at the near edge. `start` and `end` resolve by direction.
+ */
+const heldFar = (inset: Edges | undefined, direction: Direction) => {
+  const rtl = direction === 'rtl';
+  const set = (...keys: (keyof Edges)[]) => keys.some((key) => inset?.[key] !== undefined);
+  return {
+    x:
+      set(rtl ? 'start' : 'end', 'right') &&
+      !set(rtl ? 'end' : 'start', 'left', 'horizontal', 'all'),
+    y: set('bottom') && !set('top', 'vertical', 'all'),
+  };
+};
+
+/**
+ * How far a scaled box moves from where its insets put it at its drawn size
+ * (`Style.scaled`): the unscaled box `size / by` is placed by the same
+ * insets, then scaled about the origin's share of it.
+ */
+const scaledShift = (size: number, by: number, origin: number, far: boolean) =>
+  (size - size / by) * ((far ? 1 : 0) - origin);
+
 function read(
   node: Node,
   element: Element,
   cache: TextCache,
   originX: number,
-  originY: number
+  originY: number,
+  direction: Direction
 ): Laid {
+  const width = node.getComputedWidth();
+  const height = node.getComputedHeight();
+  const { scaled } = element.style;
+  const far = scaled ? heldFar(element.style.inset, direction) : null;
   const rect: Rect = {
-    x: originX + node.getComputedLeft(),
-    y: originY + node.getComputedTop(),
-    width: node.getComputedWidth(),
-    height: node.getComputedHeight(),
+    x:
+      originX +
+      node.getComputedLeft() +
+      (scaled && far ? scaledShift(width, scaled.by, scaled.origin.x, far.x) : 0),
+    y:
+      originY +
+      node.getComputedTop() +
+      (scaled && far ? scaledShift(height, scaled.by, scaled.origin.y, far.y) : 0),
+    width,
+    height,
   };
   const content: Rect = {
     x: rect.x + node.getComputedPadding(Edge.Left) + node.getComputedBorder(Edge.Left),
@@ -207,7 +241,7 @@ function read(
     return { element, rect, content, lines: cache.at(element, content.width), children: [] };
   }
   const children = element.children.map((child, index) =>
-    read(node.getChild(index), child, cache, rect.x, rect.y)
+    read(node.getChild(index), child, cache, rect.x, rect.y, direction)
   );
   return { element, rect, content, lines: null, children };
 }
@@ -222,7 +256,7 @@ export function layout(root: Element, viewport: Viewport, yoga: Yoga, measurer: 
       viewport.height ?? 'auto',
       viewport.direction === 'rtl' ? YDirection.RTL : YDirection.LTR
     );
-    return read(node, root, cache, 0, 0);
+    return read(node, root, cache, 0, 0, viewport.direction);
   } finally {
     node.freeRecursive();
   }

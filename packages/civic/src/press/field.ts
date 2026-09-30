@@ -114,6 +114,12 @@ export interface DepthTerm {
 
 export const atDepth = ({ base, span }: DepthTerm, depth: number): number => base + span * depth;
 
+/**
+ * Where the depth scale holds: `.ledgerMetric`, `.dustMark` and `.scoreCard`
+ * each pin `transform-origin: top right`, as shares of the box, physical.
+ */
+export const DEPTH_ORIGIN = { x: 1, y: 0 } as const;
+
 /** `.ledgerMetric`: scale and opacity by depth. */
 export const METRIC_DEPTH = {
   scale: { base: 0.7, span: 0.48 },

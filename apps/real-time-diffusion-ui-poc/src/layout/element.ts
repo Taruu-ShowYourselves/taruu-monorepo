@@ -46,6 +46,17 @@ export interface Style {
   readonly basis?: Length;
   readonly position?: 'relative' | 'absolute';
   readonly inset?: Edges;
+  /**
+   * CSS `transform: scale(by)` about `transform-origin`, for a box whose
+   * contents the composer already draws at `by`: its insets place the box
+   * at `1 / by` of its size, which then scales about `origin` - shares of
+   * the box, physical, as the origin's percentages. The box and all it holds
+   * move together; the flow around it is untouched, as a transform leaves it.
+   */
+  readonly scaled?: {
+    readonly by: number;
+    readonly origin: { readonly x: number; readonly y: number };
+  };
 }
 
 interface Common {

@@ -207,10 +207,21 @@ A7 as it stands.
 ## 5. The layout engine
 
 Yoga over the box tree, text measured and broken in the text engine, RTL from
-the locale, sections spanned for the plan. Stands; unchanged. Its rule for
-the guidelines: every text box clamps (`lines`), flex children shrink
-(`min-w-0` is `shrink: 1` with `basis: 0`), no measurement in JavaScript
-outside the engine.
+the locale, sections spanned for the plan. Its rule for the guidelines:
+every text box clamps (`lines`), flex children shrink (`min-w-0` is
+`shrink: 1` with `basis: 0`), no measurement in JavaScript outside the
+engine.
+
+A box the site scales with `transform: scale()` - the field's readings, its
+dust, the score cards, each by its depth - the composer draws at its scale,
+and declares `scaled: { by, origin }`: the engine places it as CSS does,
+the box its insets hold at `1 / by` of its size, scaled about `origin`
+(shares of the box, physical, as `transform-origin`), its contents moving
+with it and the flow around it untouched: on each axis it moves by
+`(size − size / by) × (f − origin)` from where its insets put it, `f` 1
+where they hold its far edge (right, bottom) and 0 its near, so held by the
+origin's own corner it stays. The origins are a row
+of the shared field table (`DEPTH_ORIGIN`), beside the depth terms.
 
 ---
 

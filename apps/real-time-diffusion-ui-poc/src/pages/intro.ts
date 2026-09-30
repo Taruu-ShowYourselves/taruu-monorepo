@@ -19,6 +19,7 @@ import type { MandateDecision } from '@sync/civic/living-consensus/mandate';
 import { STAGE_COPY } from '@sync/civic/press/BeatStages.copy';
 import {
   atDepth,
+  DEPTH_ORIGIN,
   DUST_DEPTH,
   DUST_SLOTS,
   LEDGER_METRICS,
@@ -289,7 +290,11 @@ function dust(r: Rulers, towns: readonly string[], width: number, height: number
     return [
       veil(
         atDepth(DUST_DEPTH.opacity, slot.depth),
-        { position: 'absolute', inset: slotInset(slot, width, height) },
+        {
+          position: 'absolute',
+          inset: slotInset(slot, width, height),
+          scaled: { by: scale, origin: DEPTH_ORIGIN },
+        },
         [
           row({ align: 'center', gap: r.rem(SIZES.dustGap * scale) }, [
             dot(r.rem(SIZES.dustDot * scale), 'red'),
@@ -344,6 +349,7 @@ function reading(
     {
       position: 'absolute',
       inset: slotInset(slot, width, height),
+      scaled: { by: scale, origin: DEPTH_ORIGIN },
       width: r.fl(SIZES.metricWidth) * scale,
       padding: { top: r.rem(SIZES.metricPad * scale) },
       align: 'start',

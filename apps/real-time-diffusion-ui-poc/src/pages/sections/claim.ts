@@ -7,7 +7,7 @@
 import { formatScore, scoreBand } from '@sync/civic/living-consensus/score';
 import { STAGE_COPY, type StageCopy } from '@sync/civic/press/BeatStages.copy';
 import { CHAPTER_CTA_COPY, CHAPTER_DOORS, chapterDoor } from '@sync/civic/press/ChapterCta.copy';
-import { atDepth, CARD_DEPTH, CARD_MARKS, CARD_SLOTS } from '@sync/civic/press/field';
+import { atDepth, CARD_DEPTH, CARD_MARKS, CARD_SLOTS, DEPTH_ORIGIN } from '@sync/civic/press/field';
 import type { LedgerMarkKind } from '@sync/civic/press/ledger-marks';
 import {
   bandGlyph,
@@ -329,6 +329,7 @@ export function scatteredStage(
             ...cardStyle(r, props),
             position: 'absolute',
             inset: slotInset(slot, frame.width, height),
+            scaled: { by: scale, origin: DEPTH_ORIGIN },
           },
           scoreCardFace(r, words, card, props),
           { id: props.id }
