@@ -3094,6 +3094,16 @@ test.describe('the canvas homepage', () => {
         await page.waitForURL((url) => url.searchParams.get('m') === town.name, {
           timeout: RUNTIME.input.urlIdleMs * 4,
         });
+        // The town's desk is read, then its face enters as the asking one leaves.
+        await dataRead(page);
+        await page.waitForFunction(
+          () =>
+            (globalThis as { __rtd?: Stats }).__rtd?.choices.some(
+              ({ id }) => id === 'local:ballot:title'
+            ) ?? false,
+          undefined,
+          { timeout: KEYFRAME_MS }
+        );
         await allFrames(page);
         const settled = (await stats(page))!;
         expect(settled.choices.some(({ id }) => id === 'local:ballot:title')).toBe(true);
@@ -3102,6 +3112,7 @@ test.describe('the canvas homepage', () => {
 
         // The choice keeps on the device: a fresh visit without the URL's town opens its desk.
         await page.goto('/zero');
+        await dataRead(page);
         await allFrames(page);
         expect((await stats(page))!.choices.some(({ id }) => id === 'local:ballot:title')).toBe(
           true
