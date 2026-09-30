@@ -447,7 +447,11 @@ function reading(
           metric.kind,
           counted,
           {},
-          GAUGES.has(metric.kind) ? { motion: { fade: gaugePulse(metric.key) } } : {}
+          {
+            id: `field:${metric.key}:mark`,
+            shimmer: true,
+            ...(GAUGES.has(metric.kind) ? { motion: { fade: gaugePulse(metric.key) } } : {}),
+          }
         ),
       ]),
       text(runsOf(shown, figureFont), {

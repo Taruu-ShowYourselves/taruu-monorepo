@@ -25,6 +25,8 @@ import {
   fadeLayout,
   type FadeCell,
 } from './fade-map';
+import { createLabelMap, labelLayout, type LabelGlyph, type LabelLayout } from './label-map';
+import { LABEL_GROUPS } from './labels';
 import { RUNTIME } from './limits';
 
 /** A held keyframe: a layer of the array. */
@@ -124,6 +126,8 @@ export interface Scene {
   readonly loops: readonly ShownLoop[];
   /** Each fade entry's factor this frame: the product of its animated fades' values; one missing is 1. */
   readonly fadePulse: readonly number[];
+  /** Each labelled glyph's groups' phases this frame, in `ShownFades.labels`' order; below nought, each stroke's own opacity. */
+  readonly labelPhase: readonly (readonly number[])[];
 }
 
 /**
@@ -164,6 +168,8 @@ export interface ShownFades {
     readonly alpha: number;
     readonly feather: { readonly x: number; readonly y: number };
   }[];
+  /** The labelled glyphs: each one's strokes over its box, and the table entry whose cells it labels. */
+  readonly labels: readonly { readonly entry: number; readonly glyph: LabelGlyph }[];
   readonly gate: { readonly from: number; readonly to: number };
 }
 
@@ -202,7 +208,7 @@ void main() {
 const FIXED_VECTORS = 8;
 /** A loop's vectors in the `Loops` block: its geometry, its space, layer and weight, its palette map. */
 const LOOP_VECTORS = 5;
-const { loops: LOOPS, fadeEntries: FADE_ENTRIES, sheers: SHEERS } = RUNTIME.present;
+const { loops: LOOPS, fadeEntries: FADE_ENTRIES, sheers: SHEERS, labels: LABELS } = RUNTIME.present;
 /** A fade table entry's vectors: its ink map's three columns with their offsets, and its paper. */
 const FADE_VECTORS = 4;
 /** The entries' factors, four a vector. */
@@ -261,8 +267,32 @@ layout(std140) uniform Loops {
   // The sheers: each one's box, then its alpha and its ramps' shares of each axis.
   vec4 sheerRect[${SHEERS}];
   vec4 sheerSpec[${SHEERS}];
+  // The labelled glyphs (their count is the gate's third): each one's box in
+  // the document; its place in the label map and the table entry it labels;
+  // each group's phase this frame, below nought the stroke's own opacity.
+  vec4 labelBox[${LABELS}];
+  vec4 labelAt[${LABELS}];
+  vec4 labelPhase[${LABELS}];
 };
 uniform highp sampler2D fadeMap;
+uniform highp sampler2D labelMap;
+// A labelled glyph's factor at a document point in a cell of the entry it labels: its
+// nearest stroke's group's phase, or that stroke's own opacity; 1 elsewhere.
+float labelled(int entry, vec2 at) {
+  int count = int(fadeGate.z + 0.5);
+  for (int i = 0; i < ${LABELS}; i++) {
+    if (i >= count) break;
+    vec4 place = labelAt[i];
+    if (int(place.z + 0.5) != entry) continue;
+    vec2 inside = at - labelBox[i].xy;
+    if (any(lessThan(inside, vec2(0.0))) || any(greaterThanEqual(inside, labelBox[i].zw))) continue;
+    vec2 label = texelFetch(labelMap, ivec2(place.xy + floor(inside)), 0).rg;
+    int group = int(label.y * 255.0 + 0.5);
+    float phase = dot(labelPhase[i], vec4(equal(ivec4(group), ivec4(0, 1, 2, 3))));
+    return phase >= 0.0 ? phase : label.x;
+  }
+  return 1.0;
+}
 // The share of what lies under a sheer that shows at a document point:
 // 1 - alpha h v, each ramp rising from its edge over its share of the axis.
 float sheerShare(int i, vec2 at) {
@@ -508,7 +538,8 @@ ${
         float gate = smoothstep(fadeGate.x, fadeGate.y, max(max(off.r, off.g), off.b));
         float pulse = dot(fadePulse[entry / 4], vec4(equal(ivec4(entry % 4), ivec4(0, 1, 2, 3))));
         float share = sheer > 0 ? sheerShare(sheer - 1, onDocument.at) : 1.0;
-        shown = mix(base, p + (inked - p) * cell.x * pulse * share, gate);
+        float label = labelled(entry, onDocument.at);
+        shown = mix(base, p + (inked - p) * cell.x * pulse * share * label, gate);
       }
     }
   }
@@ -640,8 +671,27 @@ const LOOP_BYTES = (LOOP_HEAD + LOOPS * LOOP_VECTORS * 4) * 4;
 const FADE_PULSE_AT = LOOP_BYTES + (2 + FADE_ENTRIES * FADE_VECTORS) * 4 * 4;
 /** The sheers' place in the block, bytes: after the factors. */
 const FADE_SHEER_AT = FADE_PULSE_AT + FADE_PULSE_VECTORS * 4 * 4;
-/** The fades' part of the block, after the loops: its info, its gate, its table, its factors, its sheers. */
-const FADE_BYTES = FADE_SHEER_AT - LOOP_BYTES + SHEERS * 2 * 4 * 4;
+/** The labels' place in the block, bytes: after the sheers; their phases after their boxes and places. */
+const FADE_LABEL_AT = FADE_SHEER_AT + SHEERS * 2 * 4 * 4;
+const FADE_LABEL_PHASE_AT = FADE_LABEL_AT + LABELS * 2 * 4 * 4;
+/** The fades' part of the block, after the loops: its info, its gate, its table, its factors, its sheers, its labels. */
+const FADE_BYTES = FADE_LABEL_PHASE_AT - LOOP_BYTES + LABELS * 4 * 4;
+
+/**
+ * The labelled glyphs' phases as the block holds them, written into `into`:
+ * each glyph's groups up to the labels' size, and below nought - each
+ * stroke's own opacity - past them.
+ */
+export function labelPhaseData(
+  phases: readonly (readonly number[])[],
+  into: Float32Array = new Float32Array(LABELS * 4)
+): Float32Array {
+  into.fill(-1);
+  phases.slice(0, LABELS).forEach((groups, i) => {
+    into.set(groups.slice(0, LABEL_GROUPS), i * 4);
+  });
+  return into;
+}
 
 /**
  * The entries' factors as the block holds them, written into `into`: each
@@ -659,13 +709,16 @@ export function fadePulseData(
 /** The fades' part of the block, as it holds them: the map's info and the gate, then each entry up to its size, each at a factor of 1. */
 export function fadeBlock(
   fades: ShownFades | null,
-  layout: { readonly rows: number; readonly across: number; readonly total: number } | null
+  layout: { readonly rows: number; readonly across: number; readonly total: number } | null,
+  labels: LabelLayout | null = null
 ): Float32Array {
   const block = new Float32Array(FADE_BYTES / 4);
   block.set(fadePulseData([]), (FADE_PULSE_AT - LOOP_BYTES) / 4);
+  block.set(labelPhaseData([]), (FADE_LABEL_PHASE_AT - LOOP_BYTES) / 4);
   if (!fades || !layout) return block;
+  const labelled = labels ? fades.labels.slice(0, LABELS) : [];
   block.set([fades.cell, layout.rows, layout.across, layout.total], 0);
-  block.set([fades.gate.from / CODE_VALUES, fades.gate.to / CODE_VALUES, 0, 0], 4);
+  block.set([fades.gate.from / CODE_VALUES, fades.gate.to / CODE_VALUES, labelled.length, 0], 4);
   fades.entries.slice(0, FADE_ENTRIES).forEach(({ map, paper }, i) => {
     const at = 8 + i * FADE_VECTORS * 4;
     [0, 1, 2].forEach((c) => {
@@ -680,6 +733,13 @@ export function fadeBlock(
   fades.sheers.slice(0, SHEERS).forEach(({ rect, alpha, feather }, i) => {
     block.set([rect.x, rect.y, rect.width, rect.height], sheersAt + i * 4);
     block.set([alpha, feather.x, feather.y, 0], sheersAt + (SHEERS + i) * 4);
+  });
+  const labelsAt = (FADE_LABEL_AT - LOOP_BYTES) / 4;
+  labelled.forEach(({ entry, glyph }, i) => {
+    const place = labels?.origins[i] ?? { x: 0, y: 0 };
+    const { x, y, width, height } = glyph.box;
+    block.set([x, y, width, height], labelsAt + i * 4);
+    block.set([place.x, place.y, entry, 0], labelsAt + (LABELS + i) * 4);
   });
   return block;
 }
@@ -757,8 +817,10 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
   };
   gl.uniform1i(u.frames, 0);
   gl.uniform1i(at('fadeMap'), 1);
-  // The fades' map on the second unit: a cell of none until the page's fades are drawn.
+  gl.uniform1i(at('labelMap'), 2);
+  // The fades' map on the second unit, the labels' on the third: none until the page's fades are drawn.
   const fadeMap = createFadeMap(gl);
+  const labelMap = createLabelMap(gl);
   const maxSide = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
   const restore = () => {
     gl.useProgram(program);
@@ -766,6 +828,8 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, fadeMap.texture);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, labelMap.texture);
     gl.activeTexture(gl.TEXTURE0);
   };
   restore();
@@ -776,6 +840,7 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
   const loopBytes = new ArrayBuffer(LOOP_BYTES);
   const loopFloats = new Float32Array(loopBytes);
   const pulseFloats = new Float32Array(FADE_PULSE_VECTORS * 4);
+  const phaseFloats = new Float32Array(LABELS * 4);
   gl.uniformBlockBinding(program, gl.getUniformBlockIndex(program, 'Loops'), 0);
   gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, loopBuffer);
 
@@ -845,9 +910,12 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
     fades(fades) {
       const layout = fades ? fadeLayout(fades.width, fades.height, fades.cell, maxSide) : null;
       if (fades && layout) fadeMap.draw(fades.cells, layout);
+      const glyphs = (fades?.labels ?? []).slice(0, LABELS).map(({ glyph }) => glyph);
+      const labelled = glyphs.length > 0 ? labelLayout(glyphs, maxSide) : null;
+      if (labelled) labelMap.draw(glyphs, labelled);
       restore();
       gl.bindBuffer(gl.UNIFORM_BUFFER, loopBuffer);
-      gl.bufferSubData(gl.UNIFORM_BUFFER, LOOP_BYTES, fadeBlock(fades, layout));
+      gl.bufferSubData(gl.UNIFORM_BUFFER, LOOP_BYTES, fadeBlock(fades, layout, labelled));
     },
     draw(scene) {
       gl.clearColor(0, 0, 0, 0);
@@ -896,6 +964,11 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
         gl.UNIFORM_BUFFER,
         FADE_PULSE_AT,
         fadePulseData(scene.fadePulse, pulseFloats)
+      );
+      gl.bufferSubData(
+        gl.UNIFORM_BUFFER,
+        FADE_LABEL_PHASE_AT,
+        labelPhaseData(scene.labelPhase, phaseFloats)
       );
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, array);

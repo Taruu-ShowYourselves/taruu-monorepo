@@ -145,7 +145,13 @@ export type Meta =
   /** The country: the Israel outline in the layout ink, fitted to the box at the desk's frame. */
   | { readonly role: 'country' }
   /** A ledger instrument (`ledger-marks`): its strokes in the layout ink, scaled to the box. */
-  | { readonly role: 'instrument'; readonly kind: LedgerMarkKind; readonly value: number | null }
+  | {
+      readonly role: 'instrument';
+      readonly kind: LedgerMarkKind;
+      readonly value: number | null;
+      /** Whether its strokes shimmer, as the site's field glyphs (`.ledgerMarkGlyph`) do. */
+      readonly shimmer: boolean;
+    }
   /** A motif plate (`field.ts`): its pattern in the layout ink over the box. */
   | { readonly role: 'plate'; readonly kind: MotifKind }
   /**

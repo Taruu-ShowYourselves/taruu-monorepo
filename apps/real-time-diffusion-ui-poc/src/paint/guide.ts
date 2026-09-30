@@ -254,7 +254,7 @@ function drawBox(
     context.arc(rect.x + rect.width / 2, rect.y + rect.height / 2, rect.width / 2, 0, TAU);
     context.fill();
   } else if (meta?.role === 'instrument') {
-    drawInstrument(context, meta.kind, meta.value, rect);
+    drawInstrument(context, meta.kind, meta.value, rect, meta.shimmer);
   } else if (meta?.role === 'plate') {
     drawPlate(context, meta.kind, rect, paint.zoom);
   } else if (meta?.role === 'picture') {

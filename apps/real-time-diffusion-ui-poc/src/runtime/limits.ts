@@ -96,6 +96,12 @@ export const RUNTIME = {
      * homepage lays one, the claim's wash; the map's green holds up to seven.
      */
     sheers: 1,
+    /**
+     * Labelled glyphs (docs/RTD_ANIMATION.md §4): the field's shimmering
+     * instruments, one each of the dots, the hatch and the tally; past it a
+     * glyph fades whole and is counted.
+     */
+    labels: 3,
   },
   damage: {
     /**

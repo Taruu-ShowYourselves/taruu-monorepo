@@ -551,8 +551,12 @@ in rects at the ledger's opacity times their reading's, as the site at rest
 fade's factor is 1; at a set of clock readings each gauge's is the site's
 `ledger-gauge-pulse` paused at the same time (Web Animations), ± 0.01; at
 the trough, the washes off, every cell a gauge shows in reads its share
-times its factor ± 3 levels. Each fade group's cell reads
-its trough ± 2 levels at its delay plus its half period; every pixel outside the loops' boxes and spreads
+times its factor ± 3 levels. Each labelled glyph's strokes, at a set of
+clock readings, read the site's own with its animations paused at the same
+time, ± 0.01 - the shimmer's value from each stroke's delay on, its own
+opacity before it; at the reference sizes each labelled glyph lies under
+the ballot card or where the claim's sheer leaves it unprinted, as on the
+site, so no pixel of one shows. Every pixel outside the loops' boxes and spreads
 equals the screenshot with the loops off. Over a marker ramped one level a
 pixel down, a bar at its peak reads the ramp at foot − (foot − y) / 1.14 ±
 0.5 px, its neighbours untouched. Mid-scrub a wash is centred on the lowered

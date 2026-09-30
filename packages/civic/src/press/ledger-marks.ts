@@ -123,6 +123,54 @@ function plate(filled: boolean): Stroke[] {
 }
 
 /**
+ * `ledger-shimmer` (CinematicIntro.module.css): the dots', the hatch's and
+ * the tally's strokes breathe - 1, 0.55 at half, 1 - over 3.4 s
+ * ease-in-out, for ever; while it runs the shimmer's value stands for a
+ * stroke's own opacity, and before its delay the stroke shows at its own.
+ * A stroke's delay is by its place among its siblings (`:nth-child`), the
+ * last matching rule declared winning; the tally has the first rule alone.
+ */
+export const SHIMMER = {
+  ms: 3400,
+  /** The keyframe between the ends, where the stroke is faintest. */
+  trough: { at: 0.5, opacity: 0.55 },
+  kinds: ['dots', 'hatch', 'tally'],
+  cascade: [
+    { every: 2, delayMs: 700, kinds: ['dots', 'hatch', 'tally'] },
+    { every: 3, delayMs: 1500, kinds: ['dots', 'hatch'] },
+    { every: 5, delayMs: 2200, kinds: ['dots', 'hatch'] },
+  ],
+} as const satisfies {
+  ms: number;
+  trough: { at: number; opacity: number };
+  kinds: readonly LedgerMarkKind[];
+  cascade: readonly { every: number; delayMs: number; kinds: readonly LedgerMarkKind[] }[];
+};
+
+/** Whether the site shimmers an instrument's strokes. */
+export const shimmers = (kind: LedgerMarkKind): boolean =>
+  (SHIMMER.kinds as readonly LedgerMarkKind[]).includes(kind);
+
+/**
+ * A stroke's shimmer group by its place (from 0) among the instrument's
+ * strokes: 0 where no rule matches (no delay), else the last matching
+ * rule's place in the cascade, from 1.
+ */
+export function strokeGroup(kind: LedgerMarkKind, index: number): number {
+  return SHIMMER.cascade.reduce(
+    (group, rule, at) =>
+      (rule.kinds as readonly LedgerMarkKind[]).includes(kind) && (index + 1) % rule.every === 0
+        ? at + 1
+        : group,
+    0
+  );
+}
+
+/** A shimmer group's delay, ms. */
+export const groupDelayMs = (group: number): number =>
+  group === 0 ? 0 : (SHIMMER.cascade[group - 1]?.delayMs ?? 0);
+
+/**
  * One instrument for one reading. A null figure draws the same instrument
  * with nothing in it: an empty scale reads as "not counted yet".
  */

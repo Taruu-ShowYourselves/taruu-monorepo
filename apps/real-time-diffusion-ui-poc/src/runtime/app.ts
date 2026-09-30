@@ -177,6 +177,7 @@ import {
 } from './present';
 import { sheersOf } from '../paint/sheer';
 import { fadesOf, shownFades } from './fades';
+import { labelPhases } from './labels';
 import { loopsOf, type LoopBox, type Pulse } from './loops';
 import { scrollMax } from './scroll';
 
@@ -474,6 +475,8 @@ export async function main(): Promise<void> {
   let fadesDrawn: ShownFades | null = null;
   /** Each drawn fade entry's animated fades, whose values its factor takes each frame. */
   let fadePulses: readonly (readonly Pulse[])[] = [];
+  /** Each labelled glyph's id: whose clock its shimmer runs on. */
+  let fadeLabels: readonly string[] = [];
   let drawnFades = '';
   /** Whether the fades and the washes are drawn at all: a test measuring keyframes alone turns them off, across recomposes. */
   let fadesOn = true;
@@ -886,6 +889,7 @@ export async function main(): Promise<void> {
       {
         entries: RUNTIME.present.fadeEntries,
         sheers: RUNTIME.present.sheers,
+        labels: RUNTIME.present.labels,
         gate: RUNTIME.present.fadeGate,
       }
     );
@@ -896,6 +900,8 @@ export async function main(): Promise<void> {
       fadesDrawn = fades.shown;
     }
     fadePulses = fades.pulses;
+    fadeLabels = fades.labels;
+    stats.labelIds = fades.labels;
     stats.fades = fades.shown;
     stats.fadesDropped = fades.dropped;
     const composedAt = performance.now();
@@ -903,6 +909,7 @@ export async function main(): Promise<void> {
     const declared = new Set([
       ...loopBoxes.map(({ id }) => id),
       ...fades.pulses.flat().map(({ id }) => id),
+      ...fades.labels,
     ]);
     for (const id of bornAt.keys()) if (!declared.has(id)) bornAt.delete(id);
     for (const id of declared) if (!bornAt.has(id)) bornAt.set(id, composedAt);
@@ -1711,6 +1718,9 @@ export async function main(): Promise<void> {
     fadesDropped: 0,
     /** Each fade entry's factor this frame: its animated fades' values. */
     fadePulse: [] as readonly number[],
+    /** Each labelled glyph's id, and its groups' phases this frame (below nought: each stroke's own opacity). */
+    labelIds: [] as readonly string[],
+    labelPhase: [] as readonly (readonly number[])[],
     /** Loops in view past the presenter's block, undrawn (none, within the budget). */
     loopsDropped: 0,
     /** The ambient loops drawn this frame (docs/RTD_ANIMATION.md §4): each one's centre, radii and weight. */
@@ -2262,6 +2272,11 @@ export async function main(): Promise<void> {
       );
     const fadePulse = fadePulses.map(pulseOf);
     stats.fadePulse = fadePulse;
+    // Each labelled glyph's groups on its own clock: the shimmer from each group's delay on.
+    const labelPhase = fadeLabels.map((id) =>
+      labelPhases(loopClock ?? now - (bornAt.get(id) ?? now), reducedMotion.matches)
+    );
+    stats.labelPhase = labelPhase;
     const drawn = loopBoxes.flatMap(
       (box): { id: string; values: Readonly<Record<WashValue, number>>; loop: ShownLoop }[] => {
         const { wash } = box;
@@ -2329,6 +2344,7 @@ export async function main(): Promise<void> {
     presenter.draw({
       loops: washesOn ? loops : [],
       fadePulse,
+      labelPhase,
       scroll: { x: 0, y: interaction.scroll.y },
       viewport: { width: grid.width, height: grid.height },
       frames: shown,

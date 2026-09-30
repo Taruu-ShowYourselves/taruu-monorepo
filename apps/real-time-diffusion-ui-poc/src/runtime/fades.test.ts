@@ -1,6 +1,17 @@
 import { loadYoga, type Yoga } from 'yoga-layout/load';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { box, ground, inked, runsOf, sheer, text, theme, veil, type Fade } from '../components';
+import {
+  box,
+  ground,
+  inked,
+  instrument,
+  runsOf,
+  sheer,
+  text,
+  theme,
+  veil,
+  type Fade,
+} from '../components';
 import { layout, type Element } from '../layout';
 import { VEIL_FLOOR } from '../paint/contract';
 import { NO_DESKS } from '../pages/desks';
@@ -89,6 +100,7 @@ describe('the fades', () => {
     const shown = shownFades(fades, [], () => [255, 255, 255], laid.rect, 8, {
       entries: 32,
       sheers: 1,
+      labels: 3,
       gate: { from: 64, to: 128 },
     });
     const [gaugeCell, stillCell] = shown.shown.cells;
@@ -123,12 +135,44 @@ describe('the fades', () => {
     const shown = shownFades(fades, sheers, () => [255, 255, 255], laid.rect, 8, {
       entries: 32,
       sheers: 1,
+      labels: 3,
       gate: { from: 64, to: 128 },
     });
     const cells = shown.shown.cells.filter(({ sheer: under }) => under === 1);
     expect(cells).toHaveLength(2);
     for (const { entry } of cells) expect(entry).toBeGreaterThan(0);
     expect(shown.shown.sheers).toEqual([{ rect: sheers[0]!.rect, ...wash }]);
+  });
+
+  it("takes an instrument's shared stroke opacity into its α, and gives a shimmering one a table entry of its own with its labels", () => {
+    const laid = laidOf([
+      at(0, [instrument(96, 'bars', 267)]),
+      at(50, [instrument(96, 'dots', 267, {}, { id: 'swarm', shimmer: true })]),
+      at(100, [instrument(96, 'dots', 1200, {}, { shimmer: true })]),
+      // A score card's instrument keeps still: its filled dots' 0.9 joins its α.
+      at(150, [instrument(96, 'dots', 1200)]),
+    ]);
+    const fades = fadesOf(laid, measurer, 'ltr', 8);
+    expect(fades.map(({ alpha }) => alpha)).toEqual([0.85, 1, 1, 0.9]);
+    expect(fades.map(({ label }) => label?.id ?? null)).toEqual([
+      null,
+      'swarm',
+      'instrument@0,100',
+      null,
+    ]);
+    const shown = shownFades(fades, [], () => [255, 255, 255], laid.rect, 8, {
+      entries: 32,
+      sheers: 1,
+      labels: 1,
+      gate: { from: 64, to: 128 },
+    });
+    const [, swarm, other] = shown.shown.cells;
+    expect(swarm!.entry).not.toBe(other!.entry);
+    // One label held, the other past the labels' size, counted.
+    expect(shown.shown.labels.map(({ entry }) => entry)).toEqual([swarm!.entry]);
+    expect(shown.labels).toEqual(['swarm']);
+    expect(shown.dropped).toBe(1);
+    expect(shown.shown.labels[0]!.glyph.box).toEqual(fades[1]!.rect);
   });
 
   it("reads the opening's field at the ledger's 0.62 times each reading's own share, and the claim over it as it is", () => {

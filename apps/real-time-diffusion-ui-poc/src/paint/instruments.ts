@@ -3,12 +3,17 @@
  * strokes the readable site draws as SVG (`ledger-marks`), drawn on the guide
  * in the glyph ink, scaled from the instrument box to the element's box. A
  * stroke's opacity is a threshold (bench29): at or above the veil floor it
- * prints in full ink, below it not at all.
+ * prints in full ink, below it not at all - and a shimmering stroke by the
+ * shimmer's faintest, which stands for its own opacity while the page
+ * moves (docs/RTD_ANIMATION.md §4). The fades give the opacities back.
  */
 
 import {
   instrument,
   MARK_BOX,
+  SHIMMER,
+  shimmers,
+  strokeGroup,
   type LedgerMarkKind,
   type Stroke,
 } from '@sync/civic/press/ledger-marks';
@@ -19,8 +24,42 @@ const TAU = Math.PI * 2;
 /** A gauge's sweep starts at twelve o'clock. */
 const TWELVE = -TAU / 4;
 
+/** A stroke the guide prints, with its place among the instrument's strokes and its shimmer group. */
+export interface PrintedStroke {
+  readonly stroke: Stroke;
+  readonly index: number;
+  readonly group: number;
+}
+
+/**
+ * The strokes of an instrument the guide prints, in its units: each at or
+ * above the floor - by the shimmer's faintest where it shimmers. The guide
+ * draws these, and the labels read them.
+ */
+export function strokesIn(
+  kind: LedgerMarkKind,
+  value: number | null,
+  shimmer: boolean
+): PrintedStroke[] {
+  const shimmering = shimmer && shimmers(kind);
+  return instrument(kind, value).flatMap((stroke, index) =>
+    prints(shimmering ? SHIMMER.trough.opacity : stroke.opacity)
+      ? [{ stroke, index, group: strokeGroup(kind, index) }]
+      : []
+  );
+}
+
+/**
+ * The opacity an instrument's printed strokes share, which its fade takes:
+ * the first's - the bars', the ring's arc, the trace's line, the plate's
+ * frame - and 1 where they shimmer, whose labels carry each stroke's own.
+ */
+export function glyphOpacity(kind: LedgerMarkKind, value: number | null, shimmer: boolean): number {
+  if (shimmer && shimmers(kind)) return 1;
+  return strokesIn(kind, value, shimmer)[0]?.stroke.opacity ?? 1;
+}
+
 function drawStroke(context: DrawContext, stroke: Stroke, scale: number): void {
-  if (!prints(stroke.opacity)) return;
   context.fillStyle = GLYPH_INK;
   context.strokeStyle = GLYPH_INK;
   context.lineWidth = Math.max(1, stroke.weight * scale);
@@ -83,12 +122,13 @@ export function drawInstrument(
   context: DrawContext,
   kind: LedgerMarkKind,
   value: number | null,
-  box: Rect
+  box: Rect,
+  shimmer: boolean
 ): void {
   const scale = box.width / MARK_BOX.width;
   context.save();
   context.translate(box.x, box.y);
   context.lineJoin = 'miter';
-  for (const stroke of instrument(kind, value)) drawStroke(context, stroke, scale);
+  for (const { stroke } of strokesIn(kind, value, shimmer)) drawStroke(context, stroke, scale);
   context.restore();
 }

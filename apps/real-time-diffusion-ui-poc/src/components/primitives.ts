@@ -462,17 +462,20 @@ export const dot = (
     meta: { role: 'dot', ink },
   });
 
-/** A ledger instrument `width` px wide, at the instrument box's aspect. */
+/**
+ * A ledger instrument `width` px wide, at the instrument box's aspect; one
+ * of the field's shimmers (docs/RTD_ANIMATION.md §4).
+ */
 export const instrument = (
   width: number,
   kind: LedgerMarkKind,
   value: number | null,
   style: Style = {},
-  named: Named = {}
+  { shimmer = false, ...named }: Named & { readonly shimmer?: boolean } = {}
 ): BoxElement =>
   box({ width, height: (width * MARK_BOX.height) / MARK_BOX.width, shrink: 0, ...style }, [], {
     ...named,
-    meta: { role: 'instrument', kind, value },
+    meta: { role: 'instrument', kind, value, shimmer },
   });
 
 /** A motif plate over its box. */

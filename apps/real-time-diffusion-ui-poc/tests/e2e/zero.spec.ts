@@ -30,6 +30,7 @@ import { shadowAt, type HandoffPose, type HandoffScene } from '../../src/engine/
 import { RUNTIME } from '../../src/runtime/limits';
 import { PARITY } from '../../src/tokens/parity';
 import { DESK_TABS } from '@sync/civic/press/home-sections';
+import { LEDGER_METRICS } from '@sync/civic/press/field';
 
 const SERVICE = process.env.ZERO_DOM_DIFFUSION_URL ?? '';
 /** A3: at least 25 presented frames per second, no gap over 40 ms. */
@@ -166,11 +167,18 @@ interface Stats {
       readonly alpha: number;
       readonly feather: { readonly x: number; readonly y: number };
     }[];
+    readonly labels: readonly {
+      readonly entry: number;
+      readonly glyph: { readonly strokes: readonly { group: number; opacity: number }[] };
+    }[];
     readonly gate: { readonly from: number; readonly to: number };
   } | null;
   readonly fadesDropped: number;
   /** Each fade entry's factor this frame: its animated fades' values. */
   readonly fadePulse: readonly number[];
+  /** Each labelled glyph's id and its groups' phases this frame (below nought: each stroke's own opacity). */
+  readonly labelIds: readonly string[];
+  readonly labelPhase: readonly (readonly number[])[];
   readonly loops: readonly {
     readonly id: string;
     readonly x: number;
@@ -1920,6 +1928,59 @@ test.describe('the canvas homepage', () => {
       expect(canvas.length).toBeGreaterThan(0);
       for (const factor of canvas)
         for (const opacity of site) expect(Math.abs(factor - opacity)).toBeLessThanOrEqual(0.01);
+    }
+    // The shimmer: each labelled glyph's strokes at the site's own, its
+    // animations paused at the same time - the shimmer's value from each
+    // stroke's delay on, its own opacity before it.
+    expect(fades.labels.length).toBeGreaterThan(0);
+    for (const [i, id] of rtd.labelIds.entries()) {
+      const key = id.replace(/^field:/, '').replace(/:mark$/, '');
+      const metric = LEDGER_METRICS.find((one) => one.key === key);
+      expect(metric).toBeDefined();
+      // The site's glyph of the same kind, as many of that kind before it.
+      const kind = metric!.kind;
+      const nth = LEDGER_METRICS.filter((one) => one.kind === kind).indexOf(metric!);
+      const { strokes } = fades.labels[i]!.glyph;
+      // The site counts its figure up once its stats land, adding strokes as it rises.
+      await moving.waitForFunction(
+        ({ kind, nth, count }) =>
+          document
+            .querySelectorAll(`[data-thesis-metric] svg[data-mark="${kind}"]`)
+            [nth]?.querySelector('g')?.children.length === count,
+        { kind, nth, count: strokes.length },
+        { timeout: KEYFRAME_MS }
+      );
+      for (const at of [0, 900, 1600, 2400, 3200]) {
+        const site = await moving.evaluate(
+          ({ kind, nth, time }) => {
+            const glyph = document
+              .querySelectorAll(`[data-thesis-metric] svg[data-mark="${kind}"]`)
+              [nth]?.querySelector('g');
+            return [...(glyph?.children ?? [])].map((stroke) => {
+              for (const animation of stroke.getAnimations()) {
+                animation.pause();
+                animation.currentTime = time;
+              }
+              return Number(getComputedStyle(stroke).opacity);
+            });
+          },
+          { kind, nth, time: at }
+        );
+        await page.evaluate((ms) => {
+          (globalThis as { __rtd?: Hook }).__rtd!.pinLoops(ms);
+        }, at);
+        await framesPass(page, 2);
+        const phases = (await stats(page))!.labelPhase[i]!;
+        expect(site.length).toBe(strokes.length);
+        strokes.forEach(({ group, opacity }, stroke) => {
+          const phase = phases[group] ?? -1;
+          const canvas = phase >= 0 ? phase : opacity;
+          expect(
+            Math.abs(canvas - site[stroke]!),
+            `${id} ${at} ms, stroke ${stroke}`
+          ).toBeLessThanOrEqual(0.01);
+        });
+      }
     }
     await moving.close();
     await page.evaluate((ms) => {

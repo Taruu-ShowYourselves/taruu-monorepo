@@ -19,15 +19,18 @@
  */
 
 import type { PressColor } from '@sync/design-tokens';
+import { shimmers, type LedgerMarkKind } from '@sync/civic/press/ledger-marks';
 import { fadeOf, metaOf } from '../components';
 import type { Rgb } from '../engine/motion/mix';
 import { IDENTITY, paletteMap, type Affine } from '../engine/motion/palette';
 import type { Laid, Rect } from '../layout';
 import { closes, coverRects, coversWhole, veiled } from '../paint/inked';
+import { glyphOpacity } from '../paint/instruments';
 import { sheerHides, sheersOf, type SheerAt } from '../paint/sheer';
 import type { Direction, Measurer } from '../text';
 import { INKS, type Surface } from '../tokens';
 import type { FadeCell } from './fade-map';
+import { labelGlyph } from './labels';
 import { fillOf, groundOf, type Ground } from './hit';
 import { pulsesUnder, type Pulse } from './loops';
 import type { ShownFades } from './present';
@@ -45,6 +48,16 @@ export interface FadeRect {
   readonly pulses: readonly Pulse[];
   /** The sheer it lies under, by index, whose share its α takes at each pixel; 0 none. */
   readonly sheer: number;
+  /** The shimmering instrument it is, whose labels its α takes at each pixel; else none. */
+  readonly label: FadeLabel | null;
+}
+
+/** A shimmering instrument: its id (whose clock its shimmer runs on), its kind and reading, and its box as laid. */
+export interface FadeLabel {
+  readonly id: string;
+  readonly kind: LedgerMarkKind;
+  readonly value: number | null;
+  readonly rect: Rect;
 }
 
 const meets = (a: Rect, b: Rect) =>
@@ -86,6 +99,20 @@ export function fadesOf(
     const within = meta?.role === 'section' ? meta.surface : surface;
     const ground = groundOf(within, fill);
     const pulses = pulsesUnder(pulsing, box.element);
+    // An instrument's strokes carry their own opacity: a shared one joins its α, a shimmering one its labels.
+    const instrument = meta?.role === 'instrument' ? meta : null;
+    const own = instrument
+      ? glyphOpacity(instrument.kind, instrument.value, instrument.shimmer)
+      : 1;
+    const label: FadeLabel | null =
+      instrument?.shimmer && shimmers(instrument.kind)
+        ? {
+            id: box.element.id ?? `instrument@${box.rect.x},${box.rect.y}`,
+            kind: instrument.kind,
+            value: instrument.value,
+            rect: box.rect,
+          }
+        : null;
     const order = sheers.order.get(box);
     const sheer = sheers.list.find((one) => one.order === order);
     if (sheer)
@@ -96,13 +123,29 @@ export function fadesOf(
         }
     const whole = coversWhole(box);
     for (const rect of coverRects(box, measurer, direction)) {
-      if (alpha < 1 || ink !== null || pulses.length > 0) {
-        const region: FadeRect = { rect: padded(rect, pad), alpha, ground, ink, pulses, sheer: 0 };
+      if (alpha * own < 1 || ink !== null || pulses.length > 0 || label !== null) {
+        const region: FadeRect = {
+          rect: padded(rect, pad),
+          alpha: alpha * own,
+          ground,
+          ink,
+          pulses,
+          sheer: 0,
+          label,
+        };
         out.push(region);
         faded.push(region.rect);
         walked.push(region);
       } else {
-        const plain: FadeRect = { rect, alpha: 1, ground, ink: null, pulses: [], sheer: 0 };
+        const plain: FadeRect = {
+          rect,
+          alpha: 1,
+          ground,
+          ink: null,
+          pulses: [],
+          sheer: 0,
+          label: null,
+        };
         if (faded.some((region) => meets(region, rect))) out.push(plain);
         walked.push(whole ? plain : { ...plain, rect: padded(rect, pad) });
       }
@@ -120,8 +163,10 @@ export function fadesOf(
  * table entry for each ground, ink and set of animated fades a faded rect
  * prints under - the map of its ink (the identity for an opacity alone) and
  * its paper - with each entry's animated fades beside the table (entry 0 is
- * none), and the sheers the cells lie under. Past the table's size a rect
- * draws as none, and past the sheers' a rect under none, each counted.
+ * none), the sheers the cells lie under, and each shimmering instrument's
+ * labels on an entry of its own. Past the table's size a rect draws as
+ * none, past the sheers' a rect under none, and past the labels' a glyph
+ * unlabelled, each counted.
  */
 export function shownFades(
   fades: readonly FadeRect[],
@@ -129,26 +174,36 @@ export function shownFades(
   rgbOf: (colour: PressColor) => Rgb,
   size: { readonly width: number; readonly height: number },
   cell: number,
-  limits: { readonly entries: number; readonly sheers: number; readonly gate: ShownFades['gate'] }
+  limits: {
+    readonly entries: number;
+    readonly sheers: number;
+    readonly labels: number;
+    readonly gate: ShownFades['gate'];
+  }
 ): {
   readonly shown: ShownFades;
   readonly pulses: readonly (readonly Pulse[])[];
+  /** Each label's id, in the order of `shown.labels`: whose clock its phases run on. */
+  readonly labels: readonly string[];
   readonly dropped: number;
 } {
   const keys = new Map<string, number>();
   const entries: { map: Affine; paper: Rgb }[] = [{ map: IDENTITY, paper: [0, 0, 0] }];
   const pulsed: (readonly Pulse[])[] = [[]];
+  const labelled: ShownFades['labels'][number][] = [];
+  const labelIds: string[] = [];
   let dropped = 0;
-  const cells = fades.map(({ rect, alpha, ground, ink, pulses, sheer }): FadeCell => {
+  const cells = fades.map(({ rect, alpha, ground, ink, pulses, sheer, label }): FadeCell => {
     const under = sheer <= limits.sheers ? sheer : 0;
     if (under !== sheer) dropped += 1;
-    if (alpha >= 1 && ink === null && pulses.length === 0 && under === 0)
+    if (alpha >= 1 && ink === null && pulses.length === 0 && under === 0 && label === null)
       return { rect, alpha: 1, entry: 0, sheer: 0 };
     const key = [
       ground.back,
       ground.fore,
       ground.accent,
       ink ?? '',
+      label?.id ?? '',
       ...pulses.map(({ id }) => id),
     ].join('|');
     let entry = keys.get(key);
@@ -169,6 +224,11 @@ export function shownFades(
         paper: inks.back,
       });
       pulsed.push(pulses);
+      if (label && labelled.length >= limits.labels) dropped += 1;
+      else if (label) {
+        labelled.push({ entry, glyph: labelGlyph(label.kind, label.value, label.rect, rect) });
+        labelIds.push(label.id);
+      }
     }
     return { rect, alpha, entry, sheer: under };
   });
@@ -182,9 +242,11 @@ export function shownFades(
       sheers: sheers
         .slice(0, limits.sheers)
         .map(({ rect, sheer }) => ({ rect, alpha: sheer.alpha, feather: sheer.feather })),
+      labels: labelled,
       gate: limits.gate,
     },
     pulses: pulsed,
+    labels: labelIds,
     dropped,
   };
 }
