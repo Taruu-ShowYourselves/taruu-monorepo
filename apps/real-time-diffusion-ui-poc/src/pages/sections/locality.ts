@@ -61,6 +61,16 @@ export const LOCALITY = {
   chipWeight: 600,
   /** `.chip:active`: `transform: scale(0.96)`. */
   chipPress: { move: { scale: 0.96 } } satisfies Press,
+  /**
+   * The faces' presence (`LocalityDesk.tsx` `faceMotion`, under
+   * `AnimatePresence mode="wait"`): out to opacity 0 and 6 px up, in from
+   * opacity 0 and 6 px down, 0.2 s on `NP_EASE`.
+   */
+  face: {
+    exit: { opacity: 0, yCss: -6 },
+    enter: { opacity: 0, yCss: 6 },
+    ms: 200,
+  },
 } as const;
 
 /** A hair-ruled quiet link (`.quiet`): the label in the meta face over its own rule. */
@@ -196,6 +206,13 @@ export function localityDesk(
   const words = LOCALITY_DESK_COPY[locale];
   const r = rulers(t, frame);
   const headline = { step: STEPS.headline, id: 'locality-desk:headline' } as const;
+  // One face per composition, as the site's (`LocalityDesk.tsx` `face`): locating shares the ask's.
+  const faceName = locality.detected
+    ? 'confirm'
+    : locality.town && !locality.asking
+      ? 'settled'
+      : 'ask';
+  const presence = { motion: { presence: { face: faceName, ...LOCALITY.face } } };
   const face = locality.detected
     ? {
         kicker: words.kicker,
@@ -213,11 +230,15 @@ export function localityDesk(
           headline: heading(t, words.askHeadline, headline),
           lede: words.askLede,
         };
-  const story = column({ gap: t.space(3), grow: 1, shrink: 1, basis: 0 }, [
-    kicker(t, face.kicker, { tick: true }),
-    face.headline,
-    inked('soft', {}, [paragraph(t, face.lede, { step: STEPS.body })]),
-  ]);
+  const story = column(
+    { gap: t.space(3), grow: 1, shrink: 1, basis: 0 },
+    [
+      kicker(t, face.kicker, { tick: true }),
+      face.headline,
+      inked('soft', {}, [paragraph(t, face.lede, { step: STEPS.body })]),
+    ],
+    { id: 'locality:story', ...presence }
+  );
   const panel = card(
     t,
     'rule',
@@ -228,7 +249,13 @@ export function localityDesk(
       minWidth: r.rem(LOCALITY.panelMinRem),
       shrink: 1,
     },
-    localityPanel(t, locale, locality),
+    // The site's `.panelFace`: the card stands, its face comes and goes.
+    [
+      column({ gap: t.space(3) }, localityPanel(t, locale, locality), {
+        id: 'locality:face',
+        ...presence,
+      }),
+    ],
     { id: 'locality:panel', radius: t.radius('card') }
   );
   const stacked = r.css.width <= LOCALITY.stackBelowPx;

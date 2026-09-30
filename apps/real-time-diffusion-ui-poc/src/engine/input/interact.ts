@@ -154,7 +154,7 @@ export interface Step {
 
 const toModel = (world: World, css: number) => css * world.scale;
 
-/** The topmost choice under a canvas point: an overlay root's first, then the document's. */
+/** The topmost reachable choice under a canvas point: an overlay root's first, then the document's. */
 export function choiceUnder(state: Interaction, at: Point | null, world: World): Choice | null {
   if (!at) return null;
   const over = choiceAt(
@@ -167,7 +167,7 @@ export function choiceUnder(state: Interaction, at: Point | null, world: World):
   const y = toModel(world, at.y);
   const onPage = world.documentAt?.(x, y, state.scroll.y) ?? { x, y: y + state.scroll.y };
   return choiceAt(
-    world.choices.filter(({ space }) => space === 'document'),
+    world.choices.filter((choice) => choice.space === 'document' && world.reachable(choice)),
     onPage.x,
     onPage.y
   );

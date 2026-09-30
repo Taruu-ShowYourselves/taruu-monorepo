@@ -13,6 +13,8 @@ const FEEDBACK_POSES = 4;
 const ENTRANCE_ROWS = 7;
 /** Entrances a viewport can hold armed at once: the end of one host and the start of the next. */
 const ENTRANCES_ON_SCREEN = 2;
+/** The faces one change sets leaving: the locality desk's story and its card (LocalityDesk.tsx's two AnimatePresence boxes). */
+const PRESENCE_BOXES = 2;
 
 export const RUNTIME = {
   /** Bumped when any row changes: a keyframe made under another version is stale. */
@@ -60,12 +62,12 @@ export const RUNTIME = {
     crossfadeMs: 220,
     entranceRows: ENTRANCE_ROWS,
     /**
-     * Elements posed at once (docs/RTD_ANIMATION.md §4): feedback, and the
-     * rows of the entrances a viewport holds armed at once. Fewer where the
-     * device's fragment uniforms hold fewer (ten vectors a pose); ranked, so
-     * feedback comes first.
+     * Elements posed at once (docs/RTD_ANIMATION.md §4): feedback, the faces
+     * leaving, and the rows of the entrances a viewport holds armed at once.
+     * Fewer where the device's fragment uniforms hold fewer (ten vectors a
+     * pose); ranked, so feedback comes first.
      */
-    poses: FEEDBACK_POSES + ENTRANCES_ON_SCREEN * ENTRANCE_ROWS,
+    poses: FEEDBACK_POSES + PRESENCE_BOXES + ENTRANCES_ON_SCREEN * ENTRANCE_ROWS,
   },
   damage: {
     /**

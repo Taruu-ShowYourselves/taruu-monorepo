@@ -255,6 +255,13 @@ exports[`the homepage > lays out en at 720 as the golden says 1`] = `
     1525,
   ],
   [
+    "locality:story",
+    69,
+    10027,
+    582,
+    722,
+  ],
+  [
     "locality-desk:headline",
     69,
     10129,
@@ -267,6 +274,13 @@ exports[`the homepage > lays out en at 720 as the golden says 1`] = `
     10818,
     914,
     380,
+  ],
+  [
+    "locality:face",
+    138,
+    10887,
+    777,
+    243,
   ],
   [
     "locality:change",
@@ -1058,6 +1072,13 @@ exports[`the homepage > lays out en at 1024 as the golden says 1`] = `
     1301,
   ],
   [
+    "locality:story",
+    69,
+    6829,
+    886,
+    498,
+  ],
+  [
     "locality-desk:headline",
     69,
     6931,
@@ -1070,6 +1091,13 @@ exports[`the homepage > lays out en at 1024 as the golden says 1`] = `
     7396,
     914,
     380,
+  ],
+  [
+    "locality:face",
+    138,
+    7465,
+    777,
+    243,
   ],
   [
     "locality:change",
@@ -1861,6 +1889,13 @@ exports[`the homepage > lays out en at 1536 as the golden says 1`] = `
     1180,
   ],
   [
+    "locality:story",
+    69,
+    6411,
+    1398,
+    361,
+  ],
+  [
     "locality-desk:headline",
     69,
     6513,
@@ -1873,6 +1908,13 @@ exports[`the homepage > lays out en at 1536 as the golden says 1`] = `
     6841,
     1398,
     380,
+  ],
+  [
+    "locality:face",
+    138,
+    6910,
+    1262,
+    243,
   ],
   [
     "locality:change",
@@ -2664,6 +2706,13 @@ exports[`the homepage > lays out he at 720 as the golden says 1`] = `
     1301,
   ],
   [
+    "locality:story",
+    69,
+    8765,
+    582,
+    499,
+  ],
+  [
     "locality-desk:headline",
     69,
     8867,
@@ -2678,6 +2727,13 @@ exports[`the homepage > lays out he at 720 as the golden says 1`] = `
     380,
   ],
   [
+    "locality:face",
+    -193,
+    9401,
+    777,
+    243,
+  ],
+  [
     "locality:change",
     -193,
     9401,
@@ -2686,7 +2742,7 @@ exports[`the homepage > lays out he at 720 as the golden says 1`] = `
   ],
   [
     "locality:all",
-    29,
+    30,
     9572,
     332,
     69,
@@ -3467,6 +3523,13 @@ exports[`the homepage > lays out he at 1024 as the golden says 1`] = `
     1232,
   ],
   [
+    "locality:story",
+    69,
+    6270,
+    886,
+    430,
+  ],
+  [
     "locality-desk:headline",
     69,
     6372,
@@ -3481,6 +3544,13 @@ exports[`the homepage > lays out he at 1024 as the golden says 1`] = `
     380,
   ],
   [
+    "locality:face",
+    111,
+    6837,
+    777,
+    243,
+  ],
+  [
     "locality:change",
     111,
     6837,
@@ -3489,7 +3559,7 @@ exports[`the homepage > lays out he at 1024 as the golden says 1`] = `
   ],
   [
     "locality:all",
-    333,
+    334,
     7008,
     332,
     69,
@@ -4270,6 +4340,13 @@ exports[`the homepage > lays out he at 1536 as the golden says 1`] = `
     1181,
   ],
   [
+    "locality:story",
+    69,
+    6087,
+    1398,
+    361,
+  ],
+  [
     "locality-desk:headline",
     69,
     6189,
@@ -4284,6 +4361,13 @@ exports[`the homepage > lays out he at 1536 as the golden says 1`] = `
     380,
   ],
   [
+    "locality:face",
+    138,
+    6586,
+    1262,
+    243,
+  ],
+  [
     "locality:change",
     138,
     6586,
@@ -4292,7 +4376,7 @@ exports[`the homepage > lays out he at 1536 as the golden says 1`] = `
   ],
   [
     "locality:all",
-    602,
+    603,
     6757,
     332,
     69,

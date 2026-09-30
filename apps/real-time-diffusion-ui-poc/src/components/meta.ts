@@ -221,10 +221,29 @@ export interface Handoff {
   readonly shade: PressColor;
 }
 
+/** A pose a face leaves or arrives in: its opacity and its offset down, CSS px. */
+export interface FacePose {
+  readonly opacity: number;
+  readonly yCss: number;
+}
+
+/**
+ * A box keyed by a face (docs/RTD_ANIMATION.md §4): the site's
+ * `AnimatePresence mode="wait"`. A change of `face` plays the old face's
+ * exit, then the new face's enter, each over `ms` on the press ease.
+ */
+export interface Presence {
+  readonly face: string;
+  readonly exit: FacePose;
+  readonly enter: FacePose;
+  readonly ms: number;
+}
+
 /** What an element declares of its motion. */
 export interface Motion {
   readonly entrance?: Entrance;
   readonly handoff?: Handoff;
+  readonly presence?: Presence;
 }
 
 /** A stage's handoff, where it declares one. */
@@ -232,6 +251,13 @@ export const handoffOf = (element: Element): Handoff | null => {
   const motion = element.motion;
   if (typeof motion !== 'object' || motion === null) return null;
   return (motion as Motion).handoff ?? null;
+};
+
+/** An element's presence, where it is keyed by a face. */
+export const presenceOf = (element: Element): Presence | null => {
+  const motion = element.motion;
+  if (typeof motion !== 'object' || motion === null) return null;
+  return (motion as Motion).presence ?? null;
 };
 
 /** An element's entrance, where it hosts one. */

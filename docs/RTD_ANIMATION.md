@@ -225,16 +225,61 @@ none.
 **Presence.** An overlay root that stops being composed keeps its last frame
 while its exit pose plays, then goes.
 
+A box keyed by a face plays the site's `AnimatePresence mode="wait"` when a
+recompose changes its face: the locality desk's story and its card's face
+(`LocalityDesk.tsx` `faceMotion`: out to opacity 0 and 6 px up, in from
+opacity 0 and 6 px down, 200 ms on the press ease; none under reduced
+motion). The box declares it (`Motion.presence`: its face and its two
+poses, the source beside each number); `runtime/faces.ts` reads the boxes
+off the laid tree with their section and the paper under them, and the
+reducer (`engine/motion/presence.ts`) takes a box whose face differs from
+the last compose's as a change - one that appears plays nothing, as the
+site's `initial={false}`.
+Every face change moves the desk's rules or the section itself (the card's
+height is the face's; a town brings its desk in above), so the section
+repaints whole: presence runs beside that repaint, not through a patch.
+
+What lies under a face is the model's painting of it. Each rest frame of a
+section with a presence box has one before frame, painted with every
+presence box unprinted as well as every entrance row of a host still to
+settle (`:b=` over the union), prefetched behind the rest frames at their
+phase as an entrance's are, and not for a provisional rest. The exit plays
+only when the old face's before frames are held at the change, as an
+entrance plays only underlaid: the stale painting and its before frame are
+pinned - never evicted to make room, the wanted set leaving room for them -
+and the face's body moves up and fades to its before frame over the exit,
+a clipped pose ranked after feedback and before an entrance's rows. At the
+exit's end the before frame takes the stale painting's place under its own
+key and the pose drops: the section stands without the face until its new
+frames land, and they crossfade in from the later of their landing and the
+exit's end, over the enter's time and ease - the enter, by crossfade; the
+stale paintings they cover leave on the same span. A new face's painting
+that never showed goes when its section changes again. A face that changes
+again while leaving keeps leaving; the plan returning to the old keys
+brings the stale painting back, and the pose returns from where it is. The
+choices inside a face follow the new frames: until they show, the input
+engine finds them unreachable - its reachability holds for the document's
+choices as for an overlay's - and they pose nothing.
+
+Not yet drawn: the enter's 6 px rise (a posed enter needs the new layout
+without its face, a whole frame after the new rests); the layout's timing -
+the site keeps the old face in its layout while it leaves, so the page
+below moves at the exit's end, where here it moves at the change; and the
+motion the site nests inside an entering face - the confirm face's doors
+rising 180 ms after it, the second 60 ms on, the town's stamp and rise.
+Poses do not nest.
+
 ## 5. Budget and performance
 
 A layer takes three uniform vectors and a pose ten (body, box, warp, its
 paper with its flags and opacity, two palette maps of three). The presenter
 reads the device's `MAX_FRAGMENT_UNIFORM_VECTORS` when it compiles and takes
-`RUNTIME.present.poses` (eighteen: four for feedback - the pressed or pointed
-choice, the focused one, and two a snap leaves returning - and seven rows for
-each of the two entrances a view can show at once), or fewer where the device
-holds fewer; WebGL2's guaranteed 224 holds 32 layers and 12 poses. Feedback
-ranks first; entrance rows past the budget show at rest. The shader tests at most two passes over the
+`RUNTIME.present.poses` (twenty: four for feedback - the pressed or pointed
+choice, the focused one, and two a snap leaves returning - two for the faces
+one change sets leaving, and seven rows for each of the two entrances a view
+can show at once), or fewer where the device holds fewer; WebGL2's
+guaranteed 224 holds 32 layers and 12 poses. Feedback ranks first, then the
+faces leaving; entrance rows past the budget show at rest. The shader tests at most two passes over the
 poses per space, then one 3×3 map per layer read. The driver's work per tick
 is one retarget per changed aim and one sample per moving pose. Nothing in
 the engine asks the model for pixels. A3 holds with the pose layer on.
@@ -279,6 +324,20 @@ a choice is drawn - inside its box as laid - does not hit it, and just
 inside does; past the end the page is the page reduced motion shows; with
 reduced motion none of it is drawn.
 
+A20: presence, under A2's stand-in, which paints each before frame a
+marker of its own and the locality desk's new frames another, held until
+released. With the desk on screen and its before frames held, each whole,
+at its rest's phase and after it: a change of face poses the old face's
+body within two frames of the change and before any request made after it
+is answered; over the exit it reaches opacity 0 and 6 px up, and its body
+reads the before frame's marker, never the paper; at the exit's end the
+before frame stands under its own key and the old rest key is gone; while
+the new frames are held the body stays the before frame and its choices
+answer nothing; released, every pixel of the body lies between the before
+frame's marker and the new one's and ends on the new. The new rests are
+asked for before any new before frame. Under reduced motion nothing is
+posed and no before frame is asked for the desk.
+
 ## 8. Landing order
 
 1. The core: easing, spring, animation, mix, timeline, stagger, live values.
@@ -290,7 +349,10 @@ reduced motion none of it is drawn.
 4. The handoff: the scrub, the stage's lag, the site layer's scale and
    shadow, the gap's paper, the pointer through the same transform. A18.
    Standing.
-5. Layout and presence.
+5. Presence: the declaration, the face reader, the reducer, before frames
+   over the faces, pinning, promotion at the exit's end, the enter by
+   crossfade, the new face's choices held back. A20. Standing.
+6. Layout.
 
 Open: a painted `fill` covers the choice's box where the site fills the
 whole cell; the state sheet's fill moves to the body with the civic
@@ -349,3 +411,4 @@ CHANGELOG and the npm source of `motion-dom`, `framer-motion`, `motion-utils`
 | Plan agent (second opinion) | Pose layer, handover with painted variants, colour transform on model pixels, stacking, uniform budget, driver | 2026-09-29 | Incorporated: per-layer palette maps, mirrored vacated reads, covering-stack crossfade, priority ranking, device uniform check, whole-texel moves, touch-scroll press |
 | Plan agent (second opinion) | Entrance rows' underlay: the before frame's shape, its seam against the rest frame, uniform packing, derived keys, layer capacity and order, the hover crossfade and overlays | 2026-09-30 | Incorporated: one before frame per section, its phase from the rest frame, drift held under armed and playing hosts, opacity packed beside the pose's flags, one parser for derived keys, before frames kept to the last row's settle and prefetched behind the rest frames, a per-row flag for a complete underlay |
 | Plan agent (second opinion) | Handoff: presentation-time layers against a layout primitive, the scrub's home, the shader's layers and gap, the pointer, the uniform budget, the acceptance | 2026-09-30 | Incorporated: the range from the laid tree, the scrub as a live value snapped on jumps, off under reduced motion, the gap filled from model pixels, reads held to each layer, the shadow scaled with the layer in the site's shade and only over keyframes, per-layer bands for the wanted and shown frames, the entrances and the nav reveal through the layer's scale, A2 measured where the handoff is not drawn |
+| Plan agent (second opinion) | Presence: the locality faces' geometry, the underlay's source and cost, keys and layers, sequencing on the one-request channel, the presenter, where the declaration lives, what the site nests, the acceptance | 2026-09-30 | Incorporated: presence beside the whole repaint (every face change reflows, checked by layout), the underlay as the prefetched before frame over the union of presence boxes and entrance rows, the exit only when underlaid, pinning, promotion at the exit's end, the enter by crossfade on its own time and ease, choices unreachable until their frames show, the gaps named, A20 |

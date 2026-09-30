@@ -311,8 +311,9 @@ each repaints whole: 2.0 to 2.6 s for a frame on the dev Mac, several frames
 to a section. A count, a time left, a locality face or a town's name waits
 seconds behind stale frames. The population is every recompose that leaves
 the laid geometry outside the changed boxes where it was: the wall clock's
-time left (A14), the desks' tallies as reads land, the locality faces within
-their column, the town stamp, the map docket's name, a ballot line answered.
+time left (A14), the desks' counts as reads land, the town stamp, the map
+docket's name, a ballot line answered. A locality face is not in it: every
+face change moves the desk's rules or the section (RTD_ANIMATION §4).
 Browsers answer the same problem with damage regions: repaint the
 invalidated rect, composite it over what stands.
 
@@ -501,7 +502,9 @@ site's score gate is not applied before the post; the server's rejection
 routes the guest. A viewer read closes both.
 
 **Stands:** fixed roots, the dock's reveal, the control's fold;
-`reachable` limits Tab to the roots shown.
+`reachable` limits Tab and the pointer to the roots shown, and to the
+document's choices whose frames show (a face not yet arrived answers
+nothing, docs/RTD_ANIMATION.md §4).
 **Missing:** the registry and the stacking order; the modal policy; the
 sheet; focus return; the cast. `activate` dispatches acts in an exhaustive
 switch, so an act it does not know is a type error, not a dismissal of the

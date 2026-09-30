@@ -119,13 +119,17 @@ import {
   type Track,
   drive,
   entrances,
+  exitEnd,
+  faceChange,
   leaving,
   motionSheet,
   NO_MOTION,
+  NONE_LEAVING,
   NOT_ENTERED,
   paletteMap,
   paletteOf,
   posesAt,
+  presences,
   progress,
   restPose,
   rgbOfHex,
@@ -135,15 +139,20 @@ import {
   type Aim,
   type Entering,
   type EntranceRow,
+  type FaceBox,
   type Host,
+  type Leaving,
+  type Leavings,
   type Motion,
   type MotionSheet,
   type Pose,
   type Rgb,
   type Seen,
+  type Timed,
   type Transition,
 } from '../engine/motion';
 import { entrancesOf, NO_ENTRANCES, unprintedOf, type Entrances } from './entrances';
+import { faceIdsOf, facesOf, NO_FACES, shiftBody, type Faces } from './faces';
 import { heldBy, stageOf, type Stage } from './stage';
 import { RUNTIME } from './limits';
 import { browserMeasurer } from './measure';
@@ -163,11 +172,18 @@ const pressRgb = (name: keyof typeof press.colors): Rgb => PRESS_RGB.get(name) ?
 
 /**
  * The order the presenter's pose budget reads (docs/RTD_ANIMATION.md §4):
- * what the reader presses, then points at, then focuses, then the rows of
- * entrances, then what is returning; nearer the viewport's centre first
- * within each.
+ * what the reader presses, then points at, then focuses, then the faces
+ * leaving, then the rows of entrances, then what is returning; nearer the
+ * viewport's centre first within each.
  */
-const POSE_PRIORITY = { pressed: 0, hovered: 1, focused: 2, entering: 3, returning: 4 } as const;
+const POSE_PRIORITY = {
+  pressed: 0,
+  hovered: 1,
+  focused: 2,
+  leaving: 3,
+  entering: 4,
+  returning: 5,
+} as const;
 const INK_SAMPLE: Record<Locale, string> = {
   he: 'אבגדהוזחטיכלמנסעפצקרשת',
   en: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
@@ -337,8 +353,8 @@ export async function main(): Promise<void> {
     readonly since: number;
     /** The noise phase it was painted at (§13.4). */
     readonly phase: number;
-    /** How long it crossfades in - and its predecessor out. */
-    readonly fadeMs: number;
+    /** How it crossfades in - and its predecessor out: a face arriving on its enter's span and ease. */
+    readonly fade: Timed;
     stale: { until: number | null } | null;
     /** The section's tree it was sketched from: a damage is found against it (docs/RTD_ENGINES.md §8a). */
     readonly source: Laid | null;
@@ -418,6 +434,19 @@ export async function main(): Promise<void> {
   let scrub: Track | null = null;
   let handoffNow: { readonly pose: HandoffPose; readonly scene: HandoffScene } | null = null;
   const rowById = new Map<string, EntranceRow>();
+  // Presence (docs/RTD_ANIMATION.md §4): the boxes keyed by a face; the old
+  // faces leaving; the paintings pinned under each while it leaves - its
+  // section's rests as they were and their before frames; the before frames
+  // put in a face's place at its exit's end; and each section whose new
+  // face arrives from when its old one has gone, on its enter's span.
+  let faces: Faces = NO_FACES;
+  let leavingFaces: Leavings = NONE_LEAVING;
+  const pins = new Map<string, readonly string[]>();
+  const pinned = (): ReadonlySet<string> => new Set([...pins.values()].flat());
+  const promoted = new Set<string>();
+  const arriving = new Map<string, { readonly start: number; readonly fade: Timed }>();
+  /** The plan by key, as composed: a before frame's rest frame is found by it. */
+  let planByKey = new Map<string, PlannedFrame>();
   /** An entrance row's rest: the palette of the surface it sits on. */
   const rowRest = (id: string): Pose => {
     const painting = entranceHosts.paintings.get(id);
@@ -433,18 +462,72 @@ export async function main(): Promise<void> {
   const sectionEntering = (section: string, now: number) =>
     (entranceHosts.sections.get(section) ?? []).some((host) => unsettled(host, now));
   /**
-   * A frame's before frame (docs/RTD_ANIMATION.md §4): its section with every
-   * entrance row unprinted, while a host there is still to settle and a row
-   * of it lies over the frame; else none.
+   * What a section's before frames leave unprinted: every entrance row in it
+   * while a host there is still to settle, and its faces while motion plays.
+   */
+  const unprintedFor = (section: string, now: number): readonly string[] => [
+    ...(sectionEntering(section, now) ? unprintedOf(entranceHosts, section) : []),
+    ...(reducedMotion.matches ? [] : faceIdsOf(faces, section)),
+  ];
+  /**
+   * A frame's before frame (docs/RTD_ANIMATION.md §4): its section with what
+   * moves over it unprinted - while a host there is still to settle and a
+   * row of it lies over the frame, or a face does and motion plays; else none.
    */
   const beforeFor = (frame: PlannedFrame, now: number): PlannedFrame | null => {
     if (frame.space !== 'document') return null;
-    const over = (entranceHosts.sections.get(frame.section) ?? []).some(
-      (host) =>
-        unsettled(host, now) &&
-        host.rows.some((row) => framesUnder([frame], row.body, 'document').length > 0)
+    const under = (body: Rect) => framesUnder([frame], body, 'document').length > 0;
+    const entering = (entranceHosts.sections.get(frame.section) ?? []).some(
+      (host) => unsettled(host, now) && host.rows.some((row) => under(row.body))
     );
-    return over ? beforeOf(frame, unprintedOf(entranceHosts, frame.section)) : null;
+    const faced =
+      !reducedMotion.matches &&
+      faces.boxes.some((box) => box.section === frame.section && under(box.body));
+    return entering || faced ? beforeOf(frame, unprintedFor(frame.section, now)) : null;
+  };
+  /** Whether a held before frame is still the one its rest frame wants. */
+  const beforeWanted = (key: string, now: number) => {
+    const derived = derivedOf(key);
+    const rest = derived ? planByKey.get(derived.rest) : undefined;
+    return rest !== undefined && beforeFor(rest, now)?.key === key;
+  };
+  /**
+   * Whether what lies under a face is the model's painting of its section
+   * without its faces alone: its rests held whole, each with its before
+   * frame, and no entrance there still to settle.
+   */
+  const faceUnderlaid = (box: FaceBox, now: number) =>
+    !sectionEntering(box.section, now) &&
+    framesUnder(frames, box.body, 'document').every((frame) => {
+      const before = held.get(frame.key)?.provisional === false ? beforeFor(frame, now) : null;
+      return before !== null && held.has(before.key);
+    });
+  /** The paintings a face's exit reads: the rests under it and their before frames. */
+  const underFace = (box: FaceBox, now: number): readonly string[] =>
+    framesUnder(frames, box.body, 'document').flatMap((frame) => {
+      const before = beforeFor(frame, now);
+      return before ? [frame.key, before.key] : [frame.key];
+    });
+  /** A face's rest: the paper of the surface it sits on. */
+  const faceRest = (box: FaceBox): Pose =>
+    restPose({
+      back: pressRgb(faces.papers.get(box.id) ?? 'paper'),
+      fore: pressRgb('ink'),
+      accent: pressRgb('red'),
+    });
+  /** A choice inside a face whose frames have not yet shown: not reachable, not posed. */
+  const hiddenByFace = (choice: Choice) => {
+    if (choice.space !== 'document') return false;
+    const x = choice.rect.x + choice.rect.width / 2;
+    const y = choice.rect.y + choice.rect.height / 2;
+    return faces.boxes.some(
+      ({ section, body }) =>
+        arriving.has(section) &&
+        x >= body.x &&
+        x <= body.x + body.width &&
+        y >= body.y &&
+        y <= body.y + body.height
+    );
   };
   /**
    * Whether what lies under a row is the model's painting of its section
@@ -478,7 +561,7 @@ export async function main(): Promise<void> {
   /** What the reducer reads of the page, at this step. */
   const world = (): World => ({
     choices,
-    reachable: ({ overlay }) => overlayShown(overlay),
+    reachable: (choice) => overlayShown(choice.overlay) && !hiddenByFace(choice),
     // The pointer finds what the handoff draws under it.
     documentAt: (x, y, scroll) =>
       handoffNow
@@ -620,6 +703,86 @@ export async function main(): Promise<void> {
   };
 
   /**
+   * A recompose's faces (docs/RTD_ANIMATION.md §4): each old face leaving
+   * where its face changed and what lay under it was held - moved with its
+   * section - its paintings pinned until its exit ends, and its section's new
+   * face arriving from then; a face that came back returns, and its section
+   * arrives as any other.
+   */
+  const presenceChange = (
+    facesBefore: Faces,
+    underlaidFaces: ReadonlyMap<string, readonly string[]>,
+    sectionsBefore: readonly SectionSpan[],
+    now: number
+  ) => {
+    const shiftOf = (section: string) => {
+      const was = sectionsBefore.find(({ id }) => id === section);
+      const is = sections.find(({ id }) => id === section);
+      return was && is ? is.y - was.y : 0;
+    };
+    const moved = (box: FaceBox) => shiftBody(box, shiftOf(box.section));
+    const kept: Leavings = new Map(
+      [...leavingFaces].map(([id, going]) => [id, { ...going, box: moved(going.box) }])
+    );
+    leavingFaces = faceChange({
+      leaving: kept,
+      before: facesBefore.boxes.map(moved),
+      after: faces.boxes,
+      underlaid: ({ id }) => underlaidFaces.has(id),
+      reducedMotion: reducedMotion.matches,
+      now,
+    });
+    for (const [id, going] of kept) {
+      if (leavingFaces.has(id)) continue;
+      pins.delete(id);
+      arriving.delete(going.box.section);
+    }
+    // A section's new face arrives once the last of its old faces has gone.
+    const last = new Map<string, Leaving>();
+    for (const [id, going] of leavingFaces) {
+      if (!pins.has(id)) pins.set(id, underlaidFaces.get(id) ?? []);
+      const latest = last.get(going.box.section);
+      if (!latest || exitEnd(going) > exitEnd(latest)) last.set(going.box.section, going);
+    }
+    for (const [section, going] of last) {
+      arriving.set(section, {
+        start: exitEnd(going),
+        fade: { ms: going.box.ms, ease: press.motion.ease },
+      });
+    }
+  };
+  /**
+   * A face's exit ended: the rests pinned under it go, and its before frames
+   * stand in its place as the section's stale painting, leaving as the new
+   * face arrives over them.
+   */
+  const promote = (going: Leaving) => {
+    const keys = pins.get(going.box.id) ?? [];
+    pins.delete(going.box.id);
+    const still = pinned();
+    for (const key of keys) {
+      const entry = held.get(key);
+      if (!entry || still.has(key)) continue;
+      if (derivedOf(key)?.kind !== 'before') {
+        presenter.release(entry.held);
+        held.delete(key);
+        continue;
+      }
+      promoted.add(key);
+      const arrived = [...held.entries()]
+        .filter(
+          ([other, over]) =>
+            over.stale === null &&
+            derivedOf(other) === null &&
+            over.frame.section === entry.frame.section &&
+            overlapping(over.frame, entry.frame)
+        )
+        .map(([, over]) => over.since + over.fade.ms);
+      entry.stale = { until: arrived.length > 0 ? Math.max(...arrived) : null };
+    }
+  };
+
+  /**
    * The page again, for the frame. Unchanged sections keep their keys and
    * keyframes, re-pointed to where the sections now sit; a changed section's
    * keyframes go stale - shown shifted and clipped to the rows the section
@@ -630,6 +793,13 @@ export async function main(): Promise<void> {
     generation += 1;
     recomposeWanted = false;
     const before = sections;
+    // The faces as they were, and for each one underlaid the paintings its exit would read.
+    const facesBefore = faces;
+    const underlaidFaces = new Map(
+      facesBefore.boxes
+        .filter((box) => faceUnderlaid(box, composeStarted))
+        .map((box) => [box.id, underFace(box, composeStarted)])
+    );
     const place = laid ? placeOf(sections, interaction.scroll.target, t.floor) : null;
     const page = homePage(
       t,
@@ -669,6 +839,9 @@ export async function main(): Promise<void> {
     choiceById = new Map(choices.map((choice) => [choice.id, choice]));
     sheets = new Map(choices.map((choice) => [choice.id, sheetOf(choice)]));
     entranceHosts = entrancesOf(laid, t.zoom);
+    faces = facesOf(laid, t.zoom);
+    planByKey = new Map(frames.map((planned) => [planned.key, planned]));
+    presenceChange(facesBefore, underlaidFaces, before, composeStarted);
     const staged = stageOf(laid);
     stage = staged && heldBy(staged, frames);
     stats.stage = stage;
@@ -676,6 +849,7 @@ export async function main(): Promise<void> {
     for (const host of entranceHosts.hosts) for (const row of host.rows) rowById.set(row.id, row);
     painter.page(laid, overlays, generation);
     const live = new Map([...overlayFrames, ...frames].map((planned) => [planned.key, planned]));
+    const pinnedKeys = pinned();
     for (const [key, entry] of held) {
       const planned = live.get(key);
       if (planned) {
@@ -684,9 +858,10 @@ export async function main(): Promise<void> {
         continue;
       }
       // A variant or a before frame follows its rest frame while it is still
-      // the same painting; without one it is gone.
+      // the same painting; without one it is gone. One pinned under a face
+      // leaving, or put in its place, stays as a stale painting does.
       const derived = derivedOf(entry.frame.key);
-      if (derived) {
+      if (derived && !pinnedKeys.has(key) && !promoted.has(key)) {
         const base = live.get(derived.rest);
         const again = base ? rederive(base, derived, performance.now()) : null;
         if (again?.key === key) {
@@ -710,7 +885,13 @@ export async function main(): Promise<void> {
       const was = before.find(({ id }) => id === entry.frame.section);
       const now = sections.find(({ id }) => id === entry.frame.section);
       // A painting already stale stays while it is shown: it is still the base its successor is repaired from.
-      if (!was || !now || (entry.stale && entry.stale.until !== null)) {
+      // One that never showed - a new face's, waiting on an exit - is gone.
+      if (
+        !was ||
+        !now ||
+        (entry.stale && entry.stale.until !== null) ||
+        entry.since > composeStarted
+      ) {
         presenter.release(entry.held);
         held.delete(key);
         continue;
@@ -796,13 +977,24 @@ export async function main(): Promise<void> {
         // The rate is measured from the first keyframe on: boot's layout is not a frame gap.
         if (held.size === 0) stats.worstGapMs = 0;
         // A successor fades in over the frame's own repaint interval, its
-        // predecessor leaving under it; a first keyframe over the crossfade.
-        const fadeMs = current
-          ? successorFadeMs(current.since, now, TRANSITIONS.keyframe.ms)
-          : TRANSITIONS.keyframe.ms;
+        // predecessor leaving under it; a first keyframe over the crossfade;
+        // a new face's from when its old face has gone, on its enter's span.
+        const arrival =
+          current || derived || planned.space !== 'document'
+            ? undefined
+            : arriving.get(planned.section);
+        const start = arrival ? Math.max(now, arrival.start) : now;
+        const fade: Timed = arrival
+          ? arrival.fade
+          : {
+              ...TRANSITIONS.keyframe,
+              ms: current
+                ? successorFadeMs(current.since, now, TRANSITIONS.keyframe.ms)
+                : TRANSITIONS.keyframe.ms,
+            };
         if (current) {
           held.delete(key);
-          held.set(leavingKey(key, current.phase), { ...current, stale: { until: now + fadeMs } });
+          held.set(leavingKey(key, current.phase), { ...current, stale: { until: now + fade.ms } });
           if (current.provisional) stats.converged += 1;
           else stats.drifted += 1;
         }
@@ -813,20 +1005,25 @@ export async function main(): Promise<void> {
         held.set(key, {
           held: slot,
           frame: planned,
-          since: now,
+          since: start,
           phase: at,
-          fadeMs,
+          fade,
           stale: null,
           source: planned.space === 'document' ? sectionOf(planned.section) : null,
           provisional,
           patched: order?.repair?.patched ?? 0,
         });
         // Stale keyframes under a new rest frame leave once it has crossfaded in;
-        // a derived frame succeeds nothing.
+        // a derived frame succeeds nothing, and a painting pinned under a face leaving stays.
         if (!derived) {
-          for (const entry of held.values()) {
-            if (entry.stale?.until === null && overlapping(entry.frame, planned)) {
-              entry.stale.until = now + fadeMs;
+          const pinnedKeys = pinned();
+          for (const [heldKey, entry] of held) {
+            if (
+              entry.stale?.until === null &&
+              !pinnedKeys.has(heldKey) &&
+              overlapping(entry.frame, planned)
+            ) {
+              entry.stale.until = start + fade.ms;
             }
           }
         }
@@ -887,7 +1084,7 @@ export async function main(): Promise<void> {
       ({ clip }) => clip.bottom > top - grid.height && clip.top < top + 2 * grid.height
     );
     const befores = near.flatMap((frame) => {
-      const before = held.has(frame.key) ? beforeFor(frame, now) : null;
+      const before = held.get(frame.key)?.provisional === false ? beforeFor(frame, now) : null;
       return before ? [before] : [];
     });
     const tiers = [
@@ -901,8 +1098,9 @@ export async function main(): Promise<void> {
     ];
     const seen = new Set<string>();
     const list: PlannedFrame[] = [];
-    // A layer stays free for a keyframe landing over a held one (a successor, a variant).
-    const room = Math.max(1, presenter.capacity() - RUNTIME.present.spareLayers);
+    // A layer stays free for a keyframe landing over a held one (a successor, a
+    // variant), and the paintings pinned under a face leaving keep theirs.
+    const room = Math.max(1, presenter.capacity() - RUNTIME.present.spareLayers - pinned().size);
     for (const frame of tiers) {
       if (seen.has(frame.key)) continue;
       seen.add(frame.key);
@@ -919,8 +1117,9 @@ export async function main(): Promise<void> {
    */
   function makeRoomFor(incoming: PlannedFrame) {
     if (held.size < presenter.capacity()) return;
+    const pinnedKeys = pinned();
     const leaving = [...held.entries()]
-      .filter(([, entry]) => entry.stale !== null)
+      .filter(([key, entry]) => entry.stale !== null && !pinnedKeys.has(key))
       .sort(([, a], [, b]) => (a.stale?.until ?? Infinity) - (b.stale?.until ?? Infinity))[0];
     if (leaving) {
       presenter.release(leaving[1].held);
@@ -932,7 +1131,7 @@ export async function main(): Promise<void> {
     const centre = interaction.scroll.y + grid.height / 2;
     const distance = (f: PlannedFrame) => Math.abs((f.clip.top + f.clip.bottom) / 2 - centre);
     const spare = [...held.entries()]
-      .filter(([key]) => !keep.has(key))
+      .filter(([key]) => !keep.has(key) && !pinnedKeys.has(key))
       .sort((a, b) => distance(b[1].frame) - distance(a[1].frame))[0];
     if (!spare) return;
     presenter.release(spare[1].held);
@@ -1013,7 +1212,7 @@ export async function main(): Promise<void> {
       phase: at,
       state:
         derived?.kind === 'before'
-          ? { painted: null, unprinted: unprintedOf(entranceHosts, next.section) }
+          ? { painted: null, unprinted: unprintedFor(next.section, performance.now()) }
           : { painted: derived ? { id: derived.id, state: derived.state } : null },
       deadlineMs: deadlineMs(repair ? repair.patch.rect : next.paint),
       generation,
@@ -1406,6 +1605,36 @@ export async function main(): Promise<void> {
       befores: 0,
       underlaid: [] as readonly string[],
     },
+    /**
+     * Presence (docs/RTD_ANIMATION.md §4): the boxes keyed by a face, the old
+     * faces leaving and when each exit ends, the paintings pinned under them,
+     * the before frames standing in a face's place, the sections whose new
+     * face is arriving, and the exits ended so far.
+     */
+    presence: {
+      faces: [] as readonly {
+        id: string;
+        section: string;
+        face: string;
+        left: number;
+        right: number;
+        top: number;
+        bottom: number;
+        exitY: number;
+        underlaid: boolean;
+      }[],
+      leaving: [] as readonly {
+        id: string;
+        face: string;
+        since: number;
+        end: number;
+        underlaid: boolean;
+      }[],
+      pinned: [] as readonly string[],
+      promoted: [] as readonly string[],
+      arriving: [] as readonly string[],
+      ended: 0,
+    },
     /** Whether the nav dock stands over the page (§13.6). */
     dock: 'hidden' as 'hidden' | 'shown',
     /** The handoff's stage (docs/RTD_ANIMATION.md §4): its section, its spec, where the site layer starts. */
@@ -1450,12 +1679,11 @@ export async function main(): Promise<void> {
    * stale one waiting for its successor, whole. Reduced motion drops the fade.
    */
   const shownWeight = (entry: HeldFrame, now: number) => {
-    const fade = { ...TRANSITIONS.keyframe, ms: entry.fadeMs };
     const until = entry.stale?.until;
     if (until !== null && until !== undefined) {
-      return leaving(until, now, fade, reducedMotion.matches);
+      return leaving(until, now, entry.fade, reducedMotion.matches);
     }
-    return progress(entry.since, now, fade, reducedMotion.matches);
+    return progress(entry.since, now, entry.fade, reducedMotion.matches);
   };
   const tick = (now: number) => {
     requestAnimationFrame(tick);
@@ -1543,6 +1771,8 @@ export async function main(): Promise<void> {
     const priority = new Map<string, number>();
     const aims: Aim[] = [];
     const aim = (id: string, state: 'press' | 'hover' | 'focus', order: number) => {
+      const choice = choiceById.get(id);
+      if (choice && hiddenByFace(choice)) return;
       const sheet = sheets.get(id);
       const pose = sheet?.[state] ?? (state === 'press' ? sheet?.hover : null);
       if (!sheet || !pose || priority.has(id)) return;
@@ -1595,6 +1825,23 @@ export async function main(): Promise<void> {
         aims.push(row);
       }
     }
+    // Presence: each old face bound for its exit; at its end, what lay under
+    // it stands in its place and the face is set back at once.
+    const exits = presences(leavingFaces, faceRest, cubicBezier(press.motion.ease), now);
+    leavingFaces = exits.leaving;
+    exits.ended.forEach(promote);
+    for (const face of exits.aims) {
+      if (priority.has(face.id)) continue;
+      priority.set(face.id, POSE_PRIORITY.leaving);
+      aims.push(face);
+    }
+    for (const [section, { start, fade }] of arriving) {
+      const shown = frames
+        .filter((frame) => frame.section === section)
+        .every((frame) => held.get(frame.key)?.provisional === false);
+      if (now >= start + fade.ms && shown) arriving.delete(section);
+    }
+    for (const key of promoted) if (!held.has(key)) promoted.delete(key);
     motion = drive(motion, aims, now);
 
     // The dock shows over the sections that reveal it, by the site's own test
@@ -1642,11 +1889,14 @@ export async function main(): Promise<void> {
         underVariant.set(named.rest, entry.since);
     }
     let variants = 0;
+    const pinnedKeys = pinned();
     for (const [heldKey, entry] of held) {
       const { clip, rect, space, key } = entry.frame;
-      // A before frame shows under its rows while its host is still to settle, then leaves.
-      if (derivedOf(key)?.kind === 'before') {
-        if (!sectionEntering(entry.frame.section, now)) {
+      // A before frame shows under what moves over it while its rest frame
+      // wants it or a face leaving pins it, then leaves; one put in a face's
+      // place shows as its section's stale painting.
+      if (derivedOf(key)?.kind === 'before' && !promoted.has(heldKey)) {
+        if (!pinnedKeys.has(heldKey) && !beforeWanted(key, now)) {
           presenter.release(entry.held);
           held.delete(heldKey);
           continue;
@@ -1712,7 +1962,7 @@ export async function main(): Promise<void> {
       if (row && order === POSE_PRIORITY.entering) {
         return order * span + (row.body.width * row.body.height) / grid.width;
       }
-      const body = choiceById.get(id)?.body ?? row?.body;
+      const body = choiceById.get(id)?.body ?? row?.body ?? leavingFaces.get(id)?.box.body;
       const distance = body ? Math.abs(body.y + body.height / 2 - centre) : Infinity;
       return order * span + distance;
     };
@@ -1726,6 +1976,25 @@ export async function main(): Promise<void> {
         scale: pose.scale,
         rotate: pose.rotate,
       };
+      const face = leavingFaces.get(id);
+      if (face) {
+        const rest = faceRest(face.box);
+        const map = paletteMap(paletteOf(rest), paletteOf(pose));
+        return [
+          {
+            space: 'document',
+            clip: true,
+            paper: rest.back,
+            opacity: pose.opacity,
+            underlay: (pins.get(id) ?? []).every((key) => held.has(key)),
+            body: face.box.body,
+            box: face.box.body,
+            move,
+            rest: map,
+            variant: map,
+          },
+        ];
+      }
       const row = rowById.get(id);
       if (row) {
         const rest = rowRest(id);
@@ -1803,8 +2072,32 @@ export async function main(): Promise<void> {
       );
     }
     stats.entrances.befores = [...held.keys()].filter(
-      (key) => derivedOf(key)?.kind === 'before'
+      (key) => derivedOf(key)?.kind === 'before' && !promoted.has(key)
     ).length;
+    stats.presence = {
+      faces: faces.boxes.map((box) => ({
+        id: box.id,
+        section: box.section,
+        face: box.face,
+        left: box.body.x,
+        right: box.body.x + box.body.width,
+        top: box.body.y,
+        bottom: box.body.y + box.body.height,
+        exitY: box.exit.y,
+        underlaid: faceUnderlaid(box, now),
+      })),
+      leaving: [...leavingFaces.values()].map(({ box, since }) => ({
+        id: box.id,
+        face: box.face,
+        since,
+        end: exitEnd({ box, since }),
+        underlaid: (pins.get(box.id) ?? []).every((key) => held.has(key)),
+      })),
+      pinned: [...pinnedKeys],
+      promoted: [...promoted],
+      arriving: [...arriving.keys()],
+      ended: stats.presence.ended + exits.ended.length,
+    };
     stats.entrances.underlaid = underlaid;
     if (statsSeen !== entered.seen) {
       stats.entrances.seen = Object.fromEntries(entered.seen);

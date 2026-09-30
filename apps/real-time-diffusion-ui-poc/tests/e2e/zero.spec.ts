@@ -111,6 +111,35 @@ interface Stats {
     readonly befores: number;
     readonly underlaid: readonly string[];
   };
+  /**
+   * Presence: the boxes keyed by a face, the old faces leaving, the
+   * paintings pinned under them, the before frames standing in a face's
+   * place, the sections whose new face is arriving, the exits ended.
+   */
+  readonly presence: {
+    readonly faces: readonly {
+      readonly id: string;
+      readonly section: string;
+      readonly face: string;
+      readonly left: number;
+      readonly right: number;
+      readonly top: number;
+      readonly bottom: number;
+      readonly exitY: number;
+      readonly underlaid: boolean;
+    }[];
+    readonly leaving: readonly {
+      readonly id: string;
+      readonly face: string;
+      readonly since: number;
+      readonly end: number;
+      readonly underlaid: boolean;
+    }[];
+    readonly pinned: readonly string[];
+    readonly promoted: readonly string[];
+    readonly arriving: readonly string[];
+    readonly ended: number;
+  };
   /** Whether the nav dock stands over the page. */
   readonly dock: 'hidden' | 'shown';
   /** The handoff's stage: its section, what it declares, where the site layer starts, its bare strip. */
@@ -334,6 +363,9 @@ const MARKERS: readonly [Rgb, Rgb] = [
 ];
 /** A19's third marker: every patch, so its blend over the frame's marker is read off the screen. */
 const PATCH_MARKER: Rgb = [40, 176, 72];
+/** A20's markers: every before frame, and the locality desk's frames once its face has changed. */
+const BEFORE_MARKER: Rgb = [232, 184, 32];
+const FACE_MARKER: Rgb = [128, 48, 176];
 
 /** One flat keyframe of `size`, encoded as the service encodes its frames. */
 const paint = async (helper: Page, rgb: Rgb, size: readonly [number, number]) =>
@@ -1070,6 +1102,277 @@ test.describe('the canvas homepage', () => {
     expect(new Set(uploads?.sources)).toEqual(new Set(['ImageBitmap']));
     expect(uploads?.sources.length).toBeLessThanOrEqual(service.sent());
     expect((await stats(page))!.dropped).toBe(0);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    service.close();
+  });
+
+  test('A20: a face leaving moves off over the painting under it, which stands in its place until the new face arrives over it; reduced motion poses none', async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(KEYFRAME_MS * 4);
+    const helper = await context.newPage();
+    // The stand-in paints each before frame the third marker and the locality
+    // desk's frames asked for after the change the fourth; every request made
+    // after the change is held until released; any other frame A2's marker
+    // for its row.
+    const requests: RenderHeader[] = [];
+    let mark = Infinity;
+    let answeredAfter = 0;
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const isBefore = ({ scene }: RenderHeader) => scene.includes(':b=');
+    const isDesk = ({ scene }: RenderHeader) => scene.startsWith('locality-desk#');
+    const restOf = (scene: string) => scene.slice(0, scene.indexOf(':b='));
+    const planSize = (scene: string) => (/@(\d+)x(\d+)/.exec(scene) ?? []).slice(1).map(Number);
+    const bandMarker = (header: RenderHeader) =>
+      MARKERS[Math.floor((header.offset?.[1] ?? 0) / header.size[1]) % 2]!;
+    const service = await standIn(page, async (header) => {
+      const after = requests.push(header) - 1 >= mark;
+      if (after) {
+        await released;
+        answeredAfter += 1;
+      }
+      if (isBefore(header)) return paint(helper, BEFORE_MARKER, header.size);
+      if (after && isDesk(header)) return paint(helper, FACE_MARKER, header.size);
+      return paint(helper, bandMarker(header), header.size);
+    });
+    const underlaidAll = () =>
+      page.waitForFunction(
+        () => {
+          const rtd = (globalThis as { __rtd?: Stats }).__rtd;
+          return (
+            rtd !== undefined &&
+            rtd.presence.faces.length > 0 &&
+            rtd.presence.faces.every(({ underlaid }) => underlaid)
+          );
+        },
+        undefined,
+        { timeout: KEYFRAME_MS }
+      );
+
+    // The desk on screen, asking; what lies under each face held - each
+    // before frame whole, at its rest's phase, asked for after it.
+    await page.goto('/zero');
+    await dataRead(page);
+    await allFrames(page);
+    const opening = (await stats(page))!;
+    expect(opening.presence.faces.map(({ id, face }) => [id, face])).toEqual([
+      ['locality:story', 'ask'],
+      ['locality:face', 'ask'],
+    ]);
+    const card = opening.presence.faces.find(({ id }) => id === 'locality:face')!;
+    await page.mouse.move(720, 450);
+    await wheelTo(page, Math.max(0, (card.top + card.bottom) / 2 - opening.gridHeight / 2));
+    await underlaidAll();
+    const befores = requests.filter((r) => isDesk(r) && isBefore(r));
+    expect(befores.length).toBeGreaterThan(0);
+    for (const before of befores) {
+      expect(before.size).toEqual(planSize(before.scene));
+      const rest = requests
+        .slice(0, requests.indexOf(before))
+        .filter(({ scene }) => scene === restOf(before.scene))
+        .at(-1);
+      expect(rest).toBeDefined();
+      expect(before.phase).toBe(rest!.phase);
+    }
+
+    // The change: a town picked. Watched in the page, frame by frame: the
+    // frame the pointer lifts in, the first each face is posed in, how far
+    // the card goes, and whether it read what lies under it throughout.
+    const rtd = (await stats(page))!;
+    const chip = rtd.choices.find(({ id }) => id === 'locality:town:0')!;
+    const chipAt = centreOf(chip, rtd);
+    interface Watch {
+      up: number;
+      card: number;
+      story: number;
+      lowest: number;
+      rise: number;
+      underlaid: boolean;
+    }
+    await page.evaluate(() => {
+      const now = () => (globalThis as { __rtd?: Stats }).__rtd!;
+      const watch: Watch = { up: -1, card: -1, story: -1, lowest: 1, rise: 0, underlaid: true };
+      (globalThis as { __a20?: Watch }).__a20 = watch;
+      document.querySelector('canvas')?.addEventListener(
+        'pointerup',
+        () => {
+          watch.up = now().frames;
+        },
+        { capture: true, once: true }
+      );
+      const look = () => {
+        const at = now();
+        const pose = at.poses.find(({ id }) => id === 'locality:face');
+        if (pose) {
+          if (watch.card < 0) watch.card = at.frames;
+          watch.lowest = Math.min(watch.lowest, pose.opacity);
+          watch.rise = Math.min(watch.rise, pose.y);
+        }
+        if (watch.story < 0 && at.poses.some(({ id }) => id === 'locality:story'))
+          watch.story = at.frames;
+        if (at.presence.leaving.some(({ underlaid }) => !underlaid)) watch.underlaid = false;
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    mark = requests.length;
+    await page.mouse.click(chipAt.x, chipAt.y);
+    await page.waitForFunction(
+      () => ((globalThis as { __rtd?: Stats }).__rtd?.presence.ended ?? 0) >= 2,
+      undefined,
+      { timeout: KEYFRAME_MS }
+    );
+    const watched = await page.evaluate(() => (globalThis as { __a20?: Watch }).__a20!);
+    // Posed within two frames of the change, before any request made after it was answered.
+    expect(watched.up).toBeGreaterThanOrEqual(0);
+    expect(watched.card - watched.up).toBeLessThanOrEqual(2);
+    expect(watched.story - watched.up).toBeLessThanOrEqual(2);
+    expect(answeredAfter).toBe(0);
+    // Faded out and risen by its exit, reading the before frame all along.
+    expect(watched.underlaid).toBe(true);
+    expect(watched.lowest).toBeLessThan(0.15);
+    expect(watched.rise).toBeLessThanOrEqual(card.exitY * 0.85);
+    expect(watched.rise).toBeGreaterThanOrEqual(card.exitY - 0.5);
+
+    // At its end the before frame stands under its own key, the old rest gone.
+    const ended = (await stats(page))!;
+    const heldKeys = new Set(
+      await page.evaluate(() =>
+        (globalThis as { __rtd?: { heldKeys: () => string[] } }).__rtd!.heldKeys()
+      )
+    );
+    expect(ended.presence.pinned).toEqual([]);
+    expect(ended.presence.promoted.length).toBeGreaterThan(0);
+    for (const key of ended.presence.promoted) {
+      expect(key).toContain(':b=');
+      expect(heldKeys.has(key)).toBe(true);
+      expect(heldKeys.has(restOf(key))).toBe(false);
+    }
+    // The card as it was, moved with its desk, within the desk as it is now, below the dock.
+    const deskOf = (plan: Stats['plan']) =>
+      plan.filter(({ key }) => key.startsWith('locality-desk#'));
+    const desk = deskOf(ended.plan);
+    const deskTop = Math.min(...desk.map(({ top }) => top));
+    const deskBottom = Math.max(...desk.map(({ bottom }) => bottom));
+    const shift = deskTop - Math.min(...deskOf(rtd.plan).map(({ top }) => top));
+    const viewport = page.viewportSize()!;
+    const toCss = (y: number) => (y - ended.scrollY) * ended.scale;
+    const inset = 4;
+    const clip = {
+      x: Math.ceil(card.left * ended.scale) + inset,
+      y:
+        Math.ceil(Math.max(toCss(Math.max(card.top + shift, deskTop)), viewport.height * 0.2)) +
+        inset,
+      right: Math.floor(card.right * ended.scale) - inset,
+      bottom:
+        Math.floor(Math.min(toCss(Math.min(card.bottom + shift, deskBottom)), viewport.height)) -
+        inset,
+    };
+    expect(clip.right - clip.x).toBeGreaterThan(40);
+    expect(clip.bottom - clip.y).toBeGreaterThan(40);
+    const shoot = async () =>
+      read(
+        helper,
+        await page.screenshot({
+          clip: { x: clip.x, y: clip.y, width: clip.right - clip.x, height: clip.bottom - clip.y },
+        }),
+        [BEFORE_MARKER, FACE_MARKER]
+      );
+    const standing = await shoot();
+    expect(standing.spread).toBeLessThan(8);
+    expect(standing.reach).toBeLessThan(0.1);
+    // While the new frames are held, the new face's choices answer nothing.
+    const change = ended.choices.find(({ id }) => id === 'locality:change')!;
+    const changeAt = centreOf(change, ended);
+    expect(changeAt.y).toBeGreaterThan(0);
+    expect(changeAt.y).toBeLessThan(viewport.height);
+    await page.mouse.move(changeAt.x, changeAt.y);
+    // Past the dwell, which is the snap (MOTION.hoverDwellMs): a reachable choice would be hovered.
+    await page.waitForTimeout(PRESS_SNAP_MS * 2);
+    expect(await page.evaluate(() => document.querySelector('canvas')?.style.cursor)).toBe(
+      'default'
+    );
+    expect((await stats(page))!.hover).toBeNull();
+
+    // Released: the new face crossfades in over the before frame and ends on it.
+    release();
+    const mixes: Reading[] = [];
+    await expect
+      .poll(
+        async () => {
+          const reading = await shoot();
+          mixes.push(reading);
+          return reading.reach > 0.9 && reading.spread < 8;
+        },
+        { timeout: KEYFRAME_MS, intervals: [40] }
+      )
+      .toBe(true);
+    for (const reading of mixes) expect(reading.offMix).toBeLessThan(12);
+    // The new rests asked for first; each new before frame after its rest.
+    const later = requests.slice(mark).filter(isDesk);
+    expect(later.length).toBeGreaterThan(0);
+    expect(isBefore(later[0]!)).toBe(false);
+    for (const [index, request] of later.entries()) {
+      if (!isBefore(request)) continue;
+      expect(later.slice(0, index).some(({ scene }) => scene === restOf(request.scene))).toBe(true);
+    }
+
+    // Reduced motion: nothing posed, no before frame asked for the desk.
+    await page.waitForFunction(
+      () => ((globalThis as { __rtd?: Stats }).__rtd?.presence.arriving.length ?? 1) === 0,
+      undefined,
+      { timeout: KEYFRAME_MS }
+    );
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => {
+      const quiet = { posed: false };
+      (globalThis as { __quiet?: typeof quiet }).__quiet = quiet;
+      const look = () => {
+        const at = (globalThis as { __rtd?: Stats }).__rtd!;
+        if (at.poses.some(({ id }) => id.startsWith('locality:story') || id === 'locality:face'))
+          quiet.posed = true;
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    const quietMark = requests.length;
+    const settled = (await stats(page))!;
+    const again = centreOf(settled.choices.find(({ id }) => id === 'locality:change')!, settled);
+    await page.mouse.click(again.x, again.y);
+    await page.waitForFunction(
+      () =>
+        (globalThis as { __rtd?: Stats }).__rtd?.presence.faces.find(
+          ({ id }) => id === 'locality:face'
+        )?.face === 'ask',
+      undefined,
+      { timeout: KEYFRAME_MS }
+    );
+    await page.waitForFunction(
+      () => {
+        const at = (globalThis as { __rtd?: Stats & { heldKeys: () => string[] } }).__rtd;
+        if (!at) return false;
+        const held = new Set(at.heldKeys());
+        const bottom = at.scrollY + at.gridHeight;
+        return at.plan
+          .filter(
+            ({ key, top, bottom: b }) =>
+              key.startsWith('locality-desk#') && b > at.scrollY && top < bottom
+          )
+          .every(({ key }) => held.has(key));
+      },
+      undefined,
+      { timeout: KEYFRAME_MS }
+    );
+    await page.waitForTimeout(RUNTIME.present.crossfadeMs * 4);
+    expect((await stats(page))!.presence.leaving).toEqual([]);
+    expect(
+      await page.evaluate(() => (globalThis as { __quiet?: { posed: boolean } }).__quiet!.posed)
+    ).toBe(false);
+    expect(requests.slice(quietMark).filter((r) => isDesk(r) && isBefore(r))).toEqual([]);
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     service.close();
   });
