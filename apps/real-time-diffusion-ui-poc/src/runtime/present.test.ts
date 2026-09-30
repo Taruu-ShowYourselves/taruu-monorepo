@@ -3,6 +3,7 @@ import { IDENTITY } from '../engine/motion';
 import { RUNTIME } from './limits';
 import {
   drawOrder,
+  fadePulseData,
   handoffUniforms,
   poseSlots,
   poseUniforms,
@@ -95,5 +96,17 @@ describe('the handoff uniforms', () => {
     expect([...shade]).toEqual([-60, 90, Math.fround(0.12), 1]);
     expect([...ink]).toEqual([1, 0, 0, 1]);
     expect([...edge]).toEqual([2400, 300, 120, 0]);
+  });
+});
+
+describe('the fade factors', () => {
+  it("hold each entry's factor up to the table's size, four a vector, and 1 past them", () => {
+    const { fadeEntries } = RUNTIME.present;
+    const data = fadePulseData([1, 0.68, 0.5]);
+    expect(data.length).toBe(Math.ceil(fadeEntries / 4) * 4);
+    expect([...data.slice(0, 4)].map((v) => Number(v.toFixed(2)))).toEqual([1, 0.68, 0.5, 1]);
+    expect(
+      fadePulseData(new Array<number>(fadeEntries + 3).fill(0.5)).every((v) => v === 0.5)
+    ).toBe(true);
   });
 });

@@ -176,7 +176,7 @@ import {
   type ShownPose,
 } from './present';
 import { fadesOf, shownFades } from './fades';
-import { loopsOf, type LoopBox } from './loops';
+import { loopsOf, type LoopBox, type Pulse } from './loops';
 import { scrollMax } from './scroll';
 
 /** The alphabet whose glyph bounds define the ink height, per script. */
@@ -471,6 +471,8 @@ export async function main(): Promise<void> {
   const bornAt = new Map<string, number>();
   /** The fades last drawn into the presenter's map, and as a key. */
   let fadesDrawn: ShownFades | null = null;
+  /** Each drawn fade entry's animated fades, whose values its factor takes each frame. */
+  let fadePulses: readonly (readonly Pulse[])[] = [];
   let drawnFades = '';
   /** Whether the fades and the washes are drawn at all: a test measuring keyframes alone turns them off, across recomposes. */
   let fadesOn = true;
@@ -888,10 +890,15 @@ export async function main(): Promise<void> {
       drawnFades = fadesKey;
       fadesDrawn = fades.shown;
     }
+    fadePulses = fades.pulses;
     stats.fades = fades.shown;
     stats.fadesDropped = fades.dropped;
     const composedAt = performance.now();
-    const declared = new Set(loopBoxes.map(({ id }) => id));
+    // Each loop's and each animated fade's clock starts when it is first composed.
+    const declared = new Set([
+      ...loopBoxes.map(({ id }) => id),
+      ...fades.pulses.flat().map(({ id }) => id),
+    ]);
     for (const id of bornAt.keys()) if (!declared.has(id)) bornAt.delete(id);
     for (const id of declared) if (!bornAt.has(id)) bornAt.set(id, composedAt);
     sheets = new Map(choices.map((choice) => [choice.id, sheetOf(choice)]));
@@ -1694,12 +1701,14 @@ export async function main(): Promise<void> {
       arriving: [] as readonly string[],
       ended: 0,
     },
-    /** The ambient loops drawn this frame (docs/RTD_ANIMATION.md §4): each one's centre, radii and weight. */
     /** The fades drawn into the map, and the rects past its table, drawn as none. */
     fades: null as ShownFades | null,
     fadesDropped: 0,
+    /** Each fade entry's factor this frame: its animated fades' values. */
+    fadePulse: [] as readonly number[],
     /** Loops in view past the presenter's block, undrawn (none, within the budget). */
     loopsDropped: 0,
+    /** The ambient loops drawn this frame (docs/RTD_ANIMATION.md §4): each one's centre, radii and weight. */
     loops: [] as readonly {
       id: string;
       x: number;
@@ -2235,6 +2244,18 @@ export async function main(): Promise<void> {
       fore: pressRgb(ground.fore),
       accent: pressRgb(ground.accent),
     });
+    // An animated fade's factor: its loop's alpha at its clock; under reduced motion its base.
+    const pulseOf = (pulses: readonly Pulse[]) =>
+      pulses.reduce(
+        (factor, { id, loop }) =>
+          factor *
+          (reducedMotion.matches
+            ? loop.base.alpha
+            : loopAt(loop, loopClock ?? now - (bornAt.get(id) ?? now)).alpha),
+        1
+      );
+    const fadePulse = fadePulses.map(pulseOf);
+    stats.fadePulse = fadePulse;
     const drawn = loopBoxes.flatMap(
       (box): { id: string; values: Readonly<Record<WashValue, number>>; loop: ShownLoop }[] => {
         const { wash } = box;
@@ -2242,7 +2263,7 @@ export async function main(): Promise<void> {
           ? wash.held
           : loopAt(box.loop, loopClock ?? now - (bornAt.get(box.id) ?? now));
         if (!values) return [];
-        const weight = values.alpha * box.opacity;
+        const weight = values.alpha * box.opacity * pulseOf(box.pulses);
         const radius = wash.radius * values.scale;
         // A shadow spreads out from the element's edge and never under it; a ring straddles its radius.
         const half = (wash.width * values.scale) / 2;
@@ -2299,6 +2320,7 @@ export async function main(): Promise<void> {
     const drawStarted = performance.now();
     presenter.draw({
       loops: washesOn ? loops : [],
+      fadePulse,
       scroll: { x: 0, y: interaction.scroll.y },
       viewport: { width: grid.width, height: grid.height },
       frames: shown,

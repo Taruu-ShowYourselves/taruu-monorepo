@@ -31,6 +31,7 @@ import {
   type LedgerMetricKey,
 } from '@sync/civic/press/field';
 import { INTRO_COPY, type IntroCopy } from '@sync/civic/press/Intro.copy';
+import type { LedgerMarkKind } from '@sync/civic/press/ledger-marks';
 import { NO_MAP, type MapReadings } from '@sync/civic/press/map-pins';
 import { NO_SCORES, type ScoreSource } from '@sync/civic/press/score-cards';
 import { INTRO_SOCIALS } from '@sync/civic/press/socials';
@@ -52,6 +53,7 @@ import {
   section,
   text,
   veil,
+  type Fade,
   type Handoff,
   type Locale,
   type Theme,
@@ -353,6 +355,29 @@ const pinPulse = (r: Rulers, key: string, index: number, side: number, scale: nu
   };
 };
 
+/**
+ * `ledger-gauge-pulse` (CinematicIntro.module.css): the ring and the trace
+ * dim as wholes - their strokes carry the reading - to 0.68 at 55% and back,
+ * over 3.1 s ease-in-out, from mount; the other instruments keep still here.
+ */
+const GAUGE_PULSE = { ms: 3100, at: 0.55, alpha: 0.68 } as const;
+const GAUGES: ReadonlySet<LedgerMarkKind> = new Set(['ring', 'trace']);
+
+/** A gauge's pulse: a fade over its instrument, under the reading's veil and the field's. */
+const gaugePulse = (key: string): Fade => ({
+  kind: 'fade',
+  id: `field:${key}:gauge`,
+  alpha: 1,
+  loop: {
+    ms: GAUGE_PULSE.ms,
+    delayMs: 0,
+    timing: CSS_TIMING.easeInOut,
+    alternate: false,
+    base: { alpha: 1 },
+    frames: [{ at: GAUGE_PULSE.at, values: { alpha: GAUGE_PULSE.alpha } }],
+  },
+});
+
 function reading(
   r: Rulers,
   words: IntroCopy,
@@ -416,7 +441,13 @@ function reading(
         ]),
       ]),
       veil(SIZES.markVeil, { margin: { bottom: r.rem(SIZES.markGap * scale) } }, [
-        instrument(r.fl(SIZES.markWidth) * scale, metric.kind, counted),
+        instrument(
+          r.fl(SIZES.markWidth) * scale,
+          metric.kind,
+          counted,
+          {},
+          GAUGES.has(metric.kind) ? { motion: { fade: gaugePulse(metric.key) } } : {}
+        ),
       ]),
       text(runsOf(shown, figureFont), {
         lineHeight: figureFont.sizePx * (feature ? SIZES.featureLead : SIZES.figureLead),

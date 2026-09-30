@@ -163,6 +163,8 @@ interface Stats {
     readonly gate: { readonly from: number; readonly to: number };
   } | null;
   readonly fadesDropped: number;
+  /** Each fade entry's factor this frame: its animated fades' values. */
+  readonly fadePulse: readonly number[];
   readonly loops: readonly {
     readonly id: string;
     readonly x: number;
@@ -1725,6 +1727,7 @@ test.describe('the canvas homepage', () => {
     interface Hook {
       pinLoops: (ms: number | null) => void;
       showFades: (on: boolean) => void;
+      showWashes: (on: boolean) => void;
     }
     await page.evaluate(() => {
       (globalThis as { __rtd?: Hook }).__rtd!.pinLoops(0);
@@ -1768,6 +1771,7 @@ test.describe('the canvas homepage', () => {
     };
     const expected = (under: number[], alpha: number, entry: number) => {
       if (alpha >= 1 && entry === 0) return under;
+      alpha *= pulse[entry] ?? 1;
       const { map, paper } = fades.entries[entry]!;
       const c = under.map((v) => v / 255);
       const p = paper.map((v) => v / 255);
@@ -1790,27 +1794,128 @@ test.describe('the canvas homepage', () => {
 
     // A lattice of points down the first viewport, clear of the overlays at its foot and of cell edges.
     const s = rtd.scale;
-    const misses: string[] = [];
-    let faded = 0;
-    for (let y = 24; y < 780; y += 13) {
-      for (let x = 7; x < 1440; x += 17) {
-        const mx = (x + 0.5) / s;
-        const my = (y + 0.5) / s + rtd.scrollY;
-        const edge = (v: number) => Math.min(v % cell, cell - (v % cell));
-        if (edge(mx) < 0.75 || edge(my) < 0.75) continue;
-        const { alpha, entry } = cellAt(mx, my);
+    // Each entry's factor in the shots the lattice reads.
+    let pulse: readonly number[] = (await stats(page))!.fadePulse;
+    // Screen points, clear of the overlays at the viewport's foot and of cell edges.
+    const edge = (v: number) => Math.min(v % cell, cell - (v % cell));
+    const clear = (x: number, y: number) =>
+      y >= 24 &&
+      y < 780 &&
+      x >= 0 &&
+      x < 1440 &&
+      edge((x + 0.5) / s) >= 0.75 &&
+      edge((y + 0.5) / s + rtd.scrollY) >= 0.75;
+    // A lattice of them down the first viewport.
+    const grid: [number, number][] = [];
+    for (let y = 24; y < 780; y += 13) for (let x = 7; x < 1440; x += 17) grid.push([x, y]);
+    const lattice = (
+      off: { width: number; data: number[] },
+      on: { width: number; data: number[] },
+      points: readonly (readonly [number, number])[] = grid
+    ) => {
+      const misses: string[] = [];
+      let faded = 0;
+      let pulsed = 0;
+      for (const [x, y] of points) {
+        if (!clear(x, y)) continue;
+        const { alpha, entry } = cellAt((x + 0.5) / s, (y + 0.5) / s + rtd.scrollY);
         const under = level(off, x, y);
         const want = expected(under, alpha, entry);
         const got = level(on, x, y);
         if (alpha < 1 || entry > 0) faded += 1;
+        if ((pulse[entry] ?? 1) < 1) pulsed += 1;
         if (got.some((v, i) => Math.abs(v - want[i]!) > 3))
           misses.push(
             `${x},${y} a=${alpha.toFixed(2)} e=${entry} got=${got.join(',')} want=${want.map(Math.round).join(',')}`
           );
       }
+      return { misses, faded, pulsed };
+    };
+    // At nought every animated fade stands at its base.
+    expect(pulse.every((factor) => factor === 1)).toBe(true);
+    const still = lattice(off, on);
+    expect(still.misses.slice(0, 8)).toEqual([]);
+    expect(still.faded).toBeGreaterThan(20);
+
+    // The gauges pulse as the site's do: each factor is the site's
+    // animation paused at the same time (Web Animations), and at the trough
+    // the lattice reads each gauge's cells at its share times its factor.
+    const moving = await context.newPage();
+    await moving.goto('/', { waitUntil: 'networkidle' });
+    const siteGauge = (at: number) =>
+      moving.evaluate((time) => {
+        const pulses = document
+          .getAnimations()
+          .filter(
+            (animation): animation is CSSAnimation =>
+              animation instanceof CSSAnimation &&
+              animation.animationName.includes('ledger-gauge-pulse')
+          );
+        return pulses.map((animation) => {
+          animation.pause();
+          animation.currentTime = time;
+          const target = (animation.effect as KeyframeEffect).target!;
+          return Number(getComputedStyle(target).opacity);
+        });
+      }, at);
+    const gaugeAt = async (at: number) => {
+      await page.evaluate((ms) => {
+        (globalThis as { __rtd?: Hook }).__rtd!.pinLoops(ms);
+      }, at);
+      await framesPass(page, 2);
+      // The animated entries: those whose factor moves off 1.
+      return (await stats(page))!.fadePulse.filter((factor, entry) => entry > 0 && factor !== 1);
+    };
+    const trough = 0.55 * 3100;
+    for (const at of [0, 700, trough, 2400]) {
+      const site = await siteGauge(at);
+      expect(site.length).toBeGreaterThan(0);
+      const canvas = await gaugeAt(at);
+      if (at === 0) {
+        expect(canvas).toEqual([]);
+        continue;
+      }
+      expect(canvas.length).toBeGreaterThan(0);
+      for (const factor of canvas)
+        for (const opacity of site) expect(Math.abs(factor - opacity)).toBeLessThanOrEqual(0.01);
     }
-    expect(misses.slice(0, 8)).toEqual([]);
-    expect(faded).toBeGreaterThan(20);
+    await moving.close();
+    await page.evaluate((ms) => {
+      const hook = (globalThis as { __rtd?: Hook }).__rtd!;
+      hook.pinLoops(ms);
+      // The washes add over the fades, as CSS composites them: off, so the
+      // screen without the fades is all that lies under them.
+      hook.showWashes(false);
+    }, trough);
+    const bare = await shoot(false);
+    const pulsing = await shoot(true);
+    pulse = (await stats(page))!.fadePulse;
+    // Every cell a gauge's region shows in - the last rect over it is the
+    // gauge's - read at its centre on screen.
+    const shown = fades.cells.flatMap(({ rect, entry }) => {
+      if ((pulse[entry] ?? 1) >= 1) return [];
+      const centres: [number, number][] = [];
+      for (let cy = Math.floor(rect.y / cell); cy < Math.ceil((rect.y + rect.height) / cell); cy++)
+        for (
+          let cx = Math.floor(rect.x / cell);
+          cx < Math.ceil((rect.x + rect.width) / cell);
+          cx++
+        ) {
+          const x = (cx + 0.5) * cell;
+          const y = (cy + 0.5) * cell;
+          if (cellAt(x, y).entry === entry)
+            centres.push([Math.floor(x * s), Math.floor((y - rtd.scrollY) * s)]);
+        }
+      return centres;
+    });
+    const troughed = lattice(bare, pulsing, shown);
+    expect(troughed.misses.slice(0, 8)).toEqual([]);
+    expect(troughed.pulsed).toBeGreaterThan(0);
+    await page.evaluate(() => {
+      const hook = (globalThis as { __rtd?: Hook }).__rtd!;
+      hook.showWashes(true);
+      hook.pinLoops(0);
+    });
 
     // The field's heads: each at the ledger's opacity times its reading's, as the site composes them.
     // The site at rest: under reduced motion its opening neither enters nor runs its story on.

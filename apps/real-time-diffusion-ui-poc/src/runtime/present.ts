@@ -116,6 +116,8 @@ export interface Scene {
   readonly handoff: ShownHandoff | null;
   /** The ambient loops in view, up to `RUNTIME.present.loops`. */
   readonly loops: readonly ShownLoop[];
+  /** Each fade entry's factor this frame: the product of its animated fades' values; one missing is 1. */
+  readonly fadePulse: readonly number[];
 }
 
 /**
@@ -189,6 +191,8 @@ const LOOP_VECTORS = 5;
 const { loops: LOOPS, fadeEntries: FADE_ENTRIES } = RUNTIME.present;
 /** A fade table entry's vectors: its ink map's three columns with their offsets, and its paper. */
 const FADE_VECTORS = 4;
+/** The entries' factors, four a vector. */
+const FADE_PULSE_VECTORS = Math.ceil(FADE_ENTRIES / 4);
 /** A loop's layer in the handoff, as the shader reads it: any, the stage, the site layer. */
 const LOOP_LAYERS = { any: 0, stage: 1, site: 2 } as const;
 /** Uniform vectors a layer takes: its rect, its bounds, its info. */
@@ -234,10 +238,12 @@ layout(std140) uniform Loops {
   vec4 loopData[${LOOPS * LOOP_VECTORS}];
   // The fades' map: model px a cell, cells down a column, across, and down
   // the document (none: no map); where a fade acts, past and whole from, off
-  // the paper; each table entry's ink map and paper.
+  // the paper; each table entry's ink map and paper; each entry's factor
+  // this frame, four a vector - its animated fades' values, 1 where none.
   vec4 fadeInfo;
   vec4 fadeGate;
   vec4 fadeTable[${FADE_ENTRIES * FADE_VECTORS}];
+  vec4 fadePulse[${FADE_PULSE_VECTORS}];
 };
 uniform highp sampler2D fadeMap;
 // The handoff: the stage's lag, the site layer's scale and pivot on screen;
@@ -472,7 +478,8 @@ ${
         vec3 inked = clamp(mat3(c0.xyz, c1.xyz, c2.xyz) * base + vec3(c0.w, c1.w, c2.w), 0.0, 1.0);
         vec3 off = abs(base - p);
         float gate = smoothstep(fadeGate.x, fadeGate.y, max(max(off.r, off.g), off.b));
-        shown = mix(base, p + (inked - p) * cell.x, gate);
+        float pulse = dot(fadePulse[entry / 4], vec4(equal(ivec4(entry % 4), ivec4(0, 1, 2, 3))));
+        shown = mix(base, p + (inked - p) * cell.x * pulse, gate);
       }
     }
   }
@@ -599,15 +606,31 @@ const LOOP_HEAD = 4;
 
 /** The `Loops` block's size, bytes: its head and every entry. */
 const LOOP_BYTES = (LOOP_HEAD + LOOPS * LOOP_VECTORS * 4) * 4;
-/** The fades' part of the block, after the loops: its info, its gate, its table. */
-const FADE_BYTES = (2 + FADE_ENTRIES * FADE_VECTORS) * 4 * 4;
+/** The fades' factors' place in the block, bytes: after the loops, the fades' info, gate and table. */
+const FADE_PULSE_AT = LOOP_BYTES + (2 + FADE_ENTRIES * FADE_VECTORS) * 4 * 4;
+/** The fades' part of the block, after the loops: its info, its gate, its table, its factors. */
+const FADE_BYTES = FADE_PULSE_AT - LOOP_BYTES + FADE_PULSE_VECTORS * 4 * 4;
 
-/** The fades' part of the block, as it holds them: the map's info and the gate, then each entry up to its size. */
+/**
+ * The entries' factors as the block holds them, written into `into`: each
+ * entry's up to the table's size, 1 past them.
+ */
+export function fadePulseData(
+  factors: readonly number[],
+  into: Float32Array = new Float32Array(FADE_PULSE_VECTORS * 4)
+): Float32Array {
+  into.fill(1);
+  into.set(factors.slice(0, FADE_ENTRIES));
+  return into;
+}
+
+/** The fades' part of the block, as it holds them: the map's info and the gate, then each entry up to its size, each at a factor of 1. */
 export function fadeBlock(
   fades: ShownFades | null,
   layout: { readonly rows: number; readonly across: number; readonly total: number } | null
 ): Float32Array {
   const block = new Float32Array(FADE_BYTES / 4);
+  block.set(fadePulseData([]), (FADE_PULSE_AT - LOOP_BYTES) / 4);
   if (!fades || !layout) return block;
   block.set([fades.cell, layout.rows, layout.across, layout.total], 0);
   block.set([fades.gate.from / CODE_VALUES, fades.gate.to / CODE_VALUES, 0, 0], 4);
@@ -715,6 +738,7 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
   gl.bufferData(gl.UNIFORM_BUFFER, LOOP_BYTES + FADE_BYTES, gl.DYNAMIC_DRAW);
   const loopBytes = new ArrayBuffer(LOOP_BYTES);
   const loopFloats = new Float32Array(loopBytes);
+  const pulseFloats = new Float32Array(FADE_PULSE_VECTORS * 4);
   gl.uniformBlockBinding(program, gl.getUniformBlockIndex(program, 'Loops'), 0);
   gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, loopBuffer);
 
@@ -831,6 +855,11 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
       gl.bindBuffer(gl.UNIFORM_BUFFER, loopBuffer);
       const { floats } = loopData(scene.loops, loopBytes);
       gl.bufferSubData(gl.UNIFORM_BUFFER, 0, loopFloats, 0, floats);
+      gl.bufferSubData(
+        gl.UNIFORM_BUFFER,
+        FADE_PULSE_AT,
+        fadePulseData(scene.fadePulse, pulseFloats)
+      );
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, array);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

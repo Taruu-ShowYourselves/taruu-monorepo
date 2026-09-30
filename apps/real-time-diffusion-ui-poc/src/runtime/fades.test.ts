@@ -1,13 +1,14 @@
 import { loadYoga, type Yoga } from 'yoga-layout/load';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { box, ground, inked, runsOf, text, theme, veil } from '../components';
+import { box, ground, inked, runsOf, text, theme, veil, type Fade } from '../components';
 import { layout, type Element } from '../layout';
 import { VEIL_FLOOR } from '../paint/contract';
 import { NO_DESKS } from '../pages/desks';
 import { homePage } from '../pages/home';
 import { NO_FIELD } from '../pages/intro';
 import { tableMeasurer } from '../text';
-import { fadesOf } from './fades';
+import { CSS_TIMING } from '../tokens';
+import { fadesOf, shownFades } from './fades';
 
 let yoga: Yoga;
 beforeAll(async () => {
@@ -61,6 +62,37 @@ describe('the fades', () => {
     expect(label).toMatchObject({ alpha: 0.5, ink: 'faint' });
   });
 
+  it('carries an animated fade over its region: an entry of its own at full share, its loop beside it', () => {
+    const pulse: Fade = {
+      kind: 'fade',
+      id: 'gauge',
+      alpha: 1,
+      loop: {
+        ms: 1000,
+        delayMs: 0,
+        timing: CSS_TIMING.easeInOut,
+        alternate: false,
+        base: { alpha: 1 },
+        frames: [{ at: 0.5, values: { alpha: 0.5 } }],
+      },
+    };
+    const laid = laidOf([
+      at(0, [veil(0.6, {}, [box({}, [line('gauge')], { motion: { fade: pulse } })])]),
+      at(100, [veil(0.6, {}, [line('still')])]),
+    ]);
+    const fades = fadesOf(laid, measurer, 'ltr', 8);
+    const [gauge, still] = fades;
+    expect(gauge!.pulses.map(({ id }) => id)).toEqual(['gauge']);
+    expect(gauge!.alpha).toBeCloseTo(0.6);
+    expect(still!.pulses).toEqual([]);
+    const shown = shownFades(fades, () => [255, 255, 255], laid.rect, 8, 32, { from: 64, to: 128 });
+    const [gaugeCell, stillCell] = shown.shown.cells;
+    expect(gaugeCell!.entry).not.toBe(stillCell!.entry);
+    expect(shown.pulses[gaugeCell!.entry]!.map(({ id }) => id)).toEqual(['gauge']);
+    expect(shown.pulses[stillCell!.entry]).toEqual([]);
+    expect(shown.pulses).toHaveLength(shown.shown.entries.length);
+  });
+
   it("reads the opening's field at the ledger's 0.62 times each reading's own share, and the claim over it as it is", () => {
     const t = theme('he', 0.7);
     const frame = { width: Math.round(1440 * t.zoom), height: Math.round(900 * t.zoom) };
@@ -78,5 +110,9 @@ describe('the fades', () => {
     expect(field.length).toBeGreaterThan(8);
     for (const { alpha } of field) expect(alpha).toBeGreaterThan(0.2);
     expect(stage.some(({ alpha }) => alpha === 1)).toBe(true);
+    // The printed gauges pulse as wholes, each under its own fade.
+    const gauges = new Set(fades.flatMap(({ pulses }) => pulses.map(({ id }) => id)));
+    expect(gauges.size).toBeGreaterThan(0);
+    for (const id of gauges) expect(id).toMatch(/^field:(facebookGroups|peopleInvolved):gauge$/);
   });
 });

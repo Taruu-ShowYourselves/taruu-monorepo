@@ -496,7 +496,11 @@ predicts - the last rect over its latent cell in paint order, its ink map,
 its α toward its paper, its gate - ± 3 levels, the screen with the fades
 switched off by a test hook for what lies under it; the field's heads lie
 in rects at the ledger's opacity times their reading's, as the site at rest
-(under reduced motion) composes them, ± 0.01. Each fade group's cell reads
+(under reduced motion) composes them, ± 0.01. At nought every animated
+fade's factor is 1; at a set of clock readings each gauge's is the site's
+`ledger-gauge-pulse` paused at the same time (Web Animations), ± 0.01; at
+the trough, the washes off, every cell a gauge shows in reads its share
+times its factor ± 3 levels. Each fade group's cell reads
 its trough ± 2 levels at its delay plus its half period; every pixel outside the loops' boxes and spreads
 equals the screenshot with the loops off. Over a marker ramped one level a
 pixel down, a bar at its peak reads the ramp at foot − (foot − y) / 1.14 ±

@@ -8,8 +8,10 @@
  * rect a faded box lays down, padded by `pad` (what the model may bleed
  * past its sketch), at the product of the opacities over it, in the ink
  * over it, in its ground; then each later rect that covers one of them -
- * ink, a paper, an opaque frame, a fill - as it is. Pure: the presenter
- * draws the list into its map.
+ * ink, a paper, an opaque frame, a fill - as it is. A fade the site
+ * animates (the gauge's pulse) makes its region's α move and nothing else:
+ * the region is drawn once, and its entry takes the fade's loop value each
+ * frame. Pure: the presenter draws the list into its map.
  */
 
 import type { PressColor } from '@sync/design-tokens';
@@ -22,6 +24,7 @@ import type { Direction, Measurer } from '../text';
 import { INKS, type Surface } from '../tokens';
 import type { FadeCell } from './fade-map';
 import { fillOf, groundOf, type Ground } from './hit';
+import { pulsesUnder, type Pulse } from './loops';
 import type { ShownFades } from './present';
 
 export interface FadeRect {
@@ -33,6 +36,8 @@ export interface FadeRect {
   readonly ground: Ground;
   /** The ink its glyphs take in place of the ground's, where an ink veil holds it; else none. */
   readonly ink: 'soft' | 'faint' | null;
+  /** The animated fades over it, whose values its α takes each frame. */
+  readonly pulses: readonly Pulse[];
 }
 
 const meets = (a: Rect, b: Rect) =>
@@ -59,7 +64,8 @@ export function fadesOf(
     surface: Surface,
     fill: ReturnType<typeof fillOf>,
     over: number,
-    tint: FadeRect['ink']
+    tint: FadeRect['ink'],
+    pulsing: readonly Pulse[]
   ): void => {
     if (veiled(box)) return;
     const meta = metaOf(box.element);
@@ -69,27 +75,29 @@ export function fadesOf(
     const ink = veil?.ink ?? tint;
     const within = meta?.role === 'section' ? meta.surface : surface;
     const ground = groundOf(within, fill);
+    const pulses = pulsesUnder(pulsing, box.element);
     for (const rect of coverRects(box, measurer, direction)) {
-      if (alpha < 1 || ink !== null) {
+      if (alpha < 1 || ink !== null || pulses.length > 0) {
         const region = padded(rect, pad);
-        out.push({ rect: region, alpha, ground, ink });
+        out.push({ rect: region, alpha, ground, ink, pulses });
         faded.push(region);
       } else if (faded.some((region) => meets(region, rect)))
-        out.push({ rect, alpha: 1, ground, ink: null });
+        out.push({ rect, alpha: 1, ground, ink: null, pulses: [] });
     }
     if (closes(box)) return;
     const filled = fillOf(box) ?? fill;
-    for (const child of box.children) visit(child, within, filled, alpha, ink);
+    for (const child of box.children) visit(child, within, filled, alpha, ink, pulses);
   };
-  visit(laid, 'paper', null, 1, null);
+  visit(laid, 'paper', null, 1, null, []);
   return out;
 }
 
 /**
  * The fades as the presenter draws them: each rect's cell of the map, and a
- * table entry for each ground and ink a faded rect prints in - the map of
- * its ink (the identity for an opacity alone) and its paper; entry 0 is
- * none. Past the table's size a rect draws as none and is counted.
+ * table entry for each ground, ink and set of animated fades a faded rect
+ * prints under - the map of its ink (the identity for an opacity alone) and
+ * its paper - with each entry's animated fades beside the table (entry 0 is
+ * none). Past the table's size a rect draws as none and is counted.
  */
 export function shownFades(
   fades: readonly FadeRect[],
@@ -98,13 +106,24 @@ export function shownFades(
   cell: number,
   capacity: number,
   gate: ShownFades['gate']
-): { readonly shown: ShownFades; readonly dropped: number } {
+): {
+  readonly shown: ShownFades;
+  readonly pulses: readonly (readonly Pulse[])[];
+  readonly dropped: number;
+} {
   const keys = new Map<string, number>();
   const entries: { map: Affine; paper: Rgb }[] = [{ map: IDENTITY, paper: [0, 0, 0] }];
+  const pulsed: (readonly Pulse[])[] = [[]];
   let dropped = 0;
-  const cells = fades.map(({ rect, alpha, ground, ink }): FadeCell => {
-    if (alpha >= 1 && ink === null) return { rect, alpha: 1, entry: 0 };
-    const key = `${ground.back}|${ground.fore}|${ground.accent}|${ink ?? ''}`;
+  const cells = fades.map(({ rect, alpha, ground, ink, pulses }): FadeCell => {
+    if (alpha >= 1 && ink === null && pulses.length === 0) return { rect, alpha: 1, entry: 0 };
+    const key = [
+      ground.back,
+      ground.fore,
+      ground.accent,
+      ink ?? '',
+      ...pulses.map(({ id }) => id),
+    ].join('|');
     let entry = keys.get(key);
     if (entry === undefined) {
       if (entries.length >= capacity) {
@@ -122,8 +141,13 @@ export function shownFades(
         map: ink === null ? IDENTITY : paletteMap(inks, { ...inks, fore: rgbOf(INKS[ink]) }),
         paper: inks.back,
       });
+      pulsed.push(pulses);
     }
     return { rect, alpha, entry };
   });
-  return { shown: { cell, width: size.width, height: size.height, cells, entries, gate }, dropped };
+  return {
+    shown: { cell, width: size.width, height: size.height, cells, entries, gate },
+    pulses: pulsed,
+    dropped,
+  };
 }

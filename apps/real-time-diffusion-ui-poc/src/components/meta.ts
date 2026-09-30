@@ -285,17 +285,24 @@ export interface Wash {
   readonly held: Readonly<Record<WashValue, number>> | null;
 }
 
+/** What a fade's loop moves: its opacity. */
+export type FadeValue = 'alpha';
+
 /**
  * An opacity the site sets on an element and all it holds that the guide
  * does not print (docs/RTD_ANIMATION.md §4): a fade, standing at `alpha`
  * (the ledger field's 0.62), which holds under reduced motion as the site's
- * does. What it holds - its ink, the washes in it - shows at the product of
- * the fades and printed veils over it.
+ * does, and where the site animates it for ever (the gauge's pulse), times
+ * its loop's alpha on the page's clock - under reduced motion the loop's
+ * base, as the site's `animation: none` leaves it. What it holds - its ink,
+ * the washes in it - shows at the product of the fades and printed veils
+ * over it.
  */
 export interface Fade {
   readonly kind: 'fade';
   readonly id: string;
   readonly alpha: number;
+  readonly loop?: LoopSpec<FadeValue>;
 }
 
 /** What an element declares of its motion. */

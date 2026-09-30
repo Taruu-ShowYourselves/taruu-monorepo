@@ -458,9 +458,11 @@ export const instrument = (
   width: number,
   kind: LedgerMarkKind,
   value: number | null,
-  style: Style = {}
+  style: Style = {},
+  named: Named = {}
 ): BoxElement =>
   box({ width, height: (width * MARK_BOX.height) / MARK_BOX.width, shrink: 0, ...style }, [], {
+    ...named,
     meta: { role: 'instrument', kind, value },
   });
 
