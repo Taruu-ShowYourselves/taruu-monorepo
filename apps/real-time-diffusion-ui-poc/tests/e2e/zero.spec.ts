@@ -1941,14 +1941,29 @@ test.describe('the canvas homepage', () => {
       const kind = metric!.kind;
       const nth = LEDGER_METRICS.filter((one) => one.kind === kind).indexOf(metric!);
       const { strokes } = fades.labels[i]!.glyph;
-      // The site counts its figure up once its stats land, adding strokes as it rises.
+      // The site counts its figure up once its stats land (1.5 s, easing
+      // out), its instrument drawn at each value on the way - an instrument
+      // reads a value over its decade, so its strokes come and go as the
+      // figure rises. The count has landed once the figure holds still.
       await moving.waitForFunction(
-        ({ kind, nth, count }) =>
-          document
-            .querySelectorAll(`[data-thesis-metric] svg[data-mark="${kind}"]`)
-            [nth]?.querySelector('g')?.children.length === count,
-        { kind, nth, count: strokes.length },
-        { timeout: KEYFRAME_MS }
+        ({ kind, nth, count, still }) => {
+          const glyph = document.querySelectorAll(`[data-thesis-metric] svg[data-mark="${kind}"]`)[
+            nth
+          ];
+          const figure = glyph?.closest('[data-thesis-metric]')?.querySelector('dd')?.textContent;
+          const held = globalThis as { __figures?: Map<string, { text: string; since: number }> };
+          const figures = (held.__figures ??= new Map());
+          const key = `${kind}:${nth}`;
+          const seen = figures.get(key);
+          const now = performance.now();
+          if (!seen || seen.text !== figure) {
+            figures.set(key, { text: figure ?? '', since: now });
+            return false;
+          }
+          return now - seen.since >= still && glyph?.querySelector('g')?.children.length === count;
+        },
+        { kind, nth, count: strokes.length, still: 800 },
+        { timeout: KEYFRAME_MS, polling: 100 }
       );
       for (const at of [0, 900, 1600, 2400, 3200]) {
         const site = await moving.evaluate(
