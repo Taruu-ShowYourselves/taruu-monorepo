@@ -428,7 +428,16 @@ need not be crisp: the model may paint a stroke off its sketch by half the
 gap to a stroke of another group (about 2 px for the dots and the tally at
 1440 CSS px, 2.5 for the hatch), and a bench of the model's own paintings
 of the instruments at the opening's scales holds it: at least 95% of each
-stroke's ink falls nearer its own group's strokes. Where strokes of two
+stroke's ink falls nearer its own group's strokes. The bench
+(`scripts/label-bench.mjs`) paints each stroke alone where the page lays
+its glyph, with the page's own style, palette and control, and weighs each
+pixel by the fades' gate: over the page's labelled glyph and the dots, the
+hatch and the tally at ten readings in its box, 99.85% of the ink falls
+nearer its own group, 99.1% for the least stroke, the stray ink within 2 px
+of its stroke; ink where a stroke crosses one of another group (5% of it)
+is left aside, the nearest one's phase standing for both. Painted with the
+rest, the model repaints the others about as much as the stroke adds, so
+that reading bounds nothing. Where strokes of two
 groups cross (the tally's gate over its verticals) the nearest one's phase
 stands for the site's `1 − Π(1 − a)`; the count-up that adds the tally's
 and the hatch's strokes one by one, each starting its own clock, the canvas

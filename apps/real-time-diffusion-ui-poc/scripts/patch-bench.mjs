@@ -17,11 +17,8 @@
  * MARGIN: the context painted around a patch and cropped back, px on the latent grid.
  */
 
-import { chromium } from '@playwright/test';
-import WebSocket, { WebSocketServer } from 'ws';
+import { capture, service } from './service.mjs';
 
-const SERVICE = process.env.ZERO_DOM_DIFFUSION_URL ?? 'ws://127.0.0.1:8790/ws';
-const PAGE = process.env.RTD_URL ?? 'http://localhost:3200/zero';
 const PATCHES = (
   process.env.PATCHES ?? '256x128@64,64;256x128@64,64;512x256@600,1200;1024x512@96,96'
 )
@@ -35,87 +32,16 @@ const PATCHES = (
 const FRAMES = Number(process.env.FRAMES ?? 2);
 const MARGIN = Number(process.env.MARGIN ?? 64);
 const BANDS = [0, 8, 16, 32, 64, 128, Infinity];
-const origin = new URL(PAGE).origin;
-
-const pack = (header, payload) => {
-  const json = Buffer.from(JSON.stringify(header));
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(json.length);
-  return Buffer.concat([length, json, payload]);
-};
-const unpack = (message) => {
-  const bytes = Buffer.from(message);
-  const length = bytes.readUInt32BE(0);
-  return {
-    header: JSON.parse(bytes.subarray(4, 4 + length).toString('utf8')),
-    payload: bytes.subarray(4 + length),
-  };
-};
 
 // Capture: every render request the page makes, passed through unchanged.
-const captured = [];
-const proxy = new WebSocketServer({ port: 0, host: '127.0.0.1' });
-await new Promise((resolve) => proxy.once('listening', resolve));
-proxy.on('connection', (client) => {
-  const upstream = new WebSocket(SERVICE, { origin });
-  const waiting = [];
-  upstream.on('open', () => waiting.splice(0).forEach((message) => upstream.send(message)));
-  client.on('message', (message) => {
-    const { header, payload } = unpack(message);
-    if (header.type === 'render') captured.push({ header, guide: payload });
-    if (upstream.readyState === WebSocket.OPEN) upstream.send(message);
-    else waiting.push(message);
-  });
-  upstream.on('message', (message) => client.send(message));
-  client.on('close', () => upstream.close());
-});
-const proxied = `ws://127.0.0.1:${proxy.address().port}/ws`;
-
-const browser = await chromium.launch({ channel: 'chrome', headless: false });
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-await page.route(/\/zero$/, async (route) => {
-  const response = await route.fetch();
-  const body = (await response.text()).replace(
-    /service=[^&"]+/,
-    `service=${encodeURIComponent(proxied)}`
-  );
-  const headers = { ...response.headers() };
-  headers['content-security-policy'] = (headers['content-security-policy'] ?? '').replace(
-    /connect-src 'self' [^;]+/,
-    `connect-src 'self' ${proxied.replace('/ws', '')}`
-  );
-  await route.fulfill({ response, body, headers });
-});
-await page.goto(PAGE);
+const { browser, page, workbench, captured, stop } = await capture();
 await page.waitForFunction((wanted) => (globalThis.__rtd?.keyframes ?? 0) >= wanted, FRAMES + 3, {
   timeout: 180_000,
 });
-const workbench = await browser.newPage();
-// The page stops asking before the bench does: the renderer paints one request at a time.
-await page.close();
-for (const client of proxy.clients) client.terminate();
-proxy.close();
-await new Promise((resolve) => setTimeout(resolve, 3000));
+await stop();
 
 // Measure: straight to the service, one request at a time.
-const socket = new WebSocket(SERVICE, { origin });
-await new Promise((resolve) => socket.once('open', resolve));
-let revision = 1 << 20;
-const ask = (header, png) =>
-  new Promise((resolve, reject) => {
-    const of = ++revision;
-    const started = performance.now();
-    const answer = (message) => {
-      const reply = unpack(message);
-      if (reply.header.revision !== of) return;
-      socket.off('message', answer);
-      if (reply.header.type === 'frame')
-        resolve({ jpeg: reply.payload, ms: performance.now() - started });
-      else reject(new Error(JSON.stringify(reply.header)));
-    };
-    socket.on('message', answer);
-    socket.send(pack({ ...header, revision: of }, png));
-  });
+const { ask, close } = await service();
 const b64 = (bytes) => bytes.toString('base64');
 const cropPng = (png, rect) =>
   workbench.evaluate(
@@ -234,5 +160,5 @@ for (const { header, guide } of chosen) {
     }
   }
 }
-socket.close();
+close();
 await browser.close();
