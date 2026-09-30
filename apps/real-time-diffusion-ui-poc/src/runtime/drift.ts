@@ -8,7 +8,7 @@
  */
 
 import type { PlannedFrame } from './frames';
-import type { Look } from '../tokens';
+import { lookPrint, type Look } from '../tokens';
 
 /** What drift needs true of the page before it orders anything. */
 export interface DriftGate {
@@ -18,9 +18,13 @@ export interface DriftGate {
   readonly reducedMotion: boolean;
 }
 
-/** Drift runs only while a look other than plain is on, the page is visible and motion is not reduced. */
+/**
+ * Drift runs only while a look that prints no separation is on (a separated
+ * look's live diffusion is its texture stream, §13.2a), the page is visible
+ * and motion is not reduced.
+ */
 export const drifting = ({ look, visible, reducedMotion }: DriftGate): boolean =>
-  look !== 'plain' && visible && !reducedMotion;
+  !lookPrint(look).line && visible && !reducedMotion;
 
 export interface DriftOrder {
   readonly frame: PlannedFrame;

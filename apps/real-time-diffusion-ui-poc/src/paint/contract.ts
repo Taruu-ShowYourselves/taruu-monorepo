@@ -66,3 +66,36 @@ export const VEIL_FLOOR = 0.5;
 
 /** Whether a veil's share prints at all. */
 export const prints = (alpha: number): boolean => alpha >= VEIL_FLOOR;
+
+/** The guide read back as the separation's ink map (§13.2a): per pixel, row-major. */
+export interface GuideInks {
+  /** 0 the ink drum (the glyph ink, the marks, bare paper's screen), 1 the red. */
+  readonly drum: Uint8Array;
+  /** 1 where the guide lays any ink: the marks that vouch for what the model letters there. */
+  readonly marks: Uint8Array;
+}
+
+/** A channel the ink cleared: below half of its full value. */
+const CLEARED = 128;
+
+/**
+ * The guide's planes as the separation reads them: a pixel is inked where
+ * any channel is cleared; it prints in the red where blue is cleared and red
+ * is not - the red alone, or the glyph ink laid on it, where the separation's
+ * midpoint rule picks the drum by what the model painted - and in the ink
+ * everywhere else.
+ */
+export function guideInks(rgba: Uint8ClampedArray, width: number, height: number): GuideInks {
+  const count = width * height;
+  const drum = new Uint8Array(count);
+  const marks = new Uint8Array(count);
+  for (let i = 0; i < count; i += 1) {
+    const red = (rgba[i * 4] ?? 0) >= CLEARED;
+    const green = (rgba[i * 4 + 1] ?? 0) >= CLEARED;
+    const blue = (rgba[i * 4 + 2] ?? 0) >= CLEARED;
+    if (red && green && blue) continue;
+    marks[i] = 1;
+    if (red && !blue) drum[i] = 1;
+  }
+  return { drum, marks };
+}

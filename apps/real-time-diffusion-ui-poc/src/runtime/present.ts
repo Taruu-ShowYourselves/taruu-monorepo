@@ -28,6 +28,7 @@ import {
 import { createLabelMap, labelLayout, type LabelGlyph, type LabelLayout } from './label-map';
 import { LABEL_GROUPS } from './labels';
 import { RUNTIME } from './limits';
+import { COMPOSITE_ALPHA, createRiso, type ShownPrint } from './riso';
 
 /** A held keyframe: a layer of the array. */
 export interface Held {
@@ -130,6 +131,8 @@ export interface Scene {
   readonly labelPhase: readonly (readonly number[])[];
   /** The stretch columns in view at their scales this frame, up to `RUNTIME.present.stretches`. */
   readonly stretches: readonly ShownStretch[];
+  /** The live print over the composite (§13.2a); none: the composite is presented as it is. */
+  readonly print: ShownPrint | null;
 }
 
 /**
@@ -208,6 +211,10 @@ export interface Presenter {
   draw(scene: Scene): void;
   /** Draws the fades' map and table, held until the next; none clears them. */
   fades(fades: ShownFades | null): void;
+  /** Holds a live texture in its slot (§13.2a). */
+  texture(slot: 0 | 1, source: TexImageSource): void;
+  /** The last composite downsampled to `width` across, RGBA rows top first: what a live texture is asked of. */
+  sample(width: number): Promise<{ rgba: Uint8Array; width: number; height: number } | null>;
   /** Elements it poses at once: `RUNTIME.present.poses`, or fewer where the device's uniforms hold fewer. */
   readonly poses: number;
 }
@@ -279,6 +286,8 @@ uniform vec2 scroll;
 uniform vec2 viewport;
 uniform int count;
 uniform int poseCount;
+// Composing into the live print's target (§13.2a): the page's ink flagged in alpha.
+uniform bool flagInk;
 // The ambient loops, in a block of their own beside the pose budget: their
 // count, then each: centre, inner and outer radius; space, layer and weight;
 // its palette map's three columns with the offset under them.
@@ -398,9 +407,16 @@ bool within(vec2 at, vec4 rect, vec4 bound) {
   return at.x >= rect.x && at.x < rect.x + rect.z && at.y >= bound.x && at.y < bound.y;
 }
 
-// A layer holds its frame's painting in its top-left share.
+// A layer holds its frame's painting in its top-left share; its alpha flags
+// a printed keyframe's ink (§13.2a: 254 on the ink, 255 on the paper).
+vec4 texelWithInk(vec2 at, vec4 rect, vec4 bound, float layer) {
+  return texture(frames, vec3((at - rect.xy) / rect.zw * bound.zw, layer));
+}
 vec3 texel(vec2 at, vec4 rect, vec4 bound, float layer) {
-  return texture(frames, vec3((at - rect.xy) / rect.zw * bound.zw, layer)).rgb;
+  return texelWithInk(at, rect, bound, layer).rgb;
+}
+float inkOf(float alpha) {
+  return clamp((1.0 - alpha) * 255.0, 0.0, 1.0);
 }
 
 Read readAt(vec2 p, float space) {
@@ -500,6 +516,7 @@ void main() {
   vec3 movedSum = vec3(0.0);
   float movedTotal = 0.0;
   vec3 sum = vec3(0.0);
+  float inkSum = 0.0;
   float total = 0.0;
   // What lies under a row: its section's before frames, read where the row rests.
   vec3 under = vec3(0.0);
@@ -538,7 +555,9 @@ void main() {
     if (covers) r = onViewport;
     if (!within(r.at, rect, bound)) continue;
     bool variant = (flags & ${LAYER_FLAGS.variant}) == ${LAYER_FLAGS.variant};
-    sum += info.x * reprinted(texel(r.at, rect, bound, info.y), r, variant);
+    vec4 read = texelWithInk(r.at, rect, bound, info.y);
+    sum += info.x * reprinted(read.rgb, r, variant);
+    inkSum += info.x * inkOf(read.a);
     total += info.x;
     if (stretch >= 0 && !covers && within(moved, rect, bound)) {
       movedSum += info.x * reprinted(texel(moved, rect, bound, info.y), r, variant);
@@ -551,6 +570,7 @@ void main() {
     return;
   }
   vec3 shown = sum / total;
+  bool inked = inkSum / total > 0.5;
   // The moved read lays its ink over the pixel - past the fades' gate off the
   // column's paper - and leaves the paper's grain as the model painted it.
   if (stretch >= 0 && covering < 0.0 && movedTotal > 0.0) {
@@ -571,7 +591,10 @@ ${
   if (r.pose >= 0) {
     vec3 paper = posePaper[r.pose].rgb;
     vec3 beneath = underTotal > 0.0 ? mix(paper, under / underTotal, min(1.0, underTotal)) : paper;
-    if (r.blank) shown = beneath;
+    if (r.blank) {
+      shown = beneath;
+      inked = false;
+    }
     else if (inside(r.at, poseBox[r.pose])) shown = mix(beneath, shown, opacityOf(r.pose));
   }`
     : ''
@@ -651,7 +674,7 @@ ${
     float across = normalCdf((onScreen.x - left) / sigma) - normalCdf((onScreen.x - right) / sigma);
     shown = mix(shown, handoffInk.rgb, handoffShade.z * vertical * across);
   }
-  colour = vec4(shown, 1.0);
+  colour = vec4(shown, flagInk && inked ? ${COMPOSITE_ALPHA.ink.toFixed(1)} : ${COMPOSITE_ALPHA.paper.toFixed(1)});
 }`;
 
 function compile(gl: WebGL2RenderingContext, kind: number, source: string): WebGLShader {
@@ -892,6 +915,7 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
   const at = (name: string) => gl.getUniformLocation(program, name);
   const u = {
     frames: at('frames'),
+    flagInk: at('flagInk'),
     scroll: at('scroll'),
     viewport: at('viewport'),
     count: at('count'),
@@ -927,6 +951,8 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
     gl.bindTexture(gl.TEXTURE_2D, labelMap.texture);
     gl.activeTexture(gl.TEXTURE0);
   };
+  // The live print's passes build on the same context (§13.2a); the presenter's state is restored after.
+  const riso = createRiso(gl, canvas);
   restore();
   // The loops' block: bound once, written each frame.
   const loopBuffer = gl.createBuffer();
@@ -1013,10 +1039,28 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
       gl.bindBuffer(gl.UNIFORM_BUFFER, loopBuffer);
       gl.bufferSubData(gl.UNIFORM_BUFFER, LOOP_BYTES, fadeBlock(fades, layout, labelled));
     },
+    texture: (slot, source) => {
+      riso.texture(slot, source);
+      restore();
+    },
+    sample: (width) => {
+      const sampled = riso.sample(width);
+      restore();
+      return sampled;
+    },
     draw(scene) {
+      const { print } = scene;
+      if (print) riso.begin();
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      if (!array || scene.frames.length === 0) return;
+      if (!array || scene.frames.length === 0) {
+        if (print) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+        }
+        return;
+      }
+      gl.uniform1i(u.flagInk, print ? 1 : 0);
       const shown = drawOrder(scene.frames).slice(0, LAYERS);
       shown.forEach(({ held, rect, clip, weight, covers, variant, before, stage, stack }, i) => {
         rects.set([rect.x, rect.y, rect.width, rect.height], i * 4);
@@ -1070,6 +1114,15 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, array);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (print) {
+        riso.finish(print, scene.scroll, {
+          x: 0,
+          y: 0,
+          width: scene.viewport.width,
+          height: scene.viewport.height,
+        });
+        restore();
+      }
     },
   };
 }

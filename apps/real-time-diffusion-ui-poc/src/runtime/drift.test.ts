@@ -18,11 +18,13 @@ const [a, b, c] = [frame('a'), frame('b'), frame('c')];
 const STEP = 1 / 24;
 
 describe('the drift gate', () => {
-  it('runs only on a look, on a visible page, with motion not reduced', () => {
-    expect(drifting({ look: 'riso', visible: true, reducedMotion: false })).toBe(true);
+  it('runs only on a look that prints no separation, on a visible page, with motion not reduced', () => {
+    expect(drifting({ look: 'press', visible: true, reducedMotion: false })).toBe(true);
     expect(drifting({ look: 'plain', visible: true, reducedMotion: false })).toBe(false);
-    expect(drifting({ look: 'riso', visible: false, reducedMotion: false })).toBe(false);
-    expect(drifting({ look: 'riso', visible: true, reducedMotion: true })).toBe(false);
+    // Riso's live diffusion is its texture stream (§13.2a).
+    expect(drifting({ look: 'riso', visible: true, reducedMotion: false })).toBe(false);
+    expect(drifting({ look: 'press', visible: false, reducedMotion: false })).toBe(false);
+    expect(drifting({ look: 'press', visible: true, reducedMotion: true })).toBe(false);
   });
 });
 

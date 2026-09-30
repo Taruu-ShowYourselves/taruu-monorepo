@@ -6,8 +6,9 @@
  * whole frame goes back (docs/RTD_ENGINES.md §8a).
  */
 
+import { printOnInk } from '@sync/print/separate';
 import type { Laid } from './layout';
-import { drawGuide, type SheetFactory } from './paint';
+import { drawGuide, guideInks, type SheetFactory } from './paint';
 import { openFrameChannel, type FrameChannel } from './runtime/channel';
 import { browserMeasurer } from './runtime/measure';
 import type {
@@ -20,7 +21,7 @@ import type {
 import type { Patch } from './runtime/damage';
 import { RUNTIME } from './runtime/limits';
 import { cached, type Direction, type Measurer } from './text';
-import { fontFaces, paperInk } from './tokens';
+import { fontFaces, paperInk, rgbOf } from './tokens';
 
 // A module worker: the DOM lib types the global as a Window, so the worker scope is named here.
 declare const self: Worker & { readonly fonts: FontFaceSet };
@@ -35,12 +36,25 @@ let zoom = 1;
 let page: { laid: Laid; overlays: readonly PainterOverlay[]; generation: number } | null = null;
 let channel: FrameChannel | null = null;
 let pictures: ReadonlyMap<string, ImageBitmap> = new Map();
-const inFlight = new Map<string, PainterOrder>();
+const inFlight = new Map<
+  string,
+  { readonly order: PainterOrder; readonly guide: ImageData; readonly png: Blob }
+>();
 
-/** A painting as the worker keeps it: the renderer's keyframe, or a patch of one laid over its base. */
+/**
+ * A painting as the worker keeps it: the renderer's keyframe, or a patch of
+ * one laid over its base - each with the whole frame's guide as the PNG it
+ * was sent as, the ink map a patch's print reads again
+ * (docs/REAL_TIME_DIFFUSION_UI.md §13.2a).
+ */
 type Painting =
-  | { readonly jpeg: Blob }
-  | { readonly base: Painting; readonly jpeg: Blob; readonly patch: Patch };
+  | { readonly jpeg: Blob; readonly guide: Blob }
+  | {
+      readonly base: Painting;
+      readonly jpeg: Blob;
+      readonly patch: Patch;
+      readonly guide: Blob;
+    };
 /**
  * By key, least recently made first. Twice what the presenter can hold: a
  * base is kept while the frame it underlies stays on screen, and one not
@@ -94,13 +108,75 @@ async function drawPainting(
   context.drawImage(layer, rect.x, rect.y);
 }
 
-/** A painting as the bitmap the main thread uploads: the keyframe decoded, a patch laid over its base. */
-async function bitmapOf(painting: Painting, width: number, height: number): Promise<ImageBitmap> {
-  if (!('base' in painting)) return createImageBitmap(painting.jpeg);
+/** The base's guide with the patch's sketch over its rect: the whole frame's ink map, and its PNG. */
+async function patchedGuide(
+  base: Blob,
+  patch: Patch,
+  sketch: ImageData
+): Promise<{ readonly image: ImageData; readonly png: Blob }> {
+  const bitmap = await createImageBitmap(base);
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) throw new Error('2D canvas is unavailable');
+  context.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  context.putImageData(sketch, patch.rect.x, patch.rect.y);
+  const image = context.getImageData(0, 0, canvas.width, canvas.height);
+  return { image, png: await canvas.convertToBlob({ type: 'image/png' }) };
+}
+
+
+/** Alpha on a printed keyframe's ink (§13.2a): the presenter's composite reads it as the page's ink. */
+const INK_ALPHA = 254;
+
+/**
+ * The frame's painting printed line-only (§13.2a), in place: the guide is
+ * the ink map; the model's letters in the palette's drums on the ink, the
+ * palette's paper exactly everywhere else, and the ink flagged in alpha.
+ */
+function printed(image: ImageData, guide: ImageData, order: PainterOrder): void {
+  const { width, height } = image;
+  const inks = guideInks(guide.data, width, height);
+  printOnInk({
+    rgba: image.data,
+    width,
+    height,
+    inks: {
+      paper: rgbOf(order.palette.paper),
+      ink: rgbOf(order.palette.ink),
+      spots: order.palette.spots.map(rgbOf),
+    },
+    ...inks,
+    origin: [0, 0],
+    tile: null,
+    cell: 0,
+    keepLuma: 1,
+  });
+  inks.marks.forEach((mark, i) => {
+    if (mark) image.data[i * 4 + 3] = INK_ALPHA;
+  });
+}
+
+/**
+ * A painting as the bitmap the main thread uploads: the keyframe decoded, a
+ * patch laid over its base, printed through its separation when it has one.
+ */
+async function bitmapOf(
+  painting: Painting,
+  order: PainterOrder,
+  guide: ImageData
+): Promise<ImageBitmap> {
+  if (!('base' in painting) && !order.print) return createImageBitmap(painting.jpeg);
+  const { width, height } = order.frame.paint;
   const canvas = new OffscreenCanvas(width, height);
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new Error('2D canvas is unavailable');
   await drawPainting(context, painting);
+  if (order.print) {
+    const image = context.getImageData(0, 0, width, height);
+    printed(image, guide, order);
+    context.putImageData(image, 0, 0);
+  }
   return canvas.transferToImageBitmap();
 }
 
@@ -123,19 +199,30 @@ async function init(message: PainterInit): Promise<void> {
       send({ type: 'failed', key });
     },
     onFrame: (key, jpeg) => {
-      const order = inFlight.get(key);
+      const sketched = inFlight.get(key);
       inFlight.delete(key);
-      if (!order) return;
+      if (!sketched) return;
+      const { order } = sketched;
       const blob = new Blob([jpeg as BlobPart], { type: 'image/jpeg' });
       const base = order.patch ? paintings.get(order.patch.base) : undefined;
       if (order.patch && !base) {
         send({ type: 'failed', key });
         return;
       }
-      const painting: Painting =
-        order.patch && base ? { base, jpeg: blob, patch: order.patch.patch } : { jpeg: blob };
-      keep(key, painting);
-      void bitmapOf(painting, order.frame.paint.width, order.frame.paint.height)
+      const patch = order.patch?.patch;
+      void (
+        patch && base
+          ? patchedGuide(base.guide, patch, sketched.guide).then(({ image, png }) => {
+              const painting: Painting = { base, jpeg: blob, patch, guide: png };
+              keep(key, painting);
+              return bitmapOf(painting, order, image);
+            })
+          : (() => {
+              const painting: Painting = { jpeg: blob, guide: sketched.png };
+              keep(key, painting);
+              return bitmapOf(painting, order, sketched.guide);
+            })()
+      )
         .then((bitmap) => {
           send({ type: 'frame', key, generation: order.generation, bitmap }, [bitmap]);
         })
@@ -201,9 +288,10 @@ async function paint(order: PainterOrder): Promise<void> {
     },
     order.state
   );
+  const guide = context.getImageData(0, 0, size.width, size.height);
   const blob = await sheet.convertToBlob({ type: 'image/png' });
   const png = new Uint8Array(await blob.arrayBuffer());
-  inFlight.set(order.frame.key, order);
+  inFlight.set(order.frame.key, { order, guide, png: blob });
   channel.send({
     scene: order.frame.key,
     style: order.style,

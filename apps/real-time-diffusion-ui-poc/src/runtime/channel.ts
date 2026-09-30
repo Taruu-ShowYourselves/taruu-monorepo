@@ -36,10 +36,21 @@ export interface FrameChannelOptions {
   readonly onIdle: () => void;
 }
 
+/** Any request the service answers with one frame: its header less the revision, its payload. */
+export interface ChannelRequest {
+  /** What the request depicts; handed back with its answer. */
+  readonly scene: string;
+  readonly header: Readonly<Record<string, unknown>>;
+  readonly payload: Uint8Array;
+  readonly deadlineMs: number;
+}
+
 export interface FrameChannel {
   /** Open, nothing in flight, not holding back. */
   idle(): boolean;
   send(request: GuideRequest): void;
+  /** A request of another kind (a live texture, §13.2a), one in flight as a guide is. */
+  ask(request: ChannelRequest): void;
 }
 
 export function openFrameChannel({
@@ -116,24 +127,33 @@ export function openFrameChannel({
   };
   connect();
 
+  const ask = ({ scene, header, payload, deadlineMs }: ChannelRequest) => {
+    if (socket?.readyState !== WebSocket.OPEN || pending || holding) {
+      onFailed(scene);
+      return;
+    }
+    revision += 1;
+    const of = revision;
+    pending = {
+      revision: of,
+      scene,
+      timer: setTimeout(() => {
+        fail(of, false);
+      }, deadlineMs),
+    };
+    socket.send(packMessage({ ...header, revision: of }, payload));
+  };
+
   return {
     idle: () => socket?.readyState === WebSocket.OPEN && pending === null && !holding,
     send({ scene, style, palette, size, offset, phase, png, deadlineMs }) {
-      if (socket?.readyState !== WebSocket.OPEN || pending || holding) {
-        onFailed(scene);
-        return;
-      }
-      revision += 1;
-      const of = revision;
-      const header = { type: 'render', revision: of, phase, style, palette, scene, size, offset };
-      pending = {
-        revision: of,
+      ask({
         scene,
-        timer: setTimeout(() => {
-          fail(of, false);
-        }, deadlineMs),
-      };
-      socket.send(packMessage(header, png));
+        header: { type: 'render', phase, style, palette, scene, size, offset },
+        payload: png,
+        deadlineMs,
+      });
     },
+    ask,
   };
 }

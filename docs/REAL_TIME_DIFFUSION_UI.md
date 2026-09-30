@@ -32,7 +32,15 @@ Each item is checked by an automated test (§10).
   layer's shadow over the stage, or the loop layer's palette maps under their
   geometric weights, the fades and the washes (docs/RTD_ANIMATION.md §4) - a palette map being
   an affine map of colour space applied to keyframe pixels toward declared
-  inks. No pixel is presented where no keyframe shows, nothing but keyframes is
+  inks - each keyframe of a separated look taken through its line print
+  first (§13.2a: the palette's paper, or the keyframe's own coverage of the
+  one drum its guide names). On a look with a tone the composite is then
+  screened: a pixel off the composite's ink grown by the guard and off every
+  cut dot is the paper or the ink drum, by the document-anchored tile's
+  threshold against the tone of the look's live texture at the row's share;
+  every other pixel is the composite. The texture is a model painting of the
+  composite, read for its lightness alone. Nothing is uploaded but
+  keyframes, the look's textures and the print's tables. No pixel is presented where no keyframe shows, nothing but keyframes is
   uploaded, and before the first keyframe the canvas presents nothing.
 - **A3 Rate.** At least 25 presented frames per second and no frame gap over
   40 ms while a resident scrolls, points and presses, the model painting and
@@ -673,11 +681,16 @@ across and down:
 
 The site's live-style control ("עיצוב חי": off, riso, press, clay, woodcut) is
 a **look** on the canvas: a table in `tokens/materials.ts` mapping a look and a
-section's surface to a renderer surface style row. The site's riso is a
-separation print of the captured page (the page's lightness screened through
-the palette's drums); the canvas cannot screen a page it does not have, so a
-look is the site's style prompt restated as a blank material (a paper texture
-edge to edge, nothing printed, as the v2 materials are), versioned in
+section's surface to a renderer surface style row and a **print**. The
+material is the site's style prompt restated as a blank material (a paper
+texture edge to edge, nothing printed, as the v2 materials are); the print is
+how the keyframe the model paints on it is shown (`LOOK_PRINTS`): the plain
+look prints every keyframe line-only through the site's riso separation -
+flat paper, the model's letters in the palette's inks - and riso does the
+same and screens the live texture's tone over it (§13.2a); press, clay and
+woodcut, the site's blend styles, show their material as painted (a blend
+composes the page's ink over a material, and the canvas's model already
+paints its ink on one). The materials are versioned in
 `PROMPTS` (`riso-v1`, `press-v1`, `clay-v1`, `woodcut-v1`) as the rows
 `riso-look`, `press-look`, `clay-look`, `woodcut-look` (a surface id and a
 site style id each mean one thing on the wire), and a row prints only once
@@ -695,6 +708,124 @@ first, and each frame crossfades from the old look to the new as it lands -
 the site's 200 ms fade, here per frame over the page's repaint. Every surface
 prints on the look's one row (the site's live style restyles the whole page
 in one material); the plain look keeps each surface's own.
+
+### 13.2a The separation print
+
+The site's riso is a separation print (docs/SITE_DIFFUSION.md §3a): each
+pixel is the paper plus one drum's coverage - the page's line work in its
+drum, continuous, and the model's tone at its share screened into whole dots,
+cut clear of the type - so its paper is the palette's paper exactly and its
+shade is a dot field. The canvas prints each keyframe of a separated look
+through **that separation, not a copy of it**: its passes (the midpoint rule,
+line and tone, the core, the whole-dot cut, the screen, the coverage), its
+CIELAB lightness and its screen tile move from `apps/web/src/lib/site-diffusion`
+to a shared package, `@sync/print` - GLSL chunks, a `Separation` runner on a
+caller's WebGL2 context, and the CPU reference (`separateCpu`) the passes are
+checked against - which the site's `GlPrinter` and the canvas's painter both
+run, the web app keeping one-line shims at the old paths. Only the inputs
+differ.
+
+- **The ink map is the guide.** The site rasterises its ink map from the DOM's
+  boxes; the canvas's guide already names every pixel's ink by its plane, so
+  the frame's guide is the map (`inkOf` in the guide contract, the one place
+  the plane colours are defined): the glyph ink and the marks print in the
+  ink drum, the red in the red drum, a picture's plate is a photograph
+  (screened whole, as the site screens an image), bare paper is the ink
+  drum's screen. The guide's inks are the site's DOM marks, vouched and
+  whole, so the core's guard is the site's for vouched text.
+- **The page is the keyframe on its ink.** The site's page is the captured DOM
+  and its model the texture; the canvas has one image, so the page the
+  separation reads is the keyframe on the guide's ink (grown by the guard)
+  and the paper elsewhere, and the model is the keyframe. The site's classify
+  then gives, unchanged: on the ink, the line is the model's own letter at
+  its own coverage; off it, the line is nought and the tone is the model's
+  darkness at the row's share, `(1 - keepLuma)`. So the paper prints flat -
+  the model's grain, its seams and its darkened edges fall to scattered dots
+  at a tenth of their depth - the letters are the model's in the palette's
+  inks, and where the model paints shade it prints a field of whole dots.
+- **The palette is the frame's.** Paper and drums are the frame's print
+  palette (`printPalette`, the ink paper's swap included). The span is
+  signed, `Lpaper - Ldrum` held at least one unit from nought, so a light ink
+  on the ink paper prints the same way; on a light paper it is the site's.
+- **The screen is the catalogue's riso row** (`screenOf`: cell, keep, the
+  ranks as the tile, the texture's contract and width), read by the
+  presenter once the catalogue lands; the line print needs none of it, so no
+  frame waits on the catalogue and the frame key is the look's alone. The
+  cell is in CSS px, as the site's is in its capture's px: the core and the
+  dots are kept on the viewport's CSS grid, and the tile is anchored to the
+  document, so the dots lie on one lattice across frames and move with the
+  page.
+
+**Two stages, as the site's.** The site's riso has two sources: the page,
+crisp and changing only when the page does, and the model's texture of the
+page as it stands, painted small and often and screened at display rate - so
+its dot fields churn while its type holds still. The canvas keeps both.
+
+- **The page: each keyframe printed line-only, in the painter.** The worker
+  is the one place that holds a frame's guide and its keyframe (§7). On
+  arrival - after a patch is laid over its base - it prints the frame
+  through the separation at a keep of one (`printOnInk`): the model's
+  letters in the palette's drums on the guide's ink, the palette's paper
+  exactly everywhere else, the model's grain, seams and darkened edges gone.
+  It keeps each painting's guide beside it (a patch's guide drawn over its
+  base's, an alias keeping both), so a patched frame reprints whole. The
+  presenter uploads and composites these as it does any keyframe - the
+  crossfades, poses, fades, washes and stretches read printed pixels - and
+  the composite is the canvas's page. The printed keyframe flags its ink in
+  alpha (254 on the guide's ink, 255 on the paper); the composite carries
+  the flag, so the page's ink is known exactly on every paper - the desk's,
+  the second paper, the ink paper - whatever colour the loops lay over it.
+- **The tone: the live texture, screened by the presenter at display rate.**
+  The canvas asks the renderer for the look's texture of the viewport as it
+  stands (the site's `texture` request: the composite, downsampled to the
+  catalogue's texture width, as JPEG; the answer the model's RGB) again as
+  soon as the last one lands, on a connection of its own, at the phase of the
+  page (§13.4) stepped per request. Each texture is kept with the document
+  rect it was asked of, so a scroll moves its tone with the page, and the
+  newest two are crossfaded in lightness over the stream's own interval.
+  The presenter composites into a target, then runs the site's last passes
+  over it every frame: the core (the flagged ink on the CSS grid, grown
+  along rows by a cell and by a pixel each way, as the site grows vouched
+  marks), the dots pass (per lattice centre, whether any pixel it can print
+  lies in the core) and the print pass (off the core and a cut dot, the
+  texture's tone at the row's share, `(1 - keepLuma)(Lpaper - L)/span` with
+  the page's own paper at the pixel, screened in the ink drum by the tile
+  anchored to the document; the composite as it is everywhere else, its
+  colour effects kept; nothing on the ink paper, which the site prints
+  solid). The composite a texture is asked of is read back through a
+  pixel buffer under a fence, never waited on. The screen's cell is the row's, in
+  CSS px, so the pitch is the site's at any device ratio.
+- **The model's time goes to the texture.** A separated look does not drift
+  its keyframes (§13.4): its live diffusion is the texture stream, and the
+  renderer is left free to paint it at its rate (about 80 ms a texture on
+  the reference machine, so about twelve a second). The stream asks only
+  while every wanted keyframe is held and the painter is idle - strictly
+  below every wanted frame, as drift was - never while the page is hidden,
+  and under reduced motion only when the viewport has moved off the last
+  texture, at a still phase. The phase is the wall clock over the site's
+  24 s loop (`LIVE_PERIOD_S`), so the churn's speed is the site's whatever
+  the service's rate.
+
+**The dotted face and the solid press.** The site's riso rests an answer's
+frame in dots and fills a hovered one solid. On the canvas the hover is the
+painted variant (§13.5), whose fill the guide inks: a hovered answer prints
+in the ink drum, solid, and its resting face prints the model's shade as
+dots, both through the one print.
+
+**A22 the print.** Browser, with the stand-in painting a known grain under
+known ink and a known texture, on a separated look, at rest (no crossfade,
+pose, fade or wash acting): every presented pixel lies on a paper-to-drum
+segment of its frame's palette within the presenter's resampling; off the
+ink each screen dot is printed whole or cut whole; the dot centres lie on
+one document lattice across frame seams, and scrolling moves the dots with
+the page; with the texture stream on, the dot field changes at least ten
+times a second while the ink does not. The
+**print bench** (`print-bench.mjs`) sets the canvas beside the site's riso
+at one viewport and town and reports, region by region (the question's
+ground, the answers' frames, the bare paper), the off-ink dot coverage and
+the dot pitch in CSS px on each: the parity the owner judges by eye, as
+numbers. A2's own test runs on a look that prints none, so its markers pass
+unscreened.
 
 ### 13.3 The red drum
 
@@ -782,7 +913,8 @@ breathing. A successor needs a layer beside its predecessor, so the wanted
 set leaves one free (`present.spareLayers`), and a predecessor still leaving
 when the next lands gives way first.
 
-Drift runs only while a look other than plain is on, the document is visible
+Drift runs only while a look that prints no separation is on (a separated
+look's live diffusion is its texture stream, §13.2a), the document is visible
 and motion is not reduced (`drifting`; the gate is read at each order, and a
 visibility or motion change pumps). It is **strictly below every wanted
 frame**: the pump orders a missing frame first - under the viewport, ahead,
@@ -1290,3 +1422,4 @@ its own with the tests it adds.
 | Plan agent, fresh context, read-only | The desks on the canvas: tabs, locality acts, the frame plan under recompose, neutrality of the answers, the town default (§7, §8, §11) | 2026-09-28 | Incorporated |
 | Plan agent, fresh context, read-only | Parity with the readable homepage (§13): the frame grid and its joins, the byte budget, looks, the red drum and knockouts, drift, painted hover, overlays, plates, weights, A7 | 2026-09-29 | Incorporated |
 | Plan agent, fresh context, read-only | The settle for every ink (§13.1, bench34): the layer, a shift over a gain, the planes' partition, the twin's drum as a laid hint | 2026-09-29 | Incorporated |
+| Plan agent (second opinion), fresh context, read-only | The separation print (§13.2a): the worker seam, the package, the masked page, the plain look, the live texture stream, the presenter's passes and their cost, the renderer's sharing, the readback, A2 and A22 | 2026-09-30 | Incorporated |

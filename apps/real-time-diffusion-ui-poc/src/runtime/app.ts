@@ -9,6 +9,9 @@
  */
 
 import { localePath } from '@sync/civic/i18n/config';
+import { lightnessOf } from '@sync/print/lab';
+import { screenOf, type Screen } from '@sync/print/screen';
+import { offInkTone, screenReach } from '@sync/print/separate';
 import { reconnectDelayMs } from '@sync/civic/living-consensus/live';
 import {
   styleLabelsOf,
@@ -48,7 +51,9 @@ import {
   MODEL,
   press,
   printPalette,
+  lookPrint,
   rendererStyle,
+  rgbOf,
   type FontFile,
   type Look,
   type Surface,
@@ -167,6 +172,8 @@ import { heldBy, stageOf, type Stage } from './stage';
 import { RUNTIME } from './limits';
 import { browserMeasurer } from './measure';
 import { startPainter, type PainterOverlay } from './painter';
+import type { ShownPrint } from './riso';
+import { startTextureStream } from './texture-stream';
 import {
   createPresenter,
   type Held,
@@ -340,6 +347,42 @@ export async function main(): Promise<void> {
   ]);
   let presenter = createPresenter(canvas);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  // The live texture (§13.2a): the model's texture of the viewport, asked
+  // again as each lands, strictly below every wanted keyframe.
+  const stream = startTextureStream({
+    url: config.service,
+    sample: (width) => presenter.sample(width),
+    upload: (slot, bitmap) => {
+      presenter.texture(slot, bitmap);
+    },
+  });
+  /** The live print's terms for a screen and the page's palette, kept while the screen is the same. */
+  let printTerms: { readonly screen: Screen; readonly terms: Omit<ShownPrint, 'textures' | 'mix' | 'cssPerModel'> } | null =
+    null;
+  const livePrint = (now: number): ShownPrint | null => {
+    const screen = toneScreen();
+    if (!screen?.tile) return null;
+    if (printTerms?.screen !== screen) {
+      const palette = printPalette('paper');
+      const paper = rgbOf(palette.paper);
+      const ink = rgbOf(palette.ink);
+      printTerms = {
+        screen,
+        terms: {
+          paper,
+          ink,
+          cell: screen.cell,
+          keepLuma: screen.keepLuma,
+          tile: screen.tile,
+          reach: screenReach(
+            screen.cell,
+            offInkTone(screen.keepLuma, lightnessOf(...paper), lightnessOf(...ink), screen.cell)
+          ),
+        },
+      };
+    }
+    return { ...printTerms.terms, cssPerModel: 1 / grid.scale, ...stream.shown(now) };
+  };
 
   // The page, laid out for the grid.
   let grid: Grid = gridOf({ width: 1, height: 1 }, t.zoom, GRID_LIMITS);
@@ -361,6 +404,13 @@ export async function main(): Promise<void> {
   // The version of the votes section (§13.12): in the URL, read once; the homepage's own when absent.
   const version = readVersion(new URL(window.location.href));
   let catalogue: readonly StyleLabel[] = [];
+  /** The catalogue's body as the service sent it: the separations' screens are read from it (§13.2a). */
+  let styles: unknown = null;
+  /** The screen the look's live texture prints through, once the catalogue has named it (§13.2a). */
+  const toneScreen = (): Screen | null => {
+    const row = lookPrint(look).tone;
+    return row === null ? null : screenOf(styles, row);
+  };
   let controlOpen: boolean | null = null;
   let overlays: PainterOverlay[] = [];
   let overlayFrames: PlannedFrame[] = [];
@@ -1259,7 +1309,10 @@ export async function main(): Promise<void> {
     return driftNext(visible, (key) => held.get(key)?.phase, phase, RUNTIME.drift.phaseStep);
   };
 
+  /** Every wanted frame held whole and the painter idle: the live texture may ask (§13.2a). */
+  let wantedHeld = false;
   function pump() {
+    wantedHeld = false;
     if (lost || !laid || !painter.idle()) return;
     const wantedList = wantedNow();
     const missing = wantedList.find(
@@ -1271,6 +1324,7 @@ export async function main(): Promise<void> {
       : wantedList.find(
           (candidate) => held.get(candidate.key)?.provisional === true && !orders.has(candidate.key)
         );
+    wantedHeld = !missing && !converge && orders.size === 0;
     const drift = (missing ?? converge) ? null : driftNow();
     const next = missing ?? converge ?? drift?.frame;
     if (!next) return;
@@ -1291,6 +1345,7 @@ export async function main(): Promise<void> {
       frame: next,
       style: rendererStyle(next.surface, look),
       palette: printPalette(next.surface),
+      print: lookPrint(look).line,
       phase: at,
       state:
         derived?.kind === 'before'
@@ -1354,6 +1409,7 @@ export async function main(): Promise<void> {
   });
   canvas.addEventListener('webglcontextrestored', () => {
     presenter = createPresenter(canvas);
+    stream.clear();
     presenter.resize(canvas.width, canvas.height);
     presenter.allocate(
       Math.min(MODEL.maxSide, grid.width),
@@ -1423,6 +1479,7 @@ export async function main(): Promise<void> {
   const chooseLook = (next: Look) => {
     if (next === look) return;
     look = next;
+    stream.clear();
     window.history.replaceState(
       window.history.state,
       '',
@@ -1436,7 +1493,10 @@ export async function main(): Promise<void> {
     for (let attempt = 0; catalogue.length === 0 && !lost; attempt += 1) {
       try {
         const response = await fetch(endpoint, { headers: { accept: 'application/json' } });
-        if (response.ok) catalogue = styleLabelsOf(await response.json());
+        if (response.ok) {
+          styles = await response.json();
+          catalogue = styleLabelsOf(styles);
+        }
       } catch {
         // A service still starting: asked again after the backoff.
       }
@@ -1611,6 +1671,8 @@ export async function main(): Promise<void> {
     layoutMs: 0,
     /** The longest draw call: a GPU stall shows here, not in the upload. */
     drawMs: 0,
+    /** Live textures landed (§13.2a). */
+    textures: 0,
     gapAt: '',
     /** Frames the plan holds, and how many of them the presenter holds. */
     planned: 0,
@@ -2383,7 +2445,10 @@ export async function main(): Promise<void> {
       scale,
     }));
     const drawStarted = performance.now();
+    const scroll = { x: 0, y: interaction.scroll.y };
+    const print = livePrint(now);
     presenter.draw({
+      print,
       loops: loopsOn ? loops : [],
       stretches: loopsOn
         ? stretches.map(({ column, scale }) => ({
@@ -2398,7 +2463,7 @@ export async function main(): Promise<void> {
         : [],
       fadePulse,
       labelPhase,
-      scroll: { x: 0, y: interaction.scroll.y },
+      scroll,
       viewport: { width: grid.width, height: grid.height },
       frames: shown,
       poses,
@@ -2413,6 +2478,20 @@ export async function main(): Promise<void> {
           : null,
     });
     stats.drawMs = Math.max(stats.drawMs, performance.now() - drawStarted);
+    // The live texture asks only with every wanted keyframe held; hidden, not
+    // at all; under reduced motion only when the viewport has moved off it.
+    stream.pump(
+      !print || !wantedHeld || document.visibilityState !== 'visible'
+        ? 'off'
+        : reducedMotion.matches
+          ? 'still'
+          : 'live',
+      toneScreen(),
+      lookPrint(look).tone ?? '',
+      { x: scroll.x, y: scroll.y, width: grid.width, height: grid.height },
+      now
+    );
+    stats.textures = stream.landed();
   };
   requestAnimationFrame(tick);
 }

@@ -43,6 +43,8 @@ export interface PainterOrder {
   readonly phase: number;
   /** The hovered choice the sketch prints, for a variant (§13.5). */
   readonly state: GuideState;
+  /** Whether the keyframe is printed line-only through the separation (§13.2a); else shown as painted. */
+  readonly print: boolean;
   readonly deadlineMs: number;
   readonly generation: number;
   /**

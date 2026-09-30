@@ -41,6 +41,29 @@ export const LOOK_ROWS = {
   woodcut: 'woodcut-look',
 } as const satisfies Record<Exclude<Look, 'plain'>, RendererStyle>;
 
+/** How a look's keyframes are shown (docs/REAL_TIME_DIFFUSION_UI.md §13.2a). */
+export interface LookPrint {
+  /** Printed line-only through the separation: the model's letters in the drums, the paper flat. */
+  readonly line: boolean;
+  /** The catalogue row whose screen the live texture's tone prints through; none, no dots. */
+  readonly tone: string | null;
+}
+
+/**
+ * The print each look takes: the plain look and riso print their keyframes
+ * line-only, riso screens the live texture's tone over them as the site's
+ * riso does, and the blend looks show their material as painted.
+ */
+export const LOOK_PRINTS = {
+  plain: { line: true, tone: null },
+  riso: { line: true, tone: 'riso' },
+  press: { line: false, tone: null },
+  clay: { line: false, tone: null },
+  woodcut: { line: false, tone: null },
+} as const satisfies Record<Look, LookPrint>;
+
+export const lookPrint = (look: Look): LookPrint => LOOK_PRINTS[look];
+
 /**
  * The site's surfaces, each painted as one of the renderer's materials. The
  * site's second paper and its desk are the same sheet a shade warmer, so they
@@ -129,6 +152,13 @@ const channel = (hex: string, index: number): number =>
     hex.length === 4 ? hex.charAt(index + 1).repeat(2) : hex.slice(1 + index * 2, 3 + index * 2),
     16
   );
+
+/** A hex colour's bytes. */
+export const rgbOf = (hex: string): readonly [number, number, number] => [
+  channel(hex, 0),
+  channel(hex, 1),
+  channel(hex, 2),
+];
 
 /** sRGB to linear light (WCAG's relative luminance). */
 const LINEAR = { knee: 0.03928, slope: 12.92, lift: 0.055, gamma: 2.4 } as const;
