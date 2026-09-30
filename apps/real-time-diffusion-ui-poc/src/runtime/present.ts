@@ -18,7 +18,13 @@ import type { HandoffPose } from '../engine/motion/handoff';
 import type { Rgb } from '../engine/motion/mix';
 import type { Affine } from '../engine/motion/palette';
 import type { Rect } from '../layout';
-import { createFadeMap, fadeLayout, type FadeCell } from './fade-map';
+import {
+  createFadeMap,
+  FADE_ENTRY_BITS,
+  FADE_ENTRY_LIMIT,
+  fadeLayout,
+  type FadeCell,
+} from './fade-map';
 import { RUNTIME } from './limits';
 
 /** A held keyframe: a layer of the array. */
@@ -135,6 +141,8 @@ export interface ShownLoop {
   readonly outer: number;
   readonly weight: number;
   readonly map: Affine;
+  /** The sheer its element lies under, by index (0 none): its weight takes the sheer's share at each pixel. */
+  readonly sheer: number;
 }
 
 /**
@@ -150,6 +158,12 @@ export interface ShownFades {
   readonly height: number;
   readonly cells: readonly FadeCell[];
   readonly entries: readonly { readonly map: Affine; readonly paper: Rgb }[];
+  /** The sheers cells lie under, by index from 1: each one's box, alpha and ramps (`Sheer`). */
+  readonly sheers: readonly {
+    readonly rect: Rect;
+    readonly alpha: number;
+    readonly feather: { readonly x: number; readonly y: number };
+  }[];
   readonly gate: { readonly from: number; readonly to: number };
 }
 
@@ -188,7 +202,7 @@ void main() {
 const FIXED_VECTORS = 8;
 /** A loop's vectors in the `Loops` block: its geometry, its space, layer and weight, its palette map. */
 const LOOP_VECTORS = 5;
-const { loops: LOOPS, fadeEntries: FADE_ENTRIES } = RUNTIME.present;
+const { loops: LOOPS, fadeEntries: FADE_ENTRIES, sheers: SHEERS } = RUNTIME.present;
 /** A fade table entry's vectors: its ink map's three columns with their offsets, and its paper. */
 const FADE_VECTORS = 4;
 /** The entries' factors, four a vector. */
@@ -244,8 +258,20 @@ layout(std140) uniform Loops {
   vec4 fadeGate;
   vec4 fadeTable[${FADE_ENTRIES * FADE_VECTORS}];
   vec4 fadePulse[${FADE_PULSE_VECTORS}];
+  // The sheers: each one's box, then its alpha and its ramps' shares of each axis.
+  vec4 sheerRect[${SHEERS}];
+  vec4 sheerSpec[${SHEERS}];
 };
 uniform highp sampler2D fadeMap;
+// The share of what lies under a sheer that shows at a document point:
+// 1 - alpha h v, each ramp rising from its edge over its share of the axis.
+float sheerShare(int i, vec2 at) {
+  vec4 box = sheerRect[i];
+  vec4 spec = sheerSpec[i];
+  vec2 inside = min(at - box.xy, box.xy + box.zw - at);
+  vec2 ramp = clamp(inside / max(spec.yz * box.zw, vec2(1e-6)), 0.0, 1.0);
+  return 1.0 - spec.x * ramp.x * ramp.y;
+}
 // The handoff: the stage's lag, the site layer's scale and pivot on screen;
 // its shadow's offset, sigma and alpha, and whether it runs; the shadow's
 // ink; the stage's bottom in the document and the bare strip above and below it.
@@ -468,8 +494,10 @@ ${
         ivec2(int(column * fadeInfo.z + cellAt.x), int(cellAt.y - column * fadeInfo.y)),
         0
       ).rg;
-      int entry = int(cell.y * 255.0 + 0.5);
-      if (cell.x < 1.0 || entry > 0) {
+      int green = int(cell.y * 255.0 + 0.5);
+      int entry = green & ${FADE_ENTRY_LIMIT - 1};
+      int sheer = green >> ${FADE_ENTRY_BITS};
+      if (cell.x < 1.0 || green > 0) {
         int k = entry * ${FADE_VECTORS};
         vec4 c0 = fadeTable[k];
         vec4 c1 = fadeTable[k + 1];
@@ -479,7 +507,8 @@ ${
         vec3 off = abs(base - p);
         float gate = smoothstep(fadeGate.x, fadeGate.y, max(max(off.r, off.g), off.b));
         float pulse = dot(fadePulse[entry / 4], vec4(equal(ivec4(entry % 4), ivec4(0, 1, 2, 3))));
-        shown = mix(base, p + (inked - p) * cell.x * pulse, gate);
+        float share = sheer > 0 ? sheerShare(sheer - 1, onDocument.at) : 1.0;
+        shown = mix(base, p + (inked - p) * cell.x * pulse * share, gate);
       }
     }
   }
@@ -501,6 +530,7 @@ ${
       float within = clamp((g.w - d) / aa + 0.5, 0.0, 1.0);
       if (g.z > 0.0) within *= clamp((d - g.z) / aa + 0.5, 0.0, 1.0);
       float k = f.z * within;
+      if (f.w > 0.0) k *= sheerShare(int(f.w + 0.5) - 1, loopRead.at);
       if (k <= 0.0) continue;
       vec4 c0 = loopData[i * ${LOOP_VECTORS} + 2];
       vec4 c1 = loopData[i * ${LOOP_VECTORS} + 3];
@@ -608,8 +638,10 @@ const LOOP_HEAD = 4;
 const LOOP_BYTES = (LOOP_HEAD + LOOPS * LOOP_VECTORS * 4) * 4;
 /** The fades' factors' place in the block, bytes: after the loops, the fades' info, gate and table. */
 const FADE_PULSE_AT = LOOP_BYTES + (2 + FADE_ENTRIES * FADE_VECTORS) * 4 * 4;
-/** The fades' part of the block, after the loops: its info, its gate, its table, its factors. */
-const FADE_BYTES = FADE_PULSE_AT - LOOP_BYTES + FADE_PULSE_VECTORS * 4 * 4;
+/** The sheers' place in the block, bytes: after the factors. */
+const FADE_SHEER_AT = FADE_PULSE_AT + FADE_PULSE_VECTORS * 4 * 4;
+/** The fades' part of the block, after the loops: its info, its gate, its table, its factors, its sheers. */
+const FADE_BYTES = FADE_SHEER_AT - LOOP_BYTES + SHEERS * 2 * 4 * 4;
 
 /**
  * The entries' factors as the block holds them, written into `into`: each
@@ -644,6 +676,11 @@ export function fadeBlock(
     });
     block.set([paper[0] / CODE_VALUES, paper[1] / CODE_VALUES, paper[2] / CODE_VALUES, 1], at + 12);
   });
+  const sheersAt = (FADE_SHEER_AT - LOOP_BYTES) / 4;
+  fades.sheers.slice(0, SHEERS).forEach(({ rect, alpha, feather }, i) => {
+    block.set([rect.x, rect.y, rect.width, rect.height], sheersAt + i * 4);
+    block.set([alpha, feather.x, feather.y, 0], sheersAt + (SHEERS + i) * 4);
+  });
   return block;
 }
 
@@ -667,7 +704,7 @@ export function loopData(
         loop.space === 'viewport' ? 1 : 0,
         LOOP_LAYERS[loop.layer],
         Math.min(1, Math.max(0, loop.weight)),
-        0,
+        loop.space === 'document' ? loop.sheer : 0,
       ],
       at + 4
     );

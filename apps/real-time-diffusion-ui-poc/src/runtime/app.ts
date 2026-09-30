@@ -175,6 +175,7 @@ import {
   type ShownLoop,
   type ShownPose,
 } from './present';
+import { sheersOf } from '../paint/sheer';
 import { fadesOf, shownFades } from './fades';
 import { loopsOf, type LoopBox, type Pulse } from './loops';
 import { scrollMax } from './scroll';
@@ -878,11 +879,15 @@ export async function main(): Promise<void> {
     // The fades (docs/RTD_ANIMATION.md §4), drawn into the presenter's map when they change.
     const fades = shownFades(
       fadesOf(laid, measurer, t.direction, GRID_LIMITS.grid),
+      sheersOf(laid).list,
       pressRgb,
       laid.rect,
       GRID_LIMITS.grid,
-      RUNTIME.present.fadeEntries,
-      RUNTIME.present.fadeGate
+      {
+        entries: RUNTIME.present.fadeEntries,
+        sheers: RUNTIME.present.sheers,
+        gate: RUNTIME.present.fadeGate,
+      }
     );
     const fadesKey = JSON.stringify(fades.shown);
     if (fadesKey !== drawnFades) {
@@ -1718,6 +1723,7 @@ export async function main(): Promise<void> {
       weight: number;
       values: Readonly<Record<WashValue, number>>;
       map: Affine;
+      sheer: number;
     }[],
     /** Whether the nav dock stands over the page (§13.6). */
     dock: 'hidden' as 'hidden' | 'shown',
@@ -2298,6 +2304,7 @@ export async function main(): Promise<void> {
               outer,
               weight,
               map: paletteMap(ground, { ...ground, back: pressRgb(wash.tint) }),
+              sheer: box.sheer,
             },
           },
         ];
@@ -2316,6 +2323,7 @@ export async function main(): Promise<void> {
       weight: loop.weight,
       values,
       map: loop.map,
+      sheer: loop.sheer,
     }));
     const drawStarted = performance.now();
     presenter.draw({

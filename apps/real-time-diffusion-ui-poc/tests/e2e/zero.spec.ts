@@ -155,10 +155,16 @@ interface Stats {
       readonly rect: { x: number; y: number; width: number; height: number };
       readonly alpha: number;
       readonly entry: number;
+      readonly sheer: number;
     }[];
     readonly entries: readonly {
       readonly map: { readonly m: readonly number[]; readonly b: readonly number[] };
       readonly paper: readonly [number, number, number];
+    }[];
+    readonly sheers: readonly {
+      readonly rect: { x: number; y: number; width: number; height: number };
+      readonly alpha: number;
+      readonly feather: { readonly x: number; readonly y: number };
     }[];
     readonly gate: { readonly from: number; readonly to: number };
   } | null;
@@ -174,6 +180,8 @@ interface Stats {
     readonly weight: number;
     readonly values: { readonly spread: number; readonly scale: number; readonly alpha: number };
     readonly map: { readonly m: readonly number[]; readonly b: readonly number[] };
+    /** The sheer it lies under, by index in the fades' (0 none). */
+    readonly sheer: number;
   }[];
   /** The handoff's stage: its section, what it declares, where the site layer starts, its bare strip. */
   readonly stage: {
@@ -712,6 +720,20 @@ const read = (helper: Page, png: Buffer, between: readonly [Rgb, Rgb]) =>
  * keyframes, decoded to ImageBitmaps, into the frame array; allocation
  * (`texStorage3D`) carries no pixels.
  */
+/**
+ * A sheer's share at a document point, by its index in the fades' (0 none):
+ * 1 - alpha h v, each ramp rising from its edge over its share of the axis.
+ */
+const sheerShare = (fades: Stats['fades'], sheer: number, x: number, y: number) => {
+  const under = fades?.sheers[sheer - 1];
+  if (!under) return 1;
+  const { rect, alpha, feather } = under;
+  const ramp = (inside: number, span: number) => Math.min(1, Math.max(0, inside / span));
+  const h = ramp(Math.min(x - rect.x, rect.x + rect.width - x), feather.x * rect.width);
+  const v = ramp(Math.min(y - rect.y, rect.y + rect.height - y), feather.y * rect.height);
+  return 1 - alpha * h * v;
+};
+
 const countUploads = () => {
   const record = { sources: [] as string[], other: 0 };
   (globalThis as { __uploads?: typeof record }).__uploads = record;
@@ -1626,7 +1648,14 @@ test.describe('the canvas homepage', () => {
             const shown = level(on, x, y);
             const band = d > inner + 1 && d < outer - 1;
             if (!band && d >= inner - 1 && d <= outer + 1) continue;
-            const expected = band ? predicted(under, pulse.map, pulse.weight) : under;
+            // Under a sheer, the wash's weight takes its share at the pixel.
+            const share = sheerShare(
+              at.fades,
+              pulse.sheer,
+              (x + 0.5) / s,
+              (y + 0.5) / s + at.scrollY
+            );
+            const expected = band ? predicted(under, pulse.map, pulse.weight * share) : under;
             if (!within(shown, expected, 2))
               misses.push({
                 ms,
@@ -1751,18 +1780,24 @@ test.describe('the canvas homepage', () => {
     const cellAt = (x: number, y: number) => {
       const cx = Math.floor(x / cell);
       const cy = Math.floor(y / cell);
-      let found: { alpha: number; entry: number } = { alpha: 1, entry: 0 };
-      for (const { rect, alpha, entry } of fades.cells) {
+      let found: { alpha: number; entry: number; sheer: number } = {
+        alpha: 1,
+        entry: 0,
+        sheer: 0,
+      };
+      for (const { rect, alpha, entry, sheer } of fades.cells) {
         if (
           cx >= Math.floor(rect.x / cell) &&
           cx < Math.ceil((rect.x + rect.width) / cell) &&
           cy >= Math.floor(rect.y / cell) &&
           cy < Math.ceil((rect.y + rect.height) / cell)
         )
-          found = { alpha, entry };
+          found = { alpha, entry, sheer };
       }
       return found;
     };
+    // A sheer's share at a document point: 1 - alpha h v, each ramp from its edge over its share of the axis.
+    const shareAt = (sheer: number, x: number, y: number) => sheerShare(fades, sheer, x, y);
     const level = (shot: { width: number; data: number[] }, x: number, y: number) =>
       [0, 1, 2].map((c) => shot.data[(y * shot.width + x) * 4 + c] ?? 0);
     const smooth = (from: number, to: number, v: number) => {
@@ -1816,11 +1851,15 @@ test.describe('the canvas homepage', () => {
       const misses: string[] = [];
       let faded = 0;
       let pulsed = 0;
+      let sheered = 0;
       for (const [x, y] of points) {
         if (!clear(x, y)) continue;
-        const { alpha, entry } = cellAt((x + 0.5) / s, (y + 0.5) / s + rtd.scrollY);
+        const mx = (x + 0.5) / s;
+        const my = (y + 0.5) / s + rtd.scrollY;
+        const { alpha, entry, sheer } = cellAt(mx, my);
         const under = level(off, x, y);
-        const want = expected(under, alpha, entry);
+        const want = expected(under, alpha * shareAt(sheer, mx, my), entry);
+        if (sheer > 0) sheered += 1;
         const got = level(on, x, y);
         if (alpha < 1 || entry > 0) faded += 1;
         if ((pulse[entry] ?? 1) < 1) pulsed += 1;
@@ -1829,13 +1868,16 @@ test.describe('the canvas homepage', () => {
             `${x},${y} a=${alpha.toFixed(2)} e=${entry} got=${got.join(',')} want=${want.map(Math.round).join(',')}`
           );
       }
-      return { misses, faded, pulsed };
+      return { misses, faded, pulsed, sheered };
     };
     // At nought every animated fade stands at its base.
     expect(pulse.every((factor) => factor === 1)).toBe(true);
     const still = lattice(off, on);
     expect(still.misses.slice(0, 8)).toEqual([]);
     expect(still.faded).toBeGreaterThan(20);
+    // The claim's sheer paper: the field under it shows at its share, per pixel.
+    expect(fades.sheers).toHaveLength(1);
+    expect(still.sheered).toBeGreaterThan(20);
 
     // The gauges pulse as the site's do: each factor is the site's
     // animation paused at the same time (Web Animations), and at the trough

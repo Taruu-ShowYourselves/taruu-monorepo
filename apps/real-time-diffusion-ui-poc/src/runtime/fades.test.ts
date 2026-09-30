@@ -1,6 +1,6 @@
 import { loadYoga, type Yoga } from 'yoga-layout/load';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { box, ground, inked, runsOf, text, theme, veil, type Fade } from '../components';
+import { box, ground, inked, runsOf, sheer, text, theme, veil, type Fade } from '../components';
 import { layout, type Element } from '../layout';
 import { VEIL_FLOOR } from '../paint/contract';
 import { NO_DESKS } from '../pages/desks';
@@ -8,6 +8,7 @@ import { homePage } from '../pages/home';
 import { NO_FIELD } from '../pages/intro';
 import { tableMeasurer } from '../text';
 import { CSS_TIMING } from '../tokens';
+import { sheersOf } from '../paint/sheer';
 import { fadesOf, shownFades } from './fades';
 
 let yoga: Yoga;
@@ -85,12 +86,49 @@ describe('the fades', () => {
     expect(gauge!.pulses.map(({ id }) => id)).toEqual(['gauge']);
     expect(gauge!.alpha).toBeCloseTo(0.6);
     expect(still!.pulses).toEqual([]);
-    const shown = shownFades(fades, () => [255, 255, 255], laid.rect, 8, 32, { from: 64, to: 128 });
+    const shown = shownFades(fades, [], () => [255, 255, 255], laid.rect, 8, {
+      entries: 32,
+      sheers: 1,
+      gate: { from: 64, to: 128 },
+    });
     const [gaugeCell, stillCell] = shown.shown.cells;
     expect(gaugeCell!.entry).not.toBe(stillCell!.entry);
     expect(shown.pulses[gaugeCell!.entry]!.map(({ id }) => id)).toEqual(['gauge']);
     expect(shown.pulses[stillCell!.entry]).toEqual([]);
     expect(shown.pulses).toHaveLength(shown.shown.entries.length);
+  });
+
+  it('lists again under a sheer every rect painted before it that it meets, in order and marked, and none it leaves under the floor; what paints after covers them', () => {
+    const wash = { alpha: 0.74, feather: { x: 0.13, y: 0.15 } };
+    const laid = laidOf([
+      // Near the sheer's edge, faded and plain; in its core, a line it leaves under the floor.
+      at(4, [veil(0.6, {}, [line('edge')])]),
+      box({ position: 'absolute', inset: { top: 200, left: 0 }, width: 60 }, [line('plain')]),
+      box({ position: 'absolute', inset: { top: 190, left: 150 }, width: 100 }, [line('core')]),
+      sheer(wash, { position: 'absolute', inset: { all: 0 } }, []),
+      at(10, [line('over')]),
+    ]);
+    const fades = fadesOf(laid, measurer, 'ltr', 8);
+    const marked = fades.filter(({ sheer: under }) => under === 1);
+    expect(marked.map(({ alpha }) => alpha)).toEqual([0.6, 1]);
+    // No rect in the core, and none for the sheer itself.
+    expect(fades.some(({ rect }) => rect.x > 100 && rect.y > 150 && rect.y < 250)).toBe(false);
+    expect(fades.some(({ rect }) => rect.width === 400 && rect.height === 400)).toBe(false);
+    // The claim's line over them covers after them.
+    const last = fades.at(-1)!;
+    expect(last).toMatchObject({ alpha: 1, sheer: 0 });
+    expect(fades.indexOf(last)).toBeGreaterThan(fades.indexOf(marked.at(-1)!));
+    // A marked rect always takes an entry, whatever its share.
+    const sheers = sheersOf(laid).list;
+    const shown = shownFades(fades, sheers, () => [255, 255, 255], laid.rect, 8, {
+      entries: 32,
+      sheers: 1,
+      gate: { from: 64, to: 128 },
+    });
+    const cells = shown.shown.cells.filter(({ sheer: under }) => under === 1);
+    expect(cells).toHaveLength(2);
+    for (const { entry } of cells) expect(entry).toBeGreaterThan(0);
+    expect(shown.shown.sheers).toEqual([{ rect: sheers[0]!.rect, ...wash }]);
   });
 
   it("reads the opening's field at the ledger's 0.62 times each reading's own share, and the claim over it as it is", () => {

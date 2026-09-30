@@ -34,6 +34,7 @@ import { drawInstrument } from './instruments';
 import { drawMark } from './marks';
 import { drawPicture, type Plate } from './pictures';
 import { drawPlate } from './plates';
+import { sheerHides, sheersOf, type Sheers } from './sheer';
 
 /**
  * What is painted beyond the tree: the choice printed in a state, and which
@@ -177,13 +178,16 @@ function drawBox(
   frame: Rect,
   paint: PaintContext,
   state: GuideState,
-  variant: Variant
+  variant: Variant,
+  sheers: Sheers
 ): void {
   if (!intersects(box.rect, frame)) return;
   if (box.element.id !== undefined && state.unprinted?.includes(box.element.id)) return;
   const meta = metaOf(box.element);
   const { rect } = box;
   if (meta?.role === 'veil' && !prints(meta.alpha)) return;
+  // An ink box a sheer painted after it leaves under the floor prints nothing.
+  if (sheerHides(sheers, box)) return;
   if (meta?.role === 'choice') {
     const painted =
       state.painted !== null && state.painted.id === box.element.id ? state.painted.state : null;
@@ -242,7 +246,8 @@ function drawBox(
     context.strokeStyle = GLYPH_INK;
     outline(context, rect, meta.weight, meta.radius);
   } else if (meta?.role === 'paper') {
-    cover(context, rect);
+    // A sheer lays no paper: what it leaves above the floor prints, and the fades give the share back.
+    if (!meta.sheer) cover(context, rect);
   } else if (meta?.role === 'dot') {
     context.fillStyle = INKS[meta.ink];
     context.beginPath();
@@ -259,7 +264,7 @@ function drawBox(
   } else if (box.lines) {
     drawLines(context, box, box.lines, paint, variant.ink, variant.underline);
   }
-  for (const child of box.children) drawBox(context, child, frame, paint, state, variant);
+  for (const child of box.children) drawBox(context, child, frame, paint, state, variant, sheers);
 }
 
 /**
@@ -360,6 +365,6 @@ export function drawGuide(
   context.textBaseline = 'alphabetic';
   context.save();
   context.translate(-frame.x, -frame.y);
-  drawBox(context, laid, frame, paint, state, PLAIN);
+  drawBox(context, laid, frame, paint, state, PLAIN, sheersOf(laid));
   context.restore();
 }

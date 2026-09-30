@@ -134,8 +134,8 @@ export type Meta =
       /** Rounded corners (the site's card and pill radii), px. */
       readonly radius?: number;
     }
-  /** A paper wash: covers what lies under it, no outline. */
-  | { readonly role: 'paper' }
+  /** A paper wash: covers what lies under it, no outline; a sheer one shows it through (`Sheer`). */
+  | { readonly role: 'paper'; readonly sheer?: Sheer }
   /**
    * A filled box: its rect in the named ink, its glyphs punched out of the
    * fill so they print as paper (a knockout, §13.3). Only the ink and the red
@@ -283,6 +283,17 @@ export interface Wash {
   readonly width: number;
   readonly loop: LoopSpec<WashValue>;
   readonly held: Readonly<Record<WashValue, number>> | null;
+}
+
+/**
+ * A paper the site lays translucent (docs/RTD_ANIMATION.md §4): at `alpha`,
+ * under two linear ramps intersected, each edge dissolving over `feather`
+ * of its axis (the claim's wash, `.thesisCopy::before`), so what lies under
+ * it shows at `1 − alpha h(x) v(y)`.
+ */
+export interface Sheer {
+  readonly alpha: number;
+  readonly feather: { readonly x: number; readonly y: number };
 }
 
 /** What a fade's loop moves: its opacity. */

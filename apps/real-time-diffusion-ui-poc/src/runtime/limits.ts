@@ -18,7 +18,7 @@ const PRESENCE_BOXES = 2;
 
 export const RUNTIME = {
   /** Bumped when any row changes: a keyframe made under another version is stale. */
-  version: 5,
+  version: 6,
   boot: {
     /**
      * The picture plates are read with the layout engine before the first
@@ -91,6 +91,11 @@ export const RUNTIME = {
      * step on it (the fades probe, docs/RTD_ANIMATION.md §4).
      */
     fadeGate: { from: 64, to: 128 },
+    /**
+     * Sheer papers the fades evaluate (docs/RTD_ANIMATION.md §4): the
+     * homepage lays one, the claim's wash; the map's green holds up to seven.
+     */
+    sheers: 1,
   },
   damage: {
     /**

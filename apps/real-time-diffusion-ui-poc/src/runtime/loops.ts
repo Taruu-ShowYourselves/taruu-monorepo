@@ -20,6 +20,7 @@ import { cubicBezier, steps, type Ease } from '../engine/motion/easing';
 import type { Loop } from '../engine/motion/loop';
 import type { Element, Laid } from '../layout';
 import { prints } from '../paint/contract';
+import { sheerHides, sheerOver, sheersOf } from '../paint/sheer';
 import type { Surface } from '../tokens';
 import type { FrameSpace } from './frames';
 import { fillOf, groundOf, type Ground } from './hit';
@@ -38,6 +39,8 @@ export interface LoopBox {
   readonly opacity: number;
   /** The animated fades over it, whose values its weight takes each frame. */
   readonly pulses: readonly Pulse[];
+  /** The sheer painted after it that it lies under, by index (0 none): its weight takes the share at each pixel. */
+  readonly sheer: number;
 }
 
 /**
@@ -81,6 +84,7 @@ export const pulsesUnder = (pulses: readonly Pulse[], element: Element): readonl
 /** Every loop declared under `laid`, in paint order; an overlay root's under its own id. */
 export function loopsOf(laid: Laid, space: FrameSpace = 'document', overlay?: string): LoopBox[] {
   const loops: LoopBox[] = [];
+  const sheers = sheersOf(laid);
   const visit = (
     box: Laid,
     surface: Surface,
@@ -91,6 +95,8 @@ export function loopsOf(laid: Laid, space: FrameSpace = 'document', overlay?: st
   ) => {
     const meta = metaOf(box.element);
     if (meta?.role === 'veil' && !prints(meta.alpha)) return;
+    // A mark a sheer leaves under the floor is not printed, and neither is its loop.
+    if (sheerHides(sheers, box)) return;
     // A printed veil prints in full ink, so its share, like a fade's, is the
     // layer's to lend; an ink veil is a colour, and lays no opacity on a wash.
     const opacity =
@@ -115,6 +121,7 @@ export function loopsOf(laid: Laid, space: FrameSpace = 'document', overlay?: st
         ground: groundOf(within, filled),
         opacity,
         pulses,
+        sheer: space === 'document' ? (sheerOver(sheers, box)?.index ?? 0) : 0,
       });
     }
     for (const child of box.children) visit(child, within, inSection, filled, opacity, pulses);

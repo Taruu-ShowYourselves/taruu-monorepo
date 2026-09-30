@@ -17,6 +17,7 @@ import type {
   Meta,
   Motion,
   Press,
+  Sheer,
   StateInk,
   Target,
 } from './meta';
@@ -403,6 +404,14 @@ export const card = (
 /** A wash of paper under its children, covering what lies beneath it. */
 export const ground = (style: Style, children: readonly Element[], named: Named = {}): BoxElement =>
   box(style, children, { ...named, meta: { role: 'paper' } });
+
+/** A sheer paper: the paper laid translucent over what is painted before it, its edges dissolving. */
+export const sheer = (
+  spec: Sheer,
+  style: Style,
+  children: readonly Element[],
+  named: Named = {}
+): BoxElement => box(style, children, { ...named, meta: { role: 'paper', sheer: spec } });
 
 /** A filled box: `ink` over its rect (rounded where the site rounds it), its glyphs punched to paper. */
 export const filled = (

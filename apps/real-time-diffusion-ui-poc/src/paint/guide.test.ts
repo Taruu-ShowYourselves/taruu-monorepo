@@ -4,6 +4,7 @@ import { loadYoga, type Yoga } from 'yoga-layout/load';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   accented,
+  box,
   card,
   choice,
   column,
@@ -20,6 +21,7 @@ import {
   plate,
   rule,
   runsOf,
+  sheer,
   text,
   theme,
   veil,
@@ -727,6 +729,34 @@ describe('the guide', () => {
     expect(pinAt).toBeLessThan(coverAt);
     expect(coverAt).toBeLessThan(labelAt);
     expect(calls[labelAt]?.composite).toBe('multiply');
+  });
+
+  it('lays no paper for a sheer, and prints what it covers only where it leaves it at or above the floor', () => {
+    const wash = { alpha: 0.74, feather: { x: 0.13, y: 0.15 } };
+    const pin = (top: number, left: number) =>
+      dot(12, 'red', { position: 'absolute', inset: { top, left } });
+    const page = box({ width: 800, height: 400 }, [
+      // At the sheer's edge (shown at 0.84) and in its core (0.26); one painted after it.
+      pin(10, 394),
+      pin(194, 394),
+      sheer(wash, { position: 'absolute', inset: { all: 0 } }, []),
+      pin(194, 200),
+    ]);
+    const laid = layout(page, { width: 800, direction: 'rtl' }, yoga, measurer);
+    const { context, calls } = recorder();
+    drawGuide(
+      context,
+      laid,
+      { x: 0, y: 0, width: 800, height: 400 },
+      { measurer, direction: 'rtl', zoom: t.zoom, sheet: sheets().sheet }
+    );
+    const covers = calls.filter((c) => c.op === 'fillRect' && c.composite === 'source-over');
+    expect(covers.map((c) => c.args)).toEqual([[0, 0, 800, 400]]);
+    const pins = calls.filter((c) => c.op === 'arc').map((c) => [c.args[0], c.args[1]]);
+    expect(pins).toEqual([
+      [400, 16],
+      [206, 200],
+    ]);
   });
 
   it('names the boxes that ink as the guide inks them: every box drawn alone inks iff it says so', () => {

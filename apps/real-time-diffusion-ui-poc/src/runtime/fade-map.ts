@@ -20,12 +20,26 @@ export interface FadeLayout {
   readonly columns: number;
 }
 
-/** A rect drawn into the map: the share that shows, its table entry (0 none). */
+/** A rect drawn into the map: the share that shows, its table entry (0 none), the sheer it lies under (0 none). */
 export interface FadeCell {
   readonly rect: Rect;
   readonly alpha: number;
   readonly entry: number;
+  readonly sheer: number;
 }
+
+/**
+ * The map's green holds a cell's table entry in its low bits and its
+ * sheer's index in the rest: the table holds at most `FADE_ENTRY_LIMIT`
+ * entries, and the map `FADE_SHEER_LIMIT` sheers.
+ */
+export const FADE_ENTRY_BITS = 5;
+export const FADE_ENTRY_LIMIT = 1 << FADE_ENTRY_BITS;
+export const FADE_SHEER_LIMIT = (1 << (8 - FADE_ENTRY_BITS)) - 1;
+
+/** A cell's green as the map stores it: its entry and its sheer, in a byte. */
+export const fadeGreen = (entry: number, sheer: number): number =>
+  (entry + (sheer << FADE_ENTRY_BITS)) / 255;
 
 /** How a document of `width` by `height` model px folds into a map no side of which passes `maxSide`; null where it cannot. */
 export function fadeLayout(
@@ -50,13 +64,13 @@ export const FADE_VERTEX = 4;
  */
 export function fadeQuads(cells: readonly FadeCell[], layout: FadeLayout): Float32Array {
   const pieces: number[] = [];
-  for (const { rect, alpha, entry } of cells) {
+  for (const { rect, alpha, entry, sheer } of cells) {
     const x0 = Math.max(0, Math.floor(rect.x / layout.cell));
     const x1 = Math.min(layout.across, Math.ceil((rect.x + rect.width) / layout.cell));
     const y0 = Math.max(0, Math.floor(rect.y / layout.cell));
     const y1 = Math.min(layout.total, Math.ceil((rect.y + rect.height) / layout.cell));
     if (x1 <= x0 || y1 <= y0) continue;
-    const stored = entry / 255;
+    const stored = fadeGreen(entry, sheer);
     for (let column = Math.floor(y0 / layout.rows); column * layout.rows < y1; column += 1) {
       const top = Math.max(y0, column * layout.rows) - column * layout.rows;
       const bottom = Math.min(y1, (column + 1) * layout.rows) - column * layout.rows;

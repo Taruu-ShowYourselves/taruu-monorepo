@@ -6,6 +6,7 @@ import { steps } from '../engine/motion/easing';
 import { loopAt } from '../engine/motion/loop';
 import { layout, walk, type Laid } from '../layout';
 import { prints } from '../paint/contract';
+import { sheerHides, sheersOf } from '../paint/sheer';
 import { NO_DESKS } from '../pages/desks';
 import { homePage } from '../pages/home';
 import { NO_FIELD } from '../pages/intro';
@@ -41,11 +42,16 @@ describe('loops', () => {
     });
     const laid = layout(page.root, { width: frame.width, direction: 'rtl' }, yoga, measurer);
     const pulses = loopsOf(laid).filter(({ id }) => id.endsWith(':pulse'));
-    // A reading whose depth puts it under the print floor has no head, and no pulse.
+    // A reading whose depth puts it under the print floor has no head, and no pulse; nor has
+    // one whose head the claim's sheer leaves under the floor.
+    const sheers = sheersOf(laid);
     const printed = [...walk(laid)].filter(
       (box) => box.element.id?.startsWith('field:') && metaOf(box.element)?.role === 'veil'
     );
-    expect(pulses.length).toBe(printed.filter((box) => prints(veilAlpha(box))).length);
+    expect(pulses.length).toBe(
+      printed.filter((box) => prints(veilAlpha(box)) && !sheerHides(sheers, box.children[0]!))
+        .length
+    );
     expect(pulses.length).toBeGreaterThan(0);
     const order = LEDGER_METRICS.map(({ key }) => `field:${key}:pulse`);
     pulses.forEach((pulse) => {

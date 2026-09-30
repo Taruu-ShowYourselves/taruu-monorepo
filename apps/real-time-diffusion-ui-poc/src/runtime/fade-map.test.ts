@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { FADE_VERTEX, fadeLayout, fadeQuads } from './fade-map';
+import { RUNTIME } from './limits';
+import {
+  FADE_ENTRY_LIMIT,
+  FADE_SHEER_LIMIT,
+  FADE_VERTEX,
+  fadeGreen,
+  fadeLayout,
+  fadeQuads,
+} from './fade-map';
 
 describe('the fade map', () => {
   it('folds a document taller than the largest texture into columns side by side', () => {
@@ -20,7 +28,7 @@ describe('the fade map', () => {
     expect(layout).toMatchObject({ across: 3, total: 10, rows: 6, columns: 2 });
     // Cells 1..3 across, 4..8 down: rows 4-5 in the first column, 0-2 in the second.
     const quads = fadeQuads(
-      [{ rect: { x: 9, y: 33, width: 14, height: 30 }, alpha: 0.5, entry: 3 }],
+      [{ rect: { x: 9, y: 33, width: 14, height: 30 }, alpha: 0.5, entry: 3, sheer: 1 }],
       layout
     );
     expect(quads.length).toBe(2 * 6 * FADE_VERTEX);
@@ -37,9 +45,20 @@ describe('the fade map', () => {
       [6, 2],
     ]);
     expect(quads[2]).toBeCloseTo(0.5);
-    expect(quads[3]).toBeCloseTo(3 / 255);
+    expect(quads[3]).toBeCloseTo((3 + FADE_ENTRY_LIMIT) / 255);
     expect(
-      fadeQuads([{ rect: { x: -40, y: 0, width: 10, height: 10 }, alpha: 1, entry: 0 }], layout)
+      fadeQuads(
+        [{ rect: { x: -40, y: 0, width: 10, height: 10 }, alpha: 1, entry: 0, sheer: 0 }],
+        layout
+      )
     ).toHaveLength(0);
+  });
+
+  it("holds a cell's entry and its sheer in one byte, the table and the sheers within their bits", () => {
+    expect(RUNTIME.present.fadeEntries).toBeLessThanOrEqual(FADE_ENTRY_LIMIT);
+    expect(RUNTIME.present.sheers).toBeLessThanOrEqual(FADE_SHEER_LIMIT);
+    expect(fadeGreen(FADE_ENTRY_LIMIT - 1, FADE_SHEER_LIMIT)).toBe(1);
+    const green = Math.round(fadeGreen(5, 2) * 255);
+    expect([green % FADE_ENTRY_LIMIT, Math.floor(green / FADE_ENTRY_LIMIT)]).toEqual([5, 2]);
   });
 });

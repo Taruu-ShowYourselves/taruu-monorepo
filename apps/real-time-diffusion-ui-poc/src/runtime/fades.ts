@@ -11,7 +11,11 @@
  * ink, a paper, an opaque frame, a fill - as it is. A fade the site
  * animates (the gauge's pulse) makes its region's α move and nothing else:
  * the region is drawn once, and its entry takes the fade's loop value each
- * frame. Pure: the presenter draws the list into its map.
+ * frame. A sheer paper (the claim's wash) is a fade of all painted before
+ * it: every rect walked before it that it meets is listed again after it,
+ * in order, marked with its index, and the presenter evaluates its share
+ * per pixel; what paints after it covers them as before. Pure: the
+ * presenter draws the list into its map.
  */
 
 import type { PressColor } from '@sync/design-tokens';
@@ -19,7 +23,8 @@ import { fadeOf, metaOf } from '../components';
 import type { Rgb } from '../engine/motion/mix';
 import { IDENTITY, paletteMap, type Affine } from '../engine/motion/palette';
 import type { Laid, Rect } from '../layout';
-import { closes, coverRects, veiled } from '../paint/inked';
+import { closes, coverRects, coversWhole, veiled } from '../paint/inked';
+import { sheerHides, sheersOf, type SheerAt } from '../paint/sheer';
 import type { Direction, Measurer } from '../text';
 import { INKS, type Surface } from '../tokens';
 import type { FadeCell } from './fade-map';
@@ -38,6 +43,8 @@ export interface FadeRect {
   readonly ink: 'soft' | 'faint' | null;
   /** The animated fades over it, whose values its α takes each frame. */
   readonly pulses: readonly Pulse[];
+  /** The sheer it lies under, by index, whose share its α takes at each pixel; 0 none. */
+  readonly sheer: number;
 }
 
 const meets = (a: Rect, b: Rect) =>
@@ -59,6 +66,9 @@ export function fadesOf(
 ): FadeRect[] {
   const out: FadeRect[] = [];
   const faded: Rect[] = [];
+  // Every rect in paint order, faded or not: what a sheer painted later lies over.
+  const walked: FadeRect[] = [];
+  const sheers = sheersOf(laid);
   const visit = (
     box: Laid,
     surface: Surface,
@@ -67,7 +77,7 @@ export function fadesOf(
     tint: FadeRect['ink'],
     pulsing: readonly Pulse[]
   ): void => {
-    if (veiled(box)) return;
+    if (veiled(box) || sheerHides(sheers, box)) return;
     const meta = metaOf(box.element);
     const veil = meta?.role === 'veil' ? meta : null;
     const alpha =
@@ -76,13 +86,26 @@ export function fadesOf(
     const within = meta?.role === 'section' ? meta.surface : surface;
     const ground = groundOf(within, fill);
     const pulses = pulsesUnder(pulsing, box.element);
+    const order = sheers.order.get(box);
+    const sheer = sheers.list.find((one) => one.order === order);
+    if (sheer)
+      for (const before of walked)
+        if (meets(before.rect, sheer.rect)) {
+          out.push({ ...before, sheer: sheer.index });
+          faded.push(before.rect);
+        }
+    const whole = coversWhole(box);
     for (const rect of coverRects(box, measurer, direction)) {
       if (alpha < 1 || ink !== null || pulses.length > 0) {
-        const region = padded(rect, pad);
-        out.push({ rect: region, alpha, ground, ink, pulses });
-        faded.push(region);
-      } else if (faded.some((region) => meets(region, rect)))
-        out.push({ rect, alpha: 1, ground, ink: null, pulses: [] });
+        const region: FadeRect = { rect: padded(rect, pad), alpha, ground, ink, pulses, sheer: 0 };
+        out.push(region);
+        faded.push(region.rect);
+        walked.push(region);
+      } else {
+        const plain: FadeRect = { rect, alpha: 1, ground, ink: null, pulses: [], sheer: 0 };
+        if (faded.some((region) => meets(region, rect))) out.push(plain);
+        walked.push(whole ? plain : { ...plain, rect: padded(rect, pad) });
+      }
     }
     if (closes(box)) return;
     const filled = fillOf(box) ?? fill;
@@ -97,15 +120,16 @@ export function fadesOf(
  * table entry for each ground, ink and set of animated fades a faded rect
  * prints under - the map of its ink (the identity for an opacity alone) and
  * its paper - with each entry's animated fades beside the table (entry 0 is
- * none). Past the table's size a rect draws as none and is counted.
+ * none), and the sheers the cells lie under. Past the table's size a rect
+ * draws as none, and past the sheers' a rect under none, each counted.
  */
 export function shownFades(
   fades: readonly FadeRect[],
+  sheers: readonly SheerAt[],
   rgbOf: (colour: PressColor) => Rgb,
   size: { readonly width: number; readonly height: number },
   cell: number,
-  capacity: number,
-  gate: ShownFades['gate']
+  limits: { readonly entries: number; readonly sheers: number; readonly gate: ShownFades['gate'] }
 ): {
   readonly shown: ShownFades;
   readonly pulses: readonly (readonly Pulse[])[];
@@ -115,8 +139,11 @@ export function shownFades(
   const entries: { map: Affine; paper: Rgb }[] = [{ map: IDENTITY, paper: [0, 0, 0] }];
   const pulsed: (readonly Pulse[])[] = [[]];
   let dropped = 0;
-  const cells = fades.map(({ rect, alpha, ground, ink, pulses }): FadeCell => {
-    if (alpha >= 1 && ink === null && pulses.length === 0) return { rect, alpha: 1, entry: 0 };
+  const cells = fades.map(({ rect, alpha, ground, ink, pulses, sheer }): FadeCell => {
+    const under = sheer <= limits.sheers ? sheer : 0;
+    if (under !== sheer) dropped += 1;
+    if (alpha >= 1 && ink === null && pulses.length === 0 && under === 0)
+      return { rect, alpha: 1, entry: 0, sheer: 0 };
     const key = [
       ground.back,
       ground.fore,
@@ -126,9 +153,9 @@ export function shownFades(
     ].join('|');
     let entry = keys.get(key);
     if (entry === undefined) {
-      if (entries.length >= capacity) {
+      if (entries.length >= limits.entries) {
         dropped += 1;
-        return { rect, alpha: 1, entry: 0 };
+        return { rect, alpha: 1, entry: 0, sheer: 0 };
       }
       const inks = {
         back: rgbOf(ground.back),
@@ -143,10 +170,20 @@ export function shownFades(
       });
       pulsed.push(pulses);
     }
-    return { rect, alpha, entry };
+    return { rect, alpha, entry, sheer: under };
   });
   return {
-    shown: { cell, width: size.width, height: size.height, cells, entries, gate },
+    shown: {
+      cell,
+      width: size.width,
+      height: size.height,
+      cells,
+      entries,
+      sheers: sheers
+        .slice(0, limits.sheers)
+        .map(({ rect, sheer }) => ({ rect, alpha: sheer.alpha, feather: sheer.feather })),
+      gate: limits.gate,
+    },
     pulses: pulsed,
     dropped,
   };

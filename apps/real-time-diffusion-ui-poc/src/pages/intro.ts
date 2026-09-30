@@ -42,7 +42,6 @@ import {
   column,
   dot,
   filled,
-  ground,
   inked,
   instrument,
   mark,
@@ -52,10 +51,12 @@ import {
   runsOf,
   section,
   text,
+  sheer,
   veil,
   type Fade,
   type Handoff,
   type Locale,
+  type Sheer,
   type Theme,
   type Wash,
 } from '../components';
@@ -500,7 +501,14 @@ const wordmark = (r: Rulers, words: IntroCopy, cssPx: number, lead: number, id: 
   );
 };
 
-/** The claim: wordmark, headline, standfirst, centred on the beat step, on its paper wash. */
+/**
+ * `.thesisCopy::before`: the paper at 0.74 behind the claim, its edges
+ * dissolving over 13% of its width and 15% of its height (two linear-gradient
+ * masks intersected), so the field shows through it.
+ */
+const CLAIM_WASH: Sheer = { alpha: 0.74, feather: { x: 0.13, y: 0.15 } };
+
+/** The claim: wordmark, headline, standfirst, centred on the beat step, on its sheer paper wash. */
 function claim(r: Rulers, locale: Locale, words: IntroCopy, wide: boolean): BoxElement {
   const opening = OPENING_COPY[locale];
   const step = r.fl(SIZES.beatStep) / r.t.zoom;
@@ -525,7 +533,8 @@ function claim(r: Rulers, locale: Locale, words: IntroCopy, wide: boolean): BoxE
     [
       ...(wide
         ? [
-            ground(
+            sheer(
+              CLAIM_WASH,
               {
                 position: 'absolute',
                 inset: { top: -washV, bottom: -washV, left: -washH, right: -washH },

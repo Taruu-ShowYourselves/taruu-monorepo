@@ -186,13 +186,18 @@ export function closes(box: Laid): boolean {
  * is under it as the site's later paint does.
  */
 export function coverRects(box: Laid, measurer: Measurer, direction: Direction): Rect[] {
+  return coversWhole(box) ? [box.rect] : inkRects(box, measurer, direction);
+}
+
+/** Whether a box lays its whole rect over what is under it: a paper (not a sheer one), an opaque frame, a fill, a choice standing filled. */
+export function coversWhole(box: Laid): boolean {
   const meta = metaOf(box.element);
-  const whole =
-    meta?.role === 'paper' ||
+  return (
+    (meta?.role === 'paper' && meta.sheer === undefined) ||
     meta?.role === 'fill' ||
     (meta?.role === 'frame' && meta.opaque === true) ||
-    (meta?.role === 'choice' && standing(meta)?.fill !== undefined);
-  return whole ? [box.rect] : inkRects(box, measurer, direction);
+    (meta?.role === 'choice' && standing(meta)?.fill !== undefined)
+  );
 }
 
 /** Every rect a subtree inks, a veil below the floor inking nothing under it. */
