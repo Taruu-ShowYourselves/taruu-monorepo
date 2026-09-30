@@ -15,6 +15,7 @@
   "dependencies": {
     "@sync/civic": "workspace:*",
     "@sync/design-tokens": "workspace:*",
+    "@sync/print": "workspace:*",
     "@sync/shared": "workspace:*",
     "bidi-js": "^1.1.0",
     "linebreak": "^1.1.0",

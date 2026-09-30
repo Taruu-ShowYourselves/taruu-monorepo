@@ -44,6 +44,7 @@
     "@sync/api-client": "workspace:*",
     "@sync/civic": "workspace:*",
     "@sync/design-tokens": "workspace:*",
+    "@sync/print": "workspace:*",
     "@sync/shared": "workspace:*",
     "@tailwindcss/postcss": "^4.3.3",
     "@upstash/ratelimit": "^2.0.8",

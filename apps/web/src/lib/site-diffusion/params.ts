@@ -1,3 +1,4 @@
+import { LIVE_PERIOD_S } from '@sync/print/screen';
 /**
  * Site Diffusion tuning (docs/SITE_DIFFUSION.md). One table; nothing in the
  * capture or display code carries a literal of its own.
@@ -21,7 +22,7 @@ export const SITE_DIFFUSION = {
    */
   captureFps: 60,
   /** One full turn of the service's noise loop, seconds. */
-  driftPeriodS: 24,
+  driftPeriodS: LIVE_PERIOD_S,
   /**
    * A frame not answered within this long is given up: the live page shows
    * until a fresh one lands. Several steady-state renders, so only a stalled

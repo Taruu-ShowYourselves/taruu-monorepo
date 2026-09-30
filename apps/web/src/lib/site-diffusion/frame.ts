@@ -1,3 +1,4 @@
+import { isShare, separateTermsOf, type SeparateTerms } from '@sync/print/screen';
 import { SITE_DIFFUSION } from './params';
 
 export interface Size {
@@ -32,14 +33,7 @@ export interface TextureTerms {
 }
 
 /** How a separated style prints (the service's style row): what a local print needs. */
-export interface SeparatePrint {
-  readonly kind: 'separate';
-  /** Distance between halftone dots, frame px; 0 = unscreened. */
-  readonly cell: number;
-  /** Share of the page's own lightness in the shown frame. */
-  readonly keepLuma: number;
-  /** The screen's order (`screen_ranks`), row-major (2·cell)²; empty when unscreened. */
-  readonly ranks: readonly number[];
+export interface SeparatePrint extends SeparateTerms {
   readonly texture?: TextureTerms;
 }
 
@@ -137,8 +131,6 @@ export interface RestyleStyle {
   readonly print?: StylePrint;
 }
 
-const isShare = (value: unknown): value is number =>
-  typeof value === 'number' && value >= 0 && value <= 1;
 
 /**
  * A style row's print terms. A row without a kind is a separated print (a
@@ -163,16 +155,8 @@ function parsePrint(value: unknown): StylePrint | undefined {
     if (typeof chromaHeadroom !== 'number' || chromaHeadroom < 0) return undefined;
     return { kind, keepLuma, keepChroma, chromaHeadroom, texture };
   }
-  if (kind !== 'separate') return undefined;
-  const { cell, ranks } = row;
-  if (typeof cell !== 'number' || !Number.isInteger(cell) || cell < 0) return undefined;
-  if (!Array.isArray(ranks) || !ranks.every((rank) => Number.isInteger(rank))) return undefined;
-  const print: SeparatePrint = {
-    kind,
-    cell,
-    keepLuma,
-    ranks: ranks as number[],
-  };
+  const print = separateTermsOf(row);
+  if (!print) return undefined;
   return texture ? { ...print, texture } : print;
 }
 
