@@ -149,8 +149,11 @@ export type Meta =
       readonly role: 'instrument';
       readonly kind: LedgerMarkKind;
       readonly value: number | null;
-      /** Whether its strokes shimmer, as the site's field glyphs (`.ledgerMarkGlyph`) do. */
-      readonly shimmer: boolean;
+      /**
+       * Whether it is one of the ledger's live glyphs (`.ledgerMarkGlyph`,
+       * the field's): its strokes shimmer, breathe or pulse as its kind does.
+       */
+      readonly live: boolean;
     }
   /** A motif plate (`field.ts`): its pattern in the layout ink over the box. */
   | { readonly role: 'plate'; readonly kind: MotifKind }

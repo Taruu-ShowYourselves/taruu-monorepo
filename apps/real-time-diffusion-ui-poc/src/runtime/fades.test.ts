@@ -147,8 +147,8 @@ describe('the fades', () => {
   it("takes an instrument's shared stroke opacity into its α, and gives a shimmering one a table entry of its own with its labels", () => {
     const laid = laidOf([
       at(0, [instrument(96, 'bars', 267)]),
-      at(50, [instrument(96, 'dots', 267, {}, { id: 'swarm', shimmer: true })]),
-      at(100, [instrument(96, 'dots', 1200, {}, { shimmer: true })]),
+      at(50, [instrument(96, 'dots', 267, {}, { id: 'swarm', live: true })]),
+      at(100, [instrument(96, 'dots', 1200, {}, { live: true })]),
       // A score card's instrument keeps still: its filled dots' 0.9 joins its α.
       at(150, [instrument(96, 'dots', 1200)]),
     ]);

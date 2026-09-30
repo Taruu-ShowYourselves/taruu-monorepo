@@ -5,10 +5,13 @@ import {
   drawOrder,
   fadePulseData,
   handoffUniforms,
+  loopData,
   poseSlots,
   poseUniforms,
+  stretchData,
   type Shown,
   type ShownPose,
+  type ShownStretch,
 } from './present';
 
 const frame = (layer: number, stack: number, covers = stack > 0): Shown => ({
@@ -108,5 +111,33 @@ describe('the fade factors', () => {
     expect(
       fadePulseData(new Array<number>(fadeEntries + 3).fill(0.5)).every((v) => v === 0.5)
     ).toBe(true);
+  });
+});
+
+describe('the stretch columns', () => {
+  const column = (k: number): ShownStretch => ({
+    x0: k,
+    x1: k + 1,
+    foot: 30,
+    top: 10,
+    clip: 25,
+    paper: [255, 0, 51],
+    scale: 1.07,
+  });
+
+  it("hold each column's bounds, then its paper and scale, then its clip, up to the block's size, and its count in the head", () => {
+    const { stretches } = RUNTIME.present;
+    const data = stretchData([column(0), column(5)]);
+    expect(data.length).toBe(stretches * 3 * 4);
+    expect([...data.slice(4, 8)]).toEqual([5, 6, 30, 10]);
+    expect(
+      [...data.slice(stretches * 4, stretches * 4 + 4)].map((v) => Number(v.toFixed(2)))
+    ).toEqual([1, 0, 0.2, 1.07]);
+    expect(data[2 * stretches * 4 + 4]).toBe(25);
+    // Past the block's size a column is not held.
+    const many = Array.from({ length: stretches + 2 }, (_, k) => column(k));
+    expect(stretchData(many)[(stretches - 1) * 4]).toBe(stretches - 1);
+    const head = new Int32Array(loopData([], undefined, stretches + 2).data, 0, 4);
+    expect([...head]).toEqual([0, stretches, 0, 0]);
   });
 });

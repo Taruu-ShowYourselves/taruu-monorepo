@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupDelayMs, instrument, MARK_BOX, SHIMMER } from '@sync/civic/press/ledger-marks';
+import { cascadeDelayMs, instrument, MARK_BOX, SHIMMER } from '@sync/civic/press/ledger-marks';
 import { labelGlyph, LABEL_GROUPS, labelPhases } from './labels';
 
 describe('the labels', () => {
@@ -24,8 +24,10 @@ describe('the labels', () => {
     expect(LABEL_GROUPS).toBeLessThanOrEqual(4);
     const trough = SHIMMER.ms * SHIMMER.trough.at;
     expect(labelPhases(0, false)).toEqual([1, -1, -1, -1]);
-    expect(labelPhases(groupDelayMs(2) + trough, false)[2]).toBeCloseTo(SHIMMER.trough.opacity);
-    const early = labelPhases(groupDelayMs(2) - 1, false);
+    expect(labelPhases(cascadeDelayMs(SHIMMER.cascade, 2) + trough, false)[2]).toBeCloseTo(
+      SHIMMER.trough.opacity
+    );
+    const early = labelPhases(cascadeDelayMs(SHIMMER.cascade, 2) - 1, false);
     expect(early.slice(2)).toEqual([-1, -1]);
     expect(labelPhases(10_000, true)).toEqual([-1, -1, -1, -1]);
   });

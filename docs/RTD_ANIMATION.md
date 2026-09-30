@@ -325,9 +325,10 @@ it scales uniformly, and each costs ten uniform vectors against feedback's.
   stays on top as CSS paints the shadow under the element's neighbours. Its
   α is what the site composites: the pulse's 0.26 under the reading's own
   opacity and the field's.
-- A *stretch* moves the read point of each column of a glyph toward its
-  foot by the column's scale, so ink grows up from the foot; it only ever
-  covers more.
+- A *stretch* reads each column of a glyph a second time, at the point its
+  scale about the foot moves the pixel from, and lays what that read finds
+  past the fades' gate - ink - over the pixel, so ink grows up from the foot
+  and bare paper stays as the model painted it; it only ever covers more.
 
 The layer reads the pixel once, before any loop, as `base`. Fades multiply
 it about the paper; each wash then adds `k (W(base) − base)`, its map of
@@ -443,6 +444,40 @@ stands for the site's `1 − Π(1 − a)`; the count-up that adds the tally's
 and the hatch's strokes one by one, each starting its own clock, the canvas
 shows at its count, every stroke on its group's clock. Nothing is
 uploaded: the map is drawn, as the fades' map is, so A2's census holds.
+
+The bars breathe (`ledger-bar-breathe`): each of the seven rects scales 1 to
+1.14 about its own foot, 2.9 s ease-in-out, alternate, delayed by the
+nth-child cascade - 2n at 0.45 s, 3n at 0.9 s, 5n at 1.4 s, the last
+declared wins - so 0, 0.45, 0.9, 0.45, 1.4, 0.9 and 0 s; under reduced
+motion not at all. The declaration sits beside the shimmer's in
+`ledger-marks` (`BREATHE`), one cascade lookup serving both by each
+stroke's place among the glyph's children, and both, with the gauge's
+pulse, belong to the ledger's *live* glyphs - the field's instruments,
+marked so in their meta - and not to the score cards'. A stretch shows it,
+one *column* to a printed rect: its x-range the rect padded by half the gap
+to its neighbours; its foot; the band it reads from, from the foot up to a
+latent cell (the model's bleed) past the rect's top, cut at the lowest ink
+above it in the column (the reading's label); and its scale. Where a
+document pixel lies in the band grown by the scale, `[foot − h s, foot]`
+for a band of height `h`, the layers that paint the document are read again
+at `foot − (foot − y) / s`, and that read, where it stands off the column's
+paper past the fades' gate, lays over the pixel before the pose, the fades
+and the washes, which read the pixel where it stands; a covering overlay's
+pixel is never moved. So the grown bar lays over its label's descenders as
+the site's later SVG does, the paper's grain does not slide, and there is
+no seam where a column ends, paper being the same on both sides. The fades'
+region of a live bars glyph reaches its ink at its peak (the tallest rect
+stands 33 of the box's 30 units at rest, 37.6 at 1.14). A later cover
+across a column that begins below its rect's top clips it there - nothing
+moves from or to past it, as the site's card lies over the rects' feet -
+and any other cover over its band at the peak hides it, as the sheer's core
+and the empty bars (0.28, under the floor) do. The columns ride the loops'
+block after the fades - three vectors a column, its bounds, its paper with
+its scale, and its clip - written each frame behind their count, up to
+`RUNTIME.present.stretches` (eight: one bars glyph's seven in whole
+vectors). Each column's clock starts when its
+instrument is first composed, as the site's rects mount with their
+animation before the count-up lands.
 
 A loop's values are pure functions of the clock - the declared keyframes,
 delay and repeat (`loopAt`, over `animation.ts`) - not tracks in the
@@ -566,11 +601,20 @@ time, ± 0.01 - the shimmer's value from each stroke's delay on, its own
 opacity before it; at the reference sizes each labelled glyph lies under
 the ballot card or where the claim's sheer leaves it unprinted, as on the
 site, so no pixel of one shows. Every pixel outside the loops' boxes and spreads
-equals the screenshot with the loops off. Over a marker ramped one level a
-pixel down, a bar at its peak reads the ramp at foot − (foot − y) / 1.14 ±
-0.5 px, its neighbours untouched. Mid-scrub a wash is centred on the lowered
+equals the screenshot with the loops off. Each column in view
+(`stats.stretches`) stands on its site rect's foot and its band's top at
+its scale on the site rect's top under its paused animation, ± 1 model px,
+its scale the rect's computed scaleY ± 0.005, at readings before each
+delay, just after it, at each peak, on the way back and past a whole
+cycle; at least one printed column is in view. Over a stand-in painting a
+ramp that stays past the gate's reach off the paper inside each column's
+band, a column at its peak reads the ramp at foot − (foot − y) / 1.14 ± 2
+levels; over a stand-in whose paper grain stays under the gate, every
+pixel of every column equals the screen with the loops off ± 1 level, and
+so does the label above it but where the grown bar covers it. Mid-scrub a wash is centred on the lowered
 head and none lies on the site layer. Under reduced motion only the halo
-shows, at scale 1.3 and opacity 0.5, within two frames of the change. The
+shows, at scale 1.3 and opacity 0.5, within two frames of the change, and
+no column is listed. The
 phase runs on across a scroll away and back and a recompose, and A3's frame
 time holds with the first viewport's loops and feedback's poses.
 
@@ -592,7 +636,12 @@ time holds with the first viewport's loops and feedback's poses.
    `loopAt`; the loop layer with the washes (the ledger's pin pulses, the
    dock's live dot, the map's halo and its held ring); the whole-glyph
    fades, the field's static fade and the claim's sheer paper; the labels
-   and the grouped fades, then their bench; the bars' stretch. A21.
+   and the grouped fades, then their bench; the bars' stretch; the
+   opening's static parity - at 1440 x 1200 the canvas's ballot card
+   stands 643 CSS px tall where the site's stands 532, and at wide sizes
+   the canvas's field keeps its place where the site's spreads, so the
+   card lies over the bars at every size - which brings the bars into
+   view. A21.
 7. Layout.
 
 A painted `fill`
@@ -652,6 +701,7 @@ CHANGELOG and the npm source of `motion-dom`, `framer-motion`, `motion-utils`
 | Plan agent (second opinion) | Pose layer, handover with painted variants, colour transform on model pixels, stacking, uniform budget, driver | 2026-09-29 | Incorporated: per-layer palette maps, mirrored vacated reads, covering-stack crossfade, priority ranking, device uniform check, whole-texel moves, touch-scroll press |
 | Plan agent (second opinion) | Entrance rows' underlay: the before frame's shape, its seam against the rest frame, uniform packing, derived keys, layer capacity and order, the hover crossfade and overlays | 2026-09-30 | Incorporated: one before frame per section, its phase from the rest frame, drift held under armed and playing hosts, opacity packed beside the pose's flags, one parser for derived keys, before frames kept to the last row's settle and prefetched behind the rest frames, a per-row flag for a complete underlay |
 | Plan agent (second opinion) | Handoff: presentation-time layers against a layout primitive, the scrub's home, the shader's layers and gap, the pointer, the uniform budget, the acceptance | 2026-09-30 | Incorporated: the range from the laid tree, the scrub as a live value snapped on jumps, off under reduced motion, the gap filled from model pixels, reads held to each layer, the shadow scaled with the layer in the site's shade and only over keyframes, per-layer bands for the wanted and shown frames, the entrances and the nav reveal through the layer's scale, A2 measured where the handoff is not drawn |
+| Plan agent (second opinion), read-only | The bars' stretch: the read point's remap against a second, gated read; seams at the foot, the tops, JPEG ringing and device pixels; the column against the label, later covers and the sheer; the block's layout and the version; the cascade and the live flag; the acceptance | 2026-09-30 | Incorporated: the second read gated past the fades' gate, laid over the pixel before the pose, the fades and the washes; the band cut at the label; columns dropped under later covers, the sheer and the floor; the fades' region grown to the peak ink; the columns after the fades in the block, their count in its head, no version; one cascade lookup and the live flag; the column numbers against the site's paused rects, the ramp and the grain clauses, the non-vacuity and reduced-motion clauses |
 | Plan agent (second opinion), fresh context, read-only | Ambient loops: the population, the three drafted shapes, the mask's source and tolerance, the rings, the budget and shader cost, the handoff and drift, the clock, the acceptance, the order | 2026-09-30 | Incorporated: the loop layer - fades, washes and stretches as palette maps under geometric weights, beside the poses - in place of poses, painted ring states and flipbooks; the label map from the guide's own strokes with its bench; the composited wash alpha; the clock from the first frame, the halo's from activation; A21; the landing order |
 | Plan agent (second opinion), fresh context, read-only | Fades: the map, the region and its occluders, the order against the washes, the entry budget and cost, reduced motion | 2026-09-30 | Incorporated: the base-relative wash, order-free and exact over any mix of paper, ink and red; the fade as the pose layer's opacity rule, its α from the veil chain with the ledger's 0.62 declared once on the field's root; one group map with a feathered coverage channel, drawn in paint order with covers writing none, in place of rectangles less occluders; derivatives taken in uniform control flow; no entry dropped unseen |
 | Plan agent (second opinion) | Presence: the locality faces' geometry, the underlay's source and cost, keys and layers, sequencing on the one-request channel, the presenter, where the declaration lives, what the site nests, the acceptance | 2026-09-30 | Incorporated: presence beside the whole repaint (every face change reflows, checked by layout), the underlay as the prefetched before frame over the union of presence boxes and entrance rows, the exit only when underlaid, pinning, promotion at the exit's end, the enter by crossfade on its own time and ease, choices unreachable until their frames show, the gaps named, A20 |

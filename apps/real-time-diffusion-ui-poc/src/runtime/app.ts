@@ -178,6 +178,7 @@ import {
 import { sheersOf } from '../paint/sheer';
 import { fadesOf, shownFades } from './fades';
 import { labelPhases } from './labels';
+import { atRest, columnReach, stretchesOf, stretchScale, type StretchColumn } from './stretches';
 import { loopsOf, type LoopBox, type Pulse } from './loops';
 import { scrollMax } from './scroll';
 
@@ -477,10 +478,12 @@ export async function main(): Promise<void> {
   let fadePulses: readonly (readonly Pulse[])[] = [];
   /** Each labelled glyph's id: whose clock its shimmer runs on. */
   let fadeLabels: readonly string[] = [];
+  /** The stretch columns of the page as composed, each on its instrument's clock. */
+  let stretchColumns: readonly StretchColumn[] = [];
   let drawnFades = '';
   /** Whether the fades and the washes are drawn at all: a test measuring keyframes alone turns them off, across recomposes. */
   let fadesOn = true;
-  let washesOn = true;
+  let loopsOn = true;
   /** A test's pinned loop time (A21), or null: each loop runs from when it was born. */
   let loopClock: number | null = null;
   /** The plan by key, as composed: a before frame's rest frame is found by it. */
@@ -904,12 +907,15 @@ export async function main(): Promise<void> {
     stats.labelIds = fades.labels;
     stats.fades = fades.shown;
     stats.fadesDropped = fades.dropped;
+    const stretched = stretchesOf(laid, measurer, t.direction, GRID_LIMITS.grid);
+    stretchColumns = stretched.columns;
     const composedAt = performance.now();
     // Each loop's and each animated fade's clock starts when it is first composed.
     const declared = new Set([
       ...loopBoxes.map(({ id }) => id),
       ...fades.pulses.flat().map(({ id }) => id),
       ...fades.labels,
+      ...stretched.ids,
     ]);
     for (const id of bornAt.keys()) if (!declared.has(id)) bornAt.delete(id);
     for (const id of declared) if (!bornAt.has(id)) bornAt.set(id, composedAt);
@@ -1723,6 +1729,17 @@ export async function main(): Promise<void> {
     labelPhase: [] as readonly (readonly number[])[],
     /** Loops in view past the presenter's block, undrawn (none, within the budget). */
     loopsDropped: 0,
+    /** The stretch columns in view at their scales this frame (none under reduced motion), and those past the block, held still. */
+    stretches: [] as readonly {
+      id: string;
+      x0: number;
+      x1: number;
+      foot: number;
+      top: number;
+      clip: number;
+      scale: number;
+    }[],
+    stretchesDropped: 0,
     /** The ambient loops drawn this frame (docs/RTD_ANIMATION.md §4): each one's centre, radii and weight. */
     loops: [] as readonly {
       id: string;
@@ -1777,9 +1794,9 @@ export async function main(): Promise<void> {
       fadesOn = on;
       presenter.fades(on ? fadesDrawn : null);
     },
-    /** Draws the washes in view, or none until turned on again (A2's keyframes alone). */
-    showWashes: (on: boolean) => {
-      washesOn = on;
+    /** Draws the washes and the stretches in view, or none until turned on again (A2's keyframes alone). */
+    showLoops: (on: boolean) => {
+      loopsOn = on;
     },
   });
   (globalThis as { __rtd?: typeof statsHook }).__rtd = statsHook;
@@ -2340,9 +2357,45 @@ export async function main(): Promise<void> {
       map: loop.map,
       sheer: loop.sheer,
     }));
+    // The stretch columns in view, each at its breath's scale on its clock;
+    // under reduced motion none. A column at rest reads as it stands.
+    const seen = (clip: { top: number; bottom: number }) =>
+      bands
+        ? [bands.stage, bands.site].some((band) => clip.bottom > band.top && clip.top < band.bottom)
+        : clip.bottom > top && clip.top < bottom;
+    const breathing = reducedMotion.matches
+      ? []
+      : stretchColumns.flatMap((column) => {
+          if (!seen(columnReach(column))) return [];
+          const elapsed = loopClock ?? now - (bornAt.get(column.id) ?? now);
+          return [{ column, scale: stretchScale(column.delayMs, elapsed, false) }];
+        });
+    const stretching = breathing.filter(({ scale }) => !atRest(scale));
+    const stretches = stretching.slice(0, RUNTIME.present.stretches);
+    stats.stretchesDropped = stretching.length - stretches.length;
+    stats.stretches = breathing.map(({ column: { id, x0, x1, foot, top: band, clip }, scale }) => ({
+      id,
+      x0,
+      x1,
+      foot,
+      top: band,
+      clip,
+      scale,
+    }));
     const drawStarted = performance.now();
     presenter.draw({
-      loops: washesOn ? loops : [],
+      loops: loopsOn ? loops : [],
+      stretches: loopsOn
+        ? stretches.map(({ column, scale }) => ({
+            x0: column.x0,
+            x1: column.x1,
+            foot: column.foot,
+            top: column.top,
+            clip: column.clip,
+            paper: pressRgb(column.ground.back),
+            scale,
+          }))
+        : [],
       fadePulse,
       labelPhase,
       scroll: { x: 0, y: interaction.scroll.y },

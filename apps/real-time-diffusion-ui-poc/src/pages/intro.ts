@@ -449,7 +449,7 @@ function reading(
           {},
           {
             id: `field:${metric.key}:mark`,
-            shimmer: true,
+            live: true,
             ...(GAUGES.has(metric.kind) ? { motion: { fade: gaugePulse(metric.key) } } : {}),
           }
         ),

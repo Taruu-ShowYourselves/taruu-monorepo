@@ -69,10 +69,10 @@ export const RUNTIME = {
      */
     poses: FEEDBACK_POSES + PRESENCE_BOXES + ENTRANCES_ON_SCREEN * ENTRANCE_ROWS,
     /**
-     * Ambient loops drawn at once (docs/RTD_ANIMATION.md §4): the opening's
-     * first viewport holds fourteen (eight pin pulses, the bars, three
-     * grouped fades, two whole-glyph fades), the dock's live dot and the
-     * map's halo stand beside it; twice that, for what a scroll brings in.
+     * Ambient loops drawn at once (docs/RTD_ANIMATION.md §4): the washes -
+     * the opening's first viewport holds eight pin pulses, the dock's live
+     * dot and the map's halo stand beside it - with room for what a scroll
+     * brings in. The fades ride the fade table and the stretches their own.
      */
     loops: 32,
     /**
@@ -102,6 +102,12 @@ export const RUNTIME = {
      * glyph fades whole and is counted.
      */
     labels: 3,
+    /**
+     * Stretch columns drawn at once (docs/RTD_ANIMATION.md §4): one bars
+     * glyph's seven, in whole vectors; past it a column holds still and is
+     * counted.
+     */
+    stretches: 8,
   },
   damage: {
     /**

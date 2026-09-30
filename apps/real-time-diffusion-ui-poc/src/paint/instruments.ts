@@ -24,7 +24,7 @@ const TAU = Math.PI * 2;
 /** A gauge's sweep starts at twelve o'clock. */
 const TWELVE = -TAU / 4;
 
-/** A stroke the guide prints, with its place among the instrument's strokes and its shimmer group. */
+/** A stroke the guide prints, with its place among the instrument's strokes and, on a live glyph, its group in its kind's cascade. */
 export interface PrintedStroke {
   readonly stroke: Stroke;
   readonly index: number;
@@ -33,18 +33,18 @@ export interface PrintedStroke {
 
 /**
  * The strokes of an instrument the guide prints, in its units: each at or
- * above the floor - by the shimmer's faintest where it shimmers. The guide
- * draws these, and the labels read them.
+ * above the floor - by the shimmer's faintest where a live glyph shimmers.
+ * The guide draws these, and the labels and the stretches read them.
  */
 export function strokesIn(
   kind: LedgerMarkKind,
   value: number | null,
-  shimmer: boolean
+  live: boolean
 ): PrintedStroke[] {
-  const shimmering = shimmer && shimmers(kind);
+  const shimmering = live && shimmers(kind);
   return instrument(kind, value).flatMap((stroke, index) =>
     prints(shimmering ? SHIMMER.trough.opacity : stroke.opacity)
-      ? [{ stroke, index, group: strokeGroup(kind, index) }]
+      ? [{ stroke, index, group: live ? strokeGroup(kind, index) : 0 }]
       : []
   );
 }
@@ -52,11 +52,12 @@ export function strokesIn(
 /**
  * The opacity an instrument's printed strokes share, which its fade takes:
  * the first's - the bars', the ring's arc, the trace's line, the plate's
- * frame - and 1 where they shimmer, whose labels carry each stroke's own.
+ * frame - and 1 where a live glyph shimmers, whose labels carry each
+ * stroke's own.
  */
-export function glyphOpacity(kind: LedgerMarkKind, value: number | null, shimmer: boolean): number {
-  if (shimmer && shimmers(kind)) return 1;
-  return strokesIn(kind, value, shimmer)[0]?.stroke.opacity ?? 1;
+export function glyphOpacity(kind: LedgerMarkKind, value: number | null, live: boolean): number {
+  if (live && shimmers(kind)) return 1;
+  return strokesIn(kind, value, live)[0]?.stroke.opacity ?? 1;
 }
 
 function drawStroke(context: DrawContext, stroke: Stroke, scale: number): void {
@@ -123,12 +124,12 @@ export function drawInstrument(
   kind: LedgerMarkKind,
   value: number | null,
   box: Rect,
-  shimmer: boolean
+  live: boolean
 ): void {
   const scale = box.width / MARK_BOX.width;
   context.save();
   context.translate(box.x, box.y);
   context.lineJoin = 'miter';
-  for (const { stroke } of strokesIn(kind, value, shimmer)) drawStroke(context, stroke, scale);
+  for (const { stroke } of strokesIn(kind, value, live)) drawStroke(context, stroke, scale);
   context.restore();
 }

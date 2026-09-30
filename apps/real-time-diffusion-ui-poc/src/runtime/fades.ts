@@ -19,21 +19,22 @@
  */
 
 import type { PressColor } from '@sync/design-tokens';
-import { shimmers, type LedgerMarkKind } from '@sync/civic/press/ledger-marks';
-import { fadeOf, metaOf } from '../components';
+import { breathes, shimmers, type LedgerMarkKind } from '@sync/civic/press/ledger-marks';
+import { metaOf } from '../components';
 import type { Rgb } from '../engine/motion/mix';
 import { IDENTITY, paletteMap, type Affine } from '../engine/motion/palette';
 import type { Laid, Rect } from '../layout';
-import { closes, coverRects, coversWhole, veiled } from '../paint/inked';
 import { glyphOpacity } from '../paint/instruments';
-import { sheerHides, sheersOf, type SheerAt } from '../paint/sheer';
+import { sheersOf, type SheerAt } from '../paint/sheer';
 import type { Direction, Measurer } from '../text';
-import { INKS, type Surface } from '../tokens';
+import { INKS } from '../tokens';
 import type { FadeCell } from './fade-map';
 import { labelGlyph } from './labels';
-import { fillOf, groundOf, type Ground } from './hit';
-import { pulsesUnder, type Pulse } from './loops';
+import type { Ground } from './hit';
+import type { Pulse } from './loops';
+import { paintOrder } from './paint-order';
 import type { ShownFades } from './present';
+import { peakReach } from './stretches';
 
 export interface FadeRect {
   /** Model px, in the document. */
@@ -82,30 +83,17 @@ export function fadesOf(
   // Every rect in paint order, faded or not: what a sheer painted later lies over.
   const walked: FadeRect[] = [];
   const sheers = sheersOf(laid);
-  const visit = (
-    box: Laid,
-    surface: Surface,
-    fill: ReturnType<typeof fillOf>,
-    over: number,
-    tint: FadeRect['ink'],
-    pulsing: readonly Pulse[]
-  ): void => {
-    if (veiled(box) || sheerHides(sheers, box)) return;
+  for (const { box, rects, whole, alpha, ink, ground, pulses } of paintOrder(
+    laid,
+    measurer,
+    direction
+  )) {
     const meta = metaOf(box.element);
-    const veil = meta?.role === 'veil' ? meta : null;
-    const alpha =
-      over * (veil && veil.ink === undefined ? veil.alpha : 1) * (fadeOf(box.element)?.alpha ?? 1);
-    const ink = veil?.ink ?? tint;
-    const within = meta?.role === 'section' ? meta.surface : surface;
-    const ground = groundOf(within, fill);
-    const pulses = pulsesUnder(pulsing, box.element);
     // An instrument's strokes carry their own opacity: a shared one joins its α, a shimmering one its labels.
     const instrument = meta?.role === 'instrument' ? meta : null;
-    const own = instrument
-      ? glyphOpacity(instrument.kind, instrument.value, instrument.shimmer)
-      : 1;
+    const own = instrument ? glyphOpacity(instrument.kind, instrument.value, instrument.live) : 1;
     const label: FadeLabel | null =
-      instrument?.shimmer && shimmers(instrument.kind)
+      instrument?.live && shimmers(instrument.kind)
         ? {
             id: box.element.id ?? `instrument@${box.rect.x},${box.rect.y}`,
             kind: instrument.kind,
@@ -113,6 +101,11 @@ export function fadesOf(
             rect: box.rect,
           }
         : null;
+    // A breathing glyph's region reaches its ink at its peak.
+    const reach =
+      instrument?.live && breathes(instrument.kind)
+        ? (rect: Rect) => peakReach(instrument.kind, instrument.value, rect)
+        : (rect: Rect) => rect;
     const order = sheers.order.get(box);
     const sheer = sheers.list.find((one) => one.order === order);
     if (sheer)
@@ -121,11 +114,10 @@ export function fadesOf(
           out.push({ ...before, sheer: sheer.index });
           faded.push(before.rect);
         }
-    const whole = coversWhole(box);
-    for (const rect of coverRects(box, measurer, direction)) {
+    for (const rect of rects) {
       if (alpha * own < 1 || ink !== null || pulses.length > 0 || label !== null) {
         const region: FadeRect = {
-          rect: padded(rect, pad),
+          rect: padded(reach(rect), pad),
           alpha: alpha * own,
           ground,
           ink,
@@ -150,11 +142,7 @@ export function fadesOf(
         walked.push(whole ? plain : { ...plain, rect: padded(rect, pad) });
       }
     }
-    if (closes(box)) return;
-    const filled = fillOf(box) ?? fill;
-    for (const child of box.children) visit(child, within, filled, alpha, ink, pulses);
-  };
-  visit(laid, 'paper', null, 1, null, []);
+  }
   return out;
 }
 

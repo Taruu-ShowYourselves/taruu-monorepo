@@ -835,11 +835,11 @@ test.describe('the canvas homepage', () => {
     await page.evaluate(() => {
       const hook = (
         globalThis as {
-          __rtd?: { showFades: (on: boolean) => void; showWashes: (on: boolean) => void };
+          __rtd?: { showFades: (on: boolean) => void; showLoops: (on: boolean) => void };
         }
       ).__rtd!;
       hook.showFades(false);
-      hook.showWashes(false);
+      hook.showLoops(false);
     });
     await page.waitForTimeout(RUNTIME.present.crossfadeMs * 2);
     // Before the first keyframe the canvas presents nothing: the page is one flat colour.
@@ -1764,7 +1764,7 @@ test.describe('the canvas homepage', () => {
     interface Hook {
       pinLoops: (ms: number | null) => void;
       showFades: (on: boolean) => void;
-      showWashes: (on: boolean) => void;
+      showLoops: (on: boolean) => void;
     }
     await page.evaluate(() => {
       (globalThis as { __rtd?: Hook }).__rtd!.pinLoops(0);
@@ -2003,7 +2003,7 @@ test.describe('the canvas homepage', () => {
       hook.pinLoops(ms);
       // The washes add over the fades, as CSS composites them: off, so the
       // screen without the fades is all that lies under them.
-      hook.showWashes(false);
+      hook.showLoops(false);
     }, trough);
     const bare = await shoot(false);
     const pulsing = await shoot(true);
@@ -2031,7 +2031,7 @@ test.describe('the canvas homepage', () => {
     expect(troughed.pulsed).toBeGreaterThan(0);
     await page.evaluate(() => {
       const hook = (globalThis as { __rtd?: Hook }).__rtd!;
-      hook.showWashes(true);
+      hook.showLoops(true);
       hook.pinLoops(0);
     });
 

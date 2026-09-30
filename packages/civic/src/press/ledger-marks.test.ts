@@ -1,23 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { groupDelayMs, instrument, shimmers, strokeGroup } from './ledger-marks';
+import {
+  BREATHE,
+  breathes,
+  cascadeDelayMs,
+  cascadeOf,
+  instrument,
+  shimmers,
+  SHIMMER,
+  strokeGroup,
+  type LedgerMarkKind,
+} from './ledger-marks';
 
-describe('the ledger shimmer', () => {
-  it("delays each stroke by the site's nth-child cascade, the last matching rule winning", () => {
+const delays = (kind: LedgerMarkKind, count: number) =>
+  Array.from({ length: count }, (_, index) =>
+    cascadeDelayMs(cascadeOf(kind) ?? [], strokeGroup(kind, index))
+  );
+
+describe('the ledger marks in motion', () => {
+  it("delays each shimmering stroke by the site's nth-child cascade, the last matching rule winning", () => {
     // The first ten dots: nth-child 1..10.
-    const dots = Array.from({ length: 10 }, (_, index) => groupDelayMs(strokeGroup('dots', index)));
-    expect(dots).toEqual([0, 700, 1500, 700, 2200, 1500, 0, 700, 1500, 2200]);
+    expect(delays('dots', 10)).toEqual([0, 700, 1500, 700, 2200, 1500, 0, 700, 1500, 2200]);
     // The tally has the 2n rule alone.
-    const tally = Array.from({ length: 6 }, (_, index) =>
-      groupDelayMs(strokeGroup('tally', index))
-    );
-    expect(tally).toEqual([0, 700, 0, 700, 0, 700]);
-    expect(strokeGroup('bars', 1)).toBe(0);
+    expect(delays('tally', 6)).toEqual([0, 700, 0, 700, 0, 700]);
   });
 
-  it('shimmers the dots, the hatch and the tally, whose strokes it draws in order among one set of siblings', () => {
-    expect(
-      (['bars', 'dots', 'tally', 'ring', 'trace', 'hatch', 'plate'] as const).filter(shimmers)
-    ).toEqual(['dots', 'tally', 'hatch']);
+  it('delays each of the seven bars by the breath\'s own cascade', () => {
+    expect(delays('bars', 7)).toEqual([0, 450, 900, 450, 1400, 900, 0]);
+    expect(instrument('bars', 267)).toHaveLength(7);
+  });
+
+  it('shimmers the dots, the hatch and the tally, breathes the bars, and times no other kind apart', () => {
+    const kinds = ['bars', 'dots', 'tally', 'ring', 'trace', 'hatch', 'plate'] as const;
+    expect(kinds.filter(shimmers)).toEqual(['dots', 'tally', 'hatch']);
+    expect(kinds.filter(breathes)).toEqual(['bars']);
+    expect(kinds.filter((kind) => cascadeOf(kind) === null)).toEqual(['ring', 'trace', 'plate']);
+    expect(cascadeOf('dots')).toBe(SHIMMER.cascade);
+    expect(cascadeOf('bars')).toBe(BREATHE.cascade);
+    expect(strokeGroup('ring', 1)).toBe(0);
     expect(instrument('dots', 267)).toHaveLength(18);
   });
 });

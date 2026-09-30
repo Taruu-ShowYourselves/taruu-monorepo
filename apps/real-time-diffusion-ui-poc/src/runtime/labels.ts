@@ -8,7 +8,7 @@
  */
 
 import {
-  groupDelayMs,
+  cascadeDelayMs,
   MARK_BOX,
   SHIMMER,
   type LedgerMarkKind,
@@ -89,7 +89,7 @@ export function labelGlyph(
 export function labelPhases(elapsed: number, reduced: boolean): number[] {
   const loop = loopOfSpec(SHIMMER_LOOP);
   return Array.from({ length: LABEL_GROUPS }, (_, group) => {
-    const delay = groupDelayMs(group);
+    const delay = cascadeDelayMs(SHIMMER.cascade, group);
     return reduced || elapsed < delay ? -1 : loopAt(loop, elapsed - delay).alpha;
   });
 }

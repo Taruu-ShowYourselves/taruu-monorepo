@@ -128,6 +128,26 @@ export interface Scene {
   readonly fadePulse: readonly number[];
   /** Each labelled glyph's groups' phases this frame, in `ShownFades.labels`' order; below nought, each stroke's own opacity. */
   readonly labelPhase: readonly (readonly number[])[];
+  /** The stretch columns in view at their scales this frame, up to `RUNTIME.present.stretches`. */
+  readonly stretches: readonly ShownStretch[];
+}
+
+/**
+ * A stretch column drawn (docs/RTD_ANIMATION.md §4): where a document
+ * pixel lies in `[x0, x1)` and in the band from `foot` up to `top` grown by
+ * `scale` about the foot, above `clip`, the document is read again at the
+ * point the scale moves it from, if that lies above `clip` too, and that
+ * read, where it stands off `paper` past the fades' gate, lays over the
+ * pixel.
+ */
+export interface ShownStretch {
+  readonly x0: number;
+  readonly x1: number;
+  readonly foot: number;
+  readonly top: number;
+  readonly clip: number;
+  readonly paper: Rgb;
+  readonly scale: number;
 }
 
 /**
@@ -208,7 +228,16 @@ void main() {
 const FIXED_VECTORS = 8;
 /** A loop's vectors in the `Loops` block: its geometry, its space, layer and weight, its palette map. */
 const LOOP_VECTORS = 5;
-const { loops: LOOPS, fadeEntries: FADE_ENTRIES, sheers: SHEERS, labels: LABELS } = RUNTIME.present;
+const {
+  loops: LOOPS,
+  fadeEntries: FADE_ENTRIES,
+  sheers: SHEERS,
+  labels: LABELS,
+  stretches: STRETCHES,
+  fadeGate: FADE_GATE,
+} = RUNTIME.present;
+/** A stretch column's vectors: its bounds, its paper with its scale, its clip. */
+const STRETCH_VECTORS = 3;
 /** A fade table entry's vectors: its ink map's three columns with their offsets, and its paper. */
 const FADE_VECTORS = 4;
 /** The entries' factors, four a vector. */
@@ -273,6 +302,12 @@ layout(std140) uniform Loops {
   vec4 labelBox[${LABELS}];
   vec4 labelAt[${LABELS}];
   vec4 labelPhase[${LABELS}];
+  // The stretch columns (their count is the head's second): each one's x-range,
+  // foot and band top in the document; its paper, and its scale this frame;
+  // where a later cover across it clips it.
+  vec4 stretchBand[${STRETCHES}];
+  vec4 stretchPaper[${STRETCHES}];
+  vec4 stretchClip[${STRETCHES}];
 };
 uniform highp sampler2D fadeMap;
 uniform highp sampler2D labelMap;
@@ -444,6 +479,26 @@ void main() {
   }
   Read onViewport = readAt(onScreen, VIEWPORT);
   Read onDocument = readAt(onPage, DOCUMENT);
+  // The stretch over the pixel: a column whose band, grown by its scale about
+  // its foot, holds the document point reads the document again where the
+  // scale moves it from - innermost, where the pixel reads in its pose.
+  int stretch = -1;
+  vec2 moved = onDocument.at;
+  for (int s = 0; s < ${STRETCHES}; s++) {
+    if (s >= loopHead.y) break;
+    vec4 band = stretchBand[s];
+    float scale = stretchPaper[s].w;
+    float clip = stretchClip[s].x;
+    vec2 p = onDocument.at;
+    float from = band.z - (band.z - p.y) / scale;
+    if (p.x >= band.x && p.x < band.y && p.y >= band.z - (band.z - band.w) * scale && p.y < clip && from < clip) {
+      stretch = s;
+      moved = vec2(p.x, from);
+      break;
+    }
+  }
+  vec3 movedSum = vec3(0.0);
+  float movedTotal = 0.0;
   vec3 sum = vec3(0.0);
   float total = 0.0;
   // What lies under a row: its section's before frames, read where the row rests.
@@ -485,6 +540,10 @@ void main() {
     bool variant = (flags & ${LAYER_FLAGS.variant}) == ${LAYER_FLAGS.variant};
     sum += info.x * reprinted(texel(r.at, rect, bound, info.y), r, variant);
     total += info.x;
+    if (stretch >= 0 && !covers && within(moved, rect, bound)) {
+      movedSum += info.x * reprinted(texel(moved, rect, bound, info.y), r, variant);
+      movedTotal += info.x;
+    }
     if (covers) covering = info.w;
   }
   if (total <= 0.0) {
@@ -492,6 +551,17 @@ void main() {
     return;
   }
   vec3 shown = sum / total;
+  // The moved read lays its ink over the pixel - past the fades' gate off the
+  // column's paper - and leaves the paper's grain as the model painted it.
+  if (stretch >= 0 && covering < 0.0 && movedTotal > 0.0) {
+    vec3 grown = movedSum / movedTotal;
+    vec3 off = abs(grown - stretchPaper[stretch].rgb);
+    shown = mix(
+      shown,
+      grown,
+      smoothstep(${(FADE_GATE.from / 255).toFixed(6)}, ${(FADE_GATE.to / 255).toFixed(6)}, max(max(off.r, off.g), off.b))
+    );
+  }
 ${
   poses > 0
     ? `  // The pose over the pixel shows over what lies under it, by its opacity;
@@ -676,6 +746,30 @@ const FADE_LABEL_AT = FADE_SHEER_AT + SHEERS * 2 * 4 * 4;
 const FADE_LABEL_PHASE_AT = FADE_LABEL_AT + LABELS * 2 * 4 * 4;
 /** The fades' part of the block, after the loops: its info, its gate, its table, its factors, its sheers, its labels. */
 const FADE_BYTES = FADE_LABEL_PHASE_AT - LOOP_BYTES + LABELS * 4 * 4;
+/** The stretches' place in the block, bytes: after the fades, each column's bounds, then each one's paper and scale. */
+const STRETCH_AT = LOOP_BYTES + FADE_BYTES;
+const STRETCH_BYTES = STRETCHES * STRETCH_VECTORS * 4 * 4;
+
+/**
+ * The stretch columns as the block holds them, written into `into`: each
+ * one's bounds, then each one's paper and scale, then each one's clip, up
+ * to the block's size.
+ */
+export function stretchData(
+  stretches: readonly ShownStretch[],
+  into: Float32Array = new Float32Array(STRETCH_BYTES / 4)
+): Float32Array {
+  into.fill(0);
+  stretches.slice(0, STRETCHES).forEach(({ x0, x1, foot, top, clip, paper, scale }, i) => {
+    into.set([x0, x1, foot, top], i * 4);
+    into.set(
+      [paper[0] / CODE_VALUES, paper[1] / CODE_VALUES, paper[2] / CODE_VALUES, scale],
+      (STRETCHES + i) * 4
+    );
+    into.set([clip, 0, 0, 0], (2 * STRETCHES + i) * 4);
+  });
+  return into;
+}
 
 /**
  * The labelled glyphs' phases as the block holds them, written into `into`:
@@ -746,15 +840,16 @@ export function fadeBlock(
 
 /**
  * The loops as the `Loops` block holds them, up to its size, written into
- * `data` (the presenter's own, held across frames): the count, then each
- * loop. The floats in use follow the count.
+ * `data` (the presenter's own, held across frames): the count and the
+ * stretches' count, then each loop. The floats in use follow the count.
  */
 export function loopData(
   loops: readonly ShownLoop[],
-  data: ArrayBuffer = new ArrayBuffer(LOOP_BYTES)
+  data: ArrayBuffer = new ArrayBuffer(LOOP_BYTES),
+  stretches = 0
 ): { count: number; data: ArrayBuffer; floats: number } {
   const shown = loops.slice(0, LOOPS);
-  new Int32Array(data, 0, LOOP_HEAD).set([shown.length, 0, 0, 0]);
+  new Int32Array(data, 0, LOOP_HEAD).set([shown.length, Math.min(stretches, STRETCHES), 0, 0]);
   const body = new Float32Array(data, LOOP_HEAD * 4);
   shown.forEach((loop, i) => {
     const at = i * LOOP_VECTORS * 4;
@@ -836,11 +931,12 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
   // The loops' block: bound once, written each frame.
   const loopBuffer = gl.createBuffer();
   gl.bindBuffer(gl.UNIFORM_BUFFER, loopBuffer);
-  gl.bufferData(gl.UNIFORM_BUFFER, LOOP_BYTES + FADE_BYTES, gl.DYNAMIC_DRAW);
+  gl.bufferData(gl.UNIFORM_BUFFER, LOOP_BYTES + FADE_BYTES + STRETCH_BYTES, gl.DYNAMIC_DRAW);
   const loopBytes = new ArrayBuffer(LOOP_BYTES);
   const loopFloats = new Float32Array(loopBytes);
   const pulseFloats = new Float32Array(FADE_PULSE_VECTORS * 4);
   const phaseFloats = new Float32Array(LABELS * 4);
+  const stretchFloats = new Float32Array(STRETCH_BYTES / 4);
   gl.uniformBlockBinding(program, gl.getUniformBlockIndex(program, 'Loops'), 0);
   gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, loopBuffer);
 
@@ -958,8 +1054,9 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
       }
       // The block's count is written every frame: none drawn is a count of none.
       gl.bindBuffer(gl.UNIFORM_BUFFER, loopBuffer);
-      const { floats } = loopData(scene.loops, loopBytes);
+      const { floats } = loopData(scene.loops, loopBytes, scene.stretches.length);
       gl.bufferSubData(gl.UNIFORM_BUFFER, 0, loopFloats, 0, floats);
+      gl.bufferSubData(gl.UNIFORM_BUFFER, STRETCH_AT, stretchData(scene.stretches, stretchFloats));
       gl.bufferSubData(
         gl.UNIFORM_BUFFER,
         FADE_PULSE_AT,

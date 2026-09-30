@@ -123,12 +123,18 @@ function plate(filled: boolean): Stroke[] {
 }
 
 /**
+ * A cascade of `:nth-child` rules over an instrument's strokes: each delays
+ * the strokes of the kinds it names whose place among their siblings (from
+ * 1) it divides, the last matching rule declared winning.
+ */
+export type Cascade = readonly { every: number; delayMs: number; kinds: readonly LedgerMarkKind[] }[];
+
+/**
  * `ledger-shimmer` (CinematicIntro.module.css): the dots', the hatch's and
  * the tally's strokes breathe - 1, 0.55 at half, 1 - over 3.4 s
  * ease-in-out, for ever; while it runs the shimmer's value stands for a
  * stroke's own opacity, and before its delay the stroke shows at its own.
- * A stroke's delay is by its place among its siblings (`:nth-child`), the
- * last matching rule declared winning; the tally has the first rule alone.
+ * The tally has the cascade's first rule alone.
  */
 export const SHIMMER = {
   ms: 3400,
@@ -144,31 +150,63 @@ export const SHIMMER = {
   ms: number;
   trough: { at: number; opacity: number };
   kinds: readonly LedgerMarkKind[];
-  cascade: readonly { every: number; delayMs: number; kinds: readonly LedgerMarkKind[] }[];
+  cascade: Cascade;
+};
+
+/**
+ * `ledger-bar-breathe` (CinematicIntro.module.css): each of the bars' rects
+ * scales 1 to 1.14 about its own foot (`transform-box: fill-box`,
+ * `transform-origin: bottom`) over 2.9 s ease-in-out, alternate, for ever.
+ */
+export const BREATHE = {
+  ms: 2900,
+  scale: { from: 1, to: 1.14 },
+  kinds: ['bars'],
+  cascade: [
+    { every: 2, delayMs: 450, kinds: ['bars'] },
+    { every: 3, delayMs: 900, kinds: ['bars'] },
+    { every: 5, delayMs: 1400, kinds: ['bars'] },
+  ],
+} as const satisfies {
+  ms: number;
+  scale: { from: number; to: number };
+  kinds: readonly LedgerMarkKind[];
+  cascade: Cascade;
 };
 
 /** Whether the site shimmers an instrument's strokes. */
 export const shimmers = (kind: LedgerMarkKind): boolean =>
   (SHIMMER.kinds as readonly LedgerMarkKind[]).includes(kind);
 
+/** Whether the site breathes an instrument's strokes. */
+export const breathes = (kind: LedgerMarkKind): boolean =>
+  (BREATHE.kinds as readonly LedgerMarkKind[]).includes(kind);
+
 /**
- * A stroke's shimmer group by its place (from 0) among the instrument's
- * strokes: 0 where no rule matches (no delay), else the last matching
- * rule's place in the cascade, from 1.
+ * A stroke's group in `cascade` by its place (from 0) among the
+ * instrument's strokes: 0 where no rule matches (no delay), else the last
+ * matching rule's place in the cascade, from 1.
  */
-export function strokeGroup(kind: LedgerMarkKind, index: number): number {
-  return SHIMMER.cascade.reduce(
-    (group, rule, at) =>
-      (rule.kinds as readonly LedgerMarkKind[]).includes(kind) && (index + 1) % rule.every === 0
-        ? at + 1
-        : group,
+export function cascadeGroup(cascade: Cascade, kind: LedgerMarkKind, index: number): number {
+  return cascade.reduce(
+    (group, rule, at) => (rule.kinds.includes(kind) && (index + 1) % rule.every === 0 ? at + 1 : group),
     0
   );
 }
 
-/** A shimmer group's delay, ms. */
-export const groupDelayMs = (group: number): number =>
-  group === 0 ? 0 : (SHIMMER.cascade[group - 1]?.delayMs ?? 0);
+/** A group's delay in `cascade`, ms. */
+export const cascadeDelayMs = (cascade: Cascade, group: number): number =>
+  group === 0 ? 0 : (cascade[group - 1]?.delayMs ?? 0);
+
+/** The cascade that times a kind's strokes apart: the shimmer's, the breath's, or none. */
+export const cascadeOf = (kind: LedgerMarkKind): Cascade | null =>
+  shimmers(kind) ? SHIMMER.cascade : breathes(kind) ? BREATHE.cascade : null;
+
+/** A stroke's group by its place among the instrument's strokes, in its kind's cascade; 0 where it has none. */
+export const strokeGroup = (kind: LedgerMarkKind, index: number): number => {
+  const cascade = cascadeOf(kind);
+  return cascade ? cascadeGroup(cascade, kind, index) : 0;
+};
 
 /**
  * One instrument for one reading. A null figure draws the same instrument
