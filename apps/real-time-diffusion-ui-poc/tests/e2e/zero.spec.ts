@@ -148,6 +148,21 @@ interface Stats {
    */
   /** Loops in view past the presenter's block, undrawn. */
   readonly loopsDropped: number;
+  /** The fades drawn into the presenter's map, and the rects past its table. */
+  readonly fades: {
+    readonly cell: number;
+    readonly cells: readonly {
+      readonly rect: { x: number; y: number; width: number; height: number };
+      readonly alpha: number;
+      readonly entry: number;
+    }[];
+    readonly entries: readonly {
+      readonly map: { readonly m: readonly number[]; readonly b: readonly number[] };
+      readonly paper: readonly [number, number, number];
+    }[];
+    readonly gate: { readonly from: number; readonly to: number };
+  } | null;
+  readonly fadesDropped: number;
   readonly loops: readonly {
     readonly id: string;
     readonly x: number;
@@ -782,6 +797,18 @@ test.describe('the canvas homepage', () => {
     await page.goto('/zero');
     await page.waitForFunction(() => document.querySelector('canvas') !== null);
     await settled(page);
+    // The keyframes alone, without the loop layer over them (A21 measures it):
+    // a fade acts on whatever stands off the paper, and a flat marker stands
+    // off it everywhere; a wash maps whatever lies in its spread.
+    await page.evaluate(() => {
+      const hook = (
+        globalThis as {
+          __rtd?: { showFades: (on: boolean) => void; showWashes: (on: boolean) => void };
+        }
+      ).__rtd!;
+      hook.showFades(false);
+      hook.showWashes(false);
+    });
     await page.waitForTimeout(RUNTIME.present.crossfadeMs * 2);
     // Before the first keyframe the canvas presents nothing: the page is one flat colour.
     expect((await read(helper, await page.screenshot(), MARKERS)).spread).toBe(0);
@@ -1679,6 +1706,155 @@ test.describe('the canvas homepage', () => {
     const held = (await stats(page))!.loops;
     expect(held.map(({ id }) => id)).toEqual([running!.id]);
     expect(held[0]!.values).toEqual({ spread: 0, scale: 1.3, alpha: 0.5 });
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    service.close();
+  });
+
+  test("A21: the fades - each veil's and fade's share given back over the model's full ink, as the drawn cells predict, the field's heads at the ledger's opacity times their reading's", async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(KEYFRAME_MS * 4);
+    const helper = await context.newPage();
+    // Every frame one flat marker, far off every paper: a fade acts on all of it.
+    const marker = MARKERS[1];
+    const service = await standIn(page, (header) => paint(helper, marker, header.size));
+    await page.goto('/zero');
+    await dataRead(page);
+    await allFrames(page);
+    interface Hook {
+      pinLoops: (ms: number | null) => void;
+      showFades: (on: boolean) => void;
+    }
+    await page.evaluate(() => {
+      (globalThis as { __rtd?: Hook }).__rtd!.pinLoops(0);
+    });
+    const rtd = (await stats(page))!;
+    const fades = rtd.fades!;
+    expect(rtd.fadesDropped).toBe(0);
+    expect(fades.cells.some(({ alpha }) => alpha < 1)).toBe(true);
+    const shoot = async (on: boolean) => {
+      await page.evaluate((show) => {
+        (globalThis as { __rtd?: Hook }).__rtd!.showFades(show);
+      }, on);
+      await framesPass(page, 3);
+      return pixelsOf(helper, await page.screenshot());
+    };
+    const off = await shoot(false);
+    const on = await shoot(true);
+
+    // What the map holds at a document point: the last rect over its cell, each grown out to whole cells.
+    const { cell } = fades;
+    const cellAt = (x: number, y: number) => {
+      const cx = Math.floor(x / cell);
+      const cy = Math.floor(y / cell);
+      let found: { alpha: number; entry: number } = { alpha: 1, entry: 0 };
+      for (const { rect, alpha, entry } of fades.cells) {
+        if (
+          cx >= Math.floor(rect.x / cell) &&
+          cx < Math.ceil((rect.x + rect.width) / cell) &&
+          cy >= Math.floor(rect.y / cell) &&
+          cy < Math.ceil((rect.y + rect.height) / cell)
+        )
+          found = { alpha, entry };
+      }
+      return found;
+    };
+    const level = (shot: { width: number; data: number[] }, x: number, y: number) =>
+      [0, 1, 2].map((c) => shot.data[(y * shot.width + x) * 4 + c] ?? 0);
+    const smooth = (from: number, to: number, v: number) => {
+      const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
+      return t * t * (3 - 2 * t);
+    };
+    const expected = (under: number[], alpha: number, entry: number) => {
+      if (alpha >= 1 && entry === 0) return under;
+      const { map, paper } = fades.entries[entry]!;
+      const c = under.map((v) => v / 255);
+      const p = paper.map((v) => v / 255);
+      const inked = [0, 1, 2].map((row) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            [0, 1, 2].reduce((sum, k) => sum + map.m[k * 3 + row]! * c[k]!, map.b[row]!)
+          )
+        )
+      );
+      const gate = smooth(
+        fades.gate.from / 255,
+        fades.gate.to / 255,
+        Math.max(...c.map((v, i) => Math.abs(v - p[i]!)))
+      );
+      return c.map((v, i) => (v + (p[i]! + (inked[i]! - p[i]!) * alpha - v) * gate) * 255);
+    };
+
+    // A lattice of points down the first viewport, clear of the overlays at its foot and of cell edges.
+    const s = rtd.scale;
+    const misses: string[] = [];
+    let faded = 0;
+    for (let y = 24; y < 780; y += 13) {
+      for (let x = 7; x < 1440; x += 17) {
+        const mx = (x + 0.5) / s;
+        const my = (y + 0.5) / s + rtd.scrollY;
+        const edge = (v: number) => Math.min(v % cell, cell - (v % cell));
+        if (edge(mx) < 0.75 || edge(my) < 0.75) continue;
+        const { alpha, entry } = cellAt(mx, my);
+        const under = level(off, x, y);
+        const want = expected(under, alpha, entry);
+        const got = level(on, x, y);
+        if (alpha < 1 || entry > 0) faded += 1;
+        if (got.some((v, i) => Math.abs(v - want[i]!) > 3))
+          misses.push(
+            `${x},${y} a=${alpha.toFixed(2)} e=${entry} got=${got.join(',')} want=${want.map(Math.round).join(',')}`
+          );
+      }
+    }
+    expect(misses.slice(0, 8)).toEqual([]);
+    expect(faded).toBeGreaterThan(20);
+
+    // The field's heads: each at the ledger's opacity times its reading's, as the site composes them.
+    // The site at rest: under reduced motion its opening neither enters nor runs its story on.
+    const site = await context.newPage();
+    await site.emulateMedia({ reducedMotion: 'reduce' });
+    await site.goto('/', { waitUntil: 'networkidle' });
+    const siteHeads = await site.evaluate(() => {
+      const opacity = (element: Element | null): number =>
+        element ? Number(getComputedStyle(element).opacity) * opacity(element.parentElement) : 1;
+      return [...document.querySelectorAll<HTMLElement>('[class]')]
+        .filter((element) => [...element.classList].some((name) => name.endsWith('__ledgerMetric')))
+        .map((target) => {
+          const r = target.getBoundingClientRect();
+          return { box: [r.left, r.top, r.right, r.bottom], alpha: opacity(target) };
+        });
+    });
+    // The heads are where the pulses spread from.
+    await page.evaluate(() => {
+      (globalThis as { __rtd?: Hook }).__rtd!.pinLoops(1300);
+    });
+    await framesPass(page, 3);
+    const heads = (await stats(page))!.loops.filter(({ id }) => id.startsWith('field:'));
+    expect(heads.length).toBeGreaterThan(0);
+    for (const head of heads) {
+      const cx = head.x * s;
+      const cy = (head.y - rtd.scrollY) * s;
+      const distance = ({ box }: (typeof siteHeads)[number]) =>
+        Math.hypot(
+          Math.max(box[0]! - cx, 0, cx - box[2]!),
+          Math.max(box[1]! - cy, 0, cy - box[3]!)
+        );
+      const twin = [...siteHeads].sort((a, b) => distance(a) - distance(b))[0]!;
+      expect(distance(twin)).toBeLessThan(4);
+      // The head's own rect, centred where its pulse is (what paints later may cover it).
+      const own = fades.cells.find(
+        ({ rect, alpha }) =>
+          alpha < 1 &&
+          Math.abs(rect.x + rect.width / 2 - head.x) < 0.5 &&
+          Math.abs(rect.y + rect.height / 2 - head.y) < 0.5
+      );
+      expect(own).toBeDefined();
+      expect(Math.abs(own!.alpha - twin.alpha)).toBeLessThanOrEqual(0.01);
+    }
+    await site.close();
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     service.close();
   });

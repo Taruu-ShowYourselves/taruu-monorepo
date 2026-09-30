@@ -170,15 +170,36 @@ export function inkRects(box: Laid, measurer: Measurer, direction: Direction): R
   return lines();
 }
 
+/** Whether the guide draws a box's subtree inside it, never its children on their own: a fill, the country, a choice standing filled. */
+export function closes(box: Laid): boolean {
+  const meta = metaOf(box.element);
+  return (
+    (meta !== null && CLOSED.has(meta.role)) ||
+    (meta?.role === 'choice' && standing(meta)?.fill !== undefined)
+  );
+}
+
+/**
+ * What a box lays over whatever the guide drew under it, its children
+ * aside: a paper, an opaque frame (a card), a fill or a choice standing
+ * filled their whole box; anything else its own ink, which lies over what
+ * is under it as the site's later paint does.
+ */
+export function coverRects(box: Laid, measurer: Measurer, direction: Direction): Rect[] {
+  const meta = metaOf(box.element);
+  const whole =
+    meta?.role === 'paper' ||
+    meta?.role === 'fill' ||
+    (meta?.role === 'frame' && meta.opaque === true) ||
+    (meta?.role === 'choice' && standing(meta)?.fill !== undefined);
+  return whole ? [box.rect] : inkRects(box, measurer, direction);
+}
+
 /** Every rect a subtree inks, a veil below the floor inking nothing under it. */
 export function subtreeInk(box: Laid, measurer: Measurer, direction: Direction): Rect[] {
   if (veiled(box)) return [];
   const own = inkRects(box, measurer, direction);
-  const meta = metaOf(box.element);
-  const closed =
-    (meta !== null && CLOSED.has(meta.role)) ||
-    (meta?.role === 'choice' && standing(meta)?.fill !== undefined);
-  return closed
+  return closes(box)
     ? own
     : [...own, ...box.children.flatMap((child) => subtreeInk(child, measurer, direction))];
 }

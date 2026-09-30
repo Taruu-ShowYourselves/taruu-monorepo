@@ -337,19 +337,41 @@ ink and red - an anti-aliased edge, a faded head, an occluder's ink inside
 a spread - in any order; only washes that overlap add where CSS would lay
 one over the other, and none do.
 
-The fades' regions are one map, drawn when the page is composed, in paint
-order, over each section that holds fades, at the model's resolution: its
-red channel a group - each faded element's inked bounds, padded by the
-model's overshoot of its sketch (4 to 8 model px), then its stroke groups -
-and what is painted after it and covers it (a card, a paper wash, a fill,
-later ink) writes none; its green channel the region's coverage, full over the ink and
-feathered to none across the padding, so a region's edge on settled paper,
-within about 5 levels of the token and grained by 4 to 10, shows no step. Each frame the Loops block carries each group's α, so a
-fade costs the shader one `texelFetch`, and no region is cut into
-rectangles, ordered or counted against the entries: the entries are the
-washes alone. The field's dust and plates sit under veils below the floor
-and print nothing, so they take no group; phones hide the field, and take
-none.
+The fades' regions are one map over the document, a cell to each latent
+cell (8 model px, the model's own resolution step): its red channel the
+fade's α, its green the index of the paper it fades toward (the region's
+ground). It is drawn when the page is composed, on the GPU, from a pure
+list in paint order (`fadesOf`): each ink rect under a fade or a printed
+veil, padded by one latent cell - what the model may bleed past its sketch
+- at the product of the opacities over it; then each rect painted after it
+that covers it - later ink, a paper, an opaque frame, a fill - at none,
+cut as the site's claim sits over its ledger. Nothing is subtracted,
+ordered by hand or counted against the entries; the entries stay the
+washes. A fade acts only where the pixel stands off its paper farther than the
+model's bare paper ever strays, whole from twice that: the opening's
+textured stage strays up to 63 levels at 1440 CSS px (50 at its 99.9th
+percentile) - far past bench31's mean grain of 4 to 10 - while the guide
+prints its glyphs in full ink, about 230 off, and the red 222. Bare paper
+is left as the model painted it, so a region's edge shows no step on it,
+and the map needs no feather. The field's
+dust and plates sit under veils below the floor and print nothing, so they
+draw nothing; phones hide the field. Veils print whole across the page -
+the readings at 0.27 to 0.60 under the field, the score cards at 0.50 to
+0.98, the desks' faint lines at 0.89 and 0.97 - and each takes its share
+back here.
+
+An animated fade moves its region's α and nothing else, so the map is
+drawn once and the motion rides the table: a fade entry is keyed by its
+ground, its ink and the animated fades over it, and each frame the
+presenter writes every entry's factor - the product of those fades' loop
+values at their clocks, 1 where none - into a vector of factors beside the
+table, which the shader multiplies into the cell's α. A pulse costs one
+float a frame, no draw into the map, and none of the loop entries; a wash
+under an animated fade takes the same factor into its weight. The gauge's
+two glyphs (`ledger-gauge-pulse`: 1, 0.68 at 55%, 1 over 3.1 s
+ease-in-out, from mount) are one such fade each, over the instrument's
+box, under the reading's veil and the field's 0.62; under reduced motion
+the factor is the loop's base, 1, as the site's `animation: none` leaves it.
 
 The label map is the geometry the guide draws, rasterised on the main
 thread when the page is composed: each pixel of a glyph's box takes the
@@ -468,8 +490,14 @@ px and ± 0.01. Along four rays from each head, a pixel more than a pixel
 inside the spread reads the predicted map of what lies under it ± 2 levels,
 and the head's interior and everything past the spread read as they do
 with the clock pinned at nought, where every spread is nothing; each head
-lags the one before by 130 ms. Each fade group's cell reads its trough ± 2 levels at its
-delay plus its half period; every pixel outside the loops' boxes and spreads
+lags the one before by 130 ms. Over a stand-in painting one flat marker,
+every pixel of the first viewport reads what its cell of the fades' map
+predicts - the last rect over its latent cell in paint order, its ink map,
+its α toward its paper, its gate - ± 3 levels, the screen with the fades
+switched off by a test hook for what lies under it; the field's heads lie
+in rects at the ledger's opacity times their reading's, as the site at rest
+(under reduced motion) composes them, ± 0.01. Each fade group's cell reads
+its trough ± 2 levels at its delay plus its half period; every pixel outside the loops' boxes and spreads
 equals the screenshot with the loops off. Over a marker ramped one level a
 pixel down, a bar at its peak reads the ramp at foot − (foot − y) / 1.14 ±
 0.5 px, its neighbours untouched. Mid-scrub a wash is centred on the lowered
@@ -499,8 +527,13 @@ time holds with the first viewport's loops and feedback's poses.
    grouped fades; the bars' stretch. A21.
 7. Layout.
 
-Open: a painted `fill` covers the choice's box where the site fills the
-whole cell; the state sheet's fill moves to the body with the civic
+Open: the claim's paper wash (`.thesisCopy::before`: the paper at 0.74
+under a mask whose edges dissolve over 13% of its width and 15% of its
+height) covers the field whole on the sketch, so the heads near its edges,
+which the site shows at about a third, are not painted; it is a fade of
+what lies beneath it by `1 − 0.74 × mask`, and lands as one when the guide
+prints under a wash what that fade leaves above the floor. A painted `fill`
+covers the choice's box where the site fills the whole cell; the state sheet's fill moves to the body with the civic
 section's next re-key. `.titleLink:hover` grows its underline across the
 title over `--np-dur` (`background-size` 0% to 100% from the inline end);
 the painted variant prints it whole, and the growth is a wipe pose the

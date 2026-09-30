@@ -1,0 +1,129 @@
+/**
+ * The fades' regions (docs/RTD_ANIMATION.md §4): what of the page shows at
+ * less than full ink that the guide prints in full - a veil at or above the
+ * floor prints its subtree whole, and a fade the site sets (the ledger
+ * field's 0.62) is not printed at all - so the presenter lends each its
+ * share back; an ink veil (the soft and faint inks) prints its glyphs in
+ * the full ink, and the presenter gives them theirs. In paint order: each
+ * rect a faded box lays down, padded by `pad` (what the model may bleed
+ * past its sketch), at the product of the opacities over it, in the ink
+ * over it, in its ground; then each later rect that covers one of them -
+ * ink, a paper, an opaque frame, a fill - as it is. Pure: the presenter
+ * draws the list into its map.
+ */
+
+import type { PressColor } from '@sync/design-tokens';
+import { fadeOf, metaOf } from '../components';
+import type { Rgb } from '../engine/motion/mix';
+import { IDENTITY, paletteMap, type Affine } from '../engine/motion/palette';
+import type { Laid, Rect } from '../layout';
+import { closes, coverRects, veiled } from '../paint/inked';
+import type { Direction, Measurer } from '../text';
+import { INKS, type Surface } from '../tokens';
+import type { FadeCell } from './fade-map';
+import { fillOf, groundOf, type Ground } from './hit';
+import type { ShownFades } from './present';
+
+export interface FadeRect {
+  /** Model px, in the document. */
+  readonly rect: Rect;
+  /** The share of it that shows over its paper; 1 where a later rect covers the fades under it. */
+  readonly alpha: number;
+  /** The inks of the region it lies in: the paper it fades toward among them. */
+  readonly ground: Ground;
+  /** The ink its glyphs take in place of the ground's, where an ink veil holds it; else none. */
+  readonly ink: 'soft' | 'faint' | null;
+}
+
+const meets = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+const padded = ({ x, y, width, height }: Rect, pad: number): Rect => ({
+  x: x - pad,
+  y: y - pad,
+  width: width + 2 * pad,
+  height: height + 2 * pad,
+});
+
+/** Every faded region of `laid` and every later cover over one, in paint order. */
+export function fadesOf(
+  laid: Laid,
+  measurer: Measurer,
+  direction: Direction,
+  pad: number
+): FadeRect[] {
+  const out: FadeRect[] = [];
+  const faded: Rect[] = [];
+  const visit = (
+    box: Laid,
+    surface: Surface,
+    fill: ReturnType<typeof fillOf>,
+    over: number,
+    tint: FadeRect['ink']
+  ): void => {
+    if (veiled(box)) return;
+    const meta = metaOf(box.element);
+    const veil = meta?.role === 'veil' ? meta : null;
+    const alpha =
+      over * (veil && veil.ink === undefined ? veil.alpha : 1) * (fadeOf(box.element)?.alpha ?? 1);
+    const ink = veil?.ink ?? tint;
+    const within = meta?.role === 'section' ? meta.surface : surface;
+    const ground = groundOf(within, fill);
+    for (const rect of coverRects(box, measurer, direction)) {
+      if (alpha < 1 || ink !== null) {
+        const region = padded(rect, pad);
+        out.push({ rect: region, alpha, ground, ink });
+        faded.push(region);
+      } else if (faded.some((region) => meets(region, rect)))
+        out.push({ rect, alpha: 1, ground, ink: null });
+    }
+    if (closes(box)) return;
+    const filled = fillOf(box) ?? fill;
+    for (const child of box.children) visit(child, within, filled, alpha, ink);
+  };
+  visit(laid, 'paper', null, 1, null);
+  return out;
+}
+
+/**
+ * The fades as the presenter draws them: each rect's cell of the map, and a
+ * table entry for each ground and ink a faded rect prints in - the map of
+ * its ink (the identity for an opacity alone) and its paper; entry 0 is
+ * none. Past the table's size a rect draws as none and is counted.
+ */
+export function shownFades(
+  fades: readonly FadeRect[],
+  rgbOf: (colour: PressColor) => Rgb,
+  size: { readonly width: number; readonly height: number },
+  cell: number,
+  capacity: number,
+  gate: ShownFades['gate']
+): { readonly shown: ShownFades; readonly dropped: number } {
+  const keys = new Map<string, number>();
+  const entries: { map: Affine; paper: Rgb }[] = [{ map: IDENTITY, paper: [0, 0, 0] }];
+  let dropped = 0;
+  const cells = fades.map(({ rect, alpha, ground, ink }): FadeCell => {
+    if (alpha >= 1 && ink === null) return { rect, alpha: 1, entry: 0 };
+    const key = `${ground.back}|${ground.fore}|${ground.accent}|${ink ?? ''}`;
+    let entry = keys.get(key);
+    if (entry === undefined) {
+      if (entries.length >= capacity) {
+        dropped += 1;
+        return { rect, alpha: 1, entry: 0 };
+      }
+      const inks = {
+        back: rgbOf(ground.back),
+        fore: rgbOf(ground.fore),
+        accent: rgbOf(ground.accent),
+      };
+      entry = entries.length;
+      keys.set(key, entry);
+      entries.push({
+        map: ink === null ? IDENTITY : paletteMap(inks, { ...inks, fore: rgbOf(INKS[ink]) }),
+        paper: inks.back,
+      });
+    }
+    return { rect, alpha, entry };
+  });
+  return { shown: { cell, width: size.width, height: size.height, cells, entries, gate }, dropped };
+}

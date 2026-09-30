@@ -63,9 +63,12 @@ export function loopsOf(laid: Laid, space: FrameSpace = 'document', overlay?: st
   ) => {
     const meta = metaOf(box.element);
     if (meta?.role === 'veil' && !prints(meta.alpha)) return;
-    // A printed veil prints in full ink, so its share, like a fade's, is the layer's to lend.
+    // A printed veil prints in full ink, so its share, like a fade's, is the
+    // layer's to lend; an ink veil is a colour, and lays no opacity on a wash.
     const opacity =
-      over * (meta?.role === 'veil' ? meta.alpha : 1) * (fadeOf(box.element)?.alpha ?? 1);
+      over *
+      (meta?.role === 'veil' && meta.ink === undefined ? meta.alpha : 1) *
+      (fadeOf(box.element)?.alpha ?? 1);
     const isSection = meta?.role === 'section';
     const within = isSection ? meta.surface : surface;
     const inSection = isSection ? box.element.id : section;

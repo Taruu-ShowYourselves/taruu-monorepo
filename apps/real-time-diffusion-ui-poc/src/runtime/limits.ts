@@ -75,6 +75,22 @@ export const RUNTIME = {
      * map's halo stand beside it; twice that, for what a scroll brings in.
      */
     loops: 32,
+    /**
+     * Fade table entries (docs/RTD_ANIMATION.md §4): one for each ground a
+     * faded region prints on - the papers and the fills, eight at most - by
+     * the ink a veil gives it (none, soft, faint), and room.
+     */
+    fadeEntries: 32,
+    /**
+     * Where a fade acts, code values off its paper (the largest channel):
+     * past the farthest the model's bare paper strays - 63 on the opening's
+     * textured stage at 1440 CSS px, 50 at its 99.9th percentile, where
+     * bench31's mean grain is 4 to 10 - and whole from twice that, short of
+     * the guide's full-ink glyphs (about 230 off) and the red (222). Bare
+     * paper is left as the model painted it, so a region's edge shows no
+     * step on it (the fades probe, docs/RTD_ANIMATION.md §4).
+     */
+    fadeGate: { from: 64, to: 128 },
   },
   damage: {
     /**

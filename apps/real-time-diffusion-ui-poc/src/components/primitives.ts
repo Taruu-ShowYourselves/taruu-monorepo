@@ -438,7 +438,8 @@ export const inked = (
   style: Style,
   children: readonly Element[],
   named: Named = {}
-): BoxElement => veil(inkStrength(ink), style, children, named);
+): BoxElement =>
+  box(style, children, { ...named, meta: { role: 'veil', alpha: inkStrength(ink), ink } });
 
 /** A dot of `side` px in the ink or the red. */
 export const dot = (

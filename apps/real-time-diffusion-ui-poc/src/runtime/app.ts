@@ -167,7 +167,15 @@ import { heldBy, stageOf, type Stage } from './stage';
 import { RUNTIME } from './limits';
 import { browserMeasurer } from './measure';
 import { startPainter, type PainterOverlay } from './painter';
-import { createPresenter, type Held, type Shown, type ShownLoop, type ShownPose } from './present';
+import {
+  createPresenter,
+  type Held,
+  type Shown,
+  type ShownFades,
+  type ShownLoop,
+  type ShownPose,
+} from './present';
+import { fadesOf, shownFades } from './fades';
 import { loopsOf, type LoopBox } from './loops';
 import { scrollMax } from './scroll';
 
@@ -461,6 +469,12 @@ export async function main(): Promise<void> {
   // animation when its element mounts or its selector matches.
   let loopBoxes: readonly LoopBox[] = [];
   const bornAt = new Map<string, number>();
+  /** The fades last drawn into the presenter's map, and as a key. */
+  let fadesDrawn: ShownFades | null = null;
+  let drawnFades = '';
+  /** Whether the fades and the washes are drawn at all: a test measuring keyframes alone turns them off, across recomposes. */
+  let fadesOn = true;
+  let washesOn = true;
   /** A test's pinned loop time (A21), or null: each loop runs from when it was born. */
   let loopClock: number | null = null;
   /** The plan by key, as composed: a before frame's rest frame is found by it. */
@@ -859,6 +873,23 @@ export async function main(): Promise<void> {
       ...loopsOf(laid),
       ...overlays.flatMap(({ id, laid: root }) => loopsOf(root, 'viewport', id)),
     ];
+    // The fades (docs/RTD_ANIMATION.md §4), drawn into the presenter's map when they change.
+    const fades = shownFades(
+      fadesOf(laid, measurer, t.direction, GRID_LIMITS.grid),
+      pressRgb,
+      laid.rect,
+      GRID_LIMITS.grid,
+      RUNTIME.present.fadeEntries,
+      RUNTIME.present.fadeGate
+    );
+    const fadesKey = JSON.stringify(fades.shown);
+    if (fadesKey !== drawnFades) {
+      if (fadesOn) presenter.fades(fades.shown);
+      drawnFades = fadesKey;
+      fadesDrawn = fades.shown;
+    }
+    stats.fades = fades.shown;
+    stats.fadesDropped = fades.dropped;
     const composedAt = performance.now();
     const declared = new Set(loopBoxes.map(({ id }) => id));
     for (const id of bornAt.keys()) if (!declared.has(id)) bornAt.delete(id);
@@ -1307,6 +1338,8 @@ export async function main(): Promise<void> {
     held.clear();
     orders.clear();
     repairs.clear();
+    // The fades' map went with the context: drawn again as they stand.
+    presenter.fades(fadesOn ? fadesDrawn : null);
     lost = false;
     pump();
   });
@@ -1662,6 +1695,9 @@ export async function main(): Promise<void> {
       ended: 0,
     },
     /** The ambient loops drawn this frame (docs/RTD_ANIMATION.md §4): each one's centre, radii and weight. */
+    /** The fades drawn into the map, and the rects past its table, drawn as none. */
+    fades: null as ShownFades | null,
+    fadesDropped: 0,
     /** Loops in view past the presenter's block, undrawn (none, within the budget). */
     loopsDropped: 0,
     loops: [] as readonly {
@@ -1710,6 +1746,15 @@ export async function main(): Promise<void> {
     /** Pins every ambient loop at this time into its run (null lets each run from its own start). */
     pinLoops: (ms: number | null) => {
       loopClock = ms;
+    },
+    /** Draws the fades as they stand, or none until turned on again (A21's screen without them, A2's keyframes alone). */
+    showFades: (on: boolean) => {
+      fadesOn = on;
+      presenter.fades(on ? fadesDrawn : null);
+    },
+    /** Draws the washes in view, or none until turned on again (A2's keyframes alone). */
+    showWashes: (on: boolean) => {
+      washesOn = on;
     },
   });
   (globalThis as { __rtd?: typeof statsHook }).__rtd = statsHook;
@@ -2253,7 +2298,7 @@ export async function main(): Promise<void> {
     }));
     const drawStarted = performance.now();
     presenter.draw({
-      loops,
+      loops: washesOn ? loops : [],
       scroll: { x: 0, y: interaction.scroll.y },
       viewport: { width: grid.width, height: grid.height },
       frames: shown,

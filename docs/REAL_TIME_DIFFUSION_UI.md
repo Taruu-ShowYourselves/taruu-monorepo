@@ -28,8 +28,9 @@ Each item is checked by an automated test (§10).
 - **A2 Model pixels only.** Every pixel presented is a bounded resampling of model
   keyframes - a keyframe through the model-to-display transform, a convex blend
   of keyframes over a seam or a crossfade, a pose's move of one element's pixels
-  and its palette map, or the handoff's layers moved and scaled with the site
-  layer's shadow over the stage (docs/RTD_ANIMATION.md §4) - a palette map being
+  and its palette map, the handoff's layers moved and scaled with the site
+  layer's shadow over the stage, or the loop layer's palette maps under their
+  geometric weights, the fades and the washes (docs/RTD_ANIMATION.md §4) - a palette map being
   an affine map of colour space applied to keyframe pixels toward declared
   inks. No pixel is presented where no keyframe shows, nothing but keyframes is
   uploaded, and before the first keyframe the canvas presents nothing.
@@ -431,7 +432,8 @@ no glows, no gradient text.
   a checkerboard through a stand-in renderer (a socket server the test owns,
   named as the document's service - the painter's socket opens in the worker,
   past the page's request routing) so every pixel is a mix and a join's centre
-  is the midpoint, uploads only keyframes; A3 the rate under a
+  is the midpoint, the loop layer switched off by its test hooks (A21 measures
+  it), uploads only keyframes; A3 the rate under a
   scroll-and-point workload across frame rows while frames arrive and upload;
   A4 scroll, keys, history; A6 the choices' positions against the box tree and
   the hit target of the smallest choice (a colophon link); A8 the look in the

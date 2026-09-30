@@ -156,12 +156,14 @@ export type Meta =
   /** A dot the box's size: a pin head in the red, a bullet in the ink. */
   | { readonly role: 'dot'; readonly ink: Extract<Ink, 'ink' | 'red'> }
   /**
-   * A veil: the site's opacity on a subtree - a far mark, the soft and faint
-   * inks on a label. The guide prints a subtree at or above the veil floor
-   * whole, in full ink, and one below it not at all (bench29); a nested veil
-   * is judged on its own share, so a printed reading keeps its label.
+   * A veil: the site's opacity on a subtree (a far mark) - or, with `ink`,
+   * the soft or faint ink its glyphs take, `alpha` that ink's strength: a
+   * colour, which holds the red and the paper. The guide prints a subtree at
+   * or above the veil floor whole, in full ink, and one below it not at all
+   * (bench29); a nested veil is judged on its own share, so a printed
+   * reading keeps its label. The presenter's fades give it its share back.
    */
-  | { readonly role: 'veil'; readonly alpha: number }
+  | { readonly role: 'veil'; readonly alpha: number; readonly ink?: 'soft' | 'faint' }
   | { readonly role: 'section'; readonly surface: Surface };
 
 const ROLES: ReadonlySet<string> = new Set([

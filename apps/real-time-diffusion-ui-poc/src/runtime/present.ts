@@ -18,6 +18,7 @@ import type { HandoffPose } from '../engine/motion/handoff';
 import type { Rgb } from '../engine/motion/mix';
 import type { Affine } from '../engine/motion/palette';
 import type { Rect } from '../layout';
+import { createFadeMap, fadeLayout, type FadeCell } from './fade-map';
 import { RUNTIME } from './limits';
 
 /** A held keyframe: a layer of the array. */
@@ -134,6 +135,22 @@ export interface ShownLoop {
   readonly map: Affine;
 }
 
+/**
+ * The fades (docs/RTD_ANIMATION.md §4): the document's cells of `cell`
+ * model px, drawn from `cells` in their order, each table entry an ink map
+ * and the paper it fades toward (entry 0 is none); a fade acts only where
+ * a pixel stands `gate.from` code values off its paper, whole from
+ * `gate.to`.
+ */
+export interface ShownFades {
+  readonly cell: number;
+  readonly width: number;
+  readonly height: number;
+  readonly cells: readonly FadeCell[];
+  readonly entries: readonly { readonly map: Affine; readonly paper: Rgb }[];
+  readonly gate: { readonly from: number; readonly to: number };
+}
+
 export interface Presenter {
   /**
    * Sets the frame size and holds as many layers of it as the byte budget
@@ -147,6 +164,8 @@ export interface Presenter {
   release(held: Held): void;
   resize(width: number, height: number): void;
   draw(scene: Scene): void;
+  /** Draws the fades' map and table, held until the next; none clears them. */
+  fades(fades: ShownFades | null): void;
   /** Elements it poses at once: `RUNTIME.present.poses`, or fewer where the device's uniforms hold fewer. */
   readonly poses: number;
 }
@@ -167,7 +186,9 @@ void main() {
 const FIXED_VECTORS = 8;
 /** A loop's vectors in the `Loops` block: its geometry, its space, layer and weight, its palette map. */
 const LOOP_VECTORS = 5;
-const { loops: LOOPS } = RUNTIME.present;
+const { loops: LOOPS, fadeEntries: FADE_ENTRIES } = RUNTIME.present;
+/** A fade table entry's vectors: its ink map's three columns with their offsets, and its paper. */
+const FADE_VECTORS = 4;
 /** A loop's layer in the handoff, as the shader reads it: any, the stage, the site layer. */
 const LOOP_LAYERS = { any: 0, stage: 1, site: 2 } as const;
 /** Uniform vectors a layer takes: its rect, its bounds, its info. */
@@ -211,7 +232,14 @@ uniform int poseCount;
 layout(std140) uniform Loops {
   ivec4 loopHead;
   vec4 loopData[${LOOPS * LOOP_VECTORS}];
+  // The fades' map: model px a cell, cells down a column, across, and down
+  // the document (none: no map); where a fade acts, past and whole from, off
+  // the paper; each table entry's ink map and paper.
+  vec4 fadeInfo;
+  vec4 fadeGate;
+  vec4 fadeTable[${FADE_ENTRIES * FADE_VECTORS}];
 };
+uniform highp sampler2D fadeMap;
 // The handoff: the stage's lag, the site layer's scale and pivot on screen;
 // its shadow's offset, sigma and alpha, and whether it runs; the shadow's
 // ink; the stage's bottom in the document and the bare strip above and below it.
@@ -420,9 +448,36 @@ ${
   // stood before any loop, less that pixel, weighted inside its disc or
   // ring - read where the pixel reads, in its space and, while the handoff
   // runs, in its layer - so washes and fades compose as CSS composites them.
+  // The pixel as it stands before any loop: the fades and the washes read it.
+  vec3 base = shown;
+  // The fades: a veil's share given back and a soft or faint ink given its
+  // colour, off the map where the document pixel reads, only where it stands
+  // off its paper past the paper's grain.
+  if (fadeInfo.w > 0.0 && covering < 0.0) {
+    vec2 cellAt = floor(onDocument.at / fadeInfo.x);
+    if (cellAt.x >= 0.0 && cellAt.y >= 0.0 && cellAt.x < fadeInfo.z && cellAt.y < fadeInfo.w) {
+      float column = floor(cellAt.y / fadeInfo.y);
+      vec2 cell = texelFetch(
+        fadeMap,
+        ivec2(int(column * fadeInfo.z + cellAt.x), int(cellAt.y - column * fadeInfo.y)),
+        0
+      ).rg;
+      int entry = int(cell.y * 255.0 + 0.5);
+      if (cell.x < 1.0 || entry > 0) {
+        int k = entry * ${FADE_VECTORS};
+        vec4 c0 = fadeTable[k];
+        vec4 c1 = fadeTable[k + 1];
+        vec4 c2 = fadeTable[k + 2];
+        vec3 p = fadeTable[k + 3].rgb;
+        vec3 inked = clamp(mat3(c0.xyz, c1.xyz, c2.xyz) * base + vec3(c0.w, c1.w, c2.w), 0.0, 1.0);
+        vec3 off = abs(base - p);
+        float gate = smoothstep(fadeGate.x, fadeGate.y, max(max(off.r, off.g), off.b));
+        shown = mix(base, p + (inked - p) * cell.x, gate);
+      }
+    }
+  }
   int loopCount = loopHead.x;
   if (loopCount > 0) {
-    vec3 base = shown;
     vec3 washed = vec3(0.0);
     Read loopRead = onDocument;
     if (covering >= 0.0) loopRead = onViewport;
@@ -544,6 +599,30 @@ const LOOP_HEAD = 4;
 
 /** The `Loops` block's size, bytes: its head and every entry. */
 const LOOP_BYTES = (LOOP_HEAD + LOOPS * LOOP_VECTORS * 4) * 4;
+/** The fades' part of the block, after the loops: its info, its gate, its table. */
+const FADE_BYTES = (2 + FADE_ENTRIES * FADE_VECTORS) * 4 * 4;
+
+/** The fades' part of the block, as it holds them: the map's info and the gate, then each entry up to its size. */
+export function fadeBlock(
+  fades: ShownFades | null,
+  layout: { readonly rows: number; readonly across: number; readonly total: number } | null
+): Float32Array {
+  const block = new Float32Array(FADE_BYTES / 4);
+  if (!fades || !layout) return block;
+  block.set([fades.cell, layout.rows, layout.across, layout.total], 0);
+  block.set([fades.gate.from / CODE_VALUES, fades.gate.to / CODE_VALUES, 0, 0], 4);
+  fades.entries.slice(0, FADE_ENTRIES).forEach(({ map, paper }, i) => {
+    const at = 8 + i * FADE_VECTORS * 4;
+    [0, 1, 2].forEach((c) => {
+      block.set(
+        [map.m[c * 3] ?? 0, map.m[c * 3 + 1] ?? 0, map.m[c * 3 + 2] ?? 0, map.b[c] ?? 0],
+        at + c * 4
+      );
+    });
+    block.set([paper[0] / CODE_VALUES, paper[1] / CODE_VALUES, paper[2] / CODE_VALUES, 1], at + 12);
+  });
+  return block;
+}
 
 /**
  * The loops as the `Loops` block holds them, up to its size, written into
@@ -593,7 +672,8 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
     throw new Error(gl.getProgramInfoLog(program) ?? 'program');
   }
   gl.useProgram(program);
-  gl.bindVertexArray(gl.createVertexArray());
+  const vertices = gl.createVertexArray();
+  gl.bindVertexArray(vertices);
   const at = (name: string) => gl.getUniformLocation(program, name);
   const u = {
     frames: at('frames'),
@@ -616,10 +696,23 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
     handoffEdge: at('handoffEdge'),
   };
   gl.uniform1i(u.frames, 0);
+  gl.uniform1i(at('fadeMap'), 1);
+  // The fades' map on the second unit: a cell of none until the page's fades are drawn.
+  const fadeMap = createFadeMap(gl);
+  const maxSide = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+  const restore = () => {
+    gl.useProgram(program);
+    gl.bindVertexArray(vertices);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, fadeMap.texture);
+    gl.activeTexture(gl.TEXTURE0);
+  };
+  restore();
   // The loops' block: bound once, written each frame.
   const loopBuffer = gl.createBuffer();
   gl.bindBuffer(gl.UNIFORM_BUFFER, loopBuffer);
-  gl.bufferData(gl.UNIFORM_BUFFER, LOOP_BYTES, gl.DYNAMIC_DRAW);
+  gl.bufferData(gl.UNIFORM_BUFFER, LOOP_BYTES + FADE_BYTES, gl.DYNAMIC_DRAW);
   const loopBytes = new ArrayBuffer(LOOP_BYTES);
   const loopFloats = new Float32Array(loopBytes);
   gl.uniformBlockBinding(program, gl.getUniformBlockIndex(program, 'Loops'), 0);
@@ -687,6 +780,13 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
       canvas.width = width;
       canvas.height = height;
       gl.viewport(0, 0, width, height);
+    },
+    fades(fades) {
+      const layout = fades ? fadeLayout(fades.width, fades.height, fades.cell, maxSide) : null;
+      if (fades && layout) fadeMap.draw(fades.cells, layout);
+      restore();
+      gl.bindBuffer(gl.UNIFORM_BUFFER, loopBuffer);
+      gl.bufferSubData(gl.UNIFORM_BUFFER, LOOP_BYTES, fadeBlock(fades, layout));
     },
     draw(scene) {
       gl.clearColor(0, 0, 0, 0);

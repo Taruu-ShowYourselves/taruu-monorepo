@@ -47,6 +47,7 @@ exports[`the record > is neutral: the leader flipped, the tree keeps its shape a
           "kind": "box",
           "meta": {
             "alpha": 0.9683341518488737,
+            "ink": "soft",
             "role": "veil",
           },
           "style": {},
@@ -603,6 +604,7 @@ exports[`the record > is neutral: the leader flipped, the tree keeps its shape a
                   "kind": "box",
                   "meta": {
                     "alpha": 0.9683341518488737,
+                    "ink": "soft",
                     "role": "veil",
                   },
                   "style": {},
