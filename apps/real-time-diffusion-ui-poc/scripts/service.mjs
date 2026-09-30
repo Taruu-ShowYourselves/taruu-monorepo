@@ -54,7 +54,7 @@ export async function capture({ viewport = { width: 1440, height: 900 }, url = P
   const proxied = `ws://127.0.0.1:${proxy.address().port}/ws`;
   const browser = await chromium.launch({ channel: 'chrome', headless: false });
   const page = await browser.newPage({ viewport });
-  await page.route(/\/zero(\/en)?$/, async (route) => {
+  await page.route(/\/zero(\/en)?(\?[^#]*)?$/, async (route) => {
     const response = await route.fetch();
     const body = (await response.text()).replace(
       /service=[^&"]+/,
