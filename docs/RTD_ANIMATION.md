@@ -316,7 +316,8 @@ it scales uniformly, and each costs ten uniform vectors against feedback's.
   share - each static opacity the site sets (the ledger's 0.62, declared
   once, on the field's root), and the animated fades (the gauge, the
   shimmer groups). Over a whole glyph the glyph is the region; over strokes
-  timed apart a label map splits it into up to four groups.
+  timed apart, labels split it into its groups, each pixel the group of its
+  nearest stroke.
 - A *wash* maps the paper toward a tint about a centre, `back → mix(back,
   tint, α)`, the ink and the red held, over a shadow's spread - from its
   round element's edge out, never under it, as CSS paints an outer box
@@ -373,18 +374,66 @@ ease-in-out, from mount) are one such fade each, over the instrument's
 box, under the reading's veil and the field's 0.62; under reduced motion
 the factor is the loop's base, 1, as the site's `animation: none` leaves it.
 
-The label map is the geometry the guide draws, rasterised on the main
-thread when the page is composed: each pixel of a glyph's box takes the
-group of its nearest printed stroke, from one `strokesIn(kind, value, box)`
-that the guide's `drawInstrument` walks too, so the two cannot differ; the
-groups are the site's nth-child cascade, a table beside the instrument. A
-fade is the identity on paper, so the map need not be crisp: the model may
-paint a stroke off its sketch by half the gap to a stroke of another group
-(about 2 px for the dots and the tally at 1440 CSS px, 2.5 for the hatch, 4
-for the bars, which split by column). A bench of the model's own paintings
+A *sheer* paper is a paper the site lays translucent: the claim's wash
+(`.thesisCopy::before`) is the paper at 0.74 under a mask of two linear
+ramps intersected - each edge dissolving over 13% of its width and 15% of
+its height - so what lies under it shows at `1 − 0.74 m`, `m` the ramps'
+product at the point. That is a fade of everything painted before it,
+varying over its box, and the floor decides it as it decides a veil, box
+by box: the guide lays no paper for it, and prints each ink box painted
+before it that it meets whole where the share at the box's centre is at
+or above the floor, and not at all below it - so no glyph is cut where the
+feather meant none. The fades evaluate it per pixel: on reaching a sheer,
+`fadesOf` lists again every rect it has walked that meets it, in their
+order, each padded and marked with the sheer's index, so what paints over
+the sheer (the claim) still covers them; the map keeps the index in the
+top three bits of its green beside the five of the entry, and the shader
+multiplies the cell's α by `1 − a h(x) v(y)` from the document point and
+the sheer's rect, alpha and feathers, held in the block. So a box crossing
+into the core dissolves as CSS dissolves it, with no cell steps. A wash
+painted before a sheer is marked the same way and takes the factor per
+pixel into its weight; one whose element the guide drops is dropped. The
+site's backdrop blur (14 px, carried by the same mask) the canvas does not
+draw: what shows through prints sharp at its share. The sheer's alpha and
+ramps are the site's declaration, read into the paper's meta; the homepage
+lays one sheer (`RUNTIME.present.sheers`), and a rect under two would take
+only the later's factor, so none may lie under two.
+
+An instrument's strokes carry their own opacities (`ledger-marks`), and
+the guide prints each at or above the floor in full. Where a glyph's
+printed strokes share one - the bars at 0.85, the ring's arc at 0.9, the
+trace at its line's 0.9, the plate at its frame's - that opacity joins its
+rect's α in the map. The shimmer (`ledger-shimmer` on the dots, the hatch
+and the tally) is finer than a cell and moves: its keyframes replace each
+stroke's own opacity while it runs - 1, 0.55 at half, 1 - so with motion
+every such stroke shows at the shimmer's value from its delay on and at
+its own opacity only before it, and under reduced motion at its own
+opacity. So the guide prints every shimmering stroke (the hollow dots, the
+hatch's baseline and the empty tally's line among them, at 0.55 to 1 while
+the page moves), and those three instruments are *labelled glyphs*: each
+takes a fade table entry of its own, and a label map, drawn on the GPU
+when the page is composed, gives each pixel of its box - padded as its
+fade is - the group and the own opacity of its nearest stroke: each stroke
+drawn as a quad over the box writing its distance as depth, the nearest
+kept by the depth test, from one `strokesIn(kind, value)` and one
+`strokeGroup(kind, index)` (the site's nth-child cascade: of the rules
+matching a stroke's place among its siblings, 2n at 0.7 s, 3n at 1.5 s, 5n
+at 2.2 s, the last declared wins; the tally has the first alone) that the
+guide walks too. Each frame each group's phase is the shimmer's value at
+its delay, or - before the delay, and under reduced motion - the stroke's
+own opacity; where a cell carries a labelled glyph's entry and its pixel
+lies in the glyph's box, the shader reads the label and multiplies its
+phase into the cell's α. A fade is the identity on paper, so the labels
+need not be crisp: the model may paint a stroke off its sketch by half the
+gap to a stroke of another group (about 2 px for the dots and the tally at
+1440 CSS px, 2.5 for the hatch), and a bench of the model's own paintings
 of the instruments at the opening's scales holds it: at least 95% of each
-stroke's ink falls in its own group's cells. The maps share one R8 atlas,
-read by `texelFetch`.
+stroke's ink falls nearer its own group's strokes. Where strokes of two
+groups cross (the tally's gate over its verticals) the nearest one's phase
+stands for the site's `1 − Π(1 − a)`; the count-up that adds the tally's
+and the hatch's strokes one by one, each starting its own clock, the canvas
+shows at its count, every stroke on its group's clock. Nothing is
+uploaded: the map is drawn, as the fades' map is, so A2's census holds.
 
 A loop's values are pure functions of the clock - the declared keyframes,
 delay and repeat (`loopAt`, over `animation.ts`) - not tracks in the
@@ -487,13 +536,15 @@ no request and hold the same layers. At a set of clock readings each pulse
 stands on the head of the site's own pulse, within 4 px, and its spread and
 alpha are that animation's paused at the same time (Web Animations), ± 0.5
 px and ± 0.01. Along four rays from each head, a pixel more than a pixel
-inside the spread reads the predicted map of what lies under it ± 2 levels,
+inside the spread reads the predicted map of what lies under it, at its
+weight times the share a sheer over it leaves there, ± 2 levels,
 and the head's interior and everything past the spread read as they do
 with the clock pinned at nought, where every spread is nothing; each head
 lags the one before by 130 ms. Over a stand-in painting one flat marker,
 every pixel of the first viewport reads what its cell of the fades' map
 predicts - the last rect over its latent cell in paint order, its ink map,
-its α toward its paper, its gate - ± 3 levels, the screen with the fades
+its α toward its paper times its sheer's share at the pixel, its gate - ± 3
+levels, the claim's sheer over more than twenty of them, the screen with the fades
 switched off by a test hook for what lies under it; the field's heads lie
 in rects at the ledger's opacity times their reading's, as the site at rest
 (under reduced motion) composes them, ± 0.01. At nought every animated
@@ -526,17 +577,12 @@ time holds with the first viewport's loops and feedback's poses.
    crossfade, the new face's choices held back. A20. Standing.
 6. Ambient loops: the declarations from the site's stylesheets and
    `loopAt`; the loop layer with the washes (the ledger's pin pulses, the
-   dock's live dot, the map's halo and its held ring); the whole-glyph fades
-   and the field's static fade; the bench, then the label atlas and the
-   grouped fades; the bars' stretch. A21.
+   dock's live dot, the map's halo and its held ring); the whole-glyph
+   fades, the field's static fade and the claim's sheer paper; the labels
+   and the grouped fades, then their bench; the bars' stretch. A21.
 7. Layout.
 
-Open: the claim's paper wash (`.thesisCopy::before`: the paper at 0.74
-under a mask whose edges dissolve over 13% of its width and 15% of its
-height) covers the field whole on the sketch, so the heads near its edges,
-which the site shows at about a third, are not painted; it is a fade of
-what lies beneath it by `1 − 0.74 × mask`, and lands as one when the guide
-prints under a wash what that fade leaves above the floor. A painted `fill`
+A painted `fill`
 covers the choice's box where the site fills the whole cell; the state sheet's fill moves to the body with the civic
 section's next re-key. `.titleLink:hover` grows its underline across the
 title over `--np-dur` (`background-size` 0% to 100% from the inline end);
@@ -596,3 +642,5 @@ CHANGELOG and the npm source of `motion-dom`, `framer-motion`, `motion-utils`
 | Plan agent (second opinion), fresh context, read-only | Ambient loops: the population, the three drafted shapes, the mask's source and tolerance, the rings, the budget and shader cost, the handoff and drift, the clock, the acceptance, the order | 2026-09-30 | Incorporated: the loop layer - fades, washes and stretches as palette maps under geometric weights, beside the poses - in place of poses, painted ring states and flipbooks; the label map from the guide's own strokes with its bench; the composited wash alpha; the clock from the first frame, the halo's from activation; A21; the landing order |
 | Plan agent (second opinion), fresh context, read-only | Fades: the map, the region and its occluders, the order against the washes, the entry budget and cost, reduced motion | 2026-09-30 | Incorporated: the base-relative wash, order-free and exact over any mix of paper, ink and red; the fade as the pose layer's opacity rule, its α from the veil chain with the ledger's 0.62 declared once on the field's root; one group map with a feathered coverage channel, drawn in paint order with covers writing none, in place of rectangles less occluders; derivatives taken in uniform control flow; no entry dropped unseen |
 | Plan agent (second opinion) | Presence: the locality faces' geometry, the underlay's source and cost, keys and layers, sequencing on the one-request channel, the presenter, where the declaration lives, what the site nests, the acceptance | 2026-09-30 | Incorporated: presence beside the whole repaint (every face change reflows, checked by layout), the underlay as the prefetched before frame over the union of presence boxes and entrance rows, the exit only when underlaid, pinning, promotion at the exit's end, the enter by crossfade on its own time and ease, choices unreachable until their frames show, the gaps named, A20 |
+| Plan agent (second opinion), fresh context, read-only | The claim's sheer paper: the compositing of faded, unfaded and covering rects under it, the floor's rule, the cells and their cost, the map's channels, the washes | 2026-09-30 | Incorporated: the factor evaluated per pixel in the shader from a sheer index in the map's spare bits, the rects re-listed whole and in order, every re-listed rect given its ground's entry, the floor decided per ink box at its centre with no cover drawn, washes marked the same way and dropped with their element |
+| Plan agent (second opinion), fresh context, read-only | The labels: the shimmer against the strokes' own opacities, the guide's floor under motion, the groups and the cascade, covers inside a glyph's box, the uniform strokes against a drawn map, the cost | 2026-09-30 | Incorporated: the shimmer's value standing for a stroke's opacity while it runs, every shimmering stroke printed, the uniform-opacity glyphs in the coarse α, a table entry of its own for each labelled glyph with labels read only in its cells, the label map drawn on the GPU with the nearest stroke kept by depth, one stroke-group table shared with the guide |
