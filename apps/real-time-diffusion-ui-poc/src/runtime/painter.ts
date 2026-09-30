@@ -10,6 +10,7 @@ import type { Laid } from '../layout';
 import type { Direction } from '../text';
 import type { FontFile, PrintPalette } from '../tokens';
 import type { GuideState } from '../paint/guide';
+import type { Patch } from './damage';
 import type { PlannedFrame } from './frames';
 
 export interface PainterInit {
@@ -44,6 +45,19 @@ export interface PainterOrder {
   readonly state: GuideState;
   readonly deadlineMs: number;
   readonly generation: number;
+  /**
+   * A patch over a painting the worker holds (docs/RTD_ENGINES.md §8a): only
+   * the patch's rect is sketched and painted, at the base's phase, then laid
+   * over the base under its feather; the whole frame comes back.
+   */
+  readonly patch?: { readonly base: string; readonly patch: Patch };
+}
+
+/** A painting the worker holds, known under a new key too: its section changed nowhere it reaches. */
+export interface PainterAlias {
+  readonly type: 'alias';
+  readonly from: string;
+  readonly to: string;
 }
 
 /** The picture plates, once read (§13.7): bitmaps in the guide's ink, by source. */
@@ -52,7 +66,7 @@ export interface PainterPictures {
   readonly pictures: ReadonlyMap<string, ImageBitmap>;
 }
 
-export type ToPainter = PainterInit | PainterPage | PainterOrder | PainterPictures;
+export type ToPainter = PainterInit | PainterPage | PainterOrder | PainterPictures | PainterAlias;
 
 export type FromPainter =
   | { readonly type: 'ready' }
@@ -70,6 +84,7 @@ export interface Painter {
   idle(): boolean;
   page(laid: Laid, overlays: readonly PainterOverlay[], generation: number): void;
   order(order: Omit<PainterOrder, 'type'>): void;
+  alias(from: string, to: string): void;
   pictures(pictures: ReadonlyMap<string, ImageBitmap>): void;
 }
 
@@ -134,6 +149,9 @@ export function startPainter({
     order(order) {
       busy = true;
       worker.postMessage({ type: 'order', ...order } satisfies PainterOrder);
+    },
+    alias(from, to) {
+      worker.postMessage({ type: 'alias', from, to } satisfies PainterAlias);
     },
   };
 }

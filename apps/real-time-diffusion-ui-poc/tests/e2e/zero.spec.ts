@@ -140,6 +140,11 @@ interface Stats {
   readonly layers: number;
   readonly dropped: number;
   readonly hardJoins: number;
+  /** Damage: patches landed, paintings re-keyed untouched, patched frames painted whole since, and each new frame's repair. */
+  readonly patched: number;
+  readonly rekeyed: number;
+  readonly converged: number;
+  readonly damage: readonly { readonly key: string; readonly outcome: string }[];
 }
 
 interface EntranceHost {
@@ -327,6 +332,8 @@ const MARKERS: readonly [Rgb, Rgb] = [
   [214, 48, 40],
   [36, 72, 212],
 ];
+/** A19's third marker: every patch, so its blend over the frame's marker is read off the screen. */
+const PATCH_MARKER: Rgb = [40, 176, 72];
 
 /** One flat keyframe of `size`, encoded as the service encodes its frames. */
 const paint = async (helper: Page, rgb: Rgb, size: readonly [number, number]) =>
@@ -344,6 +351,80 @@ const paint = async (helper: Page, rgb: Rgb, size: readonly [number, number]) =>
       { rgb, size }
     )
   );
+
+/** A render request as the stand-in reads it. */
+interface RenderHeader {
+  readonly type: string;
+  readonly revision: number;
+  readonly scene: string;
+  readonly size: readonly [number, number];
+  readonly offset?: readonly [number, number];
+  readonly phase?: number;
+}
+
+/**
+ * A stand-in for the service, a real socket server (the painter's socket
+ * opens in a worker, past the page's routing), which the document names as
+ * its service and lets the page reach: each render request is answered with
+ * the keyframe `answer` paints for it.
+ */
+async function standIn(
+  page: Page,
+  answer: (header: RenderHeader) => Promise<Uint8Array>
+): Promise<{ readonly sent: () => number; readonly close: () => void }> {
+  let sent = 0;
+  let closed = false;
+  const server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
+  await new Promise<void>((resolve) => server.once('listening', resolve));
+  server.on('connection', (socket) => {
+    socket.on('message', (message: Buffer | ArrayBuffer | Buffer[]) => {
+      const bytes = Buffer.isBuffer(message)
+        ? message
+        : Array.isArray(message)
+          ? Buffer.concat(message)
+          : Buffer.from(message);
+      const length = bytes.readUInt32BE(0);
+      const header = JSON.parse(bytes.subarray(4, 4 + length).toString('utf8')) as RenderHeader;
+      if (header.type !== 'render') return;
+      void answer(header)
+        .then((jpeg) => {
+          sent += 1;
+          socket.send(
+            Buffer.from(
+              packMessage({ type: 'frame', revision: header.revision, latencyMs: 0 }, jpeg)
+            )
+          );
+        })
+        .catch((error: unknown) => {
+          // A request the page makes as the test ends is answered by no one.
+          if (!closed) throw error;
+        });
+    });
+  });
+  const address = server.address();
+  const service = typeof address === 'object' && address ? `ws://127.0.0.1:${address.port}/ws` : '';
+  await page.route(/\/zero(\?[^/]*)?$/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      /service=[^&"]+/,
+      `service=${encodeURIComponent(service)}`
+    );
+    const headers = { ...response.headers() };
+    headers['content-security-policy'] = (headers['content-security-policy'] ?? '').replace(
+      /connect-src 'self' [^;]+/,
+      `connect-src 'self' ${new URL(service).origin}`
+    );
+    await route.fulfill({ response, body, headers });
+  });
+  return {
+    sent: () => sent,
+    close: () => {
+      closed = true;
+      for (const client of server.clients) client.terminate();
+      server.close();
+    },
+  };
+}
 
 interface Reading {
   readonly median: Rgb;
@@ -604,63 +685,19 @@ test.describe('the canvas homepage', () => {
     test.setTimeout(KEYFRAME_MS * 4);
     const helper = await context.newPage();
     await page.addInitScript(countUploads);
-    // A stand-in for the service, a real socket server (the painter's socket
-    // opens in a worker, past the page's routing): the first answer waits
-    // until the canvas has been read with nothing painted; each answer is a
-    // flat marker keyframe, its colour by the frame's row in the document
-    // (its origin over its height) - bands down the page, one colour across
-    // a row, so the top viewport is one colour and a join down the page is two.
+    // The stand-in's first answer waits until the canvas has been read with
+    // nothing painted; each answer is a flat marker keyframe, its colour by
+    // the frame's row in the document (its origin over its height) - bands
+    // down the page, one colour across a row, so the top viewport is one
+    // colour and a join down the page is two.
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    let sent = 0;
-    const standIn = new WebSocketServer({ port: 0, host: '127.0.0.1' });
-    await new Promise<void>((resolve) => standIn.once('listening', resolve));
-    standIn.on('connection', (socket) => {
-      socket.on('message', (message) => {
-        void answer(message);
-      });
-      const answer = async (message: Buffer | ArrayBuffer | Buffer[]) => {
-        const bytes = Buffer.isBuffer(message)
-          ? message
-          : Array.isArray(message)
-            ? Buffer.concat(message)
-            : Buffer.from(message);
-        const length = bytes.readUInt32BE(0);
-        const header = JSON.parse(bytes.subarray(4, 4 + length).toString('utf8')) as {
-          type: string;
-          revision: number;
-          scene: string;
-          size: [number, number];
-          offset?: [number, number];
-        };
-        if (header.type !== 'render') return;
-        await held;
-        const band = Math.floor((header.offset?.[1] ?? 0) / header.size[1]);
-        const jpeg = await paint(helper, MARKERS[band % 2]!, header.size);
-        sent += 1;
-        socket.send(
-          Buffer.from(packMessage({ type: 'frame', revision: header.revision, latencyMs: 0 }, jpeg))
-        );
-      };
-    });
-    const address = standIn.address();
-    const service =
-      typeof address === 'object' && address ? `ws://127.0.0.1:${address.port}/ws` : '';
-    // The document names the stand-in as its service, and lets the page reach it.
-    await page.route(/\/zero$/, async (route) => {
-      const response = await route.fetch();
-      const body = (await response.text()).replace(
-        /service=[^&"]+/,
-        `service=${encodeURIComponent(service)}`
-      );
-      const headers = { ...response.headers() };
-      headers['content-security-policy'] = (headers['content-security-policy'] ?? '').replace(
-        /connect-src 'self' [^;]+/,
-        `connect-src 'self' ${new URL(service).origin}`
-      );
-      await route.fulfill({ response, body, headers });
+    const service = await standIn(page, async (header) => {
+      await held;
+      const band = Math.floor((header.offset?.[1] ?? 0) / header.size[1]);
+      return paint(helper, MARKERS[band % 2]!, header.size);
     });
 
     await page.goto('/zero');
@@ -729,10 +766,312 @@ test.describe('the canvas homepage', () => {
     );
     expect(uploads?.other).toBe(0);
     expect(uploads?.sources.length).toBeGreaterThan(0);
-    expect(uploads?.sources.length).toBeLessThanOrEqual(sent);
+    expect(uploads?.sources.length).toBeLessThanOrEqual(service.sent());
     expect(new Set(uploads?.sources)).toEqual(new Set(['ImageBitmap']));
     await expectCensus(page);
-    standIn.close();
+    service.close();
+  });
+
+  test('A19: a changed count repaints as a patch over the painting under it, blended over bare paper, then whole; a reflow sends none', async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(KEYFRAME_MS * 4);
+    const helper = await context.newPage();
+    await page.addInitScript(countUploads);
+    // The stand-in paints each whole frame A2's marker for its row, each
+    // patch the third marker, and holds the whole repaint of a patched key
+    // until the patch has been read off the screen.
+    const requests: RenderHeader[] = [];
+    const planSize = (scene: string) => (/@(\d+)x(\d+)/.exec(scene) ?? []).slice(1).map(Number);
+    const isPatch = ({ scene, size }: RenderHeader) => {
+      const [width, height] = planSize(scene);
+      return size[0] !== width || size[1] !== height;
+    };
+    const position = (scene: string) => scene.slice(0, scene.indexOf('@'));
+    const bandMarker = (header: RenderHeader) =>
+      MARKERS[Math.floor((header.offset?.[1] ?? 0) / header.size[1]) % 2]!;
+    const patchedScenes = new Set<string>();
+    let releaseWhole: () => void = () => undefined;
+    const wholeHeld = new Promise<void>((resolve) => {
+      releaseWhole = resolve;
+    });
+    const service = await standIn(page, async (header) => {
+      requests.push(header);
+      if (isPatch(header)) {
+        patchedScenes.add(header.scene);
+        return paint(helper, PATCH_MARKER, header.size);
+      }
+      if (patchedScenes.has(header.scene)) await wholeHeld;
+      return paint(helper, bandMarker(header), header.size);
+    });
+    // The desks' ballots, each counted at its source: a stable count, one
+    // step up on cue; a summary set out six times over on cue, so the card
+    // outgrows its row and the section moves. Read again every two seconds.
+    let comments = 100;
+    let longer = false;
+    const observedAt = new Date(Date.now() - DAY_MS).toISOString();
+    await page.route(/\/api\/civic-ballots\?/, async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as {
+        ballots?: {
+          summary: string | null;
+          source: { url?: string | null } | null;
+        }[];
+      };
+      for (const ballot of body.ballots ?? []) {
+        ballot.source = {
+          comments,
+          reactions: 0,
+          posts: 1,
+          url: ballot.source?.url ?? null,
+          observedAt,
+        } as typeof ballot.source;
+        if (longer && ballot.summary) ballot.summary = Array(6).fill(ballot.summary).join(' ');
+      }
+      await route.fulfill({
+        response,
+        json: body,
+        headers: { ...response.headers(), 'cache-control': 'public, max-age=2' },
+      });
+    });
+
+    // A town whose consensus desk prints: the first active question's.
+    const active = (await (
+      await page.request.get('/api/votes?status=active&include=options')
+    ).json()) as { votes?: readonly { municipality?: string | null }[] };
+    const towns = [
+      ...new Set((active.votes ?? []).flatMap(({ municipality }) => municipality ?? [])),
+    ];
+    let desk: Stats['plan'] = [];
+    for (const town of towns.slice(0, 5)) {
+      await page.goto(`/zero?m=${encodeURIComponent(town)}`);
+      await dataRead(page);
+      desk = (await stats(page))!.plan.filter(({ key }) => key.startsWith('consensus-desk#'));
+      if (desk.length > 0) break;
+    }
+    test.skip(desk.length === 0, 'no town prints a consensus desk');
+    await allFrames(page);
+    await page.mouse.move(720, 450);
+    await wheelTo(page, desk[0]!.top);
+    await page.waitForFunction(
+      () => {
+        const rtd = (globalThis as { __rtd?: Stats & { heldKeys: () => string[] } }).__rtd;
+        if (!rtd) return false;
+        const held = new Set(rtd.heldKeys());
+        const bottom = rtd.scrollY + rtd.gridHeight;
+        return rtd.plan
+          .filter(
+            ({ key, top: t, bottom: b }) =>
+              key.startsWith('consensus-desk#') && b > rtd.scrollY && t < bottom
+          )
+          .every(({ key }) => held.has(key));
+      },
+      undefined,
+      { timeout: KEYFRAME_MS }
+    );
+
+    // One count up: the first requests for the desk are its patches.
+    const mark = requests.length;
+    comments += 1;
+    await expect
+      .poll(
+        () => requests.slice(mark).some((r) => r.scene.startsWith('consensus-desk#') && isPatch(r)),
+        {
+          timeout: KEYFRAME_MS,
+        }
+      )
+      .toBe(true);
+    const after = requests.slice(mark).filter((r) => r.scene.startsWith('consensus-desk#'));
+    expect(isPatch(after[0]!)).toBe(true);
+    const patch = after.find(isPatch)!;
+    // Over its base - the last whole painting at its place - on the grid, inside it, at its phase.
+    const base = requests
+      .slice(0, mark)
+      .filter((r) => !isPatch(r) && position(r.scene) === position(patch.scene))
+      .at(-1)!;
+    expect(base).toBeDefined();
+    const grid = 8;
+    for (const value of [...patch.offset!, ...patch.size]) expect(value % grid).toBe(0);
+    for (const axis of [0, 1] as const) {
+      expect(patch.offset![axis]).toBeGreaterThanOrEqual(base.offset![axis]);
+      expect(patch.offset![axis] + patch.size[axis]).toBeLessThanOrEqual(
+        base.offset![axis] + base.size[axis]
+      );
+    }
+    expect(patch.phase).toBe(base.phase);
+
+    // The patch shown: its marker whole a feather inside its rect, the base's
+    // outside it, and between them only mixes of the two, ramping monotonely.
+    await page.waitForFunction(() => ((globalThis as { __rtd?: Stats }).__rtd?.patched ?? 0) > 0);
+    await page.waitForTimeout(RUNTIME.present.crossfadeMs * 2);
+    const rtd = (await stats(page))!;
+    const frame = rtd.plan.find(({ key }) => key === patch.scene)!;
+    const viewport = page.viewportSize()!;
+    const css = (x: number, y: number) => ({ x: x * rtd.scale, y: (y - rtd.scrollY) * rtd.scale });
+    const feather = RUNTIME.damage.featherPx * rtd.scale;
+    const margin = Math.ceil(feather);
+    const [px, py] = patch.offset!;
+    const [pw, ph] = patch.size;
+    const from = css(px, py);
+    const to = css(px + pw, py + ph);
+    const frameFrom = css(frame.left, Math.max(frame.y, frame.top));
+    const frameTo = css(frame.right, Math.min(frame.y + frame.height, frame.bottom));
+    const clip = {
+      x: Math.ceil(Math.max(0, frameFrom.x, from.x - margin)),
+      y: Math.ceil(Math.max(0, frameFrom.y, from.y - margin)),
+      right: Math.floor(Math.min(viewport.width, frameTo.x, to.x + margin)),
+      bottom: Math.floor(Math.min(viewport.height, frameTo.y, to.y + margin)),
+    };
+    expect(clip.right - clip.x).toBeGreaterThan(2 * margin);
+    expect(clip.bottom - clip.y).toBeGreaterThan(2 * margin);
+    const shot = await page.screenshot({
+      clip: { x: clip.x, y: clip.y, width: clip.right - clip.x, height: clip.bottom - clip.y },
+    });
+    const blend = await helper.evaluate(
+      async ({ b64, a, b, patchRect, inset }) => {
+        const bitmap = await createImageBitmap(
+          await (await fetch(`data:image/png;base64,${b64}`)).blob()
+        );
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('2D canvas is unavailable');
+        context.drawImage(bitmap, 0, 0);
+        const { data, width } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+        const sx = width / patchRect.clipWidth;
+        const ab = [0, 1, 2].map((c) => (b[c] ?? 0) - (a[c] ?? 0));
+        const length = ab.reduce((sum, v) => sum + v * v, 0);
+        const sample = (x: number, y: number) => {
+          const i = (Math.floor(y * sx) * width + Math.floor(x * sx)) * 4;
+          const pixel = [data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0];
+          const t =
+            [0, 1, 2].reduce((sum, c) => sum + ((pixel[c] ?? 0) - (a[c] ?? 0)) * (ab[c] ?? 0), 0) /
+            length;
+          const off = Math.hypot(
+            ...[0, 1, 2].map((c) => (pixel[c] ?? 0) - ((a[c] ?? 0) + t * (ab[c] ?? 0)))
+          );
+          return { t, off };
+        };
+        let offMix = 0;
+        let insideMin = Infinity;
+        let outsideMax = -Infinity;
+        const { x0, y0, x1, y1 } = patchRect;
+        for (let y = 0; y < patchRect.clipHeight; y += 1) {
+          for (let x = 0; x < patchRect.clipWidth; x += 1) {
+            const { t, off } = sample(x, y);
+            offMix = Math.max(offMix, off);
+            if (x >= x0 + inset && x < x1 - inset && y >= y0 + inset && y < y1 - inset)
+              insideMin = Math.min(insideMin, t);
+            if (x < x0 - 1 || x >= x1 + 1 || y < y0 - 1 || y >= y1 + 1)
+              outsideMax = Math.max(outsideMax, t);
+          }
+        }
+        // Along the middle row and column, the weight never turns back on the way in or out.
+        const turns = (line: number[]) => {
+          const peak = line.indexOf(Math.max(...line));
+          let worst = 0;
+          for (let k = 1; k <= peak; k += 1)
+            worst = Math.max(worst, (line[k - 1] ?? 0) - (line[k] ?? 0));
+          for (let k = peak + 1; k < line.length; k += 1)
+            worst = Math.max(worst, (line[k] ?? 0) - (line[k - 1] ?? 0));
+          return worst;
+        };
+        const midY = Math.floor((Math.max(0, y0) + Math.min(patchRect.clipHeight, y1)) / 2);
+        const midX = Math.floor((Math.max(0, x0) + Math.min(patchRect.clipWidth, x1)) / 2);
+        const row = Array.from({ length: patchRect.clipWidth }, (_, x) => sample(x, midY).t);
+        const column = Array.from({ length: patchRect.clipHeight }, (_, y) => sample(midX, y).t);
+        return { offMix, insideMin, outsideMax, turns: Math.max(turns(row), turns(column)) };
+      },
+      {
+        b64: shot.toString('base64'),
+        a: bandMarker(base),
+        b: PATCH_MARKER,
+        inset: Math.ceil(feather) + 1,
+        patchRect: {
+          x0: from.x - clip.x,
+          y0: from.y - clip.y,
+          x1: to.x - clip.x,
+          y1: to.y - clip.y,
+          clipWidth: clip.right - clip.x,
+          clipHeight: clip.bottom - clip.y,
+        },
+      }
+    );
+    // A JPEG's rounding of a flat marker, and the display's resampling at an edge.
+    const tolerance = 0.06;
+    expect(blend.offMix).toBeLessThan(12);
+    expect(blend.insideMin).toBeGreaterThan(1 - tolerance);
+    expect(blend.outsideMax).toBeLessThan(tolerance);
+    expect(blend.turns).toBeLessThan(tolerance);
+
+    // Then the key's whole painting lands over it, and no patch marker remains.
+    releaseWhole();
+    await expect
+      .poll(() => requests.some((r) => r.scene === patch.scene && !isPatch(r)), {
+        timeout: KEYFRAME_MS,
+      })
+      .toBe(true);
+    await page.waitForFunction(() => ((globalThis as { __rtd?: Stats }).__rtd?.converged ?? 0) > 0);
+    await expect
+      .poll(
+        async () =>
+          (
+            await read(
+              helper,
+              await page.screenshot({
+                clip: {
+                  x: clip.x,
+                  y: clip.y,
+                  width: clip.right - clip.x,
+                  height: clip.bottom - clip.y,
+                },
+              }),
+              [bandMarker(base), PATCH_MARKER]
+            )
+          ).reach,
+        { timeout: KEYFRAME_MS }
+      )
+      .toBeLessThan(tolerance);
+
+    // The desk's other frames kept their paintings under their new keys: nothing was asked for them.
+    const repainted = requests
+      .slice(mark)
+      .filter((r) => r.scene.startsWith('consensus-desk#'))
+      .map((r) => ({ at: position(r.scene), patch: isPatch(r) }));
+    const patchedAt = new Set(repainted.filter((r) => r.patch).map((r) => r.at));
+    expect(repainted.every((r) => patchedAt.has(r.at))).toBe(true);
+    if (desk.length > patchedAt.size) expect((await stats(page))!.rekeyed).toBeGreaterThan(0);
+
+    // A summary that moves the section: the desk repaints whole, no patch sent.
+    const moved = requests.length;
+    longer = true;
+    await expect
+      .poll(
+        async () =>
+          (await stats(page))!.damage.some(
+            ({ key, outcome }) => key.startsWith('consensus-desk#') && outcome === 'reflow'
+          ),
+        { timeout: KEYFRAME_MS }
+      )
+      .toBe(true);
+    await expect
+      .poll(() => requests.slice(moved).some((r) => r.scene.startsWith('consensus-desk#')), {
+        timeout: KEYFRAME_MS,
+      })
+      .toBe(true);
+    expect(
+      requests.slice(moved).filter((r) => r.scene.startsWith('consensus-desk#') && isPatch(r))
+    ).toEqual([]);
+
+    const uploads = await page.evaluate(
+      () => (globalThis as { __uploads?: { sources: string[]; other: number } }).__uploads
+    );
+    expect(uploads?.other).toBe(0);
+    expect(new Set(uploads?.sources)).toEqual(new Set(['ImageBitmap']));
+    expect(uploads?.sources.length).toBeLessThanOrEqual(service.sent());
+    expect((await stats(page))!.dropped).toBe(0);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    service.close();
   });
 
   test('A6: the choices sit where the box tree says, and the smallest hit target is 44 px', async ({

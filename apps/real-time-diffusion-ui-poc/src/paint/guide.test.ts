@@ -29,7 +29,7 @@ import { layout, walk } from '../layout';
 import { tableMeasurer } from '../text';
 import { GLYPH_INK, MARK_INK, PAPER, RED_INK, type DrawContext, type Sheet } from './contract';
 import { drawGuide } from './guide';
-import { inks } from './inked';
+import { inkRects, inks } from './inked';
 import type { Plate } from './pictures';
 
 let yoga: Yoga;
@@ -771,5 +771,86 @@ describe('the guide', () => {
     expect(drawn.filter(({ inked }) => inked).length).toBeGreaterThan(8);
     expect(drawn.filter(({ inked }) => !inked).length).toBeGreaterThan(2);
     for (const { inked, says } of drawn) expect(says).toBe(inked);
+  });
+
+  it('bounds what each box inks: every mark the guide makes for a box drawn alone lies in its ink rects', () => {
+    const font = t.font(0, 'meta');
+    const label = (words: string) => text(runsOf(words, font), { lineHeight: t.lineHeight(font) });
+    const page = column({ width: 800, gap: t.space(2) }, [
+      paragraph(t, 'רוב *אזרחי* בונה מנדט', { id: 'p', step: 4 }),
+      rule(t, 'rule'),
+      choice(t, 'כן', {
+        id: 'yes',
+        target: { kind: 'leaves', path: '/votes/1' },
+        symbol: 'circle',
+      }),
+      kicker(t, 'המהדורה המקומית', { tick: true, id: 'kicker' }),
+      door(t, 'להתחבר ולהצביע', { id: 'door', target: { kind: 'leaves', path: 'sign-up' } }),
+      filled('red', { padding: t.space(2) }, [label('ההצבעה פתוחה')]),
+      framed(t, 'rule', { padding: t.space(4) }, [label('לוח')]),
+      card(t, 'rule', { padding: t.space(4) }, [label('לוח')], { radius: t.radius('card') }),
+      veil(0.6, {}, [label('רשויות'), instrument(96, 'bars', 207), dot(12, 'red')]),
+      plate('map', { width: 200, height: 100 }),
+      country({ width: 234, height: 694 }),
+    ]);
+    const laid = layout(page, { width: 800, direction: 'rtl' }, yoga, measurer);
+    const tolerance = 1;
+    const inside =
+      (rects: readonly { x: number; y: number; width: number; height: number }[]) =>
+      (x: number, y: number) =>
+        rects.some(
+          (r) =>
+            x >= r.x - tolerance &&
+            x <= r.x + r.width + tolerance &&
+            y >= r.y - tolerance &&
+            y <= r.y + r.height + tolerance
+        );
+    let checked = 0;
+    for (const box of walk(laid)) {
+      const { context, calls } = recorder();
+      drawGuide(
+        context,
+        { ...box, children: [] },
+        { x: 0, y: 0, width: 800, height: 4000 },
+        { measurer, direction: 'rtl', zoom: t.zoom, sheet: sheets().sheet }
+      );
+      const at = inside(inkRects(box, measurer, 'rtl'));
+      // The context's translation, as drawGuide and the instruments save and move it.
+      const saved: (readonly [number, number])[] = [];
+      let origin: readonly [number, number] = [0, 0];
+      for (const call of calls.slice(1)) {
+        const n = call.args.filter((arg): arg is number => typeof arg === 'number');
+        if (call.op === 'save') saved.push(origin);
+        if (call.op === 'restore') origin = saved.pop() ?? [0, 0];
+        if (call.op === 'translate') origin = [origin[0] + (n[0] ?? 0), origin[1] + (n[1] ?? 0)];
+        const points: (readonly [number, number])[] =
+          call.op === 'fillRect' && call.ink !== PAPER
+            ? [
+                [n[0] ?? 0, n[1] ?? 0],
+                [(n[0] ?? 0) + (n[2] ?? 0), (n[1] ?? 0) + (n[3] ?? 0)],
+              ]
+            : call.op === 'fillText' || call.op === 'moveTo' || call.op === 'lineTo'
+              ? [[n[0] ?? 0, n[1] ?? 0]]
+              : call.op === 'arc'
+                ? Array.from({ length: 9 }, (_, k): readonly [number, number] => {
+                    const [cx = 0, cy = 0, r = 0, from = 0, to = 0] = n;
+                    const angle = from + ((to - from) * k) / 8;
+                    return [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
+                  })
+                : call.op === 'drawImage'
+                  ? [[n[0] ?? 0, n[1] ?? 0]]
+                  : [];
+        for (const [px, py] of points) {
+          const [x, y] = [px + origin[0], py + origin[1]];
+          checked += 1;
+          expect({ box: box.element.id ?? box.element.kind, op: call.op, in: at(x, y) }).toEqual({
+            box: box.element.id ?? box.element.kind,
+            op: call.op,
+            in: true,
+          });
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(20);
   });
 });

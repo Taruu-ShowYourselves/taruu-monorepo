@@ -29,6 +29,7 @@ import {
   type SheetFactory,
 } from './contract';
 import { DESK_FRAME, ISRAEL_OUTLINE, OUTLINE_STROKE_PX } from '@sync/civic/press/israel-map';
+import { lineGeometry } from './inked';
 import { drawInstrument } from './instruments';
 import { drawMark } from './marks';
 import { drawPicture, type Plate } from './pictures';
@@ -74,19 +75,6 @@ const INKS = { ink: GLYPH_INK, red: RED_INK } as const;
 const intersects = (a: Rect, b: Rect): boolean =>
   a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 
-/** Where a line's visual left sits in its box, by the paragraph's alignment. */
-function lineLeft(
-  content: Rect,
-  line: Line,
-  align: 'start' | 'center' | 'end',
-  direction: Direction
-): number {
-  const slack = content.width - line.width;
-  const atEnd = (align === 'start') === (direction === 'rtl');
-  if (align === 'center') return content.x + slack / 2;
-  return atEnd ? content.x + slack : content.x;
-}
-
 function drawLines(
   context: DrawContext,
   laid: Laid,
@@ -96,16 +84,11 @@ function drawLines(
   underline: Variant['underline'] = null
 ): void {
   if (laid.element.kind !== 'text') return;
-  const { content } = laid;
-  const { lineHeight, textAlign = 'start' } = laid.element;
+  const { lineHeight } = laid.element;
   lines.forEach((line, index) => {
-    const first = line.runs[0];
-    if (!first) return;
-    const size = Math.max(...line.runs.map((run) => run.font.sizePx));
-    const { ascent, descent } = paint.measurer.metrics(first.font);
-    const top = content.y + index * lineHeight;
-    const baseline = top + (lineHeight - (ascent + descent) * size) / 2 + ascent * size;
-    const left = lineLeft(content, line, textAlign, paint.direction);
+    const geometry = lineGeometry(laid, line, index, paint.measurer, paint.direction);
+    if (!geometry) return;
+    const { left, top, baseline } = geometry;
     for (const run of line.runs) {
       // Inside a knockout every run punches paper; elsewhere a red or a stressed run prints in the drum.
       const red = run.key === 'red' || run.key === 'stress';

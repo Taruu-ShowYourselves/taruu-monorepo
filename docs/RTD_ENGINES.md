@@ -304,6 +304,123 @@ the ordering rule and the caches inside it, so the wiring holds no queue of
 its own; a **state variant** is a plan entry like any other (the component
 engine names it, the render engine paints it).
 
+### 8a. Damage: repainting what changed
+
+A change to what a section prints re-keys every frame of the section, and
+each repaints whole: 2.0 to 2.6 s for a frame on the dev Mac, several frames
+to a section. A count, a time left, a locality face or a town's name waits
+seconds behind stale frames. The population is every recompose that leaves
+the laid geometry outside the changed boxes where it was: the wall clock's
+time left (A14), the desks' tallies as reads land, the locality faces within
+their column, the town stamp, the map docket's name, a ballot line answered.
+Browsers answer the same problem with damage regions: repaint the
+invalidated rect, composite it over what stands.
+
+**Keys stay honest.** Frames are planned at the section's new digest, as
+always: a key names the sketch it was painted from. What a damage changes
+is how a missing new key is first filled. Its predecessor - the held
+painting the recompose left stale - is the base; it keeps the laid subtree
+it was sketched from, its painted origin and its phase, and stale bases
+survive further recomposes until their successors land.
+
+**Damage** (`runtime/damage.ts`, pure). The base's subtree and the new one
+are walked in pre-order by structural position - child counts, kinds and
+ids must agree. For each box whose own digest row changed, the damage root
+is its lowest ancestor whose rect holds; if that is the section itself, it
+is a reflow and the section repaints whole. The rows compared are the
+digest's own (`paintRow`: a box's rect, what its role prints - an
+instrument's value, a mark's symbol, a veil's share - and its words), so a
+key changes exactly when a damage is found. The damage's extent is the
+union of the root's old and new ink as the guide draws it - lines' font
+boxes, outlines as their bands, whole-box roles as their boxes
+(`paint/inked.ts`, held to the guide by a test that every mark the guide
+makes for a box lies in them). A section is patched only while its
+planned frames are the base's - the same rects, paint sizes, column cuts
+and offset within the grid row - and none is painted at a lowered scale.
+A frame cut hard takes patches as any other: its join is its own
+painting's either way.
+
+**Repairs, frame by frame.** A frame no extent reaches keeps its base's
+painting under its new key with no request at all: its sketch is the
+base's, and a request repeats byte for byte. The worker learns the alias,
+so a later patch finds its base under either key.
+
+**The patch.** Over the extents, each side is placed on the latent grid at
+the smallest of a few compiled shapes (the renderer's smallest side,
+doubled, to a side) that has a place for it, nearest centred, with each
+edge in a gap of the ink - before and after, the frame's own edge bounding
+what counts - so no ink crosses it; the two axes are placed against each
+other until neither moves. Each edge inside the frame blends over the bare
+paper between it and the nearest ink inside it, up to the feather and no
+narrower than a latent cell; one on the frame's edge does not blend. A
+patch that reaches the whole frame is a whole repaint. The guide sketches
+the patch's rect from the new laid tree at the base's phase and at its own
+offset, so it starts from the base's own noise (`noise.py`: one field over
+the document, cropped).
+
+**The composite successor.** The worker keeps the keyframes it made, twice
+what the presenter holds, a patch as its base and itself. When a patch
+lands it lays it over its base, weighted from none at a blending edge to
+whole a feather in - a convex blend of two keyframes - and returns the
+whole frame under the new key, provisional, at the base's phase. It lands
+as any keyframe does and crossfades in over its base. The presenter, its
+uniforms and its layers are unchanged. A patch whose base the worker no
+longer holds fails, and the frame is painted whole.
+
+**Converging.** A provisional frame is replaced by a whole repaint at its
+key, ordered once nothing wanted is missing and before drift; a whole
+keyframe lands over a provisional one at any phase, and a patch over
+nothing of its key. A patch is ordered as the missing frame it repairs, so
+drift waits behind it as behind any missing frame.
+
+**The break-even,** from the bench's fit of a request's time to its area,
+T(A) = k·A + s: one patch a frame, over a frame that is held, costs less
+than the frame while it is smaller, so a frame takes patches until the
+area patched into it since its last whole painting reaches its own; then
+it is painted whole.
+
+The pointer, poses and entrances read the new laid tree as they do.
+
+**Measured** (`scripts/patch-bench.mjs`: the app's own render requests
+captured through a pass-through socket, then asked of the renderer at :8790
+alone; dev Mac, MPS, one step):
+
+| Request | Time |
+|---|---|
+| Frame 1536 × 1536 | 2.58-2.68 s |
+| Frame 1240 × 1536 | 2.05-2.08 s |
+| Patch 256 × 128 | 51-59 ms warm, 86-101 ms on a new size |
+| Patch 512 × 256 | 164-178 ms |
+| Patch 1024 × 512 | 509-568 ms |
+
+A request repeats byte for byte. A patch paints its own realization of the
+material over all of its rect, not only near its edge: its luminance departs
+from the frame's by 6 to 16 levels inside it and up to 21 in the band
+nearest its edge, where two bare crops of one desk painting differ by 8. A
+glyph run cut by a hard patch edge prints doubled; under a feather across
+bare paper the patch reads as the frame's own painting. Settled at its
+frame's window rather than its own, a patch departs as far or further; 64
+px of context painted around it and cropped back trims the band nearest
+its edge by 15 to 30% at about twice the time, and leaves its inside as it
+was. On the page at 1440 × 900 with the model, a source count moving on
+the consensus desk patches one 1480 × 256 band of one frame - a sixth of
+it, blended 31 px above and 19 px below between the lines around it - and
+re-keys the desk's other three frames with no request; the new count
+prints crisp, the band's edges unseen.
+
+**Acceptance (A19).** Under A2's stand-in, which paints each patch a third
+marker and holds the whole repaint of a patched key until the patch is
+read: a routed ballot read that moves a count one up. The first request
+for the consensus desk is a patch, on the latent grid, inside its base's
+rect, at its base's phase; every later request for the desk is at a
+position a patch was sent for - the other frames re-key untouched. On
+screen the patch's marker stands whole a feather inside its rect and the
+base's outside it, every pixel between on the segment of the two, the
+ramp never turning back along the middle row and column. The whole repaint
+at the patched key follows and no patch marker remains. A summary that
+grows the card past its row reflows the section: no patch is sent for it.
+Uploads are ImageBitmaps only, no more than the answers, none dropped.
+
 ---
 
 ## 9. The presenter
@@ -462,6 +579,9 @@ unchanged unless the step is about pixels.
    - 6d. The cast: store intents and an effect, unit-tested with an injected
      fetch; A15 fails on any request to `/participate`.
 7. **Reveal** (§7): the staggered arrival.
+8. **Damage** (§8a): the digest's rows and the diff in `runtime/damage.ts`,
+   the guide's ink in `paint/inked.ts`, the worker's paintings and its
+   composite, the repairs in the wiring. A19. Landed.
 
 ## Second-opinion log
 
@@ -469,3 +589,4 @@ unchanged unless the step is about pixels.
 |---|---|---|---|
 | Plan agent, fresh context, read-only | The engine boundaries, the two clocks, state selection against declaration, the landing order against the frame key, bindings, the engines unnamed, the contract collisions with `Meta`, `Choice`, `variantOf`, §9 and §13.5 of the parent | 2026-09-29 | Incorporated |
 | Plan agent, fresh context, read-only | The modal overlay and the participation sheet: the overlay layer, the sheet's state split between store and reducer, the presenter's covering frames, casting from the canvas (moving `submitParticipation`, CSRF, the dev proxy's cookies, payment, duplicate casts, guests), focus return, the landing order | 2026-09-29 | Incorporated |
+| Plan agent, fresh context, read-only | Damage: where the base is pinned, drift, the diff's granularity, the presenter and its layers, scheduling, the break-even, the acceptance | 2026-09-30 | Incorporated: honest keys with the base on the held painting, patches as composite successors outside the presenter, stale bases kept across recomposes, the gate on unchanged frame geometry, damage roots by structural walk with ink overhang, drift as convergence and paused while a damage is pending, sizes snapped to warm shapes, the break-even from the time fit, A19; the settle window measured and left to the patch |

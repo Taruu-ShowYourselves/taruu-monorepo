@@ -25,6 +25,7 @@ import { municipalityFromCoords, KNESSET_SCOPE } from '@sync/shared';
 import { loadYoga } from 'yoga-layout/load';
 import { BREAKPOINTS, metaOf, theme, type Locale, type Theme, type Painted } from '../components';
 import { find, layout, walk, type Laid, type Rect } from '../layout';
+import { subtreeInk } from '../paint/inked';
 import { DOCK } from '../pages/dock';
 import { dockRevealed, NAV_REVEAL, NAV_REVEAL_SLACK_PX } from '@sync/civic/press/nav-reveal';
 import type { MandateDecision } from '@sync/civic/living-consensus/mandate';
@@ -47,7 +48,6 @@ import {
 import {
   beforeOf,
   derivedOf,
-  digest,
   framesUnder,
   gridOf,
   planFrames,
@@ -63,6 +63,7 @@ import {
   type SectionSpan,
 } from './frames';
 import { readDesk, readField } from './data';
+import { damageOf, digestOf, extentOf, repaintOf, type Patch, type PatchLimits } from './damage';
 import { driftNext, drifting, successorFadeMs } from './drift';
 import {
   placeOf,
@@ -224,27 +225,14 @@ const GRID_LIMITS: GridLimits = {
   inkFloor: MODEL.inkFloor,
 };
 
-/**
- * Everything a tree's paint depends on, as a digest: each box's rect relative
- * to the tree, its words with their run keys, and its role.
- */
-function digestOf(root: Laid): string {
-  const drawn: unknown[] = [];
-  for (const box of walk(root)) {
-    const meta = metaOf(box.element);
-    const { rect } = box;
-    drawn.push([
-      Math.round(rect.x - root.rect.x),
-      Math.round(rect.y - root.rect.y),
-      Math.round(rect.width),
-      Math.round(rect.height),
-      meta?.role ?? '',
-      box.lines?.map((line) => line.runs.map((run) => `${run.key}:${run.text}`).join('')) ?? '',
-      meta?.role === 'choice' ? [meta.states ?? '', meta.selected ?? false] : '',
-    ]);
-  }
-  return digest(JSON.stringify(drawn));
-}
+/** A patch's grid and shapes are the renderer's; its feather the damage row's (docs/RTD_ENGINES.md §8a). */
+const PATCH_LIMITS: PatchLimits = {
+  grid: MODEL.grid,
+  minSide: MODEL.minSide,
+  maxSide: MODEL.maxSide,
+  feather: RUNTIME.damage.featherPx,
+  minFeather: RUNTIME.damage.minFeatherPx,
+};
 
 /** A section's span, digest, crossings and smallest glyph, from the laid page. */
 function sectionsOf(
@@ -352,10 +340,43 @@ export async function main(): Promise<void> {
     /** How long it crossfades in - and its predecessor out. */
     readonly fadeMs: number;
     stale: { until: number | null } | null;
+    /** The section's tree it was sketched from: a damage is found against it (docs/RTD_ENGINES.md §8a). */
+    readonly source: Laid | null;
+    /** A patch laid over a base: shown until its key's whole painting lands. */
+    readonly provisional: boolean;
+    /** The area patched into it since it was last painted whole, model px². */
+    readonly patched: number;
+  }
+  /**
+   * What the last compose did with a new frame it could not keep: in flight
+   * already, painted at a lowered scale, over no base, its section reflowed,
+   * its base re-keyed untouched, a patch, whole, or patched to its own area.
+   */
+  type RepairOutcome =
+    | 'ordered'
+    | 'lowered'
+    | 'no base'
+    | 'none'
+    | 'reflow'
+    | 'untouched'
+    | 'patch'
+    | 'whole'
+    | 'spent';
+  /** A frame of a changed section repainted from the painting under it: where, over which, at its phase. */
+  interface Repair {
+    readonly base: string;
+    readonly patch: Patch;
+    readonly phase: number;
+    readonly patched: number;
   }
   /** By frame key; a predecessor leaving under its successor by its key at its phase. */
   const held = new Map<string, HeldFrame>();
-  const orders = new Map<string, { frame: PlannedFrame; generation: number; phase: number }>();
+  const orders = new Map<
+    string,
+    { frame: PlannedFrame; generation: number; phase: number; repair?: Repair }
+  >();
+  /** The repairs the last compose planned, by the new frame's key. */
+  const repairs = new Map<string, Repair>();
   let lost = false;
   /**
    * The page's place on the noise loop (§13.4): one phase for every frame,
@@ -499,9 +520,104 @@ export async function main(): Promise<void> {
     interaction = step.state;
     step.effects.forEach(perform);
   };
-  const deadlineMs = (planned: PlannedFrame) =>
-    MODEL.msPerPixel * planned.paint.width * planned.paint.height * RUNTIME.model.deadlineHeadroom +
+  const deadlineMs = (size: { readonly width: number; readonly height: number }) =>
+    MODEL.msPerPixel * size.width * size.height * RUNTIME.model.deadlineHeadroom +
     RUNTIME.model.transferMs;
+  /** A section's tree in the page as laid now. */
+  const sectionOf = (id: string): Laid | null =>
+    laid?.children.find((child) => child.element.id === id) ?? null;
+
+  /**
+   * The painting a new frame is repaired from: a stale painting of its
+   * section still shown at its column and row, at the same geometry, over
+   * the section where it lay; the latest of them.
+   */
+  const baseOf = (planned: PlannedFrame, section: Laid): [string, HeldFrame] | null => {
+    let base: [string, HeldFrame] | null = null;
+    for (const [key, entry] of held) {
+      const { frame, source } = entry;
+      const shown = entry.stale !== null && entry.stale.until === null;
+      if (
+        !shown ||
+        !source ||
+        derivedOf(key) !== null ||
+        frame.space !== 'document' ||
+        frame.section !== planned.section ||
+        frame.column !== planned.column ||
+        frame.row !== planned.row ||
+        frame.rect.x !== planned.rect.x ||
+        frame.rect.y !== planned.rect.y ||
+        frame.rect.width !== planned.rect.width ||
+        frame.rect.height !== planned.rect.height ||
+        frame.paint.width !== planned.paint.width ||
+        frame.paint.height !== planned.paint.height ||
+        source.rect.x !== section.rect.x ||
+        source.rect.y !== section.rect.y
+      )
+        continue;
+      if (!base || entry.since > base[1].since) base = [key, entry];
+    }
+    return base;
+  };
+  /**
+   * Damage (docs/RTD_ENGINES.md §8a): each new frame of a changed section
+   * painted at its own scale, over a base, is repainted from
+   * it - the base itself under the new key where no change reaches the
+   * frame, a patch where the change lies in bare paper, else whole. One
+   * patch a frame costs less than the frame while it is smaller (a
+   * request's time is its area's, T(A) = kA + s), so a frame takes patches
+   * until they sum to its area.
+   */
+  const planRepairs = () => {
+    repairs.clear();
+    const page = laid;
+    if (!page) return;
+    let pageInk: Rect[] | null = null;
+    const repair = (planned: PlannedFrame): RepairOutcome => {
+      if (orders.has(planned.key)) return 'ordered';
+      if (
+        planned.paint.width !== planned.rect.width ||
+        planned.paint.height !== planned.rect.height
+      )
+        return 'lowered';
+      const section = sectionOf(planned.section);
+      const base = section && baseOf(planned, section);
+      const source = base?.[1].source;
+      if (!section || !base || !source) return 'no base';
+      const [baseKey, entry] = base;
+      const damage = damageOf(source, section);
+      if (damage.kind !== 'boxes') return damage.kind;
+      const extents = damage.roots.flatMap((root) => {
+        const extent = extentOf(root, measurer, t.direction);
+        return extent ? [extent] : [];
+      });
+      pageInk ??= subtreeInk(page, measurer, t.direction);
+      const ink = [...subtreeInk(source, measurer, t.direction), ...pageInk];
+      const repaint = repaintOf(planned.rect, extents, ink, PATCH_LIMITS);
+      if (repaint.kind === 'untouched') {
+        held.delete(baseKey);
+        held.set(planned.key, { ...entry, frame: planned, stale: null, source: section });
+        painter.alias(baseKey, planned.key);
+        stats.rekeyed += 1;
+        return 'untouched';
+      }
+      if (repaint.kind === 'whole') return 'whole';
+      const { rect } = repaint.patch;
+      const patched = entry.patched + rect.width * rect.height;
+      if (patched >= planned.rect.width * planned.rect.height) return 'spent';
+      repairs.set(planned.key, {
+        base: baseKey,
+        patch: repaint.patch,
+        phase: entry.phase,
+        patched,
+      });
+      return 'patch';
+    };
+    stats.damage = frames
+      .filter((planned) => !held.has(planned.key))
+      .map((planned) => ({ key: planned.key, outcome: repair(planned) }));
+    stats.repairs = repairs.size;
+  };
 
   /**
    * The page again, for the frame. Unchanged sections keep their keys and
@@ -593,7 +709,8 @@ export async function main(): Promise<void> {
       }
       const was = before.find(({ id }) => id === entry.frame.section);
       const now = sections.find(({ id }) => id === entry.frame.section);
-      if (!was || !now || entry.stale) {
+      // A painting already stale stays while it is shown: it is still the base its successor is repaired from.
+      if (!was || !now || (entry.stale && entry.stale.until !== null)) {
         presenter.release(entry.held);
         held.delete(key);
         continue;
@@ -615,6 +732,7 @@ export async function main(): Promise<void> {
       };
       entry.stale = { until: null };
     }
+    planRepairs();
     if (place) {
       const y = scrollOf(sections, place, t.floor);
       if (y !== null) dispatch({ kind: 'go', y, jump: true });
@@ -638,6 +756,8 @@ export async function main(): Promise<void> {
       pump();
     },
     onFailed: (key) => {
+      // A patch whose base the worker no longer holds is painted whole next.
+      if (orders.get(key)?.repair) repairs.delete(key);
       orders.delete(key);
     },
     onFrame: (key, _painted, bitmap) => {
@@ -657,7 +777,11 @@ export async function main(): Promise<void> {
       const planned = again?.key === key ? again : undefined;
       const current = held.get(key);
       const at = order?.phase ?? phase;
-      if (!planned || lost || (current && current.phase >= at)) {
+      // A patch lands over nothing of its key; its key's whole painting lands over it at any phase.
+      const provisional = order?.repair !== undefined;
+      const superseded =
+        current !== undefined && (provisional || (!current.provisional && current.phase >= at));
+      if (!planned || lost || superseded) {
         bitmap.close();
         return;
       }
@@ -679,9 +803,24 @@ export async function main(): Promise<void> {
         if (current) {
           held.delete(key);
           held.set(leavingKey(key, current.phase), { ...current, stale: { until: now + fadeMs } });
-          stats.drifted += 1;
+          if (current.provisional) stats.converged += 1;
+          else stats.drifted += 1;
         }
-        held.set(key, { held: slot, frame: planned, since: now, phase: at, fadeMs, stale: null });
+        if (provisional) {
+          repairs.delete(key);
+          stats.patched += 1;
+        }
+        held.set(key, {
+          held: slot,
+          frame: planned,
+          since: now,
+          phase: at,
+          fadeMs,
+          stale: null,
+          source: planned.space === 'document' ? sectionOf(planned.section) : null,
+          provisional,
+          patched: order?.repair?.patched ?? 0,
+        });
         // Stale keyframes under a new rest frame leave once it has crossfaded in;
         // a derived frame succeeds nothing.
         if (!derived) {
@@ -810,7 +949,7 @@ export async function main(): Promise<void> {
   const watchRenderer = (now: number) => {
     if (firstOrderAt === null || everPainted || held.size > 0) return;
     const first = frames[0];
-    if (first && now - firstOrderAt > deadlineMs(first) * RUNTIME.model.lostAfter) {
+    if (first && now - firstOrderAt > deadlineMs(first.paint) * RUNTIME.model.lostAfter) {
       lost = true;
       window.location.replace(localePath(locale));
     }
@@ -841,19 +980,32 @@ export async function main(): Promise<void> {
 
   function pump() {
     if (lost || !laid || !painter.idle()) return;
-    const missing = wantedNow().find(
+    const wantedList = wantedNow();
+    const missing = wantedList.find(
       (candidate) => !held.has(candidate.key) && !orders.has(candidate.key)
     );
-    const drift = missing ? null : driftNow();
-    const next = missing ?? drift?.frame;
+    // A patched frame is painted whole next, before drift (docs/RTD_ENGINES.md §8a).
+    const converge = missing
+      ? undefined
+      : wantedList.find(
+          (candidate) => held.get(candidate.key)?.provisional === true && !orders.has(candidate.key)
+        );
+    const drift = (missing ?? converge) ? null : driftNow();
+    const next = missing ?? converge ?? drift?.frame;
     if (!next) return;
     if (drift) phase = drift.phase;
     firstOrderAt ??= performance.now();
     const derived = derivedOf(next.key);
+    const repair = next === missing ? repairs.get(next.key) : undefined;
     // One phase for the whole page: frames of one material share the noise
-    // field; a before frame takes its rest frame's, so the paper is the same.
-    const at = derived?.kind === 'before' ? (held.get(derived.rest)?.phase ?? phase) : phase;
-    orders.set(next.key, { frame: next, generation, phase: at });
+    // field; a before frame takes its rest frame's, so the paper is the same,
+    // and a patch its base's.
+    const at = repair
+      ? repair.phase
+      : derived?.kind === 'before'
+        ? (held.get(derived.rest)?.phase ?? phase)
+        : phase;
+    orders.set(next.key, { frame: next, generation, phase: at, ...(repair ? { repair } : {}) });
     painter.order({
       frame: next,
       style: rendererStyle(next.surface, look),
@@ -863,8 +1015,9 @@ export async function main(): Promise<void> {
         derived?.kind === 'before'
           ? { painted: null, unprinted: unprintedOf(entranceHosts, next.section) }
           : { painted: derived ? { id: derived.id, state: derived.state } : null },
-      deadlineMs: deadlineMs(next),
+      deadlineMs: deadlineMs(repair ? repair.patch.rect : next.paint),
       generation,
+      ...(repair ? { patch: { base: repair.base, patch: repair.patch } } : {}),
     });
   }
   // Drift resumes as the page shows again or motion is allowed again.
@@ -928,6 +1081,7 @@ export async function main(): Promise<void> {
     );
     held.clear();
     orders.clear();
+    repairs.clear();
     lost = false;
     pump();
   });
@@ -1200,6 +1354,17 @@ export async function main(): Promise<void> {
     /** The page's noise phase, turns, and the successors drift has landed (§13.4). */
     phase: 0,
     drifted: 0,
+    /**
+     * Damage (docs/RTD_ENGINES.md §8a): patches landed, paintings re-keyed
+     * untouched, patched frames painted whole since, and the repairs the
+     * last compose planned.
+     */
+    patched: 0,
+    rekeyed: 0,
+    converged: 0,
+    repairs: 0,
+    /** How the last compose repaired each new frame it could not keep: a test reads why a frame was painted whole. */
+    damage: [] as readonly { readonly key: string; readonly outcome: RepairOutcome }[],
     /** The choice whose state is painted, which state, and the variants held (§13.5). */
     hover: null as string | null,
     painted: null as Painted | null,

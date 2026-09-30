@@ -67,6 +67,22 @@ export const RUNTIME = {
      */
     poses: FEEDBACK_POSES + ENTRANCES_ON_SCREEN * ENTRANCE_ROWS,
   },
+  damage: {
+    /**
+     * A patch blends into the painting under it over at most this band
+     * inside its edge, model px (docs/RTD_ENGINES.md §8a): where a patch departs from
+     * its frame most, 21 levels at its edge against 6 to 16 inside and 6.3
+     * past 32 px (`scripts/patch-bench.mjs`); under it the blend crosses
+     * bare paper only.
+     */
+    featherPx: 32,
+    /**
+     * The narrowest blend: one latent cell, the model's own texture step -
+     * a ramp narrower than it is a seam to the painting. Between lines set
+     * closer than the feather, a patch blends over what paper there is.
+     */
+    minFeatherPx: 8,
+  },
   drift: {
     /**
      * The phase step between a frame's successive paintings, turns of the
