@@ -239,12 +239,85 @@ export interface Presence {
   readonly ms: number;
 }
 
+/** A timing function as CSS spells it: a cubic Bézier, or steps and their jump. */
+export type Timing =
+  | readonly [number, number, number, number]
+  | { readonly steps: number; readonly jump: 'start' | 'end' | 'none' | 'both' };
+
+/**
+ * A CSS `infinite` animation of named numbers, as data: its pass, delay and
+ * timing function, whether it alternates, the element's own style, and its
+ * keyframes at their offsets (docs/RTD_ANIMATION.md §4).
+ */
+export interface LoopSpec<K extends string> {
+  readonly ms: number;
+  readonly delayMs: number;
+  readonly timing: Timing;
+  readonly alternate: boolean;
+  readonly base: Readonly<Record<K, number>>;
+  readonly frames: readonly { readonly at: number; readonly values: Readonly<Record<K, number>> }[];
+}
+
+/** What a wash's loop moves: its spread past its radius (model px), its scale, its alpha. */
+export type WashValue = 'spread' | 'scale' | 'alpha';
+
+/**
+ * A wash the site lays on paper about an element, for ever (docs/RTD_ANIMATION.md
+ * §4): a shadow - a box shadow's spread about a round element, from its edge
+ * out and never under it - or a ring - a stroked circle scaled about its
+ * centre - in `tint`, at the loop's alpha under the opacities over it: the
+ * veils it sits under and the fades its ancestors declare, which the loop
+ * layer reads off the tree. Under reduced motion it holds at `held`, or
+ * shows nothing.
+ */
+export interface Wash {
+  readonly kind: 'wash';
+  readonly id: string;
+  readonly tint: PressColor;
+  readonly shape: 'shadow' | 'ring';
+  /** Model px: the shadowed element's radius, a ring's at scale 1. */
+  readonly radius: number;
+  /** A ring's stroke at scale 1, model px. */
+  readonly width: number;
+  readonly loop: LoopSpec<WashValue>;
+  readonly held: Readonly<Record<WashValue, number>> | null;
+}
+
+/**
+ * An opacity the site sets on an element and all it holds that the guide
+ * does not print (docs/RTD_ANIMATION.md §4): a fade, standing at `alpha`
+ * (the ledger field's 0.62), which holds under reduced motion as the site's
+ * does. What it holds - its ink, the washes in it - shows at the product of
+ * the fades and printed veils over it.
+ */
+export interface Fade {
+  readonly kind: 'fade';
+  readonly id: string;
+  readonly alpha: number;
+}
+
 /** What an element declares of its motion. */
 export interface Motion {
   readonly entrance?: Entrance;
   readonly handoff?: Handoff;
   readonly presence?: Presence;
+  readonly loop?: Wash;
+  readonly fade?: Fade;
 }
+
+/** An element's fade, where it declares one. */
+export const fadeOf = (element: Element): Fade | null => {
+  const motion = element.motion;
+  if (typeof motion !== 'object' || motion === null) return null;
+  return (motion as Motion).fade ?? null;
+};
+
+/** An element's ambient loop, where it declares one. */
+export const loopOf = (element: Element): Wash | null => {
+  const motion = element.motion;
+  if (typeof motion !== 'object' || motion === null) return null;
+  return (motion as Motion).loop ?? null;
+};
 
 /** A stage's handoff, where it declares one. */
 export const handoffOf = (element: Element): Handoff | null => {

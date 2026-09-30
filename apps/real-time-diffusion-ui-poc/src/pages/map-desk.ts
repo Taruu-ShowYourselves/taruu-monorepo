@@ -28,10 +28,11 @@ import {
   withId,
   type Locale,
   type Theme,
+  type Wash,
 } from '../components';
 import type { BoxElement, Element } from '../layout';
 import type { FontSpec } from '../text';
-import { fluid } from '../tokens';
+import { fluid, press } from '../tokens';
 import type { Desks } from './desks';
 import { sheetReserve } from './dock';
 import type { FrameSize } from './home';
@@ -41,6 +42,43 @@ import { rulers, type Rulers } from './intro';
  * The desk's sizes, as IsraelMapDesk.module.css writes them: fluid clamps
  * in rem, vw and vh, and plain rems.
  */
+/**
+ * `map-halo` (IsraelMapDesk.module.css): the active pin's halo, a 1-unit red
+ * ring `pinRadius + 4` about it (IsraelMapDeskClient.tsx), scales 0.7 to 1.8
+ * and fades 0.7 to none over 1.8 s on the press ease, timed from when the
+ * pin became active; under reduced motion it holds at 1.3 and 0.5.
+ */
+const HALO = {
+  ms: 1800,
+  gap: 4,
+  stroke: 1,
+  from: { scale: 0.7, alpha: 0.7 },
+  to: { scale: 1.8, alpha: 0 },
+  held: { scale: 1.3, alpha: 0.5 },
+} as const;
+
+/** The active pin's halo, in model px at the map's scale. */
+const halo = (name: string, count: number, scale: number): Wash => ({
+  kind: 'wash',
+  id: `map-desk:pin:${name}:halo`,
+  tint: 'red',
+  shape: 'ring',
+  radius: (pinRadius(count) + HALO.gap) * scale,
+  width: HALO.stroke * scale,
+  loop: {
+    ms: HALO.ms,
+    delayMs: 0,
+    timing: press.motion.ease,
+    alternate: false,
+    base: { spread: 0, ...HALO.from },
+    frames: [
+      { at: 0, values: { spread: 0, ...HALO.from } },
+      { at: 1, values: { spread: 0, ...HALO.to } },
+    ],
+  },
+  held: { spread: 0, ...HALO.held },
+});
+
 const MAP = {
   /** `.section`: min-block-size 100svh less the nav (clamp(3.75rem, 5vw, 4.5rem)), padding-block clamp(space-4, 2.5vh, space-8), a heavy rule above. */
   padBlock: { minRem: 1, vh: 2.5, maxRem: 2 },
@@ -322,7 +360,7 @@ function countryMap(
       pin.count > 1
         ? [text(runsOf(String(pin.count), countFont), { lineHeight: t.lineHeight(countFont) })]
         : [],
-      { radius }
+      { radius, ...(chosen ? { motion: { loop: halo(pin.name, pin.count, scale) } } : {}) }
     );
     const target = row(
       {

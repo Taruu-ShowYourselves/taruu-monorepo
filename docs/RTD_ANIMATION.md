@@ -37,7 +37,9 @@ beside its state sheet; no amount is chosen here.
 Every operation is either a **warp** (where the presenter reads the
 keyframe: move, scale, rotate) or a **palette map** of the pixels it reads.
 The model's pixels are moved and reprinted, never drawn from nothing: an
-underline or a ring the site adds arrives with the painted variant.
+underline or a ring the site adds to a choice arrives with the painted
+variant, and a wash the site lays on paper - a pulse, a halo, a shadow - is
+a palette map of the model's paper under a geometric weight.
 
 ## 3. Capability target
 
@@ -59,6 +61,7 @@ sources, is §9.
 | Scroll | A section's progress through the viewport drives a timeline (GSAP ScrollTrigger's scrub, anime.js `onScroll`, Motion `scroll()`); entering the viewport plays a reveal once. |
 | Layout | An element whose box moves between two layouts animates from the old box to the new one (Motion's `layout`, GSAP Flip). |
 | Presence | A root that leaves plays its exit pose before it goes (Motion's `AnimatePresence`). |
+| Ambient loops | A mark that moves for ever - a pulse, a halo, a shimmer, a breath - on the page's clock, with its delay, while it is on screen (CSS `infinite`, GSAP `repeat: -1`, anime.js `loop: true`, Motion `repeat: Infinity`). |
 | Reduced motion | Every transition is instant, as the site's stylesheet makes them. |
 
 ## 4. Architecture
@@ -269,6 +272,124 @@ motion the site nests inside an entering face - the confirm face's doors
 rising 180 ms after it, the second 60 ms on, the town's stamp and rise.
 Poses do not nest.
 
+**Ambient loops.** The homepage keeps nine kinds of mark moving for ever
+(CSS `infinite`), and the canvas holds every one at rest. The population,
+read from the site's stylesheets and the components the homepage mounts
+(the opening story only: its question and comparison scenes, the desk pan
+and the dead `.liveSentence` rules never render):
+
+| Loop | Where, when | Motion | Timing | Reduced motion (site) | On the canvas |
+|---|---|---|---|---|---|
+| `thesis-metric-pulse` | the pin head of each of the eight ledger readings, wide layouts (`CinematicIntro.module.css`) | a red ring (box-shadow spread 0 to 0.75rem, alpha 0.26 to 0 by 70%) grows from the head | 2.8 s ease-out; each reading delayed 0.13 s by its index | none | the head, no ring |
+| `ledger-bar-breathe` | the bars glyph's seven rects (Knesset topics) | scaleY 1 to 1.14 about each rect's foot | 2.9 s ease-in-out, alternate; rects delayed 0, 0.45, 0.9, 0.45, 1.4, 0.9, 0 s | none | the rects, still |
+| `ledger-shimmer` | the dots (18), hatch and tally strokes | opacity 1, 0.55 at half, 1 | 3.4 s ease-in-out; strokes delayed by nth-child (0.7, 1.5, 2.2 s) | none | the strokes, still |
+| `ledger-gauge-pulse` | the ring and trace glyphs, whole | opacity 1, 0.68 at 55%, 1 | 3.1 s ease-in-out | none | the glyphs, still |
+| `live-dashboard-pulse` | the dock's live dot, while the dock stands | a white ring (spread 0 to 0.42rem, alpha 0.34 to 0 by 60%) | 1.8 s ease-out | none | the dot, no ring |
+| `map-halo` | the active pin of the map desk, always one | its halo ring scales 0.7 to 1.8 and fades 0.7 to 0 about the pin | 1.8 s on the press ease | held at scale 1.3, opacity 0.5 | no ring at all |
+| `blink` | the subscribe field's cursor | opacity 1, 0 at half, stepped | 1.1 s `steps(2, jump-none)` | none | no cursor |
+| `np-ping` | the locate door's radar, while locating | two rings scale 0.5 to 1.9 and fade | 1.4 s, the second 0.7 s on | a 0.9 s opacity pulse | the door gives way to a label |
+| `dots` | the subscribe door, while sending | an ellipsis stepping in | 900 ms `steps(1, end)` | none | the door leaves for the site |
+
+The global reduced-motion rule (`globals.css`: every animation 0.01 ms,
+once) leaves each mark at its unanimated style; the map halo's own rule
+holds it at scale 1.3 and opacity 0.5. CSS starts each loop when its element
+mounts, so the page's loops share one clock from load, offset by their
+delays.
+
+Every loop in it does one of three things to the model's pixels, and none
+leaves a hole behind it: it *fades* ink toward the paper (the shimmer, the
+gauge, the cursor), lays a translucent *wash* on the paper (the pulses, the
+live dot's ring, the halo, the radar), or *stretches* ink outward (the bars,
+which only grow). So a loop is a palette map of what shows under a
+geometric weight - the handoff shadow's method - in a **loop layer** of its
+own, beside the poses: no before frame, no painted state, no key, no layer,
+no model time, and none of the pose budget. A pose would not serve: it
+replaces its body's pixels, so a ring cannot grow beside a head that stays,
+it scales uniformly, and each costs ten uniform vectors against feedback's.
+
+- A *fade* is CSS opacity over the paper: every ink toward it, `c → p +
+  α (c − p)`, the pose layer's own rule (`mix(beneath, shown, opacity)`)
+  and the identity on bare paper. Nested fades multiply about the one
+  paper, so they commute. A region's α is the product of the opacities its
+  element sits under: each printed veil's share - a veil at or above the
+  floor prints its subtree in full ink, so the presenter lends it back its
+  share - each static opacity the site sets (the ledger's 0.62, declared
+  once, on the field's root), and the animated fades (the gauge, the
+  shimmer groups). Over a whole glyph the glyph is the region; over strokes
+  timed apart a label map splits it into up to four groups.
+- A *wash* maps the paper toward a tint about a centre, `back → mix(back,
+  tint, α)`, the ink and the red held, over a shadow's spread - from its
+  round element's edge out, never under it, as CSS paints an outer box
+  shadow - or a ring straddling its radius; a leader crossing the spread
+  stays on top as CSS paints the shadow under the element's neighbours. Its
+  α is what the site composites: the pulse's 0.26 under the reading's own
+  opacity and the field's.
+- A *stretch* moves the read point of each column of a glyph toward its
+  foot by the column's scale, so ink grows up from the foot; it only ever
+  covers more.
+
+The layer reads the pixel once, before any loop, as `base`. Fades multiply
+it about the paper; each wash then adds `k (W(base) − base)`, its map of
+the unfaded pixel less the pixel, at a weight `k` that carries the
+opacities over it. For ink coverage q under an opacity β the site shows
+`p + βq(i − p) + aβ(1 − q)(t − p)`, and so does this, for any mix of paper,
+ink and red - an anti-aliased edge, a faded head, an occluder's ink inside
+a spread - in any order; only washes that overlap add where CSS would lay
+one over the other, and none do.
+
+The fades' regions are one map, drawn when the page is composed, in paint
+order, over each section that holds fades, at the model's resolution: its
+red channel a group - each faded element's inked bounds, padded by the
+model's overshoot of its sketch (4 to 8 model px), then its stroke groups -
+and what is painted after it and covers it (a card, a paper wash, a fill,
+later ink) writes none; its green channel the region's coverage, full over the ink and
+feathered to none across the padding, so a region's edge on settled paper,
+within about 5 levels of the token and grained by 4 to 10, shows no step. Each frame the Loops block carries each group's α, so a
+fade costs the shader one `texelFetch`, and no region is cut into
+rectangles, ordered or counted against the entries: the entries are the
+washes alone. The field's dust and plates sit under veils below the floor
+and print nothing, so they take no group; phones hide the field, and take
+none.
+
+The label map is the geometry the guide draws, rasterised on the main
+thread when the page is composed: each pixel of a glyph's box takes the
+group of its nearest printed stroke, from one `strokesIn(kind, value, box)`
+that the guide's `drawInstrument` walks too, so the two cannot differ; the
+groups are the site's nth-child cascade, a table beside the instrument. A
+fade is the identity on paper, so the map need not be crisp: the model may
+paint a stroke off its sketch by half the gap to a stroke of another group
+(about 2 px for the dots and the tally at 1440 CSS px, 2.5 for the hatch, 4
+for the bars, which split by column). A bench of the model's own paintings
+of the instruments at the opening's scales holds it: at least 95% of each
+stroke's ink falls in its own group's cells. The maps share one R8 atlas,
+read by `texelFetch`.
+
+A loop's values are pure functions of the clock - the declared keyframes,
+delay and repeat (`loopAt`, over `animation.ts`) - not tracks in the
+driver. A loop's clock starts when its element is first composed, as CSS
+starts an animation when its element mounts, and runs on through scrolls,
+recomposes and a hidden tab, as the document timeline does; a loop is drawn
+only while its box is in view. The halo is timed from when its pin became active, as
+`[data-active]` starts it. Under reduced motion nothing loops: each mark
+shows its unanimated style, and the halo its held ring at scale 1.3 and
+opacity 0.5. A static opacity the site sets (the ledger field's 0.62) is a
+fade that does not move.
+
+The presenter takes the loops in a uniform block of up to 32 entries
+(`RUNTIME.present.loops`) behind their count: five vectors an entry - its
+centre and radii; its space, layer and weight; its palette map's three
+columns - written once a frame, so a loop costs no texture, no upload and
+none of the default uniforms the poses budget. Each entry reads where the
+pose it lies in reads, so a loop rides a pose (the map's pins enter and are
+chosen); it is evaluated where the handoff maps the pixel, in its own
+layer, under a covering overlay not at all, and on the dock with the dock's
+slide. The CPU passes only the entries in view and drops a wash whose
+weight or spread is nothing; the shader's work is a distance test per entry
+per pixel, and past a regression of the frame time a tile mask bins them.
+
+The cursor, the ellipsis and the typewriter placeholder are marks the canvas
+does not print yet; each lands with its mark.
+
 ## 5. Budget and performance
 
 A layer takes three uniform vectors and a pose ten (body, box, warp, its
@@ -338,6 +459,25 @@ frame's marker and the new one's and ends on the new. The new rests are
 asked for before any new before frame. Under reduced motion nothing is
 posed and no before frame is asked for the desk.
 
+A21: the loops, under A2's stand-in painting the paper, with the loop clock
+pinned by a test hook. Five seconds idle at the top, the loops running, make
+no request and hold the same layers. At a set of clock readings each pulse
+stands on the head of the site's own pulse, within 4 px, and its spread and
+alpha are that animation's paused at the same time (Web Animations), ± 0.5
+px and ± 0.01. Along four rays from each head, a pixel more than a pixel
+inside the spread reads the predicted map of what lies under it ± 2 levels,
+and the head's interior and everything past the spread read as they do
+with the clock pinned at nought, where every spread is nothing; each head
+lags the one before by 130 ms. Each fade group's cell reads its trough ± 2 levels at its
+delay plus its half period; every pixel outside the loops' boxes and spreads
+equals the screenshot with the loops off. Over a marker ramped one level a
+pixel down, a bar at its peak reads the ramp at foot − (foot − y) / 1.14 ±
+0.5 px, its neighbours untouched. Mid-scrub a wash is centred on the lowered
+head and none lies on the site layer. Under reduced motion only the halo
+shows, at scale 1.3 and opacity 0.5, within two frames of the change. The
+phase runs on across a scroll away and back and a recompose, and A3's frame
+time holds with the first viewport's loops and feedback's poses.
+
 ## 8. Landing order
 
 1. The core: easing, spring, animation, mix, timeline, stagger, live values.
@@ -352,7 +492,12 @@ posed and no before frame is asked for the desk.
 5. Presence: the declaration, the face reader, the reducer, before frames
    over the faces, pinning, promotion at the exit's end, the enter by
    crossfade, the new face's choices held back. A20. Standing.
-6. Layout.
+6. Ambient loops: the declarations from the site's stylesheets and
+   `loopAt`; the loop layer with the washes (the ledger's pin pulses, the
+   dock's live dot, the map's halo and its held ring); the whole-glyph fades
+   and the field's static fade; the bench, then the label atlas and the
+   grouped fades; the bars' stretch. A21.
+7. Layout.
 
 Open: a painted `fill` covers the choice's box where the site fills the
 whole cell; the state sheet's fill moves to the body with the civic
@@ -411,4 +556,6 @@ CHANGELOG and the npm source of `motion-dom`, `framer-motion`, `motion-utils`
 | Plan agent (second opinion) | Pose layer, handover with painted variants, colour transform on model pixels, stacking, uniform budget, driver | 2026-09-29 | Incorporated: per-layer palette maps, mirrored vacated reads, covering-stack crossfade, priority ranking, device uniform check, whole-texel moves, touch-scroll press |
 | Plan agent (second opinion) | Entrance rows' underlay: the before frame's shape, its seam against the rest frame, uniform packing, derived keys, layer capacity and order, the hover crossfade and overlays | 2026-09-30 | Incorporated: one before frame per section, its phase from the rest frame, drift held under armed and playing hosts, opacity packed beside the pose's flags, one parser for derived keys, before frames kept to the last row's settle and prefetched behind the rest frames, a per-row flag for a complete underlay |
 | Plan agent (second opinion) | Handoff: presentation-time layers against a layout primitive, the scrub's home, the shader's layers and gap, the pointer, the uniform budget, the acceptance | 2026-09-30 | Incorporated: the range from the laid tree, the scrub as a live value snapped on jumps, off under reduced motion, the gap filled from model pixels, reads held to each layer, the shadow scaled with the layer in the site's shade and only over keyframes, per-layer bands for the wanted and shown frames, the entrances and the nav reveal through the layer's scale, A2 measured where the handoff is not drawn |
+| Plan agent (second opinion), fresh context, read-only | Ambient loops: the population, the three drafted shapes, the mask's source and tolerance, the rings, the budget and shader cost, the handoff and drift, the clock, the acceptance, the order | 2026-09-30 | Incorporated: the loop layer - fades, washes and stretches as palette maps under geometric weights, beside the poses - in place of poses, painted ring states and flipbooks; the label map from the guide's own strokes with its bench; the composited wash alpha; the clock from the first frame, the halo's from activation; A21; the landing order |
+| Plan agent (second opinion), fresh context, read-only | Fades: the map, the region and its occluders, the order against the washes, the entry budget and cost, reduced motion | 2026-09-30 | Incorporated: the base-relative wash, order-free and exact over any mix of paper, ink and red; the fade as the pose layer's opacity rule, its α from the veil chain with the ledger's 0.62 declared once on the field's root; one group map with a feathered coverage channel, drawn in paint order with covers writing none, in place of rectangles less occluders; derivatives taken in uniform control flow; no entry dropped unseen |
 | Plan agent (second opinion) | Presence: the locality faces' geometry, the underlay's source and cost, keys and layers, sequencing on the one-request channel, the presenter, where the declaration lives, what the site nests, the acceptance | 2026-09-30 | Incorporated: presence beside the whole repaint (every face change reflows, checked by layout), the underlay as the prefetched before frame over the union of presence boxes and entrance rows, the exit only when underlaid, pinning, promotion at the exit's end, the enter by crossfade on its own time and ease, choices unreachable until their frames show, the gaps named, A20 |

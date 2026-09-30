@@ -23,7 +23,15 @@ import {
 } from '@sync/civic/locality';
 import { municipalityFromCoords, KNESSET_SCOPE } from '@sync/shared';
 import { loadYoga } from 'yoga-layout/load';
-import { BREAKPOINTS, metaOf, theme, type Locale, type Theme, type Painted } from '../components';
+import {
+  BREAKPOINTS,
+  metaOf,
+  theme,
+  type Locale,
+  type Theme,
+  type Painted,
+  type WashValue,
+} from '../components';
 import { find, layout, walk, type Laid, type Rect } from '../layout';
 import { subtreeInk } from '../paint/inked';
 import { DOCK } from '../pages/dock';
@@ -122,6 +130,7 @@ import {
   exitEnd,
   faceChange,
   leaving,
+  loopAt,
   motionSheet,
   NO_MOTION,
   NONE_LEAVING,
@@ -136,6 +145,7 @@ import {
   settled,
   SHOWN,
   TRANSITIONS,
+  type Affine,
   type Aim,
   type Entering,
   type EntranceRow,
@@ -157,7 +167,8 @@ import { heldBy, stageOf, type Stage } from './stage';
 import { RUNTIME } from './limits';
 import { browserMeasurer } from './measure';
 import { startPainter, type PainterOverlay } from './painter';
-import { createPresenter, type Held, type Shown, type ShownPose } from './present';
+import { createPresenter, type Held, type Shown, type ShownLoop, type ShownPose } from './present';
+import { loopsOf, type LoopBox } from './loops';
 import { scrollMax } from './scroll';
 
 /** The alphabet whose glyph bounds define the ink height, per script. */
@@ -445,6 +456,13 @@ export async function main(): Promise<void> {
   const pinned = (): ReadonlySet<string> => new Set([...pins.values()].flat());
   const promoted = new Set<string>();
   const arriving = new Map<string, { readonly start: number; readonly fade: Timed }>();
+  // The ambient loops (docs/RTD_ANIMATION.md §4): the elements that declare
+  // one, and when each began to show it - its clock, as CSS starts an
+  // animation when its element mounts or its selector matches.
+  let loopBoxes: readonly LoopBox[] = [];
+  const bornAt = new Map<string, number>();
+  /** A test's pinned loop time (A21), or null: each loop runs from when it was born. */
+  let loopClock: number | null = null;
   /** The plan by key, as composed: a before frame's rest frame is found by it. */
   let planByKey = new Map<string, PlannedFrame>();
   /** An entrance row's rest: the palette of the surface it sits on. */
@@ -837,6 +855,14 @@ export async function main(): Promise<void> {
       choices.push(...choicesOf(root, toModel(RUNTIME.input.hitMinCss), 'viewport', overlay.id));
     }
     choiceById = new Map(choices.map((choice) => [choice.id, choice]));
+    loopBoxes = [
+      ...loopsOf(laid),
+      ...overlays.flatMap(({ id, laid: root }) => loopsOf(root, 'viewport', id)),
+    ];
+    const composedAt = performance.now();
+    const declared = new Set(loopBoxes.map(({ id }) => id));
+    for (const id of bornAt.keys()) if (!declared.has(id)) bornAt.delete(id);
+    for (const id of declared) if (!bornAt.has(id)) bornAt.set(id, composedAt);
     sheets = new Map(choices.map((choice) => [choice.id, sheetOf(choice)]));
     entranceHosts = entrancesOf(laid, t.zoom);
     faces = facesOf(laid, t.zoom);
@@ -1635,6 +1661,19 @@ export async function main(): Promise<void> {
       arriving: [] as readonly string[],
       ended: 0,
     },
+    /** The ambient loops drawn this frame (docs/RTD_ANIMATION.md §4): each one's centre, radii and weight. */
+    /** Loops in view past the presenter's block, undrawn (none, within the budget). */
+    loopsDropped: 0,
+    loops: [] as readonly {
+      id: string;
+      x: number;
+      y: number;
+      inner: number;
+      outer: number;
+      weight: number;
+      values: Readonly<Record<WashValue, number>>;
+      map: Affine;
+    }[],
     /** Whether the nav dock stands over the page (§13.6). */
     dock: 'hidden' as 'hidden' | 'shown',
     /** The handoff's stage (docs/RTD_ANIMATION.md §4): its section, its spec, where the site layer starts. */
@@ -1666,7 +1705,13 @@ export async function main(): Promise<void> {
     }[],
   };
   // The keys held, asked for when a test needs them rather than kept each frame.
-  const statsHook = Object.assign(stats, { heldKeys: () => [...held.keys()] });
+  const statsHook = Object.assign(stats, {
+    heldKeys: () => [...held.keys()],
+    /** Pins every ambient loop at this time into its run (null lets each run from its own start). */
+    pinLoops: (ms: number | null) => {
+      loopClock = ms;
+    },
+  });
   (globalThis as { __rtd?: typeof statsHook }).__rtd = statsHook;
   /** The plan the stats describe: a recompose plans afresh even where the keys and count hold, and its clips move. */
   let statsPlanned: readonly PlannedFrame[] | null = null;
@@ -2138,8 +2183,77 @@ export async function main(): Promise<void> {
     stats.choices = choices;
     stats.documentHeight = laid.rect.height;
     stats.gridHeight = grid.height;
+    // The ambient loops in view, each at its clock's values; under reduced
+    // motion those that hold, held.
+    const inks = (ground: LoopBox['ground']) => ({
+      back: pressRgb(ground.back),
+      fore: pressRgb(ground.fore),
+      accent: pressRgb(ground.accent),
+    });
+    const drawn = loopBoxes.flatMap(
+      (box): { id: string; values: Readonly<Record<WashValue, number>>; loop: ShownLoop }[] => {
+        const { wash } = box;
+        const values = reducedMotion.matches
+          ? wash.held
+          : loopAt(box.loop, loopClock ?? now - (bornAt.get(box.id) ?? now));
+        if (!values) return [];
+        const weight = values.alpha * box.opacity;
+        const radius = wash.radius * values.scale;
+        // A shadow spreads out from the element's edge and never under it; a ring straddles its radius.
+        const half = (wash.width * values.scale) / 2;
+        const [inner, outer] =
+          wash.shape === 'shadow'
+            ? [radius, radius + values.spread]
+            : [radius - half, radius + half];
+        if (weight <= 0 || outer <= Math.max(inner, 0)) return [];
+        const docked = box.space === 'viewport' && overlayOf(box.section)?.stands === 'nav';
+        if (docked && !dockShown && slid >= 1) return [];
+        const centre = { x: box.centre.x, y: box.centre.y + (docked ? dockOffset : 0) };
+        if (
+          box.space === 'document' &&
+          !inView(box.section, { top: centre.y - outer, bottom: centre.y + outer })
+        )
+          return [];
+        const ground = inks(box.ground);
+        return [
+          {
+            id: box.id,
+            values,
+            loop: {
+              space: box.space,
+              layer:
+                box.space === 'viewport' || !bands
+                  ? 'any'
+                  : onStage(box.section)
+                    ? 'stage'
+                    : 'site',
+              centre,
+              inner,
+              outer,
+              weight,
+              map: paletteMap(ground, { ...ground, back: pressRgb(wash.tint) }),
+            },
+          },
+        ];
+      }
+    );
+    // The block holds so many; past it a loop is counted, never dropped unseen.
+    const kept = drawn.slice(0, RUNTIME.present.loops);
+    stats.loopsDropped = drawn.length - kept.length;
+    const loops = kept.map(({ loop }) => loop);
+    stats.loops = kept.map(({ id, values, loop }) => ({
+      id,
+      x: loop.centre.x,
+      y: loop.centre.y,
+      inner: loop.inner,
+      outer: loop.outer,
+      weight: loop.weight,
+      values,
+      map: loop.map,
+    }));
     const drawStarted = performance.now();
     presenter.draw({
+      loops,
       scroll: { x: 0, y: interaction.scroll.y },
       viewport: { width: grid.width, height: grid.height },
       frames: shown,

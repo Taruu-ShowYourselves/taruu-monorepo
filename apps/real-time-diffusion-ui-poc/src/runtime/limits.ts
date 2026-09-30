@@ -68,6 +68,13 @@ export const RUNTIME = {
      * pose); ranked, so feedback comes first.
      */
     poses: FEEDBACK_POSES + PRESENCE_BOXES + ENTRANCES_ON_SCREEN * ENTRANCE_ROWS,
+    /**
+     * Ambient loops drawn at once (docs/RTD_ANIMATION.md §4): the opening's
+     * first viewport holds fourteen (eight pin pulses, the bars, three
+     * grouped fades, two whole-glyph fades), the dock's live dot and the
+     * map's halo stand beside it; twice that, for what a scroll brings in.
+     */
+    loops: 32,
   },
   damage: {
     /**

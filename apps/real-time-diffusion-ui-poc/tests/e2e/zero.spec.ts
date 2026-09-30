@@ -142,6 +142,22 @@ interface Stats {
   };
   /** Whether the nav dock stands over the page. */
   readonly dock: 'hidden' | 'shown';
+  /**
+   * The ambient loops drawn this frame: each one's centre and radii (model
+   * px, in its space), its weight, its loop's values, and its palette map.
+   */
+  /** Loops in view past the presenter's block, undrawn. */
+  readonly loopsDropped: number;
+  readonly loops: readonly {
+    readonly id: string;
+    readonly x: number;
+    readonly y: number;
+    readonly inner: number;
+    readonly outer: number;
+    readonly weight: number;
+    readonly values: { readonly spread: number; readonly scale: number; readonly alpha: number };
+    readonly map: { readonly m: readonly number[]; readonly b: readonly number[] };
+  }[];
   /** The handoff's stage: its section, what it declares, where the site layer starts, its bare strip. */
   readonly stage: {
     readonly id: string;
@@ -474,6 +490,37 @@ interface Reading {
  * token - a grain or an edge between two inks belongs to neither), each
  * cluster's median and its share of the frame.
  */
+/** A screenshot's pixels, RGBA row by row. */
+const pixelsOf = (helper: Page, png: Buffer) =>
+  helper.evaluate(async (b64): Promise<{ width: number; data: number[] }> => {
+    const bitmap = await createImageBitmap(
+      await (await fetch(`data:image/png;base64,${b64}`)).blob()
+    );
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('2D canvas is unavailable');
+    context.drawImage(bitmap, 0, 0);
+    return {
+      width: bitmap.width,
+      data: [...context.getImageData(0, 0, bitmap.width, bitmap.height).data],
+    };
+  }, png.toString('base64'));
+
+/** Waits out `count` animation frames, the app's tick among them. */
+const framesPass = (page: Page, count: number) =>
+  page.evaluate(
+    (left) =>
+      new Promise<void>((resolve) => {
+        const step = () => {
+          left -= 1;
+          if (left <= 0) resolve();
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }),
+    count
+  );
+
 /** How many colours a screenshot holds: one where a flat fill stands. */
 const coloursOf = (helper: Page, png: Buffer) =>
   helper.evaluate(async (b64): Promise<number> => {
@@ -1373,6 +1420,265 @@ test.describe('the canvas homepage', () => {
       await page.evaluate(() => (globalThis as { __quiet?: { posed: boolean } }).__quiet!.posed)
     ).toBe(false);
     expect(requests.slice(quietMark).filter((r) => isDesk(r) && isBefore(r))).toEqual([]);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    service.close();
+  });
+
+  test("A21: the washes - a pulse spreads from each pin head as the site's does at the same time, over the paper and never under the head, each head behind the one before; idle loops ask for nothing; reduced motion holds the halo and shows no pulse", async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(KEYFRAME_MS * 4);
+    const helper = await context.newPage();
+    // The stand-in paints every frame the paper, which each wash maps toward its tint.
+    const paper = hexRgb(PRESS_INKS.paper);
+    const service = await standIn(page, (header) => paint(helper, paper, header.size));
+    type Loops = Stats['loops'];
+    const pin = (ms: number | null) =>
+      page.evaluate((at) => {
+        (globalThis as { __rtd?: { pinLoops: (ms: number | null) => void } }).__rtd!.pinLoops(at);
+      }, ms);
+    const pulsesOf = (loops: Loops) => loops.filter(({ id }) => id.startsWith('field:'));
+    const loopsAt = async (ms: number | null) => {
+      await pin(ms);
+      await framesPass(page, 3);
+      return (await stats(page))!;
+    };
+
+    // The top, every frame held, the pointer never over the page.
+    await page.goto('/zero');
+    await dataRead(page);
+    await allFrames(page);
+    const opening = (await stats(page))!;
+    expect(opening.dock).toBe('hidden');
+    expect(opening.loops.some(({ id }) => id.startsWith('dock:'))).toBe(false);
+
+    // Idle, the loops running: no request, the same layers.
+    const sent = service.sent();
+    const seen = new Set<string>();
+    const idleUntil = Date.now() + 5_000;
+    while (Date.now() < idleUntil) {
+      for (const { id } of pulsesOf((await stats(page))!.loops)) seen.add(id);
+      await page.waitForTimeout(250);
+    }
+    expect(seen.size).toBeGreaterThan(0);
+    expect((await stats(page))!.loopsDropped).toBe(0);
+    expect(service.sent()).toBe(sent);
+    expect((await stats(page))!.layers).toBe(opening.layers);
+
+    // The site's pulses, paused at a time: where each head is, how far its
+    // spread has gone and at what alpha, and its delay.
+    const site = await context.newPage();
+    await site.goto('/', { waitUntil: 'networkidle' });
+    const sitePulses = (ms: number) =>
+      site.evaluate((at) => {
+        const pulses: {
+          box: { left: number; top: number; right: number; bottom: number };
+          scale: number;
+          spread: number;
+          alpha: number;
+          delay: number;
+        }[] = [];
+        for (const animation of document.getAnimations()) {
+          if (!(animation instanceof CSSAnimation)) continue;
+          if (!animation.animationName.includes('thesis-metric-pulse')) continue;
+          const effect = animation.effect;
+          if (!(effect instanceof KeyframeEffect) || !(effect.target instanceof HTMLElement))
+            continue;
+          animation.pause();
+          animation.currentTime = at;
+          const target = effect.target;
+          const shadow = getComputedStyle(target, effect.pseudoElement).boxShadow;
+          const channels = (/rgba?\(([^)]*)\)/.exec(shadow)?.[1] ?? '').split(/[\s,/]+/);
+          const lengths = shadow.replace(/rgba?\([^)]*\)/, '').match(/-?[\d.]+px/g) ?? [];
+          const rect = target.getBoundingClientRect();
+          pulses.push({
+            box: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
+            scale: target.offsetWidth > 0 ? rect.width / target.offsetWidth : 1,
+            spread: parseFloat(lengths[3] ?? '0'),
+            alpha: Number(channels[3] ?? 1),
+            delay: Number(effect.getTiming().delay),
+          });
+        }
+        return pulses;
+      }, ms);
+    await site.waitForFunction(() =>
+      document
+        .getAnimations()
+        .some((a) => a instanceof CSSAnimation && a.animationName.includes('thesis-metric-pulse'))
+    );
+
+    // Pinned where every spread is nought, the washes draw nothing: the screen without them.
+    const shoot = async () => pixelsOf(helper, await page.screenshot());
+    expect(pulsesOf((await loopsAt(0)).loops)).toEqual([]);
+    const off = await shoot();
+    const level = (shot: { width: number; data: number[] }, x: number, y: number) =>
+      [0, 1, 2].map((c) => shot.data[(y * shot.width + x) * 4 + c] ?? 0);
+    const predicted = (under: number[], map: Loops[number]['map'], weight: number) =>
+      [0, 1, 2].map((row) => {
+        const c = under[row]! / 255;
+        const mapped = Math.min(
+          1,
+          Math.max(
+            0,
+            [0, 1, 2].reduce((sum, k) => sum + (map.m[k * 3 + row]! * under[k]!) / 255, map.b[row]!)
+          )
+        );
+        return (c + (mapped - c) * weight) * 255;
+      });
+    const within = (a: readonly number[], b: readonly number[], tolerance: number) =>
+      a.every((v, i) => Math.abs(v - b[i]!) <= tolerance);
+
+    const readings = new Map<
+      number,
+      { loops: Loops; site: Awaited<ReturnType<typeof sitePulses>> }
+    >();
+    let visible = 0;
+    const misses: {
+      ms: number;
+      id: string;
+      ray: string;
+      d: number;
+      inner: number;
+      outer: number;
+      shown: number[];
+      expected: number[];
+    }[] = [];
+    for (const ms of [700, 830, 1300, 1900]) {
+      const at = await loopsAt(ms);
+      const pulses = pulsesOf(at.loops);
+      expect(pulses.length).toBeGreaterThan(0);
+      const onSite = await sitePulses(ms);
+      readings.set(ms, { loops: pulses, site: onSite });
+      const on = await shoot();
+      const s = at.scale;
+      for (const pulse of pulses) {
+        const cx = pulse.x * s;
+        const cy = (pulse.y - at.scrollY) * s;
+        // The site's pulse whose element holds the head, at the same time.
+        const distance = ({ box }: (typeof onSite)[number]) =>
+          Math.hypot(
+            Math.max(box.left - cx, 0, cx - box.right),
+            Math.max(box.top - cy, 0, cy - box.bottom)
+          );
+        const twin = [...onSite].sort((a, b) => distance(a) - distance(b))[0];
+        expect(twin).toBeDefined();
+        expect(distance(twin!)).toBeLessThan(4);
+        expect(twin!.delay % 130).toBe(0);
+        expect(Math.abs(pulse.values.alpha - twin!.alpha)).toBeLessThanOrEqual(0.01);
+        expect(Math.abs(pulse.values.spread * s - twin!.spread * twin!.scale)).toBeLessThanOrEqual(
+          0.5
+        );
+
+        // Along four rays from the head: the head as it was, the spread mapped, past it as it was.
+        const inner = pulse.inner * s;
+        const outer = pulse.outer * s;
+        const reach = Math.ceil(outer + 4);
+        for (const [dx, dy] of [
+          [0, -1],
+          [0, 1],
+          [-1, 0],
+          [1, 0],
+        ] as const) {
+          for (let step = 0; step <= reach; step += 1) {
+            const x = Math.floor(cx) + dx * step;
+            const y = Math.floor(cy) + dy * step;
+            const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+            if (
+              pulses.some(
+                (other) =>
+                  other !== pulse &&
+                  Math.hypot(x + 0.5 - other.x * s, y + 0.5 - (other.y - at.scrollY) * s) <=
+                    other.outer * s + 1
+              )
+            )
+              continue;
+            const under = level(off, x, y);
+            const shown = level(on, x, y);
+            const band = d > inner + 1 && d < outer - 1;
+            if (!band && d >= inner - 1 && d <= outer + 1) continue;
+            const expected = band ? predicted(under, pulse.map, pulse.weight) : under;
+            if (!within(shown, expected, 2))
+              misses.push({
+                ms,
+                id: pulse.id,
+                ray: `${dx},${dy}`,
+                d,
+                inner,
+                outer,
+                shown,
+                expected,
+              });
+            if (band && !within(expected, under, 4)) visible += 1;
+          }
+        }
+      }
+    }
+    expect(
+      misses.map(
+        ({ id, ms, ray, d, inner, outer }) =>
+          `${id} ${ms} ${ray} d=${d.toFixed(1)} in=${inner.toFixed(1)} out=${outer.toFixed(1)}`
+      )
+    ).toEqual([]);
+    // The washes showed somewhere, or the ray proved nothing.
+    expect(visible).toBeGreaterThan(0);
+    // Each head 130 ms behind the one before: a head at 830 is where the one before it was at 700.
+    const early = readings.get(700)!;
+    const late = readings.get(830)!;
+    const delayOf = (
+      reading: typeof early,
+      pulse: Loops[number],
+      scale: number,
+      scrollY: number
+    ) => {
+      const cx = pulse.x * scale;
+      const cy = (pulse.y - scrollY) * scale;
+      return [...reading.site].sort(
+        (a, b) =>
+          Math.hypot((a.box.left + a.box.right) / 2 - cx, (a.box.top + a.box.bottom) / 2 - cy) -
+          Math.hypot((b.box.left + b.box.right) / 2 - cx, (b.box.top + b.box.bottom) / 2 - cy)
+      )[0]!.delay;
+    };
+    let lagged = 0;
+    for (const later of late.loops) {
+      const delay = delayOf(late, later, opening.scale, opening.scrollY);
+      const before = early.loops.find(
+        (pulse) => delayOf(early, pulse, opening.scale, opening.scrollY) === delay - 130
+      );
+      if (!before) continue;
+      lagged += 1;
+      expect(Math.abs(later.values.alpha - before.values.alpha)).toBeLessThan(1e-6);
+    }
+    expect(lagged).toBeGreaterThan(0);
+    await site.close();
+
+    // Reduced motion: no pulse within two frames of the change.
+    await pin(null);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await framesPass(page, 2);
+    expect(pulsesOf((await stats(page))!.loops)).toEqual([]);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    // The map desk: its chosen pin's halo runs, and the dock's live dot pulses only while the dock stands.
+    const mapPin = opening.choices.find(({ id }) => id.startsWith('map-desk:pin:'));
+    expect(mapPin).toBeDefined();
+    await page.mouse.move(4, 4);
+    await wheelTo(page, Math.max(0, mapPin!.rect.y - opening.gridHeight / 2));
+    const atDesk = await loopsAt(500);
+    const haloOf = (loops: Loops) => loops.find(({ id }) => id.endsWith(':halo'));
+    const running = haloOf(atDesk.loops);
+    expect(running).toBeDefined();
+    expect(running!.values.scale).toBeGreaterThan(0.7);
+    expect(running!.values.scale).toBeLessThan(1.8);
+    expect(running!.values.alpha).toBeGreaterThan(0);
+    expect(running!.values.alpha).toBeLessThan(0.7);
+    expect(atDesk.loops.some(({ id }) => id === 'dock:live:pulse')).toBe(atDesk.dock === 'shown');
+    await pin(null);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await framesPass(page, 2);
+    const held = (await stats(page))!.loops;
+    expect(held.map(({ id }) => id)).toEqual([running!.id]);
+    expect(held[0]!.values).toEqual({ spread: 0, scale: 1.3, alpha: 0.5 });
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     service.close();
   });

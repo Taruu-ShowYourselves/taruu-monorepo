@@ -56,7 +56,7 @@ const grown = (rect: Rect, minSide: number): Rect => {
 };
 
 /** The fill a box is, if any. */
-const fillOf = (box: Laid | undefined): StateInk | null => {
+export const fillOf = (box: Laid | undefined): StateInk | null => {
   const meta = box ? metaOf(box.element) : undefined;
   return meta?.role === 'fill' ? meta.ink : null;
 };
@@ -80,13 +80,28 @@ const labelInk = (choice: Laid, surface: Surface): PressColor => {
 const accentOf = (back: PressColor, fore: PressColor): PressColor =>
   back === INKS.red || fore === INKS.red ? INKS.ink : INKS.red;
 
+/** A knockout's glyphs print the site's paper: bare, or the paper where the surface's glyph ink is it. */
+const knockoutOf = (surface: Surface): PressColor =>
+  inkPaper(surface) ? PAPERS.paper : PAPERS[surface];
+
+/** The three inks a region prints in: its fill or its surface's paper, what its glyphs print, and the third. */
+export interface Ground {
+  readonly back: PressColor;
+  readonly fore: PressColor;
+  readonly accent: PressColor;
+}
+
+/** A region's inks within `surface` under `fill`: what a loop over it maps (docs/RTD_ANIMATION.md §4). */
+export const groundOf = (surface: Surface, fill: StateInk | null): Ground => {
+  const back = fill === null ? PAPERS[surface] : INKS[fill];
+  const fore = fill === null ? glyphInk(surface) : knockoutOf(surface);
+  return { back, fore, accent: accentOf(back, fore) };
+};
+
 const paintingOf = (choice: Laid, surface: Surface, fill: StateInk | null): Painting => {
-  const paper = PAPERS[surface];
-  // A knockout's glyphs print the site's paper: bare, or the paper where the surface's glyph ink is it.
-  const knockout = inkPaper(surface) ? PAPERS.paper : paper;
-  const back = fill === null ? paper : INKS[fill];
-  const fore = fill === null ? labelInk(choice, surface) : knockout;
-  return { back, fore, accent: accentOf(back, fore), knockout };
+  const { back } = groundOf(surface, fill);
+  const fore = fill === null ? labelInk(choice, surface) : knockoutOf(surface);
+  return { back, fore, accent: accentOf(back, fore), knockout: knockoutOf(surface) };
 };
 
 /** Every choice in document order. */

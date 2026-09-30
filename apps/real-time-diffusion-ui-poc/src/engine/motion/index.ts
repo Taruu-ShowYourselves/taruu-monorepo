@@ -14,3 +14,4 @@ export * from './drive';
 export * from './entrance';
 export * from './handoff';
 export * from './presence';
+export * from './loop';

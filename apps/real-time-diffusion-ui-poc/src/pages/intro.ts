@@ -55,9 +55,10 @@ import {
   type Handoff,
   type Locale,
   type Theme,
+  type Wash,
 } from '../components';
 import type { BoxElement, Edges, Element, Style } from '../layout';
-import { CSS_REM, fluid, type Fluid } from '../tokens';
+import { CSS_REM, CSS_TIMING, fluid, type Fluid } from '../tokens';
 import type { FrameSize } from './home';
 
 /** The field's readings, as the site's public ledger stats and its desks give them. */
@@ -307,16 +308,63 @@ function dust(r: Rulers, towns: readonly string[], width: number, height: number
   return box({ position: 'absolute', inset: { all: 0 } }, marks, { id: 'field:dust' });
 }
 
+/** `.openingRunway .thesisLedger`: the field stands back at this opacity (CinematicIntro.module.css). */
+const LEDGER_GROUND = 0.62;
+
+/**
+ * `thesis-metric-pulse` (CinematicIntro.module.css): a ring spreads from each
+ * pin head over 2.8 s ease-out, 0.26 of the red to none by 70%, the head's
+ * own shadow at 0.22 between; each reading's 0.13 s behind the one before
+ * (`--metric-delay`, CinematicIntro.tsx).
+ */
+const PIN_PULSE = {
+  ms: 2800,
+  delayStepMs: 130,
+  spreadRem: 0.75,
+  alpha: 0.26,
+  baseAlpha: 0.22,
+  spreadAt: 0.7,
+} as const;
+
+/** A pin head's pulse: a shadow about the head, in the red, under the reading's veil and the field's fade. */
+const pinPulse = (r: Rulers, key: string, index: number, side: number, scale: number): Wash => {
+  const spread = r.rem(PIN_PULSE.spreadRem * scale);
+  const out = { spread, scale: 1, alpha: 0 };
+  return {
+    kind: 'wash',
+    id: `field:${key}:pulse`,
+    tint: 'red',
+    shape: 'shadow',
+    radius: side / 2,
+    width: 0,
+    loop: {
+      ms: PIN_PULSE.ms,
+      delayMs: index * PIN_PULSE.delayStepMs,
+      timing: CSS_TIMING.easeOut,
+      alternate: false,
+      base: { spread: 0, scale: 1, alpha: PIN_PULSE.baseAlpha },
+      frames: [
+        { at: 0, values: { spread: 0, scale: 1, alpha: PIN_PULSE.alpha } },
+        { at: PIN_PULSE.spreadAt, values: out },
+        { at: 1, values: out },
+      ],
+    },
+    held: null,
+  };
+};
+
 function reading(
   r: Rulers,
   words: IntroCopy,
   field: FieldReadings,
   metric: (typeof LEDGER_METRICS)[number],
+  index: number,
   slot: FieldSlot,
   width: number,
   height: number
 ): BoxElement {
   const scale = atDepth(METRIC_DEPTH.scale, slot.depth);
+  const opacity = atDepth(METRIC_DEPTH.opacity, slot.depth);
   const value = field[metric.key];
   const feature = metric.kind === 'plate';
   const figureFont = r.t.fontPx(
@@ -332,10 +380,13 @@ function reading(
   const shown =
     value === null ? '-' : typeof value === 'number' ? formatCount(value, r.t.locale) : value;
   const counted = typeof value === 'number' ? value : null;
-  const pin = dot(r.rem(SIZES.pinSide * scale), 'red', {
-    position: 'absolute',
-    inset: { top: 0, start: r.rem(SIZES.pinStart * scale) },
-  });
+  const pinSide = r.rem(SIZES.pinSide * scale);
+  const pin = dot(
+    pinSide,
+    'red',
+    { position: 'absolute', inset: { top: 0, start: r.rem(SIZES.pinStart * scale) } },
+    { motion: { loop: pinPulse(r, metric.key, index, pinSide, scale) } }
+  );
   const leader = veil(
     SIZES.leaderVeil,
     {
@@ -345,7 +396,7 @@ function reading(
     [rule(r.t, 'hair', { width: r.t.rule('hair'), height: r.rem(SIZES.leaderHeight * scale) })]
   );
   return veil(
-    atDepth(METRIC_DEPTH.opacity, slot.depth),
+    opacity,
     {
       position: 'absolute',
       inset: slotInset(slot, width, height),
@@ -392,16 +443,16 @@ function ledgerField(
     { position: 'absolute', inset: { top, bottom, left: side, right: side } },
     LEDGER_METRICS.flatMap((metric, index) => {
       const slot = METRIC_SLOTS.at(index);
-      return slot ? [reading(r, words, field, metric, slot, mapWidth, mapHeight)] : [];
+      return slot ? [reading(r, words, field, metric, index, slot, mapWidth, mapHeight)] : [];
     }),
     { id: 'field:map' }
   );
-  // The site's ground opacity on the whole field (0.62) is not a veil here:
-  // under it every reading would fall below the floor (bench29).
+  // The site's ground opacity on the whole field (0.62) is a fade, not a
+  // veil: under it every reading would fall below the floor (bench29).
   return box(
     { position: 'absolute', inset: { all: 0 } },
     [motifs(r, frame.width, frame.height), dust(r, field.dust, frame.width, frame.height), map],
-    { id: 'field' }
+    { id: 'field', motion: { fade: { kind: 'fade', id: 'field:ground', alpha: LEDGER_GROUND } } }
   );
 }
 

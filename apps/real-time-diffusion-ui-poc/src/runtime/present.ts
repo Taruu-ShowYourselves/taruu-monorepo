@@ -113,6 +113,25 @@ export interface Scene {
   readonly poses: readonly ShownPose[];
   /** The handoff while it runs; none, every document frame is where it scrolls. */
   readonly handoff: ShownHandoff | null;
+  /** The ambient loops in view, up to `RUNTIME.present.loops`. */
+  readonly loops: readonly ShownLoop[];
+}
+
+/**
+ * An ambient loop drawn (docs/RTD_ANIMATION.md §4): a palette map of what
+ * shows - `map` is its whole effect - under a weight, `weight` inside the
+ * disc of radius `outer` about `centre`, less the disc of radius `inner`
+ * (none below zero), anti-aliased over a pixel at each edge. It reads where
+ * the pixel reads, in its space; while the handoff runs, on its own layer.
+ */
+export interface ShownLoop {
+  readonly space: 'document' | 'viewport';
+  readonly layer: 'stage' | 'site' | 'any';
+  readonly centre: { readonly x: number; readonly y: number };
+  readonly inner: number;
+  readonly outer: number;
+  readonly weight: number;
+  readonly map: Affine;
 }
 
 export interface Presenter {
@@ -146,6 +165,11 @@ void main() {
 
 /** Uniform vectors the shader takes besides its arrays: scroll, viewport, the two counts, the handoff's four. */
 const FIXED_VECTORS = 8;
+/** A loop's vectors in the `Loops` block: its geometry, its space, layer and weight, its palette map. */
+const LOOP_VECTORS = 5;
+const { loops: LOOPS } = RUNTIME.present;
+/** A loop's layer in the handoff, as the shader reads it: any, the stage, the site layer. */
+const LOOP_LAYERS = { any: 0, stage: 1, site: 2 } as const;
 /** Uniform vectors a layer takes: its rect, its bounds, its info. */
 const LAYER_VECTORS = 3;
 /** Uniform vectors a pose takes: body, box, warp, its paper with its flags and opacity, and two palette maps of three. */
@@ -181,6 +205,13 @@ uniform vec2 scroll;
 uniform vec2 viewport;
 uniform int count;
 uniform int poseCount;
+// The ambient loops, in a block of their own beside the pose budget: their
+// count, then each: centre, inner and outer radius; space, layer and weight;
+// its palette map's three columns with the offset under them.
+layout(std140) uniform Loops {
+  ivec4 loopHead;
+  vec4 loopData[${LOOPS * LOOP_VECTORS}];
+};
 // The handoff: the stage's lag, the site layer's scale and pivot on screen;
 // its shadow's offset, sigma and alpha, and whether it runs; the shadow's
 // ink; the stage's bottom in the document and the bare strip above and below it.
@@ -296,6 +327,9 @@ ${
 
 void main() {
   vec2 onScreen = display * viewport;
+  // A device pixel in model px, taken here, where every pixel runs: a
+  // derivative is undefined once pixels part ways below.
+  float modelPx = fwidth(display.x) * viewport.x;
   vec2 onPage = scroll + onScreen;
   // The handoff: the site layer where its scaled box reaches, else the stage, lowered by its lag.
   bool handing = handoffShade.w > 0.5;
@@ -382,6 +416,38 @@ ${
   }`
     : ''
 }
+  // The ambient loops: each wash adds its palette map of the pixel as it
+  // stood before any loop, less that pixel, weighted inside its disc or
+  // ring - read where the pixel reads, in its space and, while the handoff
+  // runs, in its layer - so washes and fades compose as CSS composites them.
+  int loopCount = loopHead.x;
+  if (loopCount > 0) {
+    vec3 base = shown;
+    vec3 washed = vec3(0.0);
+    Read loopRead = onDocument;
+    if (covering >= 0.0) loopRead = onViewport;
+    float loopSpace = covering >= 0.0 ? VIEWPORT : DOCUMENT;
+    float loopLayer = onSite ? ${LOOP_LAYERS.site.toFixed(1)} : ${LOOP_LAYERS.stage.toFixed(1)};
+    for (int i = 0; i < ${LOOPS}; i++) {
+      if (i >= loopCount) break;
+      vec4 g = loopData[i * ${LOOP_VECTORS}];
+      vec4 f = loopData[i * ${LOOP_VECTORS} + 1];
+      if (f.x != loopSpace) continue;
+      if (handing && f.y > 0.0 && f.y != loopLayer) continue;
+      float d = distance(loopRead.at, g.xy);
+      float aa = max(modelPx, 1e-3);
+      float within = clamp((g.w - d) / aa + 0.5, 0.0, 1.0);
+      if (g.z > 0.0) within *= clamp((d - g.z) / aa + 0.5, 0.0, 1.0);
+      float k = f.z * within;
+      if (k <= 0.0) continue;
+      vec4 c0 = loopData[i * ${LOOP_VECTORS} + 2];
+      vec4 c1 = loopData[i * ${LOOP_VECTORS} + 3];
+      vec4 c2 = loopData[i * ${LOOP_VECTORS} + 4];
+      vec3 mapped = clamp(mat3(c0.xyz, c1.xyz, c2.xyz) * base + vec3(c0.w, c1.w, c2.w), 0.0, 1.0);
+      washed += k * (mapped - base);
+    }
+    shown = clamp(shown + washed, 0.0, 1.0);
+  }
   // The site layer's box shadow over the stage: its box moved by the offset,
   // blurred by the Gaussian, in the ink at the shadow's alpha.
   if (handing && !onSite && covering < 0.0) {
@@ -473,6 +539,44 @@ export function poseUniforms(poses: readonly ShownPose[], slots: number) {
   return { count: shown.length, body, box, warp, paper, rest, variant };
 }
 
+/** The `Loops` block's head: one vector, its count first. */
+const LOOP_HEAD = 4;
+
+/** The `Loops` block's size, bytes: its head and every entry. */
+const LOOP_BYTES = (LOOP_HEAD + LOOPS * LOOP_VECTORS * 4) * 4;
+
+/**
+ * The loops as the `Loops` block holds them, up to its size, written into
+ * `data` (the presenter's own, held across frames): the count, then each
+ * loop. The floats in use follow the count.
+ */
+export function loopData(
+  loops: readonly ShownLoop[],
+  data: ArrayBuffer = new ArrayBuffer(LOOP_BYTES)
+): { count: number; data: ArrayBuffer; floats: number } {
+  const shown = loops.slice(0, LOOPS);
+  new Int32Array(data, 0, LOOP_HEAD).set([shown.length, 0, 0, 0]);
+  const body = new Float32Array(data, LOOP_HEAD * 4);
+  shown.forEach((loop, i) => {
+    const at = i * LOOP_VECTORS * 4;
+    body.set([loop.centre.x, loop.centre.y, loop.inner, loop.outer], at);
+    body.set(
+      [
+        loop.space === 'viewport' ? 1 : 0,
+        LOOP_LAYERS[loop.layer],
+        Math.min(1, Math.max(0, loop.weight)),
+        0,
+      ],
+      at + 4
+    );
+    const { m, b } = loop.map;
+    [0, 1, 2].forEach((c) => {
+      body.set([m[c * 3] ?? 0, m[c * 3 + 1] ?? 0, m[c * 3 + 2] ?? 0, b[c] ?? 0], at + 8 + c * 4);
+    });
+  });
+  return { count: shown.length, data, floats: LOOP_HEAD + shown.length * LOOP_VECTORS * 4 };
+}
+
 export function createPresenter(canvas: HTMLCanvasElement): Presenter {
   const gl = canvas.getContext('webgl2', {
     alpha: true,
@@ -512,6 +616,14 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
     handoffEdge: at('handoffEdge'),
   };
   gl.uniform1i(u.frames, 0);
+  // The loops' block: bound once, written each frame.
+  const loopBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.UNIFORM_BUFFER, loopBuffer);
+  gl.bufferData(gl.UNIFORM_BUFFER, LOOP_BYTES, gl.DYNAMIC_DRAW);
+  const loopBytes = new ArrayBuffer(LOOP_BYTES);
+  const loopFloats = new Float32Array(loopBytes);
+  gl.uniformBlockBinding(program, gl.getUniformBlockIndex(program, 'Loops'), 0);
+  gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, loopBuffer);
 
   let array: WebGLTexture | null = null;
   let size = { width: 0, height: 0 };
@@ -615,6 +727,10 @@ export function createPresenter(canvas: HTMLCanvasElement): Presenter {
         gl.uniform4fv(u.poseRest, poses.rest);
         gl.uniform4fv(u.poseVariant, poses.variant);
       }
+      // The block's count is written every frame: none drawn is a count of none.
+      gl.bindBuffer(gl.UNIFORM_BUFFER, loopBuffer);
+      const { floats } = loopData(scene.loops, loopBytes);
+      gl.bufferSubData(gl.UNIFORM_BUFFER, 0, loopFloats, 0, floats);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, array);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

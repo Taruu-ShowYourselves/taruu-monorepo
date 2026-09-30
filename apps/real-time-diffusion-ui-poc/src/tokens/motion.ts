@@ -16,3 +16,11 @@ export const MOTION = {
   dockRevealMs: press.motion.durationRevealMs,
   easeReveal: press.motion.easeReveal,
 } as const;
+
+/** CSS's keyword timing functions, as the easing spec defines them (css-easing-1 §3.1). */
+export const CSS_TIMING = {
+  ease: [0.25, 0.1, 0.25, 1],
+  easeIn: [0.42, 0, 1, 1],
+  easeOut: [0, 0, 0.58, 1],
+  easeInOut: [0.42, 0, 0.58, 1],
+} as const satisfies Record<string, readonly [number, number, number, number]>;

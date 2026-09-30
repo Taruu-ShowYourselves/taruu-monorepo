@@ -374,9 +374,10 @@ const frameMeta = (t: Theme, kind: keyof typeof press.rules, framing: Framing, o
     ...(framing.radius !== undefined ? { radius: framing.radius } : {}),
   }) as const;
 
-const namedOf = ({ id, meta }: Framing): Named => ({
+const namedOf = ({ id, meta, motion }: Framing): Named => ({
   ...(id !== undefined ? { id } : {}),
   ...(meta !== undefined ? { meta } : {}),
+  ...(motion !== undefined ? { motion } : {}),
 });
 
 /** A bordered box: the outline is a rule of `kind` in the glyph ink. */
@@ -440,8 +441,16 @@ export const inked = (
 ): BoxElement => veil(inkStrength(ink), style, children, named);
 
 /** A dot of `side` px in the ink or the red. */
-export const dot = (side: number, ink: 'ink' | 'red', style: Style = {}): BoxElement =>
-  box({ width: side, height: side, shrink: 0, ...style }, [], { meta: { role: 'dot', ink } });
+export const dot = (
+  side: number,
+  ink: 'ink' | 'red',
+  style: Style = {},
+  named: Omit<Named, 'meta'> = {}
+): BoxElement =>
+  box({ width: side, height: side, shrink: 0, ...style }, [], {
+    ...named,
+    meta: { role: 'dot', ink },
+  });
 
 /** A ledger instrument `width` px wide, at the instrument box's aspect. */
 export const instrument = (

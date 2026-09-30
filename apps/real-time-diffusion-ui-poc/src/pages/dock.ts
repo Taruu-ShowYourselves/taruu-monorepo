@@ -26,9 +26,10 @@ import {
   type HoverSpec,
   type Locale,
   type Theme,
+  type Wash,
 } from '../components';
 import type { BoxElement, Element } from '../layout';
-import type { Fluid } from '../tokens';
+import { CSS_TIMING, type Fluid } from '../tokens';
 import type { FrameSize } from './home';
 import { rulers, type Rulers } from './intro';
 
@@ -128,6 +129,36 @@ function wordmark(r: Rulers, name: string, stacked: boolean): BoxElement {
   );
 }
 
+/**
+ * `live-dashboard-pulse` (Masthead.module.css): a white ring spreads 0.42rem
+ * from the live dot over 1.8 s ease-out, 0.34 of the white to none by 60%.
+ */
+const LIVE_PULSE = { ms: 1800, spreadRem: 0.42, alpha: 0.34, spreadAt: 0.6 } as const;
+
+const livePulseRing = (r: Rulers, dotSide: number): Wash => {
+  const out = { spread: r.rem(LIVE_PULSE.spreadRem), scale: 1, alpha: 0 };
+  return {
+    kind: 'wash',
+    id: 'dock:live:pulse',
+    tint: 'paper-box',
+    shape: 'shadow',
+    radius: dotSide / 2,
+    width: 0,
+    loop: {
+      ms: LIVE_PULSE.ms,
+      delayMs: 0,
+      timing: CSS_TIMING.easeOut,
+      alternate: false,
+      base: { spread: 0, scale: 1, alpha: LIVE_PULSE.alpha },
+      frames: [
+        { at: LIVE_PULSE.spreadAt, values: out },
+        { at: 1, values: out },
+      ],
+    },
+    held: null,
+  };
+};
+
 /** The live pulse: a red knockout with its dot and label, leaving for the dashboard. */
 function livePulse(r: Rulers, label: string): BoxElement {
   const face = font(r, DOCK.pulseFont, DOCK.pulseWeight);
@@ -147,7 +178,10 @@ function livePulse(r: Rulers, label: string): BoxElement {
         },
         [
           // The dot punches to paper as a rule does: a paper square in the red.
-          box({ width: dotSide, height: dotSide, shrink: 0 }, [], { meta: { role: 'rule' } }),
+          box({ width: dotSide, height: dotSide, shrink: 0 }, [], {
+            meta: { role: 'rule' },
+            motion: { loop: livePulseRing(r, dotSide) },
+          }),
           text(runsOf(label, face), { lineHeight: r.t.lineHeight(face) }),
         ]
       ),
