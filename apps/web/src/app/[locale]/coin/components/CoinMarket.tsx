@@ -13,6 +13,7 @@ import { BigFigure, Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/co
 import { PillGroup } from '@/components/press/money/PillGroup';
 import { Notice, Skeleton } from '@/components/press/money/Tally';
 import { localePrefix, navHref, type Locale } from '@/lib/i18n';
+import { wordsAt, type LaunchWords } from '@/lib/launch';
 import { WHATSAPP_LINK, formatCurrency, formatPercent } from './format';
 import { Shekels } from './Shekels';
 import money from '@/components/press/money/Money.module.css';
@@ -60,7 +61,7 @@ interface CoinMarketCopy {
   foundersCta: string;
 }
 
-const COPY: Record<Locale, CoinMarketCopy> = {
+const COPY: Record<Locale, LaunchWords<CoinMarketCopy>> = {
   he: {
     kicker: 'מטבע ההצבעה · BAGS.FM',
     headline: 'להשקיע בהחלטה של',
@@ -81,6 +82,7 @@ const COPY: Record<Locale, CoinMarketCopy> = {
     emptyText:
       'ה-BAG הראשון ייפתח ב-bags.fm עם ההצבעה הראשונה, ב-04.08.26. עדכון יישלח בקבוצת המייסדים.',
     foundersCta: 'קבוצת המייסדים',
+    live: { emptyText: 'עוד לא נפתח BAG ב-bags.fm. עדכון יישלח בקבוצת המייסדים.' },
   },
   en: {
     kicker: 'The vote’s coin · BAGS.FM',
@@ -102,6 +104,7 @@ const COPY: Record<Locale, CoinMarketCopy> = {
     emptyText:
       'The first BAG will open on bags.fm with the first vote, on 04.08.26. An update will go out in the founders’ group.',
     foundersCta: 'The founders’ group',
+    live: { emptyText: 'No BAG has opened on bags.fm yet. An update will go out in the founders’ group.' },
   },
 };
 
@@ -137,7 +140,7 @@ const shareOf = (raised: number, top: number): number =>
  * withheld; a failed read never prints as zero.
  */
 export function CoinMarket({ locale = 'he' }: CoinMarketProps) {
-  const t = COPY[locale];
+  const t = wordsAt(COPY[locale], Date.now());
   const m = MONEY_COPY[locale].coin;
   const { withheld, slab: plate } = BENTO_COPY[locale];
   const [read, setRead] = useState<MarketRead>({ status: 'loading' });

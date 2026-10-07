@@ -15,6 +15,7 @@ import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
 import { navHref, type Locale } from '@/lib/i18n';
+import { wordsAt } from '@/lib/launch';
 import styles from '@/components/press/explain/Explain.module.css';
 
 interface AboutMetaCopy {
@@ -56,7 +57,7 @@ export default async function AboutPage({ params }: AboutPageProps) {
   const hero = ABOUT_HERO_COPY[locale];
   const mission = ABOUT_MISSION_COPY[locale];
   const tech = ABOUT_TECHNOLOGY_COPY[locale];
-  const join = ABOUT_JOIN_COPY[locale];
+  const join = wordsAt(ABOUT_JOIN_COPY[locale], Date.now());
   const bento = BENTO_COPY[locale];
 
   return (

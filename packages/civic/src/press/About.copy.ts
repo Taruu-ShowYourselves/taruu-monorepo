@@ -5,6 +5,7 @@
  */
 
 import type { Locale } from '../i18n/config';
+import type { LaunchWords } from '../launch';
 
 export interface AboutHeroCopy {
   ariaLabel: string;
@@ -217,7 +218,7 @@ export interface AboutJoinCopy {
   microcopy: string;
 }
 
-export const ABOUT_JOIN_COPY: Record<Locale, AboutJoinCopy> = {
+export const ABOUT_JOIN_COPY: Record<Locale, LaunchWords<AboutJoinCopy>> = {
   he: {
     ariaLabel: 'קבוצת המייסדים',
     kicker: 'הצטרפו עכשיו',
@@ -228,6 +229,10 @@ export const ABOUT_JOIN_COPY: Record<Locale, AboutJoinCopy> = {
     ctaLabel: 'להצטרפות לקבוצת המייסדים',
     ctaGlyph: '←',
     microcopy: 'האפליקציה תהיה זמינה ב-App Store ו-Google Play לקראת ההצבעה הראשונה.',
+    live: {
+      sub: 'ההצבעה נפתחה ב-04.08.26, בכל הארץ בבת אחת. הצטרפו לקבוצת המייסדים.',
+      microcopy: 'האפליקציה בדרך ל-App Store ול-Google Play. עד אז מצביעים באתר.',
+    },
   },
   en: {
     ariaLabel: 'The founders group',
@@ -239,5 +244,9 @@ export const ABOUT_JOIN_COPY: Record<Locale, AboutJoinCopy> = {
     ctaLabel: 'Join the founders group',
     ctaGlyph: '→',
     microcopy: 'The app will be available on the App Store and Google Play ahead of the first vote.',
+    live: {
+      sub: 'Voting opened on 04.08.26, nationwide at once. Join the founders group.',
+      microcopy: 'The app is on its way to the App Store and Google Play. Until then, you vote on the site.',
+    },
   },
 };

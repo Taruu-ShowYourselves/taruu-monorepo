@@ -9,6 +9,7 @@ import { Tile } from '@/components/press/bento/Tile';
 import { Cta, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
 import { MunicipalityLink } from '@/components/uikit/municipality-link';
 import { navHref, type Locale } from '@/lib/i18n';
+import { wordsAt } from '@/lib/launch';
 import styles from '@/components/press/explain/Explain.module.css';
 
 interface NetworkStats {
@@ -39,7 +40,7 @@ interface TrendingCoin {
  * from a read; while loading or after a failure it is withheld.
  */
 export function LiveDashboard({ locale }: { locale: Locale }) {
-  const t = ECON_DASHBOARD_COPY[locale];
+  const t = wordsAt(ECON_DASHBOARD_COPY[locale], Date.now());
   const x = EXPLAIN_COPY[locale];
   const [stats, setStats] = useState<NetworkStats | null>(null);
   const [coins, setCoins] = useState<TrendingCoin[]>([]);

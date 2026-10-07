@@ -6,6 +6,7 @@
 
 import { BAG_FEE_SHARE } from '@sync/shared';
 import type { Locale } from '../i18n/config';
+import type { LaunchWords } from '../launch';
 
 /** The BAG fee share's split, as services/bags launches every BAG with it. */
 const FUND_PCT = BAG_FEE_SHARE.municipality;
@@ -82,7 +83,7 @@ export interface EconDashboardCopy {
   numberLocale: string;
 }
 
-export const ECON_DASHBOARD_COPY: Record<Locale, EconDashboardCopy> = {
+export const ECON_DASHBOARD_COPY: Record<Locale, LaunchWords<EconDashboardCopy>> = {
   he: {
     kicker: 'הדשבורד החי · LIVE',
     headlineLead: 'כל שקל בקרן',
@@ -99,6 +100,7 @@ export const ECON_DASHBOARD_COPY: Record<Locale, EconDashboardCopy> = {
     statVoters: 'קולות שהוצבעו',
     statMunicipalities: 'רשויות מקומיות',
     numberLocale: 'he-IL',
+    live: { preLaunchTitle: 'הדשבורד החי יתמלא עם הקולות הראשונים.' },
   },
   en: {
     kicker: 'THE LIVE DASHBOARD · LIVE',
@@ -116,6 +118,7 @@ export const ECON_DASHBOARD_COPY: Record<Locale, EconDashboardCopy> = {
     statVoters: 'Ballots cast',
     statMunicipalities: 'Municipalities',
     numberLocale: 'en-GB',
+    live: { preLaunchTitle: 'The live dashboard fills in with the first ballots.' },
   },
 };
 
@@ -441,7 +444,7 @@ export interface EconCtaCopy {
   arrow: string;
 }
 
-export const ECON_CTA_COPY: Record<Locale, EconCtaCopy> = {
+export const ECON_CTA_COPY: Record<Locale, LaunchWords<EconCtaCopy>> = {
   he: {
     kicker: 'נפתחים בכל הארץ · 04.08.26',
     headlineLead: 'מוכנים להפוך קול אחד',
@@ -455,6 +458,7 @@ export const ECON_CTA_COPY: Record<Locale, EconCtaCopy> = {
       { value: 'תעודה', label: 'לכל משתתף' },
     ],
     arrow: '←',
+    live: { kicker: 'פתוחים בכל הארץ מאז 04.08.26' },
   },
   en: {
     kicker: 'OPENING NATIONWIDE · 04.08.26',
@@ -469,5 +473,6 @@ export const ECON_CTA_COPY: Record<Locale, EconCtaCopy> = {
       { value: 'Certificate', label: 'for every participant' },
     ],
     arrow: '→',
+    live: { kicker: 'OPEN NATIONWIDE SINCE 04.08.26' },
   },
 };

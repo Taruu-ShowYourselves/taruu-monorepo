@@ -9,7 +9,7 @@ import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Cta, Display, Kicker, Lede, TitleSm } from '@/components/press/bento/type';
 import type { Locale } from '@/lib/i18n';
 import { FaqDesk } from './components/FaqDesk';
-import { faqData, faqDataEn } from './data/faqData';
+import { faqAt } from './data/faqData';
 import styles from '@/components/press/explain/Explain.module.css';
 
 interface FAQMetaCopy {
@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: FAQPageProps): Promise<Metada
 }
 
 function FAQJsonLd({ locale }: { locale: Locale }) {
-  const items = locale === 'en' ? faqDataEn : faqData;
+  const items = faqAt(locale, Date.now());
   const faqSchema = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',

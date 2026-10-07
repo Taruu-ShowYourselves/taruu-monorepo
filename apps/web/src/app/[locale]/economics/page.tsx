@@ -18,6 +18,7 @@ import { Arrow } from '@/components/press/bento/parts';
 import { BigFigure, Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
 import { QuestionList } from '@/components/press/explain/QuestionList';
 import { navHref, type Locale } from '@/lib/i18n';
+import { wordsAt } from '@/lib/launch';
 import { LiveDashboard } from './components/LiveDashboard';
 import styles from '@/components/press/explain/Explain.module.css';
 
@@ -93,7 +94,7 @@ export default async function EconomicsPage({ params }: EconomicsPageProps) {
   const loop = ECON_FLYWHEEL_COPY[locale];
   const tracks = ECON_TRACKS_COPY[locale];
   const faq = ECON_FAQ_COPY[locale];
-  const cta = ECON_CTA_COPY[locale];
+  const cta = wordsAt(ECON_CTA_COPY[locale], Date.now());
   const support = SUPPORT_FLOW_COPY[locale];
 
   return (

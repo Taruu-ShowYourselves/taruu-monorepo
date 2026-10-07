@@ -9,20 +9,29 @@ import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
 import type { Locale } from '@/lib/i18n';
+import { wordsAt, type LaunchWords } from '@/lib/launch';
 import styles from '@/components/press/explain/Explain.module.css';
 
 const STORES = ['App Store', 'Google Play'] as const;
 
-const META: Record<Locale, Metadata> = {
+const META: Record<Locale, LaunchWords<Metadata>> = {
   he: {
     title: 'תַּרְאוּ בכיס שלכם - בקרוב',
     description:
       'האפליקציה של תַּרְאוּ תהיה זמינה ב-App Store וב-Google Play לקראת ההצבעה הראשונה. הצטרפו לקבוצת המייסדים ותהיו הראשונים לדעת כשהיא יוצאת.',
+    live: {
+      description:
+        'האפליקציה של תַּרְאוּ בדרך ל-App Store ול-Google Play. עד שהיא יוצאת מצביעים באתר, ובקבוצת המייסדים תהיו הראשונים לדעת.',
+    },
   },
   en: {
     title: 'Taruu in your pocket - coming soon',
     description:
       'The Taruu app will be available on the App Store and Google Play ahead of the first vote. Join the founders’ group and be the first to know when it ships.',
+    live: {
+      description:
+        'The Taruu app is on its way to the App Store and Google Play. Until it ships, you vote on the site, and the founders’ group is the first to know.',
+    },
   },
 };
 
@@ -32,7 +41,7 @@ interface DownloadPageProps {
 
 export async function generateMetadata({ params }: DownloadPageProps): Promise<Metadata> {
   const { locale } = await params;
-  return META[locale];
+  return wordsAt(META[locale], Date.now());
 }
 
 /**
@@ -43,9 +52,9 @@ export async function generateMetadata({ params }: DownloadPageProps): Promise<M
  */
 export default async function DownloadPage({ params }: DownloadPageProps) {
   const { locale } = await params;
-  const hero = DOWNLOAD_HERO_COPY[locale];
+  const hero = wordsAt(DOWNLOAD_HERO_COPY[locale], Date.now());
   const features = DOWNLOAD_FEATURES_COPY[locale];
-  const dispatch = DISPATCH_COPY[locale];
+  const dispatch = wordsAt(DISPATCH_COPY[locale], Date.now());
 
   return (
     <BentoMain page="download">

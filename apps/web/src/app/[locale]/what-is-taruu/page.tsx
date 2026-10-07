@@ -16,6 +16,7 @@ import { CaseSheet } from '@/components/press/explain/CaseSheet';
 import { DeclarationSheet } from '@/components/press/explain/DeclarationSheet';
 import { LiveVoteWidget } from '@/components/press/VoteWidget';
 import { navHref, type Locale } from '@/lib/i18n';
+import { wordsAt } from '@/lib/launch';
 import styles from '@/components/press/explain/Explain.module.css';
 
 interface WhatIsTaruuMetaCopy {
@@ -64,7 +65,7 @@ export default async function WhatIsTaruuPage({ params }: WhatIsTaruuPageProps) 
   const { locale } = await params;
   const pillars = PILLARS_COPY[locale];
   const booth = PARTICIPATE_COPY[locale];
-  const dispatch = DISPATCH_COPY[locale];
+  const dispatch = wordsAt(DISPATCH_COPY[locale], Date.now());
   const bento = BENTO_COPY[locale];
 
   return (

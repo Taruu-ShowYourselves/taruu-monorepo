@@ -8,6 +8,7 @@ import {
   municipalityHref,
 } from '@/components/uikit/municipality-link';
 import { localePrefix } from '@/lib/i18n/config';
+import { wordsAt, type LaunchWords } from '@/lib/launch';
 import type { Locale } from '@/lib/i18n';
 import { useReducedMotion } from '@/hooks';
 import { NewsButton } from '@/components/press/NewsButton';
@@ -33,7 +34,7 @@ interface LiveVoteWidgetCopy {
   metaCounted: string;
 }
 
-const COPY: Record<Locale, LiveVoteWidgetCopy> = {
+const COPY: Record<Locale, LaunchWords<LiveVoteWidgetCopy>> = {
   he: {
     verifiedCountOf: (count) => `${count.toLocaleString('he-IL')} קולות מאומתים`,
     noVotesYet: 'עדיין אין קולות - היו ראשונים',
@@ -47,6 +48,10 @@ const COPY: Record<Locale, LiveVoteWidgetCopy> = {
     dispatchText:
       'בכל הארץ בבת אחת. הצטרפו לקבוצת המייסדים כדי לקבל עדכון ברגע שהקלפי נפתחת.',
     dispatchCta: 'קבוצת המייסדים',
+    live: {
+      dispatchQuestion: 'אין כרגע הצבעה פתוחה.',
+      dispatchText: 'הצטרפו לקבוצת המייסדים כדי לקבל עדכון כשהקלפי הבאה נפתחת.',
+    },
     arrow: '←',
     metaVerified: 'מאומת · זהות + GPS',
     metaOneBallot: 'קול אחד לתושב',
@@ -65,6 +70,10 @@ const COPY: Record<Locale, LiveVoteWidgetCopy> = {
     dispatchText:
       'Across the country, all at once. Join the founders group to be notified the moment the ballot box opens.',
     dispatchCta: 'The founders group',
+    live: {
+      dispatchQuestion: 'No vote is open right now.',
+      dispatchText: 'Join the founders group to be notified when the next ballot box opens.',
+    },
     arrow: '→',
     metaVerified: 'Verified · identity + GPS',
     metaOneBallot: 'One ballot per resident',
@@ -253,7 +262,7 @@ function BallotSkeleton({ locale }: { locale: Locale }) {
 
 /** No open votes yet - the honest pre-launch dispatch with the founders CTA. */
 function PreLaunchDispatch({ issueNo, locale }: { issueNo?: string; locale: Locale }) {
-  const t = COPY[locale];
+  const t = wordsAt(COPY[locale], Date.now());
   return (
     <section className={styles.widget} aria-label={t.dispatchAria}>
       <header className={styles.head}>

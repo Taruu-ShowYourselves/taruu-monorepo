@@ -8,9 +8,8 @@ import type { Locale } from '@/lib/i18n';
 import {
   faqCategories,
   faqCategoriesEn,
+  faqAt,
   faqCategoryOrder,
-  faqData,
-  faqDataEn,
   type FAQCategory,
 } from '../data/faqData';
 import styles from '@/components/press/explain/Explain.module.css';
@@ -25,7 +24,7 @@ type FilterValue = 'all' | FAQCategory;
  */
 export function FaqDesk({ locale }: { readonly locale: Locale }) {
   const t = FAQ_LIST_COPY[locale];
-  const items = locale === 'en' ? faqDataEn : faqData;
+  const items = useMemo(() => faqAt(locale, Date.now()), [locale]);
   const categories = locale === 'en' ? faqCategoriesEn : faqCategories;
   const [filter, setFilter] = useState<FilterValue>('all');
   const [query, setQuery] = useState('');

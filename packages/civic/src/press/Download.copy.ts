@@ -4,6 +4,7 @@
  */
 
 import type { Locale } from '../i18n/config';
+import type { LaunchWords } from '../launch';
 
 export interface DownloadHeroCopy {
   kicker: string;
@@ -21,7 +22,7 @@ export interface DownloadHeroCopy {
   arrow: string;
 }
 
-export const DOWNLOAD_HERO_COPY: Record<Locale, DownloadHeroCopy> = {
+export const DOWNLOAD_HERO_COPY: Record<Locale, LaunchWords<DownloadHeroCopy>> = {
   he: {
     kicker: 'מברק מהמערכת · COMING SOON',
     datelinePlace: 'תַּרְאוּ · MOBILE',
@@ -36,6 +37,9 @@ export const DOWNLOAD_HERO_COPY: Record<Locale, DownloadHeroCopy> = {
     storeStamp: 'בקרוב',
     furnitureNote: 'הקישורים ייפתחו עם השקת הגרסה הראשונה.',
     arrow: '←',
+    live: {
+      body: 'האפליקציה בדרך ל-App Store ול-Google Play. עד שהיא יוצאת מצביעים באתר - ובקבוצת המייסדים תהיו הראשונים לדעת כשהיא יוצאת.',
+    },
   },
   en: {
     kicker: 'A wire from the desk · COMING SOON',
@@ -51,6 +55,9 @@ export const DOWNLOAD_HERO_COPY: Record<Locale, DownloadHeroCopy> = {
     storeStamp: 'Coming soon',
     furnitureNote: 'The links will open when the first release ships.',
     arrow: '→',
+    live: {
+      body: 'The app is on its way to the App Store and Google Play. Until it ships, you vote on the site - and in the founders’ group you are the first to know when it does.',
+    },
   },
 };
 

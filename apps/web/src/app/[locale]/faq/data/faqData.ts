@@ -1,3 +1,6 @@
+import { wordsAt, type LaunchWords } from '@/lib/launch';
+import type { Locale } from '@/lib/i18n';
+
 export type FAQCategory =
   | 'general'
   | 'voting'
@@ -13,7 +16,10 @@ export interface FAQItem {
   category: FAQCategory;
 }
 
-export const faqData: FAQItem[] = [
+/** An entry whose answer turns at launch carries its post-launch words in `live`. */
+type FAQEntry = LaunchWords<FAQItem>;
+
+export const faqData: FAQEntry[] = [
   {
     id: 'what-is-taru',
     question: 'מה זה תַּרְאוּ?',
@@ -27,6 +33,10 @@ export const faqData: FAQItem[] = [
     answer:
       'זה קורה. ההצבעה הראשונה יוצאת לדרך ב-04.08.26, בכל הארץ בבת אחת. אפשר להצטרף עכשיו, בחינם ובלי התחייבות, ולהיות בין הראשונים.',
     category: 'general',
+    live: {
+      answer:
+        'זה קורה. ההצבעה נפתחה ב-04.08.26, בכל הארץ בבת אחת. אפשר להצטרף עכשיו, בחינם ובלי התחייבות.',
+    },
   },
   {
     id: 'first-municipality',
@@ -52,6 +62,7 @@ export const faqData: FAQItem[] = [
     question: 'מתי ההצבעה הבאה?',
     answer: 'ההצבעה הראשונה ב-04.08.26. אחריה נפרסם לוח הצבעות מתעדכן.',
     category: 'voting',
+    live: { answer: 'ההצבעות הפתוחות מופיעות בעמוד ההצבעות, וכל אחת עם מועד הסגירה שלה.' },
   },
   {
     id: 'voting-cost',
@@ -97,7 +108,7 @@ export const faqData: FAQItem[] = [
 ];
 
 /** English mirror of `faqData` - same ids and categories, translated copy. */
-export const faqDataEn: FAQItem[] = [
+export const faqDataEn: FAQEntry[] = [
   {
     id: 'what-is-taru',
     question: 'What is Taruu?',
@@ -111,6 +122,10 @@ export const faqDataEn: FAQItem[] = [
     answer:
       'It is happening. The first vote launches on 04.08.26, nationwide at once. You can join now, free of charge and with no commitment, and be among the first.',
     category: 'general',
+    live: {
+      answer:
+        'It is happening. Voting opened on 04.08.26, nationwide at once. You can join now, free of charge and with no commitment.',
+    },
   },
   {
     id: 'first-municipality',
@@ -139,6 +154,7 @@ export const faqDataEn: FAQItem[] = [
     answer:
       'The first vote is on 04.08.26. After it, we will publish a regularly updated voting calendar.',
     category: 'voting',
+    live: { answer: 'The open votes are listed on the votes page, each with the date it closes.' },
   },
   {
     id: 'voting-cost',
@@ -183,6 +199,10 @@ export const faqDataEn: FAQItem[] = [
     category: 'account',
   },
 ];
+
+/** The edition's questions as they read at `now`: answers that turn at launch, turned. */
+export const faqAt = (locale: Locale, now: number): FAQItem[] =>
+  (locale === 'en' ? faqDataEn : faqData).map((item) => wordsAt(item, now));
 
 export const faqCategories: Record<FAQCategory, string> = {
   general: 'כללי',

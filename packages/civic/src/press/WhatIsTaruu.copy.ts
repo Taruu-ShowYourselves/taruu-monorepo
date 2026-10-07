@@ -5,6 +5,7 @@
  */
 
 import type { Locale } from '../i18n/config';
+import type { LaunchWords } from '../launch';
 
 export interface LedeRun {
   readonly text: string;
@@ -316,7 +317,7 @@ export interface PilotDispatchCopy {
   arrow: string;
 }
 
-export const DISPATCH_COPY: Record<Locale, PilotDispatchCopy> = {
+export const DISPATCH_COPY: Record<Locale, LaunchWords<PilotDispatchCopy>> = {
   he: {
     kicker: 'מברק מהשטח · DISPATCH',
     datelinePlace: 'כל הארץ',
@@ -334,6 +335,11 @@ export const DISPATCH_COPY: Record<Locale, PilotDispatchCopy> = {
     quoteLine1: 'אתם לא מספר 10,000.',
     quoteLine2: 'אתם מהמייסדים.',
     arrow: '←',
+    live: {
+      headlineLine1: 'פתוחים בכל הארץ, בבת אחת.',
+      fact2: 'מועד פתיחת ההצבעה',
+      proofMeta: 'ההצבעה פתוחה · LIVE',
+    },
   },
   en: {
     kicker: 'FROM THE FIELD · DISPATCH',
@@ -352,5 +358,10 @@ export const DISPATCH_COPY: Record<Locale, PilotDispatchCopy> = {
     quoteLine1: 'You are not number 10,000.',
     quoteLine2: 'You are one of the founders.',
     arrow: '→',
+    live: {
+      headlineLine1: 'Open nationwide, all at once.',
+      fact2: 'Voting opened on',
+      proofMeta: 'VOTING OPEN · LIVE',
+    },
   },
 };
