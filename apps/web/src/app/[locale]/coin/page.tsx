@@ -1,6 +1,5 @@
-import { Metadata } from 'next';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
+import type { Metadata } from 'next';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { CoinMarket } from './components/CoinMarket';
 import type { Locale } from '@/lib/i18n';
 
@@ -28,16 +27,17 @@ export async function generateMetadata({
   return METADATA[locale];
 }
 
+/**
+ * /coin - the BAGS market (docs/SITE_BENTO.md §5, Money): a `split`
+ * opening, then the market itself in a `notch` band. The market is one
+ * client read, so the sheets are the market component's.
+ */
 export default async function CoinPage({ params }: CoinPageProps) {
   const { locale } = await params;
 
   return (
-    <>
-      <Header locale={locale} />
-      <main>
-        <CoinMarket locale={locale} />
-      </main>
-      <Footer locale={locale} />
-    </>
+    <BentoMain page="coin">
+      <CoinMarket locale={locale} />
+    </BentoMain>
   );
 }

@@ -1,0 +1,26 @@
+/* The store's cart tile (spot): the figure, its unit, the way to the cart. */
+
+.tile {
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+/* The figure stands at the foot, over the action, with the label at the head. */
+.figure {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: auto;
+}
+
+.figure > p {
+  margin: 0;
+}
+
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

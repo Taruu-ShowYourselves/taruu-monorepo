@@ -1,28 +1,23 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { Segmented, Receipt, TallyBar } from '@/components/press';
-import { staggerContainer, fadeInUp } from '@/lib/animations';
-import { useReducedMotion } from '@/hooks';
-import { formatCurrency, formatDate, MUNICIPALITIES } from '@sync/shared';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { MUNICIPALITIES } from '@sync/shared';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { MONEY_COPY } from '@sync/civic/press/Money.copy';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile, type TileKind } from '@/components/press/bento/Tile';
+import { Figure } from '@/components/press/bento/parts';
+import { BigFigure, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
+import { PillGroup } from '@/components/press/money/PillGroup';
+import { Notice, Skeleton, Tally } from '@/components/press/money/Tally';
 import type { Locale } from '@/lib/i18n';
-import { easings } from '@sync/design-tokens/animations';
+import { formatCurrency, intlTagOf } from '../../coin/components/format';
+import { Shekels } from '../../coin/components/Shekels';
+import kit from '@/components/press/bento/Bento.module.css';
+import money from '@/components/press/money/Money.module.css';
 import styles from './TreasuryDashboard.module.css';
-
-const EASE = easings.press;
-
-interface TreasuryData {
-  municipalityId: string;
-  municipalityName: string;
-  totalILS: number;
-  totalSOL: number;
-  localContributions: number;
-  externalContributions: number;
-  activeVotes: number;
-  totalVotesResolved: number;
-  transactions: Transaction[];
-}
 
 interface Transaction {
   id: string;
@@ -34,18 +29,66 @@ interface Transaction {
   voteTitle?: string;
 }
 
-/** Honest empty board for a municipality with no treasury activity yet. */
-const emptyTreasury = (municipality: string): TreasuryData => ({
-  municipalityId: municipality,
-  municipalityName: municipality,
-  totalILS: 0,
-  totalSOL: 0,
-  localContributions: 0,
-  externalContributions: 0,
-  activeVotes: 0,
-  totalVotesResolved: 0,
-  transactions: [],
-});
+/**
+ * What the fund's two reads vouch for. The summary read carries the balance,
+ * the SOL and the active votes; the ledger read carries the transactions.
+ * Each is null where its read failed or carried no number, never zero.
+ */
+interface FundRead {
+  readonly balanceILS: number | null;
+  readonly balanceSOL: number | null;
+  readonly activeVotes: number | null;
+  readonly transactions: readonly Transaction[] | null;
+}
+
+type BoardState =
+  | { readonly status: 'loading' }
+  | { readonly status: 'error' }
+  | { readonly status: 'ready'; readonly read: FundRead };
+
+/** The figures the board prints, each derived from a read or withheld. */
+interface FundFigures extends FundRead {
+  readonly local: number | null;
+  readonly external: number | null;
+  readonly resolved: number | null;
+  /** Every local shekel's worth once outside support is added; no basis without local money. */
+  readonly multiplier: number | null;
+}
+
+/** The split the receipt prints (its own words: 70% to the fund, 30% to operations). */
+const FUND_SHARE = 0.7;
+const OPS_SHARE = 1 - FUND_SHARE;
+
+const LOCAL_PLATE = '/press/routes/route-local.webp';
+
+/** A ledger line's date, as the shared `formatDate` sets it, in the edition's locale. */
+const DATE_FORMAT: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long', day: 'numeric' };
+
+const PILLS = MUNICIPALITIES.map((name) => ({ value: name as string, label: name }));
+
+const NO_READ: FundRead = { balanceILS: null, balanceSOL: null, activeVotes: null, transactions: null };
+
+const numberOf = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+const sumOf = (transactions: readonly Transaction[], types: readonly Transaction['type'][]): number =>
+  transactions
+    .filter((tx) => types.includes(tx.type))
+    .reduce((sum, tx) => sum + Math.max(0, tx.amountILS), 0);
+
+/** The board's figures from its reads; anything a read did not vouch for stays null. */
+function figuresOf(board: BoardState): FundFigures {
+  const read = board.status === 'ready' ? board.read : NO_READ;
+  const { transactions } = read;
+  const local = transactions === null ? null : sumOf(transactions, ['deposit']);
+  const external = transactions === null ? null : sumOf(transactions, ['token_purchase', 'fee_claim']);
+  const resolved =
+    transactions === null ? null : new Set(transactions.map((tx) => tx.voteTitle).filter(Boolean)).size;
+  const multiplier = local !== null && external !== null && local > 0 ? (local + external) / local : null;
+  return { ...read, local, external, resolved, multiplier };
+}
+
+const shareStyle = (share: number): CSSProperties => ({ ['--share' as string]: share });
 
 interface TreasuryDashboardProps {
   locale?: Locale;
@@ -155,139 +198,34 @@ const COPY: Record<Locale, TreasuryDashboardCopy> = {
   },
 };
 
-/** Income / expense allocation rendered as a published ledger split. */
-function AllocationLedger({
-  local,
-  external,
-  t,
-}: {
-  local: number;
-  external: number;
-  t: TreasuryDashboardCopy;
-}) {
-  const total = local + external;
-  const localPct = total > 0 ? (local / total) * 100 : 50;
-  const externalPct = total > 0 ? (external / total) * 100 : 50;
-
-  return (
-    <div
-      className={styles.allocationLedger}
-      role="img"
-      aria-label={t.allocationAria(localPct.toFixed(0), externalPct.toFixed(0))}
-    >
-      <div className={styles.allocationRow}>
-        <span className={styles.allocationMark} aria-hidden>
-          ■
-        </span>
-        <span className={styles.allocationName}>{t.allocationLocal}</span>
-        <TallyBar pct={localPct} selected />
-        <span className={styles.allocationPct}>{localPct.toFixed(0)}%</span>
-      </div>
-      <div className={styles.allocationRow}>
-        <span className={styles.allocationMark} aria-hidden>
-          □
-        </span>
-        <span className={styles.allocationName}>{t.allocationExternal}</span>
-        <TallyBar pct={externalPct} />
-        <span className={styles.allocationPct}>{externalPct.toFixed(0)}%</span>
-      </div>
-    </div>
-  );
-}
-
-/** Single ledger line - type · description · date · amount, dotted leader. */
-function TransactionRow({
-  transaction,
-  typeLabels,
-}: {
-  transaction: Transaction;
-  typeLabels: TreasuryDashboardCopy['txTypes'];
-}) {
-  const label = typeLabels[transaction.type];
-  const isPositive = transaction.amountILS >= 0;
-
-  return (
-    <motion.div className={styles.txRow} variants={fadeInUp}>
-      <div className={styles.txMain}>
-        <span className={`${styles.txMark} ${isPositive ? styles.txIn : styles.txOut}`} aria-hidden>
-          {isPositive ? '+' : '−'}
-        </span>
-        <div className={styles.txInfo}>
-          <span className={styles.txDesc}>{transaction.description}</span>
-          {transaction.voteTitle && <span className={styles.txVote}>{transaction.voteTitle}</span>}
-        </div>
-      </div>
-      <span className={styles.txLeader} aria-hidden />
-      <div className={styles.txMeta}>
-        <span className={styles.txBadge}>{label}</span>
-        <span className={styles.txDate}>{formatDate(new Date(transaction.createdAt))}</span>
-      </div>
-      <span className={`${styles.txAmount} ${isPositive ? styles.positive : styles.negative}`}>
-        {isPositive ? '+' : ''}
-        {formatCurrency(transaction.amountILS)}
-      </span>
-    </motion.div>
-  );
-}
-
-/** Premium loading skeletons - shimmer ledger placeholders. */
-function DashboardSkeleton() {
-  return (
-    <section className={styles.section}>
-      <div className={styles.container}>
-        <div className={styles.selectorRow}>
-          <span className={`${styles.skeleton} ${styles.skelSelect}`} />
-        </div>
-        <div className={styles.statsGrid}>
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className={`${styles.statCard} ${styles.skelCard}`}>
-              <span className={`${styles.skeleton} ${styles.skelLabel}`} />
-              <span className={`${styles.skeleton} ${styles.skelValue}`} />
-              <span className={`${styles.skeleton} ${styles.skelMeta}`} />
-            </div>
-          ))}
-        </div>
-        <div className={`${styles.board} ${styles.skelBoard}`}>
-          <span className={`${styles.skeleton} ${styles.skelTitle}`} />
-          <span className={`${styles.skeleton} ${styles.skelChart}`} />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/** Honest "coming soon" empty state - never fake metrics. */
-function ComingSoonBoard({ t }: { t: TreasuryDashboardCopy }) {
-  return (
-    <div className={styles.emptyBoard}>
-      <span className={styles.emptyMark} aria-hidden>
-        ●
-      </span>
-      <h3 className={styles.emptyTitle}>{t.emptyTitle}</h3>
-      <p className={styles.emptyText}>{t.emptyText}</p>
-    </div>
-  );
-}
-
+/**
+ * The live fund board in the bento print (docs/SITE_BENTO.md §5): a
+ * `mosaic` of the chosen municipality's figures (the balance as the one
+ * floating glass figure, the multiplier on spot) beside its plate, then a
+ * `column` of the ledger, the split and the local/external breakdown. The
+ * municipality pills stay mounted while a read is in flight; only the
+ * figures wait. A failed read withholds its figures and says so.
+ */
 export function TreasuryDashboard({ locale = 'he' }: TreasuryDashboardProps) {
-  const reduced = useReducedMotion();
-  const [treasury, setTreasury] = useState<TreasuryData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [selectedMunicipality, setSelectedMunicipality] = useState<string>(MUNICIPALITIES[0]);
   const t = COPY[locale];
+  const m = MONEY_COPY[locale].treasury;
+  const { withheld } = BENTO_COPY[locale];
+  const [selectedMunicipality, setSelectedMunicipality] = useState<string>(MUNICIPALITIES[0]);
+  const [board, setBoard] = useState<BoardState>({ status: 'loading' });
 
   useEffect(() => {
+    let cancelled = false;
     const fetchTreasury = async () => {
       try {
         // Summary: { treasury: { balanceILS, balanceSOL, totalCollectedILS, activeVotesCount, ... } }
         const res = await fetch(`/api/treasury/${selectedMunicipality}`);
         const summary = res.ok
-          ? ((await res.json()).treasury as Record<string, number> | null)
+          ? (((await res.json()).treasury as Record<string, unknown> | null | undefined) ?? null)
           : null;
 
         // Ledger from the dedicated endpoint (the split + resolved count are
-        // derived from it - never fabricated).
-        let transactions: Transaction[] = [];
+        // derived from it - never fabricated). A failed read stays null.
+        let transactions: Transaction[] | null = null;
         try {
           const txRes = await fetch(
             `/api/treasury/${selectedMunicipality}/transactions?limit=25`
@@ -295,218 +233,344 @@ export function TreasuryDashboard({ locale = 'he' }: TreasuryDashboardProps) {
           if (txRes.ok) {
             const txData = await txRes.json();
             transactions = ((txData.transactions || []) as Record<string, unknown>[]).map(
-              (t): Transaction => ({
-                id: String(t.id),
-                type: t.type as Transaction['type'],
-                amountILS: typeof t.amountILS === 'number' ? t.amountILS : 0,
-                amountSOL: typeof t.amountSOL === 'number' ? t.amountSOL : undefined,
+              (row): Transaction => ({
+                id: String(row.id),
+                type: row.type as Transaction['type'],
+                amountILS: typeof row.amountILS === 'number' ? row.amountILS : 0,
+                amountSOL: typeof row.amountSOL === 'number' ? row.amountSOL : undefined,
                 description:
-                  (t.description as string) ||
-                  COPY[locale].txTypes[t.type as Transaction['type']] ||
+                  (row.description as string) ||
+                  COPY[locale].txTypes[row.type as Transaction['type']] ||
                   '',
-                createdAt: String(t.createdAt),
-                voteTitle: t.voteTitle as string | undefined,
+                createdAt: String(row.createdAt),
+                voteTitle: row.voteTitle as string | undefined,
               })
             );
           }
         } catch {
-          // No ledger - leave transactions empty.
+          // No ledger read: its figures stay withheld.
         }
 
-        const local = transactions
-          .filter((t) => t.type === 'deposit')
-          .reduce((s, t) => s + Math.max(0, t.amountILS), 0);
-        const external = transactions
-          .filter((t) => t.type === 'token_purchase' || t.type === 'fee_claim')
-          .reduce((s, t) => s + Math.max(0, t.amountILS), 0);
-        const resolved = new Set(
-          transactions.map((t) => t.voteTitle).filter(Boolean)
-        ).size;
-
-        setTreasury({
-          municipalityId: selectedMunicipality,
-          municipalityName: selectedMunicipality,
-          totalILS: summary?.totalCollectedILS ?? summary?.balanceILS ?? 0,
-          totalSOL: summary?.balanceSOL ?? 0,
-          localContributions: local,
-          externalContributions: external,
-          activeVotes: summary?.activeVotesCount ?? 0,
-          totalVotesResolved: resolved,
-          transactions,
+        if (cancelled) return;
+        setBoard({
+          status: 'ready',
+          read: {
+            balanceILS: summary
+              ? numberOf(summary.totalCollectedILS) ?? numberOf(summary.balanceILS)
+              : null,
+            balanceSOL: summary ? numberOf(summary.balanceSOL) : null,
+            activeVotes: summary ? numberOf(summary.activeVotesCount) : null,
+            transactions,
+          },
         });
       } catch (err) {
         console.error('Error fetching treasury:', err);
-        // Honest empty board - never fabricated figures.
-        setTreasury(emptyTreasury(selectedMunicipality));
-      } finally {
-        setLoading(false);
+        if (!cancelled) setBoard({ status: 'error' });
       }
     };
 
     fetchTreasury();
+    return () => {
+      cancelled = true;
+    };
   }, [selectedMunicipality, locale]);
 
-  if (loading) {
-    return <DashboardSkeleton />;
-  }
+  // A new municipality empties the figures, never the board: the pills stay put.
+  const choose = (value: string) => {
+    if (value === selectedMunicipality) return;
+    setSelectedMunicipality(value);
+    setBoard({ status: 'loading' });
+  };
 
-  if (!treasury) return null;
-
-  const multiplier =
-    treasury.localContributions > 0
-      ? (treasury.localContributions + treasury.externalContributions) / treasury.localContributions
-      : 1;
+  const loading = board.status === 'loading';
+  const f = figuresOf(board);
+  const failed =
+    board.status === 'error' ||
+    (board.status === 'ready' && (f.balanceILS === null || f.transactions === null));
+  const plate =
+    BENTO_COPY[locale].plates.find((p) => p.src === LOCAL_PLATE) ?? BENTO_COPY[locale].rail;
+  const shekels = (value: number | null) => <Shekels value={value} locale={locale} withheld={withheld} />;
+  const share = (part: number) => (f.balanceILS === null ? null : f.balanceILS * part);
 
   return (
-    <section className={styles.section} aria-labelledby="treasury-board-title">
-      <div className={styles.container}>
-        <header className={styles.boardHead}>
-          <span className={styles.boardKicker}>
-            <span className={styles.live} aria-hidden />
+    <>
+      <Sheet composition="mosaic" label={`${t.boardTitle} ${t.boardTitleRed}`} id="board">
+        <Tile area="head" kind="paper" mark={1} className={styles.head}>
+          <Kicker className={styles.live}>
+            <i className={styles.liveDot} aria-hidden />
             {t.boardKicker}
-          </span>
-          <h2 id="treasury-board-title" className={styles.boardTitle}>
-            {t.boardTitle} <span className={styles.red}>{t.boardTitleRed}</span>
-          </h2>
-        </header>
-
-        {/* Municipality selector - press segmented control */}
-        <div className={styles.selectorRow}>
-          <span className={styles.selectLabel}>{t.selectLabel}</span>
-          <Segmented
-            aria-label={t.selectLabel}
+          </Kicker>
+          <Title>
+            {t.boardTitle} <span className={money.red}>{t.boardTitleRed}</span>
+          </Title>
+          <PillGroup
+            pills={PILLS}
             value={selectedMunicipality}
-            onChange={(value) => {
-              setSelectedMunicipality(value);
-              setLoading(true);
-            }}
-            segments={MUNICIPALITIES.map((m) => ({ value: m, label: m }))}
+            onChange={choose}
+            label={t.selectLabel}
+            className={styles.picker}
           />
-        </div>
+          <p className={styles.srOnly} role="status">
+            {loading ? m.loadingLabel : ''}
+          </p>
+          {failed ? <Notice>{m.errorText}</Notice> : null}
+        </Tile>
 
-        {/* Stats - boxed mono tabular figures */}
-        <motion.div
-          className={styles.statsGrid}
-          variants={staggerContainer}
-          initial="hidden"
-          animate="visible"
-        >
-          <motion.div className={`${styles.statCard} ${styles.statBalance}`} variants={fadeInUp}>
-            <span className={styles.statLabel}>{t.statBalance}</span>
-            <span className={styles.statValue}>{formatCurrency(treasury.totalILS)}</span>
-            <span className={styles.statMeta}>{treasury.totalSOL.toFixed(2)} SOL</span>
-          </motion.div>
+        <Stat
+          area="a"
+          kind="glass"
+          mark={2}
+          label={t.statBalance}
+          loading={loading}
+          figure={shekels(f.balanceILS)}
+          meta={f.balanceSOL === null ? null : `${f.balanceSOL.toFixed(2)} SOL`}
+        />
+        <Stat
+          area="b"
+          kind="paper"
+          mark={3}
+          label={t.statLocal}
+          loading={loading}
+          figure={shekels(f.local)}
+          meta={t.statLocalMeta}
+        />
+        <Stat
+          area="c"
+          kind="paper"
+          mark={4}
+          label={t.statExternal}
+          loading={loading}
+          figure={shekels(f.external)}
+          meta={t.statExternalMeta}
+        />
+        <Stat
+          area="d"
+          kind="spot"
+          mark={5}
+          label={t.statMultiplier}
+          loading={loading}
+          figure={
+            f.multiplier === null ? (
+              <Figure value={null} locale={locale} withheld={withheld} />
+            ) : (
+              <span>
+                {f.multiplier.toFixed(2)}
+                <span className={styles.times}>x</span>
+              </span>
+            )
+          }
+          meta={f.multiplier === null ? null : t.multiplierMeta(f.multiplier.toFixed(2))}
+        />
+        <Stat
+          area="e"
+          kind="paper"
+          mark={6}
+          label={t.resolvedLabel}
+          loading={loading}
+          figure={<Figure value={f.resolved} locale={locale} withheld={withheld} />}
+        />
+        <Stat
+          area="f"
+          kind="paper"
+          mark={7}
+          label={t.activeLabel}
+          loading={loading}
+          figure={<Figure value={f.activeVotes} locale={locale} withheld={withheld} />}
+        />
 
-          <motion.div className={styles.statCard} variants={fadeInUp}>
-            <span className={styles.statLabel}>{t.statLocal}</span>
-            <span className={styles.statValue}>{formatCurrency(treasury.localContributions)}</span>
-            <span className={styles.statMeta}>{t.statLocalMeta}</span>
-          </motion.div>
+        <Tile area="tall" kind="media" mark={8}>
+          <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+          <Notch corner="top-center" mark={9}>
+            <Tag dot>{selectedMunicipality}</Tag>
+          </Notch>
+        </Tile>
+      </Sheet>
 
-          <motion.div className={styles.statCard} variants={fadeInUp}>
-            <span className={styles.statLabel}>{t.statExternal}</span>
-            <span className={styles.statValue}>{formatCurrency(treasury.externalContributions)}</span>
-            <span className={styles.statMeta}>{t.statExternalMeta}</span>
-          </motion.div>
+      <Sheet composition="column" label={t.historyTitle} id="history">
+        <Tile area="head" kind="bare" mark={1}>
+          <Title>{t.historyTitle}</Title>
+        </Tile>
 
-          <motion.div className={`${styles.statCard} ${styles.multiplierCard}`} variants={fadeInUp}>
-            <span className={styles.statLabel}>{t.statMultiplier}</span>
-            <span className={styles.statValue}>
-              {multiplier.toFixed(2)}
-              <span className={styles.multiplierX}>x</span>
+        <Tile area="strip" kind="paper" mark={2} className={styles.strip}>
+          {loading ? (
+            <span className={styles.skeletons} aria-hidden>
+              <Skeleton />
+              <Skeleton />
+              <Skeleton />
+              <Skeleton size="sm" />
             </span>
-            <span className={styles.statMeta}>{t.multiplierMeta(multiplier.toFixed(2))}</span>
-          </motion.div>
-        </motion.div>
-
-        {/* Allocation breakdown - ledger split + receipt */}
-        <motion.div
-          className={styles.board}
-          initial={reduced ? false : { opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-60px' }}
-          transition={{ duration: 0.4, ease: EASE }}
-        >
-          <h3 className={styles.sectionTitle}>
-            <span className={styles.sectionTick} aria-hidden />
-            {t.allocationTitle}
-          </h3>
-
-          <AllocationLedger
-            local={treasury.localContributions}
-            external={treasury.externalContributions}
-            t={t}
-          />
-
-          <Receipt
-            className={styles.allocReceipt}
-            kicker={t.receiptKicker}
-            rows={[
-              {
-                label: t.receiptFund,
-                value: formatCurrency(treasury.totalILS * 0.7),
-              },
-              {
-                label: t.receiptOps,
-                value: formatCurrency(treasury.totalILS * 0.3),
-              },
-              {
-                label: t.receiptTotal,
-                value: formatCurrency(treasury.totalILS),
-                strong: true,
-              },
-            ]}
-            footer={t.receiptFooter}
-          />
-        </motion.div>
-
-        {/* Activity counters */}
-        <motion.div
-          className={styles.activityGrid}
-          initial={reduced ? false : { opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-60px' }}
-          transition={{ duration: 0.4, ease: EASE }}
-        >
-          <div className={styles.activityCard}>
-            <span className={styles.activityValue}>{treasury.totalVotesResolved}</span>
-            <span className={styles.activityLabel}>{t.resolvedLabel}</span>
-          </div>
-          <div className={styles.activityCard}>
-            <span className={styles.activityValue}>{treasury.activeVotes}</span>
-            <span className={styles.activityLabel}>{t.activeLabel}</span>
-          </div>
-        </motion.div>
-
-        {/* Transaction ledger */}
-        <motion.div
-          className={styles.board}
-          initial={reduced ? false : { opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-60px' }}
-          transition={{ duration: 0.4, ease: EASE }}
-        >
-          <h3 className={styles.sectionTitle}>
-            <span className={styles.sectionTick} aria-hidden />
-            {t.historyTitle}
-          </h3>
-
-          {treasury.transactions.length > 0 ? (
-            <motion.div
-              className={styles.txList}
-              variants={staggerContainer}
-              initial="hidden"
-              animate="visible"
-            >
-              {treasury.transactions.map((tx) => (
-                <TransactionRow key={tx.id} transaction={tx} typeLabels={t.txTypes} />
+          ) : f.transactions === null ? (
+            <p className={styles.quiet}>
+              <Figure value={null} locale={locale} withheld={withheld} />
+            </p>
+          ) : f.transactions.length > 0 ? (
+            <ol className={styles.txList}>
+              {f.transactions.map((tx) => (
+                <TransactionRow key={tx.id} transaction={tx} locale={locale} typeLabels={t.txTypes} />
               ))}
-            </motion.div>
+            </ol>
           ) : (
             <ComingSoonBoard t={t} />
           )}
-        </motion.div>
+        </Tile>
+
+        <Tile area="foot" kind="paper" mark={3} className={styles.receipt}>
+          <Kicker>{t.receiptKicker}</Kicker>
+          {loading ? (
+            <span className={styles.skeletons} aria-hidden>
+              <Skeleton />
+              <Skeleton />
+              <Skeleton />
+            </span>
+          ) : (
+            <Tally
+              rows={[
+                { label: t.receiptFund, value: shekels(share(FUND_SHARE)) },
+                { label: t.receiptOps, value: shekels(share(OPS_SHARE)) },
+                { label: t.receiptTotal, value: shekels(f.balanceILS), strong: true },
+              ]}
+            />
+          )}
+          <p className={styles.receiptFooter}>{t.receiptFooter}</p>
+        </Tile>
+
+        <Tile area="tall" kind="paper" mark={4} className={styles.allocationTile}>
+          <div className={styles.pinned}>
+            <TitleSm as="h2">{t.allocationTitle}</TitleSm>
+            {loading ? (
+              <span className={styles.skeletons} aria-hidden>
+                <Skeleton />
+                <Skeleton />
+              </span>
+            ) : (
+              <AllocationLedger local={f.local} external={f.external} t={t} withheld={withheld} />
+            )}
+          </div>
+        </Tile>
+      </Sheet>
+    </>
+  );
+}
+
+/* ---------- Pieces ---------- */
+
+interface StatProps {
+  readonly area: string;
+  readonly kind: TileKind;
+  readonly mark: number;
+  readonly label: string;
+  readonly loading: boolean;
+  readonly figure: ReactNode;
+  readonly meta?: string | null;
+}
+
+/** One of the board's figures: its label, the figure (or its placeholder), a line under it. */
+function Stat({ area, kind, mark, label, loading, figure, meta }: StatProps) {
+  return (
+    <Tile area={area} kind={kind} mark={mark} className={styles.stat}>
+      <Kicker>{label}</Kicker>
+      <div className={styles.statBody}>
+        {loading ? <Skeleton size="lg" /> : <BigFigure className={money.amount}>{figure}</BigFigure>}
+        {meta && !loading ? <p className={styles.statMeta}>{meta}</p> : null}
       </div>
-    </section>
+    </Tile>
+  );
+}
+
+/** Local against external money, as two measured shares; withheld without both reads or any money. */
+function AllocationLedger({
+  local,
+  external,
+  t,
+  withheld,
+}: {
+  local: number | null;
+  external: number | null;
+  t: TreasuryDashboardCopy;
+  withheld: string;
+}) {
+  const total = local !== null && external !== null ? local + external : null;
+  const measured = total !== null && total > 0;
+  const localPct = measured ? ((local ?? 0) / total) * 100 : null;
+  const externalPct = measured ? ((external ?? 0) / total) * 100 : null;
+  const rows = [
+    { name: t.allocationLocal, share: localPct, tone: undefined },
+    { name: t.allocationExternal, share: externalPct, tone: 'ink' },
+  ] as const;
+
+  return (
+    <div
+      className={styles.allocation}
+      role="img"
+      aria-label={
+        localPct !== null && externalPct !== null
+          ? t.allocationAria(localPct.toFixed(0), externalPct.toFixed(0))
+          : withheld
+      }
+    >
+      {rows.map((row) => (
+        <div key={row.name} className={styles.allocationRow}>
+          <span className={styles.allocationName}>{row.name}</span>
+          <span className={styles.allocationPct}>{row.share === null ? null : `${row.share.toFixed(0)}%`}</span>
+          <span className={money.meter} data-size="lg">
+            <span className={money.meterFill} data-tone={row.tone} style={shareStyle(row.share ?? 0)} />
+          </span>
+        </div>
+      ))}
+      {measured ? null : <p className={styles.quiet}>{withheld}</p>}
+    </div>
+  );
+}
+
+/** Single ledger line - type · description · date · amount. */
+function TransactionRow({
+  transaction,
+  locale,
+  typeLabels,
+}: {
+  transaction: Transaction;
+  locale: Locale;
+  typeLabels: TreasuryDashboardCopy['txTypes'];
+}) {
+  const label = typeLabels[transaction.type];
+  const isPositive = transaction.amountILS >= 0;
+  const date = new Date(transaction.createdAt);
+
+  return (
+    <li className={styles.tx}>
+      <span className={styles.txType}>
+        <Tag>{label}</Tag>
+      </span>
+      <span className={styles.txInfo}>
+        <span className={styles.txDesc}>
+          <bdi>{transaction.description}</bdi>
+        </span>
+        {transaction.voteTitle ? (
+          <span className={styles.txVote}>
+            <bdi>{transaction.voteTitle}</bdi>
+          </span>
+        ) : null}
+      </span>
+      {Number.isNaN(date.getTime()) ? null : (
+        <time className={styles.txDate} dateTime={transaction.createdAt}>
+          {new Intl.DateTimeFormat(intlTagOf(locale), DATE_FORMAT).format(date)}
+        </time>
+      )}
+      <span className={styles.txAmount} data-sign={isPositive ? 'in' : 'out'}>
+        {isPositive ? '+' : ''}
+        {formatCurrency(transaction.amountILS, locale)}
+      </span>
+    </li>
+  );
+}
+
+/** Honest "coming soon" empty state - never fake metrics. */
+function ComingSoonBoard({ t }: { t: TreasuryDashboardCopy }) {
+  return (
+    <div className={styles.empty}>
+      <i className={styles.liveDot} aria-hidden />
+      <TitleSm as="p">{t.emptyTitle}</TitleSm>
+      <Lede>{t.emptyText}</Lede>
+    </div>
   );
 }

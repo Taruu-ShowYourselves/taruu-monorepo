@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { getProductBySlug, localizeProduct, MERCH_CATALOG } from '@/lib/merch/catalog';
 import type { Locale } from '@/lib/i18n';
 import { ProductDetail } from '../components/ProductDetail';
@@ -24,9 +23,7 @@ export function generateStaticParams() {
   return MERCH_CATALOG.filter((p) => p.active).map((p) => ({ slug: p.slug }));
 }
 
-export async function generateMetadata({
-  params,
-}: ProductPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { locale, slug } = await params;
   const product = getProductBySlug(slug);
   if (!product) return { title: NOT_FOUND_TITLE[locale] };
@@ -37,6 +34,7 @@ export async function generateMetadata({
   };
 }
 
+/** /store/[slug] (docs/SITE_BENTO.md §5, Money): one product as a `split` opening. */
 export default async function ProductPage({ params }: ProductPageProps) {
   const { locale, slug } = await params;
   const product = getProductBySlug(slug);
@@ -44,12 +42,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
   if (!product) notFound();
 
   return (
-    <>
-      <Header locale={locale} />
-      <main>
-        <ProductDetail product={localizeProduct(product, locale)} locale={locale} />
-      </main>
-      <Footer locale={locale} />
-    </>
+    <BentoMain page="store-product">
+      <ProductDetail product={localizeProduct(product, locale)} locale={locale} />
+    </BentoMain>
   );
 }

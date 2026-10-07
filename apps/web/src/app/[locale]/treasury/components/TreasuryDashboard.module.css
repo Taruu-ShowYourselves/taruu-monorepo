@@ -1,502 +1,247 @@
-.section {
-  background: var(--np-paper);
-  padding-inline: var(--np-gutter);
-  padding-block: clamp(var(--space-8), 6vw, var(--space-14)) clamp(var(--space-12), 9vw, var(--space-24));
+/*
+ * The live fund board inside its tiles (docs/SITE_BENTO.md §5). The kit
+ * owns the mosaic and the column, their tiles, type and actions; this file
+ * lays out the board's head and figures, the ledger's rows (which answer the
+ * width of their tile), the receipt and the breakdown.
+ */
+
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.container {
-  width: 100%;
-  max-width: var(--np-container);
-  margin-inline: auto;
-}
+/* ---- the head ----------------------------------------------------------- */
 
-.red {
-  color: var(--np-red);
-}
-
-/* ---------- Board heading ---------- */
-.boardHead {
-  margin-block-end: var(--space-6);
-}
-
-.boardKicker {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--np-red);
+.head {
+  gap: var(--space-3);
 }
 
 .live {
-  inline-size: 0.6em;
-  block-size: 0.6em;
-  border-radius: 50%;
-  background: var(--np-red);
-  animation: pulse 1.6s var(--np-ease) infinite;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
+.liveDot {
+  flex: none;
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  border-radius: var(--np-radius-pill);
+  background: var(--np-red);
+  animation: livePulse var(--duration-slowest) var(--np-ease) infinite alternate;
+}
+
+@keyframes livePulse {
+  to {
     opacity: 0.35;
   }
 }
 
-.boardTitle {
-  font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: clamp(var(--text-3xl), 4.5vw, var(--text-6xl));
-  line-height: 0.88;
-  letter-spacing: -0.04em;
-  color: var(--np-ink);
-  margin-block-start: var(--space-2);
+/* The authorities run long: one row of pills that scrolls along its line,
+   with room inside the scroller for the focus ring. Doubled to outrank the
+   pill group's own wrap. */
+.picker.picker {
+  flex-wrap: nowrap;
+  margin-inline: calc(-1 * var(--space-1));
+  padding: var(--space-1);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: inline proximity;
+  scrollbar-width: thin;
 }
 
-/* ---------- Selector ---------- */
-.selectorRow {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-block-end: var(--space-8);
-  padding-block-end: var(--space-6);
-  border-block-end: var(--np-rule-heavy) solid var(--np-ink);
+.picker > button {
+  flex: none;
+  scroll-snap-align: start;
 }
 
-.selectLabel {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--np-ink-faint);
-}
+/* ---- the figures -------------------------------------------------------- */
 
-/* ---------- Stats - boxed mono figures ---------- */
-.statsGrid {
-  display: grid;
-  grid-template-columns: 1fr;
-  margin-block-end: var(--space-8);
-  border: var(--np-rule) solid var(--np-ink);
-}
-
-.statCard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-5);
-  background: var(--np-paper-box);
-  border-block-end: var(--np-rule-hair) solid var(--np-ink);
-}
-.statCard:last-child {
-  border-block-end: 0;
-}
-
-.statLabel {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--np-ink-faint);
-}
-
-.statValue {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-3xl);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  color: var(--np-ink);
-}
-
-.statMeta {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  color: var(--np-ink-faint);
-}
-
-.statBalance {
-  background: var(--np-ink);
-}
-.statBalance .statLabel {
-  color: var(--np-red);
-}
-.statBalance .statValue {
-  color: var(--np-paper);
-}
-.statBalance .statMeta {
-  color: rgba(244, 241, 232, 0.7);
-}
-
-.multiplierCard .statValue {
-  color: var(--np-red);
-}
-.multiplierX {
-  font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: 0.7em;
-  margin-inline-start: 0.05em;
-}
-
-/* ---------- Board boxes ---------- */
-.board {
-  background: var(--np-paper-box);
-  border: var(--np-rule) solid var(--np-ink);
-  padding: clamp(var(--space-5), 4vw, var(--space-8));
-  margin-block-end: var(--space-8);
-}
-
-.sectionTitle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: var(--text-xl);
-  letter-spacing: -0.02em;
-  color: var(--np-ink);
-  margin-block-end: var(--space-5);
-  padding-block-end: var(--space-3);
-  border-block-end: var(--np-rule) solid var(--np-ink);
-}
-.sectionTick {
-  inline-size: 0.55em;
-  block-size: 0.55em;
-  background: var(--np-red);
-  flex: 0 0 auto;
-}
-
-/* ---------- Allocation ledger ---------- */
-.allocationLedger {
-  display: flex;
-  flex-direction: column;
+.stat {
+  justify-content: space-between;
   gap: var(--space-4);
 }
 
-.allocationRow {
+.statBody {
   display: grid;
-  grid-template-columns: auto auto 1fr auto;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.allocationMark {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  color: var(--np-red);
-}
-
-.allocationName {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--np-ink);
-  white-space: nowrap;
-}
-
-.allocationPct {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--np-ink);
-  min-inline-size: 3ch;
-  text-align: end;
-}
-
-.allocReceipt {
-  margin-block-start: var(--space-6);
-}
-
-/* ---------- Activity counters ---------- */
-.activityGrid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  margin-block-end: var(--space-8);
-  border: var(--np-rule) solid var(--np-ink);
-}
-
-.activityCard {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-  padding-block: var(--space-6);
-  background: var(--np-paper-box);
-  text-align: center;
-}
-.activityCard + .activityCard {
-  border-inline-start: var(--np-rule-hair) solid var(--np-ink);
-}
-
-.activityValue {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-4xl);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  color: var(--np-ink);
-}
-
-.activityLabel {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  letter-spacing: 0.06em;
-  color: var(--np-ink-faint);
-}
-
-/* ---------- Transaction ledger ---------- */
-.txList {
-  display: flex;
-  flex-direction: column;
-}
-
-.txRow {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-areas:
-    'main   amount'
-    'meta   meta';
-  align-items: baseline;
-  column-gap: var(--space-3);
-  row-gap: var(--space-1);
-  padding-block: var(--space-4);
-  border-block-end: var(--np-rule-hair) solid var(--np-ink);
-}
-.txRow:last-child {
-  border-block-end: 0;
-}
-
-.txMain {
-  grid-area: main;
-  display: flex;
-  align-items: baseline;
   gap: var(--space-2);
-  min-inline-size: 0;
 }
 
-.txMark {
-  font-family: var(--np-font-mono);
-  font-weight: 800;
-  flex: 0 0 auto;
+.statMeta {
+  margin: 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+  opacity: 0.85;
 }
-.txIn {
-  color: var(--np-red);
+
+.times {
+  margin-inline-start: var(--space-1);
+  font-size: var(--text-xl);
 }
-.txOut {
-  color: var(--np-ink-faint);
+
+/* ---- the ledger --------------------------------------------------------- */
+
+.strip {
+  container-type: inline-size;
+}
+
+.txList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tx {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'type amount'
+    'info info'
+    'date date';
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding-block: var(--space-3);
+}
+
+.tx + .tx {
+  border-block-start: var(--np-rule-hair) solid var(--bento-hair);
+}
+
+.txType {
+  grid-area: type;
 }
 
 .txInfo {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  grid-area: info;
+  display: grid;
+  gap: var(--space-1);
   min-inline-size: 0;
 }
 
 .txDesc {
-  font-family: var(--np-font-body);
-  font-size: var(--text-base);
-  color: var(--np-ink);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
 }
 
 .txVote {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  color: var(--np-ink-faint);
-}
-
-.txLeader {
-  display: none;
-}
-
-.txMeta {
-  grid-area: meta;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.txBadge {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--np-ink);
-  padding: 2px var(--space-2);
-  border: var(--np-rule-hair) solid var(--np-ink);
+  font-size: var(--text-sm);
+  color: var(--np-ink-soft);
+  overflow-wrap: anywhere;
 }
 
 .txDate {
-  font-family: var(--np-font-mono);
+  grid-area: date;
+  font-family: var(--np-font-meta);
   font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
   color: var(--np-ink-faint);
 }
 
 .txAmount {
   grid-area: amount;
-  font-family: var(--np-font-mono);
-  font-size: var(--text-base);
-  font-weight: 700;
+  font-family: var(--np-font-meta);
+  font-weight: var(--font-weight-bold);
   font-variant-numeric: tabular-nums;
-  text-align: end;
   white-space: nowrap;
 }
-.txAmount.positive {
-  color: var(--np-ink);
-}
-.txAmount.negative {
-  color: var(--np-red);
+
+.txAmount[data-sign='in'] {
+  color: var(--np-red-text);
 }
 
-/* ---------- Coming-soon empty state ---------- */
-.emptyBoard {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: var(--space-3);
-  padding-block: clamp(var(--space-10), 8vw, var(--space-16));
-  padding-inline: var(--space-6);
-  border: var(--np-rule-hair) dashed var(--np-paper-edge);
-}
-
-.emptyMark {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-2xl);
-  color: var(--np-red);
-}
-
-.emptyTitle {
-  font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: var(--text-2xl);
-  letter-spacing: -0.02em;
-  color: var(--np-ink);
-}
-
-.emptyText {
-  font-family: var(--np-font-body);
-  font-size: var(--text-base);
-  max-width: 36ch;
-  line-height: 1.5;
-  color: var(--np-ink-soft);
-}
-
-/* ---------- Broadsheet (≥768) ---------- */
-@media (min-width: 768px) {
-  .selectorRow {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--space-4);
-  }
-
-  .statsGrid {
-    grid-template-columns: repeat(4, 1fr);
-  }
-  .statCard {
-    border-block-end: 0;
-    border-inline-end: var(--np-rule-hair) solid var(--np-ink);
-  }
-  .statCard:last-child {
-    border-inline-end: 0;
-  }
-
-  .txRow {
-    grid-template-columns: minmax(0, 1.6fr) auto minmax(0, 0.9fr) auto;
-    grid-template-areas: 'main leader meta amount';
-    align-items: baseline;
-    column-gap: var(--space-4);
-    row-gap: 0;
-  }
-  .txLeader {
-    grid-area: leader;
-    display: block;
-    align-self: stretch;
-    border-block-end: var(--np-rule-hair) dotted var(--np-paper-edge);
-    transform: translateY(-0.3rem);
-  }
-  .txMeta {
-    grid-area: meta;
-    justify-content: flex-start;
+@container (min-width: 36rem) {
+  .tx {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: 'type info date amount';
   }
 }
 
-/* ---------- Loading skeletons ---------- */
-.skeleton {
-  display: block;
-  background: linear-gradient(
-    100deg,
-    rgba(20, 17, 14, 0.05) 30%,
-    rgba(20, 17, 14, 0.1) 50%,
-    rgba(20, 17, 14, 0.05) 70%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.4s ease-in-out infinite;
-}
-
-@keyframes shimmer {
-  from {
-    background-position: 200% 0;
-  }
-  to {
-    background-position: -200% 0;
-  }
-}
-
-.skelCard {
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
+.empty {
+  display: grid;
+  justify-items: start;
   gap: var(--space-2);
+  padding-block: var(--space-4);
 }
 
-.skelBoard {
-  display: flex;
-  flex-direction: column;
+.quiet {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.skeletons {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* ---- the receipt -------------------------------------------------------- */
+
+.receipt {
+  gap: var(--space-3);
+}
+
+.receiptFooter {
+  margin: 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  color: var(--np-ink-faint);
+}
+
+/* ---- the breakdown ------------------------------------------------------ */
+
+/* The breakdown stays in view beside a long ledger. `clip`, not `hidden`:
+   a hidden overflow would trap the sticky frame. */
+.allocationTile {
+  overflow: clip;
+}
+
+.pinned {
+  position: sticky;
+  inset-block-start: var(--space-4);
+  display: grid;
   gap: var(--space-4);
 }
 
-.skelSelect {
-  inline-size: 16rem;
-  block-size: 2.75rem;
+.allocation {
+  display: grid;
+  gap: var(--space-4);
 }
-.skelLabel {
-  inline-size: 60%;
-  block-size: 0.9rem;
+
+.allocationRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: baseline;
 }
-.skelValue {
-  inline-size: 80%;
-  block-size: 1.75rem;
+
+.allocationRow > :last-child {
+  grid-column: 1 / -1;
 }
-.skelMeta {
-  inline-size: 40%;
-  block-size: 0.75rem;
+
+.allocationName {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
 }
-.skelTitle {
-  inline-size: 40%;
-  block-size: 1.25rem;
+
+.allocationPct {
+  font-family: var(--np-font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-extrabold);
+  font-variant-numeric: tabular-nums;
 }
-.skelChart {
-  inline-size: 100%;
-  block-size: 1.5rem;
+
+@media (max-width: 60rem) {
+  .pinned {
+    position: static;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton {
-    animation: none;
-  }
-  .live {
+  .liveDot {
     animation: none;
   }
 }

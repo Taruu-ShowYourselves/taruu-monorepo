@@ -3,8 +3,16 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { MONEY_COPY } from '@sync/civic/press/Money.copy';
 import { useAuth } from '@/providers/AuthProvider';
-import { NewsButton, PressInput, Receipt } from '@/components/press';
+import { PressInput } from '@/components/press';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Tile } from '@/components/press/bento/Tile';
+import { Arrow } from '@/components/press/bento/parts';
+import { Cta, Display, Kicker, Lede, Title, ctaClass } from '@/components/press/bento/type';
+import { Skeleton, Tally } from '@/components/press/money/Tally';
 import {
   useMerchCartStore,
   cartSubtotal,
@@ -16,8 +24,13 @@ import {
   MERCH_MAX_QTY_PER_LINE,
 } from '@sync/shared';
 import type { CheckoutRequest, CheckoutResponse, ShippingAddress } from '@sync/shared';
+import { getProductBySlug, localizeProduct } from '@/lib/merch/catalog';
 import type { Locale } from '@/lib/i18n';
+import { ProductImage } from '../../components/ProductImage';
 import { QtyStepper } from '../../components/QtyStepper';
+import { useHydrated } from '../../components/useHydrated';
+import kit from '@/components/press/bento/Bento.module.css';
+import money from '@/components/press/money/Money.module.css';
 import styles from './CartView.module.css';
 import { localePrefix } from '@/lib/i18n';
 
@@ -52,7 +65,6 @@ interface CartViewCopy {
   submitting: string;
   checkoutCta: (total: number) => string;
   keepShopping: string;
-  arrow: string;
 }
 
 const COPY: Record<Locale, CartViewCopy> = {
@@ -87,7 +99,6 @@ const COPY: Record<Locale, CartViewCopy> = {
     submitting: 'רגע…',
     checkoutCta: (total) => `למעבר לתשלום · ₪${total}`,
     keepShopping: 'המשך קנייה ↑',
-    arrow: '←',
   },
   en: {
     genericError: 'Something went wrong on our side, not yours. Try again in a moment.',
@@ -120,9 +131,11 @@ const COPY: Record<Locale, CartViewCopy> = {
     submitting: 'One moment…',
     checkoutCta: (total) => `Proceed to payment · ₪${total}`,
     keepShopping: 'Continue shopping ↑',
-    arrow: '→',
   },
 };
+
+/** The plate an empty cart prints beside its words. */
+const EMPTY_PLATE_SLUG = 'sticker-pack';
 
 type FormState = Omit<ShippingAddress, 'country'>;
 type FieldErrors = Partial<Record<keyof FormState, string>>;
@@ -142,12 +155,20 @@ interface CartViewProps {
   locale: Locale;
 }
 
+/**
+ * /store/cart as a `column` band (docs/SITE_BENTO.md §5): the headline, the
+ * lines, the tally, and the shipping form standing beside them. Empty, it
+ * points back to the store beside a printed plate. The cart is persisted in
+ * localStorage, so until the client has mounted the band holds skeletons and
+ * the server and first client render agree.
+ */
 export function CartView({ locale }: CartViewProps) {
   const router = useRouter();
   const { isAuthenticated } = useAuth();
   const items = useMerchCartStore((s) => s.items);
   const updateQty = useMerchCartStore((s) => s.updateQty);
   const removeItem = useMerchCartStore((s) => s.removeItem);
+  const hydrated = useHydrated();
   const t = COPY[locale];
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -222,198 +243,215 @@ export function CartView({ locale }: CartViewProps) {
     }
   };
 
-  if (items.length === 0) {
+  if (!hydrated) {
     return (
-      <div className={styles.cart}>
-        <div className={styles.inner}>
-          <header className={styles.head}>
-            <span className={styles.kicker}>
-              <span aria-hidden className={styles.kickerTick} />
-              {t.kicker}
-            </span>
-          </header>
-          <div className={styles.ruleHeavy} aria-hidden />
-          <div className={styles.empty}>
-            <p className={styles.emptyText}>{t.emptyText}</p>
-            <NewsButton
-              href={`${localePrefix(locale)}/store`}
-              variant="red"
-              size="lg"
-              trailing={<span aria-hidden>{t.arrow}</span>}
-            >
-              {t.emptyCta}
-            </NewsButton>
+      <Sheet composition="column" label={t.kicker}>
+        <Tile area="head" kind="bare" mark={1} className={styles.head}>
+          <Kicker>{t.kicker}</Kicker>
+          <div className={styles.pending} aria-busy="true">
+            <Skeleton size="lg" />
+            <p className={styles.srOnly} role="status">
+              {MONEY_COPY[locale].cart.loadingLabel}
+            </p>
           </div>
-        </div>
-      </div>
+        </Tile>
+        <Tile area="strip" kind="paper" mark={2}>
+          <div className={styles.pending} aria-busy="true">
+            <Skeleton size="block" />
+            <Skeleton />
+            <Skeleton size="sm" />
+          </div>
+        </Tile>
+        <Tile area="foot" kind="paper" mark={3}>
+          <div className={styles.pending} aria-busy="true">
+            <Skeleton />
+            <Skeleton size="sm" />
+          </div>
+        </Tile>
+        <Tile area="tall" kind="paper" mark={4}>
+          <div className={styles.pending} aria-busy="true">
+            <Skeleton size="lg" />
+            <Skeleton size="block" />
+            <Skeleton size="block" />
+          </div>
+        </Tile>
+      </Sheet>
+    );
+  }
+
+  if (items.length === 0) {
+    const plate = getProductBySlug(EMPTY_PLATE_SLUG);
+    const plateName = plate ? localizeProduct(plate, locale).name : '';
+    const plateSrc = plate?.images[0];
+    return (
+      <Sheet composition="column" label={t.kicker}>
+        <Tile area="head" kind="bare" mark={1} className={styles.head}>
+          <Kicker>{t.kicker}</Kicker>
+          <Display>{t.emptyText}</Display>
+        </Tile>
+        <Tile area="strip" kind="paper" mark={2} className={styles.emptyStrip}>
+          <Cta href={`${localePrefix(locale)}/store`} onward>
+            {t.emptyCta}
+          </Cta>
+        </Tile>
+        <Tile area="foot" kind="paper" mark={3}>
+          <Lede>{t.freeShippingHint}</Lede>
+        </Tile>
+        <Tile area="tall" kind="media" mark={4} className={styles.plate}>
+          {plateSrc ? (
+            <RisoField src={fieldSrcOf(plateSrc, plateName)} alt={plateName} className={kit.field} />
+          ) : null}
+        </Tile>
+      </Sheet>
     );
   }
 
   return (
-    <div className={styles.cart}>
-      <div className={styles.inner}>
-        <header className={styles.head}>
-          <span className={styles.kicker}>
-            <span aria-hidden className={styles.kickerTick} />
-            {t.kicker}
-          </span>
-          <h1 className={styles.headline}>
-            {t.headline} <span className={styles.red}>{t.headlineRed}</span>
-          </h1>
-        </header>
+    <Sheet composition="column" label={t.kicker}>
+      <Tile area="head" kind="bare" mark={1} className={styles.head}>
+        <Kicker>{t.kicker}</Kicker>
+        <Display>
+          {t.headline} <span className={money.red}>{t.headlineRed}</span>
+        </Display>
+      </Tile>
 
-        <div className={styles.ruleHeavy} aria-hidden />
+      <Tile area="strip" kind="paper" mark={2} as="section" label={t.ledgerAria} className={styles.strip}>
+        <ul className={styles.lines}>
+          {items.map((i) => (
+            <li key={`${i.productId}:${i.variantId}`} className={styles.line}>
+              <div className={styles.thumb}>
+                <ProductImage src={i.image} alt="" name={i.name} size="card" />
+              </div>
 
-        <div className={styles.layout}>
-          {/* Ledger */}
-          <section className={styles.ledger} aria-label={t.ledgerAria}>
-            <ul className={styles.lines}>
-              {items.map((i) => (
-                <li key={`${i.productId}:${i.variantId}`} className={styles.line}>
-                  <div className={styles.lineMain}>
-                    <Link
-                      href={`${localePrefix(locale)}/store/${i.slug}`}
-                      className={styles.lineName}
-                    >
-                      {i.name}
-                    </Link>
-                    <span className={styles.lineVariant}>{i.variantLabel}</span>
-                    <span className={styles.lineUnit}>{t.perUnit(i.unitPriceILS)}</span>
-                  </div>
+              <div className={styles.lineMain}>
+                <Link href={`${localePrefix(locale)}/store/${i.slug}`} className={styles.lineName}>
+                  {i.name}
+                </Link>
+                <span className={styles.lineMeta}>
+                  {i.variantLabel} · {t.perUnit(i.unitPriceILS)}
+                </span>
+              </div>
 
-                  <div className={styles.lineControls}>
-                    <QtyStepper
-                      value={i.quantity}
-                      onChange={(q) => updateQty(i.productId, i.variantId, q)}
-                      min={1}
-                      max={MERCH_MAX_QTY_PER_LINE}
-                      locale={locale}
-                    />
-                    <span className={styles.lineTotal}>
-                      ₪{i.unitPriceILS * i.quantity}
-                    </span>
-                    <button
-                      type="button"
-                      className={styles.remove}
-                      onClick={() => removeItem(i.productId, i.variantId)}
-                      aria-label={t.removeAria(i.name)}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+              <div className={styles.lineControls}>
+                <QtyStepper
+                  value={i.quantity}
+                  onChange={(q) => updateQty(i.productId, i.variantId, q)}
+                  min={1}
+                  max={MERCH_MAX_QTY_PER_LINE}
+                  locale={locale}
+                />
+                <span className={styles.lineTotal}>₪{i.unitPriceILS * i.quantity}</span>
+                <button
+                  type="button"
+                  className={styles.remove}
+                  onClick={() => removeItem(i.productId, i.variantId)}
+                  aria-label={t.removeAria(i.name)}
+                >
+                  <span aria-hidden>✕</span>
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Tile>
 
-            <Receipt
-              className={styles.totals}
-              kicker={t.summaryKicker}
-              rows={[
-                { label: t.subtotalLabel, value: `₪${subtotal}` },
-                {
-                  label: t.shippingLabel,
-                  value: shipping === 0 ? t.freeLabel : `₪${shipping}`,
-                },
-                { label: t.totalLabel, value: `₪${total}`, strong: true },
-              ]}
-              footer={
-                freeShippingReached
-                  ? t.freeShippingReached
-                  : t.freeShippingHint
-              }
+      <Tile area="foot" kind="paper" mark={3} className={styles.foot}>
+        <Kicker>{t.summaryKicker}</Kicker>
+        <Tally
+          rows={[
+            { label: t.subtotalLabel, value: `₪${subtotal}` },
+            { label: t.shippingLabel, value: shipping === 0 ? t.freeLabel : `₪${shipping}` },
+            { label: t.totalLabel, value: `₪${total}`, strong: true },
+          ]}
+        />
+        <Lede>{freeShippingReached ? t.freeShippingReached : t.freeShippingHint}</Lede>
+      </Tile>
+
+      <Tile area="tall" kind="paper" mark={4} as="section" label={t.checkoutAria} className={styles.checkout}>
+        <Title>{t.checkoutHead}</Title>
+
+        <div className={styles.form}>
+          <div className={styles.formGrid}>
+            <PressInput
+              label={t.fullNameLabel}
+              value={form.fullName}
+              onChange={(e) => setField('fullName', e.currentTarget.value)}
+              error={errors.fullName}
+              autoComplete="name"
+              className={styles.span2}
             />
-          </section>
-
-          {/* Checkout form */}
-          <section className={styles.checkout} aria-label={t.checkoutAria}>
-            <h2 className={styles.checkoutHead}>{t.checkoutHead}</h2>
-
-            <div className={styles.formGrid}>
-              <PressInput
-                label={t.fullNameLabel}
-                value={form.fullName}
-                onChange={(e) => setField('fullName', e.currentTarget.value)}
-                error={errors.fullName}
-                autoComplete="name"
-                className={styles.span2}
-              />
-              <PressInput
-                label={t.emailLabel}
-                type="email"
-                inputMode="email"
-                value={form.email}
-                onChange={(e) => setField('email', e.currentTarget.value)}
-                error={errors.email}
-                autoComplete="email"
-                dir="ltr"
-              />
-              <PressInput
-                label={t.phoneLabel}
-                type="tel"
-                inputMode="tel"
-                value={form.phone}
-                onChange={(e) => setField('phone', e.currentTarget.value)}
-                error={errors.phone}
-                autoComplete="tel"
-                dir="ltr"
-              />
-              <PressInput
-                label={t.streetLabel}
-                value={form.street}
-                onChange={(e) => setField('street', e.currentTarget.value)}
-                error={errors.street}
-                autoComplete="address-line1"
-                className={styles.span2}
-              />
-              <PressInput
-                label={t.cityLabel}
-                value={form.city}
-                onChange={(e) => setField('city', e.currentTarget.value)}
-                error={errors.city}
-                autoComplete="address-level2"
-              />
-              <PressInput
-                label={t.zipLabel}
-                inputMode="numeric"
-                value={form.zip}
-                onChange={(e) => setField('zip', e.currentTarget.value)}
-                error={errors.zip}
-                autoComplete="postal-code"
-                dir="ltr"
-              />
-            </div>
-
-            <p className={styles.countryNote}>
-              <span aria-hidden className={styles.trustMark}>
-                ■
-              </span>
-              {t.countryNote}
-            </p>
-
-            {submitError ? (
-              <p className={styles.submitError} role="alert">
-                <span aria-hidden>✕ </span>
-                {submitError}
-              </p>
-            ) : null}
-
-            <div className={styles.actionBar}>
-              <NewsButton
-                variant="red"
-                size="lg"
-                onClick={handleCheckout}
-                disabled={submitting}
-                trailing={<span aria-hidden>{t.arrow}</span>}
-              >
-                {submitting ? t.submitting : t.checkoutCta(total)}
-              </NewsButton>
-              <Link href={`${localePrefix(locale)}/store`} className={styles.keepShopping}>
-                {t.keepShopping}
-              </Link>
-            </div>
-          </section>
+            <PressInput
+              label={t.emailLabel}
+              type="email"
+              inputMode="email"
+              value={form.email}
+              onChange={(e) => setField('email', e.currentTarget.value)}
+              error={errors.email}
+              autoComplete="email"
+              dir="ltr"
+            />
+            <PressInput
+              label={t.phoneLabel}
+              type="tel"
+              inputMode="tel"
+              value={form.phone}
+              onChange={(e) => setField('phone', e.currentTarget.value)}
+              error={errors.phone}
+              autoComplete="tel"
+              dir="ltr"
+            />
+            <PressInput
+              label={t.streetLabel}
+              value={form.street}
+              onChange={(e) => setField('street', e.currentTarget.value)}
+              error={errors.street}
+              autoComplete="address-line1"
+              className={styles.span2}
+            />
+            <PressInput
+              label={t.cityLabel}
+              value={form.city}
+              onChange={(e) => setField('city', e.currentTarget.value)}
+              error={errors.city}
+              autoComplete="address-level2"
+            />
+            <PressInput
+              label={t.zipLabel}
+              inputMode="numeric"
+              value={form.zip}
+              onChange={(e) => setField('zip', e.currentTarget.value)}
+              error={errors.zip}
+              autoComplete="postal-code"
+              dir="ltr"
+            />
+          </div>
         </div>
-      </div>
-    </div>
+
+        <p className={styles.countryNote}>{t.countryNote}</p>
+
+        {submitError ? (
+          <p className={styles.submitError} role="alert">
+            <span aria-hidden>✕ </span>
+            {submitError}
+          </p>
+        ) : null}
+
+        <div className={styles.actionBar}>
+          <button
+            type="button"
+            className={ctaClass}
+            data-tone="spot"
+            onClick={handleCheckout}
+            disabled={submitting}
+          >
+            {submitting ? t.submitting : t.checkoutCta(total)}
+            <Arrow />
+          </button>
+          <Link href={`${localePrefix(locale)}/store`} className={`${money.textLink} ${styles.keepShopping}`}>
+            {t.keepShopping}
+          </Link>
+        </div>
+      </Tile>
+    </Sheet>
   );
 }

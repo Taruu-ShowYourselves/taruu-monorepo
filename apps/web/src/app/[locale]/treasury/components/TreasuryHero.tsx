@@ -1,26 +1,26 @@
-'use client';
-
-import { motion } from 'framer-motion';
-import { NewsButton } from '@/components/press';
-import { useReducedMotion } from '@/hooks';
-import type { Locale } from '@/lib/i18n';
-import { easings } from '@sync/design-tokens/animations';
-import styles from './TreasuryHero.module.css';
+import type { ReactNode } from 'react';
 import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
-
-const EASE = easings.press;
-const WHATSAPP_LINK = WHATSAPP_FOUNDERS_LINK;
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Tile } from '@/components/press/bento/Tile';
+import { Cta, Display, Kicker, Lede, TitleSm } from '@/components/press/bento/type';
+import type { Locale } from '@/lib/i18n';
+import kit from '@/components/press/bento/Bento.module.css';
+import money from '@/components/press/money/Money.module.css';
+import styles from './TreasuryHero.module.css';
 
 interface RuleMeta {
   no: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
 }
 
 const RULES: RuleMeta[] = [
   {
     no: '01',
     icon: (
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden>
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden>
         <path
           d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"
           stroke="currentColor"
@@ -35,7 +35,7 @@ const RULES: RuleMeta[] = [
   {
     no: '02',
     icon: (
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden>
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden>
         <path
           d="M9 12.5l2.2 2.2L15.5 10"
           stroke="currentColor"
@@ -56,7 +56,7 @@ const RULES: RuleMeta[] = [
   {
     no: '03',
     icon: (
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden>
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden>
         <path
           d="M7 4h7l4 4v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"
           stroke="currentColor"
@@ -86,7 +86,6 @@ interface TreasuryHeroCopy {
   headlineRed: string;
   standfirst: string;
   foundersCta: string;
-  arrow: string;
   dateline: string;
   rulesHead: string;
   rules: { title: string; text: string }[];
@@ -101,7 +100,6 @@ const COPY: Record<Locale, TreasuryHeroCopy> = {
     standfirst:
       'הקרן הקהילתית פתוחה לבדיקה: כל הכנסה וכל הוצאה מתועדות בזמן אמת. הוצאות מעל סף מסוים דורשות אישור הקהילה, והקרן עוברת ביקורת חשבונאית עצמאית.',
     foundersCta: 'קבוצת המייסדים',
-    arrow: '←',
     dateline: 'כל הארץ · גיליון כלכלה',
     rulesHead: 'הקרן עומדת על שלושה עקרונות',
     rules: [
@@ -127,7 +125,6 @@ const COPY: Record<Locale, TreasuryHeroCopy> = {
     standfirst:
       'The community fund is open for inspection: every deposit and every expense is recorded in real time. Expenses above a set threshold require community approval, and the fund undergoes an independent accounting audit.',
     foundersCta: 'The founders’ group',
-    arrow: '→',
     dateline: 'Nationwide · Economics edition',
     rulesHead: 'The fund stands on three principles',
     rules: [
@@ -148,68 +145,72 @@ const COPY: Record<Locale, TreasuryHeroCopy> = {
   },
 };
 
+/** The ribbon's three lower areas, one rule each, in reading order. */
+const RULE_AREAS = ['ctrl', 'note', 'wide'] as const;
+const DECISION_PLATE = '/images/civic-engraving.png';
+
+/**
+ * /treasury's opening (docs/SITE_BENTO.md §5): a `ribbon`. The head carries
+ * the headline, the standfirst and the way to the founders; the decision's
+ * plate beside it; the fund's three rules underneath, the last on ink with
+ * the promise the rules keep.
+ */
 export function TreasuryHero({ locale = 'he' }: TreasuryHeroProps) {
-  const reduced = useReducedMotion();
   const t = COPY[locale];
+  const plate =
+    BENTO_COPY[locale].plates.find((p) => p.src === DECISION_PLATE) ?? BENTO_COPY[locale].rail;
 
   return (
-    <section className={styles.hero} aria-labelledby="treasury-hero-title">
-      <div className={styles.container}>
-        <header className={styles.head}>
-          <span className={styles.kicker}>
-            <span aria-hidden className={styles.kickerTick} />
-            {t.kicker}
-          </span>
+    <Sheet composition="ribbon" label={t.kicker}>
+      <Tile area="head" kind="paper" mark={1} className={styles.head}>
+        <Kicker>{t.kicker}</Kicker>
+        <Display className={money.display}>
+          {t.headline} <span className={money.red}>{t.headlineRed}</span>
+        </Display>
+        <Lede className={styles.standfirst}>{t.standfirst}</Lede>
+        <div className={`${money.actions} ${styles.actions}`}>
+          <Cta href={WHATSAPP_FOUNDERS_LINK} external onward>
+            {t.foundersCta}
+          </Cta>
+          <span className={styles.dateline}>{t.dateline}</span>
+        </div>
+        <Kicker as="h2" className={styles.rulesHead}>
+          {t.rulesHead}
+        </Kicker>
+      </Tile>
 
-          <h2 id="treasury-hero-title" className={styles.headline}>
-            {t.headline} <span className={styles.red}>{t.headlineRed}</span>
-          </h2>
+      <Tile area="media" kind="media" mark={2}>
+        <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+      </Tile>
 
-          <p className={styles.standfirst}>
-            {t.standfirst}
-          </p>
-
-          <div className={styles.actions}>
-            <NewsButton
-              href={WHATSAPP_LINK}
-              target="_blank"
-              rel="noopener noreferrer"
-              variant="red"
-              size="lg"
-              trailing={<span aria-hidden>{t.arrow}</span>}
-            >
-              {t.foundersCta}
-            </NewsButton>
-            <span className={styles.dateline}>{t.dateline}</span>
-          </div>
-        </header>
-
-        <span className={styles.rulesHead}>{t.rulesHead}</span>
-        <ul className={styles.rules}>
-          {RULES.map((rule, i) => (
-            <motion.li
-              key={t.rules[i].title}
-              className={styles.rule}
-              initial={reduced ? false : { opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-60px' }}
-              transition={{ duration: 0.4, ease: EASE, delay: 0.06 * i }}
-            >
+      {RULES.map((rule, i) => {
+        const area = RULE_AREAS[i];
+        const last = area === 'wide';
+        return (
+          <Tile
+            key={rule.no}
+            area={area}
+            kind={last ? 'ink' : 'paper'}
+            mark={i + 3}
+            className={`${styles.rule} ${last ? styles.inkRule : ''}`}
+          >
+            <span className={styles.ruleHead}>
               <span className={styles.ruleNo}>{rule.no}</span>
               <span className={styles.ruleIcon}>{rule.icon}</span>
-              <h3 className={styles.ruleTitle}>{t.rules[i].title}</h3>
-              <p className={styles.ruleText}>{t.rules[i].text}</p>
-            </motion.li>
-          ))}
-        </ul>
-
-        <p className={styles.trust}>
-          <span className={styles.trustMark} aria-hidden>
-            ₪
-          </span>
-          {t.trust}
-        </p>
-      </div>
-    </section>
+            </span>
+            <TitleSm>{t.rules[i].title}</TitleSm>
+            <Lede>{t.rules[i].text}</Lede>
+            {last ? (
+              <p className={styles.trust}>
+                <span className={styles.trustMark} aria-hidden>
+                  ₪
+                </span>
+                {t.trust}
+              </p>
+            ) : null}
+          </Tile>
+        );
+      })}
+    </Sheet>
   );
 }

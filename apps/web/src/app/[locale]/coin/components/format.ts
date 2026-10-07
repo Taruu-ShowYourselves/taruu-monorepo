@@ -1,21 +1,27 @@
 import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
+import type { Locale } from '@/lib/i18n';
+
 /**
- * Shared mono-tabular formatters for the BAGS market surface.
- * Hebrew locale, ILS, signed percentages.
+ * Shared mono-tabular formatters for the money pages: shekels and counts in
+ * the edition's own number format (the kit's `Figure` reads the same tags),
+ * and signed percentages.
  */
 
 export const WHATSAPP_LINK = WHATSAPP_FOUNDERS_LINK;
 
-export const formatCurrency = (amount: number): string =>
-  new Intl.NumberFormat('he-IL', {
+/** The Intl tag an edition formats its numbers in. */
+export const intlTagOf = (locale: Locale): string => (locale === 'he' ? 'he-IL' : 'en-IL');
+
+export const formatCurrency = (amount: number, locale: Locale = 'he'): string =>
+  new Intl.NumberFormat(intlTagOf(locale), {
     style: 'currency',
     currency: 'ILS',
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(Number.isFinite(amount) ? amount : 0);
 
-export const formatNumber = (num: number): string =>
-  new Intl.NumberFormat('he-IL').format(Number.isFinite(num) ? num : 0);
+export const formatNumber = (num: number, locale: Locale = 'he'): string =>
+  new Intl.NumberFormat(intlTagOf(locale)).format(Number.isFinite(num) ? num : 0);
 
 /**
  * Signed percentage from a decimal change (0.23 → "+23.0%").

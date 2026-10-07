@@ -118,5 +118,5 @@ export default async function RefundPage({ params }: PageProps) {
   const { locale } = await params;
   const t = COPY[locale];
   const intro = t.disclaimer ? `${t.disclaimer} ${t.intro}` : t.intro;
-  return <LegalPage locale={locale} title={t.title} intro={intro} updated={t.updated} sections={t.sections} />;
+  return <LegalPage locale={locale} route="refund" title={t.title} intro={intro} updated={t.updated} sections={t.sections} />;
 }

@@ -1,6 +1,5 @@
-import { Metadata } from 'next';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
+import type { Metadata } from 'next';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { TreasuryHero } from './components/TreasuryHero';
 import { TreasuryDashboard } from './components/TreasuryDashboard';
 import type { Locale } from '@/lib/i18n';
@@ -27,17 +26,18 @@ export async function generateMetadata({ params }: TreasuryPageProps): Promise<M
   return META[locale];
 }
 
+/**
+ * /treasury - the municipal fund (docs/SITE_BENTO.md §5, Money): a
+ * `ribbon` opening of the fund's rules, then the live board as a `mosaic`
+ * and its ledger as a `column`.
+ */
 export default async function TreasuryPage({ params }: TreasuryPageProps) {
   const { locale } = await params;
 
   return (
-    <>
-      <Header locale={locale} />
-      <main>
-        <TreasuryHero locale={locale} />
-        <TreasuryDashboard locale={locale} />
-      </main>
-      <Footer locale={locale} />
-    </>
+    <BentoMain page="treasury">
+      <TreasuryHero locale={locale} />
+      <TreasuryDashboard locale={locale} />
+    </BentoMain>
   );
 }

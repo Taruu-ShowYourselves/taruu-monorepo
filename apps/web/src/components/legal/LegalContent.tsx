@@ -1,15 +1,20 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent } from 'react';
+import { Tile } from '@/components/press/bento/Tile';
+import { Kicker, TitleSm } from '@/components/press/bento/type';
 import { useReducedMotion } from '@/hooks';
 import type { LegalSection } from './LegalPage';
 import styles from './LegalPage.module.css';
 
 interface LegalContentProps {
-  title: string;
-  intro?: string;
-  updated?: string;
   sections: LegalSection[];
+  updated?: string;
+  tocLabel: string;
+  tocAria: string;
+  /** The rail's and the document's region numbers in the wireframe print. */
+  railMark: number;
+  documentMark: number;
 }
 
 /** Stable, locale-agnostic anchor id for a section. */
@@ -18,12 +23,12 @@ function sectionId(index: number): string {
 }
 
 /**
- * Editorial imprint body for the shared legal layout: a grotesque masthead-style
- * title with mono dateline, a sticky mono section index, and a single serif
- * reading column with ink-ruled numbered sections. All motion is a hard clip
- * reveal that degrades cleanly under reduced-motion.
+ * A legal document's two live regions of its `column`: the tall rail (the
+ * index, which follows the reader, and the document's date) and the strip
+ * (the numbered sections). The index jumps without a hash change and moves
+ * focus to the section it opens.
  */
-export function LegalContent({ title, intro, updated, sections }: LegalContentProps) {
+export function LegalContent({ sections, updated, tocLabel, tocAria, railMark, documentMark }: LegalContentProps) {
   const reducedMotion = useReducedMotion();
   const ids = useMemo(() => sections.map((_, i) => sectionId(i)), [sections]);
   const [activeId, setActiveId] = useState<string>(ids[0] ?? '');
@@ -52,7 +57,7 @@ export function LegalContent({ title, intro, updated, sections }: LegalContentPr
     return () => observer.disconnect();
   }, [ids]);
 
-  const handleJump = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+  const handleJump = (e: MouseEvent<HTMLAnchorElement>, id: string) => {
     e.preventDefault();
     const el = document.getElementById(id);
     if (!el) return;
@@ -65,94 +70,62 @@ export function LegalContent({ title, intro, updated, sections }: LegalContentPr
   };
 
   return (
-    <div className={styles.layout}>
-      <header className={styles.header}>
-        <span className={styles.kicker}>
-          <span aria-hidden className={styles.kickerTick} />
-          מסמך משפטי · IMPRINT
-        </span>
+    <>
+      <Tile area="tall" kind="paper" mark={railMark} className={styles.rail}>
+        <div className={styles.railInner}>
+          {updated ? <p className={styles.updated}>{updated}</p> : null}
+          {sections.length > 1 ? (
+            <nav className={styles.toc} aria-label={tocAria}>
+              <Kicker as="h2">{tocLabel}</Kicker>
+              <ol className={styles.tocList}>
+                {sections.map((section, i) => {
+                  const id = ids[i];
+                  const isActive = id === activeId;
+                  return (
+                    <li key={id}>
+                      <a
+                        href={`#${id}`}
+                        onClick={(e) => handleJump(e, id)}
+                        className={styles.tocLink}
+                        aria-current={isActive ? 'true' : undefined}
+                      >
+                        {section.heading}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+          ) : null}
+        </div>
+      </Tile>
 
-        <h1 className={styles.title}>{title}</h1>
+      <Tile area="strip" kind="paper" mark={documentMark} as="article" className={styles.document}>
+        {sections.map((section, i) => {
+          const id = ids[i];
+          return (
+            <section key={id} id={id} tabIndex={-1} className={styles.section} aria-labelledby={`${id}-heading`}>
+              <TitleSm as="h2" id={`${id}-heading`}>
+                {section.heading}
+              </TitleSm>
 
-        <div className={styles.rule} aria-hidden />
+              {section.paragraphs?.map((p, j) => (
+                <p key={j} className={styles.paragraph}>
+                  {p}
+                </p>
+              ))}
 
-        {(intro || updated) && (
-          <div className={styles.standfirst}>
-            {intro && <p className={styles.intro}>{intro}</p>}
-            {updated && (
-              <p className={styles.updated}>
-                <span aria-hidden className={styles.updatedTick} />
-                {updated}
-              </p>
-            )}
-          </div>
-        )}
-      </header>
-
-      <div className={styles.body}>
-        {sections.length > 1 && (
-          <nav className={styles.toc} aria-label="ניווט בסעיפים">
-            <span className={styles.tocLabel}>בעמוד זה · INDEX</span>
-            <ol className={styles.tocList}>
-              {sections.map((section, i) => {
-                const id = ids[i];
-                const isActive = id === activeId;
-                return (
-                  <li key={id}>
-                    <a
-                      href={`#${id}`}
-                      onClick={(e) => handleJump(e, id)}
-                      className={styles.tocLink}
-                      aria-current={isActive ? 'true' : undefined}
-                      data-active={isActive || undefined}
-                    >
-                      <span className={styles.tocNum} aria-hidden>
-                        {String(i + 1).padStart(2, '0')}
-                      </span>
-                      <span className={styles.tocText}>{section.heading}</span>
-                    </a>
-                  </li>
-                );
-              })}
-            </ol>
-          </nav>
-        )}
-
-        <article className={styles.panel}>
-          {sections.map((section, i) => {
-            const id = ids[i];
-            return (
-              <section
-                key={id}
-                id={id}
-                tabIndex={-1}
-                className={styles.section}
-                aria-labelledby={`${id}-heading`}
-              >
-                <h2 id={`${id}-heading`} className={styles.heading}>
-                  {section.heading}
-                </h2>
-
-                {section.paragraphs?.map((p, j) => (
-                  <p key={j} className={styles.paragraph}>
-                    {p}
-                  </p>
-                ))}
-
-                {section.bullets && (
-                  <ul className={styles.bullets}>
-                    {section.bullets.map((b, k) => (
-                      <li key={k} className={styles.bullet}>
-                        {b}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            );
-          })}
-        </article>
-      </div>
-    </div>
+              {section.bullets && (
+                <ul className={styles.bullets}>
+                  {section.bullets.map((b, k) => (
+                    <li key={k}>{b}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          );
+        })}
+      </Tile>
+    </>
   );
 }

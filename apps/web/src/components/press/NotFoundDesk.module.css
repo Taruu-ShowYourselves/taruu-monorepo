@@ -1,0 +1,48 @@
+/*
+ * The 404's insides (docs/SITE_BENTO.md §5): the kit owns the `split` sheet,
+ * its tiles, type and actions; this file only sets the two languages' blocks
+ * and the ways back inside them.
+ */
+
+.text {
+  justify-content: flex-end;
+  gap: var(--space-5);
+}
+
+.block {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.display {
+  font-size: clamp(var(--text-3xl), 4vw, var(--text-5xl));
+}
+
+.second {
+  padding-block-start: var(--space-4);
+  border-block-start: var(--np-rule-hair) solid var(--np-ink);
+}
+
+.code {
+  justify-content: space-between;
+}
+
+.figure {
+  margin: 0;
+  font-size: clamp(var(--text-6xl), 9vw, var(--text-9xl));
+}
+
+.ways {
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.actions > a {
+  flex: 1 1 auto;
+}

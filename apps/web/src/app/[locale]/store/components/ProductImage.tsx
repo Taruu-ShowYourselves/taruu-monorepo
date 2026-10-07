@@ -3,52 +3,52 @@
 import { useState } from 'react';
 import styles from './ProductImage.module.css';
 
+/**
+ * How the photo sits:
+ *   card  a square frame in a catalogue card (the plates are square)
+ *   fill  the whole of a media tile, contained so the product is seen whole
+ */
+export type ProductImageSize = 'card' | 'fill';
+
 interface ProductImageProps {
   src: string;
   alt: string;
   name: string;
-  /** Visual emphasis: lead grid card vs large detail plate. */
-  size?: 'card' | 'detail';
+  size?: ProductImageSize;
   priority?: boolean;
 }
 
 /**
- * Hard-edged product plate. Renders the POD art when it loads; on a missing
- * or broken source falls back to an ink/halftone placeholder stamped with the
- * product name - never a broken-image glyph. Plain <img> (not next/image) so
- * onError works for arbitrary, possibly-absent press art.
+ * A product's real photo; an empty `alt` marks it decorative, beside its
+ * name. On a missing or broken source it falls back to an
+ * ink and halftone placeholder stamped with the product name, never a
+ * broken-image glyph. Plain <img> (not next/image) so onError works for
+ * arbitrary, possibly-absent print art.
  */
-export function ProductImage({
-  src,
-  alt,
-  name,
-  size = 'card',
-  priority,
-}: ProductImageProps) {
+export function ProductImage({ src, alt, name, size = 'card', priority }: ProductImageProps) {
   const [failed, setFailed] = useState(!src);
 
   if (failed) {
     return (
       <div
-        className={`${styles.placeholder} ${size === 'detail' ? styles.detail : styles.card}`}
-        role="img"
-        aria-label={alt}
+        className={`${styles.placeholder} ${styles[size]}`}
+        role={alt ? 'img' : undefined}
+        aria-label={alt || undefined}
+        aria-hidden={alt ? undefined : true}
       >
         <span aria-hidden className={styles.halftone} />
         <span className={styles.phName}>{name}</span>
-        <span aria-hidden className={styles.phMark}>■</span>
+        <span aria-hidden className={styles.phMark} />
       </div>
     );
   }
 
   return (
-    // Plain <img> (not next/image): POD art is external/optional and we need a
-    // graceful onError fallback to the press placeholder above.
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={src}
       alt={alt}
-      className={`${styles.img} ${size === 'detail' ? styles.detail : styles.card}`}
+      className={`${styles.img} ${styles[size]}`}
       loading={priority ? 'eager' : 'lazy'}
       onError={() => setFailed(true)}
     />

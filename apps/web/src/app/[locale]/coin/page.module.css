@@ -1,378 +1,244 @@
-/* ============================================================
-   Issue-Coin market index - brutalist tech-press
-   Mobile-first stacked cards → ≥768 ruled broadsheet table.
-   ============================================================ */
+/*
+ * /coin inside its tiles (docs/SITE_BENTO.md §5). The kit owns the sheets,
+ * tiles, type and actions; this file lays out only what sits inside them:
+ * the opening's words and rail, and the market's rows. The rows answer the
+ * width of their tile, not the viewport's, so the table reads the same in
+ * the slab and stacked on a phone.
+ */
 
-.page {
-  background: var(--np-paper);
-  min-block-size: 100vh;
-  padding-inline: var(--np-gutter);
-  padding-block: clamp(var(--space-6), 3vw, var(--space-12));
-  max-inline-size: var(--np-container);
-  margin-inline: auto;
+/* ---- the opening ------------------------------------------------------- */
+
+.lead {
+  justify-content: flex-end;
+  gap: var(--space-4);
 }
 
-/* ---------- Masthead-style header ---------- */
-.head {
-  padding-block-end: clamp(var(--space-4), 2vw, var(--space-7));
-  border-block-end: var(--np-rule-masthead) solid var(--np-ink);
-  margin-block-end: clamp(var(--space-5), 2vw, var(--space-8));
+.lead > p {
+  max-inline-size: 72ch;
 }
 
-.kicker {
-  display: inline-flex;
-  align-items: center;
+.figure {
+  margin: 0;
+}
+
+/* The count's label sits under its figure, at the foot of the spot. */
+.count {
+  justify-content: space-between;
+}
+
+.countFigure {
+  display: grid;
   gap: var(--space-2);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--np-red);
-}
-.kickerTick {
-  inline-size: 0.7em;
-  block-size: 0.7em;
-  background: var(--np-red);
 }
 
-.headline {
-  font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: clamp(var(--text-4xl), 5.5vw, var(--text-8xl));
-  line-height: 0.88;
-  letter-spacing: -0.04em;
-  color: var(--np-ink);
-  margin-block: var(--space-3) var(--space-4);
-  overflow-wrap: break-word;
-}
-.red {
-  color: var(--np-red);
+.ways {
+  justify-content: flex-end;
 }
 
-.standfirst {
-  font-family: var(--np-font-body);
-  font-size: clamp(var(--text-base), 0.5vw + 0.9rem, var(--text-xl));
-  line-height: 1.45;
-  color: var(--np-ink-soft);
-  max-inline-size: 62ch;
+.ways > a {
+  inline-size: 100%;
 }
 
-/* ---------- Filter bar ---------- */
-.filterBar {
-  display: flex;
-  flex-direction: column;
+/* The riso disc holds the head of the tile; the ways on sit at its foot. */
+.disc {
+  inline-size: var(--space-16);
+  block-size: var(--space-16);
+  margin-block-end: auto;
+}
+
+/* ---- the market's rail ------------------------------------------------- */
+
+.filter {
   gap: var(--space-2);
-  margin-block-end: clamp(var(--space-4), 2vw, var(--space-6));
-}
-.filterLabel {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--np-ink-faint);
-}
-.segmented {
-  overflow-x: auto;
 }
 
-@media (min-width: 768px) {
-  .filterBar {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--space-4);
-  }
+.filter > [role='group'] {
+  margin-block-start: var(--space-2);
 }
 
-/* ---------- Market ---------- */
+.total {
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+/* ---- the market -------------------------------------------------------- */
+
 .market {
-  border: var(--np-rule) solid var(--np-ink);
-  background: var(--np-paper-box);
+  gap: var(--space-4);
 }
 
-/* Column header - desktop only */
-.colHead {
+.table {
+  container-type: inline-size;
+}
+
+/* The column heads print only once the table has room for its columns. */
+.columns {
   display: none;
 }
 
 .rows {
-  list-style: none;
+  display: grid;
   margin: 0;
   padding: 0;
-}
-.rows > li + li .row {
-  border-block-start: var(--np-rule-hair) solid var(--np-ink);
+  list-style: none;
 }
 
-/* ---------- Mobile: stacked card row ---------- */
+.rows > li + li {
+  border-block-start: var(--np-rule-hair) solid var(--bento-hair);
+}
+
 .row {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-2);
-  padding: var(--space-4) var(--space-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-4) var(--space-2);
+  border-radius: var(--np-radius-card);
+  color: inherit;
   text-decoration: none;
-  color: var(--np-ink);
   transition: background var(--np-dur-snap) var(--np-ease);
 }
+
 .row:hover {
   background: var(--np-paper-2);
 }
 
-.cToken {
+.token {
+  grid-column: 1 / -1;
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   gap: var(--space-3);
   min-inline-size: 0;
 }
+
 .rank {
-  font-family: var(--np-font-mono);
-  font-weight: 800;
-  font-size: var(--text-lg);
-  color: var(--np-red);
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-}
-.tokenBlock {
-  min-inline-size: 0;
-}
-.symbol {
-  display: block;
-  font-family: var(--np-font-mono);
-  font-weight: 800;
+  flex: none;
+  font-family: var(--np-font-meta);
   font-size: var(--text-sm);
-  letter-spacing: 0.06em;
-  color: var(--np-ink-faint);
-}
-.issue {
-  display: block;
-  font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: var(--text-lg);
-  line-height: 1.05;
-  color: var(--np-ink);
-  overflow-wrap: break-word;
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--np-red-text);
 }
 
-.cMuni,
-.cChange,
-.cVol {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-  font-family: var(--np-font-mono);
+.name {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.symbol {
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-wider);
+  color: var(--np-ink-faint);
+}
+
+.issue {
+  font-family: var(--np-font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-snug);
+  overflow-wrap: anywhere;
+}
+
+.cell {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  font-family: var(--np-font-meta);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   color: var(--np-ink-soft);
+  overflow-wrap: anywhere;
 }
-.muniMobileLabel,
-.changeMobileLabel,
-.volMobileLabel {
+
+.cellLabel {
   font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--np-ink-faint);
 }
 
-.cRaised {
-  display: grid;
-  gap: var(--space-2);
-}
-.raisedNum {
-  font-family: var(--np-font-mono);
-  font-weight: 800;
-  font-size: var(--text-lg);
-  font-variant-numeric: tabular-nums;
+.raised {
+  font-weight: var(--font-weight-semibold);
   color: var(--np-ink);
-}
-.tallyTrack {
-  display: block;
-  block-size: 8px;
-  inline-size: 100%;
-  background: var(--np-paper-2);
-  border: var(--np-rule-hair) solid var(--np-ink);
-}
-.tallyFill {
-  display: block;
-  block-size: 100%;
-  background: var(--np-red);
 }
 
 .up {
-  color: var(--np-red);
-  font-weight: 800;
-}
-.down {
-  color: var(--np-ink);
-  font-weight: 800;
+  font-weight: var(--font-weight-bold);
+  color: var(--np-red-text);
 }
 
-/* ---------- ≥768: ruled broadsheet table with column rules ---------- */
-@media (min-width: 768px) {
-  .colHead {
+.down {
+  font-weight: var(--font-weight-bold);
+  color: var(--np-ink);
+}
+
+@container (min-width: 40rem) {
+  .columns,
+  .row {
+    grid-template-columns:
+      minmax(0, 2.6fr) minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, 0.8fr)
+      minmax(0, 1fr);
+    column-gap: var(--space-4);
+  }
+
+  .columns {
     display: grid;
-    grid-template-columns: 2.4fr 1fr 1.6fr 0.9fr 1.1fr;
-    gap: 0;
-    padding: var(--space-3) var(--space-4);
-    border-block-end: var(--np-rule-heavy) solid var(--np-ink);
-    background: var(--np-ink);
-  }
-  .colHead > span {
-    font-family: var(--np-font-mono);
+    padding: 0 var(--space-2) var(--space-2);
+    border-block-end: var(--np-rule) solid var(--np-ink);
+    font-family: var(--np-font-meta);
     font-size: var(--text-xs);
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--np-paper);
-    padding-inline: var(--space-2);
-  }
-  .colHead > span + span {
-    border-inline-start: var(--np-rule-hair) solid rgba(244, 241, 232, 0.3);
-  }
-  .chRaised,
-  .chChange,
-  .chVol {
-    text-align: start;
+    font-weight: var(--font-weight-semibold);
+    color: var(--np-ink-faint);
   }
 
   .row {
-    grid-template-columns: 2.4fr 1fr 1.6fr 0.9fr 1.1fr;
-    gap: 0;
-    align-items: center;
-    padding: var(--space-4) var(--space-4);
-  }
-  .row > span {
-    padding-inline: var(--space-2);
-    min-block-size: 100%;
-  }
-  .row > span + span {
-    border-inline-start: var(--np-rule-hair) solid var(--np-ink);
-    display: flex;
     align-items: center;
   }
 
-  .cMuni,
-  .cChange,
-  .cVol {
-    justify-content: flex-start;
+  .token {
+    grid-column: auto;
   }
-  .muniMobileLabel,
-  .changeMobileLabel,
-  .volMobileLabel {
-    display: none;
-  }
-  .cRaised {
-    align-content: center;
-  }
-  .issue {
-    font-size: var(--text-xl);
+
+  /* The heads carry the labels on a wide table; each row keeps them for
+     screen readers, out of sight. */
+  .cellLabel {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
-@media (min-width: 1024px) {
-  .issue {
-    font-size: var(--text-2xl);
-  }
-}
+/* ---- read states ------------------------------------------------------- */
 
-/* ---------- Skeletons ---------- */
-.skelRow {
-  pointer-events: none;
-}
-.skel {
-  display: block;
-  background: var(--np-paper-2);
-  border: var(--np-rule-hair) solid var(--np-paper-edge);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .skel {
-    animation: pulse 1.2s var(--np-ease) infinite;
-  }
-}
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.55;
-  }
-}
-.skelRank {
-  inline-size: 1.4em;
-  block-size: 1.4em;
-  flex-shrink: 0;
-}
-.skelSym {
-  inline-size: 4em;
-  block-size: 0.9em;
-  margin-block-end: var(--space-2);
-}
-.skelLine {
-  inline-size: 70%;
-  block-size: 1.4em;
-}
-.skelSm {
-  inline-size: 5em;
-  block-size: 1.2em;
-}
-.skelMd {
-  inline-size: 8em;
-  block-size: 1.2em;
-}
-
-/* ---------- Notice / error ---------- */
-.notice {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-5);
-  border: var(--np-rule) solid var(--np-ink);
-  background: var(--np-paper-box);
-}
-.noticeGlyph {
-  font-family: var(--np-font-mono);
-  font-weight: 800;
-  color: var(--np-red);
-  font-size: var(--text-xl);
-}
-.noticeText {
-  font-family: var(--np-font-body);
-  font-size: var(--text-base);
-  color: var(--np-ink-soft);
-}
-
-/* ---------- Empty / pre-launch ---------- */
-.empty {
-  border: var(--np-rule) solid var(--np-ink);
-  background: var(--np-paper-box);
-  padding: clamp(var(--space-6), 4vw, var(--space-16));
-  text-align: center;
+.skeletonRows {
   display: grid;
-  justify-items: center;
-  gap: var(--space-4);
+  gap: var(--space-5);
+  padding-block: var(--space-2);
 }
-.emptyGlyph {
-  font-family: var(--np-font-mono);
-  font-weight: 800;
-  font-size: var(--text-4xl);
-  color: var(--np-red);
-  line-height: 1;
+
+.skeletonRow {
+  display: grid;
+  gap: var(--space-2);
 }
-.emptyTitle {
-  font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: clamp(var(--text-2xl), 3.5vw, var(--text-4xl));
-  line-height: 0.95;
-  letter-spacing: -0.03em;
-  color: var(--np-ink);
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
 }
-.emptyText {
-  font-family: var(--np-font-body);
-  font-size: var(--text-lg);
-  line-height: 1.45;
-  color: var(--np-ink-soft);
-  max-inline-size: 48ch;
+
+.empty > p {
+  max-inline-size: 52ch;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row {
+    transition: none;
+  }
 }

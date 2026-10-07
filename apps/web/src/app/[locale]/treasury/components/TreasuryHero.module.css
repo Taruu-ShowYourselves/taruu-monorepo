@@ -1,184 +1,98 @@
-.hero {
-  background: var(--np-paper);
-  padding-inline: var(--np-gutter);
-  padding-block: clamp(var(--space-8), 6vw, var(--space-16)) clamp(var(--space-6), 3vw, var(--space-10));
-}
+/*
+ * /treasury's opening inside its tiles (docs/SITE_BENTO.md §5). The kit
+ * owns the ribbon, its tiles, type and actions; this file lays out only the
+ * head's lines and the three rules.
+ */
 
-.container {
-  width: 100%;
-  max-width: var(--np-container);
-  margin-inline: auto;
-}
-
-/* ---------- Masthead-style head ---------- */
 .head {
-  max-width: 62ch;
-}
-
-.kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--np-red);
-}
-.kickerTick {
-  inline-size: 0.7em;
-  block-size: 0.7em;
-  background: var(--np-red);
-}
-
-.headline {
-  font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: clamp(var(--text-4xl), 5.5vw, var(--text-8xl));
-  line-height: 0.88;
-  letter-spacing: -0.04em;
-  color: var(--np-ink);
-  margin-block: var(--space-3) var(--space-4);
-  overflow-wrap: break-word;
-}
-.red {
-  color: var(--np-red);
+  gap: var(--space-4);
 }
 
 .standfirst {
-  font-family: var(--np-font-body);
-  font-size: clamp(var(--text-base), 0.5vw + 0.9rem, var(--text-xl));
-  line-height: 1.45;
-  color: var(--np-ink-soft);
+  max-inline-size: 60ch;
 }
 
 .actions {
-  display: flex;
   align-items: center;
-  gap: var(--space-5);
-  flex-wrap: wrap;
-  margin-block-start: var(--space-6);
 }
 
 .dateline {
-  font-family: var(--np-font-mono);
+  font-family: var(--np-font-meta);
   font-size: var(--text-xs);
-  letter-spacing: 0.06em;
+  font-weight: var(--font-weight-semibold);
   color: var(--np-ink-faint);
 }
 
-/* ---------- Principles ("rules") ---------- */
+/* The rules' heading closes the head, over the row of rules below it. */
 .rulesHead {
-  display: block;
-  margin-block-start: clamp(var(--space-8), 5vw, var(--space-12));
-  padding-block-end: var(--space-2);
-  border-block-end: var(--np-rule-heavy) solid var(--np-ink);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--np-ink);
+  margin-block-start: auto;
+  padding-block-start: var(--space-3);
+  border-block-start: var(--np-rule-hair) solid var(--bento-hair);
 }
 
-.rules {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: 1fr;
-}
+/* ---- the rules ---------------------------------------------------------- */
 
 .rule {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-areas:
-    'no    icon'
-    'title title'
-    'text  text';
-  align-items: start;
-  column-gap: var(--space-3);
-  row-gap: var(--space-2);
-  padding-block: var(--space-5);
-  border-block-end: var(--np-rule-hair) solid var(--np-ink);
+  gap: var(--space-3);
+}
+
+.ruleHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .ruleNo {
-  grid-area: no;
-  font-family: var(--np-font-mono);
-  font-weight: 800;
-  font-size: var(--text-lg);
-  color: var(--np-red);
-  line-height: 1;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--np-red-text);
 }
 
 .ruleIcon {
-  grid-area: icon;
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  color: var(--np-ink);
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--space-10);
+  block-size: var(--space-10);
+  border: var(--np-rule-hair) solid currentColor;
+  border-radius: var(--np-radius-pill);
 }
 
-.ruleTitle {
-  grid-area: title;
-  font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: var(--text-xl);
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: var(--np-ink);
+.ruleIcon svg {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
 }
 
-.ruleText {
-  grid-area: text;
-  font-family: var(--np-font-body);
-  font-size: var(--text-base);
-  line-height: 1.5;
-  color: var(--np-ink-soft);
+.inkRule .ruleNo {
+  color: inherit;
 }
 
-/* ---------- Trust line ---------- */
+/* The promise the rules keep, at the foot of the last. */
 .trust {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin-block-start: var(--space-6);
-  font-family: var(--np-font-mono);
+  margin: 0;
+  margin-block-start: auto;
+  padding-block-start: var(--space-4);
+  border-block-start: var(--np-rule-hair) solid currentColor;
   font-size: var(--text-sm);
-  letter-spacing: 0.02em;
-  color: var(--np-ink-soft);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-snug);
 }
 
 .trustMark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 1.9rem;
-  block-size: 1.9rem;
-  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--space-10);
+  block-size: var(--space-10);
+  border-radius: var(--np-radius-pill);
   background: var(--np-red);
   color: var(--np-paper);
   font-family: var(--np-font-display);
-  font-weight: 900;
-}
-
-/* ---------- Broadsheet: principles as 3-col ledger with column rules ---------- */
-@media (min-width: 768px) {
-  .rules {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .rule {
-    grid-template-areas:
-      'no    icon'
-      'title title'
-      'text  text';
-    padding-inline: clamp(var(--space-4), 2vw, var(--space-7));
-    border-block-end: 0;
-    border-block-start: var(--np-rule) solid var(--np-ink);
-  }
-  .rule + .rule {
-    border-inline-start: var(--np-rule-hair) solid var(--np-ink);
-  }
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-extrabold);
 }

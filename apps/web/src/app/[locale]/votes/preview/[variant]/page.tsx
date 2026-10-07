@@ -1,7 +1,6 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { Masthead } from '@/components/press';
-import { Colophon } from '@/components/press/sections';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { CivicVotesDesk, VariantSwitcher } from '@/components/press/sections/civic-votes';
 import { isLivingConsensusEnabled } from '@/lib/features/living-consensus';
 import { VOTE_VARIANTS, isVoteVariant } from '@/lib/living-consensus/civic-votes';
@@ -25,28 +24,25 @@ const single = (value: string | string[] | undefined) =>
 /**
  * /votes/preview/{next|closing|there-here|concerns|headline|agenda} - one variant of
  * the civic votes section in the homepage's slot (docs/CIVIC_VOTES_SECTION.md
- * §6). Behind the Living Consensus gate.
+ * §6). Behind the Living Consensus gate. The bar and the colophon are the
+ * locale layout's (docs/SITE_BENTO.md §3).
  */
 export default async function VotesPreviewPage({ params, searchParams }: VotesPreviewProps) {
   const [{ locale, variant }, query] = await Promise.all([params, searchParams]);
   if (!isLivingConsensusEnabled() || !isVoteVariant(variant)) notFound();
 
   return (
-    <div className="np-page">
-      <main>
-        <Masthead locale={locale} />
-        <VariantSwitcher locale={locale} current={variant} scope={single(query.scope)} />
-        <CivicVotesDesk
-          locale={locale}
-          variant={variant}
-          scope={single(query.scope)}
-          topic={single(query.topic)}
-          concerns={single(query.cat)}
-          query={single(query.q)}
-          path={`${localePrefix(locale)}/votes/preview/${variant}`}
-        />
-      </main>
-      <Colophon locale={locale} />
-    </div>
+    <BentoMain page="votes-preview">
+      <VariantSwitcher locale={locale} current={variant} scope={single(query.scope)} />
+      <CivicVotesDesk
+        locale={locale}
+        variant={variant}
+        scope={single(query.scope)}
+        topic={single(query.topic)}
+        concerns={single(query.cat)}
+        query={single(query.q)}
+        path={`${localePrefix(locale)}/votes/preview/${variant}`}
+      />
+    </BentoMain>
   );
 }

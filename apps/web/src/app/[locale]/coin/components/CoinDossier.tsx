@@ -1,13 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { NewsButton, SealCard } from '@/components/press';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { SealCard } from '@/components/press';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { DotDisc, Figure } from '@/components/press/bento/parts';
+import { BigFigure, Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
+import { Notice, Skeleton, Tally } from '@/components/press/money/Tally';
 import { MunicipalityLink } from '@/components/uikit/municipality-link';
-import type { Locale } from '@/lib/i18n';
+import { localePrefix, type Locale } from '@/lib/i18n';
 import { WHATSAPP_LINK, formatCurrency, formatNumber } from './format';
+import { Shekels } from './Shekels';
+import kit from '@/components/press/bento/Bento.module.css';
+import money from '@/components/press/money/Money.module.css';
 import styles from '../[id]/page.module.css';
-import { localePrefix } from '@/lib/i18n';
 
 interface IssueCoin {
   id: string;
@@ -42,6 +52,22 @@ interface VoteInfo {
   municipality?: string;
   status?: string;
 }
+
+/**
+ * The dossier's reads. `missing` is a vote with no BAG (or no such vote);
+ * `error` is a read that failed. A failed holders read leaves the coin
+ * standing and withholds only the ledger.
+ */
+type DossierRead =
+  | { readonly status: 'loading' }
+  | { readonly status: 'error' }
+  | { readonly status: 'missing' }
+  | {
+      readonly status: 'ready';
+      readonly coin: IssueCoin;
+      readonly vote: VoteInfo | null;
+      readonly holders: readonly Holder[] | null;
+    };
 
 interface CoinDossierProps {
   voteId: string;
@@ -90,7 +116,6 @@ interface CoinDossierCopy {
   colInvested: string;
   residentTag: string;
   externalTag: string;
-  arrow: string;
 }
 
 const COPY: Record<Locale, CoinDossierCopy> = {
@@ -144,7 +169,6 @@ const COPY: Record<Locale, CoinDossierCopy> = {
     colInvested: 'הושקע · ₪',
     residentTag: 'תושב מאומת',
     externalTag: 'חיצוני',
-    arrow: '←',
   },
   en: {
     statusLabels: {
@@ -196,20 +220,42 @@ const COPY: Record<Locale, CoinDossierCopy> = {
     colInvested: 'Invested · ₪',
     residentTag: 'Verified resident',
     externalTag: 'External',
-    arrow: '→',
   },
 };
 
-const toILS = (agorot: number): number => (Number.isFinite(agorot) ? agorot / 100 : 0);
+const LEDGER_TITLE_ID = 'coin-ledger-title';
 
+/** Agorot to shekels; null when the read carried no number. */
+const toILS = (agorot: number): number | null => (Number.isFinite(agorot) ? agorot / 100 : null);
+
+/** A count the API sends as a string or a number; '-' only where it sent none. */
+const countOf = (value: string | number | null | undefined, locale: Locale): string => {
+  const n = value === null || value === undefined ? Number.NaN : Number(value);
+  return Number.isFinite(n) ? formatNumber(n, locale) : '-';
+};
+
+/** A response's JSON, or null when the body is not JSON. */
+async function jsonOf(res: Response): Promise<unknown> {
+  try {
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+const plateOf = (locale: Locale, src: string) =>
+  BENTO_COPY[locale].plates.find((plate) => plate.src === src) ?? BENTO_COPY[locale].rail;
+const LOCAL_PLATE = '/press/routes/route-local.webp';
+
+/**
+ * One BAG's dossier in the bento print (docs/SITE_BENTO.md §5): a `ribbon`
+ * (its name, the plate, the raise on spot, the counts, the ask to back it)
+ * over a `split` (the holders' ledger, the mint, how it works). A vote with
+ * no BAG, or a failed read, prints a `split` opening that says which.
+ */
 export function CoinDossier({ voteId, locale = 'he' }: CoinDossierProps) {
   const t = COPY[locale];
-  const [coin, setCoin] = useState<IssueCoin | null>(null);
-  const [vote, setVote] = useState<VoteInfo | null>(null);
-  const [holders, setHolders] = useState<Holder[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [notFound, setNotFound] = useState(false);
+  const [read, setRead] = useState<DossierRead>({ status: 'loading' });
 
   useEffect(() => {
     let cancelled = false;
@@ -223,181 +269,170 @@ export function CoinDossier({ voteId, locale = 'he' }: CoinDossierProps) {
 
         if (cancelled) return;
 
-        if (coinRes.ok) {
-          const data = await coinRes.json();
-          if (!data.issueCoin) {
-            setNotFound(true);
-          } else {
-            setCoin(data.issueCoin);
-          }
-        } else {
-          setNotFound(true);
+        // No such vote is a missing BAG; any other failure is a failed read.
+        if (coinRes.status === 404) {
+          setRead({ status: 'missing' });
+          return;
+        }
+        if (!coinRes.ok) {
+          setRead({ status: 'error' });
+          return;
+        }
+        const coinData = (await jsonOf(coinRes)) as { issueCoin?: IssueCoin | null } | null;
+        if (coinData === null) throw new Error('unreadable coin');
+        if (!coinData.issueCoin) {
+          if (!cancelled) setRead({ status: 'missing' });
+          return;
         }
 
-        if (holdersRes.ok) {
-          const data = await holdersRes.json();
-          if (!cancelled) setHolders(Array.isArray(data.holders) ? data.holders : []);
-        }
+        const holdersData = holdersRes.ok
+          ? ((await jsonOf(holdersRes)) as { holders?: unknown } | null)
+          : null;
+        const holders = Array.isArray(holdersData?.holders) ? (holdersData.holders as Holder[]) : null;
 
-        if (voteRes.ok) {
-          const data = await voteRes.json();
-          const v = data?.vote ?? data;
-          if (!cancelled && v) {
-            setVote({
-              title: v.title,
-              municipality: v.municipality ?? v.municipalityId ?? v.municipality_id,
-              status: v.status,
-            });
-          }
-        }
+        const voteData = voteRes.ok
+          ? ((await jsonOf(voteRes)) as { vote?: Record<string, unknown> } & Record<string, unknown> | null)
+          : null;
+        const v = voteData?.vote ?? voteData;
+        const vote: VoteInfo | null = v
+          ? {
+              title: v.title as string | undefined,
+              municipality: (v.municipality ?? v.municipalityId ?? v.municipality_id) as string | undefined,
+              status: v.status as string | undefined,
+            }
+          : null;
+
+        if (!cancelled) setRead({ status: 'ready', coin: coinData.issueCoin, vote, holders });
       } catch {
-        if (!cancelled) setError(t.loadError);
-      } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setRead({ status: 'error' });
       }
     }
     load();
     return () => {
       cancelled = true;
     };
-  }, [voteId, t.loadError]);
+  }, [voteId]);
 
-  if (loading) return <DossierSkeleton locale={locale} />;
-
-  if (error) {
-    return (
-      <section className={styles.page}>
-        <DossierNotice message={error} />
-        <BackLink locale={locale} />
-      </section>
-    );
+  switch (read.status) {
+    case 'loading':
+      return <DossierLoading voteId={voteId} locale={locale} t={t} />;
+    case 'error':
+      return (
+        <DossierMessage locale={locale} t={t} backLabel={t.crumb}>
+          <Notice>{t.loadError}</Notice>
+        </DossierMessage>
+      );
+    case 'missing':
+      return (
+        <DossierMessage locale={locale} t={t} title={t.emptyTitle} backLabel={t.emptyMarketCta}>
+          <Lede>{t.emptyText}</Lede>
+        </DossierMessage>
+      );
+    case 'ready':
+      return <Dossier read={read} voteId={voteId} locale={locale} t={t} />;
   }
+}
 
-  if (notFound || !coin) {
-    return (
-      <section className={styles.page}>
-        <div className={styles.empty}>
-          <span className={styles.emptyGlyph} aria-hidden>
-            ▍
-          </span>
-          <h2 className={styles.emptyTitle}>{t.emptyTitle}</h2>
-          <p className={styles.emptyText}>
-            {t.emptyText}
-          </p>
-          <div className={styles.emptyActions}>
-            <NewsButton href={`${localePrefix(locale)}/coin`} variant="ink" size="md">
-              {t.emptyMarketCta}
-            </NewsButton>
-            <NewsButton
-              href={WHATSAPP_LINK}
-              target="_blank"
-              rel="noopener noreferrer"
-              variant="red"
-              size="md"
-              trailing={<span aria-hidden>{t.arrow}</span>}
-            >
-              {t.foundersCta}
-            </NewsButton>
-          </div>
-        </div>
-      </section>
-    );
-  }
+/* ---------- The dossier ---------- */
 
-  const raisedILS = toILS(coin.totalValueILS);
+interface DossierProps {
+  readonly read: Extract<DossierRead, { status: 'ready' }>;
+  readonly voteId: string;
+  readonly locale: Locale;
+  readonly t: CoinDossierCopy;
+}
+
+function Dossier({ read, voteId, locale, t }: DossierProps) {
+  const { coin, vote, holders } = read;
+  const { withheld, rail } = BENTO_COPY[locale];
+  const local = plateOf(locale, LOCAL_PLATE);
+  const prefix = localePrefix(locale);
   const live = coin.tradingEnabled && !coin.isFrozen;
-  const statusLabel = vote?.status ? t.statusLabels[vote.status] ?? vote.status : '-';
+  const statusLabel = vote?.status ? t.statusLabels[vote.status] ?? vote.status : null;
+  const holderCount = countOf(coin.holderCount, locale);
+  const supply = countOf(coin.totalSupply, locale);
 
   return (
-    <section className={styles.page}>
-      {/* Header */}
-      <header className={styles.head}>
-        <Link className={styles.crumb} href={`${localePrefix(locale)}/coin`}>
-          {t.crumb}
-        </Link>
-        <span className={styles.kicker}>
-          <span aria-hidden className={styles.kickerTick} />
-          {t.kicker}
-        </span>
-        <h1 className={styles.headline}>
-          {coin.tokenName} <span className={styles.symbol}>{coin.tokenSymbol}</span>
-        </h1>
-        <div className={styles.subline}>
-          <span className={styles.subTitle}>{vote?.title ?? '-'}</span>
-          <span className={styles.subMeta}>
-            <MunicipalityLink name={vote?.municipality} fallback="-" />
-            <span className={styles.sep} aria-hidden>
-              ■
-            </span>
-            <span>{statusLabel}</span>
-            <span className={styles.sep} aria-hidden>
-              ■
-            </span>
-            <span className={live ? styles.tradeLive : styles.tradeFrozen}>
-              {live ? t.tradeLive : t.tradeFrozen}
-            </span>
-          </span>
-        </div>
-      </header>
+    <>
+      <Sheet composition="ribbon" label={`${coin.tokenName} ${coin.tokenSymbol}`}>
+        <Tile area="head" kind="paper" mark={1} className={styles.head}>
+          <Link className={styles.crumb} href={`${prefix}/coin`}>
+            {t.crumb}
+          </Link>
+          <Kicker>{t.kicker}</Kicker>
+          <Display className={money.display}>
+            {coin.tokenName} <span className={styles.symbol}>{coin.tokenSymbol}</span>
+          </Display>
+          <div className={styles.subline}>
+            {vote?.title ? (
+              <p className={styles.voteTitle}>
+                <bdi>{vote.title}</bdi>
+              </p>
+            ) : null}
+            <p className={styles.meta}>
+              {vote?.municipality ? (
+                <MunicipalityLink name={vote.municipality} locale={locale} className={styles.metaLink} />
+              ) : null}
+              {statusLabel ? <span>{statusLabel}</span> : null}
+              <Tag>{live ? t.tradeLive : t.tradeFrozen}</Tag>
+            </p>
+          </div>
+        </Tile>
 
-      {/* Stats grid */}
-      <dl className={styles.stats}>
-        <Stat label={t.statRaised} value={formatCurrency(raisedILS)} accent />
-        <Stat label={t.statHolders} value={formatNumber(coin.holderCount)} />
-        <Stat
-          label={t.statSupply}
-          value={coin.totalSupply ? formatNumber(Number(coin.totalSupply)) : '-'}
-        />
-        <Stat
-          label={t.statPurchased}
-          value={coin.totalPurchased ? formatNumber(Number(coin.totalPurchased)) : '-'}
-        />
-      </dl>
+        <Tile area="media" kind="media" mark={2}>
+          <RisoField src={fieldSrcOf(rail.src, rail.alt)} alt={rail.alt} className={kit.field} />
+        </Tile>
 
-      {/* Back this BAG - primary action (links out to bags.fm) */}
-      <section className={styles.back}>
-        <div className={styles.backCopy}>
-          <span className={styles.backKicker}>
-            <span aria-hidden className={styles.kickerTick} />
-            {t.backKicker}
-          </span>
+        <Tile area="ctrl" kind="spot" mark={3} className={styles.stat}>
+          <Kicker>{t.statRaised}</Kicker>
+          <BigFigure className={money.amount}>
+            <Shekels value={toILS(coin.totalValueILS)} locale={locale} withheld={withheld} />
+          </BigFigure>
+        </Tile>
+
+        <Tile area="note" kind="paper" mark={4} className={styles.stat}>
+          <Tally
+            rows={[
+              { label: t.statHolders, value: holderCount },
+              { label: t.statSupply, value: supply },
+              { label: t.statPurchased, value: countOf(coin.totalPurchased, locale) },
+            ]}
+          />
+        </Tile>
+
+        <Tile area="wide" kind="ink" mark={5} className={styles.back}>
+          <Kicker>{t.backKicker}</Kicker>
           <p className={styles.backLine}>
-            {t.backLine1}{' '}
-            <strong className={styles.backStrong}>
-              {t.backStrong}
-            </strong>{' '}
-            {t.backLine2}
+            {t.backLine1} <strong>{t.backStrong}</strong> {t.backLine2}
           </p>
-          <p className={styles.backNote}>
-            {t.backNote}
-          </p>
-        </div>
-        <div className={styles.backAction}>
-          {live && coin.tokenMint ? (
-            <NewsButton
-              href={`https://bags.fm/${coin.tokenMint}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              variant="red"
-              size="lg"
-              trailing={<span aria-hidden>↗</span>}
-            >
-              {t.backCta}
-            </NewsButton>
-          ) : (
-            <div className={styles.backDisabled}>
-              <span aria-hidden>□</span>{' '}
-              {coin.isFrozen ? t.backFrozen : t.backNotOpen}
-            </div>
-          )}
-        </div>
-      </section>
+          <Lede>{t.backNote}</Lede>
+          <div className={money.push}>
+            {live && coin.tokenMint ? (
+              <Cta href={`https://bags.fm/${coin.tokenMint}`} external tone="secondary" onward>
+                {t.backCta}
+              </Cta>
+            ) : (
+              <p className={styles.closed}>
+                <span aria-hidden>□</span> {coin.isFrozen ? t.backFrozen : t.backNotOpen}
+              </p>
+            )}
+          </div>
+        </Tile>
+      </Sheet>
 
-      {/* Layout: seal + holders */}
-      <div className={styles.body}>
-        {/* On-chain mint */}
-        <div className={styles.colSeal}>
-          <h2 className={styles.sectionTitle}>{t.mintTitle}</h2>
+      <Sheet composition="split" label={t.ledgerTitle}>
+        <Tile area="slab" kind="paper" mark={1} className={styles.ledger}>
+          <div className={styles.ledgerHead}>
+            <Title id={LEDGER_TITLE_ID}>{t.ledgerTitle}</Title>
+            <span className={styles.ledgerCount}>
+              <Figure value={holders === null ? null : holders.length} locale={locale} withheld={withheld} />
+            </span>
+          </div>
+          <HoldersLedger holders={holders} locale={locale} t={t} />
+        </Tile>
+
+        <Tile area="a" kind="paper" mark={2} className={styles.mint}>
+          <TitleSm as="h2">{t.mintTitle}</TitleSm>
           {coin.tokenMint ? (
             <SealCard
               hash={coin.tokenMint}
@@ -405,136 +440,197 @@ export function CoinDossier({ voteId, locale = 'he' }: CoinDossierProps) {
               href={`https://solscan.io/token/${coin.tokenMint}`}
               locale={locale}
               meta={[
-                {
-                  label: t.sealSupply,
-                  value: coin.totalSupply ? formatNumber(Number(coin.totalSupply)) : '-',
-                },
-                { label: t.sealHolders, value: formatNumber(coin.holderCount) },
+                { label: t.sealSupply, value: supply },
+                { label: t.sealHolders, value: holderCount },
                 { label: t.sealStatus, value: live ? t.sealTrading : t.sealFrozen },
               ]}
             />
           ) : (
-            <div className={styles.noMint}>
-              <p>{t.noMint}</p>
-            </div>
+            <p className={styles.quiet}>{t.noMint}</p>
           )}
+        </Tile>
 
-          {/* How it works */}
-          <div className={styles.explainer}>
-            <h3 className={styles.explainerTitle}>{t.explainerTitle}</h3>
-            <p className={styles.explainerText}>
-              {t.explainerText}
-            </p>
-            <div className={styles.explainerLinks}>
-              <NewsButton href={`${localePrefix(locale)}/votes/${voteId}`} variant="red" size="md" trailing={<span aria-hidden>{t.arrow}</span>}>
-                {t.voteCta}
-              </NewsButton>
-              <Link href={`${localePrefix(locale)}/economics`} className={styles.textLink}>
-                {t.economicsLink}
-              </Link>
-            </div>
-          </div>
-        </div>
+        <Explainer voteId={voteId} locale={locale} t={t} />
 
-        {/* Holders ledger */}
-        <div className={styles.colHolders}>
-          <h2 className={styles.sectionTitle}>
-            {t.ledgerTitle}
-            <span className={styles.holderCount}>{formatNumber(holders.length)}</span>
-          </h2>
-
-          {holders.length === 0 ? (
-            <div className={styles.ledgerEmpty}>
-              <span aria-hidden>□</span> {t.ledgerEmpty}
-            </div>
-          ) : (
-            <div className={styles.ledger}>
-              <div className={styles.ledgerHead} aria-hidden>
-                <span>{t.colHolder}</span>
-                <span>{t.colAmount}</span>
-                <span>{t.colInvested}</span>
-              </div>
-              <ul className={styles.ledgerRows}>
-                {holders.map((h) => (
-                  <li key={h.id} className={styles.ledgerRow}>
-                    <span className={styles.holderName}>
-                      <span
-                        className={h.isLocalResident ? styles.resident : styles.external}
-                        aria-hidden
-                      >
-                        {h.isLocalResident ? '✓' : '·'}
-                      </span>
-                      {h.displayName}
-                      <span className={styles.holderTag}>
-                        {h.isLocalResident ? t.residentTag : t.externalTag}
-                      </span>
-                    </span>
-                    <span className={styles.holderAmount}>
-                      {formatNumber(Number(h.tokenAmount))}
-                    </span>
-                    <span className={styles.holderInvested}>
-                      {formatCurrency(toILS(h.investedILS))}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      </div>
-    </section>
+        <Tile area="b" kind="media" mark={4}>
+          <RisoField src={fieldSrcOf(local.src, local.alt)} alt={local.alt} className={kit.field} />
+        </Tile>
+      </Sheet>
+    </>
   );
 }
 
-/* ---------- Pieces ---------- */
-
-function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+/** How a BAG works, and the ways to its vote and to the economics: words, not a read. */
+function Explainer({ voteId, locale, t }: { readonly voteId: string; readonly locale: Locale; readonly t: CoinDossierCopy }) {
+  const prefix = localePrefix(locale);
   return (
-    <div className={`${styles.stat} ${accent ? styles.statAccent : ''}`}>
-      <dt className={styles.statLabel}>{label}</dt>
-      <dd className={styles.statValue}>{value}</dd>
+    <Tile area="text" kind="paper" mark={3} className={styles.explainer}>
+      <TitleSm as="h2">{t.explainerTitle}</TitleSm>
+      <Lede>{t.explainerText}</Lede>
+      <div className={`${money.actions} ${money.push} ${styles.explainerWays}`}>
+        <Cta href={`${prefix}/votes/${voteId}`} onward>
+          {t.voteCta}
+        </Cta>
+        <Link href={`${prefix}/economics`} className={`${money.textLink} ${styles.inlineLink}`}>
+          {t.economicsLink}
+        </Link>
+      </div>
+    </Tile>
+  );
+}
+
+function HoldersLedger({
+  holders,
+  locale,
+  t,
+}: {
+  readonly holders: readonly Holder[] | null;
+  readonly locale: Locale;
+  readonly t: CoinDossierCopy;
+}) {
+  if (holders === null) return <Notice>{t.loadError}</Notice>;
+  if (holders.length === 0) {
+    return (
+      <p className={styles.quiet}>
+        <span aria-hidden>□</span> {t.ledgerEmpty}
+      </p>
+    );
+  }
+  return (
+    <div className={styles.table}>
+      <div className={styles.columns} aria-hidden>
+        <span>{t.colHolder}</span>
+        <span>{t.colAmount}</span>
+        <span>{t.colInvested}</span>
+      </div>
+      <ul className={styles.rows} aria-labelledby={LEDGER_TITLE_ID}>
+        {holders.map((h) => {
+          const invested = toILS(h.investedILS);
+          return (
+            <li key={h.id} className={styles.holder}>
+              <span className={styles.who}>
+                <span className={styles.holderName}>
+                  <bdi>{h.displayName}</bdi>
+                </span>
+                <Tag dot={h.isLocalResident}>{h.isLocalResident ? t.residentTag : t.externalTag}</Tag>
+              </span>
+              <span className={styles.cell}>
+                <span className={styles.cellLabel}>{t.colAmount}</span>
+                <span>{countOf(h.tokenAmount, locale)}</span>
+              </span>
+              <span className={styles.cell}>
+                <span className={styles.cellLabel}>{t.colInvested}</span>
+                <span>{invested === null ? '-' : formatCurrency(invested, locale)}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
 
-function BackLink({ locale }: { locale: Locale }) {
-  return (
-    <Link className={styles.crumb} href={`${localePrefix(locale)}/coin`}>
-      {COPY[locale].crumb}
-    </Link>
-  );
-}
+/* ---------- States ---------- */
 
-function DossierNotice({ message }: { message: string }) {
+/** The dossier's shape while its reads are in flight: every figure a placeholder. */
+function DossierLoading({ voteId, locale, t }: { readonly voteId: string; readonly locale: Locale; readonly t: CoinDossierCopy }) {
+  const { rail } = BENTO_COPY[locale];
+  const local = plateOf(locale, LOCAL_PLATE);
   return (
-    <div className={styles.notice}>
-      <span className={styles.noticeGlyph} aria-hidden>
-        ✕
-      </span>
-      <p className={styles.noticeText}>{message}</p>
-    </div>
-  );
-}
-
-function DossierSkeleton({ locale = 'he' }: { locale?: Locale }) {
-  return (
-    <section className={styles.page} aria-busy="true" aria-label={COPY[locale].loadingLabel}>
-      <div className={styles.head}>
-        <span className={`${styles.skel} ${styles.skelSm}`} />
-        <span className={`${styles.skel} ${styles.skelTitle}`} />
-      </div>
-      <div className={styles.stats}>
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className={styles.stat}>
-            <span className={`${styles.skel} ${styles.skelSm}`} />
-            <span className={`${styles.skel} ${styles.skelMd}`} />
+    <>
+      <Sheet composition="ribbon" label={t.kicker}>
+        <Tile area="head" kind="paper" mark={1} className={styles.head}>
+          <Link className={styles.crumb} href={`${localePrefix(locale)}/coin`}>
+            {t.crumb}
+          </Link>
+          <Kicker as="h1">{t.kicker}</Kicker>
+          <div className={styles.skeletons} role="status" aria-busy="true" aria-label={t.loadingLabel}>
+            <Skeleton size="lg" />
+            <Skeleton />
+            <Skeleton size="sm" />
           </div>
-        ))}
-      </div>
-      <div className={styles.body}>
-        <div className={`${styles.skel} ${styles.skelBlock}`} />
-        <div className={`${styles.skel} ${styles.skelBlock}`} />
-      </div>
-    </section>
+        </Tile>
+        <Tile area="media" kind="media" mark={2}>
+          <RisoField src={fieldSrcOf(rail.src, rail.alt)} alt={rail.alt} className={kit.field} />
+        </Tile>
+        <Tile area="ctrl" kind="spot" mark={3} className={styles.stat}>
+          <Kicker>{t.statRaised}</Kicker>
+          <Skeleton size="lg" />
+        </Tile>
+        <Tile area="note" kind="paper" mark={4} className={styles.stat}>
+          <span className={styles.skeletons}>
+            <Skeleton />
+            <Skeleton />
+            <Skeleton />
+          </span>
+        </Tile>
+        <Tile area="wide" kind="ink" mark={5} className={styles.back}>
+          <Kicker>{t.backKicker}</Kicker>
+          <span className={styles.skeletons}>
+            <Skeleton />
+            <Skeleton />
+            <Skeleton size="sm" />
+          </span>
+        </Tile>
+      </Sheet>
+
+      <Sheet composition="split" label={t.ledgerTitle}>
+        <Tile area="slab" kind="paper" mark={1} className={styles.ledger}>
+          <Title>{t.ledgerTitle}</Title>
+          <Skeleton size="block" />
+        </Tile>
+        <Tile area="a" kind="paper" mark={2} className={styles.mint}>
+          <TitleSm as="h2">{t.mintTitle}</TitleSm>
+          <Skeleton size="block" />
+        </Tile>
+        <Explainer voteId={voteId} locale={locale} t={t} />
+        <Tile area="b" kind="media" mark={4}>
+          <RisoField src={fieldSrcOf(local.src, local.alt)} alt={local.alt} className={kit.field} />
+        </Tile>
+      </Sheet>
+    </>
+  );
+}
+
+interface DossierMessageProps {
+  readonly locale: Locale;
+  readonly t: CoinDossierCopy;
+  /** The opening's display line; without one, the desk's tag is the page's heading. */
+  readonly title?: string;
+  readonly backLabel: string;
+  readonly children: ReactNode;
+}
+
+/** No BAG, or no read: what happened, in words, and the ways back. */
+function DossierMessage({ locale, t, title, backLabel, children }: DossierMessageProps) {
+  const plate = BENTO_COPY[locale].slab;
+  const tag = <Tag dot>{t.kicker}</Tag>;
+  return (
+    <Sheet composition="split" height="opening" label={title ?? t.kicker}>
+      <Tile area="text" kind="paper" mark={1} className={styles.message}>
+        {title ? <Display className={money.display}>{title}</Display> : null}
+        {children}
+      </Tile>
+
+      <Tile area="slab" kind="media" mark={2}>
+        <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+        <Notch corner="bottom-start" mark={3}>
+          {title ? tag : <h1 className={styles.tagHeading}>{tag}</h1>}
+        </Notch>
+      </Tile>
+
+      <Tile area="a" kind="paper" mark={4} className={styles.way}>
+        <DotDisc rings={6} className={styles.disc} />
+        <Cta href={`${localePrefix(locale)}/coin`} tone="secondary">
+          {backLabel}
+        </Cta>
+      </Tile>
+
+      <Tile area="b" kind="ink" mark={5} className={styles.way}>
+        <Cta href={WHATSAPP_LINK} external tone="secondary" onward>
+          {t.foundersCta}
+        </Cta>
+      </Tile>
+    </Sheet>
   );
 }

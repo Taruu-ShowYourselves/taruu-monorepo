@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
 import type { Locale } from '@/lib/i18n';
 import { CartView } from './components/CartView';
 
@@ -19,23 +18,18 @@ interface CartPageProps {
   params: Promise<{ locale: Locale }>;
 }
 
-export async function generateMetadata({
-  params,
-}: CartPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: CartPageProps): Promise<Metadata> {
   const { locale } = await params;
   return METADATA[locale];
 }
 
+/** /store/cart (docs/SITE_BENTO.md §5, Money): the cart and its checkout as a `column` band. */
 export default async function CartPage({ params }: CartPageProps) {
   const { locale } = await params;
 
   return (
-    <>
-      <Header locale={locale} />
-      <main>
-        <CartView locale={locale} />
-      </main>
-      <Footer locale={locale} />
-    </>
+    <BentoMain page="store-cart">
+      <CartView locale={locale} />
+    </BentoMain>
   );
 }

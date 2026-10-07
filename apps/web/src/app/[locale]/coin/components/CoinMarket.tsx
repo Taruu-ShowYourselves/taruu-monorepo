@@ -1,29 +1,41 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { NewsButton, Segmented } from '@/components/press';
-import { useReducedMotion } from '@/hooks';
-import type { Locale } from '@/lib/i18n';
-import { WHATSAPP_LINK, formatCurrency, formatNumber, formatPercent } from './format';
-import { easings } from '@sync/design-tokens/animations';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { MONEY_COPY } from '@sync/civic/press/Money.copy';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { DotDisc, Figure } from '@/components/press/bento/parts';
+import { BigFigure, Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
+import { PillGroup } from '@/components/press/money/PillGroup';
+import { Notice, Skeleton } from '@/components/press/money/Tally';
+import { localePrefix, navHref, type Locale } from '@/lib/i18n';
+import { WHATSAPP_LINK, formatCurrency, formatPercent } from './format';
+import { Shekels } from './Shekels';
+import kit from '@/components/press/bento/Bento.module.css';
+import money from '@/components/press/money/Money.module.css';
 import styles from '../page.module.css';
-import { localePrefix } from '@/lib/i18n';
-
-const EASE = easings.press;
 
 interface TrendingCoin {
   voteId: string;
   voteTitle: string;
   municipality: string;
-  priceChange24h: number;
-  volume24h: number;
+  priceChange24h: number | null;
+  volume24h: number | null;
   totalRaised: number;
   tokenMint?: string;
   imageUrl?: string | null;
   createdAt?: string;
 }
+
+/** The market read: in flight, failed, or the coins it returned. */
+type MarketRead =
+  | { readonly status: 'loading' }
+  | { readonly status: 'error' }
+  | { readonly status: 'ready'; readonly coins: readonly TrendingCoin[] };
 
 interface CoinMarketProps {
   locale?: Locale;
@@ -47,7 +59,6 @@ interface CoinMarketCopy {
   emptyTitle: string;
   emptyText: string;
   foundersCta: string;
-  arrow: string;
 }
 
 const COPY: Record<Locale, CoinMarketCopy> = {
@@ -71,7 +82,6 @@ const COPY: Record<Locale, CoinMarketCopy> = {
     emptyText:
       'ה-BAG הראשון ייפתח ב-bags.fm עם ההצבעה הראשונה, ב-04.08.26. עדכון יישלח בקבוצת המייסדים.',
     foundersCta: 'קבוצת המייסדים',
-    arrow: '←',
   },
   en: {
     kicker: 'The vote’s coin · BAGS.FM',
@@ -93,11 +103,11 @@ const COPY: Record<Locale, CoinMarketCopy> = {
     emptyText:
       'The first BAG will open on bags.fm with the first vote, on 04.08.26. An update will go out in the founders’ group.',
     foundersCta: 'The founders’ group',
-    arrow: '→',
   },
 };
 
-type MunicipalityFilter = string;
+const ALL = 'all';
+const MARKET_TITLE_ID = 'coin-market-title';
 
 /** Build a token symbol/name pair for display (API trending has no symbol field). */
 function deriveSymbol(coin: TrendingCoin): string {
@@ -105,13 +115,34 @@ function deriveSymbol(coin: TrendingCoin): string {
   return coin.voteId.slice(0, 4).toUpperCase();
 }
 
+/** The sum of one measured field over the coins; a field the read left out adds nothing. */
+const sumOf = (coins: readonly TrendingCoin[], field: (coin: TrendingCoin) => number): number =>
+  coins.reduce((sum, coin) => {
+    const value = field(coin);
+    return Number.isFinite(value) ? sum + value : sum;
+  }, 0);
+
+/** A coin's raise as a share of the leader's, for its meter. */
+/** A column's total, or null when any row is unmeasured: a partial sum is not a total. */
+const measuredSum = (values: readonly (number | null)[]): number | null =>
+  values.reduce<number | null>((sum, value) => (sum === null || value === null ? null : sum + value), 0);
+
+const shareOf = (raised: number, top: number): number =>
+  top > 0 && Number.isFinite(raised) ? Math.max(0, Math.min(100, (raised / top) * 100)) : 0;
+
+/**
+ * The BAGS market in the bento print (docs/SITE_BENTO.md §5): a `split`
+ * opening (the headline, the plate, the live count, the ways on) and a
+ * `notch` band whose slab is the market itself, beside the filter and the
+ * two sums over what the filter shows. Every figure is the read's or is
+ * withheld; a failed read never prints as zero.
+ */
 export function CoinMarket({ locale = 'he' }: CoinMarketProps) {
   const t = COPY[locale];
-  const reduced = useReducedMotion();
-  const [coins, setCoins] = useState<TrendingCoin[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [muni, setMuni] = useState<MunicipalityFilter>('all');
+  const m = MONEY_COPY[locale].coin;
+  const { withheld, slab: plate } = BENTO_COPY[locale];
+  const [read, setRead] = useState<MarketRead>({ status: 'loading' });
+  const [muni, setMuni] = useState<string>(ALL);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,18 +151,20 @@ export function CoinMarket({ locale = 'he' }: CoinMarketProps) {
         const res = await fetch('/api/bags/trending?limit=50');
         if (!res.ok) throw new Error('bad status');
         const data = await res.json();
-        if (!cancelled) setCoins(Array.isArray(data.coins) ? data.coins : []);
+        if (!Array.isArray(data.coins)) throw new Error('no coins in the read');
+        if (!cancelled) setRead({ status: 'ready', coins: data.coins });
       } catch {
-        if (!cancelled) setError(t.loadError);
-      } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setRead({ status: 'error' });
       }
     }
     load();
     return () => {
       cancelled = true;
     };
-  }, [t.loadError]);
+  }, []);
+
+  const coins = useMemo(() => (read.status === 'ready' ? read.coins : []), [read]);
+  const settled = read.status === 'ready';
 
   const municipalities = useMemo(() => {
     const set = new Set<string>();
@@ -140,191 +173,202 @@ export function CoinMarket({ locale = 'he' }: CoinMarketProps) {
   }, [coins]);
 
   const filtered = useMemo(
-    () => (muni === 'all' ? coins : coins.filter((c) => c.municipality === muni)),
+    () => (muni === ALL ? coins : coins.filter((c) => c.municipality === muni)),
     [coins, muni]
   );
 
-  const topRaised = useMemo(
-    () => filtered.reduce((max, c) => Math.max(max, c.totalRaised || 0), 0),
-    [filtered]
-  );
-
-  const segments = useMemo(
+  const pills = useMemo(
     () => [
-      { value: 'all', label: t.segmentAll },
-      ...municipalities.map((m) => ({ value: m, label: m })),
+      { value: ALL, label: t.segmentAll },
+      ...municipalities.map((name) => ({ value: name, label: name })),
     ],
     [municipalities, t.segmentAll]
   );
 
   return (
-    <section className={styles.page}>
-      {/* Masthead-style header */}
-      <header className={styles.head}>
-        <span className={styles.kicker}>
-          <span aria-hidden className={styles.kickerTick} />
-          {t.kicker}
-        </span>
-        <h1 className={styles.headline}>
-          {t.headline} <span className={styles.red}>{t.headlineRed}</span>
-        </h1>
-        <p className={styles.standfirst}>
-          {t.standfirst}
-        </p>
-      </header>
+    <>
+      <Sheet composition="split" height="opening" label={t.kicker}>
+        <Tile area="text" kind="paper" mark={1} className={styles.lead}>
+          <Display className={money.display}>
+            {t.headline} <span className={money.red}>{t.headlineRed}</span>
+          </Display>
+          <Lede>{t.standfirst}</Lede>
+        </Tile>
 
-      {/* Municipality filter */}
-      {!loading && !error && municipalities.length > 0 ? (
-        <div className={styles.filterBar}>
-          <span className={styles.filterLabel}>{t.filterLabel}</span>
-          <Segmented
-            segments={segments}
-            value={muni}
-            onChange={setMuni}
-            variant="red"
-            aria-label={t.filterLabel}
-            className={styles.segmented}
-          />
-        </div>
-      ) : null}
+        <Tile area="slab" kind="media" mark={2}>
+          <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+          <Notch corner="bottom-start" mark={3}>
+            <Tag dot>{t.kicker}</Tag>
+          </Notch>
+        </Tile>
 
-      {/* States */}
-      {loading ? <MarketSkeleton locale={locale} /> : null}
-      {!loading && error ? <ErrorState message={error} /> : null}
-      {!loading && !error && filtered.length === 0 ? <EmptyState locale={locale} /> : null}
-
-      {/* Market table */}
-      {!loading && !error && filtered.length > 0 ? (
-        <div className={styles.market} role="table" aria-label={t.marketLabel}>
-          {/* Header row (desktop only) */}
-          <div className={styles.colHead} role="row" aria-hidden>
-            <span className={styles.chToken}>{t.colToken}</span>
-            <span className={styles.chMuni}>{t.colMuni}</span>
-            <span className={styles.chRaised}>{t.colRaised}</span>
-            <span className={styles.chChange}>{t.colChange}</span>
-            <span className={styles.chVol}>{t.colVolume}</span>
+        <Tile area="a" kind="spot" mark={4} className={styles.count}>
+          <Kicker>{t.marketLabel}</Kicker>
+          <div className={styles.countFigure}>
+            <BigFigure className={styles.figure}>
+              <Figure value={settled ? coins.length : null} locale={locale} withheld={withheld} />
+            </BigFigure>
+            <Lede>{m.countLabel}</Lede>
           </div>
+        </Tile>
 
-          <ul className={styles.rows}>
-            {filtered.map((coin, i) => {
-              const pctOfTop = topRaised > 0 ? (coin.totalRaised / topRaised) * 100 : 0;
-              const up = coin.priceChange24h >= 0;
-              return (
-                <li key={coin.voteId} role="row">
-                  <Link className={styles.row} href={`${localePrefix(locale)}/coin/${coin.voteId}`}>
-                    {/* Token + issue */}
-                    <span className={styles.cToken}>
-                      <span className={styles.rank}>{String(i + 1).padStart(2, '0')}</span>
-                      <span className={styles.tokenBlock}>
-                        <span className={styles.symbol}>{deriveSymbol(coin)}</span>
-                        <span className={styles.issue}>{coin.voteTitle}</span>
-                      </span>
-                    </span>
+        <Tile area="b" kind="paper" mark={5} className={styles.ways}>
+          <DotDisc rings={6} className={styles.disc} />
+          <Cta href={WHATSAPP_LINK} external tone="primary" onward>
+            {t.foundersCta}
+          </Cta>
+          <Cta href={navHref(locale, 'economics')} tone="secondary">
+            {m.economicsCta}
+          </Cta>
+        </Tile>
+      </Sheet>
 
-                    {/* Municipality */}
-                    <span className={styles.cMuni}>
-                      <span className={styles.muniMobileLabel}>{t.colMuni}</span>
-                      {coin.municipality || '-'}
-                    </span>
+      <Sheet composition="notch" label={t.marketLabel} id="market">
+        <Tile area="a" kind="paper" mark={1} className={styles.filter}>
+          <Kicker>{t.filterLabel}</Kicker>
+          <BigFigure className={styles.figure}>
+            <Figure value={settled ? municipalities.length : null} locale={locale} withheld={withheld} />
+          </BigFigure>
+          <Lede>{t.colMuni}</Lede>
+          {municipalities.length > 0 ? (
+            <PillGroup pills={pills} value={muni} onChange={setMuni} label={t.filterLabel} />
+          ) : null}
+        </Tile>
 
-                    {/* Raised + tally bar */}
-                    <span className={styles.cRaised}>
-                      <span className={styles.raisedNum}>{formatCurrency(coin.totalRaised)}</span>
-                      <span className={styles.tallyTrack} aria-hidden>
-                        <motion.span
-                          className={styles.tallyFill}
-                          initial={reduced ? false : { width: 0 }}
-                          whileInView={{ width: `${Math.max(2, pctOfTop)}%` }}
-                          viewport={{ once: true, margin: '-40px' }}
-                          transition={{ duration: reduced ? 0 : 0.7, ease: EASE }}
-                        />
-                      </span>
-                    </span>
+        <Tile area="slab" kind="paper" mark={2} className={styles.market}>
+          <Title id={MARKET_TITLE_ID}>{t.marketLabel}</Title>
+          <MarketBody read={read} coins={filtered} locale={locale} t={t} />
+        </Tile>
 
-                    {/* 24h change */}
-                    <span className={styles.cChange}>
-                      <span className={styles.changeMobileLabel}>{t.colChange}</span>
-                      <span className={up ? styles.up : styles.down}>
-                        {up ? '↗' : '↘'} {formatPercent(coin.priceChange24h)}
-                      </span>
-                    </span>
+        <Tile area="b" kind="ink" mark={3} className={styles.total}>
+          <Kicker>{t.colRaised}</Kicker>
+          <BigFigure className={money.amount}>
+            <Shekels value={settled ? sumOf(filtered, (c) => c.totalRaised) : null} locale={locale} withheld={withheld} />
+          </BigFigure>
+        </Tile>
 
-                    {/* Volume */}
-                    <span className={styles.cVol}>
-                      <span className={styles.volMobileLabel}>{t.colVolume}</span>
-                      {formatCurrency(coin.volume24h)}
+        <Tile area="c" kind="paper" mark={4} className={styles.total}>
+          <Kicker>{t.colVolume}</Kicker>
+          <BigFigure className={money.amount}>
+            <Shekels value={settled ? measuredSum(filtered.map((c) => c.volume24h)) : null} locale={locale} withheld={withheld} />
+          </BigFigure>
+        </Tile>
+      </Sheet>
+    </>
+  );
+}
+
+/* ---------- The market's slab: its rows, or the read's state ---------- */
+
+interface MarketBodyProps {
+  readonly read: MarketRead;
+  readonly coins: readonly TrendingCoin[];
+  readonly locale: Locale;
+  readonly t: CoinMarketCopy;
+}
+
+function MarketBody({ read, coins, locale, t }: MarketBodyProps) {
+  if (read.status === 'loading') return <MarketSkeleton label={t.loadingLabel} />;
+  if (read.status === 'error') return <Notice>{t.loadError}</Notice>;
+  if (coins.length === 0) return <EmptyMarket t={t} />;
+  return <MarketTable coins={coins} locale={locale} t={t} />;
+}
+
+function MarketTable({ coins, locale, t }: Omit<MarketBodyProps, 'read'>) {
+  const { withheld } = BENTO_COPY[locale];
+  const topRaised = coins.reduce((max, c) => Math.max(max, Number.isFinite(c.totalRaised) ? c.totalRaised : 0), 0);
+  return (
+    <div className={styles.table}>
+      <div className={styles.columns} aria-hidden>
+        <span>{t.colToken}</span>
+        <span>{t.colMuni}</span>
+        <span>{t.colRaised}</span>
+        <span>{t.colChange}</span>
+        <span>{t.colVolume}</span>
+      </div>
+      <ol className={styles.rows} aria-labelledby={MARKET_TITLE_ID}>
+        {coins.map((coin, i) => {
+          const change = coin.priceChange24h;
+          const share = { ['--share' as string]: shareOf(coin.totalRaised, topRaised) } as CSSProperties;
+          return (
+            <li key={coin.voteId}>
+              <Link className={styles.row} href={`${localePrefix(locale)}/coin/${coin.voteId}`}>
+                <span className={styles.token}>
+                  <span className={styles.rank}>{String(i + 1).padStart(2, '0')}</span>
+                  <span className={styles.name}>
+                    <span className={styles.symbol}>{deriveSymbol(coin)}</span>
+                    <span className={styles.issue}>
+                      <bdi>{coin.voteTitle}</bdi>
                     </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ) : null}
-    </section>
+                  </span>
+                </span>
+
+                <span className={styles.cell}>
+                  <span className={styles.cellLabel}>{t.colMuni}</span>
+                  <span>
+                    <bdi>{coin.municipality || '-'}</bdi>
+                  </span>
+                </span>
+
+                <span className={styles.cell}>
+                  <span className={styles.cellLabel}>{t.colRaised}</span>
+                  <span className={styles.raised}>{formatCurrency(coin.totalRaised, locale)}</span>
+                  <span className={money.meter} aria-hidden>
+                    <span className={money.meterFill} style={share} />
+                  </span>
+                </span>
+
+                <span className={styles.cell}>
+                  <span className={styles.cellLabel}>{t.colChange}</span>
+                  {change === null ? (
+                    <span>{withheld}</span>
+                  ) : (
+                    <span className={change >= 0 ? styles.up : styles.down}>
+                      <span aria-hidden>{change >= 0 ? '↗' : '↘'}</span>{' '}
+                      {/* A signed figure reads left to right in either edition. */}
+                      <span dir="ltr">{formatPercent(change)}</span>
+                    </span>
+                  )}
+                </span>
+
+                <span className={styles.cell}>
+                  <span className={styles.cellLabel}>{t.colVolume}</span>
+                  <span>
+                    {coin.volume24h === null ? withheld : formatCurrency(coin.volume24h, locale)}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
 /* ---------- States ---------- */
 
-function MarketSkeleton({ locale = 'he' }: { locale?: Locale }) {
+function MarketSkeleton({ label }: { readonly label: string }) {
   return (
-    <div className={styles.market} aria-busy="true" aria-label={COPY[locale].loadingLabel}>
-      <ul className={styles.rows}>
-        {Array.from({ length: 5 }).map((_, i) => (
-          <li key={i}>
-            <div className={`${styles.row} ${styles.skelRow}`}>
-              <span className={styles.cToken}>
-                <span className={`${styles.skel} ${styles.skelRank}`} />
-                <span className={styles.tokenBlock}>
-                  <span className={`${styles.skel} ${styles.skelSym}`} />
-                  <span className={`${styles.skel} ${styles.skelLine}`} />
-                </span>
-              </span>
-              <span className={`${styles.skel} ${styles.skelSm}`} />
-              <span className={`${styles.skel} ${styles.skelMd}`} />
-              <span className={`${styles.skel} ${styles.skelSm}`} />
-              <span className={`${styles.skel} ${styles.skelSm}`} />
-            </div>
-          </li>
-        ))}
-      </ul>
+    <div className={styles.skeletonRows} role="status" aria-busy="true" aria-label={label}>
+      {Array.from({ length: 5 }, (_, i) => (
+        <span key={i} className={styles.skeletonRow}>
+          <Skeleton size="sm" />
+          <Skeleton />
+        </span>
+      ))}
     </div>
   );
 }
 
-function ErrorState({ message }: { message: string }) {
-  return (
-    <div className={styles.notice}>
-      <span className={styles.noticeGlyph} aria-hidden>
-        ✕
-      </span>
-      <p className={styles.noticeText}>{message}</p>
-    </div>
-  );
-}
-
-function EmptyState({ locale = 'he' }: { locale?: Locale }) {
-  const t = COPY[locale];
+function EmptyMarket({ t }: { readonly t: CoinMarketCopy }) {
   return (
     <div className={styles.empty}>
-      <span className={styles.emptyGlyph} aria-hidden>
-        ▍
-      </span>
-      <h2 className={styles.emptyTitle}>{t.emptyTitle}</h2>
-      <p className={styles.emptyText}>
-        {t.emptyText}
-      </p>
-      <NewsButton
-        href={WHATSAPP_LINK}
-        target="_blank"
-        rel="noopener noreferrer"
-        variant="red"
-        size="lg"
-        trailing={<span aria-hidden>{t.arrow}</span>}
-      >
+      <TitleSm>{t.emptyTitle}</TitleSm>
+      <Lede>{t.emptyText}</Lede>
+      <Cta href={WHATSAPP_LINK} external tone="primary" onward>
         {t.foundersCta}
-      </NewsButton>
+      </Cta>
     </div>
   );
 }

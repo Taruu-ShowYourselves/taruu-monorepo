@@ -1,13 +1,22 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
+import { MERCH_FREE_SHIPPING_THRESHOLD_ILS } from '@sync/shared';
+import { MONEY_COPY } from '@sync/civic/press/Money.copy';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { DotDisc } from '@/components/press/bento/parts';
+import { BigFigure, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
 import { MERCH_CATALOG, localizeProduct } from '@/lib/merch/catalog';
-import type { Locale } from '@/lib/i18n';
+import { localePrefix, type Locale } from '@/lib/i18n';
+import { CartTile } from './components/CartTile';
 import { ProductImage } from './components/ProductImage';
-import { CartLink } from './components/CartLink';
+import { TrustLines } from './components/TrustLines';
+import kit from '@/components/press/bento/Bento.module.css';
+import money from '@/components/press/money/Money.module.css';
 import styles from './page.module.css';
-import { localePrefix } from '@/lib/i18n';
 
 const METADATA: Record<Locale, Metadata> = {
   he: {
@@ -65,81 +74,120 @@ const COPY: Record<Locale, StorePageCopy> = {
   },
 };
 
+/** The plates the store prints as riso fields: the poster opens it, the tote stands beside the catalogue. */
+const OPENING_SLUG = 'manifesto-poster';
+const CATALOGUE_SLUG = 'tote-bag';
+/** The mosaic's product slots, in reading order. */
+const PRODUCT_AREAS = ['a', 'b', 'c', 'd', 'e'] as const;
+
 interface StorePageProps {
   params: Promise<{ locale: Locale }>;
 }
 
-export async function generateMetadata({
-  params,
-}: StorePageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: StorePageProps): Promise<Metadata> {
   const { locale } = await params;
   return METADATA[locale];
 }
 
+/**
+ * /store (docs/SITE_BENTO.md §5, Money). The opening is a `split`: the
+ * poster printed as a riso field, the headline beneath it, the live cart as
+ * the screen's one spot and the store's two promises. The catalogue follows
+ * in a `mosaic`: one card per active product, the free-shipping threshold,
+ * and the tote printed beside them. Every price is the catalogue's.
+ */
 export default async function StorePage({ params }: StorePageProps) {
   const { locale } = await params;
   const t = COPY[locale];
-  const products = MERCH_CATALOG.filter((p) => p.active).map((p) =>
-    localizeProduct(p, locale)
-  );
+  const m = MONEY_COPY[locale].store;
+  const prefix = localePrefix(locale);
+  const products = MERCH_CATALOG.filter((p) => p.active).map((p) => localizeProduct(p, locale));
+
+  const plateOf = (slug: string) => {
+    const product = products.find((p) => p.slug === slug) ?? products[0];
+    return product ? { src: product.images[0] ?? '', alt: product.name } : null;
+  };
+  const opening = plateOf(OPENING_SLUG);
+  const beside = plateOf(CATALOGUE_SLUG);
+  const categoryOf = (category: string) => t.categoryLabel[category] ?? category;
+  const categories = [...new Set(products.map((p) => categoryOf(p.category)))].join(' · ');
 
   return (
-    <>
-      <Header locale={locale} />
-      <main className={styles.store}>
-        <div className={styles.inner}>
-          <header className={styles.head}>
-            <div className={styles.headTop}>
-              <span className={styles.kicker}>
-                <span aria-hidden className={styles.kickerTick} />
-                {t.kicker}
-              </span>
-              <CartLink href={`${localePrefix(locale)}/store/cart`} locale={locale} />
-            </div>
+    <BentoMain page="store">
+      <Sheet composition="split" height="opening" label={t.kicker}>
+        <Tile area="slab" kind="media" mark={1}>
+          {opening?.src ? (
+            <RisoField src={fieldSrcOf(opening.src, opening.alt)} alt={opening.alt} className={kit.field} />
+          ) : null}
+          <Notch corner="bottom-start" mark={2}>
+            <Tag dot>{t.kicker}</Tag>
+          </Notch>
+        </Tile>
 
-            <h1 className={styles.headline}>
-              {t.headline} <span className={styles.red}>{t.headlineRed}</span>
-            </h1>
+        <Tile area="text" kind="paper" mark={3} className={styles.lead}>
+          <Title as="h1">
+            {t.headline} <span className={money.red}>{t.headlineRed}</span>
+          </Title>
+          <Lede>{t.standfirst}</Lede>
+        </Tile>
 
-            <p className={styles.standfirst}>
-              {t.standfirst}
-            </p>
-          </header>
+        <CartTile area="a" mark={4} href={`${prefix}/store/cart`} locale={locale} />
 
-          <div className={styles.ruleHeavy} aria-hidden />
+        <Tile area="b" kind="paper" mark={5} className={styles.promise}>
+          <DotDisc rings={6} className={styles.disc} />
+          <TrustLines locale={locale} />
+        </Tile>
+      </Sheet>
 
-          <ul className={styles.grid}>
-            {products.map((p) => (
-              <li key={p.id} className={styles.cardItem}>
-                <Link href={`${localePrefix(locale)}/store/${p.slug}`} className={styles.card}>
+      {products.length > 0 ? (
+        <Sheet composition="mosaic" label={m.catalogueTitle} id="catalogue">
+          <Tile area="head" kind="bare" mark={1} className={styles.head}>
+            <Kicker>{categories}</Kicker>
+            <Title>{m.catalogueTitle}</Title>
+          </Tile>
+
+          {PRODUCT_AREAS.map((area, index) => {
+            const product = products[index];
+            if (!product) return null;
+            return (
+              <Tile key={product.id} area={area} kind="paper" mark={index + 2} as="article" className={styles.card}>
+                <div className={styles.cardInner}>
                   <div className={styles.cardFig}>
-                    <ProductImage
-                      src={p.images[0] ?? ''}
-                      alt={p.name}
-                      name={p.name}
-                      size="card"
-                    />
+                    <ProductImage src={product.images[0] ?? ''} alt={product.name} name={product.name} size="card" />
                   </div>
-                  <div className={styles.cardBody}>
-                    <span className={styles.cardCat}>
-                      {t.categoryLabel[p.category] ?? p.category}
-                    </span>
-                    <h2 className={styles.cardName}>{p.name}</h2>
-                    <p className={styles.cardDesc}>{p.description}</p>
-                    <div className={styles.cardFoot}>
-                      <span className={styles.cardPrice}>{t.fromPrice(p.basePriceILS)}</span>
-                      <span className={styles.cardMore} aria-hidden>
-                        {t.cardMore}
-                      </span>
-                    </div>
+                  <div className={styles.cardText}>
+                    <span className={styles.cardCat}>{categoryOf(product.category)}</span>
+                    <TitleSm>
+                      <Link href={`${prefix}/store/${product.slug}`} className={styles.cardLink}>
+                        {product.name}
+                      </Link>
+                    </TitleSm>
+                    <p className={styles.cardFoot}>
+                      <span className={styles.cardPrice}>{t.fromPrice(product.basePriceILS)}</span>
+                      <span aria-hidden>{t.cardMore}</span>
+                    </p>
                   </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </main>
-      <Footer locale={locale} />
-    </>
+                </div>
+              </Tile>
+            );
+          })}
+
+          <Tile area="f" kind="paper" mark={7} className={styles.shipping}>
+            <Kicker>{m.shippingKicker}</Kicker>
+            <BigFigure className={styles.threshold}>₪{MERCH_FREE_SHIPPING_THRESHOLD_ILS}</BigFigure>
+            <Lede>{m.shippingLead}</Lede>
+          </Tile>
+
+          <Tile area="tall" kind="media" mark={8}>
+            {beside?.src ? (
+              <RisoField src={fieldSrcOf(beside.src, beside.alt)} alt={beside.alt} className={kit.field} />
+            ) : null}
+            <Notch corner="bottom-start" mark={9}>
+              <Tag dot>{m.printTag}</Tag>
+            </Notch>
+          </Tile>
+        </Sheet>
+      ) : null}
+    </BentoMain>
   );
 }

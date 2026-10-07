@@ -1,65 +1,81 @@
-import Link from 'next/link';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { MONEY_COPY } from '@sync/civic/press/Money.copy';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { DotDisc } from '@/components/press/bento/parts';
+import { BigFigure, Cta, Display, Lede, Tag, TitleSm } from '@/components/press/bento/type';
+import { localePath, navHref } from '@/lib/i18n';
+import kit from '@/components/press/bento/Bento.module.css';
+import styles from './NotFoundDesk.module.css';
 
 /**
- * The 404 as a press correction notice. Static and dependency-free on
- * purpose: it prints for any bad URL in either edition (the root variant has
- * no locale segment to read), so it carries both languages and no chrome
- * that would need data.
+ * The 404 as a press correction notice, in the bento print (docs/SITE_BENTO.md
+ * §5): one `split` opening. It prints for any bad URL in either edition, and
+ * a not-found page reads no params, so it carries both languages, Hebrew
+ * first, and every way back in both.
  */
 export function NotFoundDesk() {
+  const he = MONEY_COPY.he.notFound;
+  const en = MONEY_COPY.en.notFound;
+  const plate = BENTO_COPY.he.rail;
+
   return (
-    <main
-      style={{
-        minHeight: '100svh',
-        display: 'grid',
-        placeItems: 'center',
-        padding: '2rem',
-        background: 'var(--np-paper, #FDFDFC)',
-        color: 'var(--np-ink, #191816)',
-        fontFamily: 'var(--np-font-body, sans-serif)',
-      }}
-    >
-      <div style={{ textAlign: 'center', maxWidth: '32rem', display: 'grid', gap: '1rem' }}>
-        <p
-          style={{
-            margin: 0,
-            fontSize: '0.7rem',
-            fontWeight: 800,
-            letterSpacing: '0.14em',
-            color: 'var(--np-red, #C33A2F)',
-          }}
-        >
-          404 · תיקון מערכת
-        </p>
-        <h1
-          lang="he"
-          dir="rtl"
-          style={{ margin: 0, fontSize: 'clamp(1.6rem, 4vw, 2.4rem)', fontWeight: 800, lineHeight: 1.2 }}
-        >
-          העמוד הזה לא ירד לדפוס.
-        </h1>
-        <p lang="he" dir="rtl" style={{ margin: 0, lineHeight: 1.6 }}>
-          הכתובת שהגעתם אליה לא קיימת במהדורה. ייתכן שהקישור ישן, או שהעמוד עבר.
-        </p>
-        <p lang="en" dir="ltr" style={{ margin: 0, fontSize: '0.85rem', opacity: 0.75 }}>
-          This page did not make the edition. The address may be old, or the page has moved.
-        </p>
-        <p style={{ margin: '0.5rem 0 0' }}>
-          <Link
-            href="/"
-            style={{
-              display: 'inline-block',
-              padding: '0.7rem 1.4rem',
-              background: 'var(--np-red, #C33A2F)',
-              color: '#fff',
-              fontWeight: 800,
-              textDecoration: 'none',
-            }}
-          >
-            לעמוד הראשי ←
-          </Link>
-        </p>
-      </div>
-    </main>
+    <BentoMain page="not-found">
+      <Sheet composition="split" height="opening" label={he.headline}>
+        <Tile area="text" kind="paper" mark={1} className={styles.text}>
+          <div lang="he" dir="rtl" className={styles.block}>
+            <Display as="h1" className={styles.display}>
+              {he.headline}
+            </Display>
+            <Lede>{he.lede}</Lede>
+          </div>
+          <div lang="en" dir="ltr" className={`${styles.block} ${styles.second}`}>
+            <TitleSm as="p">{en.headline}</TitleSm>
+            <Lede>{en.lede}</Lede>
+          </div>
+        </Tile>
+
+        <Tile area="b" kind="paper" mark={2} className={styles.ways}>
+          <div lang="he" dir="rtl" className={styles.actions}>
+            <Cta href={localePath('he')} onward>
+              {he.homeCta}
+            </Cta>
+            <Cta href={navHref('he', BENTO_COPY.he.searchHref)} tone="secondary">
+              {BENTO_COPY.he.search}
+            </Cta>
+          </div>
+          <div lang="en" dir="ltr" className={styles.actions}>
+            <Cta href={localePath('en')} tone="secondary" onward>
+              {en.homeCta}
+            </Cta>
+            <Cta href={navHref('en', BENTO_COPY.en.searchHref)} tone="secondary">
+              {BENTO_COPY.en.search}
+            </Cta>
+          </div>
+        </Tile>
+
+        <Tile area="slab" kind="media" mark={3}>
+          <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+          <Notch corner="bottom-start" mark={4}>
+            <Tag dot>{he.kicker}</Tag>
+          </Notch>
+        </Tile>
+
+        <Tile area="a" kind="spot" mark={5} className={styles.code}>
+          <BigFigure as="p" className={styles.figure}>
+            404
+          </BigFigure>
+          <span className={kit.spotDots} aria-hidden>
+            <DotDisc rings={3} />
+            <DotDisc rings={3} />
+            <DotDisc rings={3} />
+          </span>
+        </Tile>
+
+      </Sheet>
+    </BentoMain>
   );
 }

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import React, { Suspense } from 'react';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
 import type { Locale } from '@/lib/i18n';
 import { ThankYouView } from './components/ThankYouView';
 
@@ -27,25 +26,20 @@ interface ThankYouPageProps {
   params: Promise<{ locale: Locale }>;
 }
 
-export async function generateMetadata({
-  params,
-}: ThankYouPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: ThankYouPageProps): Promise<Metadata> {
   const { locale } = await params;
   return METADATA[locale];
 }
 
+/** /store/thank-you (docs/SITE_BENTO.md §5, Money): the order's confirmation as a `split` opening. */
 export default async function ThankYouPage({ params }: ThankYouPageProps) {
   const { locale } = await params;
 
   return (
-    <>
-      <Header locale={locale} />
-      <main>
-        <SuspenseWrapper fallback={null}>
-          <ThankYouView locale={locale} />
-        </SuspenseWrapper>
-      </main>
-      <Footer locale={locale} />
-    </>
+    <BentoMain page="store-thank-you">
+      <SuspenseWrapper fallback={null}>
+        <ThankYouView locale={locale} />
+      </SuspenseWrapper>
+    </BentoMain>
   );
 }

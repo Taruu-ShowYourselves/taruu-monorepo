@@ -2,11 +2,20 @@
 
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { NewsButton, Receipt } from '@/components/press';
-import { useMerchCartStore } from '@/stores/merchCartStore';
+import { MONEY_COPY } from '@sync/civic/press/Money.copy';
 import { formatCurrency } from '@sync/shared';
-import type { MerchOrder, MerchOrderStatus } from '@sync/shared';
+import type { MerchOrder } from '@sync/shared';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { Cta, Kicker, Lede, Tag, Title } from '@/components/press/bento/type';
+import { Skeleton, Tally, type TallyRow } from '@/components/press/money/Tally';
+import { getProductBySlug, localizeProduct } from '@/lib/merch/catalog';
+import { useMerchCartStore } from '@/stores/merchCartStore';
 import type { Locale } from '@/lib/i18n';
+import kit from '@/components/press/bento/Bento.module.css';
+import money from '@/components/press/money/Money.module.css';
 import styles from './ThankYouView.module.css';
 import { localePrefix } from '@/lib/i18n';
 
@@ -14,18 +23,19 @@ interface ThankYouViewProps {
   locale: Locale;
 }
 
-const STATUS_LABEL: Record<MerchOrderStatus, string> = {
-  pending: 'ממתין לתשלום',
-  paid: 'שולם · בהכנה',
-  fulfilling: 'בהכנה אצל שותף ההדפסה',
-  shipped: 'נשלח',
-  cancelled: 'בוטל',
-  failed: 'התשלום נכשל',
-};
+/** The plate the confirmation prints: the editors' mug. */
+const PLATE_SLUG = 'press-mug';
 
+/**
+ * /store/thank-you as one `split` opening (docs/SITE_BENTO.md §5): the mug
+ * printed as a riso field, the confirmation, the order's tally and the way
+ * back to the store. The cart empties on arrival; a persisted order is read
+ * when there is one, and the id alone confirms it otherwise.
+ */
 export function ThankYouView({ locale }: ThankYouViewProps) {
   const searchParams = useSearchParams();
   const clear = useMerchCartStore((s) => s.clear);
+  const t = MONEY_COPY[locale].thankYou;
 
   const orderId = searchParams.get('order');
   const isMock = searchParams.get('mock') === '1';
@@ -61,43 +71,46 @@ export function ThankYouView({ locale }: ThankYouViewProps) {
     };
   }, [orderId, isMock]);
 
-  const rows = order
+  const rows: TallyRow[] = order
     ? [
-        { label: 'מספר הזמנה', value: shortId(order.id) },
-        { label: 'סטטוס', value: STATUS_LABEL[order.status], strong: true },
-        { label: 'פריטים', value: String(itemCount(order)) },
-        { label: 'משלוח', value: order.shippingILS === 0 ? 'חינם' : formatCurrency(order.shippingILS) },
-        { label: 'סך הכול', value: formatCurrency(order.totalILS), strong: true },
+        { label: t.orderNo, value: shortId(order.id) },
+        { label: t.status, value: t.statuses[order.status], strong: true },
+        { label: t.items, value: String(itemCount(order)) },
+        { label: t.shipping, value: order.shippingILS === 0 ? t.free : formatCurrency(order.shippingILS) },
+        { label: t.total, value: formatCurrency(order.totalILS), strong: true },
       ]
     : [
-        { label: 'מספר הזמנה', value: orderId ? shortId(orderId) : '-' },
-        {
-          label: 'סטטוס',
-          value: isMock ? 'הדגמה · לא חויב' : 'שולם · בהכנה',
-          strong: true,
-        },
+        { label: t.orderNo, value: orderId ? shortId(orderId) : '-' },
+        { label: t.status, value: isMock ? t.mockStatus : t.statuses.paid, strong: true },
       ];
 
+  const plate = getProductBySlug(PLATE_SLUG);
+  const plateName = plate ? localizeProduct(plate, locale).name : '';
+  const plateSrc = plate?.images[0];
+
   return (
-    <div className={styles.thanks}>
-      <div className={styles.inner}>
-        <span className={styles.kicker}>
-          <span aria-hidden className={styles.kickerTick} />
-          אישור הזמנה · CONFIRMED
-        </span>
+    <Sheet composition="split" height="opening" label={t.kicker}>
+      <Tile area="slab" kind="media" mark={1}>
+        {plateSrc ? (
+          <RisoField src={fieldSrcOf(plateSrc, plateName)} alt={plateName} className={kit.field} />
+        ) : null}
+        <Notch corner="bottom-start" mark={2}>
+          <Tag dot>{t.kicker}</Tag>
+        </Notch>
+      </Tile>
 
-        <h1 className={styles.headline}>
-          ההזמנה <span className={styles.red}>התקבלה.</span>
-        </h1>
+      <Tile area="text" kind="paper" mark={3} className={styles.lead}>
+        <Title as="h1">
+          {t.headline} <span className={money.red}>{t.headlineRed}</span>
+        </Title>
+        <Lede>{isMock ? t.standfirstMock : t.standfirst}</Lede>
+      </Tile>
 
-        <p className={styles.standfirst}>
-          {isMock
-            ? 'זוהי הדגמה, לא בוצע חיוב. בסביבת הייצור ההזמנה נשמרת, התשלום מאומת מול הספק, וחשבונית מס נשלחת למייל.'
-            : 'תודה. ההזמנה נקלטה והתשלום אושר. שותף ההדפסה-לפי-הזמנה מתחיל בהכנה, וחשבונית מס כבר בדרך למייל שלכם.'}
-        </p>
+      <Tile area="a" kind="paper" mark={4} className={styles.receipt} labelledBy="order-receipt">
+        <Kicker id="order-receipt">{t.receiptKicker}</Kicker>
 
         {order && order.items.length > 0 ? (
-          <ul className={styles.lines}>
+          <ul className={styles.lines} tabIndex={0} aria-label={t.items}>
             {order.items.map((it) => (
               <li key={`${it.slug}-${it.variantId}`} className={styles.line}>
                 <span className={styles.lineName}>
@@ -105,37 +118,33 @@ export function ThankYouView({ locale }: ThankYouViewProps) {
                   <span className={styles.lineVariant}>{it.variantLabel}</span>
                 </span>
                 <span className={styles.lineQty}>×{it.quantity}</span>
-                <span className={styles.linePrice}>
-                  {formatCurrency(it.unitPriceILS * it.quantity)}
-                </span>
+                <span className={styles.linePrice}>{formatCurrency(it.unitPriceILS * it.quantity)}</span>
               </li>
             ))}
           </ul>
         ) : null}
 
-        <Receipt
-          className={styles.receipt}
-          kicker="פרטי הזמנה · ORDER"
-          rows={rows}
-          footer={
-            loading
-              ? 'טוען פרטי הזמנה…'
-              : 'שילוח תוך 7–14 ימי עסקים · חשבונית מס נשלחה במייל.'
-          }
-        />
+        {loading ? (
+          <div className={styles.pending} aria-busy="true">
+            <Skeleton />
+            <Skeleton size="sm" />
+            <Skeleton />
+          </div>
+        ) : (
+          <Tally rows={rows} />
+        )}
 
-        <div className={styles.actions}>
-          <NewsButton
-            href={`${localePrefix(locale)}/store`}
-            variant="red"
-            size="lg"
-            trailing={<span aria-hidden>←</span>}
-          >
-            חזרה לחנות
-          </NewsButton>
-        </div>
-      </div>
-    </div>
+        <p className={styles.footer} role="status">
+          {loading ? t.loading : t.footer}
+        </p>
+      </Tile>
+
+      <Tile area="b" kind="ink" mark={5} className={styles.back}>
+        <Cta href={`${localePrefix(locale)}/store`} tone="secondary" onward>
+          {t.backCta}
+        </Cta>
+      </Tile>
+    </Sheet>
   );
 }
 

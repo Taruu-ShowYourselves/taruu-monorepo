@@ -1,7 +1,6 @@
 import React from 'react';
 import { notFound } from 'next/navigation';
-import { Masthead } from '@/components/press';
-import { Colophon } from '@/components/press/sections';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { i18n, type Locale } from '@/lib/i18n';
 import styles from './layout.module.css';
 
@@ -34,10 +33,13 @@ interface SpaceAdminLayoutProps {
  * each page rather than here: both need the resolved space and the resolved
  * capability set, and the nav must hide links per surface.
  *
- * `Masthead` is not sticky, so `main` takes no top offset - and in particular
- * no offset computed from the undefined masthead-height custom property that
- * three legacy stylesheets still reference, which makes the whole `calc()`
- * declaration invalid and silently dropped (D2).
+ * The bar and the colophon are the locale layout's (docs/SITE_BENTO.md §3,
+ * §5: the admin consoles take the chrome and keep their layouts), so this
+ * shell prints only the console's desk and sheet. The bar is not sticky, so
+ * the desk takes no top offset - and in particular no offset computed from
+ * the undefined masthead-height custom property that three legacy
+ * stylesheets still reference, which makes the whole `calc()` declaration
+ * invalid and silently dropped (D2).
  */
 export default async function SpaceAdminLayout({
   children,
@@ -53,14 +55,12 @@ export default async function SpaceAdminLayout({
   if (!(i18n.locales as readonly string[]).includes(locale)) notFound();
 
   return (
-    <div className="np-page">
-      <Masthead locale={locale} />
-      <main className={`${styles.main} np-desk`}>
+    <BentoMain page="space-admin">
+      <div className={`${styles.main} np-desk`}>
         <div className={styles.container}>
           <div className={`${styles.sheet} np-sheet`}>{children}</div>
         </div>
-      </main>
-      <Colophon locale={locale} />
-    </div>
+      </div>
+    </BentoMain>
   );
 }
