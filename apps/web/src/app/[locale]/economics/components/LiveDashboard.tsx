@@ -14,6 +14,7 @@ import styles from '@/components/press/explain/Explain.module.css';
 interface NetworkStats {
   totalRaised: number;
   activeVotes: number;
+  /** Ballots cast (user_votes rows), not distinct residents; labelled as such. */
   totalVoters: number;
   municipalities: number;
   weeklyGrowth: number;

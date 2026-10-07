@@ -17,7 +17,8 @@ function nonNegativeEnv(name: string, fallback: number): number {
  * Returns aggregate statistics across all municipalities:
  * - totalRaised: Total ILS raised across all votes
  * - activeVotes: Count of currently active votes
- * - totalVoters: Unique users who have voted
+ * - totalVoters: Ballots cast, the user_votes rows (one per resident per
+ *   vote, so a resident who voted twice counts twice); not unique voters
  * - municipalities: Count of municipalities with activity
  * - municipalitiesInDatabase: Count of municipal entities tracked by Taruu
  * - facebookGroups: Groups found by the separate discovery fleet
@@ -47,7 +48,7 @@ export async function GET() {
         .select("id", { count: "exact", head: true })
         .eq("status", "active"),
 
-      // Total unique voters
+      // Ballots cast: every user_votes row, not distinct users
       supabaseAdmin
         .from("user_votes")
         .select("user_id", { count: "exact", head: true }),
