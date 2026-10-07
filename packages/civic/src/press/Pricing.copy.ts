@@ -43,7 +43,7 @@ export const PRICING_COPY: Record<Locale, PricingCopy> = {
     priceUnit: '/ הצבעה',
     participationSpec: [
       'הצבעה מאומתת בנושא מקומי, בלי תשלום',
-      'זהות ו-GPS · חתום בבלוקצ׳יין',
+      'זהות ומקום, מאומתים פעם אחת · קול אחד לתושב',
       'התמונה המלאה פתוחה לכולם',
     ],
     participationNote:
@@ -75,7 +75,7 @@ export const PRICING_COPY: Record<Locale, PricingCopy> = {
     priceUnit: '/ vote',
     participationSpec: [
       'A verified vote on a local issue, at no charge',
-      'Identity and GPS · sealed on the blockchain',
+      'Identity and place, verified once · one ballot per resident',
       'The full picture is open to everyone',
     ],
     participationNote:

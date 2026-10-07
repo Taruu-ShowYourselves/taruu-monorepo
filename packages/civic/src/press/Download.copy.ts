@@ -82,12 +82,12 @@ export const DOWNLOAD_FEATURES_COPY: Record<Locale, AppFeaturesCopy> = {
       {
         title: 'אימות מיקום',
         description:
-          'אימות GPS פשוט מבטיח שרק תושבי המקום מצביעים - בלי זיופים, בלי כפילויות.',
+          'צ׳ק-אין GPS חד-פעמי מאשר שאתם בתחום הרשות לפני שאתם מצביעים - בלי כפילויות.',
       },
       {
-        title: 'מאומת ובלתי ניתן לזיוף',
+        title: 'מאומת ונספר',
         description:
-          'כל הצבעה נחתמת ונרשמת בשרשרת ציבורית פתוחה לביקורת - שקיפות מלאה, מקצה לקצה.',
+          'כל קול נשמר בשרת, משויך לתושב מאומת אחד ונספר ברשות שלו - התוצאות פתוחות לכולם.',
       },
       {
         title: 'בעברית, על המובייל',
@@ -110,12 +110,12 @@ export const DOWNLOAD_FEATURES_COPY: Record<Locale, AppFeaturesCopy> = {
       {
         title: 'Location verification',
         description:
-          'Simple GPS verification ensures only local residents vote - no fakes, no duplicates.',
+          'A one-time GPS check-in confirms you are in the municipality before you vote - no duplicates.',
       },
       {
-        title: 'Verified and tamper-proof',
+        title: 'Verified and counted',
         description:
-          'Every vote is signed and recorded on a public chain open to audit - full transparency, end to end.',
+          'Every ballot is stored on the server, tied to one verified resident and counted in its authority - the results are open to everyone.',
       },
       {
         title: 'In Hebrew, on mobile',

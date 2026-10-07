@@ -80,8 +80,8 @@ field, and each open municipal topic is a red pin at its town (`mapPins` over
 desk.
 
 The mechanism reads around them in four steps: a topic opens in a town,
-residents verified by place vote at ₪1, the ballot is signed on the public
-ledger, and the majority becomes a mandate the authority carries. When no
+residents verified by place vote for free, the ballot is counted in its
+authority, and the majority becomes a mandate the authority carries. When no
 topic is open, the map prints without pins and the hero says so in words.
 
 The lead column keeps the headline, standfirst and CTAs. The side column

@@ -82,7 +82,7 @@ export function VotesHero({
         <div className={`${styles.block} ${styles.bylineBlock}`}>
           <Mark n={3} />
           <ul className={styles.byline}>
-            {[t.bylineDesk, t.bylineSigned, t.bylineLive].map((line) => (
+            {[t.bylineDesk, t.bylineVerified, t.bylineLive].map((line) => (
               <li key={line}>
                 <Tag>{line}</Tag>
               </li>

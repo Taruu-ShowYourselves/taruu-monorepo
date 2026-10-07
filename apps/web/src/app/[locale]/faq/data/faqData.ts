@@ -71,14 +71,14 @@ export const faqData: FAQItem[] = [
     id: 'location-verification',
     question: 'למה צריך אימות מיקום (GPS)?',
     answer:
-      'כדי לוודא שמי שמצביע על נושא מקומי באמת גר באזור, וכך לצמצם מניפולציות מבחוץ. זו בדיקה חד-פעמית ברגע ההצבעה בלבד. אנחנו לא עוקבים אחריכם ולא שומרים מסלולי תנועה.',
+      'כדי לוודא שמי שמצביע על נושא מקומי באמת גר באזור, וכך לצמצם מניפולציות מבחוץ. זו בדיקה חד-פעמית בשלב האימות, ולא בכל הצבעה. אנחנו לא עוקבים אחריכם ולא שומרים מסלולי תנועה.',
     category: 'security',
   },
   {
     id: 'blockchain',
     question: 'מה הקשר לבלוקצ\'יין? זה מסבך?',
     answer:
-      'הבלוקצ\'יין עובד מאחורי הקלעים ועושה דבר אחד פשוט: מקבע את ההצבעות כך שאי אפשר לשנות או לזייף אותן בדיעבד. אתם פשוט מצביעים, וכל השאר קורה ברקע.',
+      'הקולות לא נרשמים בבלוקצ\'יין: כל קול נשמר בשרת, משויך לתושב מאומת אחד ונספר ברשות שלו. בלוקצ\'יין יש רק ב-BAGS, המטבעות ב-bags.fm, והם נפרדים מההצבעה.',
     category: 'security',
   },
   {
@@ -158,14 +158,14 @@ export const faqDataEn: FAQItem[] = [
     id: 'location-verification',
     question: 'Why is location verification (GPS) required?',
     answer:
-      'To confirm that whoever votes on a local issue actually lives in the area, and so reduce manipulation from outside. It is a one-time check at the moment of voting only. We do not track you and we do not store movement histories.',
+      'To confirm that whoever votes on a local issue actually lives in the area, and so reduce manipulation from outside. It is a one-time check-in at verification, not at every vote. We do not track you and we do not store movement histories.',
     category: 'security',
   },
   {
     id: 'blockchain',
     question: 'Where does blockchain come in? Does it complicate things?',
     answer:
-      'The blockchain works behind the scenes and does one simple thing: it fixes the votes in place so they cannot be changed or forged after the fact. You simply vote, and everything else happens in the background.',
+      'Ballots are not written to a blockchain: each one is stored on the server, tied to one verified resident and counted in its authority. The blockchain appears only in BAGS, the coins on bags.fm, which are separate from voting.',
     category: 'security',
   },
   {

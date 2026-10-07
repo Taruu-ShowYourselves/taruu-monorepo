@@ -29,8 +29,8 @@ interface LiveVoteWidgetCopy {
   dispatchCta: string;
   arrow: string;
   metaVerified: string;
-  metaSigned: string;
-  metaForgeryProof: string;
+  metaOneBallot: string;
+  metaCounted: string;
 }
 
 const COPY: Record<Locale, LiveVoteWidgetCopy> = {
@@ -49,8 +49,8 @@ const COPY: Record<Locale, LiveVoteWidgetCopy> = {
     dispatchCta: 'קבוצת המייסדים',
     arrow: '←',
     metaVerified: 'מאומת · זהות + GPS',
-    metaSigned: 'חתום בבלוקצ׳יין',
-    metaForgeryProof: 'בלתי ניתן לזיוף',
+    metaOneBallot: 'קול אחד לתושב',
+    metaCounted: 'נספר ברשות',
   },
   en: {
     verifiedCountOf: (count) => `${count.toLocaleString('en-US')} verified votes`,
@@ -67,8 +67,8 @@ const COPY: Record<Locale, LiveVoteWidgetCopy> = {
     dispatchCta: 'The founders group',
     arrow: '→',
     metaVerified: 'Verified · identity + GPS',
-    metaSigned: 'Signed on the blockchain',
-    metaForgeryProof: 'Tamper-proof',
+    metaOneBallot: 'One ballot per resident',
+    metaCounted: 'Counted in its authority',
   },
 };
 
@@ -287,9 +287,9 @@ function PreLaunchDispatch({ issueNo, locale }: { issueNo?: string; locale: Loca
       <footer className={styles.meta}>
         <span>{t.metaVerified}</span>
         <span className={styles.sep} aria-hidden>■</span>
-        <span>{t.metaSigned}</span>
+        <span>{t.metaOneBallot}</span>
         <span className={styles.sep} aria-hidden>■</span>
-        <span>{t.metaForgeryProof}</span>
+        <span>{t.metaCounted}</span>
       </footer>
     </section>
   );

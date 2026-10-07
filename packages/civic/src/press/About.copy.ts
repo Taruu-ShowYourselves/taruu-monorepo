@@ -70,7 +70,7 @@ export const ABOUT_MISSION_COPY: Record<Locale, AboutMissionCopy> = {
         key: 'transparency',
         title: 'שקיפות מלאה',
         description:
-          'כל הצבעה נרשמת בבלוקצ׳יין באופן פומבי ובלתי הפיך. אין חדרים סגורים ואין מקום לזיוף.',
+          'כל קול נספר ברשות שלו, והתוצאה פתוחה לכולם בזמן אמת. אין חדרים סגורים.',
       },
       {
         key: 'security',
@@ -109,7 +109,7 @@ export const ABOUT_MISSION_COPY: Record<Locale, AboutMissionCopy> = {
         key: 'transparency',
         title: 'Full transparency',
         description:
-          'Every vote is recorded on the blockchain, publicly and irreversibly. No closed rooms, and no room for forgery.',
+          'Every ballot is counted in its own authority, and the result is open to everyone in real time. No closed rooms.',
       },
       {
         key: 'security',
@@ -160,7 +160,7 @@ export const ABOUT_TECHNOLOGY_COPY: Record<Locale, AboutTechnologyCopy> = {
         spec: 'שכבה 01',
         title: 'אימות מיקום',
         description:
-          'לפני שמצביעים, המכשיר מאשר שאתם נמצאים בתחום הרשות. כך כל קול שנספר באמת שייך לאנשים שחיים במקום, לא למישהו מבחוץ.',
+          'פעם אחת, בצ׳ק-אין, המכשיר מאשר שאתם נמצאים בתחום הרשות. כך כל קול שנספר שייך לתושב שמקומו אומת, לא למישהו מבחוץ.',
       },
       {
         spec: 'שכבה 02',
@@ -170,9 +170,9 @@ export const ABOUT_TECHNOLOGY_COPY: Record<Locale, AboutTechnologyCopy> = {
       },
       {
         spec: 'שכבה 03',
-        title: 'רישום בלתי הפיך',
+        title: 'קול אחד, נשמר',
         description:
-          'אחרי הספירה, כל הצבעה נחתמת ברשומה ציבורית שאי אפשר לשנות בדיעבד. כל אחד יכול לבדוק שהתוצאה שפורסמה היא בדיוק מה שהתושבים אמרו.',
+          'כל תושב מצביע פעם אחת בכל הצבעה, ואת הקול אי אפשר להגיש שוב או לשנות. כשההצבעה נסגרת, התוצאה נשארת בארכיון, פתוחה לכולם.',
       },
     ],
   },
@@ -187,7 +187,7 @@ export const ABOUT_TECHNOLOGY_COPY: Record<Locale, AboutTechnologyCopy> = {
         spec: 'Layer 01',
         title: 'Location verification',
         description:
-          'Before you vote, your device confirms you are within the municipality’s boundaries. Every vote that is counted truly belongs to the people who live there, not to someone from outside.',
+          'Once, at check-in, your device confirms you are within the municipality’s boundaries. Every vote that is counted belongs to a resident whose place was verified, not to someone from outside.',
       },
       {
         spec: 'Layer 02',
@@ -197,9 +197,9 @@ export const ABOUT_TECHNOLOGY_COPY: Record<Locale, AboutTechnologyCopy> = {
       },
       {
         spec: 'Layer 03',
-        title: 'An irreversible record',
+        title: 'One ballot, kept',
         description:
-          'After the count, every vote is sealed into a public record that cannot be changed after the fact. Anyone can check that the published result is exactly what the residents said.',
+          'Each resident casts one ballot per vote, and it cannot be cast again or changed. When the vote closes, its result stays in the archive, open to everyone.',
       },
     ],
   },

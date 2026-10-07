@@ -19,8 +19,8 @@ interface VoteWidgetCopy {
   ctaVote: string;
   arrow: string;
   metaVerified: string;
-  metaSigned: string;
-  metaForgeryProof: string;
+  metaOneBallot: string;
+  metaCounted: string;
 }
 
 const COPY: Record<Locale, VoteWidgetCopy> = {
@@ -31,13 +31,13 @@ const COPY: Record<Locale, VoteWidgetCopy> = {
     muniMore: 'לכל ההצבעות ←',
     yourVote: '+ הקול שלך',
     countOf: (count) => `${count.toLocaleString('he-IL')} קולות`,
-    previewNote: 'הבחירה כאן היא תצוגה. הקול נחתם בעמוד ההצבעה עצמו.',
+    previewNote: 'הבחירה כאן היא תצוגה. ההצבעה עצמה נעשית בעמוד ההצבעה.',
     ctaContinue: 'המשיכו להצבעה',
     ctaVote: 'הצביעו · VOTE',
     arrow: '←',
     metaVerified: 'מאומת · זהות + GPS',
-    metaSigned: 'חתום בבלוקצ׳יין',
-    metaForgeryProof: 'בלתי ניתן לזיוף',
+    metaOneBallot: 'קול אחד לתושב',
+    metaCounted: 'נספר ברשות',
   },
   en: {
     kicker: 'Live vote',
@@ -46,13 +46,13 @@ const COPY: Record<Locale, VoteWidgetCopy> = {
     muniMore: 'All votes →',
     yourVote: '+ your vote',
     countOf: (count) => `${count.toLocaleString('en-US')} votes`,
-    previewNote: 'The choice here is a preview. The ballot is signed on the vote page itself.',
+    previewNote: 'The choice here is a preview. The ballot is cast on the vote page itself.',
     ctaContinue: 'Continue to the vote',
     ctaVote: 'VOTE',
     arrow: '→',
     metaVerified: 'Verified · identity + GPS',
-    metaSigned: 'Signed on the blockchain',
-    metaForgeryProof: 'Tamper-proof',
+    metaOneBallot: 'One ballot per resident',
+    metaCounted: 'Counted in its authority',
   },
 };
 
@@ -200,9 +200,9 @@ export function VoteWidget({
       <footer className={styles.meta}>
         <span>{t.metaVerified}</span>
         <span className={styles.sep} aria-hidden>■</span>
-        <span>{t.metaSigned}</span>
+        <span>{t.metaOneBallot}</span>
         <span className={styles.sep} aria-hidden>■</span>
-        <span>{t.metaForgeryProof}</span>
+        <span>{t.metaCounted}</span>
       </footer>
     </section>
   );

@@ -48,7 +48,7 @@ export const COPY = {
   /** Step one floats beside the topic it describes, its last word marked. */
   note: { line: step(0), stress: lastWord(step(0)) },
   cards: {
-    vote: stressed(step(1), '₪1'),
+    vote: stressed(step(1), lastWord(step(1))),
     mandate: stressed(step(3), lastWord(step(3))),
   },
   captions: {

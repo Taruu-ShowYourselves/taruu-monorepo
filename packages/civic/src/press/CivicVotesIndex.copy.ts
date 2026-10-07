@@ -17,7 +17,7 @@ export interface VotesHeroCopy {
   readonly headingEm: string;
   readonly deck: string;
   readonly bylineDesk: string;
-  readonly bylineSigned: string;
+  readonly bylineVerified: string;
   readonly bylineLive: string;
   readonly editionLabel: string;
   readonly editionAria: string;
@@ -74,7 +74,7 @@ export const CIVIC_VOTES_INDEX_COPY: Record<Locale, CivicVotesIndexCopy> = {
       headingEm: 'שלכם.',
       deck: 'כל הנושאים הפעילים במקום אחד. תוצאות בזמן אמת, גלויות לכולם.',
       bylineDesk: 'מדור ההצבעות',
-      bylineSigned: 'חתום בבלוקצ׳יין',
+      bylineVerified: 'קול אחד לתושב',
       bylineLive: 'תוצאות בזמן אמת',
       editionLabel: 'מהדורה',
       editionAria: 'בחירת מהדורה',
@@ -116,7 +116,7 @@ export const CIVIC_VOTES_INDEX_COPY: Record<Locale, CivicVotesIndexCopy> = {
       headingEm: 'your community.',
       deck: 'Every active issue in one place. Real-time results, visible to all.',
       bylineDesk: 'The Votes Desk',
-      bylineSigned: 'Blockchain-signed',
+      bylineVerified: 'One ballot per resident',
       bylineLive: 'Real-time results',
       editionLabel: 'Edition',
       editionAria: 'Choose an edition',

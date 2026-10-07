@@ -253,7 +253,7 @@ export const COPY: Record<Locale, MunicipalityCopy> = {
 
     closingTitle: 'מה שלא מצביעים עליו - מחליטים במקומכם.',
     closingBody: (name) =>
-      `כל נושא שנפתח ב${name} נספר, נחתם ונשלח למועצה עם מספר הקולות שמאחוריו. פתיחת נושא לוקחת שתי דקות.`,
+      `כל נושא שנפתח ב${name} נספר, והתוצאה שלו פתוחה לכולם. פתיחת נושא לוקחת שתי דקות.`,
 
     cohortWithheld: (floor) => `פחות מ-${floor}`,
     cohortNote: (floor) => `מספר קטן מ-${floor} לא מודפס, כדי שאף תושב לא יזוהה ממנו`,
@@ -369,7 +369,7 @@ export const COPY: Record<Locale, MunicipalityCopy> = {
 
     closingTitle: 'What nobody votes on gets decided for you.',
     closingBody: (name) =>
-      `Every topic opened in ${name} is counted, sealed and sent to the council with the number of voices behind it. Opening one takes two minutes.`,
+      `Every topic opened in ${name} is counted, and its result is open to everyone. Opening one takes two minutes.`,
 
     cohortWithheld: (floor) => `Fewer than ${floor}`,
     cohortNote: (floor) => `A count under ${floor} is not printed, so no resident can be singled out by it`,

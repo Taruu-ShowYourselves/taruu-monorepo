@@ -174,7 +174,7 @@ export const PILLARS_COPY: Record<Locale, PillarsCopy> = {
       {
         no: '02',
         kicker: 'מאמתים',
-        body: 'כל קול הוא תושב אמיתי אחד: זהות ו-GPS, חתום בבלוקצ׳יין. בלי בוטים ובלי כפילויות.',
+        body: 'כל קול הוא תושב מאומת אחד: זהות, ומקום שנבדק פעם אחת ב-GPS. קול אחד לתושב בכל הצבעה.',
         glyph: 'verify',
       },
       {
@@ -199,7 +199,7 @@ export const PILLARS_COPY: Record<Locale, PillarsCopy> = {
       {
         no: '02',
         kicker: 'Verify',
-        body: 'Every vote is one real resident: identity and GPS, sealed on the blockchain. No bots and no duplicates.',
+        body: 'Every vote is one verified resident: identity, and a place checked once by GPS. One ballot per resident per vote.',
         glyph: 'verify',
       },
       {

@@ -24,14 +24,14 @@ const COPY: Record<Locale, ArchiveHeroCopy> = {
     kicker: 'רשומות סגורות · כל הארץ',
     headingLead: 'ארכיון',
     headingEm: 'ההצבעות.',
-    deck: 'הצבעות שהסתיימו והתוצאות שנקבעו. כל רשומה חתומה בבלוקצ׳יין, מהשאלה ועד ההחלטה, ופתוחה לכולם.',
+    deck: 'הצבעות שהסתיימו והתוצאות שנקבעו. כל רשומה נשארת כאן, מהשאלה ועד ההחלטה, ופתוחה לכולם.',
     statEnded: 'הצבעות שהסתיימו',
   },
   en: {
     kicker: 'Closed records · Nationwide',
     headingLead: 'The vote',
     headingEm: 'archive.',
-    deck: 'Concluded votes and the results they settled. Every record is blockchain-signed, from question to decision, and open to all.',
+    deck: 'Concluded votes and the results they settled. Every record stays here, from question to decision, and is open to all.',
     statEnded: 'Votes concluded',
   },
 };
