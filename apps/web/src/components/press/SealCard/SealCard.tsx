@@ -14,6 +14,12 @@ interface SealCardProps {
   href?: string;
   /** Extra mono meta rows under the hash (e.g. block height, timestamp). */
   meta?: Array<{ label: string; value: string }>;
+  /**
+   * The heading and the record's label for a record that is not a chain
+   * transaction (a completed verification), so it does not read as sealed
+   * on the blockchain.
+   */
+  record?: { readonly title: string; readonly label: string };
   locale?: Locale;
   className?: string;
 }
@@ -45,7 +51,7 @@ const COPY: Record<Locale, SealCardCopy> = {
  * glyph, and the transaction hash in breakable mono. The proof-of-record
  * furniture at the end of the participation flow. Mobile-first full-width.
  */
-export function SealCard({ hash, status = 'sealed', href, meta, locale = 'he', className }: SealCardProps) {
+export function SealCard({ hash, status = 'sealed', href, meta, record, locale = 'he', className }: SealCardProps) {
   const t = COPY[locale];
   const sealed = status === 'sealed';
   return (
@@ -55,10 +61,10 @@ export function SealCard({ hash, status = 'sealed', href, meta, locale = 'he', c
           {sealed ? '✓' : '●'}
         </span>
         <span className={styles.title}>
-          {sealed ? t.sealed : t.pending}
+          {record?.title ?? (sealed ? t.sealed : t.pending)}
         </span>
       </div>
-      <p className={styles.hashLabel}>{t.hashLabel}</p>
+      <p className={styles.hashLabel}>{record?.label ?? t.hashLabel}</p>
       <p className={styles.hash}>{hash}</p>
       {meta && meta.length > 0 ? (
         <dl className={styles.meta}>

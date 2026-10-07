@@ -154,7 +154,7 @@ export default function OnboardingPage() {
                   <div>
                     <span className={styles.briefKicker}>מאומת</span>
                     <p className={styles.briefText}>
-                      כל הצבעה נשמרת, נחתמת ומאומתת.
+                      כל הצבעה נשמרת ומשויכת לתושב מאומת אחד.
                     </p>
                   </div>
                 </li>

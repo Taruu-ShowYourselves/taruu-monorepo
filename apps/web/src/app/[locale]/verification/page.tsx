@@ -598,6 +598,7 @@ function VerificationView() {
                 <SealCard
                   hash="מאומת · תושב/ת הרשות שלכם"
                   status="sealed"
+                  record={{ title: 'האימות הושלם', label: 'רישום' }}
                   meta={[
                     { label: 'סטטוס', value: 'מאומת' },
                     { label: 'רשות', value: 'לפי המיקום שלכם' },
@@ -694,7 +695,7 @@ function VerificationView() {
         <Tile area="foot" kind="paper" mark={3} className={styles.ledgerFootTile}>
           <p className={styles.ledgerFoot}>
             <i aria-hidden className={act.dot} />
-            פרטיות לפי תכן · חתום בבלוקצ׳יין
+            פרטיות לפי תכן · מאמתים פעם אחת
           </p>
         </Tile>
 
