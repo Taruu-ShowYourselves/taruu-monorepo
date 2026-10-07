@@ -4,10 +4,10 @@ import { DOWNLOAD_FEATURES_COPY, DOWNLOAD_HERO_COPY } from '@sync/civic/press/Do
 import { explainPlate } from '@sync/civic/press/Explain.copy';
 import { DISPATCH_COPY } from '@sync/civic/press/WhatIsTaruu.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
-import { Plate } from '@/components/press/explain/Plate';
 import type { Locale } from '@/lib/i18n';
 import styles from '@/components/press/explain/Explain.module.css';
 
@@ -50,15 +50,14 @@ export default async function DownloadPage({ params }: DownloadPageProps) {
   return (
     <BentoMain page="download">
       <Sheet composition="split" label={hero.storesAria}>
-        <Tile area="slab" kind="media" mark={1}>
-          <Plate plate={explainPlate(locale, 'local')} />
+        <PlateTile area="slab" plate={explainPlate(locale, 'local')} mark={1}>
           <Notch corner="bottom-start" mark={2}>
             <Tag dot>{hero.kicker}</Tag>
             <Display>
               {hero.headline} <span className={styles.accent}>{hero.headlineRed}</span>
             </Display>
           </Notch>
-        </Tile>
+        </PlateTile>
         <Tile area="a" kind="paper" mark={3}>
           <Kicker>{hero.furnitureLabel}</Kicker>
           <ul className={styles.rows} aria-label={hero.storesAria}>
@@ -119,9 +118,13 @@ export default async function DownloadPage({ params }: DownloadPageProps) {
             </Cta>
           </div>
         </Tile>
-        <Tile area="tall" kind="media" mark={4} className={styles.mediaMin}>
-          <Plate plate={explainPlate(locale, 'voterSeal')} fit="contain" />
-        </Tile>
+        <PlateTile
+          area="tall"
+          plate={explainPlate(locale, 'voterSeal')}
+          fit="contain"
+          mark={4}
+          className={styles.mediaMin}
+        />
       </Sheet>
     </BentoMain>
   );

@@ -11,10 +11,11 @@ import { chime, primeChime } from '@/lib/feedback/chime';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { VERIFICATION_DESK_COPY } from '@sync/civic/press/ActDesk.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
-import { FlowLoading, PlateTile } from '@/components/press/act/ActTiles';
+import { FlowLoading } from '@/components/press/act/ActTiles';
 import type { Locale } from '@/lib/i18n';
 import act from '@/components/press/act/Act.module.css';
 import { DocumentScanStep } from './components/DocumentScanStep';
@@ -648,7 +649,7 @@ function VerificationView() {
           <Lede>{rail.does}</Lede>
         </Tile>
 
-        <PlateTile area="b" plate={plates.rail} mark={3}>
+        <PlateTile area="b" plate={plates.rail} mark={3} className={act.plate}>
           <Notch corner="bottom-start" mark={4}>
             <Tag dot>פרוצדורה חד-פעמית</Tag>
           </Notch>
@@ -697,7 +698,7 @@ function VerificationView() {
           </p>
         </Tile>
 
-        <PlateTile area="tall" plate={plates.plates[2] ?? plates.slab} mark={4} tall />
+        <PlateTile area="tall" plate={plates.plates[2] ?? plates.slab} mark={4} className={act.plateTall} />
       </Sheet>
     </BentoMain>
   );

@@ -1,10 +1,10 @@
 import { CASE_COPY } from '@sync/civic/press/WhatIsTaruu.copy';
 import { explainPlate } from '@sync/civic/press/Explain.copy';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Display, Kicker, Lede, TitleSm } from '@/components/press/bento/type';
 import type { Locale } from '@/lib/i18n';
-import { Plate } from './Plate';
 import styles from './Explain.module.css';
 
 /**
@@ -49,8 +49,7 @@ export function CaseSheet({ locale, id }: { readonly locale: Locale; readonly id
           )}
         </Lede>
       </Tile>
-      <Tile area="tall" kind="media" mark={4}>
-        <Plate plate={explainPlate(locale, 'knesset')} />
+      <PlateTile area="tall" plate={explainPlate(locale, 'knesset')} mark={4}>
         <Notch corner="bottom-start" mark={5} label={t.mechanismLabel}>
           <div className={`${styles.stack} ${styles.notchCard}`}>
             <Kicker>{t.mechanismLabel}</Kicker>
@@ -66,7 +65,7 @@ export function CaseSheet({ locale, id }: { readonly locale: Locale; readonly id
             </ol>
           </div>
         </Notch>
-      </Tile>
+      </PlateTile>
     </Sheet>
   );
 }

@@ -6,10 +6,10 @@ import {
   SETTINGS_SHELF_COPY,
   type SettingsPage,
 } from '@sync/civic/press/ActSettings.copy';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Display, Kicker, Lede, Tag } from '@/components/press/bento/type';
-import { PlateTile } from '@/components/press/act/ActTiles';
 import { navHref, type Locale } from '@/lib/i18n';
 import act from '@/components/press/act/Act.module.css';
 import styles from './Settings.module.css';
@@ -46,7 +46,7 @@ export function SettingsDesk({ page, locale, label, plate, context, children }: 
       <Tile area="a" kind="paper" mark={2} className={styles.context}>
         {context}
       </Tile>
-      <PlateTile area="b" plate={plate} mark={3}>
+      <PlateTile area="b" plate={plate} mark={3} className={act.plate}>
         <Notch corner="bottom-start" mark={4}>
           <Tag dot>{plate.name}</Tag>
         </Notch>

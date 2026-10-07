@@ -11,11 +11,11 @@ import {
 import { explainPlate } from '@sync/civic/press/Explain.copy';
 import { SUPPORT_FLOW_COPY } from '@sync/civic/press/Support.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
 import { Arrow } from '@/components/press/bento/parts';
 import { BigFigure, Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
-import { Plate } from '@/components/press/explain/Plate';
 import { QuestionList } from '@/components/press/explain/QuestionList';
 import { navHref, type Locale } from '@/lib/i18n';
 import { LiveDashboard } from './components/LiveDashboard';
@@ -106,9 +106,7 @@ export default async function EconomicsPage({ params }: EconomicsPageProps) {
           </Display>
           <Lede>{hero.standfirst}</Lede>
         </Tile>
-        <Tile area="media" kind="media" mark={2} className={styles.mediaMin}>
-          <Plate plate={explainPlate(locale, 'poster')} />
-        </Tile>
+        <PlateTile area="media" plate={explainPlate(locale, 'poster')} mark={2} className={styles.mediaMin} />
         <Tile area="ctrl" kind="paper" mark={3}>
           <div className={`${styles.actions} ${styles.push}`}>
             <Cta href={WHATSAPP_FOUNDERS_LINK} external onward>
@@ -203,9 +201,13 @@ export default async function EconomicsPage({ params }: EconomicsPageProps) {
           <Lede>{tracks.feeTitle}</Lede>
           <p className={styles.meta}>{tracks.feeSub}</p>
         </Tile>
-        <Tile area="b" kind="media" mark={4} className={styles.mediaMin}>
-          <Plate plate={explainPlate(locale, 'patronSeal')} fit="contain" />
-        </Tile>
+        <PlateTile
+          area="b"
+          plate={explainPlate(locale, 'patronSeal')}
+          fit="contain"
+          mark={4}
+          className={styles.mediaMin}
+        />
       </Sheet>
 
       <Sheet composition="triptych" label={tracks.kicker}>
@@ -245,9 +247,13 @@ export default async function EconomicsPage({ params }: EconomicsPageProps) {
             </Cta>
           </div>
         </Tile>
-        <Tile area="b" kind="media" mark={3} className={styles.mediaMin}>
-          <Plate plate={explainPlate(locale, 'voterSeal')} fit="contain" />
-        </Tile>
+        <PlateTile
+          area="b"
+          plate={explainPlate(locale, 'voterSeal')}
+          fit="contain"
+          mark={3}
+          className={styles.mediaMin}
+        />
         <Tile area="c" kind="paper" mark={4}>
           <TitleSm>{support.faqTitle}</TitleSm>
           <Cta href={navHref(locale, 'faq')} tone="secondary" onward>

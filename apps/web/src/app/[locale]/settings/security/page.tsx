@@ -19,10 +19,11 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useAuthStore } from '@/stores/authStore';
 import { ReauthDialog } from '@/components/security/ReauthDialog';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { BigFigure, Cta, Kicker, Tag, Title, TitleSm, ctaClass } from '@/components/press/bento/type';
-import { FlowLoading, PlateTile, Skeleton } from '@/components/press/act/ActTiles';
+import { FlowLoading, Skeleton } from '@/components/press/act/ActTiles';
 import { localePrefix, type Locale } from '@/lib/i18n';
 import act from '@/components/press/act/Act.module.css';
 import { SettingsDesk, SettingsHead } from '../SettingsSheet';
@@ -410,7 +411,7 @@ export default function SecuritySettingsPage() {
                 <bdi>{print.eventsNote}</bdi>
               </p>
             </Tile>
-            <PlateTile area="tall" plate={plates.slab} mark={4} tall>
+            <PlateTile area="tall" plate={plates.slab} mark={4} className={act.plateTall}>
               <Notch corner="top-end" mark={5}>
                 <Tag dot>{plates.slab.name}</Tag>
               </Notch>

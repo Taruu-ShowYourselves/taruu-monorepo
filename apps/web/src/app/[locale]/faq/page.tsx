@@ -3,10 +3,10 @@ import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { explainPlate } from '@sync/civic/press/Explain.copy';
 import { FAQ_HERO_COPY, FAQ_LIST_COPY } from '@sync/civic/press/Faq.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Cta, Display, Kicker, Lede, TitleSm } from '@/components/press/bento/type';
-import { Plate } from '@/components/press/explain/Plate';
 import type { Locale } from '@/lib/i18n';
 import { FaqDesk } from './components/FaqDesk';
 import { faqData, faqDataEn } from './data/faqData';
@@ -85,8 +85,7 @@ export default async function FAQPage({ params }: FAQPageProps) {
           <Lede>{hero.standfirst}</Lede>
         </Tile>
         <FaqDesk locale={locale} />
-        <Tile area="tall" kind="media" mark={4}>
-          <Plate plate={explainPlate(locale, 'local')} />
+        <PlateTile area="tall" plate={explainPlate(locale, 'local')} mark={4}>
           <Notch corner="bottom-start" mark={5} label={list.escalateKicker}>
             <div className={`${styles.stack} ${styles.notchCard}`}>
               <Kicker>{list.escalateKicker}</Kicker>
@@ -98,7 +97,7 @@ export default async function FAQPage({ params }: FAQPageProps) {
               </Cta>
             </div>
           </Notch>
-        </Tile>
+        </PlateTile>
       </Sheet>
     </BentoMain>
   );

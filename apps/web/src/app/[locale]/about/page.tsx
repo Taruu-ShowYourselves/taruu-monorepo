@@ -10,10 +10,10 @@ import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { explainPlate } from '@sync/civic/press/Explain.copy';
 import { HOW_HERO_COPY } from '@sync/civic/press/HowItWorks.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
-import { Plate } from '@/components/press/explain/Plate';
 import { navHref, type Locale } from '@/lib/i18n';
 import styles from '@/components/press/explain/Explain.module.css';
 
@@ -62,15 +62,14 @@ export default async function AboutPage({ params }: AboutPageProps) {
   return (
     <BentoMain page="about">
       <Sheet composition="split" height="opening" label={hero.ariaLabel}>
-        <Tile area="slab" kind="media" mark={1}>
-          <Plate plate={explainPlate(locale, 'local')} />
+        <PlateTile area="slab" plate={explainPlate(locale, 'local')} mark={1}>
           <Notch corner="bottom-start" mark={2}>
             <Tag dot>{hero.kicker}</Tag>
             <Display>
               {hero.headlineTop} <span className={styles.accent}>{hero.headlineAccent}</span>
             </Display>
           </Notch>
-        </Tile>
+        </PlateTile>
         <Tile area="a" kind="ink" mark={3}>
           <Kicker>{mission.pullMeta}</Kicker>
           <p className={`${styles.quote} ${styles.push}`}>{mission.pullText}</p>
@@ -113,14 +112,11 @@ export default async function AboutPage({ params }: AboutPageProps) {
           <Lede>{mission.body1}</Lede>
           <Lede>{mission.body2}</Lede>
         </Tile>
-        <Tile area="tall" kind="media" mark={4}>
-          <Plate plate={explainPlate(locale, 'engraving')} />
-        </Tile>
+        <PlateTile area="tall" plate={explainPlate(locale, 'engraving')} mark={4} />
       </Sheet>
 
       <Sheet composition="notch" label={tech.ariaLabel}>
-        <Tile area="slab" kind="media" mark={1}>
-          <Plate plate={explainPlate(locale, 'vote')} />
+        <PlateTile area="slab" plate={explainPlate(locale, 'vote')} mark={1}>
           <Notch corner="bottom-start" mark={2}>
             <div className={`${styles.stack} ${styles.notchCard}`}>
               <Tag dot>{tech.kicker}</Tag>
@@ -130,7 +126,7 @@ export default async function AboutPage({ params }: AboutPageProps) {
               <Lede>{tech.sub}</Lede>
             </div>
           </Notch>
-        </Tile>
+        </PlateTile>
         {tech.items.map((item, index) => (
           <Tile key={item.spec} area={['a', 'b', 'c'][index] ?? 'c'} kind="paper" mark={index + 3}>
             <p className={styles.stepNo}>{item.spec}</p>
@@ -148,9 +144,7 @@ export default async function AboutPage({ params }: AboutPageProps) {
           </Title>
           <Lede>{join.sub}</Lede>
         </Tile>
-        <Tile area="hero" kind="media" mark={2} className={styles.mediaMin}>
-          <Plate plate={explainPlate(locale, 'knesset')} />
-        </Tile>
+        <PlateTile area="hero" plate={explainPlate(locale, 'knesset')} mark={2} className={styles.mediaMin} />
         <Tile area="side" kind="spot" mark={3}>
           <Lede>{join.microcopy}</Lede>
           <div className={`${styles.actions} ${styles.push}`}>

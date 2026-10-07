@@ -5,10 +5,10 @@ import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { PAYMENT_RETURN_COPY } from '@sync/civic/press/ActVote.copy';
 import { NewsButton } from '@/components/press';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
 import { Cta, Kicker, Lede, Tag, Title } from '@/components/press/bento/type';
-import { PlateTile } from '@/components/press/act/ActTiles';
 import { localePrefix, type Locale } from '@/lib/i18n';
 import act from '@/components/press/act/Act.module.css';
 import styles from './page.module.css';
@@ -55,7 +55,7 @@ export default function PaymentReturnPage() {
           </div>
         </Tile>
 
-        <PlateTile area="a" plate={bento.rail} mark={2} />
+        <PlateTile area="a" plate={bento.rail} mark={2} className={act.plate} />
 
         <Tile area="text" kind="paper" mark={3} className={styles.where}>
           <Kicker>{t.whereKicker}</Kicker>

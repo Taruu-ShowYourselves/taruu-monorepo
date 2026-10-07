@@ -13,10 +13,11 @@ import {
   Receipt,
 } from '@/components/press';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
-import { FlowLoading, PlateTile } from '@/components/press/act/ActTiles';
+import { FlowLoading } from '@/components/press/act/ActTiles';
 import { PROPOSAL_STATUS_LABELS_HE } from '@/components/space-admin/proposalStatusLabels';
 import { useAuth } from '@/providers/AuthProvider';
 import type { Locale } from '@/lib/i18n';
@@ -299,7 +300,7 @@ export default function CreateVotePage() {
             <Lede>{rail.scopeNote[scope]}</Lede>
           </Tile>
 
-          <PlateTile area="tall" plate={scopePlate} mark={4} tall>
+          <PlateTile area="tall" plate={scopePlate} mark={4} className={act.plateTall}>
             <Notch corner="bottom-start" mark={5}>
               <Tag dot>{SCOPE_LABELS[scope]}</Tag>
             </Notch>
@@ -538,7 +539,7 @@ export default function CreateVotePage() {
           <Lede>{stepRail?.body}</Lede>
         </Tile>
 
-        <PlateTile area="b" plate={scopePlate} mark={3}>
+        <PlateTile area="b" plate={scopePlate} mark={3} className={act.plate}>
           <Notch corner="bottom-start" mark={4}>
             <Tag dot>{SCOPE_LABELS[scope]}</Tag>
           </Notch>

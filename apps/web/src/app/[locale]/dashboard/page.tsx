@@ -22,11 +22,12 @@ import { easings } from '@sync/design-tokens/animations';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { DASHBOARD_DESK_COPY } from '@sync/civic/press/ActDesk.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { BigFigure, Cta, Display, Kicker, Lede, Tag, TitleSm } from '@/components/press/bento/type';
 import { Figure } from '@/components/press/bento/parts';
-import { FlowLoading, PlateTile } from '@/components/press/act/ActTiles';
+import { FlowLoading } from '@/components/press/act/ActTiles';
 import act from '@/components/press/act/Act.module.css';
 import styles from './page.module.css';
 
@@ -675,7 +676,7 @@ export default function DashboardPage() {
           </div>
         </Tile>
 
-        <PlateTile area="a" plate={plates.slab} mark={2}>
+        <PlateTile area="a" plate={plates.slab} mark={2} className={act.plate}>
           <Notch corner="bottom-start" mark={3}>
             <Tag dot>
               {t.editionPrefix}
@@ -845,7 +846,7 @@ export default function DashboardPage() {
           <ComingSoonStat label={t.bagsStatLabel} note={t.bagsStatNote} locale={locale} />
         </Tile>
 
-        <PlateTile area="tall" plate={plates.rail} mark={8} tall />
+        <PlateTile area="tall" plate={plates.rail} mark={8} className={act.plateTall} />
       </Sheet>
 
       {/* ===== The ledger: the tabbed sections over the city's open votes ===== */}
@@ -1087,7 +1088,7 @@ export default function DashboardPage() {
           )}
         </Tile>
 
-        <PlateTile area="tall" plate={plates.plates[2] ?? plates.slab} mark={4} tall />
+        <PlateTile area="tall" plate={plates.plates[2] ?? plates.slab} mark={4} className={act.plateTall} />
       </Sheet>
     </BentoMain>
   );

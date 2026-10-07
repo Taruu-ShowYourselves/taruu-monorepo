@@ -4,10 +4,10 @@ import Link from 'next/link';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import type { MembershipCopy } from '@sync/civic/press/ActAuth.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Cta, Display, Kicker, Lede, Tag } from '@/components/press/bento/type';
-import { PlateTile } from '@/components/press/act/ActTiles';
 import { GoogleMark } from '@/components/uikit/google-mark';
 import { localePrefix, type Locale } from '@/lib/i18n';
 import act from '@/components/press/act/Act.module.css';
@@ -91,7 +91,7 @@ export function MembershipDesk({
           <Lede>{t.brand.sub}</Lede>
         </Tile>
 
-        <PlateTile area="b" plate={plate} mark={3}>
+        <PlateTile area="b" plate={plate} mark={3} className={act.plate}>
           <Notch corner="bottom-start" mark={4}>
             <Tag dot>{t.features.scope}</Tag>
           </Notch>

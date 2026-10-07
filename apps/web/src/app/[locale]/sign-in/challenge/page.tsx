@@ -19,10 +19,10 @@ import Link from 'next/link';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { CHALLENGE_COPY } from '@sync/civic/press/ActAuth.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
 import { Action, Cta, Lede, Tag, Title, TitleSm, ctaClass } from '@/components/press/bento/type';
-import { PlateTile } from '@/components/press/act/ActTiles';
 import { useAuthStore } from '@/stores/authStore';
 import type { Locale } from '@/lib/i18n';
 import act from '@/components/press/act/Act.module.css';
@@ -174,7 +174,7 @@ export default function ChallengePage() {
           </ul>
         </Tile>
 
-        <PlateTile area="b" plate={plate} mark={3} />
+        <PlateTile area="b" plate={plate} mark={3} className={act.plate} />
 
         <Tile area="c" kind="paper" mark={4} className={styles.door}>
           <p className={act.note}>{whyThird}</p>

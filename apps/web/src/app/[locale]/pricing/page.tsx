@@ -3,10 +3,10 @@ import { CREATE_VOTE_COST, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { explainPlate } from '@sync/civic/press/Explain.copy';
 import { PRICING_COPY } from '@sync/civic/press/Pricing.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { BigFigure, Cta, Display, Kicker, Lede, Tag, TitleSm } from '@/components/press/bento/type';
-import { Plate } from '@/components/press/explain/Plate';
 import type { Locale } from '@/lib/i18n';
 import styles from '@/components/press/explain/Explain.module.css';
 
@@ -52,15 +52,14 @@ export default async function PricingPage({ params }: PricingPageProps) {
   return (
     <BentoMain page="pricing">
       <Sheet composition="split" label={t.kicker}>
-        <Tile area="slab" kind="media" mark={1}>
-          <Plate plate={explainPlate(locale, 'vote')} />
+        <PlateTile area="slab" plate={explainPlate(locale, 'vote')} mark={1}>
           <Notch corner="bottom-start" mark={2}>
             <Tag dot>{t.kicker}</Tag>
             <Display>
               {t.title} <span className={styles.accent}>{t.titleRed}</span>
             </Display>
           </Notch>
-        </Tile>
+        </PlateTile>
         <Tile area="a" kind="paper" mark={3} as="section" label={t.participationTag}>
           <Kicker>{`01 · ${t.participationTag}`}</Kicker>
           <div className={styles.price}>

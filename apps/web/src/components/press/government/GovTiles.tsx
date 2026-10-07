@@ -1,11 +1,7 @@
 import type { ReactNode } from 'react';
-import { fieldSrcOf } from '@/components/press/bento/field-src';
-import { RisoField } from '@/components/press/bento/RisoField';
 import { Tile, type TileKind } from '@/components/press/bento/Tile';
 import { BigFigure, Kicker, Lede } from '@/components/press/bento/type';
 import { trackGeometry, scoreBand } from '@/lib/civic/score';
-import type { Locale } from '@/lib/i18n';
-import { plateOf, type PlateName } from './plates';
 import styles from './Government.module.css';
 
 interface FigureTileProps {
@@ -26,26 +22,6 @@ export function FigureTile({ area, mark, kind = 'paper', label, figure, note, ch
       <Kicker>{label}</Kicker>
       <BigFigure className={styles.figureValue}>{figure}</BigFigure>
       {note ? <Lede className={styles.figureNote}>{note}</Lede> : null}
-      {children}
-    </Tile>
-  );
-}
-
-interface PlateTileProps {
-  readonly area: string;
-  readonly mark: number;
-  readonly locale: Locale;
-  readonly plate: PlateName;
-  readonly className?: string;
-  readonly children?: ReactNode;
-}
-
-/** A media tile printing one of the existing plates as a riso field. */
-export function PlateTile({ area, mark, locale, plate, className, children }: PlateTileProps) {
-  const { src, alt } = plateOf(locale, plate);
-  return (
-    <Tile area={area} kind="media" mark={mark} className={className}>
-      <RisoField src={fieldSrcOf(src, alt)} alt={alt} />
       {children}
     </Tile>
   );

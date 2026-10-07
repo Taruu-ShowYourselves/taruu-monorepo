@@ -1,8 +1,6 @@
-import type { ReactNode } from 'react';
 import type { BentoPlate } from '@sync/civic/press/Bento.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
-import { fieldSrcOf } from '@/components/press/bento/field-src';
-import { RisoField } from '@/components/press/bento/RisoField';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
 import { Lede } from '@/components/press/bento/type';
@@ -11,30 +9,10 @@ import styles from './Act.module.css';
 
 /**
  * The Act group's shared tiles (docs/SITE_BENTO.md §5): the client flows'
- * plate and loading sheet, composed from the kit and nothing else.
+ * skeleton and loading sheet, composed from the kit and nothing else.
  */
 
 export type ActPlate = Pick<BentoPlate, 'src' | 'alt'>;
-
-interface PlateTileProps {
-  readonly area: string;
-  readonly plate: ActPlate;
-  readonly mark?: number;
-  /** A tall column beside a long form, rather than a block in a rail. */
-  readonly tall?: boolean;
-  /** A notch or caption set into the plate. */
-  readonly children?: ReactNode;
-}
-
-/** A media tile printing one existing plate as a riso field. */
-export function PlateTile({ area, plate, mark, tall = false, children }: PlateTileProps) {
-  return (
-    <Tile area={area} kind="media" mark={mark} className={tall ? styles.plateTall : styles.plate}>
-      <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} />
-      {children}
-    </Tile>
-  );
-}
 
 /** Lines standing in for text that has not arrived. */
 export function Skeleton({ lines = 3 }: { readonly lines?: number }) {
@@ -70,7 +48,7 @@ export function FlowLoading({ page, label, plate }: FlowLoadingProps) {
             <Lede>{label}</Lede>
           </div>
         </Tile>
-        <PlateTile area="a" plate={plate} mark={2} />
+        <PlateTile area="a" plate={plate} mark={2} className={styles.plate} />
         <Tile area="text" kind="paper" mark={3}>
           <Skeleton lines={3} />
         </Tile>

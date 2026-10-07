@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CIVIC_TIME_ZONE } from '@sync/shared';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Figure } from '@/components/press/bento/parts';
 import { BigFigure, Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
 import { GOV_COPY } from '@/components/press/government/copy';
-import { FigureTile, PlateTile, ScoreTrack } from '@/components/press/government/GovTiles';
+import { FigureTile, ScoreTrack } from '@/components/press/government/GovTiles';
+import { plateOf } from '@/components/press/government/plates';
 import { MatchedVoteList } from '@/components/press/government/MatchedVoteList';
 import { ReviewPanel } from '@/components/press/government/ReviewPanel';
 import { ScoreMeter } from '@/components/press/government/ScoreMeter';
@@ -80,7 +82,7 @@ export default async function KnessetMemberPage({ params }: PageProps) {
     <BentoMain page="government-member">
       {/* ---- Opening: the name over the plate, the score beside it --------- */}
       <Sheet composition="notch" height="opening" label={member.fullName}>
-        <PlateTile area="slab" mark={1} locale={locale} plate="knesset">
+        <PlateTile area="slab" plate={plateOf(locale, 'knesset')} mark={1}>
           <Notch corner="bottom-start" mark={2}>
             <Tag dot>{t.memberKicker}</Tag>
             <Display className={styles.memberDisplay}>{member.fullName}</Display>
@@ -220,7 +222,7 @@ export default async function KnessetMemberPage({ params }: PageProps) {
           }
           note={t.railRatingNote(scores.reviewCount)}
         />
-        <PlateTile area="tall" mark={8} locale={locale} plate="decision">
+        <PlateTile area="tall" plate={plateOf(locale, 'decision')} mark={8}>
           {member.knessetNum !== null ? (
             <Notch corner="top-start" mark={9} label={t.railTermNote}>
               <Tag>{t.term(member.knessetNum)}</Tag>
@@ -251,7 +253,7 @@ export default async function KnessetMemberPage({ params }: PageProps) {
             {t.deskCta}
           </Cta>
         </Tile>
-        <PlateTile area="tall" mark={4} locale={locale} plate="square" />
+        <PlateTile area="tall" plate={plateOf(locale, 'square')} mark={4} />
       </Sheet>
 
       {/* ---- Citizen reviews ---------------------------------------------- */}

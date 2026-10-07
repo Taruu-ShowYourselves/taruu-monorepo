@@ -1,10 +1,10 @@
 import { DECLARATION_COPY, REMINDER_COPY } from '@sync/civic/press/WhatIsTaruu.copy';
 import { explainPlate } from '@sync/civic/press/Explain.copy';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
 import { Cta, Kicker, Title } from '@/components/press/bento/type';
 import { navHref, type Locale } from '@/lib/i18n';
-import { Plate } from './Plate';
 import styles from './Explain.module.css';
 
 /**
@@ -28,9 +28,7 @@ export function DeclarationSheet({ locale }: { readonly locale: Locale }) {
           </Cta>
         </div>
       </Tile>
-      <Tile area="hero" kind="media" mark={2}>
-        <Plate plate={explainPlate(locale, 'poster')} />
-      </Tile>
+      <PlateTile area="hero" plate={explainPlate(locale, 'poster')} mark={2} />
       <Tile area="side" kind="ink" mark={3}>
         <Kicker>{t.label}</Kicker>
         <blockquote className={styles.statement}>

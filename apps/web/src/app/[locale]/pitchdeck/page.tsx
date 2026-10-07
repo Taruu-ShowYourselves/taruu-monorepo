@@ -3,12 +3,12 @@ import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { EXPLAIN_COPY, explainPlate } from '@sync/civic/press/Explain.copy';
 import { EventDashboard } from '@/components/press';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
 import { Cta, Kicker, Lede, Title } from '@/components/press/bento/type';
 import { CaseSheet } from '@/components/press/explain/CaseSheet';
 import { DeclarationSheet } from '@/components/press/explain/DeclarationSheet';
-import { Plate } from '@/components/press/explain/Plate';
 import { ConsensusDesk, KnessetDesk } from '@/components/press/sections';
 import { navHref, type Locale } from '@/lib/i18n';
 import styles from '@/components/press/explain/Explain.module.css';
@@ -85,9 +85,7 @@ export default async function PitchDeckPage({ params }: PitchDeckPageProps) {
           <Title>{x.deckLiveTitle}</Title>
           <Lede>{x.deckLiveLede}</Lede>
         </Tile>
-        <Tile area="b" kind="media" mark={3} className={styles.mediaMin}>
-          <Plate plate={explainPlate(locale, 'engraving')} />
-        </Tile>
+        <PlateTile area="b" plate={explainPlate(locale, 'engraving')} mark={3} className={styles.mediaMin} />
         <Tile area="c" kind="paper" mark={4}>
           <Cta href={navHref(locale, bento.primaryCta.href)} onward>
             {bento.primaryCta.label}

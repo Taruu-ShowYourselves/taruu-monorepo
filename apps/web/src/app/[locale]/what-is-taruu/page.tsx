@@ -8,12 +8,12 @@ import {
   PILLARS_COPY,
 } from '@sync/civic/press/WhatIsTaruu.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { BigFigure, Cta, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
 import { CaseSheet } from '@/components/press/explain/CaseSheet';
 import { DeclarationSheet } from '@/components/press/explain/DeclarationSheet';
-import { Plate } from '@/components/press/explain/Plate';
 import { LiveVoteWidget } from '@/components/press/VoteWidget';
 import { navHref, type Locale } from '@/lib/i18n';
 import styles from '@/components/press/explain/Explain.module.css';
@@ -74,15 +74,14 @@ export default async function WhatIsTaruuPage({ params }: WhatIsTaruuPageProps) 
       <DeclarationSheet locale={locale} />
 
       <Sheet composition="notch" label={pillars.kicker}>
-        <Tile area="slab" kind="media" mark={1}>
-          <Plate plate={explainPlate(locale, 'local')} />
+        <PlateTile area="slab" plate={explainPlate(locale, 'local')} mark={1}>
           <Notch corner="bottom-start" mark={2}>
             <Tag dot>{pillars.kicker}</Tag>
             <Title>
               {pillars.headline} <span className={styles.accent}>{pillars.headlineRed}</span>
             </Title>
           </Notch>
-        </Tile>
+        </PlateTile>
         {pillars.pillars.map((pillar, index) => (
           <Tile key={pillar.no} area={['a', 'b', 'c'][index] ?? 'c'} kind="paper" mark={index + 3}>
             <span className={styles.ordinal}>{pillar.no}</span>
@@ -99,9 +98,7 @@ export default async function WhatIsTaruuPage({ params }: WhatIsTaruuPageProps) 
             {booth.headline} <span className={styles.accent}>{booth.headlineRed}</span>
           </Title>
         </Tile>
-        <Tile area="media" kind="media" mark={2} className={styles.mediaMin}>
-          <Plate plate={explainPlate(locale, 'vote')} />
-        </Tile>
+        <PlateTile area="media" plate={explainPlate(locale, 'vote')} mark={2} className={styles.mediaMin} />
         <Tile area="ctrl" kind="paper" mark={3}>
           <TitleSm>{booth.fig1Title}</TitleSm>
           <Lede>{booth.fig1Note}</Lede>
@@ -152,9 +149,7 @@ export default async function WhatIsTaruuPage({ params }: WhatIsTaruuPageProps) 
             </Cta>
           </div>
         </Tile>
-        <Tile area="f" kind="media" mark={7}>
-          <Plate plate={explainPlate(locale, 'engraving')} />
-        </Tile>
+        <PlateTile area="f" plate={explainPlate(locale, 'engraving')} mark={7} />
         <Tile area="tall" kind="spot" mark={8}>
           <Tag dot>{dispatch.proofMeta}</Tag>
           <BigFigure className={styles.push}>{dispatch.proofNumber}</BigFigure>

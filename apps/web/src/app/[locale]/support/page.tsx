@@ -4,10 +4,10 @@ import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { explainPlate } from '@sync/civic/press/Explain.copy';
 import { SUPPORT_FLOW_COPY, SUPPORT_HERO_COPY } from '@sync/civic/press/Support.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
-import { Plate } from '@/components/press/explain/Plate';
 import { navHref, type Locale } from '@/lib/i18n';
 import styles from '@/components/press/explain/Explain.module.css';
 
@@ -78,8 +78,7 @@ export default async function SupportPage({ params }: SupportPageProps) {
             </Cta>
           </div>
         </Tile>
-        <Tile area="tall" kind="media" mark={4}>
-          <Plate plate={explainPlate(locale, 'engraving')} />
+        <PlateTile area="tall" plate={explainPlate(locale, 'engraving')} mark={4}>
           <Notch corner="bottom-start" mark={5} label={t.faqTitle}>
             <div className={`${styles.stack} ${styles.notchCard}`}>
               <Kicker>{t.faqKicker}</Kicker>
@@ -90,7 +89,7 @@ export default async function SupportPage({ params }: SupportPageProps) {
               </Cta>
             </div>
           </Notch>
-        </Tile>
+        </PlateTile>
       </Sheet>
     </BentoMain>
   );

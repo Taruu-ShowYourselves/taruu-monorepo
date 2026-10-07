@@ -13,10 +13,11 @@ import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { CONNECT_SOCIAL_COPY } from '@sync/civic/press/ActAuth.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { Arrow } from '@/components/press/bento/parts';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
 import { BigFigure, Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
-import { FlowLoading, PlateTile } from '@/components/press/act/ActTiles';
+import { FlowLoading } from '@/components/press/act/ActTiles';
 import { NewsButton } from '@/components/press/NewsButton';
 import { useAuth } from '@/providers/AuthProvider';
 import { getIdentityLevelLabel, IDENTITY_SCORE_MAX, IDENTITY_SCORE_WEIGHTS } from '@sync/shared';
@@ -167,7 +168,7 @@ export default function ConnectSocialPage() {
           </div>
         </Tile>
 
-        <PlateTile area="a" plate={plates.rail} mark={2} />
+        <PlateTile area="a" plate={plates.rail} mark={2} className={act.plate} />
 
         <Tile area="text" kind="paper" mark={3} className={styles.text}>
           {connectionError ? (
@@ -332,7 +333,7 @@ export default function ConnectSocialPage() {
           </Cta>
         </Tile>
 
-        <PlateTile area="tall" plate={plates.plates[2]} mark={4} tall />
+        <PlateTile area="tall" plate={plates.plates[2]} mark={4} className={act.plateTall} />
       </Sheet>
     </BentoMain>
   );

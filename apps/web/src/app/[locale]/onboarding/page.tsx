@@ -15,10 +15,11 @@ import { easings } from '@sync/design-tokens/animations';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { ONBOARDING_DESK_COPY } from '@sync/civic/press/ActDesk.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Display, Kicker, Lede, Tag, TitleSm } from '@/components/press/bento/type';
-import { FlowLoading, PlateTile } from '@/components/press/act/ActTiles';
+import { FlowLoading } from '@/components/press/act/ActTiles';
 import type { Locale } from '@/lib/i18n';
 import act from '@/components/press/act/Act.module.css';
 import styles from './page.module.css';
@@ -320,7 +321,12 @@ export default function OnboardingPage() {
           <Lede>{rail.does}</Lede>
         </Tile>
 
-        <PlateTile area="b" plate={BENTO_COPY[locale].plates[2] ?? BENTO_COPY[locale].slab} mark={3}>
+        <PlateTile
+          area="b"
+          plate={BENTO_COPY[locale].plates[2] ?? BENTO_COPY[locale].slab}
+          mark={3}
+          className={act.plate}
+        >
           <Notch corner="bottom-start" mark={4}>
             <Tag dot>{desk.stepOf(step, STEPS.length)}</Tag>
           </Notch>

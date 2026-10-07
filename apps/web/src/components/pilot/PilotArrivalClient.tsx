@@ -6,10 +6,11 @@ import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { PILOT_RAIL_COPY } from '@sync/civic/press/ActVote.copy';
 import { NewsButton } from '@/components/press/NewsButton';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Kicker, Lede, Tag } from '@/components/press/bento/type';
-import { PlateTile, Skeleton } from '@/components/press/act/ActTiles';
+import { Skeleton } from '@/components/press/act/ActTiles';
 import { useAuth } from '@/providers/AuthProvider';
 import { setStoredMunicipality } from '@/lib/locality';
 import type { Locale } from '@/lib/i18n';
@@ -272,7 +273,7 @@ export function PilotArrivalClient() {
           <Lede>{why.body}</Lede>
         </Tile>
 
-        <PlateTile area="b" plate={plates.plates[2] ?? plates.slab} mark={3}>
+        <PlateTile area="b" plate={plates.plates[2] ?? plates.slab} mark={3} className={act.plate}>
           {municipalities.length > 0 ? (
             <Notch corner="bottom-start" mark={4}>
               <Tag dot>{rail.cohort.replace('{n}', String(municipalities.length))}</Tag>

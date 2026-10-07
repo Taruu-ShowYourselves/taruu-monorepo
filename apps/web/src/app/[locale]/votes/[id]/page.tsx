@@ -12,10 +12,11 @@ import { NewsButton } from '@/components/press/NewsButton';
 import { CertificateCard, type Certificate } from '@/components/certificate/CertificateCard';
 import { MunicipalityLink } from '@/components/uikit/municipality-link';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Action, BigFigure, Cta, Kicker, Lede, Tag, Title } from '@/components/press/bento/type';
-import { FlowLoading, PlateTile } from '@/components/press/act/ActTiles';
+import { FlowLoading } from '@/components/press/act/ActTiles';
 import { ParticipationFlow, type FlowOption } from './flow/ParticipationFlow';
 import type { Locale } from '@/lib/i18n';
 import { localePrefix } from '@/lib/i18n';
@@ -212,7 +213,7 @@ export default function VoteDetailPage() {
               </NewsButton>
             </div>
           </Tile>
-          <PlateTile area="a" plate={BENTO_COPY[locale].rail} mark={2} />
+          <PlateTile area="a" plate={BENTO_COPY[locale].rail} mark={2} className={act.plate} />
           <Tile area="text" kind="paper" mark={3}>
             <Kicker>{t.missingKicker}</Kicker>
             <Lede>{t.missingLead}</Lede>
@@ -430,7 +431,7 @@ export default function VoteDetailPage() {
             </Notch>
           </Tile>
         ) : (
-          <PlateTile area="b" plate={plate.slab} mark={3}>
+          <PlateTile area="b" plate={plate.slab} mark={3} className={act.plate}>
             <Notch corner="bottom-start" mark={4}>
               <Tag dot>{vote.municipality}</Tag>
             </Notch>
@@ -499,7 +500,7 @@ export default function VoteDetailPage() {
           </Action>
         </Tile>
 
-        <PlateTile area="tall" plate={plate.rail} mark={4} tall />
+        <PlateTile area="tall" plate={plate.rail} mark={4} className={act.plateTall} />
       </Sheet>
 
       {/* Background: plenum context for Knesset votes. */}
@@ -579,7 +580,7 @@ export default function VoteDetailPage() {
             </dl>
           </Tile>
 
-          <PlateTile area="a" plate={plate.plates[0] ?? plate.rail} mark={2} />
+          <PlateTile area="a" plate={plate.plates[0] ?? plate.rail} mark={2} className={act.plate} />
 
           <Tile area="text" kind="paper" mark={3} className={styles.docFoot}>
             <Kicker>{t.factDoc}</Kicker>

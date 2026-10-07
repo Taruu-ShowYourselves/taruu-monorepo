@@ -17,10 +17,11 @@ import {
 } from '@sync/shared';
 import type { SocialProof, IdentityScore } from '@sync/shared';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Tag, Title, TitleSm } from '@/components/press/bento/type';
-import { FlowLoading, PlateTile } from '@/components/press/act/ActTiles';
+import { FlowLoading } from '@/components/press/act/ActTiles';
 import type { Locale } from '@/lib/i18n';
 import act from '@/components/press/act/Act.module.css';
 import { SettingsDesk, SettingsHead, SettingsMessage } from '../SettingsSheet';
@@ -390,7 +391,7 @@ function SocialConnectionsContent() {
           </div>
         </Tile>
 
-        <PlateTile area="tall" plate={VOTER_SEAL_PLATE[locale]} mark={4} tall>
+        <PlateTile area="tall" plate={VOTER_SEAL_PLATE[locale]} mark={4} className={act.plateTall}>
           <Notch corner="top-end" mark={5}>
             <Tag dot>{VOTER_SEAL_PLATE[locale].name}</Tag>
           </Notch>

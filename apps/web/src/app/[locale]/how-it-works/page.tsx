@@ -10,12 +10,12 @@ import { scoreCards } from '@sync/civic/press/score-cards';
 import { emphasisParts, OPENING_COPY, plainOf, THESIS_BEATS } from '@sync/civic/press/thesisBeats';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { MapField } from '@/components/press/bento/MapField';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Figure, Headline } from '@/components/press/bento/parts';
 import { BigFigure, Cta, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
 import { ChapterDoor } from '@/components/press/explain/ChapterDoor';
-import { Plate } from '@/components/press/explain/Plate';
 import { formatScore } from '@/lib/civic/score';
 import { navHref, type Locale } from '@/lib/i18n';
 import { bentoFigures } from '@/server/read/bento-figures';
@@ -128,9 +128,7 @@ export default async function HowItWorksPage({ params }: HowItWorksPageProps) {
           <Headline text={opening.headline} className={styles.headline} mosaic={false} />
           <Lede>{plainOf(opening.standfirst)}</Lede>
         </Tile>
-        <Tile area="media" kind="media" mark={2} className={explain.mediaMin}>
-          <Plate plate={explainPlate(locale, 'vote')} />
-        </Tile>
+        <PlateTile area="media" plate={explainPlate(locale, 'vote')} mark={2} className={explain.mediaMin} />
         <Tile area="ctrl" kind="paper" mark={3}>
           <div className={`${explain.actions} ${explain.push}`}>
             <Cta href={navHref(locale, 'feed')} onward>
@@ -237,9 +235,7 @@ export default async function HowItWorksPage({ params }: HowItWorksPageProps) {
               <ChapterDoor kind="vote" locale={locale} />
             </div>
           </Tile>
-          <Tile area="tall" kind="media" mark={4}>
-            <Plate plate={explainPlate(locale, 'engraving')} />
-          </Tile>
+          <PlateTile area="tall" plate={explainPlate(locale, 'engraving')} mark={4} />
         </Sheet>
       ) : null}
 
@@ -275,12 +271,11 @@ export default async function HowItWorksPage({ params }: HowItWorksPageProps) {
               </Tile>
             );
           })}
-          <Tile area="tall" kind="media" mark={8}>
-            <Plate plate={explainPlate(locale, 'knesset')} />
+          <PlateTile area="tall" plate={explainPlate(locale, 'knesset')} mark={8}>
             <Notch corner="bottom-start" mark={9}>
               <ChapterDoor kind="score" locale={locale} />
             </Notch>
-          </Tile>
+          </PlateTile>
         </Sheet>
       ) : null}
 
@@ -327,9 +322,13 @@ export default async function HowItWorksPage({ params }: HowItWorksPageProps) {
               <ChapterDoor kind="mandate" locale={locale} tone="secondary" />
             </div>
           </Tile>
-          <Tile area="b" kind="media" mark={3} className={explain.mediaMin}>
-            <Plate plate={explainPlate(locale, 'voterSeal')} fit="contain" />
-          </Tile>
+          <PlateTile
+            area="b"
+            plate={explainPlate(locale, 'voterSeal')}
+            fit="contain"
+            mark={3}
+            className={explain.mediaMin}
+          />
           <Tile area="c" kind="paper" mark={4}>
             <Cta href={navHref(locale, 'what-is-taruu')} tone="secondary" onward>
               {second.secondaryCta}

@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet, type Composition } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Figure, Mark } from '@/components/press/bento/parts';
 import { BigFigure, Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
 import { GOV_COPY, type GovernmentCopy } from '@/components/press/government/copy';
-import { FigureTile, PlateTile, ScoreTrack } from '@/components/press/government/GovTiles';
+import { FigureTile, ScoreTrack } from '@/components/press/government/GovTiles';
+import { plateOf } from '@/components/press/government/plates';
 import { MatchedVoteList } from '@/components/press/government/MatchedVoteList';
 import {
   RosterBoard,
@@ -156,7 +158,7 @@ export default async function GovernmentPage({ params }: PageProps) {
           </div>
         </Tile>
 
-        <PlateTile area="hero" mark={4} locale={locale} plate="knesset">
+        <PlateTile area="hero" plate={plateOf(locale, 'knesset')} mark={4}>
           <Notch corner="top-center" mark={5}>
             <Tag dot>{term !== null ? t.term(term) : t.termUnknown}</Tag>
           </Notch>
@@ -233,7 +235,7 @@ export default async function GovernmentPage({ params }: PageProps) {
           <Title>{t.indexTitle}</Title>
           <Lede>{t.indexNote}</Lede>
         </Tile>
-        <PlateTile area="media" mark={2} locale={locale} plate="council" className={styles.ribbonPlate} />
+        <PlateTile area="media" plate={plateOf(locale, 'council')} mark={2} className={styles.ribbonPlate} />
         <Tile area="ctrl" mark={3}>
           <ScoreMeter
             label={t.scoreRepresentation}
@@ -309,7 +311,7 @@ export default async function GovernmentPage({ params }: PageProps) {
             <Lede>{matchedEvidence}</Lede>
           </div>
         </Tile>
-        <PlateTile area="tall" mark={4} locale={locale} plate="decision" />
+        <PlateTile area="tall" plate={plateOf(locale, 'decision')} mark={4} />
       </Sheet>
 
       {/* ---- The cabinet -------------------------------------------------- */}
@@ -344,7 +346,7 @@ export default async function GovernmentPage({ params }: PageProps) {
               ))}
             </ul>
           </Tile>
-          <PlateTile area="b" mark={3} locale={locale} plate="knesset" />
+          <PlateTile area="b" plate={plateOf(locale, 'knesset')} mark={3} />
           <FigureTile
             area="c"
             mark={4}
@@ -385,7 +387,7 @@ export default async function GovernmentPage({ params }: PageProps) {
             {t.deskCta}
           </Cta>
         </Tile>
-        <PlateTile area={rosterAreas.plate} mark={4} locale={locale} plate="square" />
+        <PlateTile area={rosterAreas.plate} plate={plateOf(locale, 'square')} mark={4} />
       </Sheet>
     </BentoMain>
   );

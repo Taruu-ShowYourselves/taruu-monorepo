@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Figure, Mark } from '@/components/press/bento/parts';
 import { Cta, Display, Kicker, Lede, Tag } from '@/components/press/bento/type';
-import { FigureTile, PlateTile } from '@/components/press/government/GovTiles';
+import { FigureTile } from '@/components/press/government/GovTiles';
+import { plateOf } from '@/components/press/government/plates';
 import {
   MandateBoard,
   type MandateBoardCopy,
@@ -228,7 +230,7 @@ export default async function MandatePage({ params, searchParams }: PageProps) {
           </span>
           <Lede>{t.standingNote}</Lede>
         </Tile>
-        <PlateTile area="tall" mark={9} locale={locale} plate="square">
+        <PlateTile area="tall" plate={plateOf(locale, 'square')} mark={9}>
           <Notch corner="top-start" mark={10}>
             <Tag dot>{t.crumbMandate}</Tag>
           </Notch>
@@ -250,7 +252,7 @@ export default async function MandatePage({ params, searchParams }: PageProps) {
           <Kicker>{t.boardLabel}</Kicker>
           <Lede>{t.method}</Lede>
         </Tile>
-        <PlateTile area="b" mark={3} locale={locale} plate="decision" />
+        <PlateTile area="b" plate={plateOf(locale, 'decision')} mark={3} />
         <Tile area="c" kind="ink" mark={4} className={styles.next}>
           <Lede>{t.nextLead}</Lede>
           <Cta href={navHref(locale, 'votes')} tone="secondary" onward>
