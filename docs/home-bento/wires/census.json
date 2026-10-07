@@ -1,0 +1,92 @@
+{
+ "wire-01": {
+  "size": [
+   859,
+   487
+  ],
+  "media": 3,
+  "cards": 4,
+  "text": 30,
+  "controls": 16,
+  "primary": 4,
+  "share": {
+   "media": 0.369,
+   "card": 0.237,
+   "text": 0.112,
+   "control": 0.066,
+   "primary": 0.015
+  }
+ },
+ "wire-02": {
+  "size": [
+   861,
+   486
+  ],
+  "media": 1,
+  "cards": 5,
+  "text": 34,
+  "controls": 8,
+  "primary": 4,
+  "share": {
+   "media": 0.437,
+   "card": 0.218,
+   "text": 0.091,
+   "control": 0.036,
+   "primary": 0.003
+  }
+ },
+ "wire-03": {
+  "size": [
+   861,
+   486
+  ],
+  "media": 3,
+  "cards": 2,
+  "text": 12,
+  "controls": 4,
+  "primary": 3,
+  "share": {
+   "media": 0.509,
+   "card": 0.056,
+   "text": 0.125,
+   "control": 0.063,
+   "primary": 0.003
+  }
+ },
+ "wire-04": {
+  "size": [
+   879,
+   548
+  ],
+  "media": 4,
+  "cards": 6,
+  "text": 18,
+  "controls": 12,
+  "primary": 8,
+  "share": {
+   "media": 0.34,
+   "card": 0.249,
+   "text": 0.098,
+   "control": 0.014,
+   "primary": 0.007
+  }
+ },
+ "wire-05": {
+  "size": [
+   861,
+   443
+  ],
+  "media": 2,
+  "cards": 2,
+  "text": 10,
+  "controls": 4,
+  "primary": 1,
+  "share": {
+   "media": 0.655,
+   "card": 0.139,
+   "text": 0.089,
+   "control": 0.012,
+   "primary": 0.001
+  }
+ }
+}
