@@ -1,0 +1,105 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { MASTHEAD_COPY } from '@sync/civic/press/Masthead.copy';
+import {
+  AccountCluster,
+  MoreMenu,
+  type AccountClasses,
+  type MoreMenuClasses,
+} from '@/components/press/Masthead/navParts';
+import { localePath, localePrefix, localeSwitchPath, navHref, type Locale } from '@/lib/i18n';
+import { useAuth } from '@/providers/AuthProvider';
+import { PrintToggle } from './BentoStage';
+import { Arrow } from './parts';
+import styles from './Bento.module.css';
+
+const MORE_CLASSES: MoreMenuClasses = {
+  trigger: styles.menuPill,
+  caret: styles.menuCaret,
+  content: styles.menuSheet,
+  separator: styles.menuRule,
+  label: styles.menuLabel,
+  item: styles.menuItem,
+};
+
+const ACCOUNT_CLASSES: AccountClasses = {
+  root: styles.account,
+  cityChip: styles.cityChip,
+  cityGlyph: styles.cityGlyph,
+  avatarBtn: styles.avatar,
+  avatarImg: styles.avatarImg,
+  avatarInitials: styles.avatarInitials,
+  menu: styles.menuSheet,
+  menuHeader: styles.menuLabel,
+  menuRow: styles.menuItem,
+  menuRule: styles.menuRule,
+};
+
+/**
+ * The site's bar (docs/SITE_BENTO.md §3): the wordmark home, the masthead's
+ * navigation (the primary entries as pills, the rest under one menu), search,
+ * the print toggle, the other edition of this same page, and the reader's
+ * account or the way in. Every entry is the masthead's own; nothing here is
+ * a destination the site does not have.
+ */
+export function BentoBar({ locale }: { readonly locale: Locale }) {
+  const t = BENTO_COPY[locale];
+  const m = MASTHEAD_COPY[locale];
+  const pathname = usePathname();
+  const { isAuthenticated } = useAuth();
+  // Auth resolves on the client; the server and first paint print the way in.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const other: Locale = locale === 'he' ? 'en' : 'he';
+
+  return (
+    <header className={styles.bar}>
+      <Link href={localePath(locale)} className={styles.wordmark} aria-label={m.homeAriaLabel}>
+        <span className={styles.wordmarkGlyph} aria-hidden />
+        {m.wordmark}.
+      </Link>
+
+      <nav className={styles.barNav} aria-label={m.mainNavAriaLabel}>
+        <ul className={styles.barPills}>
+          {m.nav.map((item) => (
+            <li key={item.href}>
+              <Link href={navHref(locale, item.href)} className={styles.navPill}>
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <MoreMenu locale={locale} classes={MORE_CLASSES} label={t.menu} lead={m.nav} />
+      </nav>
+
+      <div className={styles.barTools}>
+        <Link href={navHref(locale, t.searchHref)} className={styles.search}>
+          <span className={styles.searchRing} aria-hidden />
+          <span className={styles.searchText}>{t.search}</span>
+          <Arrow className={styles.searchGo} />
+        </Link>
+        <PrintToggle label={t.printToggle} className={styles.roundButton} />
+        <Link
+          href={localeSwitchPath(pathname ?? localePath(locale), other)}
+          className={styles.roundButton}
+          hrefLang={other}
+          lang={other}
+          aria-label={m.switchLabel}
+        >
+          {m.switchLabel}
+        </Link>
+        {mounted && isAuthenticated ? (
+          <AccountCluster locale={locale} classes={ACCOUNT_CLASSES} />
+        ) : (
+          <Link href={`${localePrefix(locale)}/sign-in`} className={styles.signIn}>
+            {m.signIn}
+          </Link>
+        )}
+      </div>
+    </header>
+  );
+}

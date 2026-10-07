@@ -136,10 +136,13 @@ export function Bars({
   leaders,
   locale,
   withheld,
+  unit,
 }: {
   readonly leaders: readonly BentoLeader[];
   readonly locale: Locale;
   readonly withheld: string;
+  /** Read after each figure: what the number counts. */
+  readonly unit: string;
 }) {
   if (leaders.length === 0) {
     // Withheld: the tracks stand empty under the label, so the card keeps its shape.
@@ -147,7 +150,7 @@ export function Bars({
       <div className={styles.barsWithheld}>
         <ol className={styles.bars} aria-hidden>
           {Array.from({ length: BENTO_LIMITS.leaders }, (_, index) => (
-            <li key={index} className={styles.bar}>
+            <li key={index} className={styles.barItem}>
               <span className={styles.barTrack} />
             </li>
           ))}
@@ -161,8 +164,11 @@ export function Bars({
   return (
     <ol className={styles.bars}>
       {leaders.map((leader) => (
-        <li key={leader.place} className={styles.bar}>
-          <span className={styles.barValue}>{format.format(leader.voters)}</span>
+        <li key={leader.place} className={styles.barItem}>
+          <span className={styles.barValue}>
+            {format.format(leader.voters)}
+            <span className={styles.srOnly}> {unit}</span>
+          </span>
           <span className={styles.barTrack} aria-hidden>
             <span className={styles.barFill} style={{ blockSize: `${(leader.voters / top) * 100}%` }} />
           </span>

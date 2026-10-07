@@ -1,0 +1,85 @@
+import Link from 'next/link';
+import type { ElementType, ReactNode } from 'react';
+import { Arrow } from './parts';
+import styles from './Bento.module.css';
+
+/**
+ * The kit's type and actions (docs/SITE_BENTO.md §3): what a page sets in a
+ * tile. Pages compose these and keep their own CSS to layout inside a tile;
+ * colour, face and size live here.
+ */
+
+interface TextProps {
+  readonly as?: ElementType;
+  readonly id?: string;
+  readonly className?: string;
+  readonly children: ReactNode;
+}
+
+function text(name: string, base: string, fallback: ElementType) {
+  function Text({ as: Element = fallback, id, className, children }: TextProps) {
+    return (
+      <Element id={id} className={`${base} ${className ?? ''}`}>
+        {children}
+      </Element>
+    );
+  }
+  Text.displayName = name;
+  return Text;
+}
+
+/** A section's small label, above its title. */
+export const Kicker = text('Kicker', styles.kicker, 'p');
+/** The one display line of a screen: an opening's name. */
+export const Display = text('Display', styles.display, 'h1');
+/** A tile's title. */
+export const Title = text('Title', styles.title, 'h2');
+/** A small title: a card's head. */
+export const TitleSm = text('TitleSm', styles.titleSm, 'h3');
+/** Running text in a tile. */
+export const Lede = text('Lede', styles.lede, 'p');
+/** A live figure set large. */
+export const BigFigure = text('BigFigure', styles.figure, 'p');
+
+/** A label you can see at a glance: a status, a scope, a town. */
+export function Tag({ children, dot = false }: { readonly children: ReactNode; readonly dot?: boolean }) {
+  return (
+    <span className={styles.tag}>
+      {dot ? <i className={styles.tagDot} aria-hidden /> : null}
+      {children}
+    </span>
+  );
+}
+
+export type CtaTone = 'primary' | 'secondary' | 'spot';
+
+interface CtaProps {
+  readonly href: string;
+  readonly tone?: CtaTone;
+  /** A trailing arrow, for an action that goes somewhere next; not for every button. */
+  readonly onward?: boolean;
+  readonly external?: boolean;
+  readonly children: ReactNode;
+}
+
+/** An action that goes somewhere: the kit's link button. */
+export function Cta({ href, tone = 'primary', onward = false, external = false, children }: CtaProps) {
+  const body = (
+    <>
+      {children}
+      {onward ? <Arrow /> : null}
+    </>
+  );
+  return external ? (
+    <a href={href} className={styles.cta} data-tone={tone} target="_blank" rel="noopener noreferrer">
+      {body}
+    </a>
+  ) : (
+    <Link href={href} className={styles.cta} data-tone={tone}>
+      {body}
+    </Link>
+  );
+}
+
+/** The class an existing button takes to print as a kit action. */
+export const ctaClass = styles.cta;

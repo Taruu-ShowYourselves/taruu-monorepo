@@ -1,0 +1,55 @@
+import type { CSSProperties, ReactNode } from 'react';
+import styles from './Bento.module.css';
+
+/**
+ * The six compositions (docs/SITE_BENTO.md §2). Each is a named grid; a
+ * page's tiles take its areas.
+ *
+ *   triptych  lead · hero · side
+ *   notch     slab beside a rail of a · b · c
+ *   ribbon    head · media / ctrl · note · wide
+ *   split     slab · a / text · b
+ *   column    head · strip · foot beside a tall
+ *   mosaic    head over a · b · c / d · e · f, beside a tall
+ */
+export type Composition = 'triptych' | 'notch' | 'ribbon' | 'split' | 'column' | 'mosaic';
+
+/** The areas each composition names, for the tiles a page places in it. */
+export const AREAS = {
+  triptych: ['lead', 'hero', 'side'],
+  notch: ['slab', 'a', 'b', 'c'],
+  ribbon: ['head', 'media', 'ctrl', 'note', 'wide'],
+  split: ['slab', 'text', 'a', 'b'],
+  column: ['head', 'strip', 'foot', 'tall'],
+  mosaic: ['head', 'a', 'b', 'c', 'd', 'e', 'f', 'tall'],
+} as const satisfies Record<Composition, readonly string[]>;
+
+export type AreaOf<C extends Composition> = (typeof AREAS)[C][number];
+
+interface SheetProps {
+  readonly composition: Composition;
+  /** An opening is one viewport high; a band is as tall as its content. */
+  readonly height?: 'opening' | 'band';
+  /** The section's accessible name. */
+  readonly label: string;
+  readonly id?: string;
+  readonly children: ReactNode;
+}
+
+/** One composition on paper: a section of a bento page. */
+export function Sheet({ composition, height = 'band', label, id, children }: SheetProps) {
+  return (
+    <section
+      id={id}
+      aria-label={label}
+      className={`${styles.sheet} ${styles[composition]}`}
+      data-height={height}
+      data-composition={composition}
+    >
+      {children}
+    </section>
+  );
+}
+
+/** The grid area a tile takes, set as a custom property so narrow screens can release it. */
+export const areaStyle = (area: string): CSSProperties => ({ ['--area' as string]: area });

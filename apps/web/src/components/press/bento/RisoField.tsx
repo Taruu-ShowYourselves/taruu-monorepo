@@ -8,15 +8,18 @@ import {
   DRUM_SPOT,
   RISO_MOTION,
   cellsOf,
+  containPlacement,
   coverCrop,
   dotRadius,
   hash01,
   rgbOfCss,
-  type Crop,
   type RisoInks,
 } from './riso-cells';
 
 const ease = animeEase(press.motion.ease);
+
+/** How the source fills the field: cropped to cover it, or whole inside it. */
+export type FieldFit = 'cover' | 'contain';
 
 interface Dot {
   readonly x: number;
@@ -40,25 +43,51 @@ interface Print {
 
 const css = (rgb: readonly number[]): string => `rgb(${rgb.join(' ')})`;
 
-/** The image averaged to one sample per cell, halving first so no pixel is skipped. */
-function sampleOf(image: CanvasImageSource, crop: Crop, cols: number, rows: number) {
-  let source = image;
-  let { sx, sy, sw, sh } = crop;
-  while (sw / 2 >= cols * 2 && sh / 2 >= rows * 2) {
+/** A canvas holding `source` halved until it is within twice the target, so no pixel is skipped. */
+function halvedOf(source: CanvasImageSource, sw: number, sh: number, tw: number, th: number) {
+  let current = source;
+  let [w, h] = [sw, sh];
+  while (w / 2 >= tw * 2 && h / 2 >= th * 2) {
     const step = document.createElement('canvas');
-    step.width = Math.round(sw / 2);
-    step.height = Math.round(sh / 2);
-    step.getContext('2d')?.drawImage(source, sx, sy, sw, sh, 0, 0, step.width, step.height);
-    source = step;
-    [sx, sy, sw, sh] = [0, 0, step.width, step.height];
+    step.width = Math.round(w / 2);
+    step.height = Math.round(h / 2);
+    step.getContext('2d')?.drawImage(current, 0, 0, w, h, 0, 0, step.width, step.height);
+    current = step;
+    [w, h] = [step.width, step.height];
   }
+  return { current, w, h };
+}
+
+/** The source averaged to one sample per cell, on paper where it does not reach. */
+function sampleOf(
+  image: HTMLImageElement,
+  fit: FieldFit,
+  cols: number,
+  rows: number,
+  paper: RisoInks['paper']
+) {
   const grid = document.createElement('canvas');
   grid.width = cols;
   grid.height = rows;
   const context = grid.getContext('2d', { willReadFrequently: true });
   if (!context) return null;
   context.imageSmoothingQuality = 'high';
-  context.drawImage(source, sx, sy, sw, sh, 0, 0, cols, rows);
+  context.fillStyle = css(paper);
+  context.fillRect(0, 0, cols, rows);
+  const [iw, ih] = [image.naturalWidth, image.naturalHeight];
+  if (fit === 'cover') {
+    const { sx, sy, sw, sh } = coverCrop(iw, ih, cols, rows);
+    const crop = document.createElement('canvas');
+    crop.width = Math.max(1, Math.round(sw));
+    crop.height = Math.max(1, Math.round(sh));
+    crop.getContext('2d')?.drawImage(image, sx, sy, sw, sh, 0, 0, crop.width, crop.height);
+    const { current, w, h } = halvedOf(crop, crop.width, crop.height, cols, rows);
+    context.drawImage(current, 0, 0, w, h, 0, 0, cols, rows);
+  } else {
+    const { dx, dy, dw, dh } = containPlacement(iw, ih, cols, rows);
+    const { current, w, h } = halvedOf(image, iw, ih, dw, dh);
+    context.drawImage(current, 0, 0, w, h, dx, dy, dw, dh);
+  }
   return context.getImageData(0, 0, cols, rows).data;
 }
 
@@ -92,7 +121,7 @@ function drawDots(
   }
 }
 
-function printOf(canvas: HTMLCanvasElement, image: HTMLImageElement): Print | null {
+function printOf(canvas: HTMLCanvasElement, image: HTMLImageElement, fit: FieldFit): Print | null {
   const { width, height } = canvas.getBoundingClientRect();
   const inks = inksOf(canvas);
   // The screen's cell is the stylesheet's (`--bento-cell` set as the canvas's column gap).
@@ -100,8 +129,7 @@ function printOf(canvas: HTMLCanvasElement, image: HTMLImageElement): Print | nu
   if (!inks || !(cell > 0) || width < cell || height < cell) return null;
   const cols = Math.floor(width / cell);
   const rows = Math.floor(height / cell);
-  const crop = coverCrop(image.naturalWidth, image.naturalHeight, cols, rows);
-  const rgba = sampleOf(image, crop, cols, rows);
+  const rgba = sampleOf(image, fit, cols, rows, inks.paper);
   if (!rgba) return null;
   const cells = cellsOf(rgba, cols, rows, inks);
   const offsetX = (width - cols * cell) / 2 + cell / 2;
@@ -134,21 +162,24 @@ function printOf(canvas: HTMLCanvasElement, image: HTMLImageElement): Print | nu
 interface RisoFieldProps {
   readonly src: string;
   readonly alt: string;
+  readonly fit?: FieldFit;
   readonly className?: string;
 }
 
 /**
- * An image printed as press dots on spot red and ink (docs/HOME_BENTO_STUDY.md
- * §4.4). The dots fall into place on entry, then a slow roller band swells the
- * dots it passes. Under `prefers-reduced-motion` the settled print is drawn
- * once per invalidation (size, plate); in the wireframe print nothing draws.
+ * An image printed as press dots on spot red and ink (docs/SITE_BENTO.md §4.2).
+ * The dots fall into place the first time the field is seen, then a slow
+ * roller band swells the dots it passes, sleeping between draws. Under
+ * `prefers-reduced-motion` the settled print is drawn once per invalidation
+ * (size, source); off screen, with the tab hidden and in the wireframe print
+ * nothing animates.
  */
-export function RisoField({ src, alt, className }: RisoFieldProps) {
+export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const entered = useRef(false);
   const { print } = useBentoPrint();
 
-  // A new plate falls into place like the first one did.
+  // A new source falls into place like the first one did.
   useEffect(() => {
     entered.current = false;
   }, [src]);
@@ -157,7 +188,10 @@ export function RisoField({ src, alt, className }: RisoFieldProps) {
     const canvas = ref.current;
     const context = canvas?.getContext('2d');
     if (!canvas || !context) return undefined;
-    const blank = () => context.clearRect(0, 0, canvas.width, canvas.height);
+    const blank = () => {
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.clearRect(0, 0, canvas.width, canvas.height);
+    };
     if (print === 'wire') {
       blank();
       return undefined;
@@ -167,18 +201,19 @@ export function RisoField({ src, alt, className }: RisoFieldProps) {
     let current: Print | null = null;
     let frame = 0;
     let timer = 0;
+    // The entry's clock starts on the first frame the field is actually seen.
     let started = 0;
-    let visible = true;
+    let visible = false;
     let disposed = false;
 
     const frameOf = (now: number) => {
       frame = 0;
       if (disposed || !current) return;
       const p = current;
+      if (!started) started = now;
       const dpr = canvas.width / p.width;
       const elapsed = (now - started) / 1000;
       const entry = !entered.current;
-      context.setTransform(1, 0, 0, 1, 0, 0);
       blank();
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (entry) {
@@ -223,10 +258,8 @@ export function RisoField({ src, alt, className }: RisoFieldProps) {
 
     const settle = () => {
       if (!current) return;
-      const dpr = canvas.width / current.width;
-      context.setTransform(1, 0, 0, 1, 0, 0);
       blank();
-      context.drawImage(current.settled, 0, 0, current.width * dpr, current.height * dpr);
+      context.drawImage(current.settled, 0, 0, canvas.width, canvas.height);
     };
 
     const run = () => {
@@ -239,6 +272,11 @@ export function RisoField({ src, alt, className }: RisoFieldProps) {
         settle();
         return;
       }
+      if (!visible) {
+        // Unseen: the settled print stands; an unentered field keeps its entry for later.
+        if (entered.current) settle();
+        return;
+      }
       schedule();
     };
 
@@ -248,11 +286,10 @@ export function RisoField({ src, alt, className }: RisoFieldProps) {
 
     const layout = () => {
       if (disposed || !image.complete || !image.naturalWidth) return;
-      current = printOf(canvas, image);
+      current = printOf(canvas, image, fit);
       if (!current) return;
       canvas.width = current.settled.width;
       canvas.height = current.settled.height;
-      started = performance.now();
       run();
     };
 
@@ -260,7 +297,7 @@ export function RisoField({ src, alt, className }: RisoFieldProps) {
       .decode()
       .then(layout)
       .catch(() => {
-        // An undecodable plate leaves the paper; the canvas keeps its label.
+        // An undecodable source leaves the paper; the canvas keeps its label.
       });
 
     let resizeFrame = 0;
@@ -270,7 +307,7 @@ export function RisoField({ src, alt, className }: RisoFieldProps) {
     });
     resized.observe(canvas);
     const seen = new IntersectionObserver(([entry]) => {
-      visible = entry?.isIntersecting ?? true;
+      visible = entry?.isIntersecting ?? false;
       run();
     });
     seen.observe(canvas);
@@ -280,14 +317,14 @@ export function RisoField({ src, alt, className }: RisoFieldProps) {
     return () => {
       disposed = true;
       cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
       cancelAnimationFrame(resizeFrame);
+      window.clearTimeout(timer);
       resized.disconnect();
       seen.disconnect();
       document.removeEventListener('visibilitychange', run);
       still.removeEventListener('change', run);
     };
-  }, [src, print]);
+  }, [src, print, fit]);
 
-  return <canvas ref={ref} className={className} role="img" aria-label={alt} />;
+  return <canvas ref={ref} className={className} role="img" aria-label={alt} data-riso-field="" />;
 }

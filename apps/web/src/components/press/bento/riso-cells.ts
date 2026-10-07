@@ -135,6 +135,24 @@ export function coverCrop(srcW: number, srcH: number, dstW: number, dstH: number
   return { sx: (srcW - sw) / 2, sy: (srcH - sh) / 2, sw, sh };
 }
 
+export interface Placement {
+  readonly dx: number;
+  readonly dy: number;
+  readonly dw: number;
+  readonly dh: number;
+}
+
+/**
+ * Where an image lands whole inside a target box (`object-fit: contain`),
+ * centred: geography must not be cropped, so the map prints this way.
+ */
+export function containPlacement(srcW: number, srcH: number, dstW: number, dstH: number): Placement {
+  const scale = Math.min(dstW / srcW, dstH / srcH);
+  const dw = srcW * scale;
+  const dh = srcH * scale;
+  return { dx: (dstW - dw) / 2, dy: (dstH - dh) / 2, dw, dh };
+}
+
 /** A stable 0..1 hash of a cell index, so the entry scatter is the same every load. */
 export function hash01(index: number): number {
   let h = Math.imul(index ^ 0x9e3779b9, 0x85ebca6b);

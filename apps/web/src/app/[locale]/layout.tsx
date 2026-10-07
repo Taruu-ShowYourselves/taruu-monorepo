@@ -5,6 +5,7 @@ import { Secular_One, Heebo } from 'next/font/google';
 import { AuthProvider } from '@/providers/AuthProvider';
 import { LenisProvider } from '@/providers/LenisProvider';
 import { GeoGate } from '@/components/press/GeoGate/GeoGate';
+import { BentoChrome } from '@/components/press/bento/BentoChrome';
 import { i18n, localeDirections, localePath, getDictionary } from '@/lib/i18n';
 import type { Locale } from '@/lib/i18n';
 import '@/styles/globals.css';
@@ -333,13 +334,16 @@ export default async function LocaleLayout({
         <AuthProvider>
           <LenisProvider>
             <script defer src="https://clever-swan-577.convex.site/beacon.js" data-slug="taro" />
-            {restyleUrl ? (
-              <SiteDiffusion url={restyleUrl} locale={locale}>
-                {children}
-              </SiteDiffusion>
-            ) : (
-              children
-            )}
+            {/* Every page prints inside one bento chrome (docs/SITE_BENTO.md §3). */}
+            <BentoChrome locale={locale}>
+              {restyleUrl ? (
+                <SiteDiffusion url={restyleUrl} locale={locale}>
+                  {children}
+                </SiteDiffusion>
+              ) : (
+                children
+              )}
+            </BentoChrome>
           </LenisProvider>
           <GeoGate locale={locale} />
         </AuthProvider>

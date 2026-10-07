@@ -18,48 +18,43 @@ const BentoStageContext = createContext<BentoStageState>({
 
 export const useBentoPrint = (): BentoStageState => useContext(BentoStageContext);
 
-interface BentoStageProps {
-  readonly variant: string;
-  readonly label: string;
-  readonly children: ReactNode;
-}
-
 /**
- * The bento's root: one component tree printed two ways
- * (docs/HOME_BENTO_STUDY.md §3). `data-print` swaps the press tokens for
- * greyscale ones in CSS; the riso fields read the same state and stop drawing.
+ * The site's root: one component tree printed two ways (docs/SITE_BENTO.md
+ * §3). `data-print` swaps the press tokens for greyscale ones in CSS; the
+ * riso fields read the same state and stop drawing. It lives in the locale
+ * layout, so the print survives navigation.
  */
-export function BentoStage({ variant, label, children }: BentoStageProps) {
+export function BentoStage({ children }: { readonly children: ReactNode }) {
   const [print, setPrint] = useState<BentoPrint>('design');
   const state = useMemo(() => ({ print, setPrint }), [print]);
   return (
     <BentoStageContext.Provider value={state}>
-      <section className={styles.stage} data-print={print} data-variant={variant} aria-label={label}>
+      <div className={styles.stage} data-print={print}>
         {children}
-      </section>
+      </div>
     </BentoStageContext.Provider>
   );
 }
 
 interface PrintToggleProps {
-  readonly wireLabel: string;
-  readonly designLabel: string;
+  /** The toggle's one name; `aria-pressed` alone says whether the wireframe shows. */
+  readonly label: string;
   readonly className?: string;
 }
 
 /** The design/wireframe switch: the bento's counterpart of a theme toggle. */
-export function PrintToggle({ wireLabel, designLabel, className }: PrintToggleProps) {
+export function PrintToggle({ label, className }: PrintToggleProps) {
   const { print, setPrint } = useBentoPrint();
-  const next: BentoPrint = print === 'design' ? 'wire' : 'design';
   return (
     <button
       type="button"
       className={className}
       aria-pressed={print === 'wire'}
-      onClick={() => setPrint(next)}
+      aria-label={label}
+      title={label}
+      onClick={() => setPrint(print === 'design' ? 'wire' : 'design')}
     >
       <span className={styles.toggleGlyph} aria-hidden />
-      <span className={styles.srOnly}>{print === 'design' ? wireLabel : designLabel}</span>
     </button>
   );
 }

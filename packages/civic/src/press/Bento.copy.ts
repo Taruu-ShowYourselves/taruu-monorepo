@@ -1,19 +1,15 @@
 /**
- * The bento study's words (docs/HOME_BENTO_STUDY.md §4.5). The headline and
- * standfirst are the opening's own (`OPENING_COPY`); this module carries only
- * what the bento's regions add around them.
+ * The bento kit's words and the home opening's (docs/SITE_BENTO.md §6). The
+ * headline and standfirst are `OPENING_COPY`'s, the wordmark, tagline and
+ * navigation `MASTHEAD_COPY`'s; this module carries only what the bento adds
+ * around them.
  */
 
 import type { Locale } from '../i18n/config';
 
-export interface BentoHotspot {
-  readonly label: string;
-  /** Route segment the hotspot opens, relative to the locale root. */
-  readonly href: string;
-}
-
 export interface BentoLink {
   readonly label: string;
+  /** A navigation entry as `navHref` reads it: a route segment or a homepage anchor. */
   readonly href: string;
 }
 
@@ -26,9 +22,11 @@ export interface BentoPlate {
 }
 
 export interface BentoCopy {
-  readonly wordmark: string;
+  /** The design/wireframe toggle's one name. */
+  readonly printToggle: string;
   readonly menu: string;
-  readonly kicker: string;
+  readonly search: string;
+  readonly searchHref: string;
   readonly primaryCta: BentoLink;
   readonly secondaryCta: BentoLink;
   readonly promoLead: string;
@@ -39,38 +37,40 @@ export interface BentoCopy {
   /** The notch composition's slab and rail plates. */
   readonly slab: BentoPlate;
   readonly rail: BentoPlate;
-  readonly hotspots: readonly BentoHotspot[];
+  /** The four steps of the mechanism, read around the map. */
+  readonly steps: readonly BentoLink[];
+  readonly railHotspot: BentoLink;
+  readonly mapKicker: string;
+  readonly mapAlt: string;
+  readonly mapEmpty: string;
+  readonly topicsOne: string;
+  /** `{n}` is replaced by the count. */
+  readonly topicsMany: string;
   readonly proofUnit: string;
   readonly proofLead: string;
   readonly proofCta: BentoLink;
   readonly valuesLead: string;
   readonly values: readonly BentoLink[];
-  readonly search: string;
-  readonly searchHref: string;
-  readonly signIn: BentoLink;
-  readonly locale: BentoLink;
   readonly latestKicker: string;
   readonly latestEmpty: string;
   readonly ballotsUnit: string;
   readonly openVote: string;
   readonly leadersTitle: string;
+  /** Read after each bar's figure, for screen readers and the wire print. */
   readonly leadersUnit: string;
   readonly orbitOpenVotes: string;
   readonly orbitAuthorities: string;
   readonly orbitRegistered: string;
-  readonly titleChip: string;
-  readonly hotspotPin: string;
   readonly withheld: string;
-  readonly ledgerLine: string;
-  readonly wireToggle: string;
-  readonly designToggle: string;
+  readonly display: string;
 }
 
 export const BENTO_COPY: Record<Locale, BentoCopy> = {
   he: {
-    wordmark: 'תַּרְאוּ.',
+    printToggle: 'שלד העמוד',
     menu: 'תפריט',
-    kicker: 'הפנקס הציבורי',
+    search: 'חפשו רשות או נושא',
+    searchHref: 'explore',
     primaryCta: { label: 'להצבעות הפתוחות', href: 'votes' },
     secondaryCta: { label: 'איך זה עובד', href: 'how-it-works' },
     promoLead: 'כל קול נספר בפומבי, ברשות שלו.',
@@ -104,44 +104,44 @@ export const BENTO_COPY: Record<Locale, BentoCopy> = {
       alt: 'המון מניף פתקי הצבעה מול עמוד ההכרעה',
       name: 'ההכרעה',
     },
-    hotspots: [
-      { label: 'מאומת במיקום', href: 'how-it-works' },
-      { label: '₪1 לקול', href: 'pricing' },
-      { label: 'רשום בפנקס הציבורי', href: 'treasury' },
+    steps: [
+      { label: 'נושא נפתח ברשות', href: 'explore' },
+      { label: 'מצביעים במקום, ₪1 לקול', href: 'how-it-works' },
+      { label: 'הקול נחתם בפנקס', href: 'treasury' },
+      { label: 'הרוב הופך למנדט', href: 'mandate' },
     ],
+    railHotspot: { label: 'נחתם בפנקס', href: 'treasury' },
+    mapKicker: 'המפה החיה',
+    mapAlt: 'מפת ישראל בהדפס נקודות, ועליה כל רשות שיש בה נושא פתוח',
+    mapEmpty: 'אין כרגע נושא פתוח על המפה.',
+    topicsOne: 'נושא פתוח אחד',
+    topicsMany: '{n} נושאים פתוחים',
     proofUnit: 'תושבים רשומים',
     proofLead: 'נרשמו כדי להצביע על מה שעל הפרק ברשות שלהם.',
-    proofCta: { label: 'הצטרפו', href: 'sign-up' },
+    proofCta: { label: 'להרשמה', href: 'sign-up' },
     valuesLead: 'רוב אזרחי, מנדט מדיד.',
     values: [
-      { label: 'שקיפות', href: 'treasury' },
-      { label: 'המנדט', href: 'mandate' },
-      { label: 'הכנסת', href: 'knesset' },
+      { label: 'שקיפות הקרן', href: 'treasury' },
+      { label: 'המנדט האזרחי', href: 'mandate' },
+      { label: 'סדר היום בכנסת', href: 'knesset' },
     ],
-    search: 'חפשו רשות או נושא',
-    searchHref: 'explore',
-    signIn: { label: 'כניסה', href: 'sign-in' },
-    locale: { label: 'EN', href: '/en' },
     latestKicker: 'פתוח עכשיו',
     latestEmpty: 'אין כרגע הצבעות פתוחות.',
     ballotsUnit: 'קולות',
     openVote: 'להצבעה',
     leadersTitle: 'השתתפות לפי רשות',
-    leadersUnit: 'משתתפים',
+    leadersUnit: 'מצביעים',
     orbitOpenVotes: 'הצבעות פתוחות',
     orbitAuthorities: 'רשויות עם נושא פתוח',
     orbitRegistered: 'תושבים רשומים',
-    titleChip: 'תַּרְאוּ · מנגנון הקונצנזוס הציבורי',
-    hotspotPin: 'נחתם בפנקס',
     withheld: 'טרם נמדד',
-    ledgerLine: 'כל קול נחתם בפנקס הציבורי.',
-    wireToggle: 'שלד',
-    designToggle: 'עיצוב',
+    display: 'הפנקס הציבורי',
   },
   en: {
-    wordmark: 'Taruu.',
+    printToggle: 'Page wireframe',
     menu: 'Menu',
-    kicker: 'The public ledger',
+    search: 'Search an authority or topic',
+    searchHref: 'explore',
     primaryCta: { label: 'Open votes', href: 'votes' },
     secondaryCta: { label: 'How it works', href: 'how-it-works' },
     promoLead: 'Every vote is counted in public, in its own authority.',
@@ -175,38 +175,41 @@ export const BENTO_COPY: Record<Locale, BentoCopy> = {
       alt: 'A crowd raising ballots before the column of decision',
       name: 'The decision',
     },
-    hotspots: [
-      { label: 'Verified by place', href: 'how-it-works' },
-      { label: '₪1 a vote', href: 'pricing' },
-      { label: 'On the public ledger', href: 'treasury' },
+    steps: [
+      { label: 'A topic opens in a town', href: 'explore' },
+      { label: 'Residents vote in place, ₪1 a vote', href: 'how-it-works' },
+      { label: 'The vote is signed on the ledger', href: 'treasury' },
+      { label: 'The majority becomes a mandate', href: 'mandate' },
     ],
+    railHotspot: { label: 'Signed on the ledger', href: 'treasury' },
+    mapKicker: 'The live map',
+    mapAlt: 'A dot-printed map of Israel, marking every authority with an open topic',
+    mapEmpty: 'No topic is open on the map right now.',
+    topicsOne: 'one open topic',
+    topicsMany: '{n} open topics',
     proofUnit: 'registered residents',
     proofLead: 'Signed up to vote on what is on the table in their own authority.',
-    proofCta: { label: 'Join', href: 'sign-up' },
+    proofCta: { label: 'Sign up', href: 'sign-up' },
     valuesLead: 'A civic majority, a measurable mandate.',
     values: [
-      { label: 'Transparency', href: 'treasury' },
-      { label: 'The mandate', href: 'mandate' },
-      { label: 'The Knesset', href: 'knesset' },
+      { label: 'The fund, in the open', href: 'treasury' },
+      { label: 'The civic mandate', href: 'mandate' },
+      { label: 'The Knesset agenda', href: 'knesset' },
     ],
-    search: 'Search an authority or topic',
-    searchHref: 'explore',
-    signIn: { label: 'Sign in', href: 'sign-in' },
-    locale: { label: 'עב', href: '/' },
     latestKicker: 'Open now',
     latestEmpty: 'No votes are open right now.',
     ballotsUnit: 'votes',
     openVote: 'Vote',
     leadersTitle: 'Participation by authority',
-    leadersUnit: 'participants',
+    leadersUnit: 'voters',
     orbitOpenVotes: 'open votes',
     orbitAuthorities: 'authorities with an open topic',
     orbitRegistered: 'registered residents',
-    titleChip: 'Taruu · the public consensus engine',
-    hotspotPin: 'Signed on the ledger',
     withheld: 'Not yet measured',
-    ledgerLine: 'Every vote is signed onto the public ledger.',
-    wireToggle: 'Wireframe',
-    designToggle: 'Design',
+    display: 'The public ledger',
   },
 };
+
+/** "{n} open topics", or the singular, for a town's docket. */
+export const topicsLabelOf = (copy: BentoCopy, count: number): string =>
+  count === 1 ? copy.topicsOne : copy.topicsMany.replace('{n}', String(count));

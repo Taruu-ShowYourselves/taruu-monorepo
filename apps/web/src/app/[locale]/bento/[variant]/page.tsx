@@ -1,12 +1,13 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { Colophon } from '@/components/press/sections';
-import { HomeDesks } from '@/components/press/sections/HomeDesks';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { BentoNotch } from '@/components/press/bento/BentoNotch';
-import { BentoTriptych } from '@/components/press/bento/BentoTriptych';
-import { BENTO_VARIANTS, isBentoVariant, type BentoVariant } from '@/lib/home-bento';
+import { HomeOpening } from '@/components/press/home/HomeOpening';
+import { HomeDesks } from '@/components/press/sections/HomeDesks';
+import { BENTO_VARIANTS, isBentoVariant } from '@/lib/home-bento';
 import type { Locale } from '@/lib/i18n';
 import { bentoFigures } from '@/server/read/bento-figures';
+import { mapReadings } from '@/server/read/map-readings';
 
 export const revalidate = 60;
 
@@ -18,32 +19,27 @@ export function generateStaticParams() {
   return BENTO_VARIANTS.map((variant) => ({ variant }));
 }
 
-// Previews of the home's opening screen as a bento; never indexed.
+// Previews of the home's opening screen in each composition; never indexed.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-const COMPOSITIONS: Record<BentoVariant, typeof BentoTriptych> = {
-  triptych: BentoTriptych,
-  notch: BentoNotch,
-};
-
 /**
- * /bento/{triptych|notch} - one bento composition of the home's opening
- * screen (docs/HOME_BENTO_STUDY.md), then the home's own running order and
- * colophon, so each can be judged as it would ship.
+ * /bento/{triptych|notch} - the home's opening in one composition
+ * (docs/HOME_BENTO_STUDY.md, docs/SITE_BENTO.md §2), then the home's own
+ * running order, so each can be judged as it would ship.
  */
 export default async function BentoPreviewPage({ params }: BentoPreviewProps) {
   const { locale, variant } = await params;
   if (!isBentoVariant(variant)) notFound();
-  const Composition = COMPOSITIONS[variant];
-  const figures = await bentoFigures();
+  const [figures, map] = await Promise.all([bentoFigures(), mapReadings()]);
 
   return (
-    <div className="np-page">
-      <main>
-        <Composition locale={locale} figures={figures} />
-        <HomeDesks locale={locale} />
-      </main>
-      <Colophon locale={locale} />
-    </div>
+    <BentoMain page={`bento-${variant}`}>
+      {variant === 'triptych' ? (
+        <HomeOpening locale={locale} figures={figures} map={map} />
+      ) : (
+        <BentoNotch locale={locale} figures={figures} />
+      )}
+      <HomeDesks locale={locale} />
+    </BentoMain>
   );
 }
