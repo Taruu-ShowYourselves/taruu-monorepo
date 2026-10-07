@@ -166,10 +166,11 @@ export default async function HowItWorksPage({ params }: HowItWorksPageProps) {
             <div className={styles.mapBox}>
               <MapField
                 locale={locale}
-                pins={map.pins}
+                pins={map?.pins ?? null}
                 alt={bento.mapAlt}
                 topicsLabel={(count) => topicsLabelOf(bento, count)}
                 emptyLabel={bento.mapEmpty}
+                unreadableLabel={bento.unreadable}
               />
             </div>
             <Notch corner="top-center" mark={2}>
@@ -185,11 +186,15 @@ export default async function HowItWorksPage({ params }: HowItWorksPageProps) {
             </div>
           </Tile>
           <Tile area="a" kind="paper" mark={4}>
-            <BigFigure>{numberFormat.format(map.stats.towns)}</BigFigure>
+            <BigFigure>
+              <Figure value={map?.stats.towns ?? null} locale={locale} withheld={bento.withheld} />
+            </BigFigure>
             <p className={explain.figureLabel}>{mapCopy.figTowns}</p>
           </Tile>
           <Tile area="b" kind="paper" mark={5}>
-            <BigFigure>{numberFormat.format(map.stats.topics)}</BigFigure>
+            <BigFigure>
+              <Figure value={map?.stats.topics ?? null} locale={locale} withheld={bento.withheld} />
+            </BigFigure>
             <p className={explain.figureLabel}>{mapCopy.figTopics}</p>
           </Tile>
         </Sheet>
@@ -204,7 +209,7 @@ export default async function HowItWorksPage({ params }: HowItWorksPageProps) {
           </Tile>
           <Tile area="strip" kind="paper" mark={2}>
             <Kicker>{bento.latestKicker}</Kicker>
-            {figures.latest.length > 0 ? (
+            {figures.latest !== null && figures.latest.length > 0 ? (
               <ol className={explain.lozenges}>
                 {figures.latest.map((vote) => (
                   <li key={vote.id}>
@@ -220,7 +225,9 @@ export default async function HowItWorksPage({ params }: HowItWorksPageProps) {
                 ))}
               </ol>
             ) : (
-              <p className={explain.empty}>{bento.latestEmpty}</p>
+              <p className={explain.empty}>
+                {figures.latest === null ? bento.unreadable : bento.latestEmpty}
+              </p>
             )}
           </Tile>
           <Tile area="foot" kind="paper" mark={3}>

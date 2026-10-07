@@ -34,7 +34,8 @@ export interface MapPin {
 
 /** Platform-wide aggregates printed as the section's figures. */
 export interface MapStats {
-  readonly signups: number;
+  /** Registered residents; null when that count could not be read. */
+  readonly signups: number | null;
   readonly topics: number;
   readonly towns: number;
   readonly ballots: number;
@@ -44,12 +45,6 @@ export interface MapReadings {
   readonly pins: readonly MapPin[];
   readonly stats: MapStats;
 }
-
-/** An empty ledger: no pins, every figure zero. */
-export const NO_MAP: MapReadings = {
-  pins: [],
-  stats: { signups: 0, topics: 0, towns: 0, ballots: 0 },
-};
 
 /** The docket carries the town's real agenda; the cap only guards the payload. */
 export const DOCKET_CAP = 24;
@@ -68,7 +63,7 @@ export function mapPins(
   votes: readonly MapSignal[],
   place: (municipality: string) => MapPoint | null,
   nationalScope: string,
-  signups: number
+  signups: number | null
 ): MapReadings {
   const byTown = new Map<
     string,

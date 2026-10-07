@@ -728,3 +728,12 @@
     animation: none;
   }
 }
+
+/* The ledger could not be read: said in words, in the desk's meta voice. */
+.unreadable {
+  margin: 0;
+  padding: var(--space-6);
+  color: var(--np-ink-soft);
+  font-family: var(--np-font-meta);
+  font-size: var(--text-sm);
+}

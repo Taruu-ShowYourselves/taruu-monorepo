@@ -1169,7 +1169,7 @@ export async function getActiveVotesWithOptions(
 
   if (error) {
     console.error('Failed to get active votes with options:', error);
-    return [];
+    throw error;
   }
 
   return (data || []).map((row: any) => {

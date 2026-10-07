@@ -44,11 +44,14 @@ const placeOf = (pin: MapPin): CSSProperties => ({
 
 interface MapFieldProps {
   readonly locale: Locale;
-  readonly pins: readonly MapPin[];
+  /** The towns to pin; null when the ledger could not be read. */
+  readonly pins: readonly MapPin[] | null;
   readonly alt: string;
   /** "{n} open topics" for a town, given its count. */
   readonly topicsLabel: (count: number) => string;
   readonly emptyLabel: string;
+  /** Printed when the ledger could not be read. */
+  readonly unreadableLabel: string;
   /** How many of the hottest towns carry a printed name plate. */
   readonly named?: number;
 }
@@ -58,12 +61,20 @@ interface MapFieldProps {
  * riso, every open municipal topic's town a pin you can open. The pins are
  * real links over the print, placed by the same projection that drew it.
  */
-export function MapField({ locale, pins, alt, topicsLabel, emptyLabel, named = 3 }: MapFieldProps) {
+export function MapField({
+  locale,
+  pins,
+  alt,
+  topicsLabel,
+  emptyLabel,
+  unreadableLabel,
+  named = 3,
+}: MapFieldProps) {
   return (
     <div className={styles.mapFrame} style={{ aspectRatio: `${width} / ${height}` }}>
-      <RisoField src={dataUrlOf(mapSvgOf(pins))} alt={alt} fit="contain" />
-      {pins.length === 0 ? (
-        <p className={styles.mapEmpty}>{emptyLabel}</p>
+      <RisoField src={dataUrlOf(mapSvgOf(pins ?? []))} alt={alt} fit="contain" />
+      {pins === null || pins.length === 0 ? (
+        <p className={styles.mapEmpty}>{pins === null ? unreadableLabel : emptyLabel}</p>
       ) : (
         <ul className={styles.mapPins}>
           {pins.map((pin, index) => {

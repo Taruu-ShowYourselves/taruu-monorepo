@@ -53,17 +53,20 @@ export interface BentoLeader {
  * zero printed for a failure is a false claim.
  */
 export interface BentoFigures {
+  /** Open votes in every scope; 0 is a measurement and prints. */
   readonly openVotes: number | null;
   /** Municipal authorities with at least one open topic; the Knesset is not one. */
   readonly authorities: number | null;
   /** Registered residents, network-wide (`countRegisteredUsers`). */
   readonly registered: number | null;
-  readonly latest: readonly BentoVote[];
+  /** The newest open votes; null when the ledger could not be read. */
+  readonly latest: readonly BentoVote[] | null;
   readonly leaders: readonly BentoLeader[];
 }
 
 export interface BentoReads {
-  readonly votes: readonly BentoVoteRow[];
+  /** The open ledger; null when it could not be read. */
+  readonly votes: readonly BentoVoteRow[] | null;
   readonly stats: readonly BentoStatsRow[];
   readonly registered: number | null;
 }
@@ -74,8 +77,6 @@ const byNewest = (a: BentoVoteRow, b: BentoVoteRow): number =>
 const byVoters = (a: BentoLeader, b: BentoLeader): number =>
   b.voters - a.voters || a.place.localeCompare(b.place);
 
-const nonEmpty = (count: number): number | null => (count > 0 ? count : null);
-
 /**
  * The bento's figures. Per-authority counts print only at or over
  * `MUNICIPALITY_MIN_COHORT`, and no total is formed from them: a total over
@@ -85,20 +86,23 @@ const nonEmpty = (count: number): number | null => (count > 0 ? count : null);
  */
 export function bentoFiguresOf(reads: BentoReads): BentoFigures {
   const { votes, stats, registered } = reads;
-  const municipal = votes.filter((vote) => vote.municipality_id !== KNESSET_SCOPE);
+  const municipal = votes?.filter((vote) => vote.municipality_id !== KNESSET_SCOPE) ?? null;
   return {
-    openVotes: nonEmpty(votes.length),
-    authorities: nonEmpty(new Set(municipal.map((vote) => vote.municipality_id)).size),
-    registered: registered !== null && registered > 0 ? registered : null,
-    latest: [...votes]
-      .sort(byNewest)
-      .slice(0, BENTO_LIMITS.latest)
-      .map((vote) => ({
-        id: vote.id,
-        title: vote.title,
-        place: vote.municipality_id,
-        ballots: vote.participant_count,
-      })),
+    openVotes: votes?.length ?? null,
+    authorities: municipal === null ? null : new Set(municipal.map((v) => v.municipality_id)).size,
+    registered,
+    latest:
+      votes === null
+        ? null
+        : [...votes]
+            .sort(byNewest)
+            .slice(0, BENTO_LIMITS.latest)
+            .map((vote) => ({
+              id: vote.id,
+              title: vote.title,
+              place: vote.municipality_id,
+              ballots: vote.participant_count,
+            })),
     leaders: stats
       .filter(
         (row) =>

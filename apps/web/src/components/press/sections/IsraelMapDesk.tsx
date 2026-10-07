@@ -1,7 +1,9 @@
 import 'server-only';
 import type { Locale } from '@/lib/i18n';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { mapReadings } from '@/server/read/map-readings';
 import { IsraelMapDeskClient } from './IsraelMapDeskClient';
+import styles from './IsraelMapDesk.module.css';
 
 /**
  * The live map - the whole country's open ledger, drawn as the country.
@@ -18,6 +20,8 @@ import { IsraelMapDeskClient } from './IsraelMapDeskClient';
  * which is what "live" means here.
  */
 export async function IsraelMapDesk({ locale = 'he' }: { locale?: Locale }) {
-  const { pins, stats } = await mapReadings();
-  return <IsraelMapDeskClient locale={locale} pins={pins} stats={stats} />;
+  const map = await mapReadings();
+  // An unreadable ledger is said in words, never drawn as an empty country.
+  if (map === null) return <p className={styles.unreadable}>{BENTO_COPY[locale].unreadable}</p>;
+  return <IsraelMapDeskClient locale={locale} pins={map.pins} stats={map.stats} />;
 }

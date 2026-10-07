@@ -4,7 +4,7 @@ import { KNESSET_SCOPE, reactionsTotalOf } from '@sync/shared';
 import { mapPins, type MapReadings } from '@sync/civic/press/map-pins';
 import { pointForMunicipality } from '@/components/press/CinematicIntro/israel-map';
 import { countRegisteredUsers } from '@/lib/supabase/db';
-import { activeVotesWithOptions } from './active-votes';
+import { activeVotes } from './active-votes';
 
 /** Ballots cast on one vote, read off the embedded option rows. The raw
  *  Supabase embed carries snake_case columns whatever the declared type
@@ -22,15 +22,19 @@ function ballotsOf(options: { votes?: number; voteCount?: number; vote_count?: n
  * the home's hero both print the country from it, so the two can never
  * disagree about where a topic is. The pins come from the shared `mapPins`,
  * the builder the diffusion canvas reads the same ledger through.
+ *
+ * Null when the ledger could not be read: the map says so rather than
+ * printing an empty country (docs/SITE_BENTO_LIVE.md §2). The registration
+ * count is its own read; when it fails, only that figure is withheld.
  */
-export const mapReadings = cache(async (): Promise<MapReadings> => {
-  const [votes, signups] = await Promise.all([
-    activeVotesWithOptions(),
-    // A public count with nothing per-user in it; degrades to 0, never fails the page.
-    countRegisteredUsers().catch(() => 0),
+export const mapReadings = cache(async (): Promise<MapReadings | null> => {
+  const [ledger, signups] = await Promise.all([
+    activeVotes(),
+    countRegisteredUsers().catch(() => null),
   ]);
+  if (ledger.isErr()) return null;
   return mapPins(
-    votes.map((vote) => ({
+    ledger.value.map((vote) => ({
       title: vote.title,
       municipality: vote.municipality_id,
       source: vote.source

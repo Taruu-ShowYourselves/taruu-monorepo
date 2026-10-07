@@ -7,7 +7,6 @@ import {
   type MunicipalityCivicStats,
 } from '@sync/shared/contracts';
 import { BENTO_COPY, topicsLabelOf, type BentoPlate } from '@sync/civic/press/Bento.copy';
-import { NO_MAP } from '@sync/civic/press/map-pins';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { MapField } from '@/components/press/bento/MapField';
 import { RisoField } from '@/components/press/bento/RisoField';
@@ -316,8 +315,8 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
       return EMPTY_PROFILE;
     }),
     municipalityCivicStats(),
-    // The live map beside the other authorities; it degrades to no pins.
-    mapReadings().catch(() => NO_MAP),
+    // The live map beside the other authorities; null when the ledger could not be read.
+    mapReadings(),
   ]);
   const { metrics, openVotes, closedVotes } = profile;
 
@@ -702,14 +701,15 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
         <Tile area="hero" kind="media" mark={2} className={styles.mapTile}>
           <MapField
             locale={locale}
-            pins={map.pins}
+            pins={map?.pins ?? null}
             alt={b.mapAlt}
             topicsLabel={(count) => topicsLabelOf(b, count)}
             emptyLabel={b.mapEmpty}
+            unreadableLabel={b.unreadable}
           />
           <Notch corner="top-center" mark={3}>
             <Tag dot>{b.mapKicker}</Tag>
-            {map.pins.length > 0 ? (
+            {map !== null && map.pins.length > 0 ? (
               <span className={styles.legend}>
                 <Figure value={map.pins.length} locale={locale} withheld={b.withheld} className={styles.legendFigure} />{' '}
                 {b.orbitAuthorities}

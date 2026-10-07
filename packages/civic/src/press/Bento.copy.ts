@@ -43,6 +43,8 @@ export interface BentoCopy {
   readonly mapKicker: string;
   readonly mapAlt: string;
   readonly mapEmpty: string;
+  /** Printed where a read failed: the record could not be read, which is not the same as empty. */
+  readonly unreadable: string;
   readonly topicsOne: string;
   /** `{n}` is replaced by the count. */
   readonly topicsMany: string;
@@ -119,6 +121,7 @@ export const BENTO_COPY: Record<Locale, BentoCopy> = {
     mapKicker: 'המפה החיה',
     mapAlt: 'מפת ישראל בהדפס נקודות, ועליה כל רשות שיש בה נושא פתוח',
     mapEmpty: 'אין כרגע נושא פתוח על המפה.',
+    unreadable: 'לא הצלחנו לקרוא את הרשומה כרגע.',
     topicsOne: 'נושא פתוח אחד',
     topicsMany: '{n} נושאים פתוחים',
     proofUnit: 'תושבים רשומים',
@@ -197,6 +200,7 @@ export const BENTO_COPY: Record<Locale, BentoCopy> = {
     mapKicker: 'The live map',
     mapAlt: 'A dot-printed map of Israel, marking every authority with an open topic',
     mapEmpty: 'No topic is open on the map right now.',
+    unreadable: 'The record could not be read right now.',
     topicsOne: 'one open topic',
     topicsMany: '{n} open topics',
     proofUnit: 'registered residents',

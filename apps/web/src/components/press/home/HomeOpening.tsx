@@ -14,7 +14,8 @@ import styles from './Home.module.css';
 interface HomeOpeningProps {
   readonly locale: Locale;
   readonly figures: BentoFigures;
-  readonly map: MapReadings;
+  /** Null when the ledger could not be read. */
+  readonly map: MapReadings | null;
 }
 
 /**
@@ -27,7 +28,8 @@ interface HomeOpeningProps {
 export function HomeOpening({ locale, figures, map }: HomeOpeningProps) {
   const t = BENTO_COPY[locale];
   const opening = OPENING_COPY[locale];
-  const [first, ...rest] = figures.latest;
+  const [first, ...rest] = figures.latest ?? [];
+  const pins = map?.pins ?? null;
 
   return (
     <Sheet composition="triptych" height="opening" label={plainOf(opening.headline)}>
@@ -68,16 +70,17 @@ export function HomeOpening({ locale, figures, map }: HomeOpeningProps) {
       <Tile area="hero" kind="media" mark={5} className={styles.hero}>
         <MapField
           locale={locale}
-          pins={map.pins}
+          pins={pins}
           alt={t.mapAlt}
           topicsLabel={(count) => topicsLabelOf(t, count)}
           emptyLabel={t.mapEmpty}
+          unreadableLabel={t.unreadable}
         />
         <Notch corner="top-center" mark={6}>
           <Tag dot>{t.mapKicker}</Tag>
-          {map.pins.length > 0 ? (
+          {pins !== null && pins.length > 0 ? (
             <span className={styles.legend}>
-              <Figure value={map.pins.length} locale={locale} withheld={t.withheld} className={styles.legendFigure} />{' '}
+              <Figure value={pins.length} locale={locale} withheld={t.withheld} className={styles.legendFigure} />{' '}
               {t.orbitAuthorities}
             </span>
           ) : null}
@@ -144,7 +147,7 @@ export function HomeOpening({ locale, figures, map }: HomeOpeningProps) {
               ))}
             </ol>
           ) : (
-            <p className={styles.empty}>{t.latestEmpty}</p>
+            <p className={styles.empty}>{figures.latest === null ? t.unreadable : t.latestEmpty}</p>
           )}
         </section>
 

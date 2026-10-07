@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pointForMunicipality } from './israel-map';
-import { homePick, mapPins, NO_MAP, openedTown, pinRadius, type MapSignal } from './map-pins';
+import { homePick, mapPins, openedTown, pinRadius, type MapSignal } from './map-pins';
 
 const NATIONAL = 'כנסת ישראל';
 const vote = (
@@ -49,7 +49,6 @@ describe('the live map', () => {
     expect(openedTown(pins, null, null)?.name).toBe('תל אביב-יפו');
     expect(openedTown(pins, 'חיפה', null)?.name).toBe('חיפה');
     expect(openedTown([], null, 'חיפה')).toBeNull();
-    expect(NO_MAP.pins).toHaveLength(0);
   });
 
   it('grows a pin with its count, capped', () => {

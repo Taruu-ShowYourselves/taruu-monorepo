@@ -32,15 +32,24 @@ describe('isBentoVariant', () => {
 });
 
 describe('bentoFiguresOf', () => {
-  it('withholds every figure on empty reads rather than printing zeros', () => {
-    expect(bentoFiguresOf({ votes: [], stats: [], registered: null })).toEqual({
-      openVotes: null,
-      authorities: null,
-      registered: null,
+  it('prints a read that came back empty as zero: zero is a measurement', () => {
+    expect(bentoFiguresOf({ votes: [], stats: [], registered: 0 })).toEqual({
+      openVotes: 0,
+      authorities: 0,
+      registered: 0,
       latest: [],
       leaders: [],
     });
-    expect(bentoFiguresOf({ votes: [], stats: [], registered: 0 }).registered).toBeNull();
+  });
+
+  it('withholds what could not be read, never printing a failure as zero', () => {
+    expect(bentoFiguresOf({ votes: null, stats: [], registered: null })).toEqual({
+      openVotes: null,
+      authorities: null,
+      registered: null,
+      latest: null,
+      leaders: [],
+    });
   });
 
   it('counts open votes in every scope and authorities without the Knesset', () => {
@@ -70,9 +79,10 @@ describe('bentoFiguresOf', () => {
       stats: [],
       registered: null,
     });
-    expect(figures.latest.map((v) => v.id)).toEqual(['z', 'a', 'b']);
-    expect(figures.latest).toHaveLength(BENTO_LIMITS.latest);
-    expect(figures.latest[0]).toEqual({ id: 'z', title: 'title z', place: 'אילת', ballots: 3 });
+    const latest = figures.latest ?? [];
+    expect(latest.map((v) => v.id)).toEqual(['z', 'a', 'b']);
+    expect(latest).toHaveLength(BENTO_LIMITS.latest);
+    expect(latest[0]).toEqual({ id: 'z', title: 'title z', place: 'אילת', ballots: 3 });
   });
 
   it('prints an authority only at or over the cohort floor', () => {

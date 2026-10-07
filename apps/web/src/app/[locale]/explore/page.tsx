@@ -199,10 +199,11 @@ export default async function ExplorePage({ params }: ExplorePageProps) {
         <Tile area="tall" kind="media" mark={8} className={sheet.map}>
           <MapField
             locale={locale}
-            pins={map.pins}
+            pins={map?.pins ?? null}
             alt={b.mapAlt}
             topicsLabel={(count) => topicsLabelOf(b, count)}
             emptyLabel={b.mapEmpty}
+            unreadableLabel={b.unreadable}
           />
           <Notch corner="top-center" mark={9}>
             <Tag dot>{t.mapKicker}</Tag>

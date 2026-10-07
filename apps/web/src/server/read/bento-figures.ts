@@ -2,7 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { countRegisteredUsers } from '@/lib/supabase/db';
 import { bentoFiguresOf, type BentoFigures } from '@/lib/home-bento';
-import { activeVotesWithOptions } from './active-votes';
+import { activeVotes } from './active-votes';
 import { municipalityCivicStats } from './municipality-stats';
 
 /**
@@ -13,10 +13,11 @@ import { municipalityCivicStats } from './municipality-stats';
  * the others it degrades rather than throws, to a withheld figure.
  */
 export const bentoFigures = cache(async (): Promise<BentoFigures> => {
-  const [votes, stats, registered] = await Promise.all([
-    activeVotesWithOptions(),
+  const [ledger, stats, registered] = await Promise.all([
+    activeVotes(),
     municipalityCivicStats(),
     countRegisteredUsers().catch(() => null),
   ]);
+  const votes = ledger.isOk() ? ledger.value : null;
   return bentoFiguresOf({ votes, stats, registered });
 });

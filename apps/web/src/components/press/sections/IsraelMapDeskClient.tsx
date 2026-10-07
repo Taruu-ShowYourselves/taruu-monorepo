@@ -8,6 +8,7 @@ import {
   ISRAEL_MAP_PATH,
   LABEL_HALF,
 } from '@/components/press/CinematicIntro/israel-map';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { homePick, pinRadius, type MapPin, type MapStats } from '@sync/civic/press/map-pins';
 import { municipalityHref } from '@/components/uikit/municipality-link';
 import { getStoredMunicipality, LOCALITY_EVENT } from '@/lib/locality';
@@ -137,7 +138,8 @@ export function IsraelMapDeskClient({
     return () => observer.disconnect();
   }, []);
 
-  const liveSignups = useCountUp(stats.signups, seen);
+  // A registration count that could not be read counts up from nothing and prints withheld.
+  const liveSignups = useCountUp(stats.signups ?? 0, seen);
   const liveTopics = useCountUp(stats.topics, seen);
   const liveTowns = useCountUp(stats.towns, seen);
   const liveBallots = useCountUp(stats.ballots, seen);
@@ -393,7 +395,9 @@ export function IsraelMapDeskClient({
           <dl className={styles.figures}>
             <div className={styles.figure}>
               <dd className={`${styles.figureNum} ${styles.figureNumRed}`}>
-                {fmt.format(seen ? liveSignups : stats.signups)}
+                {stats.signups === null
+                  ? BENTO_COPY[locale].withheld
+                  : fmt.format(seen ? liveSignups : stats.signups)}
               </dd>
               <dt className={styles.figureLabel}>{t.figSignups}</dt>
             </div>
