@@ -5,6 +5,9 @@ import type { Locale } from '@/lib/i18n';
 import styles from './Bento.module.css';
 
 /** A region's number, shown only in the wireframe print (docs/HOME_BENTO_STUDY.md §3). */
+/** The kit's visually hidden text: read by screen readers, never seen. */
+export const srOnlyClass = styles.srOnly;
+
 export function Mark({ n }: { readonly n: number }) {
   return (
     <i className={styles.mark} aria-hidden>
