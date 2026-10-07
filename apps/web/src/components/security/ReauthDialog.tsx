@@ -10,7 +10,7 @@
  * TOTP or recovery, never Google; operator_reset offers TOTP only.
  */
 
-import { useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import styles from './ReauthDialog.module.css';
 
 export type ReauthPurpose =
@@ -40,6 +40,16 @@ export function ReauthDialog({ purpose, title, description, onTicket, onClose }:
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const titleId = useId();
+
+  // Escape dismisses, as every modal does; not while a check is in flight.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !busy) onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [busy, onClose]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -72,9 +82,9 @@ export function ReauthDialog({ purpose, title, description, onTicket, onClose }:
   }
 
   return (
-    <div className={styles.backdrop} role="dialog" aria-modal="true" dir="rtl">
+    <div className={styles.backdrop} role="dialog" aria-modal="true" aria-labelledby={titleId} dir="rtl">
       <div className={styles.dialog}>
-        <h2 className={styles.title}>{title}</h2>
+        <h2 id={titleId} className={styles.title}>{title}</h2>
         <p className={styles.description}>{description}</p>
         <p className={styles.hint}>
           {mode === 'totp'
