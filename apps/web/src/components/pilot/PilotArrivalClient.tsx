@@ -10,13 +10,13 @@ import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Kicker, Lede, Tag } from '@/components/press/bento/type';
+import { srOnlyClass } from '@/components/press/bento/parts';
 import { Skeleton } from '@/components/press/act/ActTiles';
 import { useAuth } from '@/providers/AuthProvider';
 import { setStoredMunicipality } from '@/lib/locality';
 import type { Locale } from '@/lib/i18n';
 import { municipalityFromCoords } from '@sync/shared';
 import act from '@/components/press/act/Act.module.css';
-import kit from '@/components/press/bento/Bento.module.css';
 import styles from './PilotArrivalClient.module.css';
 
 type Role = 'participant' | 'observer';
@@ -192,7 +192,7 @@ export function PilotArrivalClient() {
                 </p>
                 {cohortLoading ? (
                   <div role="status" className={styles.pending}>
-                    <span className={kit.srOnly}>{rail.loading}</span>
+                    <span className={srOnlyClass}>{rail.loading}</span>
                     <Skeleton lines={3} />
                   </div>
                 ) : linkedMunicipality ? (
@@ -235,7 +235,7 @@ export function PilotArrivalClient() {
                 <p className={styles.lead}>{gpsHint ?? 'הבחירה שלכם היא זו שתיקבע את הרשות שמוצגת לכם באתר.'}</p>
                 {cohortLoading ? (
                   <div role="status" className={styles.pending}>
-                    <span className={kit.srOnly}>{rail.loading}</span>
+                    <span className={srOnlyClass}>{rail.loading}</span>
                     <Skeleton lines={2} />
                   </div>
                 ) : municipalities.length === 0 ? (

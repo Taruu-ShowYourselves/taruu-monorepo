@@ -3,7 +3,7 @@
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { MONEY_COPY } from '@sync/civic/press/Money.copy';
 import { Skeleton } from '@/components/press/money/Tally';
-import { Figure } from '@/components/press/bento/parts';
+import { Figure, srOnlyClass } from '@/components/press/bento/parts';
 import { Tile } from '@/components/press/bento/Tile';
 import { BigFigure, Cta, Kicker, Lede } from '@/components/press/bento/type';
 import { useCartCount } from '@/stores/merchCartStore';
@@ -39,7 +39,7 @@ export function CartTile({ area, mark, href, locale }: CartTileProps) {
         ) : (
           <>
             <Skeleton size="lg" />
-            <span className={styles.srOnly}>{t.cart.loadingLabel}</span>
+            <span className={srOnlyClass}>{t.cart.loadingLabel}</span>
           </>
         )}
         <Lede>{t.store.cartUnit}</Lede>

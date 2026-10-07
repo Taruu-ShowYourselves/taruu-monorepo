@@ -8,7 +8,7 @@ import { fieldSrcOf } from '@/components/press/bento/field-src';
 import { RisoField } from '@/components/press/bento/RisoField';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile, type TileKind } from '@/components/press/bento/Tile';
-import { Figure } from '@/components/press/bento/parts';
+import { Figure, srOnlyClass } from '@/components/press/bento/parts';
 import { BigFigure, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
 import { PillGroup } from '@/components/press/money/PillGroup';
 import { Notice, Skeleton, Tally } from '@/components/press/money/Tally';
@@ -302,7 +302,7 @@ export function TreasuryDashboard({ locale = 'he' }: TreasuryDashboardProps) {
             label={t.selectLabel}
             className={styles.picker}
           />
-          <p className={styles.srOnly} role="status">
+          <p className={srOnlyClass} role="status">
             {loading ? m.loadingLabel : ''}
           </p>
           {failed ? <Notice>{m.errorText}</Notice> : null}

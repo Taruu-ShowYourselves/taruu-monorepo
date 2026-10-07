@@ -10,7 +10,7 @@ import { fieldSrcOf } from '@/components/press/bento/field-src';
 import { RisoField } from '@/components/press/bento/RisoField';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
-import { Arrow } from '@/components/press/bento/parts';
+import { Arrow, srOnlyClass } from '@/components/press/bento/parts';
 import { Cta, Display, Kicker, Lede, Title, ctaClass } from '@/components/press/bento/type';
 import { Skeleton, Tally } from '@/components/press/money/Tally';
 import {
@@ -249,7 +249,7 @@ export function CartView({ locale }: CartViewProps) {
           <Kicker>{t.kicker}</Kicker>
           <div className={styles.pending} aria-busy="true">
             <Skeleton size="lg" />
-            <p className={styles.srOnly} role="status">
+            <p className={srOnlyClass} role="status">
               {MONEY_COPY[locale].cart.loadingLabel}
             </p>
           </div>

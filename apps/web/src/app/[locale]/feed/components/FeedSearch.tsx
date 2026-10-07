@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KNESSET_SCOPE } from '@sync/shared';
 import { isFiltering, NO_FILTER, type FeedFilter, type ScopeFacet } from '@/lib/feed/search';
+import { srOnlyClass } from '@/components/press/bento/parts';
 import styles from './Feed.module.css';
 import type { Locale } from '@/lib/i18n';
 
@@ -165,7 +166,7 @@ export function FeedSearch({
       {open ? (
         <div className={styles.searchPanel} id={panelId} role="search" aria-label={t.panelLabel}>
           <label className={styles.searchField}>
-            <span className={styles.srOnly}>{t.searchLabel}</span>
+            <span className={srOnlyClass}>{t.searchLabel}</span>
             <input
               ref={inputRef}
               type="search"
