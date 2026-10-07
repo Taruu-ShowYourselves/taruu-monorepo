@@ -1329,6 +1329,14 @@
   pointer-events: none;
 }
 
+/* A region that is not a tile (a text block inside one) has no corner
+   padding: its number sits in the gap above it, clear of its first line. */
+.stage[data-print='wire'] :not([data-kind]):not(.cut) > .mark {
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  translate: 0 -100%;
+}
+
 /* ---- narrow screens (docs/SITE_BENTO.md §8, R-03) --------------------- */
 
 @media (max-width: 60rem) {
