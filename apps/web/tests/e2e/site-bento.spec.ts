@@ -189,14 +189,18 @@ test.describe('S5 the bar and the foot resolve', () => {
 });
 
 test.describe('S6 the hero map', () => {
-  test('one pin per placeable town with an open topic, or the words say none', async ({ page }) => {
+  test('one mark per placed town, each named to a screen reader, and the legend counts them', async ({ page }) => {
     await page.goto('/');
-    const pins = page.locator('main[data-page="home"] li[style*="left"]');
-    const count = await pins.count();
-    if (count === 0) {
-      await expect(page.locator('main[data-page="home"] [data-field-hold] ~ p')).toBeVisible();
-    } else {
-      await expect(pins.first().locator('a, span').first()).toHaveAttribute('aria-label', /.+/);
+    const home = page.locator('main[data-page="home"]');
+    const marks = home.locator('li[data-mark]');
+    if ((await marks.count()) === 0) {
+      await expect(home.locator('[data-field-hold] ~ p')).toBeVisible();
+      return;
+    }
+    await expect(marks.first().locator('a, span').first()).toHaveAttribute('aria-label', /.+/);
+    for (const state of ['heard', 'closed', 'open'] as const) {
+      const shown = await home.locator(`li[data-mark][data-${state}]`).count();
+      await expect(home.locator(`[data-legend="${state}"]`)).toHaveAttribute('data-count', String(shown));
     }
   });
 });

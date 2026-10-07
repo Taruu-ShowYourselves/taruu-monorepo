@@ -7,6 +7,7 @@ import {
   type MunicipalityCivicStats,
 } from '@sync/shared/contracts';
 import { BENTO_COPY, topicsLabelOf, type BentoPlate } from '@sync/civic/press/Bento.copy';
+import { marksOfPins } from '@sync/civic/press/map-marks';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { MapField } from '@/components/press/bento/MapField';
 import { RisoField } from '@/components/press/bento/RisoField';
@@ -701,9 +702,9 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
         <Tile area="hero" kind="media" mark={2} className={styles.mapTile}>
           <MapField
             locale={locale}
-            pins={map?.pins ?? null}
+            marks={map ? marksOfPins(map.pins) : null}
             alt={b.mapAlt}
-            topicsLabel={(count) => topicsLabelOf(b, count)}
+            labelOf={(mark) => `${mark.name}: ${topicsLabelOf(b, mark.open)}`}
             emptyLabel={b.mapEmpty}
             unreadableLabel={b.unreadable}
           />

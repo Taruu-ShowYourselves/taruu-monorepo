@@ -82,10 +82,15 @@ The opening is the ledger, live, as one `triptych`:
 - **Lead.** The brand line, the standfirst, two actions ("Find your
   town's table", "How a topic becomes a vote"), and the live readout as
   figures with count-up.
-- **Hero.** The country printed in riso. Heard topics pulse as ink rings
-  at their towns, sized by discussion; closed votes are ink pins; open
-  votes are red pins. The legend counts each class from the same read.
-  Selecting a town (pointer, touch or keyboard) opens its card in a
+- **Hero.** The country printed in riso, every town the ledger names
+  marked by what it holds over the map's window
+  (`packages/civic/src/press/map-marks.ts`): an ink ring for the topics
+  heard there, its width the square root of its share of the most heard
+  town; an ink dot for its closed votes; a red pin over the print's red
+  spot for a vote open now. Each mark is keylined in paper so it reads over
+  the land's dots. The legend counts the towns that show each state, from
+  the same marks, and the notch carries the reading's hour on the civic
+  clock. Selecting a town (pointer, touch or keyboard) opens its card in a
   `Popover`: its newest heard topic, its last closed vote, and a link to
   its table.
 - **Side.** The dispatch: the newest heard topics streaming in, each
@@ -162,7 +167,8 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | - | ---- | ----- | ------ |
 | 1 | Read contracts: `recordStateOf` with a test per state; active-votes and map-readings return failures; `listVotes` honours status nationwide, paged; the decided read paged and hidden-filtered; SITE_BENTO.md S6 follows the record rule | read | done: bd9c38b, 6645a22, 986fd53, 16d1fd7 |
 | 2 | `heard-topics` and `ledger` reads (`/api/ledger`): summary contact check, head counts, 30 s cache, unit tests on the projection | read | done: 929c514 |
-| 3 | Hero, static: brand line, standfirst, actions, readout, the map of heard / closed / open, the dispatch rail (§4) | home | |
+| 3 | Hero, static: brand line, standfirst, actions, readout, the map of heard / closed / open, the dispatch rail (§4) | home | done: COMMIT3 |
+| 3a | Geography for every town: `MUNICIPALITY_GEO` holds 54 centroids for the 259 municipalities, so 49 of the ledger's 90 towns cannot be placed. Generate the table from an authoritative public source by a committed script, with a test that every name in `MUNICIPALITIES` places | data | |
 | 4 | Radius scale and shared tracks (§5) | kit | |
 | 5 | Motion gate `useMotionAllowed`, the readout's count-up (anime), the dispatch's presence (motion), the ledger poll | kit | |
 | 6 | Home record: latest closures, orbit measured zero, the desks' closed record | home | |

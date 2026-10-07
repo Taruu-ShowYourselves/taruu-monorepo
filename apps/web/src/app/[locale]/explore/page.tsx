@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BENTO_COPY, topicsLabelOf } from '@sync/civic/press/Bento.copy';
+import { marksOfPins } from '@sync/civic/press/map-marks';
 import { CIVIC_EXPLORE_COPY } from '@sync/civic/press/CivicExplore.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { MapField } from '@/components/press/bento/MapField';
@@ -199,9 +200,9 @@ export default async function ExplorePage({ params }: ExplorePageProps) {
         <Tile area="tall" kind="media" mark={8} className={sheet.map}>
           <MapField
             locale={locale}
-            pins={map?.pins ?? null}
+            marks={map ? marksOfPins(map.pins) : null}
             alt={b.mapAlt}
-            topicsLabel={(count) => topicsLabelOf(b, count)}
+            labelOf={(mark) => `${mark.name}: ${topicsLabelOf(b, mark.open)}`}
             emptyLabel={b.mapEmpty}
             unreadableLabel={b.unreadable}
           />

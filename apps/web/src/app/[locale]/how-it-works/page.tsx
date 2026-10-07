@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { BENTO_COPY, topicsLabelOf } from '@sync/civic/press/Bento.copy';
+import { marksOfPins } from '@sync/civic/press/map-marks';
 import { STAGE_COPY } from '@sync/civic/press/BeatStages.copy';
 import { EXPLAIN_COPY, explainPlate } from '@sync/civic/press/Explain.copy';
 import { HOW_HERO_COPY } from '@sync/civic/press/HowItWorks.copy';
@@ -166,9 +167,9 @@ export default async function HowItWorksPage({ params }: HowItWorksPageProps) {
             <div className={styles.mapBox}>
               <MapField
                 locale={locale}
-                pins={map?.pins ?? null}
+                marks={map ? marksOfPins(map.pins) : null}
                 alt={bento.mapAlt}
-                topicsLabel={(count) => topicsLabelOf(bento, count)}
+                labelOf={(mark) => `${mark.name}: ${topicsLabelOf(bento, mark.open)}`}
                 emptyLabel={bento.mapEmpty}
                 unreadableLabel={bento.unreadable}
               />
