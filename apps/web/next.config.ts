@@ -12,6 +12,18 @@ const HUMAN_ESM = path.resolve(
   'node_modules/@vladmandic/human/dist/human.esm.js'
 );
 
+/** Monorepo root - stops Turbopack inferring ~/package-lock.json as root. */
+const TURBOPACK_ROOT = path.resolve(__dirname, '../..');
+
+/**
+ * Turbopack resolves alias targets against the project (this app) and
+ * refuses an absolute one ("server relative imports are not implemented
+ * yet"), which put a build error over every page in dev and turned unknown
+ * routes into 500s. Webpack takes the absolute path; Turbopack gets the same
+ * file relative to the project.
+ */
+const HUMAN_ESM_FROM_ROOT = `./${path.relative(__dirname, HUMAN_ESM)}`;
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Keep the locally previewed interface visually identical to production.
@@ -26,10 +38,9 @@ const nextConfig: NextConfig = {
   },
 
   turbopack: {
-    // Monorepo root - stops Turbopack inferring ~/package-lock.json as root.
-    root: path.resolve(__dirname, '../..'),
+    root: TURBOPACK_ROOT,
     resolveAlias: {
-      '@vladmandic/human': HUMAN_ESM,
+      '@vladmandic/human': HUMAN_ESM_FROM_ROOT,
     },
   },
 
