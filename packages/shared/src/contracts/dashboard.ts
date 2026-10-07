@@ -53,7 +53,8 @@ export const DashboardResponseSchema = z.object({
   tokenTransactions: z.array(DashboardTokenTxnSchema),
   contributions: z.array(DashboardContributionSchema),
   certificates: z.array(DashboardCertificateSchema),
-  activeInCity: z.array(DashboardActiveVoteSchema),
+  /** The resident's town's open votes; null when that read failed, never an empty town. */
+  activeInCity: z.array(DashboardActiveVoteSchema).nullable(),
   cityMetrics: MunicipalityMetricsSchema.nullable(),
 });
 

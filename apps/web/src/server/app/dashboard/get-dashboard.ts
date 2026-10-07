@@ -16,7 +16,7 @@ import {
   getUserPayments,
   getTreasuryByMunicipality,
   getTreasuryTransactions,
-  getVotesByMunicipality,
+  getVotesPage,
   getMunicipalityProfile,
 } from '@/lib/supabase/db';
 import { supabaseAdmin } from '@/lib/supabase/server';
@@ -57,8 +57,11 @@ async function buildDashboard(userId: string): Promise<DashboardResponse> {
       getUserEntitlements(userId),
       getUserPayments(userId),
       fetchCertificates(userId),
+      // A failed read is "not loaded" (null), never an empty city.
       municipality
-        ? getVotesByMunicipality(municipality, 'active')
+        ? getVotesPage({ municipality, status: 'active', offset: 0, limit: 100 })
+            .then(({ rows }) => rows)
+            .catch(() => null)
         : Promise.resolve([]),
       municipality ? getMunicipalityProfile(municipality, 1) : Promise.resolve(null),
     ]);
@@ -113,7 +116,7 @@ async function buildDashboard(userId: string): Promise<DashboardResponse> {
       .sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
     contributions,
     certificates,
-    activeInCity: cityVotes.map((v) => ({ id: v.id, title: v.title })),
+    activeInCity: cityVotes?.map((v) => ({ id: v.id, title: v.title })) ?? null,
     cityMetrics: cityProfile?.metrics ?? null,
   };
 }

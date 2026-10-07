@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { after } from 'next/server';
 import { z } from 'zod';
-import { CreateVoteRequestSchema } from '@sync/shared/contracts';
+import { CreateVoteRequestSchema, GetVotesQuerySchema } from '@sync/shared/contracts';
 import { getSessionFromRequest } from '@/services/auth/session';
 import { parse, respond } from '@/server/http/respond';
 import { unauthorized } from '@/server/http/errors';
@@ -18,11 +18,15 @@ const ListQuerySchema = z.object({
   // No .nullable(): the call site already coalesces null to undefined.
   status: z.enum(PUBLIC_VOTE_STATUSES).optional(),
   includeOptions: z.boolean().optional(),
+  // Paging is the shared contract's, so the API and its clients agree on the bounds.
+  limit: GetVotesQuerySchema.shape.limit,
+  offset: GetVotesQuerySchema.shape.offset,
 });
 
 /**
  * GET /api/votes
- * List votes, optionally filtered by municipality and status.
+ * One page of public votes, optionally filtered by municipality and status,
+ * nationwide or in one town, with the total across pages (`limit`, `offset`).
  * `include=options` adds option tallies (active votes only).
  */
 export async function GET(request: NextRequest) {
@@ -35,6 +39,8 @@ export async function GET(request: NextRequest) {
     // the label is real, an existence oracle for the review vocabulary.
     status: normalizeStatusFilter(params.get('status')) ?? undefined,
     includeOptions: params.get('include') === 'options' || undefined,
+    limit: params.get('limit') ?? undefined,
+    offset: params.get('offset') ?? undefined,
   });
   // Public, unauthenticated, aggregate-only: safe in a shared edge cache.
   // Cloudflare keys on the full URL, so each municipality/status variant is

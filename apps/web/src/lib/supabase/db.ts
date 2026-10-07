@@ -903,32 +903,41 @@ export async function getActiveVotes(
   return data || [];
 }
 
-export async function getVotesByMunicipality(
-  municipalityId: string,
-  status?: PublicVoteStatus
-): Promise<Vote[]> {
+/**
+ * One page of public votes, newest first: one municipality or the whole
+ * country, one status or every status a resident may see (the allow-list),
+ * moderated votes excluded. Pages by the contract's `limit` and `offset`
+ * (GetVotesQuerySchema) and carries the exact total. Throws on a failed
+ * read, so a broken listing is never read as "no votes".
+ */
+export async function getVotesPage(filter: {
+  municipality?: string;
+  status?: PublicVoteStatus;
+  offset: number;
+  limit: number;
+}): Promise<{ rows: Vote[]; total: number }> {
   let query = supabaseAdmin
     .from('votes')
-    .select('*')
-    .eq('municipality_id', municipalityId)
-    .order('created_at', { ascending: false });
+    .select('*', { count: 'exact' })
+    .is('hidden_at', null);
 
-  if (status) {
-    query = query.eq('status', status);
-  } else {
-    // No explicit status means "everything a resident may see", not
-    // "everything" - without this the listing would surface review-state
-    // proposals the moment one can be written.
-    query = query.in('status', PUBLIC_VOTE_STATUSES);
+  if (filter.municipality) {
+    query = query.eq('municipality_id', filter.municipality);
   }
+  // No explicit status means "everything a resident may see", not
+  // "everything" - without the allow-list the listing would surface
+  // review-state proposals the moment one can be written.
+  query = filter.status
+    ? query.eq('status', filter.status)
+    : query.in('status', PUBLIC_VOTE_STATUSES);
 
-  const { data, error } = await query;
+  const { data, error, count } = await query
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .range(filter.offset, filter.offset + filter.limit - 1);
 
-  if (error) {
-    console.error('Failed to get votes by municipality:', error);
-    return [];
-  }
-  return data || [];
+  if (error) throw error;
+  return { rows: data ?? [], total: count ?? 0 };
 }
 
 /**

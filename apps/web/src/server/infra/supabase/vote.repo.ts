@@ -7,9 +7,8 @@
 
 import { ResultAsync } from 'neverthrow';
 import {
-  getActiveVotes,
   getActiveVotesWithOptions,
-  getVotesByMunicipality,
+  getVotesPage,
   createVote as dbCreateVote,
   createVoteOptions as dbCreateVoteOptions,
 } from '@/lib/supabase/db';
@@ -23,14 +22,14 @@ import type {
 import type { PublicVoteStatus } from '@/server/domain/votes/vote';
 import { conflict, dbError, type AppError } from '@/server/http/errors';
 
+/** One page of public votes: a municipality or the whole country, a status or all public ones. */
 export function listVotes(filter: {
   municipality?: string;
   status?: PublicVoteStatus;
-}): ResultAsync<Vote[], AppError> {
-  const query = filter.municipality
-    ? getVotesByMunicipality(filter.municipality, filter.status)
-    : getActiveVotes();
-  return ResultAsync.fromPromise(query, (cause) => dbError('votes.list', cause));
+  offset: number;
+  limit: number;
+}): ResultAsync<{ rows: Vote[]; total: number }, AppError> {
+  return ResultAsync.fromPromise(getVotesPage(filter), (cause) => dbError('votes.list', cause));
 }
 
 /** Active votes with option tallies + source engagement (list views). */

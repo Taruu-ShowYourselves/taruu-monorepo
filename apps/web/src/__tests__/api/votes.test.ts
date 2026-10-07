@@ -22,8 +22,7 @@ vi.mock('@/services/auth/session', () => ({
 
 // Mock database functions
 vi.mock('@/lib/supabase/db', () => ({
-  getActiveVotes: vi.fn(),
-  getVotesByMunicipality: vi.fn(),
+  getVotesPage: vi.fn(),
   createVote: vi.fn(),
   createVoteOptions: vi.fn(),
   verifyPaymentCompleted: vi.fn(),
@@ -35,8 +34,7 @@ vi.mock('@/lib/supabase/db', () => ({
 // Import mocked modules for type-safe access
 import { getSessionFromRequest } from '@/services/auth/session';
 import {
-  getActiveVotes,
-  getVotesByMunicipality,
+  getVotesPage,
   createVote,
   createVoteOptions,
   verifyPaymentCompleted,
@@ -89,8 +87,12 @@ describe('Votes API Routes', () => {
       },
     ];
 
-    it('should return active votes when no filters provided', async () => {
-      (getActiveVotes as Mock).mockResolvedValue(mockVotes);
+    /** The first page of a listing, as getVotesPage returns it. */
+    const pageOf = (rows: typeof mockVotes) => ({ rows, total: rows.length });
+    const firstPage = { offset: 0, limit: 100 };
+
+    it('lists every public vote nationwide when no filters are given, with the total', async () => {
+      (getVotesPage as Mock).mockResolvedValue(pageOf(mockVotes));
 
       const request = new NextRequest('http://localhost:3000/api/votes');
       const response = await GET(request);
@@ -104,12 +106,46 @@ describe('Votes API Routes', () => {
         municipality: 'tel-aviv',
         status: 'active',
       });
-      expect(getActiveVotes).toHaveBeenCalledTimes(1);
+      expect(data.total).toBe(2);
+      expect(getVotesPage).toHaveBeenCalledWith({
+        municipality: undefined,
+        status: undefined,
+        ...firstPage,
+      });
+    });
+
+    it('honours the status nationwide, so the archive lists closed votes', async () => {
+      (getVotesPage as Mock).mockResolvedValue(pageOf([]));
+
+      const request = new NextRequest('http://localhost:3000/api/votes?status=ended');
+      const response = await GET(request);
+
+      expect(response.status).toBe(200);
+      expect(getVotesPage).toHaveBeenCalledWith({
+        municipality: undefined,
+        status: 'ended',
+        ...firstPage,
+      });
+    });
+
+    it('passes the contract paging through', async () => {
+      (getVotesPage as Mock).mockResolvedValue(pageOf([]));
+
+      const request = new NextRequest('http://localhost:3000/api/votes?status=ended&limit=50&offset=100');
+      const response = await GET(request);
+
+      expect(response.status).toBe(200);
+      expect(getVotesPage).toHaveBeenCalledWith({
+        municipality: undefined,
+        status: 'ended',
+        offset: 100,
+        limit: 50,
+      });
     });
 
     it('should filter votes by municipality', async () => {
       const telAvivVotes = mockVotes.filter(v => v.municipality_id === 'tel-aviv');
-      (getVotesByMunicipality as Mock).mockResolvedValue(telAvivVotes);
+      (getVotesPage as Mock).mockResolvedValue(pageOf(telAvivVotes));
 
       const request = new NextRequest('http://localhost:3000/api/votes?municipality=tel-aviv');
       const response = await GET(request);
@@ -118,28 +154,40 @@ describe('Votes API Routes', () => {
       expect(response.status).toBe(200);
       expect(data.votes).toHaveLength(1);
       expect(data.votes[0].municipality).toBe('tel-aviv');
-      expect(getVotesByMunicipality).toHaveBeenCalledWith('tel-aviv', undefined);
+      expect(getVotesPage).toHaveBeenCalledWith({
+        municipality: 'tel-aviv',
+        status: undefined,
+        ...firstPage,
+      });
     });
 
     it('should filter votes by municipality and status', async () => {
-      (getVotesByMunicipality as Mock).mockResolvedValue(mockVotes.slice(0, 1));
+      (getVotesPage as Mock).mockResolvedValue(pageOf(mockVotes.slice(0, 1)));
 
       const request = new NextRequest('http://localhost:3000/api/votes?municipality=tel-aviv&status=active');
       const response = await GET(request);
       const data = await response.json();
 
       expect(response.status).toBe(200);
-      expect(getVotesByMunicipality).toHaveBeenCalledWith('tel-aviv', 'active');
+      expect(getVotesPage).toHaveBeenCalledWith({
+        municipality: 'tel-aviv',
+        status: 'active',
+        ...firstPage,
+      });
     });
 
     it('should map cancelled status to ended for backwards compatibility', async () => {
-      (getVotesByMunicipality as Mock).mockResolvedValue([]);
+      (getVotesPage as Mock).mockResolvedValue(pageOf([]));
 
       const request = new NextRequest('http://localhost:3000/api/votes?municipality=tel-aviv&status=cancelled');
       const response = await GET(request);
 
       expect(response.status).toBe(200);
-      expect(getVotesByMunicipality).toHaveBeenCalledWith('tel-aviv', 'ended');
+      expect(getVotesPage).toHaveBeenCalledWith({
+        municipality: 'tel-aviv',
+        status: 'ended',
+        ...firstPage,
+      });
     });
 
     it('never selects a proposal awaiting review, even when asked for one by name', async () => {
@@ -147,8 +195,8 @@ describe('Votes API Routes', () => {
       // surface where an unapproved proposal would leak. Asking for the review
       // status by name degrades to "no filter", and no filter means db.ts
       // applies PUBLIC_VOTE_STATUSES. This asserts the route half - the row
-      // predicate itself lives in getVotesByMunicipality, mocked here.
-      (getVotesByMunicipality as Mock).mockResolvedValue([]);
+      // predicate itself lives in getVotesPage, mocked here.
+      (getVotesPage as Mock).mockResolvedValue(pageOf([]));
 
       const request = new NextRequest(
         'http://localhost:3000/api/votes?municipality=tel-aviv&status=in_review'
@@ -156,12 +204,15 @@ describe('Votes API Routes', () => {
       const response = await GET(request);
 
       expect(response.status).toBe(200);
-      expect(getVotesByMunicipality).toHaveBeenCalledWith('tel-aviv', undefined);
-      expect(getVotesByMunicipality).not.toHaveBeenCalledWith('tel-aviv', 'in_review');
+      expect(getVotesPage).toHaveBeenCalledWith({
+        municipality: 'tel-aviv',
+        status: undefined,
+        ...firstPage,
+      });
     });
 
     it('should handle database errors gracefully', async () => {
-      (getActiveVotes as Mock).mockRejectedValue(new Error('Database connection failed'));
+      (getVotesPage as Mock).mockRejectedValue(new Error('Database connection failed'));
 
       const request = new NextRequest('http://localhost:3000/api/votes');
       const response = await GET(request);

@@ -23,7 +23,13 @@ export interface ListVotesQuery {
   status?: PublicVoteStatus;
   /** Include option tallies - supported for active votes only. */
   includeOptions?: boolean;
+  /** Page size and start (GetVotesQuerySchema); the listing is never unbounded. */
+  limit?: number;
+  offset?: number;
 }
+
+/** The page a listing returns when the caller names none: the contract's ceiling. */
+export const VOTES_PAGE_SIZE = 100;
 
 export function listVotes(
   query: ListVotesQuery
@@ -33,6 +39,8 @@ export function listVotes(
       options?: VoteOptionDto[];
       source?: VoteSourceDto | null;
     })[];
+    /** Every vote the filter matches, across pages. */
+    total?: number;
   },
   AppError
 > {
@@ -47,5 +55,10 @@ export function listVotes(
       })),
     }));
   }
-  return repoListVotes(query).map((rows) => ({ votes: rows.map(toVoteDto) }));
+  return repoListVotes({
+    municipality: query.municipality,
+    status: query.status,
+    offset: query.offset ?? 0,
+    limit: query.limit ?? VOTES_PAGE_SIZE,
+  }).map(({ rows, total }) => ({ votes: rows.map(toVoteDto), total }));
 }

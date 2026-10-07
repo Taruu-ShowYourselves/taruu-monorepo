@@ -24,6 +24,8 @@ import { NextRequest } from 'next/server';
 const eq = vi.fn();
 const inSpy = vi.fn();
 const not = vi.fn();
+const isSpy = vi.fn();
+const range = vi.fn();
 const select = vi.fn();
 const order = vi.fn();
 const limit = vi.fn();
@@ -47,6 +49,8 @@ function makeQueryBuilder(result: { data: unknown; error: unknown }) {
   builder.eq = chain(eq);
   builder.in = chain(inSpy);
   builder.not = chain(not);
+  builder.is = chain(isSpy);
+  builder.range = chain(range);
   builder.order = chain(order);
   builder.limit = chain(limit);
   builder.single = chain(single);
@@ -76,7 +80,7 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 
 import {
-  getVotesByMunicipality,
+  getVotesPage,
   getVoteWithOptions,
   getVoteById,
   getVoteByIdUnfiltered,
@@ -99,19 +103,41 @@ beforeEach(() => {
   queryResult = { data: [], error: null };
 });
 
-describe('getVotesByMunicipality', () => {
+describe('getVotesPage', () => {
+  const page = { offset: 0, limit: 100 };
+
   it('defaults to the public allow-list when no status is supplied', async () => {
-    await getVotesByMunicipality('חיפה');
+    await getVotesPage({ municipality: 'חיפה', ...page });
 
     expect(from).toHaveBeenCalledWith('votes');
     expect(inSpy).toHaveBeenCalledWith('status', PUBLIC_VOTE_STATUSES);
   });
 
   it('narrows with .eq and adds no allow-list when a status IS supplied', async () => {
-    await getVotesByMunicipality('חיפה', 'pending');
+    await getVotesPage({ municipality: 'חיפה', status: 'pending', ...page });
 
     expect(eq).toHaveBeenCalledWith('status', 'pending');
     expect(inColumns()).not.toContain('status');
+  });
+
+  it('honours the status nationwide, with no municipality predicate', async () => {
+    await getVotesPage({ status: 'ended', ...page });
+
+    expect(eq).toHaveBeenCalledWith('status', 'ended');
+    expect(eq.mock.calls.map(([column]) => column)).not.toContain('municipality_id');
+  });
+
+  it('leaves moderated votes out and reads one bounded page', async () => {
+    await getVotesPage({ offset: 200, limit: 100 });
+
+    expect(isSpy).toHaveBeenCalledWith('hidden_at', null);
+    expect(range).toHaveBeenCalledWith(200, 299);
+  });
+
+  it('throws when the query fails, so a broken listing is never read as "no votes"', async () => {
+    queryResult = { data: null, error: { message: 'down' } };
+
+    await expect(getVotesPage(page)).rejects.toBeTruthy();
   });
 });
 
@@ -278,7 +304,7 @@ describe('GET /api/votes status handling', () => {
     // A 400 here would confirm the label is real - an existence oracle for the
     // review vocabulary. The review status must degrade to "no filter".
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ votes: [] });
+    await expect(response.json()).resolves.toEqual({ votes: [], total: 0 });
 
     expect(inSpy).toHaveBeenCalledWith('status', PUBLIC_VOTE_STATUSES);
     expect(eq.mock.calls.map(([column]) => column)).not.toContain('status');
