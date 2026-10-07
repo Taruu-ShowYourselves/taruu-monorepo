@@ -167,7 +167,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | - | ---- | ----- | ------ |
 | 1 | Read contracts: `recordStateOf` with a test per state; active-votes and map-readings return failures; `listVotes` honours status nationwide, paged; the decided read paged and hidden-filtered; SITE_BENTO.md S6 follows the record rule | read | done: bd9c38b, 6645a22, 986fd53, 16d1fd7 |
 | 2 | `heard-topics` and `ledger` reads (`/api/ledger`): summary contact check, head counts, 30 s cache, unit tests on the projection | read | done: 929c514 |
-| 3 | Hero, static: brand line, standfirst, actions, readout, the map of heard / closed / open, the dispatch rail (§4) | home | done: COMMIT3 |
+| 3 | Hero, static: brand line, standfirst, actions, readout, the map of heard / closed / open, the dispatch rail (§4) | home | done: f4c8f7a |
 | 3a | Geography for every town: `MUNICIPALITY_GEO` holds 54 centroids for the 259 municipalities, so 49 of the ledger's 90 towns cannot be placed. Generate the table from an authoritative public source by a committed script, with a test that every name in `MUNICIPALITIES` places | data | |
 | 4 | Radius scale and shared tracks (§5) | kit | |
 | 5 | Motion gate `useMotionAllowed`, the readout's count-up (anime), the dispatch's presence (motion), the ledger poll | kit | |
