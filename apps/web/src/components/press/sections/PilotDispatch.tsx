@@ -4,6 +4,7 @@ import { NewsButton } from '@/components/press/NewsButton';
 import type { Locale } from '@/lib/i18n';
 import styles from './PilotDispatch.module.css';
 import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
+import { DISPATCH_COPY as COPY } from '@sync/civic/press/WhatIsTaruu.copy';
 
 const WHATSAPP_LINK = WHATSAPP_FOUNDERS_LINK;
 
@@ -43,64 +44,6 @@ function CalendarIcon() {
     </svg>
   );
 }
-
-interface PilotDispatchCopy {
-  kicker: string;
-  datelinePlace: string;
-  headlineLine1: string;
-  headlineLine2: string;
-  headlineRed: string;
-  body: string;
-  cta: string;
-  emailLink: string;
-  factLabel: string;
-  fact1: string;
-  fact2: string;
-  proofNumber: string;
-  proofMeta: string;
-  quoteLine1: string;
-  quoteLine2: string;
-  arrow: string;
-}
-
-const COPY: Record<Locale, PilotDispatchCopy> = {
-  he: {
-    kicker: 'מברק מהשטח · DISPATCH',
-    datelinePlace: 'כל הארץ',
-    headlineLine1: 'נפתחים בכל הארץ, בבת אחת.',
-    headlineLine2: 'בואו להיות שותפים',
-    headlineRed: 'מהיום הראשון.',
-    body: 'כדי שהכלי הזה יהיה מדויק עבורנו, פתחנו קבוצת וואטסאפ שקטה. שם נדייק יחד את שלבי הפיתוח, את חוויית המשתמש, ואת הנושאים הראשונים שיעלו להצבעה. אתם לא מצטרפים למוצר מוגמר. אתם מעצבים אותו.',
-    cta: 'להצטרפות לקבוצת המייסדים',
-    emailLink: 'הירשמו לעדכון במייל ↓',
-    factLabel: 'עובדות · FACTS',
-    fact1: 'פתיחה ארצית: כל הרשויות יחד',
-    fact2: 'מועד ההצבעה הראשונה',
-    proofNumber: '04.08.26',
-    proofMeta: 'ההצבעה הראשונה · LIVE',
-    quoteLine1: 'אתם לא מספר 10,000.',
-    quoteLine2: 'אתם מהמייסדים.',
-    arrow: '←',
-  },
-  en: {
-    kicker: 'FROM THE FIELD · DISPATCH',
-    datelinePlace: 'Nationwide',
-    headlineLine1: 'Opening nationwide, all at once.',
-    headlineLine2: 'Come be partners',
-    headlineRed: 'from day one.',
-    body: 'To make this tool precise for us, we opened a quiet WhatsApp group. There we will refine together the stages of development, the user experience, and the first topics that will go to a vote. You are not joining a finished product. You are shaping it.',
-    cta: 'Join the founders group',
-    emailLink: 'Sign up for email updates ↓',
-    factLabel: 'THE FACTS · FACTS',
-    fact1: 'National launch: all municipalities together',
-    fact2: 'Date of the first vote',
-    proofNumber: '04.08.26',
-    proofMeta: 'THE FIRST VOTE · LIVE',
-    quoteLine1: 'You are not number 10,000.',
-    quoteLine2: 'You are one of the founders.',
-    arrow: '→',
-  },
-};
 
 interface PilotDispatchProps {
   locale?: Locale;

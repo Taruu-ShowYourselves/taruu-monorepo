@@ -1,18 +1,29 @@
-import { Metadata } from 'next';
-import { Masthead } from '@/components/press';
-import {
-  ConsensusDesk,
-  Colophon,
-  HowItWorksHero,
-  IsraelMapDesk,
-  ThesisChapters,
-} from '@/components/press/sections';
-import {
-  BeatMandateStage,
-  BeatScoresStage,
-} from '@/components/press/CinematicIntro/stages/BeatStages';
-import { FacebookWall } from '@/components/press/sections/FacebookWall';
-import type { Locale } from '@/lib/i18n';
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import { KNESSET_SCOPE } from '@sync/shared';
+import { BENTO_COPY, topicsLabelOf } from '@sync/civic/press/Bento.copy';
+import { STAGE_COPY } from '@sync/civic/press/BeatStages.copy';
+import { EXPLAIN_COPY, explainPlate } from '@sync/civic/press/Explain.copy';
+import { HOW_HERO_COPY } from '@sync/civic/press/HowItWorks.copy';
+import { MAP_COPY } from '@sync/civic/press/IsraelMap.copy';
+import { scoreCards } from '@sync/civic/press/score-cards';
+import { emphasisParts, OPENING_COPY, plainOf, THESIS_BEATS } from '@sync/civic/press/thesisBeats';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { MapField } from '@/components/press/bento/MapField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { Figure, Headline } from '@/components/press/bento/parts';
+import { BigFigure, Cta, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
+import { ChapterDoor } from '@/components/press/explain/ChapterDoor';
+import { Plate } from '@/components/press/explain/Plate';
+import { formatScore } from '@/lib/civic/score';
+import { navHref, type Locale } from '@/lib/i18n';
+import { bentoFigures } from '@/server/read/bento-figures';
+import { governmentStats } from '@/server/read/government';
+import { civicMandate } from '@/server/read/mandate';
+import { mapReadings } from '@/server/read/map-readings';
+import { municipalityCivicStats } from '@/server/read/municipality-stats';
+import explain from '@/components/press/explain/Explain.module.css';
 import styles from './page.module.css';
 
 interface HowItWorksMetaCopy {
@@ -44,63 +55,288 @@ export async function generateMetadata({
   return META[locale];
 }
 
-/* The chapters read live desks and ledgers; same trade as the homepage -
-   a fresh-enough shell, never a per-request SSR. */
+/* The chapters read live ledgers; same trade as the homepage - a
+   fresh-enough shell, never a per-request SSR. */
 export const revalidate = 60;
 
+/** The shared copy's `*text*` emphasis, set as the kit's stress. */
+function stressed(text: string): ReactNode[] {
+  return emphasisParts(text).map(({ text: part, stressed: on }, index) =>
+    on ? (
+      <span key={index} className={explain.mark}>
+        {part}
+      </span>
+    ) : (
+      <span key={index}>{part}</span>
+    )
+  );
+}
+
+const chapterId = (index: number) => `chapter-${index + 1}`;
+
 /**
- * The mechanism, argued in full.
+ * The mechanism, argued in full (docs/SITE_BENTO.md §5).
  *
  * The homepage keeps one claim (the score) and sends the reader here for the
- * other three: this page prints all four thesis chapters in order, each on
- * the evidence that makes it true - the Facebook wall behind the listening
- * claim, the live desk drifting behind the majority, the score field, the
- * mandate sheet. The live map answers the chapters, and the colophon carries
- * the ask.
+ * rest: this page prints the four thesis chapters in order, each on the live
+ * read that makes it true - the country's open topics behind the listening
+ * claim, the newest ballots behind the majority, the score cards, the
+ * mandate. Every figure is a read or withheld; a score the ledger has not
+ * measured prints as unmeasured, never as a demonstration.
  *
- * This URL redirected to /what-is-taruu for a while; it is a real page again,
- * and /what-is-taruu keeps the prospectus register (the three branches, the
- * declaration) for the reader who wants the case rather than the mechanics.
+ * Running order: `ribbon` (the claim) · `split` (listening, on the map) ·
+ * `column` (the majority) · `mosaic` (the score) · `notch` (the mandate).
  */
 export default async function HowItWorksPage({ params }: HowItWorksPageProps) {
   const { locale } = await params;
+  const [figures, map, gov, authorities, mandate] = await Promise.all([
+    bentoFigures(),
+    mapReadings(),
+    governmentStats(),
+    municipalityCivicStats(),
+    civicMandate(),
+  ]);
+
+  const opening = OPENING_COPY[locale];
+  const beats = THESIS_BEATS[locale];
+  const bento = BENTO_COPY[locale];
+  const stage = STAGE_COPY[locale];
+  const mapCopy = MAP_COPY[locale];
+  const x = EXPLAIN_COPY[locale];
+  const second = HOW_HERO_COPY[locale];
+  const chapter = (index: number) => `${x.chapterUnit} ${index + 1}`;
+  const numberFormat = new Intl.NumberFormat(locale === 'he' ? 'he-IL' : 'en-IL');
+  const cards = scoreCards(
+    {
+      gov,
+      authorities: authorities.map((authority) => ({
+        municipality: authority.municipality,
+        openTopics: authority.openTopics ?? 0,
+        overallScore: authority.overallScore,
+      })),
+    },
+    stage,
+    KNESSET_SCOPE
+  );
+  const clauses = [...mandate.national, ...mandate.municipal].slice(0, 4);
+  const [listen, majority, score, court] = beats;
 
   return (
-    <div className="np-page">
-      {/* overlay: the hero below carries the wordmark; the dock stands over
-          the chapters, which mark themselves [data-nav-reveal]. */}
-      <Masthead locale={locale} overlay />
-      <main className={styles.main}>
-        <HowItWorksHero locale={locale} />
-        <ThesisChapters
-          locale={locale}
-          backdrops={[
-            /* The listening claim stands in front of what is being listened
-               to: the top-engagement posts, in Facebook's own chrome. */
-            <FacebookWall key="facebook" locale={locale} />,
-            {
-              /* drifting: the majority claim stands in front of a LIVE
-                 river, not a still of one. */
-              node: (
-                <ConsensusDesk key="desk" locale={locale} decorative drifting />
-              ),
-              washed: true,
-            },
-            /* stacked: surveyed fields, not rooms - below the desktop
-               breakpoint they set as a band under the claim. */
-            {
-              node: <BeatScoresStage key="scores" locale={locale} />,
-              stacked: true,
-            },
-            {
-              node: <BeatMandateStage key="mandate" locale={locale} />,
-              stacked: true,
-            },
-          ]}
-        />
-        <IsraelMapDesk locale={locale} />
-      </main>
-      <Colophon locale={locale} />
-    </div>
+    <BentoMain page="how-it-works">
+      <Sheet composition="ribbon" label={plainOf(opening.headline)}>
+        <Tile area="head" kind="bare" mark={1}>
+          <Headline text={opening.headline} className={styles.headline} mosaic={false} />
+          <Lede>{plainOf(opening.standfirst)}</Lede>
+        </Tile>
+        <Tile area="media" kind="media" mark={2} className={explain.mediaMin}>
+          <Plate plate={explainPlate(locale, 'vote')} />
+        </Tile>
+        <Tile area="ctrl" kind="paper" mark={3}>
+          <div className={`${explain.actions} ${explain.push}`}>
+            <Cta href={navHref(locale, 'feed')} onward>
+              {opening.cta}
+            </Cta>
+            <Cta href={navHref(locale, 'what-is-taruu')} tone="secondary">
+              {second.secondaryCta}
+            </Cta>
+          </div>
+        </Tile>
+        <Tile area="note" kind="glass" mark={4}>
+          <Tag dot>{bento.latestKicker}</Tag>
+          <BigFigure className={explain.push}>
+            <Figure value={figures.openVotes} locale={locale} withheld={bento.withheld} />
+          </BigFigure>
+          <p className={explain.figureLabel}>{bento.orbitOpenVotes}</p>
+        </Tile>
+        <Tile area="wide" kind="paper" mark={5} as="nav" label={x.chaptersLabel}>
+          <Kicker>{x.chaptersLabel}</Kicker>
+          <ol className={explain.lozenges}>
+            {beats.map((beat, index) => (
+              <li key={beat.head}>
+                <a href={`#${chapterId(index)}`} className={explain.lozenge}>
+                  <span className={explain.stepNo}>{chapter(index)}</span>
+                  <span className={explain.stepText}>{plainOf(beat.head)}</span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </Tile>
+      </Sheet>
+
+      {listen ? (
+        <Sheet composition="split" label={chapter(0)} id={chapterId(0)}>
+          <Tile area="slab" kind="media" mark={1}>
+            <div className={styles.mapBox}>
+              <MapField
+                locale={locale}
+                pins={map.pins}
+                alt={bento.mapAlt}
+                topicsLabel={(count) => topicsLabelOf(bento, count)}
+                emptyLabel={bento.mapEmpty}
+              />
+            </div>
+            <Notch corner="top-center" mark={2}>
+              <Tag dot>{mapCopy.kicker}</Tag>
+            </Notch>
+          </Tile>
+          <Tile area="text" kind="paper" mark={3}>
+            <Kicker>{chapter(0)}</Kicker>
+            <Title>{stressed(listen.head)}</Title>
+            {listen.note ? <Lede>{stressed(listen.note)}</Lede> : null}
+            <div className={`${explain.actions} ${explain.push}`}>
+              <ChapterDoor kind="desk" locale={locale} />
+            </div>
+          </Tile>
+          <Tile area="a" kind="paper" mark={4}>
+            <BigFigure>{numberFormat.format(map.stats.towns)}</BigFigure>
+            <p className={explain.figureLabel}>{mapCopy.figTowns}</p>
+          </Tile>
+          <Tile area="b" kind="paper" mark={5}>
+            <BigFigure>{numberFormat.format(map.stats.topics)}</BigFigure>
+            <p className={explain.figureLabel}>{mapCopy.figTopics}</p>
+          </Tile>
+        </Sheet>
+      ) : null}
+
+      {majority ? (
+        <Sheet composition="column" label={chapter(1)} id={chapterId(1)}>
+          <Tile area="head" kind="bare" mark={1}>
+            <Kicker>{chapter(1)}</Kicker>
+            <Title>{stressed(majority.head)}</Title>
+            {majority.note ? <Lede>{stressed(majority.note)}</Lede> : null}
+          </Tile>
+          <Tile area="strip" kind="paper" mark={2}>
+            <Kicker>{bento.latestKicker}</Kicker>
+            {figures.latest.length > 0 ? (
+              <ol className={explain.lozenges}>
+                {figures.latest.map((vote) => (
+                  <li key={vote.id}>
+                    <a href={navHref(locale, `votes/${vote.id}`)} className={explain.lozenge}>
+                      <TitleSm as="span">{vote.title}</TitleSm>
+                      <span className={explain.meta}>{vote.place}</span>
+                      <span className={explain.stepText}>
+                        <Figure value={vote.ballots} locale={locale} withheld={bento.withheld} />{' '}
+                        {bento.ballotsUnit}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className={explain.empty}>{bento.latestEmpty}</p>
+            )}
+          </Tile>
+          <Tile area="foot" kind="paper" mark={3}>
+            <div className={explain.actions}>
+              <BigFigure>
+                <Figure value={figures.openVotes} locale={locale} withheld={bento.withheld} />
+              </BigFigure>
+              <p className={explain.figureLabel}>{bento.orbitOpenVotes}</p>
+            </div>
+            <div className={explain.actions}>
+              <ChapterDoor kind="vote" locale={locale} />
+            </div>
+          </Tile>
+          <Tile area="tall" kind="media" mark={4}>
+            <Plate plate={explainPlate(locale, 'engraving')} />
+          </Tile>
+        </Sheet>
+      ) : null}
+
+      {score ? (
+        <Sheet composition="mosaic" label={chapter(2)} id={chapterId(2)}>
+          <Tile area="head" kind="bare" mark={1}>
+            <Kicker>{`${chapter(2)} · ${stage.scoresKicker}`}</Kicker>
+            <Title>{stressed(score.head)}</Title>
+          </Tile>
+          {cards.slice(0, 6).map((card, index) => {
+            const measured = !card.demo && card.score !== null;
+            const value = measured ? (card.score ?? 0) : 0;
+            return (
+              <Tile key={card.key} area={['a', 'b', 'c', 'd', 'e', 'f'][index] ?? 'f'} kind="paper" mark={index + 2}>
+                <p className={explain.meta}>{card.sub}</p>
+                <TitleSm>{card.label}</TitleSm>
+                {measured ? (
+                  <>
+                    <span className={`${explain.score} ${explain.push}`}>{formatScore(value)}</span>
+                    <span className={explain.scoreTrack} aria-hidden>
+                      <i
+                        style={{
+                          insetInlineStart: `${50 + Math.min(0, value) / 2}%`,
+                          inlineSize: `${Math.abs(value) / 2}%`,
+                        }}
+                      />
+                      <u />
+                    </span>
+                  </>
+                ) : (
+                  <p className={`${explain.empty} ${explain.push}`}>{stage.scoreUnmeasured}</p>
+                )}
+              </Tile>
+            );
+          })}
+          <Tile area="tall" kind="media" mark={8}>
+            <Plate plate={explainPlate(locale, 'knesset')} />
+            <Notch corner="bottom-start" mark={9}>
+              <ChapterDoor kind="score" locale={locale} />
+            </Notch>
+          </Tile>
+        </Sheet>
+      ) : null}
+
+      {court ? (
+        <Sheet composition="notch" label={chapter(3)} id={chapterId(3)}>
+          <Tile area="slab" kind="paper" mark={1}>
+            <Kicker>{chapter(3)}</Kicker>
+            <Title>{stressed(court.head)}</Title>
+            {court.note ? <Lede>{stressed(court.note)}</Lede> : null}
+            <div className={explain.stack}>
+              <Kicker>{stage.mandateKicker}</Kicker>
+              {clauses.length > 0 ? (
+                <>
+                  <p className={explain.meta}>{stage.mandateLead}</p>
+                  <ol className={explain.clauses}>
+                    {clauses.map((clause) => (
+                      <li key={clause.voteId} className={explain.clause}>
+                        <span className={explain.clauseShare}>
+                          {clause.share}%<small>{stage.mandateShareUnit}</small>
+                        </span>
+                        <a href={navHref(locale, `votes/${clause.voteId}`)} className={explain.clauseBody}>
+                          <strong>{clause.position}</strong>
+                          <span className={explain.meta}>
+                            {numberFormat.format(clause.ballots)} {stage.ballotsUnit} · {clause.municipality}
+                          </span>
+                          <span className={explain.clauseTrack} aria-hidden>
+                            <i style={{ inlineSize: `${clause.share}%` }} />
+                          </span>
+                        </a>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              ) : (
+                <div className={explain.empty}>
+                  <strong>{stage.mandateEmpty}</strong> {stage.mandateEmptyNote}
+                </div>
+              )}
+            </div>
+          </Tile>
+          <Tile area="a" kind="spot" mark={2}>
+            <Tag dot>{stage.mandateKicker}</Tag>
+            <div className={`${explain.actions} ${explain.push}`}>
+              <ChapterDoor kind="mandate" locale={locale} tone="secondary" />
+            </div>
+          </Tile>
+          <Tile area="b" kind="media" mark={3} className={explain.mediaMin}>
+            <Plate plate={explainPlate(locale, 'voterSeal')} fit="contain" />
+          </Tile>
+          <Tile area="c" kind="paper" mark={4}>
+            <Cta href={navHref(locale, 'what-is-taruu')} tone="secondary" onward>
+              {second.secondaryCta}
+            </Cta>
+          </Tile>
+        </Sheet>
+      ) : null}
+    </BentoMain>
   );
 }

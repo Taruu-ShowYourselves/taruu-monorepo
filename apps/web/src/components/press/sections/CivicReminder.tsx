@@ -5,32 +5,11 @@ import { useParallaxBackdrop } from '@/hooks';
 import type { Locale } from '@/lib/i18n';
 import styles from './CivicReminder.module.css';
 import { localePrefix } from '@/lib/i18n';
+import { REMINDER_COPY as COPY } from '@sync/civic/press/WhatIsTaruu.copy';
 
 interface CivicReminderProps {
   locale?: Locale;
 }
-
-interface CivicReminderCopy {
-  headline: string;
-  headlineStrong: string;
-  cta: string;
-  arrow: string;
-}
-
-const COPY: Record<Locale, CivicReminderCopy> = {
-  he: {
-    headline: 'אנו כאן כדי להזכיר לממשלה, לרשויות המקומיות ולמועצות האזוריות כי',
-    headlineStrong: 'הן עובדות עבור הציבור.',
-    cta: 'אני אזרח ורוצה להשתתף',
-    arrow: '←',
-  },
-  en: {
-    headline: 'We are here to remind the government, the municipalities, and the regional councils that',
-    headlineStrong: 'they work for the public.',
-    cta: 'Sign the charter',
-    arrow: '→',
-  },
-};
 
 export function CivicReminder({ locale = 'he' }: CivicReminderProps) {
   const t = COPY[locale];

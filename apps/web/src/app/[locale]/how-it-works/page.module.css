@@ -1,6 +1,23 @@
-/* The homepage's site layer stretches every main > section to a viewport;
-   this page prints the same sections without that layer, so the main
-   carries the rule itself. Chapters bring their own floor either way. */
-.main > section {
-  min-block-size: 100svh;
+/*
+ * /how-it-works's insides (docs/SITE_BENTO.md §5): the opening's headline
+ * size and the box the live map prints in. Everything else is the kit's and
+ * the Explain module's.
+ */
+
+.headline {
+  margin: 0;
+  font-family: var(--np-font-display);
+  font-size: clamp(var(--text-3xl), 4vw, var(--text-5xl));
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+}
+
+/* The map needs a definite height to take its width from its aspect. */
+.mapBox {
+  display: grid;
+  justify-items: center;
+  block-size: clamp(26rem, 64vh, 38rem);
+  padding-block: var(--space-12) var(--space-4);
 }

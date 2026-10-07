@@ -1,0 +1,127 @@
+/**
+ * The download page's words: the app's coming-soon notice, the two stores,
+ * and the four things the app will hold.
+ */
+
+import type { Locale } from '../i18n/config';
+
+export interface DownloadHeroCopy {
+  kicker: string;
+  datelinePlace: string;
+  headline: string;
+  headlineRed: string;
+  body: string;
+  foundersCta: string;
+  featuresLink: string;
+  furnitureLabel: string;
+  storesAria: string;
+  storePre: string;
+  storeStamp: string;
+  furnitureNote: string;
+  arrow: string;
+}
+
+export const DOWNLOAD_HERO_COPY: Record<Locale, DownloadHeroCopy> = {
+  he: {
+    kicker: 'מברק מהמערכת · COMING SOON',
+    datelinePlace: 'תַּרְאוּ · MOBILE',
+    headline: 'תַּרְאוּ בכיס שלכם',
+    headlineRed: '- בקרוב.',
+    body: 'האפליקציה תהיה זמינה ב-App Store וב-Google Play לקראת ההצבעה הראשונה. בינתיים - הצטרפו לקבוצת המייסדים ותהיו הראשונים לדעת כשהיא יוצאת.',
+    foundersCta: 'להצטרפות לקבוצת המייסדים',
+    featuresLink: 'מה יהיה באפליקציה ↓',
+    furnitureLabel: 'חנויות · STORES',
+    storesAria: 'חנויות אפליקציות - בקרוב',
+    storePre: 'הורידו מ-',
+    storeStamp: 'בקרוב',
+    furnitureNote: 'הקישורים ייפתחו עם השקת הגרסה הראשונה.',
+    arrow: '←',
+  },
+  en: {
+    kicker: 'A wire from the desk · COMING SOON',
+    datelinePlace: 'Taruu · MOBILE',
+    headline: 'Taruu in your pocket',
+    headlineRed: '- coming soon.',
+    body: 'The app will be available on the App Store and Google Play ahead of the first vote. Until then - join the founders’ group and be the first to know when it ships.',
+    foundersCta: 'Join the founders group',
+    featuresLink: 'What the app will hold ↓',
+    furnitureLabel: 'App stores · STORES',
+    storesAria: 'App stores - coming soon',
+    storePre: 'Download on',
+    storeStamp: 'Coming soon',
+    furnitureNote: 'The links will open when the first release ships.',
+    arrow: '→',
+  },
+};
+
+export interface AppFeatureCopy {
+  title: string;
+  description: string;
+}
+
+export interface AppFeaturesCopy {
+  kicker: string;
+  heading: string;
+  headingRed: string;
+  standfirst: string;
+  features: AppFeatureCopy[];
+}
+
+export const DOWNLOAD_FEATURES_COPY: Record<Locale, AppFeaturesCopy> = {
+  he: {
+    kicker: 'מפרט · SPEC SHEET',
+    heading: 'כל מה שצריך כדי שהקול שלכם',
+    headingRed: 'ייספר.',
+    standfirst: 'השתתפות בקבלת החלטות מקומיות - מאומתת, שקופה ובקצות האצבעות.',
+    features: [
+      {
+        title: 'הצבעות בזמן אמת',
+        description:
+          'עקבו אחרי תמונת המצב המתעדכנת וקבלו התראה על כל הצבעה חדשה ברשות שלכם.',
+      },
+      {
+        title: 'אימות מיקום',
+        description:
+          'אימות GPS פשוט מבטיח שרק תושבי המקום מצביעים - בלי זיופים, בלי כפילויות.',
+      },
+      {
+        title: 'מאומת ובלתי ניתן לזיוף',
+        description:
+          'כל הצבעה נחתמת ונרשמת בשרשרת ציבורית פתוחה לביקורת - שקיפות מלאה, מקצה לקצה.',
+      },
+      {
+        title: 'בעברית, על המובייל',
+        description:
+          'ממשק נקי ומלא בעברית, מותאם RTL ולכף היד - להשפיע על הקהילה בכמה הקשות.',
+      },
+    ],
+  },
+  en: {
+    kicker: 'The specification · SPEC SHEET',
+    heading: 'Everything it takes for your voice to',
+    headingRed: 'count.',
+    standfirst: 'Taking part in local decisions - verified, transparent and at your fingertips.',
+    features: [
+      {
+        title: 'Votes in real time',
+        description:
+          'Follow the picture as it updates and get an alert for every new vote in your municipality.',
+      },
+      {
+        title: 'Location verification',
+        description:
+          'Simple GPS verification ensures only local residents vote - no fakes, no duplicates.',
+      },
+      {
+        title: 'Verified and tamper-proof',
+        description:
+          'Every vote is signed and recorded on a public chain open to audit - full transparency, end to end.',
+      },
+      {
+        title: 'In Hebrew, on mobile',
+        description:
+          'A clean, fully Hebrew interface, built for RTL and for the palm of your hand - shape your community in a few taps.',
+      },
+    ],
+  },
+};

@@ -2,77 +2,11 @@
 
 import type { Locale } from '@/lib/i18n';
 import styles from './Pillars.module.css';
+import { PILLARS_COPY as COPY, type Pillar } from '@sync/civic/press/WhatIsTaruu.copy';
 
 interface PillarsProps {
   locale?: Locale;
 }
-
-interface Pillar {
-  no: string;
-  kicker: string;
-  body: string;
-  glyph: 'measure' | 'verify' | 'broadcast';
-}
-
-interface PillarsCopy {
-  kicker: string;
-  headline: string;
-  headlineRed: string;
-  pillars: readonly Pillar[];
-}
-
-const COPY: Record<Locale, PillarsCopy> = {
-  he: {
-    kicker: 'המנגנון · בשלוש מילים',
-    headline: 'שלושה דברים שהופכים דעה',
-    headlineRed: 'לכוח.',
-    pillars: [
-      {
-        no: '01',
-        kicker: 'מודדים',
-        body: 'כמה באמת תומכים, כמה מתנגדים. לא תחושת בטן ולא מי שצועק חזק: מספר מדויק.',
-        glyph: 'measure',
-      },
-      {
-        no: '02',
-        kicker: 'מאמתים',
-        body: 'כל קול הוא תושב אמיתי אחד: זהות ו-GPS, חתום בבלוקצ׳יין. בלי בוטים ובלי כפילויות.',
-        glyph: 'verify',
-      },
-      {
-        no: '03',
-        kicker: 'מנגישים',
-        body: 'התמונה המלאה פתוחה לכולם, לתושבים ולמועצה כאחד. בלי חדרים סגורים.',
-        glyph: 'broadcast',
-      },
-    ],
-  },
-  en: {
-    kicker: 'THE MECHANISM · IN THREE WORDS',
-    headline: 'Three things that turn an opinion',
-    headlineRed: 'into power.',
-    pillars: [
-      {
-        no: '01',
-        kicker: 'Measure',
-        body: 'How many are truly in favor, how many are against. Not a gut feeling and not whoever shouts loudest: a precise number.',
-        glyph: 'measure',
-      },
-      {
-        no: '02',
-        kicker: 'Verify',
-        body: 'Every vote is one real resident: identity and GPS, sealed on the blockchain. No bots and no duplicates.',
-        glyph: 'verify',
-      },
-      {
-        no: '03',
-        kicker: 'Publish',
-        body: 'The full picture is open to everyone, residents and council alike. No closed rooms.',
-        glyph: 'broadcast',
-      },
-    ],
-  },
-};
 
 function Glyph({ kind }: { kind: Pillar['glyph'] }) {
   // Hard-edged ink SVG glyphs - no rounding, crisp strokes.

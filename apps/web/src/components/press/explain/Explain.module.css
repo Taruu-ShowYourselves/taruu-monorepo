@@ -1,0 +1,618 @@
+/*
+ * The Explain pages' insides (docs/SITE_BENTO.md §5): what sits inside the
+ * kit's tiles on /about, /what-is-taruu, /how-it-works, /faq, /pricing,
+ * /support, /download, /economics and /pitchdeck. The kit owns the sheet,
+ * the tiles, the type and the actions; this file only lays out lists,
+ * figures and rows inside a tile. Tokens only, logical properties only.
+ */
+
+.stack {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.push {
+  margin-block-start: auto;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.accent {
+  color: var(--np-red-text);
+}
+
+[data-kind='spot'] .accent,
+[data-kind='ink'] .accent {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: var(--np-rule);
+  text-underline-offset: 0.12em;
+}
+
+.meta {
+  margin: 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  color: var(--np-ink-faint);
+}
+
+[data-kind='spot'] .meta,
+[data-kind='ink'] .meta {
+  color: inherit;
+  opacity: 0.85;
+}
+
+/* ---- numbered lists: steps, layers, pillars --------------------------- */
+
+.steps {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-items: baseline;
+}
+
+.stepNo {
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--np-red-text);
+}
+
+[data-kind='spot'] .stepNo,
+[data-kind='ink'] .stepNo {
+  color: inherit;
+}
+
+.stepBody {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.stepTitle {
+  margin: 0;
+  font-family: var(--np-font-display);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-snug);
+}
+
+.stepText {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  color: var(--np-ink-soft);
+}
+
+[data-kind='spot'] .stepText,
+[data-kind='ink'] .stepText {
+  color: inherit;
+}
+
+/* A tile's own big number: a chapter, a pillar, a layer. */
+.ordinal {
+  font-family: var(--np-font-display);
+  font-size: var(--text-3xl);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--leading-none);
+  color: var(--np-red-text);
+}
+
+[data-kind='spot'] .ordinal,
+[data-kind='ink'] .ordinal {
+  color: inherit;
+}
+
+/* ---- lozenges: a strip of small cards inside one tile ------------------ */
+
+.lozenges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-3);
+  block-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lozenge {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--bento-cut);
+  background: var(--np-paper-2);
+  box-shadow: inset 0 0 0 var(--np-rule-hair) var(--bento-hair);
+}
+
+a.lozenge {
+  min-block-size: var(--space-11);
+  color: var(--np-ink);
+  text-decoration: none;
+}
+
+a.lozenge:hover {
+  box-shadow: inset 0 0 0 var(--np-rule) var(--np-ink);
+}
+
+/* ---- figures ---------------------------------------------------------- */
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.figureCell {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.figureValue {
+  margin: 0;
+  font-family: var(--np-font-display);
+  font-size: var(--text-3xl);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--leading-none);
+  font-variant-numeric: tabular-nums;
+}
+
+.figureLabel {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+  color: var(--np-ink-soft);
+}
+
+[data-kind='spot'] .figureLabel,
+[data-kind='ink'] .figureLabel {
+  color: inherit;
+}
+
+/* ---- statements and quotes ------------------------------------------- */
+
+.statement {
+  margin: 0;
+  font-family: var(--np-font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-snug);
+  text-wrap: pretty;
+}
+
+.statement strong {
+  font-weight: var(--font-weight-extrabold);
+}
+
+.quote {
+  margin: 0;
+  font-family: var(--np-font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-snug);
+  text-wrap: balance;
+}
+
+.mark {
+  padding-inline: 0.15em;
+  border-radius: var(--np-radius-pill);
+  background: color-mix(in srgb, var(--np-red) 14%, transparent);
+  color: var(--np-red-text);
+}
+
+.strong {
+  font-weight: var(--font-weight-bold);
+  text-decoration: underline;
+  text-decoration-color: var(--np-red);
+  text-decoration-thickness: var(--np-rule);
+  text-underline-offset: 0.18em;
+}
+
+/* ---- checked lines: a rate's specs, a model's points ------------------- */
+
+.checks {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+}
+
+.checks li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.checks li::before {
+  content: '';
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  margin-block-start: 0.45em;
+  border-radius: var(--np-radius-pill);
+  background: var(--np-red);
+}
+
+[data-kind='spot'] .checks li::before,
+[data-kind='ink'] .checks li::before {
+  background: currentColor;
+}
+
+.price {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.priceUnit {
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  color: var(--np-ink-faint);
+}
+
+/* ---- a horizontal flow: node, arrow, node ----------------------------- */
+
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flowNode {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--space-11);
+  padding-inline: var(--space-4);
+  border: var(--np-rule-hair) solid currentColor;
+  border-radius: var(--np-radius-pill);
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--text-sm);
+}
+
+.flowArrow {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+}
+
+/* ---- questions (the FAQ and the economics page) ----------------------- */
+
+.questions {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.question {
+  border-block-end: var(--np-rule-hair) solid var(--bento-hair);
+}
+
+.question:first-child {
+  border-block-start: var(--np-rule-hair) solid var(--bento-hair);
+}
+
+.questionButton {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--space-11);
+  padding: var(--space-3) var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--np-ink);
+  font: inherit;
+  font-family: var(--np-font-display);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-bold);
+  text-align: start;
+  cursor: pointer;
+}
+
+.questionToggle {
+  display: grid;
+  place-items: center;
+  inline-size: var(--space-8);
+  block-size: var(--space-8);
+  border: var(--np-rule-hair) solid var(--np-ink);
+  border-radius: var(--np-radius-pill);
+  font-family: var(--np-font-meta);
+  font-size: var(--text-sm);
+}
+
+.questionButton[aria-expanded='true'] .questionToggle {
+  background: var(--np-ink);
+  color: var(--np-paper);
+}
+
+.answer {
+  margin: 0;
+  padding: 0 var(--space-1) var(--space-4);
+  padding-inline-start: calc(var(--space-1) + var(--space-8));
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  color: var(--np-ink-soft);
+  max-inline-size: 70ch;
+}
+
+/* ---- controls: search and filter chips ------------------------------- */
+
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.fieldLabel {
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--np-ink-faint);
+}
+
+.input {
+  inline-size: 100%;
+  min-block-size: var(--space-11);
+  padding-inline: var(--space-4);
+  border: var(--np-rule-hair) solid var(--np-ink);
+  border-radius: var(--np-radius-pill);
+  background: var(--np-paper-box);
+  color: var(--np-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  min-block-size: var(--space-11);
+  padding-inline: var(--space-4);
+  border: var(--np-rule-hair) solid var(--np-ink);
+  border-radius: var(--np-radius-pill);
+  background: var(--np-paper-box);
+  color: var(--np-ink);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--np-ink);
+  color: var(--np-paper);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--bento-cut);
+  background: var(--np-paper-2);
+  font-size: var(--text-sm);
+  color: var(--np-ink-soft);
+}
+
+/* ---- the mandate's clauses ------------------------------------------- */
+
+.clauses {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clause {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  padding-block-end: var(--space-3);
+  border-block-end: var(--np-rule-hair) solid var(--bento-hair);
+}
+
+.clauseShare {
+  display: grid;
+  justify-items: center;
+  min-inline-size: var(--space-14);
+  font-family: var(--np-font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--leading-none);
+  color: var(--np-red-text);
+}
+
+.clauseShare small {
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--np-ink-faint);
+}
+
+.clauseBody {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  color: var(--np-ink);
+  text-decoration: none;
+}
+
+a.clauseBody:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.clauseTrack {
+  display: block;
+  block-size: var(--space-1);
+  border-radius: var(--np-radius-pill);
+  background: var(--np-paper-2);
+  overflow: hidden;
+}
+
+.clauseTrack i {
+  display: block;
+  block-size: 100%;
+  background: var(--np-red);
+}
+
+/* ---- the score cards --------------------------------------------------- */
+
+.score {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-family: var(--np-font-display);
+  font-size: var(--text-3xl);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--leading-none);
+  font-variant-numeric: tabular-nums;
+}
+
+.scoreTrack {
+  position: relative;
+  display: block;
+  block-size: var(--space-2);
+  border-radius: var(--np-radius-pill);
+  background: var(--np-paper-2);
+  box-shadow: inset 0 0 0 var(--np-rule-hair) var(--bento-hair);
+  overflow: hidden;
+}
+
+.scoreTrack i {
+  position: absolute;
+  inset-block: 0;
+  background: var(--np-red);
+}
+
+.scoreTrack u {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 50%;
+  inline-size: var(--np-rule-hair);
+  background: var(--np-ink);
+}
+
+/* ---- a table of rows (the revenue streams) ---------------------------- */
+
+.table {
+  display: grid;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.tableRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-block-end: var(--np-rule-hair) solid var(--bento-hair);
+}
+
+.tableHead {
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  color: var(--np-ink-faint);
+}
+
+/* ---- a coin's row on the dashboard ------------------------------------ */
+
+.rows {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rowItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: baseline;
+  padding-block: var(--space-2);
+  border-block-end: var(--np-rule-hair) solid var(--bento-hair);
+  font-size: var(--text-sm);
+}
+
+.rowItem a {
+  color: inherit;
+}
+
+/* A wrapped desk keeps its own layout; the tile only clips it. */
+.desk {
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 40rem) {
+  .tableRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .statement,
+  .quote {
+    font-size: var(--text-lg);
+  }
+}
+
+/* A media tile in a content-sized row (a ribbon's media, a rail's plate)
+   keeps enough height for its field to read as a print. Doubled to outrank
+   the kit's tile reset. */
+.mediaMin.mediaMin {
+  min-block-size: 14rem;
+}
+
+/* A notch over a plate is a card, not a banner: it stops short of the far edge. */
+.notchCard {
+  max-inline-size: min(26rem, 80vw);
+}
+
+[data-kind='spot'] .priceUnit,
+[data-kind='ink'] .priceUnit {
+  color: inherit;
+  opacity: 0.85;
+}
+
+/* Four lozenges read as two pairs rather than three and an orphan. */
+.quad {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 30rem) {
+  .quad {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -4,6 +4,7 @@ import { OpeningMandateSheet } from '@/components/press/CinematicIntro/stages/Be
 import { OPENING_COPY } from '@/components/press/CinematicIntro/thesisBeats';
 import { localePrefix, type Locale } from '@/lib/i18n';
 import styles from './HowItWorksHero.module.css';
+import { HOW_HERO_COPY as COPY } from '@sync/civic/press/HowItWorks.copy';
 
 /**
  * The homepage's opening claim, printed still.
@@ -17,16 +18,6 @@ import styles from './HowItWorksHero.module.css';
  * The doors differ from the homepage's by one: the reader is already on the
  * mechanism page, so the second button offers the case for it instead.
  */
-
-interface HeroCopy {
-  brandName: string;
-  secondaryCta: string;
-}
-
-const COPY: Record<Locale, HeroCopy> = {
-  he: { brandName: 'תַּרְאוּ', secondaryCta: 'מהי תַּרְאוּ?' },
-  en: { brandName: 'Taruu', secondaryCta: 'What is Taruu?' },
-};
 
 /** `*text*` marks emphasis in the shared copy; set it in the house red. */
 function withEmphasis(text: string): ReactNode[] {
