@@ -1,0 +1,182 @@
+# The live mechanism
+
+docs/SITE_BENTO.md prints the site in one bento language. This document
+sets what the site says with it: Taruu is the people's live mechanism. A
+topic is heard in a town, opens as a vote, residents decide it, and the
+majority is carried to the authority. The site shows that mechanism
+working, on the real production record, as it happens.
+
+## 1. What the site says
+
+The first screen answers three questions in this order, from reads only.
+
+1. **What is being heard now.** The topics residents raise, by town, as
+   they arrive. Each is a discussed topic, not a vote, and is labelled so.
+2. **What was put to a vote and how it ended.** Every vote, open or
+   closed, with its outcome in plain words. Today every vote has closed
+   without an answer; the site says exactly that.
+3. **Where you come in.** Find your town's table and open its topics.
+
+The brand line is the legacy thesis, `תראו להם מה אתם באמת רוצים`
+("Show them what you really want"); the standfirst names the mechanism in
+one sentence. Neither carries a figure. Every figure on the screen sits in
+a live readout beside the text it supports.
+
+## 2. The record rule
+
+A surface shows what exists, labelled as what it is.
+
+| State | Source | Label |
+| ----- | ------ | ----- |
+| Open | `status = 'active'` and `end_date` in the future | open, with its closing date |
+| Closing | `status = 'active'` and `end_date` passed, before the lifecycle sweep | closed, being counted |
+| Counting | `status = 'resolving'` | closed, being counted |
+| Closed with ballots | ended or resolved, with participants | closed, with its tally; "decided" only when `resolution_status` records an outcome, and a tie prints as a tie |
+| Closed without an answer | ended, resolving or resolved with no participants (`isUnanswered`) | closed without an answer; never "decided", never a result link |
+| Heard | `discovery.topics`, minus `topic_set_aside` | heard, with town, category, urgency and discussion counts |
+
+The state is one pure function over a vote row (`recordStateOf`, beside
+`isUnanswered` in `packages/civic/src/living-consensus/closed.ts`), with a
+unit test per row of this table. Participation alone never prints as a
+majority or as the authority's answer.
+
+- A read that succeeds and returns 0 prints 0; zero is exempt from the
+  cohort floor. Withheld is reserved for a failed read or a count with
+  0 < n < `MUNICIPALITY_MIN_COHORT`.
+- A failed read is a failure, never an empty list or a zero. Reads that
+  turn a failure into `[]` or 0 (`server/read/active-votes.ts`,
+  `server/read/map-readings.ts`, the swallowing paths in
+  `lib/supabase/db.ts`) return a `Result` instead.
+- Heard topics print `title_he`, `summary`, `category`, `urgency`,
+  `sample_size`, `discussion_count`, `comments_count`, `reactions`, the
+  town and the date. `evidence_excerpt` quotes residents' posts and is
+  never printed. Topics in `topic_set_aside` are never printed. Summaries
+  are machine-written from public group discussion; before first print a
+  sample is checked for names of private people, and the read drops any
+  summary that fails the same check at run time.
+- When nothing is open, a surface that leads with open votes leads with
+  the record instead, under its true label. It never relabels a closed
+  vote as open.
+
+## 3. Reads
+
+Existing reads carry the record; one read is new.
+
+| Read | Change |
+| ---- | ------ |
+| `listVotes` (`/api/votes`, `server/infra/supabase/vote.repo.ts`) | honours `status` nationwide; cursor-paged on (`end_date`, `id`), bounded page size |
+| `getDecidedVotesWithOptions` | cursor-paged, filters `hidden_at`, returns a `Result` |
+| `closedBallots` / `/api/civic-record` | unchanged; valid on production since `votes.category` and `votes.opened_at` were migrated. It is a scope's 30-day record, not the archive; the archive reads `listVotes` |
+| Knesset (`getKnessetItemsByVoteIds`, `houseMatchedVotes`, `memberMatchedVotes`) | unchanged |
+| `server/read/heard-topics.ts` (new) | server-only, service role, projects the fields in §2, paged, newest first, by town |
+| `server/read/ledger.ts` (new, from the legacy CivicSignalMap reads) | one timestamped response that carries the readout (towns heard from, topics heard this week and in all, votes closed, Knesset items, sources watched), the map's classes and the newest dispatch page together, so figures, map and dispatch never disagree. Counts are `head` counts, never row scans. The server caches it for 30 s; the client polls `/api/ledger` every 30 s, pauses while the tab is hidden, and backs off on failure |
+
+## 4. The hero
+
+The opening is the ledger, live, as one `triptych`:
+
+- **Lead.** The brand line, the standfirst, two actions ("Find your
+  town's table", "How a topic becomes a vote"), and the live readout as
+  figures with count-up.
+- **Hero.** The country printed in riso. Heard topics pulse as ink rings
+  at their towns, sized by discussion; closed votes are ink pins; open
+  votes are red pins. The legend counts each class from the same read.
+  Selecting a town (pointer, touch or keyboard) opens its card in a
+  `Popover`: its newest heard topic, its last closed vote, and a link to
+  its table.
+- **Side.** The dispatch: the newest heard topics streaming in, each
+  with town, category, discussion count and how long ago it was heard.
+  New items enter at the top as the poll returns them.
+
+## 5. Radius and grid
+
+**Radius.** One scale, derived rather than tuned:
+
+- `--bento-radius` is a sheet's corner.
+- A tile's corner is concentric with its sheet:
+  `--bento-radius-tile: max(var(--bento-radius) - var(--bento-pad), var(--radius-sm))`.
+- A surface inside a tile is concentric with the tile:
+  `--bento-radius-inner: max(var(--bento-radius-tile) - var(--bento-tile-pad), var(--radius-xs))`.
+- Chips and filters are pills; actions take `--bento-cut`; a notch's
+  fillet equals the tile radius it cuts.
+
+Concentric corners hold only at the inset the subtraction uses; where a
+floor applies, the corner is simply the floor. Sheets carry
+`--bento-radius`; media tiles, which have no padding, carry the tile
+radius directly.
+
+**Grid.** Compositions keep their approved proportions (the triptych's
+1 : 1.25 : 1). Where neighbouring sheets should line up, they share
+named tracks on the stage (`--bento-col-lead`, `--bento-col-side`), so a
+lead column ends at the same edge down the page. Every track is
+`minmax(0, …)`, phones stack, and an opening grows with its content.
+Tablet widths and long Hebrew lines are checked at every geometry change.
+
+## 6. Motion
+
+One motion layer in the kit, each tool for its own job. Every animation
+carries meaning (a new record arriving, a count changing, a step of the
+mechanism). One reactive gate, `useMotionAllowed()` (reduced motion read
+live, combined with `BentoStage`'s print), decides for all of them; when
+it closes, running animations are cancelled and values render at their
+final state without remounting.
+
+| Tool | Job |
+| ---- | --- |
+| CSS transitions | hover, focus and state changes, at the tokens' durations and easings |
+| motion (framer-motion) | presence and layout: dispatch items entering, readouts re-ordering, dialogs |
+| GSAP + ScrollTrigger (`@gsap/react` `useGSAP`) | scroll-driven narrative only, arriving with the mechanism's scroll story (backlog item 13), its first real requirement |
+| anime.js v4 | numbers and marks, extending the riso field's existing use: count-ups, map ring pulses, the "closed" stamp |
+
+## 7. Components
+
+`apps/web/src/components/uikit/` is the shadcn layer: Radix primitives
+with `cn`. New components come through the shadcn CLI with
+`components.json` aliased to `uikit`. Existing press-styled components
+(`tabs`, `badge`, `card`) are extended, never regenerated, and every CLI
+diff is reviewed. Portalled overlays mount inside the stage (a portal
+container on `BentoStage`) so they keep its tokens and its wire print.
+Components used:
+
+- `Dialog`: the live events dashboard, opened by `#live-dashboard`.
+- `Command`: the town finder in the bar.
+- `Popover`: map towns.
+- `Sheet`: the phone menu.
+- `Tabs`, `ToggleGroup`: filters.
+- `Badge`: state labels.
+- `Tooltip`: figures' sources.
+
+## 8. Backlog
+
+One item per loop iteration, in order: correctness before geometry, a
+static hero before motion. Each is verified (tsc, eslint, the unit tests
+it touches, a look at 1440, a tablet width and 390, stage overflow at
+390) and committed by pathspec. A change to the shared kit runs the
+site acceptance at once; otherwise it runs every fifth iteration.
+
+| # | Item | Layer | Status |
+| - | ---- | ----- | ------ |
+| 1 | Read contracts: `recordStateOf` with a test per state; active-votes and map-readings return failures; `listVotes` honours status nationwide with cursor paging; `getDecidedVotesWithOptions` paged and hidden-filtered; SITE_BENTO.md S6 follows the record rule | read | |
+| 2 | `heard-topics` and `ledger` reads (`/api/ledger`): set-aside filter, summary privacy check, head counts, 30 s cache, unit tests on the projection | read | |
+| 3 | Hero, static: brand line, standfirst, actions, readout, the map of heard / closed / open, the dispatch rail (§4) | home | |
+| 4 | Radius scale and shared tracks (§5) | kit | |
+| 5 | Motion gate `useMotionAllowed`, the readout's count-up (anime), the dispatch's presence (motion), the ledger poll | kit | |
+| 6 | Home record: latest closures, orbit measured zero, the desks' closed record | home | |
+| 7 | /votes and /votes/archive print the 2452 closed votes; the town Closed tab stamps "closed without an answer" | civic | |
+| 8 | Heard topics on /feed and each town's Topics tab | civic | |
+| 9 | Live events dashboard (`Dialog`, `#live-dashboard`, portal inside the stage) and the bar's live link | chrome | |
+| 10 | Town finder (`Command`) in the bar; town cards (`Popover`) on the map | chrome | |
+| 11 | /explore: most discussed closures and heard topics, town counts, Knesset strip, the sticky section index | civic | |
+| 12 | /knesset's last sitting with roll-call outcomes; /dashboard's town record; LiveVoteWidget's newest closure | civic | |
+| 13 | The mechanism's five steps as a scroll story on /how-it-works (GSAP + ScrollTrigger) | explain | |
+| 14 | The foot's socials; the ticker fed from the ledger; the bar's dateline and edition | chrome | |
+| 15 | /pitchdeck: the question scene, the thesis line, the municipal and Knesset evidence panels | explain | |
+| 16 | Remaining parity: store descriptions, the sign-in list, scroll reveals | pages | |
+| 17 | Publishing: find the Cloudflare rule behind the ingest 403 (read-only) and propose the narrowest fix in docs/INGEST_PUBLISH.md | ops | |
+| 18 | Refresh docs/SITE_BENTO_GATE.md, re-render the film, `next build` in an isolated checkout | docs | |
+
+## 9. Second opinion
+
+| Reviewer | Scope | Date | Outcome |
+| -------- | ----- | ---- | ------- |
+| codex (gpt-6-astra) | §2 record rule, §3 reads, §5 geometry, §6 motion, §7 components, §8 order | 2026-10-08 | incorporated |
