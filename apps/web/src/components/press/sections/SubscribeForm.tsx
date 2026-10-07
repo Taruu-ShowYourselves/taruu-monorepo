@@ -12,11 +12,9 @@ import { SUBSCRIBE_FORM_COPY } from '@sync/civic/press/SubscribeForm.copy';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const PLACEHOLDER_EMAILS = [
-  'noa.brenner@gmail.com',
-  'amit.dahari@outlook.com',
-  'shira.k@walla.co.il',
-];
+/* Reserved example addresses (RFC 2606): the typing hint never shows an
+   address that could belong to a real person. */
+const PLACEHOLDER_EMAILS = ['noa@example.com', 'amit@example.org', 'shira@example.net'];
 
 const TYPE_TICK_MS = 65;
 const HOLD_TICKS = 26;
