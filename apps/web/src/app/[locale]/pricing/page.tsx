@@ -85,7 +85,7 @@ export default async function PricingPage({ params }: PricingPageProps) {
               <li key={item}>{item}</li>
             ))}
           </ul>
-          <TitleSm>{t.ctaTitle}</TitleSm>
+          <TitleSm as="h2">{t.ctaTitle}</TitleSm>
           <Lede>{t.ctaBody}</Lede>
           <div className={styles.actions}>
             <Cta href={WHATSAPP_FOUNDERS_LINK} external tone="spot" onward>

@@ -26,7 +26,7 @@ export function CaseSheet({ locale, id }: { readonly locale: Locale; readonly id
           {t.authorities.map((authority) => (
             <li key={authority.number} className={styles.lozenge}>
               <span className={styles.ordinal}>{authority.number}</span>
-              <TitleSm>{authority.title}</TitleSm>
+              <TitleSm as="h2">{authority.title}</TitleSm>
               <p className={styles.stepText}>{authority.role}</p>
             </li>
           ))}
