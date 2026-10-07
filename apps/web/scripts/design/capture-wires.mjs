@@ -9,12 +9,16 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import sharp from 'sharp';
 
 const require = createRequire(new URL('../../package.json', import.meta.url));
 const { chromium } = require('@playwright/test');
 
 const BASE = process.argv[2] ?? 'http://localhost:3601';
 const OUT = path.resolve('docs/home-bento/site-wires');
+
+/** Palette size of a wire capture: paper, ink and the mark blue, with their antialiased steps. */
+const WIRE_COLOURS = 32;
 
 /** Every public page, by group (docs/SITE_BENTO.md §5); dynamic routes are captured from their lists. */
 const ROUTES = [
@@ -43,7 +47,10 @@ for (const route of ROUTES) {
   if (status < 400 && (await toggle.count())) {
     await toggle.click();
     await page.waitForTimeout(300);
-    await page.screenshot({ path: path.join(OUT, fileOf(route)), fullPage: true });
+    // The wire print is greyscale and one blue: a small palette loses
+    // nothing visible and keeps each capture a fraction of its RGB size.
+    const shot = await page.screenshot({ fullPage: true });
+    await sharp(shot).png({ palette: true, colours: WIRE_COLOURS, effort: 10 }).toFile(path.join(OUT, fileOf(route)));
     rows.push(`| \`${route}\` | ![${route}](./${fileOf(route)}) |`);
   } else {
     rows.push(`| \`${route}\` | not captured (status ${status}) |`);
