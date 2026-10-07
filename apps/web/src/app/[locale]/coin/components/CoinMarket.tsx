@@ -15,7 +15,6 @@ import { Notice, Skeleton } from '@/components/press/money/Tally';
 import { localePrefix, navHref, type Locale } from '@/lib/i18n';
 import { WHATSAPP_LINK, formatCurrency, formatPercent } from './format';
 import { Shekels } from './Shekels';
-import kit from '@/components/press/bento/Bento.module.css';
 import money from '@/components/press/money/Money.module.css';
 import styles from '../page.module.css';
 
@@ -196,7 +195,7 @@ export function CoinMarket({ locale = 'he' }: CoinMarketProps) {
         </Tile>
 
         <Tile area="slab" kind="media" mark={2}>
-          <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+          <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} />
           <Notch corner="bottom-start" mark={3}>
             <Tag dot>{t.kicker}</Tag>
           </Notch>

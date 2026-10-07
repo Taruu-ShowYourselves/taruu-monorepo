@@ -12,7 +12,6 @@ import { RisoField } from '@/components/press/bento/RisoField';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
 import { BigFigure, Cta, ctaClass, Kicker, Lede, Tag } from '@/components/press/bento/type';
-import kit from '@/components/press/bento/Bento.module.css';
 import { VoteWidget, TallyBar } from '@/components/press';
 import { MunicipalityLink } from '@/components/uikit/municipality-link';
 import { useLiveTallies } from '@/hooks/useLiveTallies';
@@ -418,7 +417,7 @@ export function VotesList({ filter, municipality, locale = 'he' }: VotesListProp
       </Tile>
 
       <Tile area="b" kind="media" mark={3} className={styles.plate}>
-        <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+        <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} />
       </Tile>
 
       <Tile area="c" kind="paper" mark={4}>

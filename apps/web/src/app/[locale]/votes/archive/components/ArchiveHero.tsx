@@ -8,7 +8,6 @@ import { RisoField } from '@/components/press/bento/RisoField';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { BigFigure, Cta, Display, Lede, Tag } from '@/components/press/bento/type';
-import kit from '@/components/press/bento/Bento.module.css';
 import { navHref, type Locale } from '@/lib/i18n';
 import styles from './ArchiveHero.module.css';
 
@@ -63,7 +62,7 @@ export function ArchiveHero({ locale = 'he', concluded, authorities, withheld }:
   return (
     <Sheet composition="notch" height="opening" label={`${t.headingLead} ${t.headingEm}`}>
       <Tile area="slab" kind="media" mark={1}>
-        <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+        <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} />
         <Notch corner="bottom-start" mark={2}>
           <Tag dot>{t.kicker}</Tag>
           <Display className={styles.heading}>
@@ -86,7 +85,7 @@ export function ArchiveHero({ locale = 'he', concluded, authorities, withheld }:
       </Tile>
 
       <Tile area="b" kind="media" mark={4}>
-        <RisoField src={fieldSrcOf(local.src, local.alt)} alt={local.alt} className={kit.field} />
+        <RisoField src={fieldSrcOf(local.src, local.alt)} alt={local.alt} />
       </Tile>
 
       <Tile area="c" kind="paper" mark={5}>

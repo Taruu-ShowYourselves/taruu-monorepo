@@ -9,7 +9,6 @@ import { RisoField } from '@/components/press/bento/RisoField';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
 import { BigFigure, Cta, Kicker, Lede, Tag, TitleSm } from '@/components/press/bento/type';
-import kit from '@/components/press/bento/Bento.module.css';
 import {
   getActiveVotesWithOptions,
   getCardArtByVoteIds,
@@ -112,7 +111,7 @@ export default async function FeedPage({ params }: FeedPageProps) {
         </Tile>
 
         <Tile area="b" kind="media" mark={3}>
-          <RisoField src={fieldSrcOf(bento.slab.src, bento.slab.alt)} alt={bento.slab.alt} className={kit.field} />
+          <RisoField src={fieldSrcOf(bento.slab.src, bento.slab.alt)} alt={bento.slab.alt} />
         </Tile>
 
         <Tile area="c" kind="paper" mark={4}>

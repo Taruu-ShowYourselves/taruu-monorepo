@@ -14,7 +14,6 @@ import { localePrefix, type Locale } from '@/lib/i18n';
 import { CartTile } from './components/CartTile';
 import { ProductImage } from './components/ProductImage';
 import { TrustLines } from './components/TrustLines';
-import kit from '@/components/press/bento/Bento.module.css';
 import money from '@/components/press/money/Money.module.css';
 import styles from './page.module.css';
 
@@ -117,7 +116,7 @@ export default async function StorePage({ params }: StorePageProps) {
       <Sheet composition="split" height="opening" label={t.kicker}>
         <Tile area="slab" kind="media" mark={1}>
           {opening?.src ? (
-            <RisoField src={fieldSrcOf(opening.src, opening.alt)} alt={opening.alt} className={kit.field} />
+            <RisoField src={fieldSrcOf(opening.src, opening.alt)} alt={opening.alt} />
           ) : null}
           <Notch corner="bottom-start" mark={2}>
             <Tag dot>{t.kicker}</Tag>
@@ -180,7 +179,7 @@ export default async function StorePage({ params }: StorePageProps) {
 
           <Tile area="tall" kind="media" mark={8}>
             {beside?.src ? (
-              <RisoField src={fieldSrcOf(beside.src, beside.alt)} alt={beside.alt} className={kit.field} />
+              <RisoField src={fieldSrcOf(beside.src, beside.alt)} alt={beside.alt} />
             ) : null}
             <Notch corner="bottom-start" mark={9}>
               <Tag dot>{m.printTag}</Tag>

@@ -10,7 +10,6 @@ import { RisoField } from '@/components/press/bento/RisoField';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Cta, Kicker, Lede, Tag, Title } from '@/components/press/bento/type';
-import kit from '@/components/press/bento/Bento.module.css';
 import {
   PressAutocomplete,
   MuiPressProvider,
@@ -93,7 +92,7 @@ export function VotesHero({
       </Tile>
 
       <Tile area="hero" kind="media" mark={4}>
-        <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+        <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} />
         <Notch corner="top-center" mark={5}>
           <Tag dot>{edition}</Tag>
         </Notch>

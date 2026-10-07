@@ -6,7 +6,6 @@ import { RisoField } from '@/components/press/bento/RisoField';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Cta, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
-import kit from '@/components/press/bento/Bento.module.css';
 import { AnimateIn } from '@/components/uikit/animate-in';
 import { isMunicipality, municipalityHref } from '@/components/uikit/municipality-link';
 import type { Locale } from '@/lib/i18n';
@@ -213,7 +212,6 @@ export function NowDecidingDesk({ locale, topics }: NowDecidingDeskProps) {
             <RisoField
               src={fieldSrcOf(square.src, square.alt)}
               alt={square.alt}
-              className={kit.field}
             />
             <Notch corner="bottom-start" mark={3}>
               <Tag>{t.noticeStamp}</Tag>

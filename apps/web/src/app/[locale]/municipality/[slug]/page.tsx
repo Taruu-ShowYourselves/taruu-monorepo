@@ -16,7 +16,6 @@ import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile, type TileKind } from '@/components/press/bento/Tile';
 import { Figure } from '@/components/press/bento/parts';
 import { BigFigure, Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
-import kit from '@/components/press/bento/Bento.module.css';
 import { municipalityHref } from '@/components/uikit/municipality-link';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/uikit/tabs';
 import { AnimateIn } from '@/components/uikit/animate-in';
@@ -476,7 +475,7 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
         />
 
         <Tile area="tall" kind="media" mark={8}>
-          <RisoField src={fieldSrcOf(councilPlate.src, councilPlate.alt)} alt={councilPlate.alt} className={kit.field} />
+          <RisoField src={fieldSrcOf(councilPlate.src, councilPlate.alt)} alt={councilPlate.alt} />
           <Notch corner="bottom-start" mark={9} label={t.plateLabel}>
             <Kicker>{t.plateLabel}</Kicker>
             <BigFigure className={styles.plateValue} as="p">
@@ -572,7 +571,7 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
         </Tile>
 
         <Tile area="tall" kind="media" mark={4}>
-          <RisoField src={fieldSrcOf(b.rail.src, b.rail.alt)} alt={b.rail.alt} className={kit.field} />
+          <RisoField src={fieldSrcOf(b.rail.src, b.rail.alt)} alt={b.rail.alt} />
           <Notch corner="bottom-start" mark={5} label={t.medianLabel}>
             <Kicker>{t.medianLabel}</Kicker>
             <BigFigure className={styles.plateValue}>
@@ -651,7 +650,7 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
 
         <Tile area="b" kind="media" mark={3} className={styles.railPlate}>
           <div className={styles.platePin}>
-            <RisoField src={fieldSrcOf(b.slab.src, b.slab.alt)} alt={b.slab.alt} className={kit.field} />
+            <RisoField src={fieldSrcOf(b.slab.src, b.slab.alt)} alt={b.slab.alt} />
           </div>
         </Tile>
 

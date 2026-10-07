@@ -7,7 +7,6 @@ import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
 import { Cta, Display, Kicker, Lede, TitleSm } from '@/components/press/bento/type';
 import type { Locale } from '@/lib/i18n';
-import kit from '@/components/press/bento/Bento.module.css';
 import money from '@/components/press/money/Money.module.css';
 import styles from './TreasuryHero.module.css';
 
@@ -180,7 +179,7 @@ export function TreasuryHero({ locale = 'he' }: TreasuryHeroProps) {
       </Tile>
 
       <Tile area="media" kind="media" mark={2}>
-        <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+        <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} />
       </Tile>
 
       {RULES.map((rule, i) => {

@@ -15,7 +15,6 @@ import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Figure } from '@/components/press/bento/parts';
 import { BigFigure, Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
-import kit from '@/components/press/bento/Bento.module.css';
 import type { Locale } from '@/lib/i18n';
 import { localePath } from '@/lib/i18n';
 import styles from './page.module.css';
@@ -184,7 +183,7 @@ const councilPlateOf = (edition: Locale): BentoPlate => {
 
 /** A plate printed as a riso field filling its media tile. */
 function Plate({ plate }: { plate: BentoPlate }) {
-  return <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />;
+  return <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} />;
 }
 
 function MetricCard({

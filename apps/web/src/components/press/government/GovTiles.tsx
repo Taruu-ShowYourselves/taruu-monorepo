@@ -3,7 +3,6 @@ import { fieldSrcOf } from '@/components/press/bento/field-src';
 import { RisoField } from '@/components/press/bento/RisoField';
 import { Tile, type TileKind } from '@/components/press/bento/Tile';
 import { BigFigure, Kicker, Lede } from '@/components/press/bento/type';
-import bento from '@/components/press/bento/Bento.module.css';
 import { trackGeometry, scoreBand } from '@/lib/civic/score';
 import type { Locale } from '@/lib/i18n';
 import { plateOf, type PlateName } from './plates';
@@ -46,7 +45,7 @@ export function PlateTile({ area, mark, locale, plate, className, children }: Pl
   const { src, alt } = plateOf(locale, plate);
   return (
     <Tile area={area} kind="media" mark={mark} className={className}>
-      <RisoField src={fieldSrcOf(src, alt)} alt={alt} className={bento.field} />
+      <RisoField src={fieldSrcOf(src, alt)} alt={alt} />
       {children}
     </Tile>
   );

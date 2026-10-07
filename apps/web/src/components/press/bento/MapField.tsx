@@ -61,7 +61,7 @@ interface MapFieldProps {
 export function MapField({ locale, pins, alt, topicsLabel, emptyLabel, named = 3 }: MapFieldProps) {
   return (
     <div className={styles.mapFrame} style={{ aspectRatio: `${width} / ${height}` }}>
-      <RisoField src={dataUrlOf(mapSvgOf(pins))} alt={alt} fit="contain" className={styles.field} />
+      <RisoField src={dataUrlOf(mapSvgOf(pins))} alt={alt} fit="contain" />
       {pins.length === 0 ? (
         <p className={styles.mapEmpty}>{emptyLabel}</p>
       ) : (

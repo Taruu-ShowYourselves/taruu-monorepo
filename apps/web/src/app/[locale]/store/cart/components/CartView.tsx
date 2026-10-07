@@ -29,7 +29,6 @@ import type { Locale } from '@/lib/i18n';
 import { ProductImage } from '../../components/ProductImage';
 import { QtyStepper } from '../../components/QtyStepper';
 import { useHydrated } from '../../components/useHydrated';
-import kit from '@/components/press/bento/Bento.module.css';
 import money from '@/components/press/money/Money.module.css';
 import styles from './CartView.module.css';
 import { localePrefix } from '@/lib/i18n';
@@ -299,7 +298,7 @@ export function CartView({ locale }: CartViewProps) {
         </Tile>
         <Tile area="tall" kind="media" mark={4} className={styles.plate}>
           {plateSrc ? (
-            <RisoField src={fieldSrcOf(plateSrc, plateName)} alt={plateName} className={kit.field} />
+            <RisoField src={fieldSrcOf(plateSrc, plateName)} alt={plateName} />
           ) : null}
         </Tile>
       </Sheet>

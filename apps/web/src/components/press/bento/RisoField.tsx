@@ -176,6 +176,10 @@ interface RisoFieldProps {
  * (size, source); off screen, with the tab hidden and in the wireframe print
  * nothing animates.
  */
+/** The kit's field class with a page's own, each once. */
+const fieldClassOf = (className?: string): string =>
+  [...new Set([styles.field, ...(className?.split(/\s+/) ?? [])])].filter(Boolean).join(' ');
+
 export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const entered = useRef(false);
@@ -341,7 +345,7 @@ export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps
   return (
     <canvas
       ref={ref}
-      className={className ? `${styles.field} ${className}` : styles.field}
+      className={fieldClassOf(className)}
       role="img"
       aria-label={alt}
       data-riso-field=""

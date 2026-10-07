@@ -15,7 +15,6 @@ import { Notice, Skeleton, Tally } from '@/components/press/money/Tally';
 import type { Locale } from '@/lib/i18n';
 import { formatCurrency, intlTagOf } from '../../coin/components/format';
 import { Shekels } from '../../coin/components/Shekels';
-import kit from '@/components/press/bento/Bento.module.css';
 import money from '@/components/press/money/Money.module.css';
 import styles from './TreasuryDashboard.module.css';
 
@@ -379,7 +378,7 @@ export function TreasuryDashboard({ locale = 'he' }: TreasuryDashboardProps) {
         />
 
         <Tile area="tall" kind="media" mark={8}>
-          <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+          <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} />
           <Notch corner="top-center" mark={9}>
             <Tag dot>{selectedMunicipality}</Tag>
           </Notch>

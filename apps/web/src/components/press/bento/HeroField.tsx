@@ -27,7 +27,7 @@ export function PlateField({ plates, galleryLabel, galleryMark }: PlateFieldProp
   if (!plate) return null;
   return (
     <>
-      <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={styles.field} />
+      <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} />
       {plates.length > 1 ? (
         <Notch corner="top-center" mark={galleryMark} label={galleryLabel}>
           {plates.map((option, index) => (

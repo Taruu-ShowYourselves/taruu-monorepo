@@ -13,7 +13,6 @@ import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
 import { Figure } from '@/components/press/bento/parts';
 import { BigFigure, Tag, Title } from '@/components/press/bento/type';
-import kit from '@/components/press/bento/Bento.module.css';
 import type { MuniRow } from '../data';
 import styles from './MuniIndex.module.css';
 import sheet from './ExploreSheets.module.css';
@@ -236,7 +235,7 @@ export function MuniIndex({ rows, hasData, locale = 'he' }: MuniIndexProps) {
 
       <Tile area="tall" kind="media" mark={4} className={sheet.tall}>
         <div className={sheet.pinned}>
-          <RisoField src={fieldSrcOf(place.src, place.alt)} alt={place.alt} className={kit.field} />
+          <RisoField src={fieldSrcOf(place.src, place.alt)} alt={place.alt} />
         </div>
       </Tile>
     </Sheet>

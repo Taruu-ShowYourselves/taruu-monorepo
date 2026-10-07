@@ -5,7 +5,6 @@ import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Figure } from '@/components/press/bento/parts';
 import { BigFigure, Cta, Kicker, Tag, Title } from '@/components/press/bento/type';
-import kit from '@/components/press/bento/Bento.module.css';
 import type { Locale } from '@/lib/i18n';
 import { BagsList } from './BagsList';
 import { formatIls } from './format';
@@ -68,7 +67,7 @@ export function MoneyDesk({ locale, totalRaisedIls }: MoneyDeskProps) {
   return (
     <Sheet composition="split" label={`${t.headline} ${t.headlineRed}`} id="money-desk">
       <Tile area="slab" kind="media" mark={1}>
-        <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+        <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} />
         <Notch corner="bottom-start" mark={2}>
           <Tag dot>{t.kicker}</Tag>
           <Title id="money-desk-headline">

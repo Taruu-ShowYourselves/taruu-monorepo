@@ -15,7 +15,6 @@ import { MunicipalityLink } from '@/components/uikit/municipality-link';
 import { localePrefix, type Locale } from '@/lib/i18n';
 import { WHATSAPP_LINK, formatCurrency, formatNumber } from './format';
 import { Shekels } from './Shekels';
-import kit from '@/components/press/bento/Bento.module.css';
 import money from '@/components/press/money/Money.module.css';
 import styles from '../[id]/page.module.css';
 
@@ -380,7 +379,7 @@ function Dossier({ read, voteId, locale, t }: DossierProps) {
         </Tile>
 
         <Tile area="media" kind="media" mark={2}>
-          <RisoField src={fieldSrcOf(rail.src, rail.alt)} alt={rail.alt} className={kit.field} />
+          <RisoField src={fieldSrcOf(rail.src, rail.alt)} alt={rail.alt} />
         </Tile>
 
         <Tile area="ctrl" kind="spot" mark={3} className={styles.stat}>
@@ -453,7 +452,7 @@ function Dossier({ read, voteId, locale, t }: DossierProps) {
         <Explainer voteId={voteId} locale={locale} t={t} />
 
         <Tile area="b" kind="media" mark={4}>
-          <RisoField src={fieldSrcOf(local.src, local.alt)} alt={local.alt} className={kit.field} />
+          <RisoField src={fieldSrcOf(local.src, local.alt)} alt={local.alt} />
         </Tile>
       </Sheet>
     </>
@@ -551,7 +550,7 @@ function DossierLoading({ voteId, locale, t }: { readonly voteId: string; readon
           </div>
         </Tile>
         <Tile area="media" kind="media" mark={2}>
-          <RisoField src={fieldSrcOf(rail.src, rail.alt)} alt={rail.alt} className={kit.field} />
+          <RisoField src={fieldSrcOf(rail.src, rail.alt)} alt={rail.alt} />
         </Tile>
         <Tile area="ctrl" kind="spot" mark={3} className={styles.stat}>
           <Kicker>{t.statRaised}</Kicker>
@@ -585,7 +584,7 @@ function DossierLoading({ voteId, locale, t }: { readonly voteId: string; readon
         </Tile>
         <Explainer voteId={voteId} locale={locale} t={t} />
         <Tile area="b" kind="media" mark={4}>
-          <RisoField src={fieldSrcOf(local.src, local.alt)} alt={local.alt} className={kit.field} />
+          <RisoField src={fieldSrcOf(local.src, local.alt)} alt={local.alt} />
         </Tile>
       </Sheet>
     </>
@@ -613,7 +612,7 @@ function DossierMessage({ locale, t, title, backLabel, children }: DossierMessag
       </Tile>
 
       <Tile area="slab" kind="media" mark={2}>
-        <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+        <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} />
         <Notch corner="bottom-start" mark={3}>
           {title ? tag : <h1 className={styles.tagHeading}>{tag}</h1>}
         </Notch>

@@ -29,7 +29,7 @@ export function BentoNotch({ locale, figures }: BentoNotchProps) {
   return (
     <Sheet composition="notch" height="opening" label={plainOf(opening.headline)}>
       <Tile area="slab" kind="media" mark={1}>
-        <RisoField src={fieldSrcOf(t.slab.src, t.slab.alt)} alt={t.slab.alt} className={styles.field} />
+        <RisoField src={fieldSrcOf(t.slab.src, t.slab.alt)} alt={t.slab.alt} />
         <Notch corner="bottom-start" mark={2}>
           <Tag dot>{`${m.wordmark} · ${m.tagR}`}</Tag>
           <Display as="p">{t.display}</Display>
@@ -61,7 +61,7 @@ export function BentoNotch({ locale, figures }: BentoNotchProps) {
       </Tile>
 
       <Tile area="b" kind="media" mark={4}>
-        <RisoField src={fieldSrcOf(t.rail.src, t.rail.alt)} alt={t.rail.alt} className={styles.field} />
+        <RisoField src={fieldSrcOf(t.rail.src, t.rail.alt)} alt={t.rail.alt} />
       </Tile>
 
       <Tile area="c" kind="paper" mark={5}>

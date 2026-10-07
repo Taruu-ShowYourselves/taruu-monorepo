@@ -58,7 +58,7 @@ export function NotFoundDesk() {
         </Tile>
 
         <Tile area="slab" kind="media" mark={3}>
-          <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+          <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} />
           <Notch corner="bottom-start" mark={4}>
             <Tag dot>{he.kicker}</Tag>
           </Notch>

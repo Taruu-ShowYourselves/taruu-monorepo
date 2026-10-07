@@ -48,7 +48,7 @@ export function BentoFoot({ locale }: { readonly locale: Locale }) {
           </div>
         </Tile>
         <Tile area="media" kind="media" mark={2}>
-          <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={styles.field} />
+          <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} />
         </Tile>
         <Tile area="ctrl" kind="ink" mark={3} className={styles.footImprint}>
           <Link href={localePath(locale)} className={styles.footWordmark}>

@@ -9,7 +9,6 @@ import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Cta, Lede, Tag, Title } from '@/components/press/bento/type';
 import { Arrow } from '@/components/press/bento/parts';
-import kit from '@/components/press/bento/Bento.module.css';
 import type { NowTopic } from '../data';
 import { ShareBar } from './ShareBar';
 import styles from './KnessetStrip.module.css';
@@ -103,7 +102,7 @@ export function KnessetStrip({ locale, topics }: KnessetStripProps) {
   return (
     <Sheet composition="notch" label={`${t.headline} ${t.headlineRed}`} id="knesset-strip">
       <Tile area="slab" kind="media" mark={1}>
-        <RisoField src={fieldSrcOf(house.src, house.alt)} alt={house.alt} className={kit.field} />
+        <RisoField src={fieldSrcOf(house.src, house.alt)} alt={house.alt} />
         <Notch corner="bottom-start" mark={2}>
           <Tag dot>{t.kicker}</Tag>
           <Title id="knesset-strip-headline">

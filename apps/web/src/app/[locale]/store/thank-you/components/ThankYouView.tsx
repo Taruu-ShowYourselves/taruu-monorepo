@@ -14,7 +14,6 @@ import { Skeleton, Tally, type TallyRow } from '@/components/press/money/Tally';
 import { getProductBySlug, localizeProduct } from '@/lib/merch/catalog';
 import { useMerchCartStore } from '@/stores/merchCartStore';
 import type { Locale } from '@/lib/i18n';
-import kit from '@/components/press/bento/Bento.module.css';
 import money from '@/components/press/money/Money.module.css';
 import styles from './ThankYouView.module.css';
 import { localePrefix } from '@/lib/i18n';
@@ -92,7 +91,7 @@ export function ThankYouView({ locale }: ThankYouViewProps) {
     <Sheet composition="split" height="opening" label={t.kicker}>
       <Tile area="slab" kind="media" mark={1}>
         {plateSrc ? (
-          <RisoField src={fieldSrcOf(plateSrc, plateName)} alt={plateName} className={kit.field} />
+          <RisoField src={fieldSrcOf(plateSrc, plateName)} alt={plateName} />
         ) : null}
         <Notch corner="bottom-start" mark={2}>
           <Tag dot>{t.kicker}</Tag>

@@ -10,7 +10,6 @@ import { RisoField } from '@/components/press/bento/RisoField';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
 import { Cta, Kicker, Lede, Tag, Title } from '@/components/press/bento/type';
-import kit from '@/components/press/bento/Bento.module.css';
 import { PressSelect } from '@/components/press';
 import { MunicipalityLink } from '@/components/uikit/municipality-link';
 import { localePrefix, navHref, type Locale } from '@/lib/i18n';
@@ -245,7 +244,7 @@ export function ArchiveList({ locale = 'he' }: ArchiveListProps) {
         </Tile>
 
         <Tile area="tall" kind="media" mark={4} className={styles.plate}>
-          <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+          <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} />
         </Tile>
       </Sheet>
     </>

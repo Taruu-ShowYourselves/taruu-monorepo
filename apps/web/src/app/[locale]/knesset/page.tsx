@@ -27,7 +27,6 @@ import {
 } from '@/components/press/sections/knessetAgendaData';
 import { getActiveVotesWithOptions, getKnessetItemsByVoteIds } from '@/lib/supabase/db';
 import { navHref, type Locale } from '@/lib/i18n';
-import kit from '@/components/press/bento/Bento.module.css';
 import styles from './page.module.css';
 
 export const revalidate = 300;
@@ -92,7 +91,7 @@ export default async function KnessetPage({ params }: KnessetPageProps) {
     <BentoMain page="knesset">
       <Sheet composition="notch" height="opening" label={t.openingLabel}>
         <Tile area="slab" kind="media" mark={1}>
-          <RisoField src={fieldSrcOf(house.src, house.alt)} alt={house.alt} className={kit.field} />
+          <RisoField src={fieldSrcOf(house.src, house.alt)} alt={house.alt} />
           <Notch corner="bottom-start" mark={2}>
             <Tag dot>{t.kicker}</Tag>
             <Display>
@@ -191,7 +190,6 @@ export default async function KnessetPage({ params }: KnessetPageProps) {
               <RisoField
                 src={fieldSrcOf(decision.src, decision.alt)}
                 alt={decision.alt}
-                className={kit.field}
               />
             </div>
           </Tile>
