@@ -1,9 +1,15 @@
-import Link from 'next/link';
-import { GlassCard } from '@/components/ui/GlassCard';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { Figure } from '@/components/press/bento/parts';
+import { BigFigure, Cta, Kicker, Tag, Title } from '@/components/press/bento/type';
+import kit from '@/components/press/bento/Bento.module.css';
 import type { Locale } from '@/lib/i18n';
 import { BagsList } from './BagsList';
 import { formatIls } from './format';
-import styles from './MoneyDesk.module.css';
+import sheet from './ExploreSheets.module.css';
 import { localePrefix } from '@/lib/i18n';
 
 interface MoneyDeskCopy {
@@ -24,22 +30,22 @@ const COPY: Record<Locale, MoneyDeskCopy> = {
     headline: 'הכסף,',
     headlineRed: 'גלוי.',
     ledgerLabel: 'סה״כ בקרן האזרחית',
-    ledgerLink: 'לשקיפות מלאה ←',
+    ledgerLink: 'לשקיפות מלאה',
     totalPending: 'בהכנה',
     bagsKicker: 'BAGS מובילים · TOP 5',
-    marketLink: 'לשוק המלא ←',
-    economicsLink: 'איך הכלכלה עובדת ←',
+    marketLink: 'לשוק המלא',
+    economicsLink: 'איך הכלכלה עובדת',
   },
   en: {
     kicker: 'The civic fund · THE MONEY DESK',
     headline: 'The money,',
     headlineRed: 'in the open.',
     ledgerLabel: 'Total in the civic fund',
-    ledgerLink: 'Full transparency →',
+    ledgerLink: 'Full transparency',
     totalPending: 'pending',
     bagsKicker: 'Leading BAGS · TOP 5',
-    marketLink: 'The full market →',
-    economicsLink: 'How the economics work →',
+    marketLink: 'The full market',
+    economicsLink: 'How the economics work',
   },
 };
 
@@ -50,71 +56,54 @@ interface MoneyDeskProps {
 }
 
 /**
- * S6 - הכסף, גלוי. The one glass section on the page: a frosted ledger panel
- * floating over an ink-halftone paper band. Glass = the live-money layer, by
- * definition (spec §5.1) - everything editorial around it stays ink on paper.
- * Only numbers, symbols, kickers and single-line labels sit on the glass.
+ * S6 - הכסף, גלוי, as a `split` band (docs/SITE_BENTO.md §5): the
+ * decision's plate with the desk's name cut into it, the fund's total on
+ * ink beside it, the five leading BAGS under the plate (the page's one
+ * client fetch, with its own loading, empty and error lines), and the ways
+ * on to the market and the economics.
  */
 export function MoneyDesk({ locale, totalRaisedIls }: MoneyDeskProps) {
   const t = COPY[locale];
+  const plate = BENTO_COPY[locale].rail;
   return (
-    <section
-      id="money-desk"
-      className={styles.desk}
-      aria-labelledby="money-desk-headline"
-    >
-      {/* Halftone applied to the band behind the glass, never to the glass. */}
-      <div className={styles.halftone} aria-hidden />
+    <Sheet composition="split" label={`${t.headline} ${t.headlineRed}`} id="money-desk">
+      <Tile area="slab" kind="media" mark={1}>
+        <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+        <Notch corner="bottom-start" mark={2}>
+          <Tag dot>{t.kicker}</Tag>
+          <Title id="money-desk-headline">
+            {t.headline} <span className={sheet.accent}>{t.headlineRed}</span>
+          </Title>
+        </Notch>
+      </Tile>
 
-      <div className={styles.inner}>
-        <header className={styles.header}>
-          <span className={styles.kicker}>
-            <span aria-hidden className={styles.kickerTick} />
-            {t.kicker}
-          </span>
-          <h2 id="money-desk-headline" className={styles.headline}>
-            {t.headline} <span className={styles.red}>{t.headlineRed}</span>
-          </h2>
-        </header>
+      <Tile area="a" kind="ink" mark={3} className={sheet.ledger}>
+        <Kicker>{t.ledgerLabel}</Kicker>
+        <BigFigure className={sheet.ledgerFigure}>
+          {totalRaisedIls === null ? (
+            <Figure value={null} locale={locale} withheld={t.totalPending} />
+          ) : (
+            formatIls(totalRaisedIls)
+          )}
+        </BigFigure>
+        <Cta href={`${localePrefix(locale)}/treasury`} tone="secondary" onward>
+          {t.ledgerLink}
+        </Cta>
+      </Tile>
 
-        <div className={styles.panelGrid}>
-          <GlassCard variant="press" className={styles.panel}>
-            <div className={styles.panelInner}>
-              <Link href={`${localePrefix(locale)}/treasury`} className={styles.ledgerHead}>
-                <span className={styles.ledgerLabel}>{t.ledgerLabel}</span>
-                <span className={styles.ledgerLink}>{t.ledgerLink}</span>
-              </Link>
+      <Tile area="text" kind="paper" mark={4}>
+        <Kicker>{t.bagsKicker}</Kicker>
+        <BagsList locale={locale} />
+      </Tile>
 
-              <p className={styles.total}>
-                {totalRaisedIls === null ? (
-                  <>
-                    <span className={styles.totalDash}>-</span>
-                    <span className={styles.totalPending}>{t.totalPending}</span>
-                  </>
-                ) : (
-                  <span className={styles.totalNum}>{formatIls(totalRaisedIls)}</span>
-                )}
-              </p>
-
-              <div className={styles.panelRule} aria-hidden />
-
-              <p className={styles.bagsKicker}>{t.bagsKicker}</p>
-              <BagsList locale={locale} />
-
-              <div className={styles.panelRule} aria-hidden />
-
-              <p className={styles.panelLinks}>
-                <Link href={`${localePrefix(locale)}/coin`} className={styles.panelLink}>
-                  {t.marketLink}
-                </Link>
-                <Link href={`${localePrefix(locale)}/economics`} className={styles.panelLink}>
-                  {t.economicsLink}
-                </Link>
-              </p>
-            </div>
-          </GlassCard>
-        </div>
-      </div>
-    </section>
+      <Tile area="b" kind="paper" mark={5} className={sheet.links}>
+        <Cta href={`${localePrefix(locale)}/coin`} tone="secondary" onward>
+          {t.marketLink}
+        </Cta>
+        <Cta href={`${localePrefix(locale)}/economics`} tone="secondary" onward>
+          {t.economicsLink}
+        </Cta>
+      </Tile>
+    </Sheet>
   );
 }

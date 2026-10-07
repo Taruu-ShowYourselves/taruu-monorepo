@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useAuth } from '@/providers/AuthProvider';
+import { useAuthStore } from '@/stores/authStore';
 import type { Locale } from '@/lib/i18n';
 import styles from './JoinSlotRow.module.css';
 import { localePrefix } from '@/lib/i18n';
@@ -55,7 +55,10 @@ interface GateTileProps {
  */
 export function GateTile({ locale }: GateTileProps) {
   const t = COPY[locale];
-  const { isAuthenticated } = useAuth();
+  // The store AuthProvider fills, read directly: the same `isAuthenticated`
+  // the provider's context carries, without the context lookup that failed
+  // intermittently under the dev server for this deep client leaf.
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);

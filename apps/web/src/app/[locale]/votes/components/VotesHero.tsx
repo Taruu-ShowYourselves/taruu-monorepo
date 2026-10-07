@@ -1,9 +1,16 @@
 'use client';
 
 import { useMemo } from 'react';
-import Link from 'next/link';
 import { MUNICIPALITIES } from '@sync/shared';
-import { Segmented } from '@/components/press';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { CIVIC_VOTES_INDEX_COPY } from '@sync/civic/press/CivicVotesIndex.copy';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { Mark } from '@/components/press/bento/parts';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { Cta, Kicker, Lede, Tag, Title } from '@/components/press/bento/type';
+import kit from '@/components/press/bento/Bento.module.css';
 import {
   PressAutocomplete,
   MuiPressProvider,
@@ -12,79 +19,6 @@ import { municipalityHref } from '@/components/uikit/municipality-link';
 import type { VoteFilter } from './types';
 import type { Locale } from '@/lib/i18n';
 import styles from './VotesHero.module.css';
-
-interface HeroCopy {
-  kicker: string;
-  nationwide: string;
-  headingLead: string;
-  headingEm: string;
-  deck: string;
-  bylineDesk: string;
-  bylineSigned: string;
-  bylineLive: string;
-  editionLabel: string;
-  editionAria: string;
-  myMunicipality: string;
-  scoutLabel: string;
-  scoutPlaceholder: string;
-  scoutNoOptions: string;
-  deskLink: string;
-  filterLabel: string;
-  filterAria: string;
-  filterAll: string;
-  filterActive: string;
-  filterEnded: string;
-  filterPending: string;
-}
-
-const COPY: Record<Locale, HeroCopy> = {
-  he: {
-    kicker: 'הצבעות פומביות',
-    nationwide: 'כל הארץ',
-    headingLead: 'מה על הפרק בקהילה',
-    headingEm: 'שלכם.',
-    deck: 'כל הנושאים הפעילים במקום אחד. תוצאות בזמן אמת, גלויות לכולם.',
-    bylineDesk: 'מדור ההצבעות',
-    bylineSigned: 'חתום בבלוקצ׳יין',
-    bylineLive: 'תוצאות בזמן אמת',
-    editionLabel: 'מהדורה',
-    editionAria: 'בחירת מהדורה',
-    myMunicipality: 'הרשות שלי',
-    scoutLabel: 'סיירו ברשויות',
-    scoutPlaceholder: 'הקלידו שם רשות…',
-    scoutNoOptions: 'הרשות עוד לא על הלוח',
-    deskLink: 'לדסק הרשות ←',
-    filterLabel: 'סינון',
-    filterAria: 'סינון הצבעות',
-    filterAll: 'הכל',
-    filterActive: 'פעילות',
-    filterEnded: 'הסתיימו',
-    filterPending: 'ממתינות',
-  },
-  en: {
-    kicker: 'Public Votes',
-    nationwide: 'Nationwide',
-    headingLead: "What's on the agenda in",
-    headingEm: 'your community.',
-    deck: 'Every active issue in one place. Real-time results, visible to all.',
-    bylineDesk: 'The Votes Desk',
-    bylineSigned: 'Blockchain-signed',
-    bylineLive: 'Real-time results',
-    editionLabel: 'Edition',
-    editionAria: 'Choose an edition',
-    myMunicipality: 'My municipality',
-    scoutLabel: 'Browse municipalities',
-    scoutPlaceholder: 'Type a municipality name…',
-    scoutNoOptions: 'That municipality is not on the board yet',
-    deskLink: 'To the municipality desk →',
-    filterLabel: 'Filter',
-    filterAria: 'Filter votes',
-    filterAll: 'All',
-    filterActive: 'Active',
-    filterEnded: 'Ended',
-    filterPending: 'Pending',
-  },
-};
 
 interface VotesHeroProps {
   activeFilter: VoteFilter;
@@ -97,6 +31,12 @@ interface VotesHeroProps {
   locale?: Locale;
 }
 
+/**
+ * The votes index's opening (docs/SITE_BENTO.md §5): a `triptych` whose lead
+ * names the page, whose hero is the square's plate with the edition cut into
+ * its head, and whose side holds the reader's two questions of the list:
+ * which edition, and which votes in it.
+ */
 export function VotesHero({
   activeFilter,
   onFilterChange,
@@ -105,7 +45,9 @@ export function VotesHero({
   onScopeChange,
   locale = 'he',
 }: VotesHeroProps) {
-  const t = COPY[locale];
+  const t = CIVIC_VOTES_INDEX_COPY[locale].hero;
+  const plate = BENTO_COPY[locale].slab;
+  const edition = scope ?? t.nationwide;
 
   const filters: { value: VoteFilter; label: string }[] = useMemo(
     () => [
@@ -123,34 +65,47 @@ export function VotesHero({
   );
 
   return (
-    <section className={styles.hero}>
-      <div className={styles.container}>
-        <span className={styles.kicker}>
-          <span aria-hidden className={styles.kickerTick} />
-          {t.kicker} · {scope ?? t.nationwide}
-        </span>
-
-        <h1 className={styles.heading}>
-          {t.headingLead} <span className={styles.red}>{t.headingEm}</span>
-        </h1>
-
-        <p className={styles.deck}>{t.deck}</p>
-
-        <div className={styles.byline}>
-          <span>{t.bylineDesk}</span>
-          <span className={styles.sep} aria-hidden>■</span>
-          <span>{t.bylineSigned}</span>
-          <span className={styles.sep} aria-hidden>■</span>
-          <span>{t.bylineLive}</span>
+    <Sheet composition="triptych" height="opening" label={`${t.headingLead} ${t.headingEm}`}>
+      <Tile area="lead" kind="bare" className={styles.lead}>
+        <div className={styles.block}>
+          <Mark n={1} />
+          <Kicker>
+            {t.kicker} · {edition}
+          </Kicker>
+          <Title as="h1" className={styles.heading}>
+            {t.headingLead} <span className={styles.red}>{t.headingEm}</span>
+          </Title>
         </div>
+        <div className={styles.block}>
+          <Mark n={2} />
+          <Lede className={styles.deck}>{t.deck}</Lede>
+        </div>
+        <div className={`${styles.block} ${styles.bylineBlock}`}>
+          <Mark n={3} />
+          <ul className={styles.byline}>
+            {[t.bylineDesk, t.bylineSigned, t.bylineLive].map((line) => (
+              <li key={line}>
+                <Tag>{line}</Tag>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Tile>
 
-        <div className={styles.scopeRow}>
-          <span className={styles.filterLabel}>{t.editionLabel}</span>
+      <Tile area="hero" kind="media" mark={4}>
+        <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+        <Notch corner="top-center" mark={5}>
+          <Tag dot>{edition}</Tag>
+        </Notch>
+      </Tile>
 
-          <div className={styles.scopeChips} role="group" aria-label={t.editionAria}>
+      <Tile area="side" kind="paper" mark={6} className={styles.side}>
+        <div className={styles.group}>
+          <span className={styles.label}>{t.editionLabel}</span>
+          <div className={styles.chips} role="group" aria-label={t.editionAria}>
             <button
               type="button"
-              className={scope === null ? styles.chipActive : styles.chip}
+              className={styles.chip}
               aria-pressed={scope === null}
               onClick={() => onScopeChange(null)}
             >
@@ -160,50 +115,55 @@ export function VotesHero({
             {homeMunicipality ? (
               <button
                 type="button"
-                className={
-                  scope === homeMunicipality ? styles.chipActive : styles.chip
-                }
+                className={styles.chip}
                 aria-pressed={scope === homeMunicipality}
                 onClick={() => onScopeChange(homeMunicipality)}
               >
-                <span aria-hidden className={styles.chipGlyph}>●</span>
+                <span aria-hidden className={styles.chipDot} />
                 {t.myMunicipality} · {homeMunicipality}
               </button>
             ) : null}
           </div>
+        </div>
 
-          <div className={styles.scout}>
-            <MuiPressProvider>
-              <PressAutocomplete
-                label={t.scoutLabel}
-                options={scoutOptions}
-                value={scope ?? ''}
-                onChange={(name) => onScopeChange(name || null)}
-                placeholder={t.scoutPlaceholder}
-                noOptionsText={t.scoutNoOptions}
-              />
-            </MuiPressProvider>
-          </div>
+        <div className={styles.scout}>
+          <MuiPressProvider>
+            <PressAutocomplete
+              label={t.scoutLabel}
+              options={scoutOptions}
+              value={scope ?? ''}
+              onChange={(name) => onScopeChange(name || null)}
+              placeholder={t.scoutPlaceholder}
+              noOptionsText={t.scoutNoOptions}
+            />
+          </MuiPressProvider>
+        </div>
 
-          {scope ? (
-            <Link href={municipalityHref(scope)} className={styles.deskLink}>
+        {scope ? (
+          <div className={styles.desk}>
+            <Cta href={municipalityHref(scope, locale)} tone="secondary" onward>
               {t.deskLink}
-            </Link>
-          ) : null}
-        </div>
+            </Cta>
+          </div>
+        ) : null}
 
-        <div className={styles.filterRow}>
-          <span className={styles.filterLabel}>{t.filterLabel}</span>
-          <Segmented
-            segments={filters}
-            value={activeFilter}
-            onChange={onFilterChange}
-            variant="ink"
-            aria-label={t.filterAria}
-            className={styles.filters}
-          />
+        <div className={`${styles.group} ${styles.filter}`}>
+          <span className={styles.label}>{t.filterLabel}</span>
+          <div className={styles.chips} role="group" aria-label={t.filterAria}>
+            {filters.map((segment) => (
+              <button
+                key={segment.value}
+                type="button"
+                className={styles.chip}
+                aria-pressed={segment.value === activeFilter}
+                onClick={() => onFilterChange(segment.value)}
+              >
+                {segment.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
-    </section>
+      </Tile>
+    </Sheet>
   );
 }

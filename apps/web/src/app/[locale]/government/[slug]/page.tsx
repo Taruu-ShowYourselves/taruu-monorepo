@@ -1,15 +1,19 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CIVIC_TIME_ZONE } from '@sync/shared';
-import { Masthead, NewsButton } from '@/components/press';
-import { Colophon } from '@/components/press/sections';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { Figure } from '@/components/press/bento/parts';
+import { BigFigure, Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
 import { GOV_COPY } from '@/components/press/government/copy';
+import { FigureTile, PlateTile, ScoreTrack } from '@/components/press/government/GovTiles';
 import { MatchedVoteList } from '@/components/press/government/MatchedVoteList';
 import { ReviewPanel } from '@/components/press/government/ReviewPanel';
 import { ScoreMeter } from '@/components/press/government/ScoreMeter';
 import styles from '@/components/press/government/Government.module.css';
-import { EM_DASH, formatScore, scoreBand } from '@/lib/civic/score';
-import { localePrefix, type Locale } from '@/lib/i18n';
+import { formatScore } from '@/lib/civic/score';
+import { localePrefix, navHref, type Locale } from '@/lib/i18n';
 import { getSessionFromCookies } from '@/services/auth/session';
 import {
   knessetMemberBySlug,
@@ -36,6 +40,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
+/**
+ * One elected member (docs/SITE_BENTO.md §5, Civic): their name over the
+ * Knesset plate with the overall score beside it, then the three axes and
+ * the figures they rest on, the evidence item by item, and what citizens say.
+ */
 export default async function KnessetMemberPage({ params }: PageProps) {
   const { locale, slug } = await params;
   const t = GOV_COPY[locale];
@@ -53,8 +62,8 @@ export default async function KnessetMemberPage({ params }: PageProps) {
     memberReviews(member.personId, session?.userId ?? null),
   ]);
 
-  const numberFormat = (value: number) => value.toLocaleString(t.dateLocale);
   const { scores } = member;
+  const rosterHref = `${localePrefix(locale)}/government`;
 
   const dateFormat = new Intl.DateTimeFormat(t.dateLocale, {
     day: '2-digit',
@@ -63,249 +72,213 @@ export default async function KnessetMemberPage({ params }: PageProps) {
     timeZone: CIVIC_TIME_ZONE,
   });
 
+  const count = (value: number | null) => (
+    <Figure value={value} locale={locale} withheld={t.unmeasured} />
+  );
+
   return (
-    <div className="np-page">
-      <Masthead locale={locale} />
+    <BentoMain page="government-member">
+      {/* ---- Opening: the name over the plate, the score beside it --------- */}
+      <Sheet composition="notch" height="opening" label={member.fullName}>
+        <PlateTile area="slab" mark={1} locale={locale} plate="knesset">
+          <Notch corner="bottom-start" mark={2}>
+            <Tag dot>{t.memberKicker}</Tag>
+            <Display className={styles.memberDisplay}>{member.fullName}</Display>
+          </Notch>
+        </PlateTile>
 
-      <main className={styles.page}>
-        <div className={styles.inner}>
-          {/* ---- Hero ---------------------------------------------------- */}
-          <header className={styles.hero}>
-            <nav className={styles.breadcrumb} aria-label={t.crumbGovernment}>
-              <a className={styles.crumb} href={localePrefix(locale) || '/'}>
-                {t.crumbHome}
-              </a>
-              <span aria-hidden>/</span>
-              <a className={styles.crumb} href={`${localePrefix(locale)}/government`}>
-                {t.crumbGovernment}
-              </a>
-              <span aria-hidden>/</span>
-              <span>{member.fullName}</span>
-            </nav>
+        <Tile area="a" kind="ink" mark={3} className={styles.plate} labelledBy="member-plate">
+          <Kicker id="member-plate">{t.plateLabel}</Kicker>
+          <div className={styles.plateBody}>
+            <BigFigure className={styles.plateValue}>
+              {scores.overallScore === null ? count(null) : formatScore(scores.overallScore)}
+            </BigFigure>
+            <ScoreTrack score={scores.overallScore} scaleMin={t.scaleMin} scaleMax={t.scaleMax} />
+            <Lede>
+              {scores.overallScore === null
+                ? t.plateUnmeasured
+                : t.memberEvidenceAlignment(scores.matchedVotes)}
+            </Lede>
+          </div>
+        </Tile>
 
-            <span className={styles.kicker}>
-              <span aria-hidden className={styles.kickerTick} />
-              {t.memberKicker}
-            </span>
-
-            <div className={styles.heroGrid}>
-              <div className={styles.heroMain}>
-                <span aria-hidden className={styles.nameGhost}>
-                  {member.lastName}
-                </span>
-                <h1 className={styles.name}>{member.fullName}</h1>
-
-                <div className={styles.officeRow}>
-                  {member.factionName ? (
-                    <span className={styles.faction}>{member.factionName}</span>
-                  ) : null}
-                  {/* Offices, highest standing first. The top one prints as an
-                      ink block: a minister who is also on three committees is
-                      a minister first. */}
-                  {member.positions.map((position, index) => (
-                    <span
-                      key={`${position.office}-${position.title}-${position.portfolio ?? index}`}
-                      className={`${styles.office}${
-                        index === 0 ? ` ${styles.officeTop}` : ''
-                      }`}
-                    >
-                      {t.officeNames[position.office]}
-                      {position.portfolio ? (
-                        <span className={styles.officePortfolio}>
-                          {position.portfolio}
-                        </span>
-                      ) : null}
-                    </span>
-                  ))}
-                </div>
-
-                <p className={styles.standfirst}>
-                  {t.memberStandfirst(member.fullName)}
-                </p>
-
-                <div className={styles.heroActions}>
-                  <a
-                    className={styles.textLink}
-                    href={`${localePrefix(locale)}/government`}
-                  >
-                    {t.backToRoster}
-                  </a>
-                  <span className={styles.meterNote}>
-                    {t.sourceLine(
-                      member.source.name,
-                      dateFormat.format(new Date(member.source.asOf))
-                    )}
-                  </span>
-                </div>
-              </div>
-
-              <aside
-                className={styles.plate}
-                data-band={scoreBand(scores.overallScore)}
+        <Tile area="b" mark={4} className={styles.offices}>
+          {/* Offices, highest standing first. The top one prints in ink: a
+              minister who is also on three committees is a minister first. */}
+          <ul className={styles.officeList}>
+            {member.factionName ? (
+              <li>
+                <Tag dot>{member.factionName}</Tag>
+              </li>
+            ) : null}
+            {member.positions.map((position, index) => (
+              <li
+                key={`${position.office}-${position.title}-${position.portfolio ?? index}`}
+                className={styles.office}
+                data-top={index === 0 ? '' : undefined}
               >
-                <span className={styles.plateLabel}>{t.plateLabel}</span>
-                <b className={styles.plateValue}>{formatScore(scores.overallScore)}</b>
-                <span className={styles.plateNote}>
-                  {scores.overallScore === null
-                    ? t.plateUnmeasured
-                    : t.memberEvidenceAlignment(scores.matchedVotes)}
-                </span>
-                <span aria-hidden className={styles.plateScale}>
-                  <span>{t.scaleMin}</span>
-                  <span>{t.scaleMax}</span>
-                </span>
-              </aside>
-            </div>
-          </header>
+                {t.officeNames[position.office]}
+                {position.portfolio ? (
+                  <span className={styles.officePortfolio}>{position.portfolio}</span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          <Lede>{t.memberStandfirst(member.fullName)}</Lede>
+        </Tile>
 
-          {/* ---- Index band ---------------------------------------------- */}
-          <section className={styles.rail} aria-label={t.indexTitle}>
-            <div className={styles.railCell}>
-              <span className={styles.railLabel}>{t.railMatched}</span>
-              <b
-                className={styles.railValue}
-                data-accent={scores.matchedVotes === 0 ? 'faint' : undefined}
-              >
-                {numberFormat(scores.matchedVotes)}
-              </b>
-              <span className={styles.railNote}>{t.railMatchedNote}</span>
-            </div>
-            <div className={styles.railCell}>
-              <span className={styles.railLabel}>{t.railRecorded}</span>
-              <b className={styles.railValue}>{numberFormat(scores.recordedVotes)}</b>
-              <span className={styles.railNote}>{t.railRecordedNote}</span>
-            </div>
-            <div className={styles.railCell}>
-              <span className={styles.railLabel}>{t.railRating}</span>
-              <b
-                className={styles.railValue}
-                data-accent={scores.ratingAverage === null ? 'faint' : 'red'}
-              >
-                {scores.ratingAverage === null
-                  ? EM_DASH
-                  : `${scores.ratingAverage.toFixed(1)} / 5`}
-              </b>
-              <span className={styles.railNote}>
-                {t.railRatingNote(scores.reviewCount)}
-              </span>
-            </div>
-            <div className={styles.railCell}>
-              <span className={styles.railLabel}>{t.railTerm}</span>
-              <b
-                className={styles.railValue}
-                data-accent={member.knessetNum === null ? 'faint' : undefined}
-              >
-                {member.knessetNum === null ? EM_DASH : numberFormat(member.knessetNum)}
-              </b>
-              <span className={styles.railNote}>{t.railTermNote}</span>
-            </div>
-          </section>
+        <Tile area="c" mark={5} className={styles.source}>
+          <nav className={styles.crumbs} aria-label={t.crumbGovernment}>
+            <a href={localePrefix(locale) || '/'}>{t.crumbHome}</a>
+            <span aria-hidden>/</span>
+            <a href={rosterHref}>{t.crumbGovernment}</a>
+            <span aria-hidden>/</span>
+            <span aria-current="page">{member.fullName}</span>
+          </nav>
+          <p className={styles.sourceLine}>
+            {t.sourceLine(member.source.name, dateFormat.format(new Date(member.source.asOf)))}
+          </p>
+          <Cta href={rosterHref} tone="secondary">
+            {t.backToRoster}
+          </Cta>
+        </Tile>
+      </Sheet>
 
-          {/* ---- The three scores ---------------------------------------- */}
-          <section className={styles.section} aria-label={t.indexTitle}>
-            <div className={styles.sectionHead}>
-              <h2 className={styles.sectionTitle}>{t.indexTitle}</h2>
-              <p className={styles.sectionNote}>{t.indexNote}</p>
-            </div>
-
-            <div className={styles.meterGrid}>
-              <ScoreMeter
-                label={t.memberScoreAlignment}
-                score={scores.alignmentScore}
-                evidence={
-                  scores.matchedVotes === 0
-                    ? t.unmeasured
-                    : t.memberEvidenceAlignment(scores.matchedVotes)
-                }
-                method={t.memberMethodAlignment}
-                scaleMin={t.scaleMin}
-                scaleMax={t.scaleMax}
-              />
-              <ScoreMeter
-                label={t.memberScoreParticipation}
-                score={scores.participationScore}
-                evidence={
-                  scores.rollCalls === 0
-                    ? t.unmeasured
-                    : t.memberEvidenceParticipation(
-                        scores.recordedVotes,
-                        scores.rollCalls
-                      )
-                }
-                method={t.memberMethodParticipation}
-                scaleMin={t.scaleMin}
-                scaleMax={t.scaleMax}
-              />
-              <ScoreMeter
-                label={t.memberScoreTrust}
-                score={scores.trustScore}
-                evidence={
-                  scores.reviewCount === 0
-                    ? t.unmeasured
-                    : t.memberEvidenceTrust(scores.reviewCount)
-                }
-                method={t.memberMethodTrust}
-                scaleMin={t.scaleMin}
-                scaleMax={t.scaleMax}
-              />
-            </div>
-          </section>
-
-          {/* ---- The evidence --------------------------------------------- */}
-          <section className={styles.section} aria-label={t.memberVotesTitle}>
-            <div className={styles.sectionHead}>
-              <h2 className={styles.sectionTitle}>{t.memberVotesTitle}</h2>
-              <p className={styles.sectionNote}>{t.memberVotesNote}</p>
-            </div>
-
-            {votes.length > 0 ? (
-              <MatchedVoteList votes={votes} locale={locale} t={t} withMemberStance />
+      {/* ---- The three axes, and the figures they rest on ------------------ */}
+      <Sheet composition="mosaic" label={t.indexTitle}>
+        <Tile area="head" kind="bare" mark={1} className={styles.head}>
+          <Title>{t.indexTitle}</Title>
+          <Lede>{t.indexNote}</Lede>
+        </Tile>
+        <Tile area="a" mark={2}>
+          <ScoreMeter
+            label={t.memberScoreAlignment}
+            score={scores.alignmentScore}
+            evidence={
+              scores.matchedVotes === 0
+                ? t.unmeasured
+                : t.memberEvidenceAlignment(scores.matchedVotes)
+            }
+            method={t.memberMethodAlignment}
+            scaleMin={t.scaleMin}
+            scaleMax={t.scaleMax}
+          />
+        </Tile>
+        <Tile area="b" mark={3}>
+          <ScoreMeter
+            label={t.memberScoreParticipation}
+            score={scores.participationScore}
+            evidence={
+              scores.rollCalls === 0
+                ? t.unmeasured
+                : t.memberEvidenceParticipation(scores.recordedVotes, scores.rollCalls)
+            }
+            method={t.memberMethodParticipation}
+            scaleMin={t.scaleMin}
+            scaleMax={t.scaleMax}
+          />
+        </Tile>
+        <Tile area="c" mark={4}>
+          <ScoreMeter
+            label={t.memberScoreTrust}
+            score={scores.trustScore}
+            evidence={
+              scores.reviewCount === 0 ? t.unmeasured : t.memberEvidenceTrust(scores.reviewCount)
+            }
+            method={t.memberMethodTrust}
+            scaleMin={t.scaleMin}
+            scaleMax={t.scaleMax}
+          />
+        </Tile>
+        <FigureTile
+          area="d"
+          mark={5}
+          label={t.railMatched}
+          figure={count(scores.matchedVotes)}
+          note={t.railMatchedNote}
+        />
+        <FigureTile
+          area="e"
+          mark={6}
+          label={t.railRecorded}
+          figure={count(scores.recordedVotes)}
+          note={t.railRecordedNote}
+        />
+        <FigureTile
+          area="f"
+          mark={7}
+          label={t.railRating}
+          figure={
+            scores.ratingAverage === null ? (
+              count(null)
             ) : (
-              <div className={styles.empty}>
-                <h3 className={styles.emptyTitle}>{t.memberVotesEmptyTitle}</h3>
-                <p className={styles.emptyBody}>{t.memberVotesEmptyBody}</p>
-              </div>
-            )}
-          </section>
+              <>
+                {count(Math.round(scores.ratingAverage * 10) / 10)}
+                <span className={styles.figureUnit}> / 5</span>
+              </>
+            )
+          }
+          note={t.railRatingNote(scores.reviewCount)}
+        />
+        <PlateTile area="tall" mark={8} locale={locale} plate="decision">
+          {member.knessetNum !== null ? (
+            <Notch corner="top-start" mark={9} label={t.railTermNote}>
+              <Tag>{t.term(member.knessetNum)}</Tag>
+            </Notch>
+          ) : null}
+        </PlateTile>
+      </Sheet>
 
-          {/* ---- Citizen reviews ------------------------------------------ */}
-          <section className={styles.section} aria-label={t.reviews.title}>
-            <div className={styles.sectionHead}>
-              <h2 className={styles.sectionTitle}>{t.reviews.title}</h2>
-              <p className={styles.sectionNote}>{t.reviews.note}</p>
+      {/* ---- The evidence ------------------------------------------------- */}
+      <Sheet composition="column" label={t.memberVotesTitle}>
+        <Tile area="head" kind="bare" mark={1} className={styles.head}>
+          <Title>{t.memberVotesTitle}</Title>
+          <Lede>{t.memberVotesNote}</Lede>
+        </Tile>
+        <Tile area="strip" mark={2} className={styles.board}>
+          {votes.length > 0 ? (
+            <MatchedVoteList votes={votes} locale={locale} t={t} withMemberStance />
+          ) : (
+            <div className={styles.empty}>
+              <TitleSm>{t.memberVotesEmptyTitle}</TitleSm>
+              <Lede>{t.memberVotesEmptyBody}</Lede>
             </div>
+          )}
+        </Tile>
+        <Tile area="foot" mark={3} className={styles.footAsk}>
+          <Lede>{t.closingBody}</Lede>
+          <Cta href={navHref(locale, 'knesset')} tone="secondary" onward>
+            {t.deskCta}
+          </Cta>
+        </Tile>
+        <PlateTile area="tall" mark={4} locale={locale} plate="square" />
+      </Sheet>
 
-            <ReviewPanel
-              slug={member.slug}
-              initialReviews={reviews.reviews}
-              initialCount={reviews.reviewCount}
-              initialAverage={reviews.ratingAverage}
-              signedIn={session !== null}
-              signInHref={`${localePrefix(locale)}/sign-in`}
-              dateLocale={t.dateLocale}
-              copy={t.reviews}
-            />
-          </section>
-
-          {/* ---- Closing band --------------------------------------------- */}
-          <section className={styles.closing}>
-            <div>
-              <h2 className={styles.closingTitle}>{t.closingTitle}</h2>
-              <p className={styles.closingBody}>{t.closingBody}</p>
-            </div>
-            <NewsButton
-              href={`${localePrefix(locale)}/government`}
-              variant="red"
-              size="lg"
-              trailing={<span aria-hidden>{locale === 'he' ? '←' : '→'}</span>}
-            >
-              {t.backToRoster}
-            </NewsButton>
-          </section>
-        </div>
-      </main>
-
-      <Colophon locale={locale} />
-    </div>
+      {/* ---- Citizen reviews ---------------------------------------------- */}
+      <Sheet composition="triptych" label={t.reviews.title}>
+        <Tile area="lead" kind="bare" mark={1} className={styles.head}>
+          <Title>{t.reviews.title}</Title>
+          <Lede>{t.reviews.note}</Lede>
+        </Tile>
+        <Tile area="hero" mark={2} className={styles.reviews}>
+          <ReviewPanel
+            slug={member.slug}
+            initialReviews={reviews.reviews}
+            initialCount={reviews.reviewCount}
+            initialAverage={reviews.ratingAverage}
+            signedIn={session !== null}
+            signInHref={`${localePrefix(locale)}/sign-in`}
+            dateLocale={t.dateLocale}
+            copy={t.reviews}
+          />
+        </Tile>
+        <Tile area="side" kind="ink" mark={3} className={styles.closing}>
+          <Title>{t.closingTitle}</Title>
+          <Cta href={rosterHref} tone="secondary" onward>
+            {t.backToRoster}
+          </Cta>
+        </Tile>
+      </Sheet>
+    </BentoMain>
   );
 }

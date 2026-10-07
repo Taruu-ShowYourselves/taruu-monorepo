@@ -29,10 +29,10 @@ const prefersReducedMotion = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * S1 rail - the page's standing index. In-flow it is flat paper over an ink
- * rule; once it pins (sticky) it becomes floating chrome and takes the glass
- * recipe (M4: backdrop-filter + shadow fade, CSS-only, 200ms). Scrollspy
- * underlines the active chip; on mobile the strip scrolls horizontally.
+ * S1 rail - the page's standing index, printed as pill chips in the
+ * opening's index tile. Scrollspy marks the chip of the section in view;
+ * the pin sentinel still reports when the index has scrolled away
+ * (`pinned`), for any chrome that wants to answer it.
  */
 export function ExploreRail({
   items,

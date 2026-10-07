@@ -11,7 +11,7 @@ import {
 import styles from './KnessetAgenda.module.css';
 import { localePrefix } from '@/lib/i18n';
 
-interface KnessetAgendaCopy {
+export interface KnessetAgendaCopy {
   noBallots: string;
   participants: string;
   endsToday: string;
@@ -24,7 +24,8 @@ interface KnessetAgendaCopy {
   extrasHeader: string;
 }
 
-const COPY: Record<Locale, KnessetAgendaCopy> = {
+/** The agenda's words; the Knesset page's sitting card reads the same labels. */
+export const KNESSET_AGENDA_COPY: Record<Locale, KnessetAgendaCopy> = {
   he: {
     noBallots: 'טרם נרשמו קולות',
     participants: 'משתתפים',
@@ -57,7 +58,7 @@ function daysRemaining(endDate: string): number {
 }
 
 function ConsensusMeters({ topic, locale }: { topic: DeskTopic; locale: Locale }) {
-  const t = COPY[locale];
+  const t = KNESSET_AGENDA_COPY[locale];
   const hasBallots = topic.options.some((o) => o.votes > 0);
   const days = daysRemaining(topic.endDate);
 
@@ -110,7 +111,7 @@ function AgendaItemRow({
   locale: Locale;
 }) {
   const { topic } = row;
-  const t = COPY[locale];
+  const t = KNESSET_AGENDA_COPY[locale];
 
   return (
     <li className={styles.itemRow}>
@@ -148,7 +149,7 @@ function SessionBlock({
   session: AgendaSession;
   locale: Locale;
 }) {
-  const t = COPY[locale];
+  const t = KNESSET_AGENDA_COPY[locale];
   const date = formatAgendaDate(session.sessionDate);
   const weekday = weekdayOf(session.sessionDate, locale);
 
@@ -207,7 +208,7 @@ interface KnessetAgendaProps {
  * a live ballot. National topics without sitting metadata trail at the end.
  */
 export function KnessetAgenda({ agenda, locale }: KnessetAgendaProps) {
-  const t = COPY[locale];
+  const t = KNESSET_AGENDA_COPY[locale];
   return (
     <div className={styles.agenda}>
       {agenda.sessions.map((session) => (

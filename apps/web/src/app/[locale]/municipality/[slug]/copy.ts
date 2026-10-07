@@ -138,6 +138,16 @@ export interface MunicipalityCopy {
   // ---- Closing band ----
   closingTitle: string;
   closingBody: (name: string) => string;
+
+  // ---- The bento print (docs/SITE_BENTO.md §5) ----
+  /** A head-count under the cohort floor, printed in its place. */
+  cohortWithheld: (floor: number) => string;
+  /** Why the count above is not printed. */
+  cohortNote: (floor: number) => string;
+  /** The national median beside the other authorities. */
+  medianLabel: string;
+  measuredLabel: string;
+  othersEmpty: string;
 }
 
 export const COPY: Record<Locale, MunicipalityCopy> = {
@@ -244,6 +254,12 @@ export const COPY: Record<Locale, MunicipalityCopy> = {
     closingTitle: 'מה שלא מצביעים עליו - מחליטים במקומכם.',
     closingBody: (name) =>
       `כל נושא שנפתח ב${name} נספר, נחתם ונשלח למועצה עם מספר הקולות שמאחוריו. פתיחת נושא לוקחת שתי דקות.`,
+
+    cohortWithheld: (floor) => `פחות מ-${floor}`,
+    cohortNote: (floor) => `מספר קטן מ-${floor} לא מודפס, כדי שאף תושב לא יזוהה ממנו`,
+    medianLabel: 'הציון הכולל החציוני בארץ',
+    measuredLabel: 'רשויות נמדדות',
+    othersEmpty: 'אין כרגע רשויות נוספות להשוואה.',
   },
 
   en: {
@@ -354,5 +370,11 @@ export const COPY: Record<Locale, MunicipalityCopy> = {
     closingTitle: 'What nobody votes on gets decided for you.',
     closingBody: (name) =>
       `Every topic opened in ${name} is counted, sealed and sent to the council with the number of voices behind it. Opening one takes two minutes.`,
+
+    cohortWithheld: (floor) => `Fewer than ${floor}`,
+    cohortNote: (floor) => `A count under ${floor} is not printed, so no resident can be singled out by it`,
+    medianLabel: 'National median, overall',
+    measuredLabel: 'Measured authorities',
+    othersEmpty: 'No other authority to compare against right now.',
   },
 };

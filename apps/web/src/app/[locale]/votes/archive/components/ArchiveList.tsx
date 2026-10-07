@@ -2,11 +2,19 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { formatDate, KNESSET_SCOPE } from '@sync/shared';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { CIVIC_VOTES_INDEX_COPY } from '@sync/civic/press/CivicVotesIndex.copy';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Tile } from '@/components/press/bento/Tile';
+import { Cta, Kicker, Lede, Tag, Title } from '@/components/press/bento/type';
+import kit from '@/components/press/bento/Bento.module.css';
 import { PressSelect } from '@/components/press';
 import { MunicipalityLink } from '@/components/uikit/municipality-link';
-import { formatDate } from '@sync/shared';
-import type { Locale } from '@/lib/i18n';
-import { localePrefix } from '@/lib/i18n';
+import { localePrefix, navHref, type Locale } from '@/lib/i18n';
+import { ArchiveHero } from './ArchiveHero';
 import styles from './ArchiveList.module.css';
 
 interface ArchiveListCopy {
@@ -149,83 +157,97 @@ export function ArchiveList({ locale = 'he' }: ArchiveListProps) {
       municipalityFilter === 'all' || vote.municipality === municipalityFilter
   );
 
-  if (loading) {
-    return (
-      <section className={styles.section}>
-        <div className={styles.container}>
-          <div className={styles.grid} aria-busy="true" aria-label={t.loadingAria}>
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className={styles.skeletonCard}>
-                <div className={styles.skeletonRow}>
-                  <span className={`${styles.shimmer} ${styles.skMeta}`} />
-                  <span className={`${styles.shimmer} ${styles.skBadge}`} />
-                </div>
-                <span className={`${styles.shimmer} ${styles.skTitle}`} />
-                <span className={`${styles.shimmer} ${styles.skLine}`} />
-                <span className={`${styles.shimmer} ${styles.skBar}`} />
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-    );
-  }
+  const c = CIVIC_VOTES_INDEX_COPY[locale];
+  const bento = BENTO_COPY[locale];
+  const plate = bento.slab;
+  const settled = !loading && !error;
+  const mandate = bento.values.find((value) => value.href === 'mandate');
+  // The Knesset's closed records carry its national scope, not an authority.
+  const authorityCount = new Set(
+    votes.map((vote) => vote.municipality).filter((name) => name !== KNESSET_SCOPE)
+  ).size;
 
   return (
-    <section className={styles.section}>
-      <div className={styles.container}>
-        {votes.length > 0 ? (
-          <>
-            {/* Filters */}
+    <>
+      <ArchiveHero
+        locale={locale}
+        concluded={settled ? votes.length : null}
+        authorities={settled ? authorityCount : null}
+        withheld={loading ? c.votes.loading : c.votes.notLoaded}
+      />
+
+      <Sheet composition="column" label={c.archive.recordsTitle}>
+        <Tile area="head" kind="bare" mark={1} className={styles.head}>
+          <div className={styles.headText}>
+            <Kicker>{t.cardKicker}</Kicker>
+            <Title>{c.archive.recordsTitle}</Title>
+          </div>
+          {votes.length > 0 ? (
             <div className={styles.filters}>
-              <div className={styles.filterGroup}>
-                <PressSelect
-                  label={t.filterLabel}
-                  options={municipalityOptions}
-                  value={municipalityFilter}
-                  onChange={(e) => setMunicipalityFilter(e.target.value)}
-                  className={styles.municipalitySelect}
-                />
-              </div>
+              <PressSelect
+                label={t.filterLabel}
+                options={municipalityOptions}
+                value={municipalityFilter}
+                onChange={(e) => setMunicipalityFilter(e.target.value)}
+                className={styles.municipalitySelect}
+              />
+              <p className={styles.resultsCount}>{t.resultsCount(filteredVotes.length)}</p>
             </div>
+          ) : null}
+        </Tile>
 
-            {/* Results Count */}
-            <p className={styles.resultsCount}>
-              {t.resultsCount(filteredVotes.length)}
-            </p>
-          </>
-        ) : null}
+        <Tile
+          area="strip"
+          kind={!loading && filteredVotes.length === 0 ? 'paper' : 'bare'}
+          mark={2}
+          className={styles.strip}
+        >
+          {loading ? (
+            <div className={styles.grid} aria-busy="true" aria-label={t.loadingAria}>
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className={styles.skeletonCard}>
+                  <div className={styles.skeletonRow}>
+                    <span className={`${styles.shimmer} ${styles.skMeta}`} />
+                    <span className={`${styles.shimmer} ${styles.skBadge}`} />
+                  </div>
+                  <span className={`${styles.shimmer} ${styles.skTitle}`} />
+                  <span className={`${styles.shimmer} ${styles.skLine}`} />
+                  <span className={`${styles.shimmer} ${styles.skBar}`} />
+                </div>
+              ))}
+            </div>
+          ) : filteredVotes.length === 0 ? (
+            <div className={styles.emptyState} role={error ? 'alert' : undefined}>
+              <Tag dot>{t.emptyKicker}</Tag>
+              <h3 className={styles.emptyTitle}>
+                {error ? t.errorTitle : votes.length === 0 ? t.noneClosedTitle : t.notFoundTitle}
+              </h3>
+              <Lede>{error ? t.errorText : votes.length === 0 ? t.noneClosedText : t.notFoundText}</Lede>
+            </div>
+          ) : (
+            <div className={styles.grid}>
+              {filteredVotes.map((vote) => (
+                <VoteArchiveCard key={vote.id} vote={vote} locale={locale} />
+              ))}
+            </div>
+          )}
+        </Tile>
 
-        {/* Votes Grid */}
-        {filteredVotes.length === 0 ? (
-          <div className={styles.emptyState}>
-            <span className={styles.emptyKicker}>
-              <span aria-hidden className={styles.emptyTick} />
-              {t.emptyKicker}
-            </span>
-            <h3 className={styles.emptyTitle}>
-              {error
-                ? t.errorTitle
-                : votes.length === 0
-                  ? t.noneClosedTitle
-                  : t.notFoundTitle}
-            </h3>
-            <p className={styles.emptyText}>
-              {error
-                ? t.errorText
-                : votes.length === 0
-                  ? t.noneClosedText
-                  : t.notFoundText}
-            </p>
-          </div>
-        ) : (
-          <div className={styles.grid}>
-            {filteredVotes.map((vote) => (
-              <VoteArchiveCard key={vote.id} vote={vote} locale={locale} />
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
+        <Tile area="foot" kind="paper" mark={3} className={styles.foot}>
+          <Cta href={navHref(locale, bento.secondaryCta.href)} tone="secondary">
+            {bento.secondaryCta.label}
+          </Cta>
+          {mandate ? (
+            <Cta href={navHref(locale, mandate.href)} tone="secondary" onward>
+              {mandate.label}
+            </Cta>
+          ) : null}
+        </Tile>
+
+        <Tile area="tall" kind="media" mark={4} className={styles.plate}>
+          <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+        </Tile>
+      </Sheet>
+    </>
   );
 }

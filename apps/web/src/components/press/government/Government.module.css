@@ -1,360 +1,272 @@
-/* ============================================================
- * GOVERNMENT
- *
- * The national counterpart of the municipality profile, in the same paper:
- * hairline rules, ink blocks, mono labels, red as the only accent. Two
- * surfaces share this sheet - the house itself (/government) and one member
- * (/government/[slug]) - because they are the same instrument at two scales
- * and must not drift apart visually.
- *
- * The rule that governs the numbers: unmeasured prints an em-dash and says
- * so. A member with no matched roll calls has not earned a zero.
- * ============================================================ */
+/*
+ * The government pages in bento (docs/SITE_BENTO.md §5, Civic). The kit owns
+ * the sheets, tiles, type and actions; this file lays out what sits inside
+ * the tiles - the score plate, the figures, the signed meters - and dresses
+ * the functional pieces (the roster board, the matched list, the reviews) in
+ * the kit's two radius voices: pills for what you pick (chips, filters,
+ * tags), cut corners for what you do and where you go (actions, cards).
+ */
 
-.page {
-  padding-inline: var(--np-gutter);
-  padding-block: clamp(var(--space-6), 3vw, var(--space-12))
-    clamp(var(--space-12), 6vw, var(--space-24));
-}
+/* ---- tile insides ------------------------------------------------------ */
 
-.inner {
-  max-inline-size: var(--np-container);
-  margin-inline: auto;
-  display: flex;
-  flex-direction: column;
-  gap: clamp(var(--space-8), 4vw, var(--space-16));
-}
-
-/* ---- Shared furniture ---- */
-.kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--np-red);
-}
-
-.kickerTick {
-  inline-size: 0.7em;
-  block-size: 0.7em;
-  background: var(--np-red);
-}
-
-.breadcrumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--np-ink-faint);
-}
-
-.crumb {
-  color: var(--np-ink-soft);
-  text-decoration: none;
-  border-block-end: var(--np-rule-hair) solid transparent;
-}
-
-.crumb:hover {
-  color: var(--np-red);
-  border-block-end-color: var(--np-red);
-}
-
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(var(--space-4), 2vw, var(--space-8));
-}
-
-.sectionHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+.lead {
   justify-content: space-between;
-  gap: var(--space-3) var(--space-6);
-  padding-block-end: var(--space-3);
-  border-block-end: var(--np-rule-heavy) solid var(--np-ink);
-}
-
-.sectionTitle {
-  margin: 0;
-  font-family: var(--np-font-display);
-  font-size: clamp(var(--text-2xl), 2.6vw, var(--text-4xl));
-  font-weight: 900;
-  line-height: 0.95;
-  letter-spacing: -0.03em;
-}
-
-.sectionNote {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  line-height: 1.5;
-  color: var(--np-ink-faint);
-  max-inline-size: 36rem;
-}
-
-.textLink {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--np-ink);
-  text-decoration: none;
-  border-block-end: var(--np-rule) solid var(--np-red);
-  padding-block-end: 0.15em;
-}
-
-.textLink:hover {
-  color: var(--np-red);
-}
-
-/* ============================================================
- * HERO
- * ============================================================ */
-.hero {
-  display: flex;
-  flex-direction: column;
   gap: var(--space-5);
 }
 
-.heroGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(17rem, 0.85fr);
-  align-items: end;
-  gap: clamp(var(--space-6), 3vw, var(--space-12));
-}
-
-.heroMain {
+.leadBody,
+.ctas,
+.crumbs {
   position: relative;
-  isolation: isolate;
-  display: flex;
-  flex-direction: column;
+}
+
+.leadBody {
+  display: grid;
   gap: var(--space-4);
-  min-inline-size: 0;
 }
 
-.nameGhost {
-  position: absolute;
-  inset-block-start: -0.12em;
-  inset-inline-start: -0.04em;
-  z-index: -1;
-  font-family: var(--np-font-display);
-  font-size: clamp(5rem, 18vw, 13rem);
-  font-weight: 900;
-  line-height: 0.78;
-  letter-spacing: -0.06em;
-  color: var(--np-ink);
-  opacity: 0.05;
-  white-space: nowrap;
-  pointer-events: none;
-  user-select: none;
-}
-
-.name {
-  margin: 0;
-  font-family: var(--np-font-display);
-  font-size: clamp(var(--text-4xl), 7.5vw, var(--text-8xl));
-  font-weight: 900;
-  line-height: 0.86;
-  letter-spacing: -0.05em;
-  overflow-wrap: break-word;
-}
-
-.standfirst {
-  margin: 0;
-  font-family: var(--np-font-body);
-  font-size: clamp(var(--text-base), 0.4vw + 0.95rem, var(--text-xl));
-  line-height: 1.45;
-  color: var(--np-ink-soft);
-  max-inline-size: 42rem;
-}
-
-.heroActions {
+.crumbs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: var(--space-2);
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  color: var(--np-ink-soft);
+}
+
+.crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--space-11);
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: var(--np-rule-hair);
+  text-underline-offset: 0.25em;
+}
+
+.crumbs a:hover {
+  color: var(--np-red-text);
+}
+
+.ctas {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-3);
 }
 
-/* Offices, printed as standing chips under a member's name. */
-.officeRow {
+.head {
+  gap: var(--space-3);
+}
+
+/* The overall score, on ink: the one figure the page asks you to read first. */
+.plate {
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+/* The tile's own colour: paper on ink in the design print, ink in the wire. */
+.plateValue {
+  color: inherit;
+}
+
+/* Unmeasured, the plate says so at the figure's size: the words are the reading. */
+.plateValue > span {
+  font-family: var(--np-font-display);
+  font-size: var(--text-4xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.plateBody {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.plateAxes {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.plateAxes > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-block-end: var(--np-rule-hair) solid currentColor;
+}
+
+.plateAxes dt {
+  font-size: var(--text-sm);
+}
+
+.plateAxes dd {
+  margin: 0;
+  font-family: var(--np-font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.plateAxes dd[data-band='none'] {
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  opacity: 0.75;
+}
+
+.plateTrack {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.plate .track {
+  border-color: currentColor;
+}
+
+.plate .scaleRow {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.figureTile {
+  justify-content: space-between;
+}
+
+/* Actions keep their own width inside a tile; only the figures fill it. */
+.figureTile > a,
+.closing > a,
+.footAsk > a,
+.source > a,
+.plate > a {
+  align-self: flex-start;
+}
+
+/* The ribbon's plate sits beside a headline that may be short: it keeps a
+   plate's height rather than a strip's. */
+.ribbonPlate {
+  min-block-size: 14rem;
+}
+
+.figureValue {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  font-size: clamp(var(--text-3xl), 3.2vw, var(--text-5xl));
+}
+
+.figureUnit {
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.figureNote {
+  font-size: var(--text-xs);
+}
+
+.context {
+  gap: var(--space-4);
+}
+
+.contextPair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-5);
+}
+
+/* A tile carrying a list or a board: the list sets its own rules. */
+.board {
+  gap: var(--space-4);
+}
+
+.footFigure {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.footFigureText {
+  display: grid;
+  flex: 1 1 14rem;
+  gap: var(--space-1);
+}
+
+.closing {
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.footAsk {
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+/* ---- the member's opening ------------------------------------------- */
+
+/* A full name runs longer than a house's: the display steps down a size so
+   two words stay on the notch rather than breaking letter by letter. */
+.memberDisplay {
+  max-inline-size: 18ch;
+  font-size: clamp(var(--text-4xl), 4.6vw, var(--text-6xl));
+}
+
+.offices {
+  gap: var(--space-4);
+}
+
+.officeList {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .office {
   display: inline-flex;
   align-items: baseline;
   gap: var(--space-2);
-  padding: 0.25em 0.7em;
+  padding: var(--space-1) var(--space-3);
   border: var(--np-rule-hair) solid var(--np-ink);
-  background: var(--np-paper-box);
-  font-family: var(--np-font-mono);
+  border-radius: var(--np-radius-pill);
   font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--np-ink);
+  font-weight: var(--font-weight-semibold);
 }
 
-/* The office that leads a member's line prints as an ink block. */
-.officeTop {
+.office[data-top] {
   background: var(--np-ink);
   color: var(--np-paper);
-  border-color: var(--np-ink);
 }
 
 .officePortfolio {
-  color: currentcolor;
-  opacity: 0.72;
+  font-weight: var(--font-weight-medium);
+  opacity: 0.8;
 }
 
-.faction {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.25em 0.7em;
-  background: var(--np-red);
-  color: var(--np-paper);
-  font-family: var(--np-font-display);
-  font-size: var(--text-sm);
-  font-weight: 800;
-}
-
-/* ---- The plate: overall score as an ink block ---- */
-.plate {
-  display: grid;
-  gap: var(--space-2);
-  padding: clamp(var(--space-4), 1.8vw, var(--space-6));
-  background: var(--np-ink);
-  color: var(--np-paper);
-  border-block-start: var(--np-rule-heavy) solid var(--np-red);
-}
-
-.plateLabel {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--np-paper) 62%, var(--np-ink));
-}
-
-.plateValue {
-  font-family: var(--np-font-display);
-  font-size: clamp(var(--text-5xl), 7vw, var(--text-7xl));
-  font-weight: 900;
-  line-height: 0.82;
-  letter-spacing: -0.05em;
-  font-variant-numeric: tabular-nums;
-}
-
-.plate[data-band='up'] .plateValue { color: var(--np-red); }
-.plate[data-band='none'] .plateValue {
-  color: color-mix(in srgb, var(--np-paper) 45%, var(--np-ink));
-}
-
-.plateNote {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  line-height: 1.5;
-  color: color-mix(in srgb, var(--np-paper) 72%, var(--np-ink));
-}
-
-.plateScale {
-  display: flex;
+.source {
   justify-content: space-between;
-  font-family: var(--np-font-mono);
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.sourceLine {
+  margin: 0;
+  font-family: var(--np-font-meta);
   font-size: var(--text-xs);
-  font-weight: 700;
-  color: color-mix(in srgb, var(--np-paper) 48%, var(--np-ink));
-  font-variant-numeric: tabular-nums;
+  color: var(--np-ink-soft);
 }
 
-/* ============================================================
- * INDEX BAND
- * ============================================================ */
-.rail {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-  border-block: var(--np-rule-heavy) solid var(--np-ink);
-}
-
-.railCell {
-  display: grid;
-  align-content: start;
-  gap: var(--space-1);
-  padding: clamp(var(--space-3), 1.4vw, var(--space-5));
-  border-inline-start: var(--np-rule-hair) solid var(--np-paper-edge);
-  transition: background-color var(--np-dur-snap) var(--np-ease);
-}
-
-.railCell:first-child {
-  border-inline-start: 0;
-  padding-inline-start: 0;
-}
-
-.railCell:hover {
-  background: var(--np-paper-box);
-}
-
-.railLabel {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--np-ink-faint);
-}
-
-.railValue {
-  font-family: var(--np-font-display);
-  font-size: clamp(var(--text-3xl), 3.4vw, var(--text-5xl));
-  font-weight: 900;
-  line-height: 0.9;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-}
-
-.railValue[data-accent='red'] { color: var(--np-red); }
-.railValue[data-accent='faint'] { color: var(--np-ink-faint); }
-
-.railNote {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  line-height: 1.45;
-  color: var(--np-ink-faint);
-}
-
-/* ============================================================
- * SIGNED METERS
- * ============================================================ */
-.meterGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  border-block-end: var(--np-rule) solid var(--np-ink);
-}
+/* ---- the signed meter -------------------------------------------------- */
 
 .meter {
   display: grid;
   gap: var(--space-2);
-  padding: clamp(var(--space-4), 1.8vw, var(--space-6));
-  border-inline-start: var(--np-rule-hair) solid var(--np-paper-edge);
-  border-block-start: var(--np-rule) solid var(--np-ink);
-}
-
-.meter:first-child {
-  border-inline-start: 0;
 }
 
 .meterHead {
@@ -365,34 +277,33 @@
 }
 
 .meterLabel {
-  font-family: var(--np-font-mono);
+  font-family: var(--np-font-meta);
   font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: var(--font-weight-semibold);
   color: var(--np-ink-soft);
 }
 
 .meterValue {
   font-family: var(--np-font-display);
   font-size: clamp(var(--text-3xl), 3vw, var(--text-4xl));
-  font-weight: 900;
-  line-height: 0.9;
-  letter-spacing: -0.03em;
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--leading-none);
   font-variant-numeric: tabular-nums;
 }
 
-.meter[data-band='up'] .meterValue { color: var(--np-red); }
+.meter[data-band='up'] .meterValue { color: var(--np-red-text); }
 .meter[data-band='down'] .meterValue { color: var(--np-ink); }
 .meter[data-band='flat'] .meterValue { color: var(--np-ink-soft); }
 .meter[data-band='none'] .meterValue { color: var(--np-ink-faint); }
 
 .track {
   position: relative;
-  block-size: 0.9rem;
-  border: var(--np-rule) solid var(--np-ink);
-  background: var(--np-paper-2);
+  display: block;
+  block-size: var(--space-3);
   overflow: hidden;
+  border: var(--np-rule-hair) solid var(--np-ink);
+  border-radius: var(--np-radius-pill);
+  background: var(--np-paper-2);
 }
 
 /* Anchored at zero and run out to the score: on a signed scale a bar that
@@ -405,9 +316,9 @@
   background: var(--np-red);
 }
 
-.meter[data-band='down'] .trackFill { background: var(--np-ink); }
-.meter[data-band='flat'] .trackFill { background: var(--np-ink-soft); }
-.meter[data-band='none'] .trackFill { background: transparent; }
+[data-band='down'] .trackFill { background: var(--np-ink); }
+[data-band='flat'] .trackFill { background: var(--np-ink-soft); }
+[data-band='none'] .trackFill { background: transparent; }
 
 .trackZero {
   position: absolute;
@@ -419,71 +330,61 @@
   opacity: 0.45;
 }
 
+/* Unmeasured: the track prints as dots on paper, never as an empty zero. */
 .trackEmpty {
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--np-paper-2) 0 4px,
-    color-mix(in srgb, var(--np-ink) 22%, transparent) 4px 6px
-  );
   border-color: var(--np-ink-faint);
+  background-color: var(--np-paper-2);
+  background-image: radial-gradient(circle, var(--np-ink-faint) 0 30%, transparent 32%);
+  background-size: var(--bento-cell) var(--bento-cell);
 }
 
 .scaleRow {
   display: flex;
   justify-content: space-between;
-  font-family: var(--np-font-mono);
+  font-family: var(--np-font-meta);
   font-size: var(--text-xs);
-  font-weight: 700;
   color: var(--np-ink-faint);
   font-variant-numeric: tabular-nums;
 }
 
 .meterNote {
-  font-family: var(--np-font-mono);
+  font-family: var(--np-font-meta);
   font-size: var(--text-xs);
-  font-weight: 700;
-  line-height: 1.5;
-  color: var(--np-ink-faint);
-}
-
-.meterMethod {
-  font-family: var(--np-font-body);
-  font-size: var(--text-sm);
-  line-height: 1.45;
+  line-height: var(--leading-snug);
   color: var(--np-ink-soft);
 }
 
-/* ============================================================
- * THE ROSTER
- * ============================================================ */
+.meterMethod {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  color: var(--np-ink-soft);
+}
+
+/* ---- the roster board ----------------------------------------------- */
+
 .controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  padding-block: var(--space-3);
-  border-block-end: var(--np-rule) solid var(--np-ink);
 }
 
 .search {
   flex: 1 1 14rem;
   min-inline-size: 0;
-  padding: 0.55em 0.8em;
-  border: var(--np-rule) solid var(--np-ink);
-  background: var(--np-paper-box);
-  font-family: var(--np-font-mono);
+  min-block-size: var(--space-11);
+  padding-inline: var(--space-4);
+  border: var(--np-rule-hair) solid var(--np-ink);
+  border-radius: var(--np-radius-pill);
+  background: var(--np-paper-2);
+  font: inherit;
   font-size: var(--text-sm);
-  font-weight: 700;
   color: var(--np-ink);
 }
 
 .search::placeholder {
   color: var(--np-ink-faint);
-}
-
-.search:focus-visible {
-  outline: var(--np-rule) solid var(--np-red);
-  outline-offset: 2px;
 }
 
 .chips {
@@ -493,56 +394,76 @@
 }
 
 .chip {
-  padding: 0.3em 0.75em;
+  min-block-size: var(--space-11);
+  padding-inline: var(--space-3);
   border: var(--np-rule-hair) solid var(--np-ink);
-  background: var(--np-paper);
-  font-family: var(--np-font-mono);
+  border-radius: var(--np-radius-pill);
+  background: var(--np-paper-box);
+  font: inherit;
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
   color: var(--np-ink);
   cursor: pointer;
-  transition: background-color var(--np-dur-snap) var(--np-ease);
+  transition: background-color var(--np-dur) var(--np-ease);
 }
 
 .chip:hover {
-  background: var(--np-paper-box);
+  background: var(--np-paper-2);
 }
 
 .chip[aria-pressed='true'] {
   background: var(--np-ink);
   color: var(--np-paper);
-  border-color: var(--np-ink);
 }
 
 .count {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--np-ink-faint);
-  font-variant-numeric: tabular-nums;
   margin-inline-start: auto;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  color: var(--np-ink-soft);
+  font-variant-numeric: tabular-nums;
 }
 
+/* The board scrolls under its own controls, so a hundred and twenty cards
+   never stretch the sheet beside them. */
 .roster {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-  border-block-end: var(--np-rule) solid var(--np-ink);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-3);
+  max-block-size: min(70svh, 44rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: var(--space-1);
+  padding-inline-end: var(--space-1);
+}
+
+.cabinet {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cabinet > li {
+  display: grid;
 }
 
 .member {
   display: grid;
   align-content: start;
-  gap: var(--space-2);
-  padding: clamp(var(--space-3), 1.4vw, var(--space-5));
-  border-block-start: var(--np-rule) solid var(--np-ink);
-  border-inline-start: var(--np-rule-hair) solid var(--np-paper-edge);
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--bento-cut);
+  background: var(--np-paper-2);
   color: var(--np-ink);
   text-decoration: none;
-  transition: background-color var(--np-dur-snap) var(--np-ease);
+  transition: background-color var(--np-dur) var(--np-ease);
 }
 
 .member:hover {
-  background: var(--np-paper-box);
+  background: var(--np-paper-edge);
 }
 
 .memberHead {
@@ -554,96 +475,82 @@
 
 .memberName {
   font-family: var(--np-font-display);
-  font-size: var(--text-lg);
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-snug);
 }
 
 .memberScore {
   font-family: var(--np-font-display);
-  font-size: var(--text-2xl);
-  font-weight: 900;
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--leading-none);
   font-variant-numeric: tabular-nums;
-  line-height: 1;
 }
 
-.memberScore[data-band='up'] { color: var(--np-red); }
+.memberScore[data-band='up'] { color: var(--np-red-text); }
 .memberScore[data-band='down'] { color: var(--np-ink); }
 .memberScore[data-band='flat'] { color: var(--np-ink-soft); }
 .memberScore[data-band='none'] { color: var(--np-ink-faint); }
 
-.memberLine {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--np-ink-soft);
+.memberLine,
+.memberFaction,
+.memberBasis {
   overflow: hidden;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.memberFaction {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--np-ink-faint);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.memberLine {
+  color: var(--np-ink-soft);
 }
 
 /* What the score rests on. Faint on purpose - it is a caveat, not a headline
    - but never absent, because the axes measured today are not the axes a
    reader assumes when they see a number next to a politician's name. */
+.memberFaction,
 .memberBasis {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 700;
   color: var(--np-ink-faint);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* A miniature of the signed track, so a roster reads as a field of positions
-   rather than 120 numbers. */
+   rather than a hundred and twenty numbers. */
 .memberTrack {
   position: relative;
-  block-size: 0.35rem;
-  border: var(--np-rule-hair) solid var(--np-ink);
-  background: var(--np-paper-2);
+  display: block;
+  block-size: var(--space-1);
+  margin-block-start: var(--space-1);
   overflow: hidden;
+  border-radius: var(--np-radius-pill);
+  background: var(--np-paper-box);
 }
 
-/* ============================================================
- * THE HOUSE AGAINST THE PUBLIC
- * ============================================================ */
+/* ---- the chamber against the public --------------------------------- */
+
 .matched {
   display: grid;
-  border-block-end: var(--np-rule) solid var(--np-ink);
+  gap: var(--space-2);
+  container-type: inline-size;
 }
 
 .matchedRow {
   display: grid;
-  grid-template-columns: minmax(0, 2.2fr) minmax(10rem, 1fr) minmax(10rem, 1fr) auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-3) var(--space-4);
-  padding: clamp(var(--space-3), 1.3vw, var(--space-4));
-  border-block-start: var(--np-rule) solid var(--np-ink);
-}
-
-.matchedRow:first-child {
-  border-block-start: var(--np-rule-heavy) solid var(--np-red);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--bento-cut);
+  background: var(--np-paper-2);
 }
 
 .matchedTitle {
   margin: 0;
   font-family: var(--np-font-display);
-  font-size: var(--text-lg);
-  font-weight: 900;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-snug);
 }
 
 .matchedLink {
@@ -652,20 +559,20 @@
 }
 
 .matchedLink:hover {
-  color: var(--np-red);
+  color: var(--np-red-text);
+  text-decoration: underline;
 }
 
 .matchedDate {
-  font-family: var(--np-font-mono);
+  font-family: var(--np-font-meta);
   font-size: var(--text-xs);
-  font-weight: 700;
   color: var(--np-ink-faint);
   font-variant-numeric: tabular-nums;
 }
 
 .tally {
   display: grid;
-  gap: 0.3em;
+  gap: var(--space-1);
 }
 
 .tallyHead {
@@ -673,9 +580,8 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
-  font-family: var(--np-font-mono);
+  font-family: var(--np-font-meta);
   font-size: var(--text-xs);
-  font-weight: 800;
   color: var(--np-ink-soft);
   font-variant-numeric: tabular-nums;
 }
@@ -684,10 +590,11 @@
    so the split reads without a legend. */
 .split {
   position: relative;
-  block-size: 0.55rem;
-  border: var(--np-rule-hair) solid var(--np-ink);
-  background: var(--np-paper-2);
+  display: block;
+  block-size: var(--space-2);
   overflow: hidden;
+  border-radius: var(--np-radius-pill);
+  background: var(--np-paper-box);
 }
 
 .splitFor {
@@ -709,11 +616,10 @@
 .verdict {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: 0.25em 0.7em;
-  font-family: var(--np-font-mono);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--np-radius-pill);
   font-size: var(--text-xs);
-  font-weight: 800;
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
 
@@ -729,33 +635,43 @@
 
 .verdictNone {
   border: var(--np-rule-hair) dashed var(--np-ink-faint);
-  color: var(--np-ink-faint);
+  color: var(--np-ink-soft);
 }
 
-/* ============================================================
- * REVIEWS
- * ============================================================ */
+@container (max-width: 40rem) {
+  .matchedRow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .matchedRow > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .verdict {
+    justify-self: start;
+  }
+}
+
+/* ---- reviews --------------------------------------------------------- */
+
+/* In the triptych's middle column the list stands over the form. */
 .reviewPanel {
   display: grid;
-  gap: clamp(var(--space-4), 2vw, var(--space-6));
-  grid-template-columns: minmax(0, 1fr) minmax(min(100%, 20rem), 0.7fr);
-  align-items: start;
+  gap: var(--space-5);
 }
 
 .reviewList {
   display: grid;
-  border-block-end: var(--np-rule) solid var(--np-ink);
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
 }
 
 .review {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-4) 0;
-  border-block-start: var(--np-rule-hair) solid var(--np-paper-edge);
-}
-
-.review:first-child {
-  border-block-start: var(--np-rule) solid var(--np-ink);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--bento-cut);
+  background: var(--np-paper-2);
 }
 
 .reviewHead {
@@ -763,67 +679,68 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-3);
-  font-family: var(--np-font-mono);
+  font-family: var(--np-font-meta);
   font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--np-ink-faint);
+  color: var(--np-ink-soft);
 }
 
 .reviewStars {
-  font-family: var(--np-font-mono);
   font-size: var(--text-base);
-  font-weight: 800;
-  color: var(--np-red);
   letter-spacing: 0.1em;
+  color: var(--np-red-text);
 }
 
 .reviewMine {
-  padding: 0.1em 0.5em;
+  padding: 0 var(--space-2);
+  border-radius: var(--np-radius-pill);
   background: var(--np-ink);
   color: var(--np-paper);
-  font-weight: 800;
 }
 
 .reviewBody {
   margin: 0;
-  font-family: var(--np-font-body);
-  font-size: var(--text-base);
-  line-height: 1.5;
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
   color: var(--np-ink-soft);
 }
 
 .form {
   display: grid;
   gap: var(--space-3);
-  padding: clamp(var(--space-4), 2vw, var(--space-6));
-  border: var(--np-rule) solid var(--np-ink);
-  background: var(--np-paper-box);
+  padding: var(--space-4);
+  border-radius: var(--bento-cut);
+  box-shadow: inset 0 0 0 var(--np-rule-hair) var(--np-ink);
+}
+
+.form > a {
+  justify-self: start;
 }
 
 .formTitle {
   margin: 0;
   font-family: var(--np-font-display);
-  font-size: var(--text-xl);
-  font-weight: 900;
-  letter-spacing: -0.02em;
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-bold);
 }
 
 .ratingRow {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
 .ratingButton {
-  inline-size: 2.4rem;
-  block-size: 2.4rem;
-  border: var(--np-rule) solid var(--np-ink);
-  background: var(--np-paper);
+  inline-size: var(--space-11);
+  block-size: var(--space-11);
+  border: var(--np-rule-hair) solid var(--np-ink);
+  border-radius: var(--bento-cut);
+  background: var(--np-paper-box);
   font-family: var(--np-font-display);
   font-size: var(--text-lg);
-  font-weight: 900;
+  font-weight: var(--font-weight-bold);
   color: var(--np-ink);
   cursor: pointer;
-  transition: background-color var(--np-dur-snap) var(--np-ease);
+  transition: background-color var(--np-dur) var(--np-ease);
 }
 
 .ratingButton:hover {
@@ -831,26 +748,22 @@
 }
 
 .ratingButton[aria-pressed='true'] {
-  background: var(--np-red);
   border-color: var(--np-red);
+  background: var(--np-red);
   color: var(--np-paper);
 }
 
 .textarea {
   min-block-size: 7rem;
-  padding: 0.6em 0.7em;
-  border: var(--np-rule) solid var(--np-ink);
-  background: var(--np-paper);
-  font-family: var(--np-font-body);
-  font-size: var(--text-base);
-  line-height: 1.5;
+  padding: var(--space-3);
+  border: var(--np-rule-hair) solid var(--np-ink);
+  border-radius: var(--bento-cut);
+  background: var(--np-paper-box);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
   color: var(--np-ink);
   resize: vertical;
-}
-
-.textarea:focus-visible {
-  outline: var(--np-rule) solid var(--np-red);
-  outline-offset: 2px;
 }
 
 .formFoot {
@@ -862,126 +775,68 @@
 }
 
 .formNote {
-  font-family: var(--np-font-mono);
+  font-family: var(--np-font-meta);
   font-size: var(--text-xs);
-  font-weight: 700;
-  line-height: 1.5;
-  color: var(--np-ink-faint);
+  line-height: var(--leading-snug);
+  color: var(--np-ink-soft);
 }
 
 .formError {
-  font-family: var(--np-font-mono);
+  font-family: var(--np-font-meta);
   font-size: var(--text-xs);
-  font-weight: 800;
-  color: var(--np-red);
+  font-weight: var(--font-weight-semibold);
+  color: var(--np-red-text);
 }
 
 .linkButton {
-  background: none;
-  border: 0;
+  min-block-size: var(--space-11);
   padding: 0;
-  font-family: var(--np-font-mono);
+  border: 0;
+  background: none;
+  font: inherit;
   font-size: var(--text-xs);
-  font-weight: 800;
-  color: var(--np-ink-faint);
+  color: var(--np-ink-soft);
   text-decoration: underline;
+  text-underline-offset: 0.2em;
   cursor: pointer;
 }
 
 .linkButton:hover {
-  color: var(--np-red);
+  color: var(--np-red-text);
 }
 
-/* ============================================================
- * EMPTY STATES
- * ============================================================ */
+/* ---- empty states ------------------------------------------------------ */
+
+/* Set as a notice on dotted paper rather than a vacancy: the list it stands
+   for exists, and says what will fill it. */
 .empty {
   display: grid;
   justify-items: start;
+  align-content: center;
   gap: var(--space-3);
-  padding: clamp(var(--space-6), 3vw, var(--space-12));
-  border: var(--np-rule) dashed var(--np-ink-faint);
-  background: var(--np-paper-2);
-}
-
-.emptyTitle {
-  margin: 0;
-  font-family: var(--np-font-display);
-  font-size: clamp(var(--text-lg), 2vw, var(--text-2xl));
-  font-weight: 900;
-  letter-spacing: -0.02em;
+  min-block-size: 12rem;
+  padding: var(--space-6);
+  border-radius: var(--bento-cut);
+  background-color: var(--np-paper-2);
+  background-image: radial-gradient(circle, var(--np-paper-edge) 0 28%, transparent 30%);
+  background-size: var(--bento-cell) var(--bento-cell);
 }
 
 .emptyBody {
   margin: 0;
-  font-family: var(--np-font-body);
-  font-size: var(--text-base);
-  line-height: 1.5;
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
   color: var(--np-ink-soft);
-  max-inline-size: 40rem;
-}
-
-/* ============================================================
- * CLOSING BAND
- * ============================================================ */
-.closing {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4) var(--space-8);
-  padding: clamp(var(--space-6), 3vw, var(--space-12));
-  background: var(--np-ink);
-  color: var(--np-paper);
-  border-block-start: var(--np-rule-masthead) solid var(--np-red);
-}
-
-.closingTitle {
-  margin: 0;
-  font-family: var(--np-font-display);
-  font-size: clamp(var(--text-2xl), 3.4vw, var(--text-5xl));
-  font-weight: 900;
-  line-height: 0.95;
-  letter-spacing: -0.04em;
-  max-inline-size: 32rem;
-}
-
-.closingBody {
-  margin: var(--space-2) 0 0;
-  font-family: var(--np-font-body);
-  font-size: var(--text-base);
-  line-height: 1.5;
-  color: color-mix(in srgb, var(--np-paper) 72%, var(--np-ink));
-  max-inline-size: 34rem;
-}
-
-/* ============================================================
- * NARROW
- * ============================================================ */
-@media (max-width: 900px) {
-  .heroGrid {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .railCell:first-child {
-    padding-inline-start: clamp(var(--space-3), 1.4vw, var(--space-5));
-  }
-
-  .matchedRow {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .reviewPanel {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .member,
-  .railCell,
   .chip,
   .ratingButton {
     transition: none;
   }
+}
+
+.reviews {
+  gap: var(--space-4);
 }

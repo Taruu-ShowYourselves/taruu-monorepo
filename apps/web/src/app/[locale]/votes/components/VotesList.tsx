@@ -2,19 +2,27 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { NewsButton, VoteWidget, TallyBar } from '@/components/press';
+import { KNESSET_SCOPE, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { CIVIC_FEED_COPY } from '@sync/civic/press/CivicFeed.copy';
+import { CIVIC_VOTES_INDEX_COPY } from '@sync/civic/press/CivicVotesIndex.copy';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { Figure } from '@/components/press/bento/parts';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Tile } from '@/components/press/bento/Tile';
+import { BigFigure, Cta, ctaClass, Kicker, Lede, Tag } from '@/components/press/bento/type';
+import kit from '@/components/press/bento/Bento.module.css';
+import { VoteWidget, TallyBar } from '@/components/press';
 import { MunicipalityLink } from '@/components/uikit/municipality-link';
 import { useLiveTallies } from '@/hooks/useLiveTallies';
+import { hasLaunched } from '@/lib/launch';
 import type { VoteFilter } from './types';
-import type { Locale } from '@/lib/i18n';
-import { localePrefix } from '@/lib/i18n';
+import { localePrefix, navHref, type Locale } from '@/lib/i18n';
 import styles from './VotesList.module.css';
-import { KNESSET_SCOPE, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 
 // Number of votes revealed per "Load More" click
 const PAGE_SIZE = 6;
-
-const WHATSAPP_LINK = WHATSAPP_FOUNDERS_LINK;
 
 interface ListCopy {
   liveKicker: string;
@@ -39,7 +47,6 @@ interface ListCopy {
   emptyTitle: string;
   emptyTitleFor: (municipality: string) => string;
   emptyText: string;
-  ctaGlyph: string;
   ctaLabel: string;
 }
 
@@ -69,7 +76,6 @@ const COPY: Record<Locale, ListCopy> = {
     emptyTitleFor: (municipality) => `עוד אין הצבעות פתוחות ב${municipality}.`,
     emptyText:
       'ההצבעה הראשונה נפתחת 04.08.26, בכל הארץ בבת אחת. הצטרפו לוואטסאפ לעדכון ביום הפתיחה.',
-    ctaGlyph: '←',
     ctaLabel: 'קבוצת המייסדים',
   },
   en: {
@@ -97,7 +103,6 @@ const COPY: Record<Locale, ListCopy> = {
     emptyTitleFor: (municipality) => `No open votes in ${municipality} yet.`,
     emptyText:
       'The first vote opens 04.08.26, nationwide at once. Join the WhatsApp group for an update on opening day.',
-    ctaGlyph: '→',
     ctaLabel: "Founders' group",
   },
 };
@@ -318,10 +323,23 @@ export function VotesList({ filter, municipality, locale = 'he' }: VotesListProp
     return () => controller.abort();
   }, [municipality, locale]);
 
-  if (isLoading) {
-    return (
-      <section className={styles.votesList}>
-        <div className={styles.container}>
+  const c = CIVIC_VOTES_INDEX_COPY[locale];
+  const plate = BENTO_COPY[locale].plates.find((p) => p.src.includes('route-local')) ?? BENTO_COPY[locale].slab;
+  const filterLabel = {
+    all: c.hero.filterAll,
+    active: c.hero.filterActive,
+    ended: c.hero.filterEnded,
+    pending: c.hero.filterPending,
+  }[filter];
+  const empty = !isLoading && !error && filteredVotes.length === 0;
+  // The slab's surface follows its state: the empty edition is an ask on ink,
+  // an error a note on paper, the list itself bare cards on the sheet.
+  const slabKind = empty ? 'ink' : error && !isLoading ? 'paper' : 'bare';
+
+  return (
+    <Sheet composition="notch" label={c.votes.listLabel}>
+      <Tile area="slab" kind={slabKind} mark={1} className={styles.slab}>
+        {isLoading ? (
           <div className={styles.grid} aria-busy="true" aria-label={t.loadingAria}>
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className={styles.skeletonCard}>
@@ -340,23 +358,13 @@ export function VotesList({ filter, municipality, locale = 'he' }: VotesListProp
               </div>
             ))}
           </div>
-        </div>
-      </section>
-    );
-  }
-
-  return (
-    <section className={styles.votesList}>
-      <div className={styles.container}>
-        {error && (
+        ) : error ? (
           <div className={styles.errorBanner} role="alert">
             <span aria-hidden className={styles.bannerTick} />
             <span>{error}</span>
           </div>
-        )}
-
-        {error ? null : filteredVotes.length === 0 ? (
-          <EmptyState municipality={municipality} locale={locale} />
+        ) : empty ? (
+          <EmptyState municipality={municipality} filter={filter} locale={locale} />
         ) : (
           <div className={styles.grid}>
             {visibleVotes.map((vote) =>
@@ -371,7 +379,6 @@ export function VotesList({ filter, municipality, locale = 'he' }: VotesListProp
                     totalLabel={`${vote.participantCount.toLocaleString('he-IL')} ${t.votesUnit}`}
                     href={`${localePrefix(locale)}/votes/${vote.id}`}
                   />
-                  <p className={styles.trustNote}>{t.trustNote}</p>
                 </div>
               ) : (
                 <RecordCard key={vote.id} vote={vote} locale={locale} />
@@ -380,61 +387,101 @@ export function VotesList({ filter, municipality, locale = 'he' }: VotesListProp
           </div>
         )}
 
-        {/* Load More */}
-        {hasMore && (
+        {hasMore && !isLoading ? (
           <div className={styles.loadMore}>
-            <NewsButton
-              variant="outline"
-              size="lg"
+            <button
+              type="button"
+              className={ctaClass}
+              data-tone="secondary"
               onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
             >
               {t.loadMore}
-            </NewsButton>
+            </button>
           </div>
-        )}
-      </div>
-    </section>
+        ) : null}
+      </Tile>
+
+      <Tile area="a" kind="spot" mark={2} labelledBy="votes-count">
+        <Tag dot>
+          <span id="votes-count">
+            {filterLabel} · {municipality ?? c.hero.nationwide}
+          </span>
+        </Tag>
+        <BigFigure>
+          <Figure
+            value={isLoading || error ? null : filteredVotes.length}
+            locale={locale}
+            withheld={isLoading ? c.votes.loading : c.votes.notLoaded}
+          />
+        </BigFigure>
+        <Lede>{c.votes.countLabel}</Lede>
+      </Tile>
+
+      <Tile area="b" kind="media" mark={3} className={styles.plate}>
+        <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />
+      </Tile>
+
+      <Tile area="c" kind="paper" mark={4}>
+        <Kicker>{c.votes.trustKicker}</Kicker>
+        <Lede>{t.trustNote}</Lede>
+        <div className={styles.actions}>
+          <Cta href={navHref(locale, 'votes/archive')} tone="secondary" onward>
+            {c.votes.archiveCta}
+          </Cta>
+        </div>
+      </Tile>
+    </Sheet>
   );
 }
 
 /**
- * Pre-launch empty state as press furniture: ink-boxed dispatch with dateline,
- * the nationwide opening moment and a WhatsApp CTA.
+ * The empty edition, as the slab's ink ask. Before the national opening it
+ * names the date and the founders' group; once voting is open it says the
+ * edition is empty and offers to raise a topic.
  */
 function EmptyState({
   municipality,
+  filter,
   locale,
 }: {
   municipality: string | null;
+  filter: VoteFilter;
   locale: Locale;
 }) {
   const t = COPY[locale];
+  const c = CIVIC_VOTES_INDEX_COPY[locale].votes;
+  const launched = hasLaunched(Date.now());
+  const title =
+    filter === 'ended'
+      ? c.emptyEnded
+      : filter === 'pending'
+        ? c.emptyPending
+        : municipality
+          ? t.emptyTitleFor(municipality)
+          : t.emptyTitle;
+
   return (
     <div className={styles.emptyState}>
       <div className={styles.emptyHead}>
-        <span className={styles.emptyKicker}>
-          <span className={styles.emptyDot} aria-hidden />
-          {t.emptyKicker}
-        </span>
-        <span className={styles.emptyDate}>04.08.26</span>
+        <Tag dot>{launched ? c.emptyKickerLive : t.emptyKicker}</Tag>
+        {launched ? null : <span className={styles.emptyDate}>04.08.26</span>}
       </div>
 
-      <h2 className={styles.emptyTitle}>
-        {municipality ? t.emptyTitleFor(municipality) : t.emptyTitle}
-      </h2>
+      <h2 className={styles.emptyTitle}>{title}</h2>
 
-      <p className={styles.emptyText}>{t.emptyText}</p>
+      <Lede className={styles.emptyText}>{launched ? c.emptyTextLive : t.emptyText}</Lede>
 
-      <NewsButton
-        href={WHATSAPP_LINK}
-        target="_blank"
-        rel="noopener noreferrer"
-        variant="red"
-        size="lg"
-        trailing={<span aria-hidden>{t.ctaGlyph}</span>}
-      >
-        {t.ctaLabel}
-      </NewsButton>
+      <div className={styles.actions}>
+        {launched ? (
+          <Cta href={navHref(locale, 'votes/create')} tone="secondary" onward>
+            {CIVIC_FEED_COPY[locale].reader.emptyCta}
+          </Cta>
+        ) : (
+          <Cta href={WHATSAPP_FOUNDERS_LINK} tone="secondary" external onward>
+            {t.ctaLabel}
+          </Cta>
+        )}
+      </div>
     </div>
   );
 }

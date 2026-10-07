@@ -1,13 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type {
   CouncilMetric,
   PublicCouncilProfile,
 } from '@sync/shared/contracts';
 import { CIVIC_TIME_ZONE } from '@sync/shared';
+import { BENTO_COPY, type BentoPlate } from '@sync/civic/press/Bento.copy';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { Figure } from '@/components/press/bento/parts';
+import { BigFigure, Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
+import kit from '@/components/press/bento/Bento.module.css';
 import type { Locale } from '@/lib/i18n';
 import { localePath } from '@/lib/i18n';
 import styles from './page.module.css';
@@ -164,13 +172,36 @@ function formatDate(t: CouncilCopy, value: string): string {
   return Number.isNaN(date.getTime()) ? value : dateFormatter(t).format(date);
 }
 
+
+/** The six metric cards take the mosaic's six cells, in the contract's order. */
+const METRIC_AREAS = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
+
+/** The council counter plate, by its file, so its alt text is the kit's own. */
+const councilPlateOf = (edition: Locale): BentoPlate => {
+  const b = BENTO_COPY[edition];
+  return b.plates.find((plate) => plate.src.endsWith('route-local.webp')) ?? b.slab;
+};
+
+/** A plate printed as a riso field filling its media tile. */
+function Plate({ plate }: { plate: BentoPlate }) {
+  return <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} className={kit.field} />;
+}
+
 function MetricCard({
   metric,
   label,
+  area,
+  mark,
+  id,
+  edition,
   t,
 }: {
   metric: CouncilMetric;
   label: string;
+  area: string;
+  mark: number;
+  id: string;
+  edition: Locale;
   t: CouncilCopy;
 }) {
   const stateLabel =
@@ -181,32 +212,28 @@ function MetricCard({
         : t.statusFresh;
 
   return (
-    <article className={styles.metricCard}>
-      <div className={styles.metricTopline}>
-        <h2>{label}</h2>
-        <span className={styles[metric.status]}>{stateLabel}</span>
+    <Tile area={area} kind="paper" mark={mark} as="article" labelledBy={id} className={styles.metric}>
+      <div className={styles.metricTop}>
+        <TitleSm as="h3" id={id}>
+          {label}
+        </TitleSm>
+        <span className={styles.status} data-status={metric.status}>
+          {stateLabel}
+        </span>
       </div>
-      <p className={styles.metricValue}>
-        {metric.value === null
-          ? '-'
-          : new Intl.NumberFormat(t.dateLocale).format(metric.value)}
-      </p>
-      {metric.status === 'unavailable' ? (
-        <p className={styles.unavailableCopy}>{t.unavailableCopy}</p>
-      ) : null}
+      <BigFigure className={styles.metricValue}>
+        <Figure value={metric.value} locale={edition} withheld={t.statusUnavailable} />
+      </BigFigure>
+      {metric.status === 'unavailable' ? <Lede>{t.unavailableCopy}</Lede> : null}
       <details className={styles.definition}>
         <summary>{t.definitionSummary}</summary>
         <p>{metric.definition}</p>
       </details>
       {metric.source ? (
-        <div className={styles.source}>
+        <p className={styles.source}>
           <span>{t.sourcePrefix}</span>
           {metric.source.url ? (
-            <a
-              href={metric.source.url}
-              target="_blank"
-              rel="noreferrer"
-            >
+            <a href={metric.source.url} target="_blank" rel="noreferrer">
               {metric.source.name}
             </a>
           ) : (
@@ -222,56 +249,90 @@ function MetricCard({
             {t.updated}
             {formatDate(t, metric.source.updatedAt)}
           </span>
-        </div>
+        </p>
       ) : (
         <p className={styles.source}>{t.noSource}</p>
       )}
-    </article>
+    </Tile>
   );
 }
 
-function LoadingState({ locale, t }: { locale: Locale; t: CouncilCopy }) {
+/** The opening's shape while the profile loads: the plate, and the tiles to come. */
+function LoadingState({ edition, t }: { edition: Locale; t: CouncilCopy }) {
   return (
-    <main
-      className={styles.shell}
-      dir={locale === 'he' ? 'rtl' : 'ltr'}
-      aria-busy="true"
-      aria-label={t.loadingAria}
-    >
-      <p className={styles.eyebrow}>{t.eyebrow}</p>
-      <div className={styles.loadingTitle} />
-      <div className={styles.metricsGrid}>
-        {Array.from({ length: 6 }, (_, index) => (
-          <div className={styles.loadingCard} key={index} />
-        ))}
-      </div>
-    </main>
+    <BentoMain page="council">
+      <Sheet composition="split" height="opening" label={t.eyebrow}>
+        <Tile area="slab" kind="media" mark={1}>
+          <Plate plate={councilPlateOf(edition)} />
+          <Notch corner="bottom-start" mark={2}>
+            <Tag dot>{t.eyebrow}</Tag>
+            <span className={styles.skeletonTitle} aria-hidden />
+          </Notch>
+        </Tile>
+        <Tile area="a" kind="paper" mark={3}>
+          <div className={styles.skeleton} role="status" aria-busy="true" aria-label={t.loadingAria}>
+            <span className={styles.skeletonLine} />
+            <span className={styles.skeletonLine} />
+            <span className={styles.skeletonLine} />
+          </div>
+        </Tile>
+        <Tile area="text" kind="paper" mark={4}>
+          <span className={styles.skeletonBlock} aria-hidden />
+        </Tile>
+        <Tile area="b" kind="paper" mark={5}>
+          <span className={styles.skeletonBlock} aria-hidden />
+        </Tile>
+      </Sheet>
+    </BentoMain>
   );
 }
 
+/** Not found, or not loaded: what happened, in words, and the way back. */
 function MessageState({
   title,
   children,
-  locale,
+  edition,
   t,
 }: {
   title: string;
   children: React.ReactNode;
-  locale: Locale;
+  edition: Locale;
   t: CouncilCopy;
 }) {
   return (
-    <main className={styles.shell} dir={locale === 'he' ? 'rtl' : 'ltr'}>
-      <section className={styles.message} role="status">
-        <p className={styles.eyebrow}>{t.eyebrow}</p>
-        <h1>{title}</h1>
-        <p>{children}</p>
-        <Link href={localePath(locale)}>{t.backHome}</Link>
-      </section>
-    </main>
+    <BentoMain page="council">
+      <Sheet composition="notch" height="opening" label={title}>
+        <Tile area="slab" kind="media" mark={1}>
+          <Plate plate={councilPlateOf(edition)} />
+          <Notch corner="bottom-start" mark={2}>
+            <Tag dot>{t.eyebrow}</Tag>
+            <Display className={styles.name}>{title}</Display>
+          </Notch>
+        </Tile>
+        <Tile area="a" kind="paper" mark={3}>
+          <div role="status">
+            <Lede>{children}</Lede>
+          </div>
+        </Tile>
+        <Tile area="b" kind="media" mark={4}>
+          <Plate plate={BENTO_COPY[edition].rail} />
+        </Tile>
+        <Tile area="c" kind="paper" mark={5}>
+          <Cta href={localePath(edition)} tone="secondary" onward>
+            {t.backHome}
+          </Cta>
+        </Tile>
+      </Sheet>
+    </BentoMain>
   );
 }
 
+/**
+ * One council's public profile (docs/SITE_BENTO.md §5): a `split` opening
+ * (the name on the council plate, the intro, the links, the privacy note)
+ * over a `mosaic` of its six aggregate metrics. Aggregates only: the API's
+ * contract carries no person, and this page prints nothing it does not read.
+ */
 export function CouncilPublicPage({
   identifier,
   locale,
@@ -317,17 +378,17 @@ export function CouncilPublicPage({
     return () => controller.abort();
   }, [identifier, locale, router]);
 
-  if (state.kind === 'loading') return <LoadingState locale={edition} t={t} />;
+  if (state.kind === 'loading') return <LoadingState edition={edition} t={t} />;
   if (state.kind === 'not-found') {
     return (
-      <MessageState title={t.notFoundTitle} locale={edition} t={t}>
+      <MessageState title={t.notFoundTitle} edition={edition} t={t}>
         {t.notFoundBody}
       </MessageState>
     );
   }
   if (state.kind === 'error') {
     return (
-      <MessageState title={t.errorTitle} locale={edition} t={t}>
+      <MessageState title={t.errorTitle} edition={edition} t={t}>
         {t.errorBody}
       </MessageState>
     );
@@ -335,42 +396,65 @@ export function CouncilPublicPage({
 
   const { profile } = state;
   const metrics = Object.entries(profile.metrics) as [MetricKey, CouncilMetric][];
+  const empty =
+    profile.metrics.registeredUsers.value === 0 &&
+    profile.metrics.communityManagers.value === 0 &&
+    profile.metrics.relevantVotes.value === 0;
 
   return (
-    <main className={styles.shell} dir={edition === 'he' ? 'rtl' : 'ltr'}>
-      <header className={styles.hero}>
-        <p className={styles.eyebrow}>{t.eyebrow}</p>
-        <h1>{profile.council.name}</h1>
-        <p className={styles.intro}>{t.intro}</p>
-        <p className={styles.generated}>
-          {t.generatedAt(formatDate(t, profile.generatedAt))}
-        </p>
-      </header>
+    <BentoMain page="council">
+      <Sheet composition="split" height="opening" label={profile.council.name}>
+        <Tile area="slab" kind="media" mark={1}>
+          <Plate plate={councilPlateOf(edition)} />
+          <Notch corner="bottom-start" mark={2}>
+            <Tag dot>{t.eyebrow}</Tag>
+            <Display className={styles.name}>{profile.council.name}</Display>
+          </Notch>
+        </Tile>
+        <Tile area="a" kind="paper" mark={3} className={styles.intro}>
+          <Lede>{t.intro}</Lede>
+          <Kicker>{t.generatedAt(formatDate(t, profile.generatedAt))}</Kicker>
+        </Tile>
+        <Tile area="text" kind="paper" mark={4} as="nav" label={t.linksAria} className={styles.links}>
+          <Cta href={profile.links.votes} onward>
+            {t.allVotes}
+          </Cta>
+          <Cta href={profile.links.civicSpace} tone="secondary">
+            {t.civicSpace}
+          </Cta>
+        </Tile>
+        <Tile area="b" kind="ink" mark={5} as="aside" label={t.privacyAria}>
+          <TitleSm as="p">{t.privacyTitle}</TitleSm>
+          <Lede>{t.privacyBody}</Lede>
+        </Tile>
+      </Sheet>
 
-      <section className={styles.metricsGrid} aria-label={t.metricsAria}>
-        {metrics.map(([key, metric]) => (
-          <MetricCard key={key} label={t.labels[key]} metric={metric} t={t} />
+      <Sheet composition="mosaic" label={t.metricsAria}>
+        <Tile area="head" kind="bare" mark={1} className={styles.metricsHead}>
+          <Title>{t.metricsAria}</Title>
+          {empty ? (
+            <section className={styles.empty} aria-label={t.emptyAria}>
+              <TitleSm as="h3">{t.emptyTitle}</TitleSm>
+              <Lede>{t.emptyBody}</Lede>
+            </section>
+          ) : null}
+        </Tile>
+        {metrics.map(([key, metric], index) => (
+          <MetricCard
+            key={key}
+            id={`council-metric-${key}`}
+            area={METRIC_AREAS[index] ?? 'f'}
+            mark={index + 2}
+            label={t.labels[key]}
+            metric={metric}
+            edition={edition}
+            t={t}
+          />
         ))}
-      </section>
-
-      {profile.metrics.registeredUsers.value === 0 &&
-      profile.metrics.communityManagers.value === 0 &&
-      profile.metrics.relevantVotes.value === 0 ? (
-        <section className={styles.empty} aria-label={t.emptyAria}>
-          <h2>{t.emptyTitle}</h2>
-          <p>{t.emptyBody}</p>
-        </section>
-      ) : null}
-
-      <nav className={styles.actions} aria-label={t.linksAria}>
-        <Link href={profile.links.votes}>{t.allVotes}</Link>
-        <Link href={profile.links.civicSpace}>{t.civicSpace}</Link>
-      </nav>
-
-      <aside className={styles.privacy} aria-label={t.privacyAria}>
-        <strong>{t.privacyTitle}</strong>
-        <span>{t.privacyBody}</span>
-      </aside>
-    </main>
+        <Tile area="tall" kind="media" mark={metrics.length + 2}>
+          <Plate plate={BENTO_COPY[edition].rail} />
+        </Tile>
+      </Sheet>
+    </BentoMain>
   );
 }

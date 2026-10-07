@@ -3,18 +3,21 @@
  * ============================================================ */
 
 .agenda {
+  /* The agenda sizes itself to the tile it sits in, not to the viewport. */
+  container-type: inline-size;
   display: grid;
   gap: clamp(var(--space-8), 3.5vw, var(--space-16));
 }
 
 /* --- One sitting --- */
 
-/* Wayfinding for a very long river: each sitting pins its own dateline just
-   under the masthead (--np-nav-h is the dock's height) until the next sitting
-   pushes it out. Opaque paper so entries slide beneath it, not through it. */
+/* Wayfinding for a very long river: each sitting pins its own dateline to
+   the top of the viewport (the bento bar scrolls away with the page) until
+   the next sitting pushes it out. Opaque paper so entries slide beneath it,
+   not through it. */
 .sessionTicker {
   position: sticky;
-  inset-block-start: var(--np-nav-h);
+  inset-block-start: 0;
   z-index: 2;
   display: flex;
   align-items: baseline;
@@ -83,9 +86,10 @@
   border-block-start: var(--np-rule) solid var(--np-ink);
 }
 
-/* Wide broadsheet: halve the column's length. Grid keeps every row's
-   hairline on a shared baseline across the gap. */
-@media (min-width: 64rem) {
+/* Wide broadsheet: halve the column's length once the tile is wide enough
+   for two readable columns. Grid keeps every row's hairline on a shared
+   baseline across the gap. */
+@container (min-width: 52rem) {
   .itemList {
     display: grid;
     grid-template-columns: 1fr 1fr;

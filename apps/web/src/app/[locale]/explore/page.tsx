@@ -1,18 +1,25 @@
 import type { Metadata } from 'next';
-import { Masthead, Ticker } from '@/components/press';
-import { ActNow, Colophon } from '@/components/press/sections';
+import Link from 'next/link';
+import { BENTO_COPY, topicsLabelOf } from '@sync/civic/press/Bento.copy';
+import { CIVIC_EXPLORE_COPY } from '@sync/civic/press/CivicExplore.copy';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { MapField } from '@/components/press/bento/MapField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile, type TileKind } from '@/components/press/bento/Tile';
+import { Arrow, Figure } from '@/components/press/bento/parts';
+import { BigFigure, Display, Lede, Tag } from '@/components/press/bento/type';
 import { getActiveVotesWithOptions, countRegisteredUsers } from '@/lib/supabase/db';
-import type { Locale } from '@/lib/i18n';
+import { localePrefix, type Locale } from '@/lib/i18n';
+import { mapReadings } from '@/server/read/map-readings';
 import { buildExploreEdition, getMoneyStats } from './data';
 import { ExploreRail } from './components/ExploreRail';
-import { PulseStrip } from './components/PulseStrip';
 import { NowDecidingDesk } from './components/NowDecidingDesk';
 import { MuniIndex } from './components/MuniIndex';
 import { KnessetStrip } from './components/KnessetStrip';
 import { MoneyDesk } from './components/MoneyDesk';
 import { MechanismTiles } from './components/MechanismTiles';
-import { JoinSlotRow } from './components/JoinSlotRow';
-import styles from './page.module.css';
+import { JoinDesk } from './components/JoinDesk';
+import sheet from './components/ExploreSheets.module.css';
 
 // Cached edition: refreshes every 5 minutes like home/knesset/municipality -
 // zero Supabase load per request.
@@ -33,63 +40,65 @@ const METADATA: Record<Locale, Metadata> = {
   },
 };
 
-interface ExplorePageCopy {
-  kicker: string;
-  headline: string;
-  headlineRed: string;
-  standfirst: string;
-  railItems: { id: string; label: string }[];
-}
-
-const COPY: Record<Locale, ExplorePageCopy> = {
-  he: {
-    kicker: 'המפתח · THE FULL INDEX',
-    headline: 'סדר היום',
-    headlineRed: 'המלא.',
-    standfirst:
-      'כל מה שמודפס במערכת - כל הצבעה חיה, כל דסק מקומי, כל שקל בקרן - בעמוד אחד. מסודר לפי מה שאתם מחפשים, לא לפי מבנה האתר.',
-    railItems: [
-      { id: 'now-deciding', label: 'חי' },
-      { id: 'muni-index', label: 'רשויות' },
-      { id: 'knesset-strip', label: 'כנסת' },
-      { id: 'money-desk', label: 'הכסף' },
-      { id: 'mechanism', label: 'המנגנון' },
-      { id: 'act-now', label: 'הצטרפות' },
-    ],
-  },
-  en: {
-    kicker: 'The key · THE FULL INDEX',
-    headline: 'The agenda,',
-    headlineRed: 'in full.',
-    standfirst:
-      'Everything the desk prints - every live vote, every local desk, every shekel in the fund - on one page. Ordered by what you are looking for, not by the site structure.',
-    railItems: [
-      { id: 'now-deciding', label: 'Live' },
-      { id: 'muni-index', label: 'Municipalities' },
-      { id: 'knesset-strip', label: 'Knesset' },
-      { id: 'money-desk', label: 'The money' },
-      { id: 'mechanism', label: 'The mechanism' },
-      { id: 'act-now', label: 'Join' },
-    ],
-  },
-};
-
 interface ExplorePageProps {
   params: Promise<{ locale: Locale }>;
 }
 
-export async function generateMetadata({
-  params,
-}: ExplorePageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: ExplorePageProps): Promise<Metadata> {
   const { locale } = await params;
   return METADATA[locale];
 }
 
+interface PulseTileProps {
+  readonly area: string;
+  readonly kind: TileKind;
+  readonly mark: number;
+  readonly locale: Locale;
+  readonly label: string;
+  readonly value: number | null;
+  readonly withheld: string;
+  /** Printed before a live figure (the ₪ glyph). */
+  readonly unit?: string;
+  readonly href?: string;
+}
+
+/** One pulse figure: live or withheld, its label the way on when it has one. */
+function PulseTile({
+  area,
+  kind,
+  mark,
+  locale,
+  label,
+  value,
+  withheld,
+  unit,
+  href,
+}: PulseTileProps) {
+  return (
+    <Tile area={area} kind={kind} mark={mark} className={sheet.pulse}>
+      <BigFigure className={sheet.pulseFigure}>
+        {value !== null && unit ? <span className={sheet.pulseUnit}>{unit}</span> : null}
+        <Figure value={value} locale={locale} withheld={withheld} />
+      </BigFigure>
+      {href ? (
+        <Link href={href} className={sheet.pulseLink}>
+          {label}
+          <Arrow />
+        </Link>
+      ) : (
+        <Lede>{label}</Lede>
+      )}
+    </Tile>
+  );
+}
+
 /**
- * /explore - the newsroom floor plan. The homepage is the front page; this is
- * the full standing index of everything the paper covers, ordered by visitor
- * intent: see it live → near you → the country → the money → the mechanism →
- * join. Public end to end; the only gated acts (vote / create / dashboard)
+ * /explore - the newsroom floor plan (docs/SITE_BENTO.md §5, Civic). The
+ * homepage is the front page; this is the full standing index of everything
+ * the paper covers, ordered by visitor intent: see it live → near you → the
+ * country → the money → the mechanism → join. The opening is a `mosaic`:
+ * the title and the section index over the network's pulse, beside the live
+ * map. Public end to end; the only gated acts (vote / create / dashboard)
  * bounce through /sign-in?redirect=… on their own pages.
  *
  * One page, one votes query (S3/S4/S5 all derive from it); every server
@@ -98,71 +107,115 @@ export async function generateMetadata({
 export default async function ExplorePage({ params }: ExplorePageProps) {
   const { locale } = await params;
 
-  const [votes, money, registered] = await Promise.all([
+  const [votes, money, registered, map] = await Promise.all([
     getActiveVotesWithOptions().catch(() => []),
     getMoneyStats().catch(() => null),
     countRegisteredUsers().catch(() => null),
+    mapReadings(),
   ]);
 
   const edition = buildExploreEdition(votes);
-  const t = COPY[locale];
+  const t = CIVIC_EXPLORE_COPY[locale];
+  const b = BENTO_COPY[locale];
+  const growth = money?.weeklyGrowth ?? null;
+  const growthPct = growth === null ? null : Math.round(Math.abs(growth) * 100);
+  const growthLine =
+    growth === null
+      ? t.growthKicker
+      : growth === 0
+        ? t.growthFlat
+        : growth > 0
+          ? t.growthMore
+          : t.growthLess;
 
   return (
-    <div className="np-page">
-      <Masthead locale={locale} />
-      <Ticker locale={locale} />
+    <BentoMain page="explore">
+      <Sheet composition="mosaic" height="opening" label={t.openingLabel}>
+        <Tile area="head" kind="bare" mark={1} className={sheet.head}>
+          <Tag dot>{t.kicker}</Tag>
+          <Display>
+            {t.headline} <span className={sheet.accent}>{t.headlineRed}</span>
+          </Display>
+          <Lede className={sheet.standfirst}>{t.standfirst}</Lede>
+        </Tile>
 
-      <main className={styles.page}>
-        {/* S1 - title + standing index rail */}
-        <header className={styles.hero} aria-labelledby="explore-headline">
-          <div className={styles.heroInner}>
-            <span className={styles.kicker}>
-              <span aria-hidden className={styles.kickerTick} />
-              {t.kicker}
-            </span>
-            <h1 id="explore-headline" className={styles.headline}>
-              {t.headline} <span className={styles.red}>{t.headlineRed}</span>
-            </h1>
-            <p className={styles.standfirst}>
-              {t.standfirst}
-            </p>
-          </div>
-        </header>
-
-        <ExploreRail items={t.railItems} locale={locale} />
-
-        {/* S2 - הדופק */}
-        <PulseStrip
+        <PulseTile
+          area="a"
+          kind="paper"
+          mark={2}
           locale={locale}
-          registered={registered}
-          activeVotes={edition.activeVotes}
-          municipalitiesLive={edition.municipalitiesLive}
-          totalRaisedIls={money?.totalRaisedIls ?? null}
-          weeklyGrowth={money?.weeklyGrowth ?? null}
+          label={t.registeredLabel}
+          value={registered}
+          withheld={t.withheld}
+        />
+        <PulseTile
+          area="b"
+          kind="spot"
+          mark={3}
+          locale={locale}
+          label={t.activeVotesLabel}
+          value={edition.activeVotes}
+          withheld={t.withheld}
+          href={`${localePrefix(locale)}/votes`}
+        />
+        <PulseTile
+          area="c"
+          kind="paper"
+          mark={4}
+          locale={locale}
+          label={t.municipalitiesLabel}
+          value={edition.municipalitiesLive}
+          withheld={t.withheld}
+        />
+        <PulseTile
+          area="d"
+          kind="ink"
+          mark={5}
+          locale={locale}
+          label={t.fundLabel}
+          value={money === null ? null : Math.round(money.totalRaisedIls)}
+          withheld={t.withheld}
+          unit="₪"
+          href={`${localePrefix(locale)}/treasury`}
         />
 
-        {/* S3 - מכריעים עכשיו */}
-        <NowDecidingDesk locale={locale} topics={edition.nowDeciding} />
+        <Tile area="e" kind="paper" mark={6} className={sheet.pulse}>
+          <BigFigure className={sheet.pulseFigure}>
+            {growth !== null && growth !== 0 ? (
+              <span className={sheet.pulseUnit} aria-hidden>
+                {growth > 0 ? '↑' : '↓'}
+              </span>
+            ) : null}
+            <Figure value={growthPct} locale={locale} withheld={t.withheld} />
+            {growthPct !== null ? '%' : null}
+          </BigFigure>
+          <Lede>{growthLine}</Lede>
+        </Tile>
 
-        {/* S4 - דסקי הרשויות */}
-        <MuniIndex locale={locale} rows={edition.muniRows} hasData={edition.hasVotes} />
+        <Tile area="f" kind="paper" mark={7} className={sheet.index}>
+          <ExploreRail items={[...t.railItems]} locale={locale} />
+        </Tile>
 
-        {/* S5 - על סדר היום בכנסת */}
-        <KnessetStrip locale={locale} topics={edition.knessetTop} />
+        <Tile area="tall" kind="media" mark={8} className={sheet.map}>
+          <MapField
+            locale={locale}
+            pins={map.pins}
+            alt={b.mapAlt}
+            topicsLabel={(count) => topicsLabelOf(b, count)}
+            emptyLabel={b.mapEmpty}
+          />
+          <Notch corner="top-center" mark={9}>
+            <Tag dot>{t.mapKicker}</Tag>
+          </Notch>
+        </Tile>
+      </Sheet>
 
-        {/* S6 - הכסף, גלוי (the glass section) */}
-        <MoneyDesk locale={locale} totalRaisedIls={money?.totalRaisedIls ?? null} />
-
-        {/* S7 - איך זה עובד */}
-        <MechanismTiles locale={locale} />
-
-        {/* S8 - הצטרפו למהדורה */}
-        <ActNow locale={locale} variant="explore">
-          <JoinSlotRow locale={locale} />
-        </ActNow>
-      </main>
-
-      <Colophon locale={locale} />
-    </div>
+      <NowDecidingDesk locale={locale} topics={edition.nowDeciding} />
+      <MuniIndex locale={locale} rows={edition.muniRows} hasData={edition.hasVotes} />
+      <KnessetStrip locale={locale} topics={edition.knessetTop} />
+      <MoneyDesk locale={locale} totalRaisedIls={money?.totalRaisedIls ?? null} />
+      <MechanismTiles locale={locale} />
+      <JoinDesk locale={locale} />
+    </BentoMain>
   );
 }

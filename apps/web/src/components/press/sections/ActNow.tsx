@@ -17,7 +17,7 @@ interface ActNowProps {
   children?: React.ReactNode;
 }
 
-interface ActNowCopy {
+export interface ActNowCopy {
   kickerExplore: string;
   kickerDefault: string;
   headlineExplore: string;
@@ -42,7 +42,8 @@ interface ActNowCopy {
   arrow: string;
 }
 
-const COPY: Record<Locale, ActNowCopy> = {
+/** The closing band's words; /explore's join sheet reads the same doors. */
+export const ACT_NOW_COPY: Record<Locale, ActNowCopy> = {
   he: {
     kickerExplore: 'הצטרפו למהדורה · JOIN THE EDITION',
     kickerDefault: 'עכשיו תורכם · ACT NOW',
@@ -100,7 +101,7 @@ const COPY: Record<Locale, ActNowCopy> = {
  */
 export function ActNow({ locale = 'he', variant = 'default', children }: ActNowProps) {
   const isExplore = variant === 'explore';
-  const t = COPY[locale];
+  const t = ACT_NOW_COPY[locale];
 
   return (
     <section id="act-now" className={styles.act} aria-labelledby="act-now-headline">

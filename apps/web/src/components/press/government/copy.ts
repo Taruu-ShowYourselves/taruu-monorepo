@@ -43,6 +43,11 @@ export interface GovernmentCopy {
   railBallotsNote: string;
   railCitizens: string;
   railCitizensNote: (active: string) => string;
+  /** The house's figures as one bento: its title, and the two halves of the citizens' cell. */
+  railTitle: string;
+  railCitizensPlatformNote: string;
+  railActive: string;
+  railActiveNote: string;
 
   indexTitle: string;
   indexNote: string;
@@ -56,6 +61,8 @@ export interface GovernmentCopy {
   methodTrust: string;
   evidenceMatched: (agreed: number, matched: number) => string;
   unmeasured: string;
+  /** Over the two axes that measure the public, printed as context only. */
+  contextKicker: string;
 
   matchedTitle: string;
   matchedNote: string;
@@ -69,6 +76,8 @@ export interface GovernmentCopy {
   verdictNone: string;
   matchedEmptyTitle: string;
   matchedEmptyBody: string;
+  /** Under the count of items both the public and the chamber voted on. */
+  matchedCountLabel: string;
 
   rosterTitle: string;
   rosterNote: string;
@@ -77,6 +86,8 @@ export interface GovernmentCopy {
 
   cabinetTitle: string;
   cabinetNote: string;
+  /** Under the count of office holders in the cabinet. */
+  cabinetCountLabel: string;
 
   closingTitle: string;
   closingBody: string;
@@ -206,6 +217,10 @@ export const GOV_COPY: Record<Locale, GovernmentCopy> = {
     railBallotsNote: 'סך הקולות בכל ההצבעות הלאומיות',
     railCitizens: 'אזרחים רשומים',
     railCitizensNote: (active) => `${active} מהם כבר הצביעו בנושא לאומי`,
+    railTitle: 'הבית במספרים',
+    railCitizensPlatformNote: 'רשומים בתַּרְאוּ, בכל הרשויות',
+    railActive: 'הצביעו בנושא לאומי',
+    railActiveNote: 'רשומים שכבר הצביעו על שאלה לאומית אחת לפחות',
 
     indexTitle: 'המדד האזרחי',
     indexNote:
@@ -224,6 +239,7 @@ export const GOV_COPY: Record<Locale, GovernmentCopy> = {
     evidenceMatched: (agreed, matched) =>
       `${agreed} מתוך ${matched} נושאים תואמים`,
     unmeasured: 'טרם נמדד',
+    contextKicker: 'הקשר: שני הצירים שמודדים אותנו, הציבור',
 
     matchedTitle: 'הבית מול הציבור',
     matchedNote:
@@ -239,6 +255,7 @@ export const GOV_COPY: Record<Locale, GovernmentCopy> = {
     matchedEmptyTitle: 'עוד לא נפגשו שתי ההצבעות',
     matchedEmptyBody:
       'אף נושא שפורסם כאן לא הגיע עדיין להצבעה שמית במליאה. ברגע שיגיע, שתי התוצאות יודפסו כאן זו לצד זו.',
+    matchedCountLabel: 'נושאים שבהם הצביעו גם הציבור וגם המליאה',
 
     rosterTitle: 'מצבת הכנסת',
     rosterNote:
@@ -249,6 +266,7 @@ export const GOV_COPY: Record<Locale, GovernmentCopy> = {
 
     cabinetTitle: 'הממשלה',
     cabinetNote: 'מי מחזיק בתיק, לפי הפרסום הרשמי של הכנסת.',
+    cabinetCountLabel: 'מחזיקים בתפקיד בממשלה',
 
     closingTitle: 'הם מצביעים בשמכם. כאן רואים אם באמת.',
     closingBody:
@@ -395,6 +413,10 @@ export const GOV_COPY: Record<Locale, GovernmentCopy> = {
     railBallotsNote: 'Across every national vote',
     railCitizens: 'Registered citizens',
     railCitizensNote: (active) => `${active} have voted on a national question`,
+    railTitle: 'The house in figures',
+    railCitizensPlatformNote: 'Registered on Taruu, across every authority',
+    railActive: 'Voted nationally',
+    railActiveNote: 'Registered citizens who have voted on at least one national question',
 
     indexTitle: 'The civic index',
     indexNote:
@@ -412,6 +434,7 @@ export const GOV_COPY: Record<Locale, GovernmentCopy> = {
     methodTrust: 'The average rating verified citizens give Knesset members.',
     evidenceMatched: (agreed, matched) => `${agreed} of ${matched} items matched`,
     unmeasured: 'Not measured yet',
+    contextKicker: 'Context: the two axes that measure us, the public',
 
     matchedTitle: 'The chamber against the public',
     matchedNote:
@@ -427,6 +450,7 @@ export const GOV_COPY: Record<Locale, GovernmentCopy> = {
     matchedEmptyTitle: 'The two votes have not met yet',
     matchedEmptyBody:
       'No topic published here has reached a recorded vote in the chamber yet. When one does, both results print here side by side.',
+    matchedCountLabel: 'Items both the public and the chamber voted on',
 
     rosterTitle: 'The roster',
     rosterNote:
@@ -437,6 +461,7 @@ export const GOV_COPY: Record<Locale, GovernmentCopy> = {
 
     cabinetTitle: 'The cabinet',
     cabinetNote: 'Who holds which portfolio, per the Knesset’s own publication.',
+    cabinetCountLabel: 'Holding a government office',
 
     closingTitle: 'They vote on your behalf. Here you can see whether they did.',
     closingBody:

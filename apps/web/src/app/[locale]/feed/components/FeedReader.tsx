@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
-import { NewsButton } from '@/components/press/NewsButton';
+import { CIVIC_FEED_COPY } from '@sync/civic/press/CivicFeed.copy';
+import { Cta, ctaClass } from '@/components/press/bento/type';
 import { useLiveTallies } from '@/hooks/useLiveTallies';
 import { useAuth } from '@/providers/AuthProvider';
 import { getStoredMunicipality, LOCALITY_EVENT } from '@/lib/locality';
@@ -20,63 +20,12 @@ import { FeedSearch } from './FeedSearch';
 import { SuggestCard } from './SuggestCard';
 import { EndCard } from './EndCard';
 import styles from './Feed.module.css';
-import { localePath, localePrefix, type Locale } from '@/lib/i18n';
+import { navHref, type Locale } from '@/lib/i18n';
 
 interface FeedReaderProps {
   items: FeedTopicItem[];
   locale: Locale;
 }
-
-interface FeedReaderCopy {
-  wordmark: string;
-  progressLabel: string;
-  emptyKicker: string;
-  emptyTitle: string;
-  emptyTitleRed: string;
-  emptyText: string;
-  emptyCta: string;
-  noMatchTitle: string;
-  noMatchText: string;
-  noMatchCta: string;
-  allVotesLink: string;
-  /** Direction-semantic CTA glyph: mirrored between RTL and LTR. */
-  arrow: string;
-}
-
-const COPY: Record<Locale, FeedReaderCopy> = {
-  he: {
-    wordmark: 'תַּרְאוּ',
-    progressLabel: 'התקדמות במהדורה',
-    emptyKicker: 'המהדורה שלי · MY EDITION',
-    emptyTitle: 'אין נושאים פתוחים',
-    emptyTitleRed: 'כרגע.',
-    emptyText:
-      'ברגע שייפתח נושא ברשות שלכם או על שולחן הכנסת, הוא יופיע כאן ראשון. בינתיים אפשר לעלות נושא משלכם.',
-    emptyCta: 'העלו נושא',
-    noMatchTitle: 'אין נושא פתוח שעונה לחיפוש.',
-    noMatchText:
-      'נסו מילה אחרת, או פתחו את המהדורה חזרה לכל הארץ. אם הנושא שחיפשתם לא על השולחן - אפשר להעלות אותו.',
-    noMatchCta: 'חזרה למהדורה המלאה',
-    allVotesLink: 'לכל ההצבעות ←',
-    arrow: '←',
-  },
-  en: {
-    wordmark: 'Taruu',
-    progressLabel: 'Progress through the edition',
-    emptyKicker: 'MY EDITION · THE FEED',
-    emptyTitle: 'No topics are open',
-    emptyTitleRed: 'right now.',
-    emptyText:
-      "The moment a topic opens in your municipality or on the Knesset's table, it will appear here first. In the meantime, you can raise one of your own.",
-    emptyCta: 'Raise a topic',
-    noMatchTitle: 'No open topic answers that search.',
-    noMatchText:
-      'Try another word, or open the edition back up to the whole country. If the topic you looked for is not on the table, you can put it there.',
-    noMatchCta: 'Back to the full edition',
-    allVotesLink: 'All votes →',
-    arrow: '→',
-  },
-};
 
 /** Anchor id for a topic card - also the return target after an auth detour. */
 export function cardAnchor(voteId: string): string {
@@ -135,7 +84,7 @@ function withLiveTallies(
  * the site-wide smooth-scroll would otherwise fight CSS scroll snapping.
  */
 export function FeedReader({ items, locale }: FeedReaderProps) {
-  const t = COPY[locale];
+  const t = CIVIC_FEED_COPY[locale].reader;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const { isAuthenticated, isLoading } = useAuth();
 
@@ -308,11 +257,10 @@ export function FeedReader({ items, locale }: FeedReaderProps) {
   const activeTopicNo = topicNoByIndex.get(position.index) ?? 0;
 
   return (
-    <div className={`np-page ${styles.page}`}>
+    <div className={styles.page}>
       <header className={styles.bar}>
-        <Link href={localePath(locale)} className={styles.wordmark}>
-          {t.wordmark}
-        </Link>
+        {/* The site's wordmark is the bento bar's; the reader's bar names the page. */}
+        <h1 className={styles.wordmark}>{t.title}</h1>
 
         {/* Where the reader is, and how they narrow it - one group, at the
             masthead's inline end. */}
@@ -411,7 +359,7 @@ export function FeedReader({ items, locale }: FeedReaderProps) {
 
 /** The question came back empty - the way out is one button. */
 function NoMatch({ locale, onClear }: { locale: Locale; onClear: () => void }) {
-  const t = COPY[locale];
+  const t = CIVIC_FEED_COPY[locale].reader;
   return (
     <div className={styles.noMatch}>
       <span className={styles.kicker}>
@@ -420,38 +368,33 @@ function NoMatch({ locale, onClear }: { locale: Locale; onClear: () => void }) {
       </span>
       <h2 className={styles.noMatchTitle}>{t.noMatchTitle}</h2>
       <p className={styles.noMatchText}>{t.noMatchText}</p>
-      <NewsButton variant="red" size="lg" onClick={onClear}>
+      <button type="button" className={ctaClass} data-tone="primary" onClick={onClear}>
         {t.noMatchCta}
-      </NewsButton>
+      </button>
     </div>
   );
 }
 
 /** No open ballots anywhere - the pre-launch edition. */
 function EmptyEdition({ locale }: { locale: Locale }) {
-  const t = COPY[locale];
+  const t = CIVIC_FEED_COPY[locale].reader;
   return (
     <div className={styles.empty}>
       <span className={styles.kicker}>
         <span aria-hidden className={styles.kickerTick} />
         {t.emptyKicker}
       </span>
-      <h1 className={styles.emptyTitle}>
+      <h2 className={styles.emptyTitle}>
         {t.emptyTitle} <span className={styles.red}>{t.emptyTitleRed}</span>
-      </h1>
+      </h2>
       <p className={styles.emptyText}>{t.emptyText}</p>
       <div className={styles.emptyActions}>
-        <NewsButton
-          href={`${localePrefix(locale)}/votes/create`}
-          variant="red"
-          size="lg"
-          trailing={<span aria-hidden>{t.arrow}</span>}
-        >
+        <Cta href={navHref(locale, 'votes/create')} onward>
           {t.emptyCta}
-        </NewsButton>
-        <Link href={`${localePrefix(locale)}/votes`} className={styles.textLink}>
-          {t.allVotesLink}
-        </Link>
+        </Cta>
+        <Cta href={navHref(locale, 'votes')} tone="secondary">
+          {t.allVotes}
+        </Cta>
       </div>
     </div>
   );

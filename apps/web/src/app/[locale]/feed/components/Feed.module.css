@@ -15,11 +15,18 @@
 
 .page {
   /* Single source of truth for the deck geometry - the sticky shell, the
-     stops and their negative margin must all agree or the pin drifts. */
-  --feed-bar: 3.5rem;
-  --feed-h: calc(100dvh - var(--feed-bar));
+     stops and their negative margin must all agree or the pin drifts.
+     In the bento the reader is a tile, not the window: the frame is one
+     screen less the bar's room, and the deck scrolls inside it. */
+  --feed-bar: var(--space-14);
+  --feed-frame: clamp(
+    var(--bento-opening-min),
+    calc(100svh - var(--space-24)),
+    var(--bento-opening-max)
+  );
+  --feed-h: calc(var(--feed-frame) - var(--feed-bar));
 
-  block-size: 100dvh;
+  block-size: var(--feed-frame);
   overflow: hidden;
   display: grid;
   grid-template-rows: var(--feed-bar) minmax(0, 1fr);
@@ -33,18 +40,19 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding-inline: clamp(var(--space-4), 4vw, var(--space-10));
-  border-block-end: var(--np-rule) solid var(--np-ink);
-  background: var(--np-paper);
+  padding-inline: var(--bento-tile-pad);
+  border-block-end: var(--np-rule-hair) solid var(--bento-hair);
+  background: var(--np-paper-box);
 }
 
+/* The page's one heading, set where the reader's masthead names its edition. */
 .wordmark {
+  margin: 0;
   font-family: var(--np-font-display);
-  font-weight: 900;
+  font-weight: var(--font-weight-bold);
   font-size: var(--text-lg);
-  letter-spacing: -0.02em;
+  line-height: var(--leading-tight);
   color: var(--np-ink);
-  text-decoration: none;
 }
 
 .barTools {

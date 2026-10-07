@@ -1,16 +1,20 @@
 import Link from 'next/link';
 import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
-import { NewsButton } from '@/components/press/NewsButton';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { Cta, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
+import kit from '@/components/press/bento/Bento.module.css';
 import { AnimateIn } from '@/components/uikit/animate-in';
-import {
-  isMunicipality,
-  municipalityHref,
-} from '@/components/uikit/municipality-link';
+import { isMunicipality, municipalityHref } from '@/components/uikit/municipality-link';
 import type { Locale } from '@/lib/i18n';
 import { SourceLine } from '@/components/press/sections/DeskTopicRow';
 import type { NowTopic } from '../data';
 import { ShareBar } from './ShareBar';
 import styles from './NowDecidingDesk.module.css';
+import sheet from './ExploreSheets.module.css';
 import { localePrefix } from '@/lib/i18n';
 
 interface NowDecidingDeskCopy {
@@ -26,9 +30,11 @@ interface NowDecidingDeskCopy {
   headlineRed: string;
   noticeStamp: string;
   noticeLede: string;
+  noticeNote: string;
   noticeCta: string;
   footerLink: string;
-  arrow: string;
+  /** The side column when four or fewer ballots are live. */
+  sideEmpty: string;
 }
 
 const COPY: Record<Locale, NowDecidingDeskCopy> = {
@@ -43,11 +49,12 @@ const COPY: Record<Locale, NowDecidingDeskCopy> = {
     kicker: 'עכשיו בקלפי · NOW DECIDING',
     headline: 'מכריעים',
     headlineRed: 'עכשיו.',
-    noticeStamp: 'המהדורה הראשונה בדפוס · 04.08',
-    noticeLede: 'ההצבעות הראשונות יופיעו כאן ברגע שהקלפי נפתחת.',
+    noticeStamp: 'הקלפי ריקה כרגע',
+    noticeLede: 'הצבעות חדשות יופיעו כאן ברגע שייפתחו.',
+    noticeNote: 'בקבוצת המייסדים נקבעים הנושאים הבאים.',
     noticeCta: 'הצטרפו למייסדים',
-    footerLink: 'לכל ההצבעות ←',
-    arrow: '←',
+    footerLink: 'לכל ההצבעות',
+    sideEmpty: 'אין עוד הצבעות פתוחות מעבר לאלה.',
   },
   en: {
     closesToday: 'Closes today',
@@ -60,11 +67,12 @@ const COPY: Record<Locale, NowDecidingDeskCopy> = {
     kicker: 'At the ballot box · NOW DECIDING',
     headline: 'Deciding',
     headlineRed: 'now.',
-    noticeStamp: 'The first edition in print · 04.08',
-    noticeLede: 'The first votes will appear here the moment the ballot box opens.',
+    noticeStamp: 'The ballot box is empty right now',
+    noticeLede: 'New ballots appear here the moment they open.',
+    noticeNote: 'The founders’ group sets the next topics.',
     noticeCta: 'Join the founders',
-    footerLink: 'All votes →',
-    arrow: '→',
+    footerLink: 'All votes',
+    sideEmpty: 'No other ballots are open right now.',
   },
 };
 
@@ -130,7 +138,8 @@ function LeadRow({ entry, locale }: { entry: NowTopic; locale: Locale }) {
       )}
 
       <p className={styles.rowMeta}>
-        {ballots.toLocaleString('he-IL')} {t.votesWord} · {topic.participantCount.toLocaleString('he-IL')} {t.participantsWord}
+        {ballots.toLocaleString('he-IL')} {t.votesWord} ·{' '}
+        {topic.participantCount.toLocaleString('he-IL')} {t.participantsWord}
       </p>
 
       {topic.source ? <SourceLine source={topic.source} locale={locale} /> : null}
@@ -139,15 +148,7 @@ function LeadRow({ entry, locale }: { entry: NowTopic; locale: Locale }) {
 }
 
 /** Compact row - headline + mono meta only (inline-end column on wide). */
-function CompactRow({
-  entry,
-  index,
-  locale,
-}: {
-  entry: NowTopic;
-  index: number;
-  locale: Locale;
-}) {
+function CompactRow({ entry, index, locale }: { entry: NowTopic; index: number; locale: Locale }) {
   const { topic, municipality } = entry;
   const t = COPY[locale];
   const ballots = topic.options.reduce((sum, o) => sum + o.votes, 0);
@@ -166,7 +167,9 @@ function CompactRow({
         <p className={styles.compactMeta}>
           <MuniKicker name={municipality} locale={locale} />
           <span aria-hidden>·</span>
-          <span>{ballots.toLocaleString('he-IL')} {t.votesWord}</span>
+          <span>
+            {ballots.toLocaleString('he-IL')} {t.votesWord}
+          </span>
         </p>
         {topic.source ? <SourceLine source={topic.source} locale={locale} /> : null}
       </div>
@@ -180,83 +183,74 @@ interface NowDecidingDeskProps {
 }
 
 /**
- * S3 - מכריעים עכשיו. The hottest live municipal ballots across all desks,
- * hotness-sorted. Ink-on-paper press furniture: hairline rows, no cards.
- * Desktop splits 2fr/1fr - four lead rows inline-start, four compact rows
- * inline-end (VARIANCE 7); strict single column under 768px.
+ * S3 - מכריעים עכשיו, as a `triptych` band (docs/SITE_BENTO.md §5): the
+ * desk's name and the way to every vote in the lead column, the four
+ * hottest live municipal ballots in the hero, the next four compact in the
+ * side. With nothing open the hero prints the square's plate under the
+ * notice and the side carries the founders' ask.
  */
 export function NowDecidingDesk({ locale, topics }: NowDecidingDeskProps) {
   const t = COPY[locale];
   const leads = topics.slice(0, 4);
   const compacts = topics.slice(4, 8);
+  const square = BENTO_COPY[locale].slab;
 
   return (
-    <section
-      id="now-deciding"
-      className={styles.desk}
-      aria-labelledby="now-deciding-headline"
-    >
-      <div className={styles.inner}>
-        <header className={styles.header}>
-          <span className={styles.kicker}>
-            <span aria-hidden className={styles.kickerTick} />
-            {t.kicker}
-          </span>
-          <h2 id="now-deciding-headline" className={styles.headline}>
-            {t.headline} <span className={styles.red}>{t.headlineRed}</span>
-          </h2>
-        </header>
+    <Sheet composition="triptych" label={`${t.headline} ${t.headlineRed}`} id="now-deciding">
+      <Tile area="lead" kind="bare" mark={1} className={sheet.lead}>
+        <Tag dot>{t.kicker}</Tag>
+        <Title id="now-deciding-headline">
+          {t.headline} <span className={sheet.accent}>{t.headlineRed}</span>
+        </Title>
+        <Cta href={`${localePrefix(locale)}/votes`} tone="secondary" onward>
+          {t.footerLink}
+        </Cta>
+      </Tile>
 
-        <div className={styles.ruleHeavy} aria-hidden />
-
-        {topics.length === 0 ? (
-          <div className={styles.notice}>
-            <span className={styles.noticeStamp}>{t.noticeStamp}</span>
-            <p className={styles.noticeLede}>
-              {t.noticeLede}
-            </p>
-            <NewsButton
-              href={WHATSAPP_FOUNDERS_LINK}
-              target="_blank"
-              rel="noopener noreferrer"
-              variant="red"
-              size="md"
-              trailing={<span aria-hidden>{t.arrow}</span>}
-            >
+      {topics.length === 0 ? (
+        <>
+          <Tile area="hero" kind="media" mark={2} className={sheet.plate}>
+            <RisoField
+              src={fieldSrcOf(square.src, square.alt)}
+              alt={square.alt}
+              className={kit.field}
+            />
+            <Notch corner="bottom-start" mark={3}>
+              <Tag>{t.noticeStamp}</Tag>
+              <TitleSm as="p">{t.noticeLede}</TitleSm>
+            </Notch>
+          </Tile>
+          <Tile area="side" kind="spot" mark={4} className={sheet.ask}>
+            <TitleSm as="p">{t.noticeNote}</TitleSm>
+            <Cta href={WHATSAPP_FOUNDERS_LINK} tone="secondary" external onward>
               {t.noticeCta}
-            </NewsButton>
-          </div>
-        ) : (
-          <>
-            <AnimateIn className={styles.split}>
+            </Cta>
+          </Tile>
+        </>
+      ) : (
+        <>
+          <Tile area="hero" kind="paper" mark={2}>
+            <AnimateIn>
               <ul className={styles.leadList}>
                 {leads.map((entry) => (
                   <LeadRow key={entry.topic.id} entry={entry} locale={locale} />
                 ))}
               </ul>
-
-              {compacts.length > 0 ? (
-                <ul className={styles.compactList}>
-                  {compacts.map((entry, i) => (
-                    <CompactRow
-                      key={entry.topic.id}
-                      entry={entry}
-                      index={i}
-                      locale={locale}
-                    />
-                  ))}
-                </ul>
-              ) : null}
             </AnimateIn>
-
-            <div className={styles.footer}>
-              <Link href={`${localePrefix(locale)}/votes`} className={styles.footerLink}>
-                {t.footerLink}
-              </Link>
-            </div>
-          </>
-        )}
-      </div>
-    </section>
+          </Tile>
+          <Tile area="side" kind="paper" mark={3}>
+            {compacts.length > 0 ? (
+              <ul className={styles.compactList}>
+                {compacts.map((entry, i) => (
+                  <CompactRow key={entry.topic.id} entry={entry} index={i} locale={locale} />
+                ))}
+              </ul>
+            ) : (
+              <Lede>{t.sideEmpty}</Lede>
+            )}
+          </Tile>
+        </>
+      )}
+    </Sheet>
   );
 }

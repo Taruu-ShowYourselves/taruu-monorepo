@@ -1,59 +1,6 @@
-.desk {
-  background: var(--np-paper);
-  color: var(--np-ink);
-  padding-inline: var(--np-gutter);
-  padding-block: clamp(var(--space-12), 8vw, var(--space-24));
-  border-block-start: var(--np-rule) solid var(--np-ink);
-  scroll-margin-block-start: 3.5rem;
-}
-
-.inner {
-  max-width: var(--np-container);
-  margin-inline: auto;
-}
-
-.header {
-  max-width: 56rem;
-}
-
-.kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--np-font-meta);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--np-red);
-}
-.kickerTick {
-  inline-size: 0.7em;
-  block-size: 0.7em;
-  background: var(--np-red);
-}
-
-.headline {
-  font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: clamp(var(--text-3xl), 4.5vw, var(--text-6xl));
-  line-height: 0.92;
-  letter-spacing: -0.03em;
-  margin-block: var(--space-3) 0;
-}
-
-.red {
-  color: var(--np-red);
-}
-
 .searchWrap {
   max-width: 26rem;
   margin-block-start: clamp(var(--space-4), 2vw, var(--space-6));
-}
-
-.ruleHeavy {
-  border-block-start: var(--np-rule-heavy) solid var(--np-ink);
-  margin-block: clamp(var(--space-4), 2.5vw, var(--space-8)) 0;
 }
 
 /* Newsprint listings: two columns with a visible column rule on wide,

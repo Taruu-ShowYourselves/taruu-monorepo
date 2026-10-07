@@ -6,18 +6,29 @@ import {
   type LocalAuthorityKind,
   type MunicipalityCivicStats,
 } from '@sync/shared/contracts';
-import { Masthead, NewsButton } from '@/components/press';
-import { Colophon } from '@/components/press/sections';
+import { BENTO_COPY, topicsLabelOf, type BentoPlate } from '@sync/civic/press/Bento.copy';
+import { NO_MAP } from '@sync/civic/press/map-pins';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { MapField } from '@/components/press/bento/MapField';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile, type TileKind } from '@/components/press/bento/Tile';
+import { Figure } from '@/components/press/bento/parts';
+import { BigFigure, Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
+import kit from '@/components/press/bento/Bento.module.css';
 import { municipalityHref } from '@/components/uikit/municipality-link';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/uikit/tabs';
 import { AnimateIn } from '@/components/uikit/animate-in';
 import { logger } from '@/lib/logger';
+import { MUNICIPALITY_MIN_COHORT } from '@/lib/stats';
 import {
   getCardArtByVoteIds,
   getMunicipalityProfile,
   type MunicipalityProfile,
   type MunicipalityVoteSummary,
 } from '@/lib/supabase/db';
+import { mapReadings } from '@/server/read/map-readings';
 import { municipalityCivicStats } from '@/server/read/municipality-stats';
 import { localePrefix, type Locale } from '@/lib/i18n';
 import { BallotTile, type BallotKind } from './BallotTile';
@@ -63,29 +74,48 @@ function formatHours(t: MunicipalityCopy, hours: number): string {
   return t.days(Math.round(hours / 24));
 }
 
+/**
+ * A head-count prints only at or over the cohort floor (lib/stats.ts): "one
+ * person registered here" is a statement about a person, not a statistic.
+ * Zero is an honest zero and prints.
+ */
+const printable = (count: number): boolean => count === 0 || count >= MUNICIPALITY_MIN_COHORT;
+
+/** A plate of the kit's copy, by its file, so the alt text is the kit's own. */
+const plateOf = (plates: readonly BentoPlate[], file: string, fallback: BentoPlate): BentoPlate =>
+  plates.find((plate) => plate.src.endsWith(file)) ?? fallback;
+
 // ---------------------------------------------------------------------------
 // Units
 // ---------------------------------------------------------------------------
 
-interface RailCellProps {
+interface FigureTileProps {
+  id: string;
+  area: string;
+  mark: number;
+  kind?: TileKind;
   label: string;
+  /** null prints `withheld` in the figure's place. */
   value: number | null;
+  withheld: string;
   note: string;
   locale: string;
-  accent?: 'red' | 'faint';
-  suffix?: string;
 }
 
-/** One figure in the index band: mono label, oversized count, faint note. */
-function RailCell({ label, value, note, locale, accent, suffix }: RailCellProps) {
+/** One figure of the opening: its name, the count, and what the count is. */
+function FigureTile({ id, area, mark, kind = 'paper', label, value, withheld, note, locale }: FigureTileProps) {
   return (
-    <div className={styles.railCell} data-animate>
-      <span className={styles.railLabel}>{label}</span>
-      <b className={styles.railValue} data-accent={value === null ? 'faint' : accent}>
-        <CountFigure value={value} locale={locale} suffix={suffix} />
-      </b>
-      <span className={styles.railNote}>{note}</span>
-    </div>
+    <Tile area={area} kind={kind} mark={mark} labelledBy={id} className={styles.figureTile}>
+      <Kicker id={id}>{label}</Kicker>
+      <BigFigure className={styles.figure}>
+        {value === null ? (
+          <span className={styles.withheldValue}>{withheld}</span>
+        ) : (
+          <CountFigure value={value} locale={locale} />
+        )}
+      </BigFigure>
+      <Lede className={styles.figureNote}>{note}</Lede>
+    </Tile>
   );
 }
 
@@ -113,11 +143,7 @@ function ScoreCard({ label, score, medianScore, method, locale, t }: ScoreCardPr
       <div className={styles.scoreHead}>
         <span className={styles.scoreLabel}>{label}</span>
         <b className={styles.scoreValue}>
-          {score === null ? (
-            EM_DASH
-          ) : (
-            <CountFigure value={score} locale={locale} signed />
-          )}
+          {score === null ? EM_DASH : <CountFigure value={score} locale={locale} signed />}
         </b>
       </div>
 
@@ -169,7 +195,7 @@ function TempoCell({ label, display, fill, caption }: TempoCellProps) {
   const empty = fill === null;
   return (
     <div className={styles.tempoCell} data-animate>
-      <span className={styles.railLabel}>{label}</span>
+      <span className={styles.scoreLabel}>{label}</span>
       <b className={styles.tempoValue} data-empty={empty ? 'true' : undefined}>
         {display}
       </b>
@@ -179,7 +205,7 @@ function TempoCell({ label, display, fill, caption }: TempoCellProps) {
           style={{ ['--fill' as string]: `${Math.max(0, Math.min(100, fill ?? 0))}%` }}
         />
       </span>
-      <span className={styles.railNote}>{caption}</span>
+      <span className={styles.tempoCaption}>{caption}</span>
     </div>
   );
 }
@@ -199,34 +225,17 @@ interface StretchProps {
  * A stretch of ballots, or the reason there are none. The empty state is a
  * printed notice with a way out of it, not a dashed grey box apologising.
  */
-function Stretch({
-  votes,
-  kind,
-  art,
-  locale,
-  t,
-  emptyTitle,
-  emptyBody,
-  emptyCta,
-}: StretchProps) {
+function Stretch({ votes, kind, art, locale, t, emptyTitle, emptyBody, emptyCta }: StretchProps) {
   if (votes.length === 0) {
     return (
       <div className={styles.empty}>
-        <span className={styles.emptyKicker}>
-          <span aria-hidden className={styles.kickerTick} />
-          {t.emptyKicker}
-        </span>
-        <h3 className={styles.emptyTitle}>{emptyTitle}</h3>
-        <p className={styles.emptyBody}>{emptyBody}</p>
+        <Tag dot>{t.emptyKicker}</Tag>
+        <TitleSm>{emptyTitle}</TitleSm>
+        <Lede className={styles.emptyBody}>{emptyBody}</Lede>
         {emptyCta ? (
-          <NewsButton
-            href={emptyCta.href}
-            variant="ink"
-            size="sm"
-            trailing={<span aria-hidden>{t.arrow}</span>}
-          >
+          <Cta href={emptyCta.href} onward>
             {emptyCta.label}
-          </NewsButton>
+          </Cta>
         ) : null}
       </div>
     );
@@ -237,7 +246,7 @@ function Stretch({
   const busiest = votes.reduce((max, vote) => Math.max(max, vote.totalBallots), 0);
 
   return (
-    <AnimateIn className={styles.tileGrid}>
+    <AnimateIn className={styles.ballotGrid}>
       {/* No `data-animate` wrapper: a grid item has to be the tile itself, so
           AnimateIn falls back to staggering the grid's direct children. */}
       {votes.map((vote, i) => (
@@ -273,27 +282,35 @@ const EMPTY_PROFILE: MunicipalityProfile = {
   closedVotes: [],
 };
 
+/**
+ * One authority's edition (docs/SITE_BENTO.md §5), in four sheets: the
+ * opening (`mosaic`: the name, its six figures, the overall score on the
+ * council plate), the civic index (`column`), the ballots on the table
+ * (`notch`, the tabs in the slab) and the other authorities beside the live
+ * map (`triptych`).
+ */
 export default async function MunicipalityProfilePage({ params }: PageProps) {
   const { locale, slug } = await params;
   const t = COPY[locale];
+  const b = BENTO_COPY[locale];
   const name = resolveMunicipality(slug);
   if (!name) notFound();
 
   // Degrade to the empty state rather than a 500 - the page's "no data yet"
   // copy is honest for both an unreachable DB and a genuinely empty one.
-  const [profile, stats] = await Promise.all([
+  const [profile, stats, map] = await Promise.all([
     getMunicipalityProfile(name).catch((error) => {
       logger.error('municipality profile unavailable', { error, name });
       return EMPTY_PROFILE;
     }),
     municipalityCivicStats(),
+    // The live map beside the other authorities; it degrades to no pins.
+    mapReadings().catch(() => NO_MAP),
   ]);
   const { metrics, openVotes, closedVotes } = profile;
 
   // Faded tile plates from the desk's art job; degrades to an empty map.
-  const art = await getCardArtByVoteIds(
-    [...openVotes, ...closedVotes].map((vote) => vote.id)
-  );
+  const art = await getCardArtByVoteIds([...openVotes, ...closedVotes].map((vote) => vote.id));
 
   // Open votes split by whether anyone has actually voted: with ballots they
   // are live races; without, they are topics waiting for a first voice.
@@ -305,9 +322,7 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
   );
 
   // ---- Where this city stands in the field --------------------------------
-  const self: MunicipalityCivicStats | undefined = stats.find(
-    (entry) => entry.municipality === name
-  );
+  const self: MunicipalityCivicStats | undefined = stats.find((entry) => entry.municipality === name);
   /* Falls back to the column's own default when the dial is unreachable: the
      page still has to name what it is about, and every authority that resolves
      to a slug today is a municipality. */
@@ -334,8 +349,14 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
   const population = self?.residents ?? null;
   const openCount = Math.max(openVotes.length, self?.openTopics ?? 0);
 
-  const reachPct = percent(registered, population);
-  const votedPct = percent(activeVoters, registered);
+  // A head-count under the floor is withheld, and so is every rate formed from it.
+  const registeredPrints = printable(registered);
+  const votersPrint = registeredPrints && printable(activeVoters);
+  const reachPct = registeredPrints ? percent(registered, population) : null;
+  const votedPct = votersPrint ? percent(activeVoters, registered) : null;
+  const cohortWithheld = t.cohortWithheld(MUNICIPALITY_MIN_COHORT);
+  const cohortNote = t.cohortNote(MUNICIPALITY_MIN_COHORT);
+  const engagementRate = votersPrint ? metrics.engagementRate : null;
 
   // Faster engagement fills the bar more; 72h+ reads as empty.
   const timeFill =
@@ -353,328 +374,354 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
     });
 
   const createHref = `${localePrefix(locale)}/votes/create`;
-  const defaultTab =
-    liveVotes.length > 0 ? 'live' : openTopics.length > 0 ? 'topics' : 'closed';
+  const homeHref = localePrefix(locale) || '/';
+  const defaultTab = liveVotes.length > 0 ? 'live' : openTopics.length > 0 ? 'topics' : 'closed';
+  const overall = self?.overallScore ?? null;
+
+  const councilPlate = plateOf(b.plates, 'route-local.webp', b.slab);
 
   return (
-    <div className="np-page">
-      <Masthead locale={locale} />
+    <BentoMain page="municipality">
+      {/* ---- Opening: the name, its six figures, the score on the plate ---- */}
+      <Sheet composition="mosaic" height="opening" label={name}>
+        <Tile area="head" kind="bare" mark={1} className={styles.head}>
+          <nav className={styles.crumbs} aria-label={t.crumbDesk}>
+            <a className={styles.crumb} href={homeHref}>
+              {t.crumbHome}
+            </a>
+            <span aria-hidden>/</span>
+            <span>{name}</span>
+          </nav>
+          <Kicker>{t.kicker(kind)}</Kicker>
+          <Display className={styles.name}>{name}</Display>
+          <Lede className={styles.standfirst}>{t.standfirst(name)}</Lede>
+          <div className={styles.actions}>
+            <Cta href={createHref} onward>
+              {t.openTopicCta(name)}
+            </Cta>
+            <Cta href={homeHref} tone="secondary">
+              {t.deskCta}
+            </Cta>
+          </div>
+        </Tile>
 
-      <main className={styles.page}>
-        <div className={styles.inner}>
-          {/* ---- Hero ---------------------------------------------------- */}
-          <header className={styles.hero}>
-            <nav className={styles.breadcrumb} aria-label={t.crumbDesk}>
-              <a className={styles.crumb} href={localePrefix(locale) || '/'}>
-                {t.crumbHome}
-              </a>
-              <span aria-hidden className={styles.crumbSep}>
-                /
+        <FigureTile
+          id="muni-residents"
+          area="a"
+          mark={2}
+          label={t.railResidents}
+          value={population}
+          withheld={t.unmeasured}
+          note={population === null ? t.railResidentsUnknown : t.railResidentsSourced}
+          locale={t.dateLocale}
+        />
+        <FigureTile
+          id="muni-registered"
+          area="b"
+          mark={3}
+          label={t.railPlatform}
+          value={registeredPrints ? registered : null}
+          withheld={cohortWithheld}
+          note={
+            !registeredPrints ? cohortNote : reachPct ? t.railPlatformNote(reachPct) : t.railPlatformNoReach
+          }
+          locale={t.dateLocale}
+        />
+        <FigureTile
+          id="muni-voters"
+          area="c"
+          mark={4}
+          label={t.railVoters}
+          value={votersPrint ? activeVoters : null}
+          withheld={cohortWithheld}
+          note={
+            !votersPrint
+              ? cohortNote
+              : votedPct && activeVoters > 0
+                ? t.railVotersNote(votedPct)
+                : t.railVotersNone
+          }
+          locale={t.dateLocale}
+        />
+        <FigureTile
+          id="muni-open"
+          area="d"
+          mark={5}
+          kind="spot"
+          label={t.railOpen}
+          value={openCount}
+          withheld={t.unmeasured}
+          note={t.railOpenNote}
+          locale={t.dateLocale}
+        />
+        <FigureTile
+          id="muni-decided"
+          area="e"
+          mark={6}
+          label={t.railDecided}
+          value={closedVotes.length}
+          withheld={t.unmeasured}
+          note={t.railDecidedNote}
+          locale={t.dateLocale}
+        />
+        <FigureTile
+          id="muni-ballots"
+          area="f"
+          mark={7}
+          label={t.railBallots}
+          value={ballotsCounted}
+          withheld={t.unmeasured}
+          note={t.railBallotsNote}
+          locale={t.dateLocale}
+        />
+
+        <Tile area="tall" kind="media" mark={8}>
+          <RisoField src={fieldSrcOf(councilPlate.src, councilPlate.alt)} alt={councilPlate.alt} className={kit.field} />
+          <Notch corner="bottom-start" mark={9} label={t.plateLabel}>
+            <Kicker>{t.plateLabel}</Kicker>
+            <BigFigure className={styles.plateValue} as="p">
+              <span data-band={scoreBand(overall)} className={styles.plateBand}>
+                {overall === null ? t.unmeasured : formatScore(overall)}
               </span>
-              <span>{name}</span>
-            </nav>
+            </BigFigure>
+            <p className={styles.plateRank}>{rank >= 0 ? t.plateRank(rank + 1, ranked.length) : t.plateUnranked}</p>
+          </Notch>
+        </Tile>
+      </Sheet>
 
-            <span className={styles.kicker}>
-              <span aria-hidden className={styles.kickerTick} />
-              {t.kicker(kind)}
-            </span>
+      {/* ---- The civic index: four scores, the tempo, the median ---------- */}
+      <Sheet composition="column" label={t.indexTitle}>
+        <Tile area="head" kind="bare" mark={1} className={styles.sectionHead}>
+          <Title>{t.indexTitle}</Title>
+          <Lede className={styles.sectionNote}>{t.indexNote}</Lede>
+        </Tile>
 
-            <div className={styles.heroGrid}>
-              <div className={styles.heroMain}>
-                <span aria-hidden className={styles.nameGhost}>
-                  {name}
-                </span>
-                <h1 className={styles.name}>{name}</h1>
-                <p className={styles.standfirst}>{t.standfirst(name)}</p>
-                <div className={styles.heroActions}>
-                  <NewsButton
-                    href={createHref}
-                    variant="red"
-                    trailing={<span aria-hidden>{t.arrow}</span>}
-                  >
-                    {t.openTopicCta(name)}
-                  </NewsButton>
-                  <a className={styles.textLink} href={localePrefix(locale) || '/'}>
-                    {t.deskCta}
-                  </a>
-                </div>
-              </div>
-
-              <aside className={styles.plate} data-band={scoreBand(self?.overallScore ?? null)}>
-                <span className={styles.plateLabel}>{t.plateLabel}</span>
-                <b className={styles.plateValue}>{formatScore(self?.overallScore ?? null)}</b>
-                <span className={styles.plateRank}>
-                  {rank >= 0 ? t.plateRank(rank + 1, ranked.length) : t.plateUnranked}
-                </span>
-                <span aria-hidden className={styles.plateScale}>
-                  <span>{t.scaleMin}</span>
-                  <span>{t.scaleMax}</span>
-                </span>
-              </aside>
-            </div>
-          </header>
-
-          {/* ---- Index band ---------------------------------------------- */}
-          <AnimateIn className={styles.rail} aria-label={t.indexTitle}>
-            <RailCell
-              label={t.railResidents}
-              value={population}
-              note={population === null ? t.railResidentsUnknown : t.railResidentsSourced}
+        <Tile area="strip" kind="paper" mark={2}>
+          <AnimateIn className={styles.scoreGrid}>
+            <ScoreCard
+              label={t.scoreOverall}
+              score={overall}
+              medianScore={medians.overall}
+              method={t.methodOverall}
               locale={t.dateLocale}
+              t={t}
             />
-            <RailCell
-              label={t.railPlatform}
-              value={registered}
-              note={reachPct ? t.railPlatformNote(reachPct) : t.railPlatformNoReach}
+            <ScoreCard
+              label={t.scoreEngagement}
+              score={self?.engagementScore ?? null}
+              medianScore={medians.engagement}
+              method={t.methodEngagement}
               locale={t.dateLocale}
+              t={t}
             />
-            <RailCell
-              label={t.railVoters}
-              value={activeVoters}
-              note={votedPct && activeVoters > 0 ? t.railVotersNote(votedPct) : t.railVotersNone}
+            <ScoreCard
+              label={t.scoreCooperation}
+              score={self?.cooperationScore ?? null}
+              medianScore={medians.cooperation}
+              method={t.methodCooperation}
               locale={t.dateLocale}
+              t={t}
             />
-            <RailCell
-              label={t.railOpen}
-              value={openCount}
-              note={t.railOpenNote}
+            <ScoreCard
+              label={t.scoreSatisfaction}
+              score={self?.satisfactionScore ?? null}
+              medianScore={medians.satisfaction}
+              method={t.methodSatisfaction}
               locale={t.dateLocale}
-              accent="red"
-            />
-            <RailCell
-              label={t.railDecided}
-              value={closedVotes.length}
-              note={t.railDecidedNote}
-              locale={t.dateLocale}
-            />
-            <RailCell
-              label={t.railBallots}
-              value={ballotsCounted}
-              note={t.railBallotsNote}
-              locale={t.dateLocale}
+              t={t}
             />
           </AnimateIn>
+        </Tile>
 
-          {/* ---- Civic index --------------------------------------------- */}
-          <section className={styles.section} aria-label={t.indexTitle}>
-            <div className={styles.sectionHead}>
-              <h2 className={styles.sectionTitle}>{t.indexTitle}</h2>
-              <p className={styles.sectionNote}>{t.indexNote}</p>
-            </div>
-
-            <AnimateIn className={styles.scoreGrid}>
-              <ScoreCard
-                label={t.scoreOverall}
-                score={self?.overallScore ?? null}
-                medianScore={medians.overall}
-                method={t.methodOverall}
-                locale={t.dateLocale}
-                t={t}
-              />
-              <ScoreCard
-                label={t.scoreEngagement}
-                score={self?.engagementScore ?? null}
-                medianScore={medians.engagement}
-                method={t.methodEngagement}
-                locale={t.dateLocale}
-                t={t}
-              />
-              <ScoreCard
-                label={t.scoreCooperation}
-                score={self?.cooperationScore ?? null}
-                medianScore={medians.cooperation}
-                method={t.methodCooperation}
-                locale={t.dateLocale}
-                t={t}
-              />
-              <ScoreCard
-                label={t.scoreSatisfaction}
-                score={self?.satisfactionScore ?? null}
-                medianScore={medians.satisfaction}
-                method={t.methodSatisfaction}
-                locale={t.dateLocale}
-                t={t}
-              />
-            </AnimateIn>
-
-            <AnimateIn className={styles.tempo}>
-              <TempoCell
-                label={t.tempoParticipation}
-                display={
-                  metrics.engagementRate !== null
-                    ? `${Math.round(metrics.engagementRate * 100)}%`
-                    : EM_DASH
-                }
-                fill={
-                  metrics.engagementRate !== null ? metrics.engagementRate * 100 : null
-                }
-                caption={
-                  metrics.engagementRate !== null
-                    ? t.tempoParticipationCaption(
-                        activeVoters.toLocaleString(t.dateLocale),
-                        registered.toLocaleString(t.dateLocale)
-                      )
+        <Tile area="foot" kind="paper" mark={3}>
+          <AnimateIn className={styles.tempo}>
+            <TempoCell
+              label={t.tempoParticipation}
+              display={engagementRate !== null ? `${Math.round(engagementRate * 100)}%` : EM_DASH}
+              fill={engagementRate !== null ? engagementRate * 100 : null}
+              caption={
+                engagementRate !== null
+                  ? t.tempoParticipationCaption(
+                      activeVoters.toLocaleString(t.dateLocale),
+                      registered.toLocaleString(t.dateLocale)
+                    )
+                  : metrics.engagementRate !== null
+                    ? cohortNote
                     : t.tempoNoData
-                }
+              }
+            />
+            <TempoCell
+              label={t.tempoTime}
+              display={
+                metrics.avgTimeToEngageHours !== null ? formatHours(t, metrics.avgTimeToEngageHours) : EM_DASH
+              }
+              fill={timeFill}
+              caption={metrics.avgTimeToEngageHours !== null ? t.tempoTimeCaption : t.tempoNoData}
+            />
+            <TempoCell
+              label={t.tempoSatisfaction}
+              display={metrics.satisfactionAvg !== null ? `${metrics.satisfactionAvg.toFixed(1)} / 5` : EM_DASH}
+              fill={metrics.satisfactionAvg !== null ? (metrics.satisfactionAvg / 5) * 100 : null}
+              caption={
+                metrics.satisfactionCount > 0
+                  ? t.tempoSatisfactionCaption(metrics.satisfactionCount.toLocaleString(t.dateLocale))
+                  : t.tempoNoRatings
+              }
+            />
+          </AnimateIn>
+        </Tile>
+
+        <Tile area="tall" kind="media" mark={4}>
+          <RisoField src={fieldSrcOf(b.rail.src, b.rail.alt)} alt={b.rail.alt} className={kit.field} />
+          <Notch corner="bottom-start" mark={5} label={t.medianLabel}>
+            <Kicker>{t.medianLabel}</Kicker>
+            <BigFigure className={styles.plateValue}>
+              {medians.overall === null ? (
+                <span className={styles.withheldValue}>{t.medianNone}</span>
+              ) : (
+                formatScore(medians.overall)
+              )}
+            </BigFigure>
+          </Notch>
+        </Tile>
+      </Sheet>
+
+      {/* ---- On the table: the ballots, by state -------------------------- */}
+      <Sheet composition="notch" label={t.votesTitle}>
+        <Tile area="a" kind="bare" mark={1} className={styles.sectionHead}>
+          <Title>{t.votesTitle}</Title>
+          <Lede className={styles.sectionNote}>{t.votesNote}</Lede>
+        </Tile>
+
+        <Tile area="slab" kind="paper" mark={2} className={styles.ballots}>
+          <Tabs className={styles.tabsBlock} defaultValue={defaultTab} dir={locale === 'he' ? 'rtl' : 'ltr'}>
+            <TabsList className={styles.tabList}>
+              <TabsTrigger value="live" className={styles.tab}>
+                {t.tabLive}
+                <span className={styles.tabCount}>{liveVotes.length}</span>
+              </TabsTrigger>
+              <TabsTrigger value="topics" className={styles.tab}>
+                {t.tabTopics}
+                <span className={styles.tabCount}>{openTopics.length}</span>
+              </TabsTrigger>
+              <TabsTrigger value="closed" className={styles.tab}>
+                {t.tabClosed}
+                <span className={styles.tabCount}>{closedVotes.length}</span>
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="live">
+              <Stretch
+                votes={liveVotes}
+                kind="live"
+                art={art}
+                locale={locale}
+                t={t}
+                emptyTitle={t.emptyLiveTitle}
+                emptyBody={t.emptyLiveBody(name)}
               />
-              <TempoCell
-                label={t.tempoTime}
-                display={
-                  metrics.avgTimeToEngageHours !== null
-                    ? formatHours(t, metrics.avgTimeToEngageHours)
-                    : EM_DASH
-                }
-                fill={timeFill}
-                caption={
-                  metrics.avgTimeToEngageHours !== null ? t.tempoTimeCaption : t.tempoNoData
-                }
+            </TabsContent>
+
+            <TabsContent value="topics">
+              <Stretch
+                votes={openTopics}
+                kind="topic"
+                art={art}
+                locale={locale}
+                t={t}
+                emptyTitle={t.emptyTopicsTitle}
+                emptyBody={t.emptyTopicsBody(name)}
+                emptyCta={{ href: createHref, label: t.openTopicCta(name) }}
               />
-              <TempoCell
-                label={t.tempoSatisfaction}
-                display={
-                  metrics.satisfactionAvg !== null
-                    ? `${metrics.satisfactionAvg.toFixed(1)} / 5`
-                    : EM_DASH
-                }
-                fill={
-                  metrics.satisfactionAvg !== null
-                    ? (metrics.satisfactionAvg / 5) * 100
-                    : null
-                }
-                caption={
-                  metrics.satisfactionCount > 0
-                    ? t.tempoSatisfactionCaption(
-                        metrics.satisfactionCount.toLocaleString(t.dateLocale)
-                      )
-                    : t.tempoNoRatings
-                }
+            </TabsContent>
+
+            <TabsContent value="closed">
+              <Stretch
+                votes={closedVotes}
+                kind="closed"
+                art={art}
+                locale={locale}
+                t={t}
+                emptyTitle={t.emptyClosedTitle}
+                emptyBody={t.emptyClosedBody(name)}
               />
-            </AnimateIn>
-          </section>
+            </TabsContent>
+          </Tabs>
+        </Tile>
 
-          {/* ---- Ballots -------------------------------------------------- */}
-          <section className={styles.section} aria-label={t.votesTitle}>
-            <div className={styles.sectionHead}>
-              <h2 className={styles.sectionTitle}>{t.votesTitle}</h2>
-              <p className={styles.sectionNote}>{t.votesNote}</p>
-            </div>
+        <Tile area="b" kind="media" mark={3} className={styles.railPlate}>
+          <div className={styles.platePin}>
+            <RisoField src={fieldSrcOf(b.slab.src, b.slab.alt)} alt={b.slab.alt} className={kit.field} />
+          </div>
+        </Tile>
 
-            <Tabs
-              className={styles.tabsBlock}
-              defaultValue={defaultTab}
-              dir={locale === 'he' ? 'rtl' : 'ltr'}
-            >
-              <TabsList>
-                <TabsTrigger value="live">
-                  {t.tabLive}
-                  <span className="ms-2 tabular-nums text-red group-data-[state=active]:text-paper">
-                    {liveVotes.length}
-                  </span>
-                </TabsTrigger>
-                <TabsTrigger value="topics">
-                  {t.tabTopics}
-                  <span className="ms-2 tabular-nums text-red group-data-[state=active]:text-paper">
-                    {openTopics.length}
-                  </span>
-                </TabsTrigger>
-                <TabsTrigger value="closed">
-                  {t.tabClosed}
-                  <span className="ms-2 tabular-nums text-red group-data-[state=active]:text-paper">
-                    {closedVotes.length}
-                  </span>
-                </TabsTrigger>
-              </TabsList>
+        <Tile area="c" kind="ink" mark={4} className={styles.ask}>
+          <TitleSm as="h2">{t.closingTitle}</TitleSm>
+          <Lede>{t.closingBody(name)}</Lede>
+          <Cta href={createHref} tone="secondary" onward>
+            {t.openTopicCta(name)}
+          </Cta>
+        </Tile>
+      </Sheet>
 
-              <TabsContent value="live">
-                <Stretch
-                  votes={liveVotes}
-                  kind="live"
-                  art={art}
-                  locale={locale}
-                  t={t}
-                  emptyTitle={t.emptyLiveTitle}
-                  emptyBody={t.emptyLiveBody(name)}
-                />
-              </TabsContent>
+      {/* ---- The other authorities, beside the live map ------------------- */}
+      <Sheet composition="triptych" label={t.stripTitle}>
+        <Tile area="lead" kind="paper" mark={1} className={styles.othersLead}>
+          <Title>{t.stripTitle}</Title>
+          <Lede>{t.stripNote}</Lede>
+          <div className={styles.measured}>
+            <BigFigure className={styles.figure}>
+              <Figure
+                value={stats.length > 0 ? ranked.length : null}
+                locale={locale}
+                withheld={t.unmeasured}
+              />
+            </BigFigure>
+            <Kicker>{t.measuredLabel}</Kicker>
+          </div>
+        </Tile>
 
-              <TabsContent value="topics">
-                <Stretch
-                  votes={openTopics}
-                  kind="topic"
-                  art={art}
-                  locale={locale}
-                  t={t}
-                  emptyTitle={t.emptyTopicsTitle}
-                  emptyBody={t.emptyTopicsBody(name)}
-                  emptyCta={{ href: createHref, label: t.openTopicCta(name) }}
-                />
-              </TabsContent>
+        <Tile area="hero" kind="media" mark={2} className={styles.mapTile}>
+          <MapField
+            locale={locale}
+            pins={map.pins}
+            alt={b.mapAlt}
+            topicsLabel={(count) => topicsLabelOf(b, count)}
+            emptyLabel={b.mapEmpty}
+          />
+          <Notch corner="top-center" mark={3}>
+            <Tag dot>{b.mapKicker}</Tag>
+            {map.pins.length > 0 ? (
+              <span className={styles.legend}>
+                <Figure value={map.pins.length} locale={locale} withheld={b.withheld} className={styles.legendFigure} />{' '}
+                {b.orbitAuthorities}
+              </span>
+            ) : null}
+          </Notch>
+        </Tile>
 
-              <TabsContent value="closed">
-                <Stretch
-                  votes={closedVotes}
-                  kind="closed"
-                  art={art}
-                  locale={locale}
-                  t={t}
-                  emptyTitle={t.emptyClosedTitle}
-                  emptyBody={t.emptyClosedBody(name)}
-                />
-              </TabsContent>
-            </Tabs>
-          </section>
-
-          {/* ---- Other editions ------------------------------------------ */}
+        <Tile area="side" kind="paper" mark={4} as="nav" label={t.stripTitle} className={styles.others}>
           {others.length > 0 ? (
-            <section className={styles.section} aria-label={t.stripTitle}>
-              <div className={styles.sectionHead}>
-                <h2 className={styles.sectionTitle}>{t.stripTitle}</h2>
-                <p className={styles.sectionNote}>{t.stripNote}</p>
-              </div>
-
-              <div className={styles.strip}>
-                {others.map((entry) => (
-                  <a
-                    key={entry.municipality}
-                    className={styles.stripItem}
-                    href={municipalityHref(entry.municipality, locale)}
-                  >
-                    <span className={styles.stripKind}>{t.kindLabel[entry.kind]}</span>
-                    <span className={styles.stripName}>{entry.municipality}</span>
-                    <span
-                      className={styles.stripScore}
-                      data-band={scoreBand(entry.overallScore)}
-                    >
+            <ol className={styles.otherList}>
+              {others.map((entry) => (
+                <li key={entry.municipality}>
+                  <a className={styles.other} href={municipalityHref(entry.municipality, locale)}>
+                    <span className={styles.otherName}>{entry.municipality}</span>
+                    <span className={styles.otherScore} data-band={scoreBand(entry.overallScore)}>
                       {formatScore(entry.overallScore)}
                     </span>
-                    <span className={styles.stripTopics}>
-                      {t.stripTopics(entry.openTopics)}
+                    <span className={styles.otherMeta}>
+                      {t.kindLabel[entry.kind]} · {t.stripTopics(entry.openTopics)}
                     </span>
                   </a>
-                ))}
-              </div>
-            </section>
-          ) : null}
-
-          {/* ---- Closing band -------------------------------------------- */}
-          <section className={styles.closing}>
-            <div>
-              <h2 className={styles.closingTitle}>{t.closingTitle}</h2>
-              <p className={styles.closingBody}>{t.closingBody(name)}</p>
-            </div>
-            <NewsButton
-              href={createHref}
-              variant="red"
-              size="lg"
-              trailing={<span aria-hidden>{t.arrow}</span>}
-            >
-              {t.openTopicCta(name)}
-            </NewsButton>
-          </section>
-        </div>
-      </main>
-
-      <Colophon locale={locale} />
-    </div>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <Lede>{t.othersEmpty}</Lede>
+          )}
+        </Tile>
+      </Sheet>
+    </BentoMain>
   );
 }

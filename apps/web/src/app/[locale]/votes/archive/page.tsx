@@ -1,7 +1,5 @@
 import { Metadata } from 'next';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
-import { ArchiveHero } from './components/ArchiveHero';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { ArchiveList } from './components/ArchiveList';
 import type { Locale } from '@/lib/i18n';
 
@@ -32,14 +30,11 @@ export async function generateMetadata({
 export default async function ArchivePage({ params }: ArchivePageProps) {
   const { locale } = await params;
 
+  // The archive's two sheets (docs/SITE_BENTO.md §5) are ArchiveList's: its
+  // one fetch feeds the opening's counts and the records band alike.
   return (
-    <>
-      <Header locale={locale} />
-      <main>
-        <ArchiveHero locale={locale} />
-        <ArchiveList locale={locale} />
-      </main>
-      <Footer locale={locale} />
-    </>
+    <BentoMain page="votes-archive">
+      <ArchiveList locale={locale} />
+    </BentoMain>
   );
 }

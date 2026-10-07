@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { GOV_REVIEW_BODY_MIN, type GovReview } from '@sync/shared/contracts';
-import { NewsButton } from '@/components/press';
+import { Cta, ctaClass } from '@/components/press/bento/type';
 import type { ReviewsCopy } from './copy';
 import styles from './Government.module.css';
 
@@ -185,14 +185,15 @@ export function ReviewPanel({
             />
 
             <div className={styles.formFoot}>
-              <NewsButton
-                variant="red"
-                size="sm"
+              <button
+                type="button"
+                className={ctaClass}
+                data-tone="primary"
                 onClick={() => void send('POST')}
                 disabled={status === 'saving'}
               >
                 {hasMine ? copy.update : copy.submit}
-              </NewsButton>
+              </button>
 
               {hasMine ? (
                 <button
@@ -215,9 +216,7 @@ export function ReviewPanel({
         ) : (
           <>
             <p className={styles.formNote}>{copy.signedOut}</p>
-            <NewsButton href={signInHref} variant="ink" size="sm">
-              {copy.signIn}
-            </NewsButton>
+            <Cta href={signInHref}>{copy.signIn}</Cta>
           </>
         )}
       </div>

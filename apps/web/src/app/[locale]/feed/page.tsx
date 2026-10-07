@@ -1,4 +1,15 @@
 import type { Metadata } from 'next';
+import { KNESSET_SCOPE } from '@sync/shared';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { CIVIC_FEED_COPY } from '@sync/civic/press/CivicFeed.copy';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { Figure } from '@/components/press/bento/parts';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Tile } from '@/components/press/bento/Tile';
+import { BigFigure, Cta, Kicker, Lede, Tag, TitleSm } from '@/components/press/bento/type';
+import kit from '@/components/press/bento/Bento.module.css';
 import {
   getActiveVotesWithOptions,
   getCardArtByVoteIds,
@@ -6,9 +17,10 @@ import {
   getKnessetRankingsByVoteIds,
 } from '@/lib/supabase/db';
 import type { KnessetRanking } from '@/lib/supabase/types';
-import type { Locale } from '@/lib/i18n';
+import { navHref, type Locale } from '@/lib/i18n';
 import { buildFeedItems, trimFeedRun } from './feedData';
 import { FeedReader } from './components/FeedReader';
+import styles from './page.module.css';
 
 // The stream is live civic data; a stale edition is worse than a slow one.
 export const revalidate = 60;
@@ -44,9 +56,16 @@ export async function generateMetadata({ params }: FeedPageProps): Promise<Metad
  * the flattened stream to the client reader, which orders it by the device's
  * stored locality. Degrades to the empty edition when the DB is unreachable
  * (CI prerender has no service-role key - #39); ISR refills at runtime.
+ *
+ * In the bento (docs/SITE_BENTO.md §5) the reader is the `notch` slab: its
+ * deck scrolls inside the tile, and the rail beside it carries the run's
+ * count, a plate, and how the deck reads.
  */
 export default async function FeedPage({ params }: FeedPageProps) {
   const { locale } = await params;
+  const t = CIVIC_FEED_COPY[locale];
+  const bento = BENTO_COPY[locale];
+  const knessetLink = bento.values.find((value) => value.href === 'knesset');
 
   const votes = await getActiveVotesWithOptions().catch(() => []);
   const voteIds = votes.map((vote) => vote.id);
@@ -64,6 +83,53 @@ export default async function FeedPage({ params }: FeedPageProps) {
   const items = trimFeedRun(
     buildFeedItems(votes, knessetItems, rankings, locale, art)
   );
+  const national = items.filter((item) => item.scope === KNESSET_SCOPE).length;
 
-  return <FeedReader items={items} locale={locale} />;
+  return (
+    <BentoMain page="feed">
+      <Sheet composition="notch" label={t.reader.title}>
+        <Tile area="slab" kind="paper" mark={1} className={styles.deck}>
+          <FeedReader items={items} locale={locale} />
+        </Tile>
+
+        <Tile area="a" kind="spot" mark={2} labelledBy="feed-count">
+          <Tag dot>
+            <span id="feed-count">{t.rail.countKicker}</span>
+          </Tag>
+          <BigFigure>
+            <Figure value={items.length} locale={locale} withheld={bento.withheld} />
+          </BigFigure>
+          <Lede>{t.rail.countLabel}</Lede>
+          <p className={styles.split}>
+            <span>
+              <Figure value={national} locale={locale} withheld={bento.withheld} /> {t.rail.knesset}
+            </span>
+            <span>
+              <Figure value={items.length - national} locale={locale} withheld={bento.withheld} />{' '}
+              {t.rail.local}
+            </span>
+          </p>
+        </Tile>
+
+        <Tile area="b" kind="media" mark={3}>
+          <RisoField src={fieldSrcOf(bento.slab.src, bento.slab.alt)} alt={bento.slab.alt} className={kit.field} />
+        </Tile>
+
+        <Tile area="c" kind="paper" mark={4}>
+          <Kicker>{t.rail.howKicker}</Kicker>
+          <TitleSm as="h2">{t.rail.howTitle}</TitleSm>
+          <Lede>{t.rail.howText}</Lede>
+          <div className={styles.actions}>
+            {/* The reader's own empty edition already offers every vote; the rail
+                points across to the national agenda the run draws from. */}
+            {knessetLink ? (
+              <Cta href={navHref(locale, knessetLink.href)} tone="secondary" onward>
+                {knessetLink.label}
+              </Cta>
+            ) : null}
+          </div>
+        </Tile>
+      </Sheet>
+    </BentoMain>
+  );
 }

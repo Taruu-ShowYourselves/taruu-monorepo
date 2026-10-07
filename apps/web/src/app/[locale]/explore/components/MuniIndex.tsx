@@ -3,14 +3,23 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  PressAutocomplete,
-  MuiPressProvider,
-} from '@/components/press/PressAutocomplete';
+import { PressAutocomplete, MuiPressProvider } from '@/components/press/PressAutocomplete';
 import { municipalityHref } from '@/components/uikit/municipality-link';
 import type { Locale } from '@/lib/i18n';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Tile } from '@/components/press/bento/Tile';
+import { Figure } from '@/components/press/bento/parts';
+import { BigFigure, Tag, Title } from '@/components/press/bento/type';
+import kit from '@/components/press/bento/Bento.module.css';
 import type { MuniRow } from '../data';
 import styles from './MuniIndex.module.css';
+import sheet from './ExploreSheets.module.css';
+
+/** The council counter's plate: the local desks' own picture. */
+const LOCAL_PLATE = '/press/routes/route-local.webp';
 
 interface MuniIndexCopy {
   muniProfileTitlePrefix: string;
@@ -25,6 +34,8 @@ interface MuniIndexCopy {
   noMatch: string;
   activeHeading: string;
   dormantHeading: string;
+  registryLabel: string;
+  withheld: string;
 }
 
 const COPY: Record<Locale, MuniIndexCopy> = {
@@ -41,6 +52,8 @@ const COPY: Record<Locale, MuniIndexCopy> = {
     noMatch: 'אין רשות בשם הזה על הלוח - עדיין. הרשימה מתרחבת עם כל מהדורה.',
     activeHeading: 'על הלוח עכשיו',
     dormantHeading: 'שאר הרשויות במרשם',
+    registryLabel: 'רשויות במרשם',
+    withheld: 'בהכנה',
   },
   en: {
     muniProfileTitlePrefix: 'Municipality profile - ',
@@ -55,6 +68,8 @@ const COPY: Record<Locale, MuniIndexCopy> = {
     noMatch: 'No municipality by that name on the board - yet. The list grows with every edition.',
     activeHeading: 'On the board now',
     dormantHeading: 'The rest of the gazetteer',
+    registryLabel: 'Municipalities in the gazetteer',
+    withheld: 'pending',
   },
 };
 
@@ -112,10 +127,7 @@ export function MuniIndex({ rows, hasData, locale = 'he' }: MuniIndexProps) {
   const router = useRouter();
   const [query, setQuery] = useState('');
 
-  const options = useMemo(
-    () => rows.map((r) => ({ value: r.name, label: r.name })),
-    [rows]
-  );
+  const options = useMemo(() => rows.map((r) => ({ value: r.name, label: r.name })), [rows]);
 
   const filtered = useMemo(() => {
     const needle = query.trim();
@@ -129,35 +141,28 @@ export function MuniIndex({ rows, hasData, locale = 'he' }: MuniIndexProps) {
      as a names-only gazetteer. An empty edition (no data at all) has no
      active desks by definition. */
   const active = useMemo(
-    () =>
-      hasData ? filtered.filter((r) => r.openVotes > 0 || r.ballots > 0) : [],
+    () => (hasData ? filtered.filter((r) => r.openVotes > 0 || r.ballots > 0) : []),
     [filtered, hasData]
+  );
+  const activeCount = useMemo(
+    () => rows.filter((r) => r.openVotes > 0 || r.ballots > 0).length,
+    [rows]
   );
   const dormant = useMemo(
-    () =>
-      hasData
-        ? filtered.filter((r) => r.openVotes === 0 && r.ballots === 0)
-        : filtered,
+    () => (hasData ? filtered.filter((r) => r.openVotes === 0 && r.ballots === 0) : filtered),
     [filtered, hasData]
   );
 
-  return (
-    <section
-      id="muni-index"
-      className={styles.desk}
-      aria-labelledby="muni-index-headline"
-    >
-      <div className={styles.inner}>
-        <header className={styles.header}>
-          <span className={styles.kicker}>
-            <span aria-hidden className={styles.kickerTick} />
-            {t.kicker}
-          </span>
-          <h2 id="muni-index-headline" className={styles.headline}>
-            {t.headline} <span className={styles.red}>{t.headlineRed}</span>
-          </h2>
-        </header>
+  const place =
+    BENTO_COPY[locale].plates.find((plate) => plate.src === LOCAL_PLATE) ?? BENTO_COPY[locale].rail;
 
+  return (
+    <Sheet composition="column" label={`${t.headline} ${t.headlineRed}`} id="muni-index">
+      <Tile area="head" kind="bare" mark={1} className={sheet.head}>
+        <Tag dot>{t.kicker}</Tag>
+        <Title id="muni-index-headline">
+          {t.headline} <span className={sheet.accent}>{t.headlineRed}</span>
+        </Title>
         <div className={styles.searchWrap}>
           <MuiPressProvider>
             <PressAutocomplete
@@ -175,13 +180,11 @@ export function MuniIndex({ rows, hasData, locale = 'he' }: MuniIndexProps) {
             />
           </MuiPressProvider>
         </div>
+      </Tile>
 
-        <div className={styles.ruleHeavy} aria-hidden />
-
+      <Tile area="strip" kind="paper" mark={2}>
         {filtered.length === 0 ? (
-          <p className={styles.noMatch}>
-            {t.noMatch}
-          </p>
+          <p className={styles.noMatch}>{t.noMatch}</p>
         ) : (
           <>
             {active.length > 0 ? (
@@ -189,12 +192,7 @@ export function MuniIndex({ rows, hasData, locale = 'he' }: MuniIndexProps) {
                 <h3 className={styles.groupLabel}>{t.activeHeading}</h3>
                 <ul className={styles.list}>
                   {active.map((row) => (
-                    <MuniIndexRow
-                      key={row.name}
-                      row={row}
-                      hasData={hasData}
-                      locale={locale}
-                    />
+                    <MuniIndexRow key={row.name} row={row} hasData={hasData} locale={locale} />
                   ))}
                 </ul>
               </>
@@ -219,7 +217,28 @@ export function MuniIndex({ rows, hasData, locale = 'he' }: MuniIndexProps) {
             ) : null}
           </>
         )}
-      </div>
-    </section>
+      </Tile>
+
+      <Tile area="foot" kind="ink" mark={3} className={sheet.counts}>
+        <p className={sheet.count}>
+          <BigFigure as="span" className={sheet.countFigure}>
+            <Figure value={hasData ? activeCount : null} locale={locale} withheld={t.withheld} />
+          </BigFigure>
+          <span>{t.activeHeading}</span>
+        </p>
+        <p className={sheet.count}>
+          <BigFigure as="span" className={sheet.countFigure}>
+            <Figure value={rows.length} locale={locale} withheld={t.withheld} />
+          </BigFigure>
+          <span>{t.registryLabel}</span>
+        </p>
+      </Tile>
+
+      <Tile area="tall" kind="media" mark={4} className={sheet.tall}>
+        <div className={sheet.pinned}>
+          <RisoField src={fieldSrcOf(place.src, place.alt)} alt={place.alt} className={kit.field} />
+        </div>
+      </Tile>
+    </Sheet>
   );
 }

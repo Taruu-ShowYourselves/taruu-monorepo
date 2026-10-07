@@ -1,6 +1,5 @@
 import { Metadata } from 'next';
-import { Masthead, Ticker } from '@/components/press';
-import { Colophon } from '@/components/press/sections';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { VotesView } from './components/VotesView';
 import type { Locale } from '@/lib/i18n';
 
@@ -36,14 +35,11 @@ export async function generateMetadata({
 export default async function VotesPage({ params }: VotesPageProps) {
   const { locale } = await params;
 
+  // The index's two sheets (docs/SITE_BENTO.md §5): the opening's edition
+  // and filter, then the list they narrow. Both are VotesView's.
   return (
-    <div className="np-page">
-      <Masthead locale={locale} />
-      <Ticker locale={locale} />
-      <main>
-        <VotesView locale={locale} />
-      </main>
-      <Colophon locale={locale} />
-    </div>
+    <BentoMain page="votes">
+      <VotesView locale={locale} />
+    </BentoMain>
   );
 }

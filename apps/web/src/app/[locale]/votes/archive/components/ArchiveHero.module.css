@@ -1,101 +1,31 @@
-.hero {
-  background: var(--np-paper);
-  padding-inline: var(--np-gutter);
-  padding-block: clamp(var(--space-6), 3vw, var(--space-12)) clamp(var(--space-5), 2vw, var(--space-8));
-  border-block-end: var(--np-rule-masthead) solid var(--np-ink);
-}
-
-.container {
-  max-width: var(--np-container);
-  margin-inline: auto;
-}
-
-.kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--np-red);
-}
-.kickerTick {
-  inline-size: 0.7em;
-  block-size: 0.7em;
-  background: var(--np-red);
-}
+/*
+ * The archive's opening (docs/SITE_BENTO.md §5): what sits inside the
+ * `notch`. The kit owns the sheet, the tiles, the type and the actions.
+ */
 
 .heading {
-  font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: clamp(var(--text-4xl), 5.5vw, var(--text-8xl));
-  line-height: 0.88;
-  letter-spacing: -0.04em;
-  color: var(--np-ink);
-  margin-block: var(--space-3) var(--space-4);
-  overflow-wrap: break-word;
+  max-inline-size: 12ch;
 }
+
 .red {
-  color: var(--np-red);
+  color: var(--np-red-text);
 }
 
-.deck {
-  max-width: 60ch;
-  font-family: var(--np-font-body);
-  font-size: clamp(var(--text-base), 0.5vw + 0.9rem, var(--text-xl));
-  line-height: 1.45;
-  color: var(--np-ink-soft);
+.authorities {
+  margin: 0;
+  font-size: var(--text-sm);
 }
 
-.stats {
-  display: grid;
-  grid-template-columns: 1fr;
-  margin-block-start: var(--space-6);
-  border-block-start: var(--np-rule) solid var(--np-ink);
-}
-
-.stat {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-  padding-block: var(--space-3);
-  border-block-end: var(--np-rule-hair) solid var(--np-ink);
-}
-
-.statValue {
+.figure {
   font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: var(--text-3xl);
-  line-height: 1;
-  color: var(--np-red);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-bold);
   font-variant-numeric: tabular-nums;
-  min-inline-size: 4ch;
 }
 
-.statLabel {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--np-ink-faint);
-}
-
-@media (min-width: 768px) {
-  .stats {
-    grid-template-columns: repeat(3, 1fr);
-    border-block-end: var(--np-rule) solid var(--np-ink);
-  }
-  .stat {
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: var(--space-4) clamp(var(--space-4), 2vw, var(--space-6));
-    border-block-end: 0;
-    border-inline-start: var(--np-rule-hair) solid var(--np-ink);
-  }
-  .stat:first-child {
-    border-inline-start: 0;
-    padding-inline-start: 0;
-  }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block-start: auto;
 }

@@ -1,17 +1,34 @@
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { KNESSET_SCOPE, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
-import { Masthead } from '@/components/press';
-import { Colophon, KnessetAgenda } from '@/components/press/sections';
-import { buildKnessetAgenda } from '@/components/press/sections/knessetAgendaData';
-import { NewsButton } from '@/components/press/NewsButton';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { CIVIC_KNESSET_COPY } from '@sync/civic/press/CivicKnesset.copy';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { RisoField } from '@/components/press/bento/RisoField';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { Arrow, DotDisc, Figure } from '@/components/press/bento/parts';
 import {
-  getActiveVotesWithOptions,
-  getKnessetItemsByVoteIds,
-} from '@/lib/supabase/db';
-import type { Locale } from '@/lib/i18n';
+  BigFigure,
+  Cta,
+  Display,
+  Kicker,
+  Lede,
+  Tag,
+  Title,
+  TitleSm,
+} from '@/components/press/bento/type';
+import { KnessetAgenda, KNESSET_AGENDA_COPY } from '@/components/press/sections/KnessetAgenda';
+import {
+  buildKnessetAgenda,
+  formatAgendaDate,
+  weekdayOf,
+} from '@/components/press/sections/knessetAgendaData';
+import { getActiveVotesWithOptions, getKnessetItemsByVoteIds } from '@/lib/supabase/db';
+import { navHref, type Locale } from '@/lib/i18n';
+import kit from '@/components/press/bento/Bento.module.css';
 import styles from './page.module.css';
-import { localePrefix } from '@/lib/i18n';
 
 export const revalidate = 300;
 
@@ -30,76 +47,33 @@ const METADATA: Record<Locale, Metadata> = {
   },
 };
 
-interface KnessetDeskCopy {
-  kicker: string;
-  headlineLead: string;
-  headlineAccent: string;
-  standfirst: string;
-  noticeStamp: string;
-  noticeLede: string;
-  noticeNote: string;
-  foundersCta: string;
-  /** Across to the roster: this desk is the agenda, that page is the house. */
-  rosterCta: string;
-  backLink: string;
-  /** Direction-semantic arrow: Hebrew ←, English →. */
-  arrow: string;
-}
-
-const COPY: Record<Locale, KnessetDeskCopy> = {
-  he: {
-    kicker: 'המהדורה הארצית · THE NATIONAL DESK',
-    headlineLead: 'על סדר היום',
-    headlineAccent: 'בכנסת.',
-    standfirst:
-      'סדר יומה של מליאת הכנסת, ישירות מהמקור הרשמי, סעיף אחר סעיף. על כל נושא ' +
-      'שעל שולחן המליאה נפתחת כאן הצבעה אזרחית: אותו מנגנון אימות, אותה ספירה ' +
-      'שקופה, בקנה מידה ארצי.',
-    noticeStamp: 'בהכנה · דפוס',
-    noticeLede: 'סדר היום הבא של המליאה יופיע כאן ברגע שיתפרסם.',
-    noticeNote:
-      'המערכת מושכת את סדר יום המליאה ממאגר המידע הרשמי של הכנסת. בין מושבים, ' +
-      'כשאין ישיבה קרובה, הדסק ממתין לסדר היום הבא.',
-    foundersCta: 'הצטרפו למייסדים',
-    rosterCta: 'מי מצביע שם? למצבת הכנסת',
-    backLink: 'לנושאי הרשויות המקומיות ←',
-    arrow: '←',
-  },
-  en: {
-    kicker: 'THE NATIONAL EDITION · THE NATIONAL DESK',
-    headlineLead: 'On the agenda',
-    headlineAccent: 'in the Knesset.',
-    standfirst:
-      'The Knesset plenum agenda, straight from the official source, item by ' +
-      'item. Every topic on the plenum table opens a civic vote here: the same ' +
-      'verification mechanism, the same transparent count, at national scale.',
-    noticeStamp: 'IN PREPARATION · PRESS',
-    noticeLede: 'The next plenum agenda appears here the moment it is published.',
-    noticeNote:
-      "The system pulls the plenum agenda from the Knesset's official data " +
-      'store. Between sessions, with no sitting close at hand, the desk waits ' +
-      'for the next agenda.',
-    foundersCta: 'Join the founders',
-    rosterCta: 'Who votes there? To the roster',
-    backLink: 'To the municipal topics →',
-    arrow: '→',
-  },
-};
+/** The house's plate and the decision's, by source, with the kit's own words for them. */
+const KNESSET_PLATE = '/press/routes/route-knesset.webp';
+const DECISION_PLATE = '/images/civic-engraving.png';
+const plateOf = (locale: Locale, src: string) =>
+  BENTO_COPY[locale].plates.find((plate) => plate.src === src) ?? BENTO_COPY[locale].rail;
 
 interface KnessetPageProps {
   params: Promise<{ locale: Locale }>;
 }
 
-export async function generateMetadata({
-  params,
-}: KnessetPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: KnessetPageProps): Promise<Metadata> {
   const { locale } = await params;
   return METADATA[locale];
 }
 
+/**
+ * /knesset - the plenum day order (docs/SITE_BENTO.md §5, Civic). The
+ * opening is a `notch`: the house's plate with the desk's name cut into it,
+ * beside the count of open national ballots, the standfirst and the newest
+ * sitting. The day order itself runs below in a `column`, the decision's
+ * plate pinned beside it. With no agenda in the edition the opening carries
+ * the notice and the page ends there.
+ */
 export default async function KnessetPage({ params }: KnessetPageProps) {
   const { locale } = await params;
-  const t = COPY[locale];
+  const t = CIVIC_KNESSET_COPY[locale];
+  const a = KNESSET_AGENDA_COPY[locale];
 
   // Degrade to the empty agenda when the DB is unreachable (build-time
   // prerender in CI has no service-role key - #39); ISR refills at runtime.
@@ -108,64 +82,121 @@ export default async function KnessetPage({ params }: KnessetPageProps) {
   const agenda = buildKnessetAgenda(votes, items);
   const hasContent = agenda.sessions.length > 0 || agenda.extras.length > 0;
 
+  const house = plateOf(locale, KNESSET_PLATE);
+  const decision = plateOf(locale, DECISION_PLATE);
+  const newest = agenda.sessions[0];
+  const newestDate = formatAgendaDate(newest?.sessionDate ?? null);
+  const newestWeekday = weekdayOf(newest?.sessionDate ?? null, locale);
+
   return (
-    <div className="np-page">
-      <Masthead locale={locale} />
-      <main>
-        <section className={styles.desk} aria-labelledby="knesset-headline">
-          <div className={styles.inner}>
-            <header className={styles.header}>
-              <span className={styles.kicker}>
-                <span aria-hidden className={styles.kickerTick} />
-                {t.kicker}
+    <BentoMain page="knesset">
+      <Sheet composition="notch" height="opening" label={t.openingLabel}>
+        <Tile area="slab" kind="media" mark={1}>
+          <RisoField src={fieldSrcOf(house.src, house.alt)} alt={house.alt} className={kit.field} />
+          <Notch corner="bottom-start" mark={2}>
+            <Tag dot>{t.kicker}</Tag>
+            <Display>
+              {t.headlineLead} <span className={styles.accent}>{t.headlineAccent}</span>
+            </Display>
+          </Notch>
+        </Tile>
+
+        {hasContent ? (
+          <Tile area="a" kind="spot" mark={3} labelledBy="knesset-open">
+            <Tag dot>
+              <span id="knesset-open">{t.openTag}</span>
+            </Tag>
+            <BigFigure className={styles.figure}>
+              <Figure value={votes.length} locale={locale} withheld={t.withheld} />
+            </BigFigure>
+            <Lede>{t.openLabel}</Lede>
+          </Tile>
+        ) : (
+          <Tile area="a" kind="spot" mark={3} labelledBy="knesset-notice">
+            <Tag dot>{t.noticeStamp}</Tag>
+            <TitleSm as="p" id="knesset-notice" className={styles.notice}>
+              {t.noticeLede}
+            </TitleSm>
+            <Cta href={WHATSAPP_FOUNDERS_LINK} tone="secondary" external onward>
+              {t.foundersCta}
+            </Cta>
+          </Tile>
+        )}
+
+        <Tile area="b" kind="paper" mark={4} className={styles.standfirst}>
+          <DotDisc rings={6} className={styles.disc} />
+          <Lede>{t.standfirst}</Lede>
+          {/* The desk answers "what is on the agenda"; the roster answers
+              "who decides it, and how did they vote last time". */}
+          <Cta href={navHref(locale, 'government')} tone="secondary" onward>
+            {t.rosterCta}
+          </Cta>
+        </Tile>
+
+        {newest ? (
+          <Tile area="c" kind="ink" mark={5} className={styles.sitting}>
+            <Kicker>{t.sittingKicker}</Kicker>
+            <TitleSm as="p">
+              {a.plenumSession}
+              {newest.sessionNumber ? a.sessionNo(newest.sessionNumber) : ''}
+            </TitleSm>
+            {newestDate ? (
+              <p className={styles.sittingDate}>
+                {newestWeekday ? `${newestWeekday}, ` : ''}
+                {newestDate}
+              </p>
+            ) : null}
+            <p className={styles.sittingMeta}>
+              {newest.knessetNum ? <span>{a.knessetNum(newest.knessetNum)}</span> : null}
+              <span>
+                <Figure value={agenda.sessions.length} locale={locale} withheld={t.withheld} />{' '}
+                {t.sittingsLabel}
               </span>
+            </p>
+          </Tile>
+        ) : (
+          <Tile area="c" kind="ink" mark={5} className={styles.sitting}>
+            <Lede>{hasContent ? t.agendaLede : t.noticeNote}</Lede>
+            <Link href={navHref(locale, '#consensus-desk')} className={styles.inkLink}>
+              {t.backLink}
+              <Arrow />
+            </Link>
+          </Tile>
+        )}
+      </Sheet>
 
-              <h1 id="knesset-headline" className={styles.headline}>
-                {t.headlineLead} <span className={styles.red}>{t.headlineAccent}</span>
-              </h1>
+      {hasContent ? (
+        <Sheet composition="column" label={t.agendaLabel} id="agenda">
+          <Tile area="head" kind="bare" mark={1} className={styles.agendaHead}>
+            <Kicker>{t.agendaKicker}</Kicker>
+            <Title>{t.agendaTitle}</Title>
+            <Lede>{t.agendaLede}</Lede>
+          </Tile>
 
-              <p className={styles.standfirst}>{t.standfirst}</p>
+          <Tile area="strip" kind="bare" mark={2} className={styles.agenda}>
+            <KnessetAgenda agenda={agenda} locale={locale} />
+          </Tile>
 
-              {/* The desk answers "what is on the agenda"; the roster answers
-                  "who decides it, and how did they vote last time". */}
-              <a className={styles.rosterLink} href={`${localePrefix(locale)}/government`}>
-                {t.rosterCta}
-                <span aria-hidden> {t.arrow}</span>
-              </a>
-            </header>
+          <Tile area="foot" kind="paper" mark={3} className={styles.foot}>
+            <Cta href={navHref(locale, '#consensus-desk')} tone="secondary" onward>
+              {t.backLink}
+            </Cta>
+            <Cta href={WHATSAPP_FOUNDERS_LINK} external onward>
+              {t.foundersCta}
+            </Cta>
+          </Tile>
 
-            <div className={styles.ruleHeavy} aria-hidden />
-
-            {hasContent ? (
-              <div className={styles.agendaWrap}>
-                <KnessetAgenda agenda={agenda} locale={locale} />
-              </div>
-            ) : (
-              <div className={styles.notice}>
-                <span className={styles.noticeStamp}>{t.noticeStamp}</span>
-                <p className={styles.noticeLede}>{t.noticeLede}</p>
-                <p className={styles.noticeNote}>{t.noticeNote}</p>
-                <div className={styles.noticeActions}>
-                  <NewsButton
-                    href={WHATSAPP_FOUNDERS_LINK}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    variant="red"
-                    size="md"
-                    trailing={<span aria-hidden>{t.arrow}</span>}
-                  >
-                    {t.foundersCta}
-                  </NewsButton>
-                  <Link href={`${localePrefix(locale)}#consensus-desk`} className={styles.backLink}>
-                    {t.backLink}
-                  </Link>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-      </main>
-      <Colophon locale={locale} />
-    </div>
+          <Tile area="tall" kind="media" mark={4} className={styles.tall}>
+            <div className={styles.pinned}>
+              <RisoField
+                src={fieldSrcOf(decision.src, decision.alt)}
+                alt={decision.alt}
+                className={kit.field}
+              />
+            </div>
+          </Tile>
+        </Sheet>
+      ) : null}
+    </BentoMain>
   );
 }

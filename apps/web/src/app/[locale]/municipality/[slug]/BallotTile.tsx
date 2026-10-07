@@ -1,5 +1,5 @@
 import { CIVIC_TIME_ZONE } from '@sync/shared';
-import { NewsButton } from '@/components/press';
+import { Cta } from '@/components/press/bento/type';
 import type { MunicipalityVoteSummary } from '@/lib/supabase/db';
 import { localePrefix, type Locale } from '@/lib/i18n';
 import type { MunicipalityCopy } from './copy';
@@ -34,9 +34,9 @@ function formatDate(t: MunicipalityCopy, iso: string | null): string {
 }
 
 /**
- * One ballot, set as a broadsheet tile rather than a card: rules instead of
- * boxes, a running number instead of an icon, and the tally printed as bars
- * that share a scale down the whole stretch.
+ * One ballot, set as a cut-corner card in the ballots slab: a running number
+ * instead of an icon, a status pill, and the tally printed as bars that share
+ * a scale down the whole stretch.
  *
  * Three states, because they are three different objects to a reader: a live
  * race with a tally, a topic still waiting for its first voice, and a decided
@@ -61,7 +61,7 @@ export function BallotTile({
   const lead = rows[0];
 
   return (
-    <article className={styles.tile}>
+    <article className={styles.ballot}>
       {artUrl ? (
         /* Decorative plate under the type; plain <img> on purpose - the file
            is a remote agent output, not a build-time asset. */
@@ -143,14 +143,9 @@ export function BallotTile({
           </span>
         </span>
 
-        <NewsButton
-          href={href}
-          variant={isClosed ? 'outline' : 'red'}
-          size="sm"
-          trailing={<span aria-hidden>{t.arrow}</span>}
-        >
+        <Cta href={href} tone={isClosed ? 'secondary' : 'primary'} onward>
           {isClosed ? t.resultCta : isTopic ? t.voteFirstCta : t.voteCta}
-        </NewsButton>
+        </Cta>
       </div>
     </article>
   );

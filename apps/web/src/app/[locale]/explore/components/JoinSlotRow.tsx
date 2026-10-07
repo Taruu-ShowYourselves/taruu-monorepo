@@ -36,26 +36,28 @@ export function JoinSlotRow({ locale }: { locale: Locale }) {
   const teaser = MERCH_CATALOG.filter((p) => p.active).slice(0, 2);
 
   return (
-    <div className={styles.row}>
-      <GateTile locale={locale} />
+    <div className={styles.slots}>
+      <div className={styles.row}>
+        <GateTile locale={locale} />
 
-      {teaser.map((product) => (
-        <Link
-          key={product.id}
-          href={`${localePrefix(locale)}/store/${product.slug}`}
-          className={styles.slotTile}
-        >
-          <span className={styles.slotTitle}>{product.name}</span>
-          <span className={styles.slotCaption}>
-            {t.fromStore} · {formatIls(product.basePriceILS)}
-          </span>
+        {teaser.map((product) => (
+          <Link
+            key={product.id}
+            href={`${localePrefix(locale)}/store/${product.slug}`}
+            className={styles.slotTile}
+          >
+            <span className={styles.slotTitle}>{product.name}</span>
+            <span className={styles.slotCaption}>
+              {t.fromStore} · {formatIls(product.basePriceILS)}
+            </span>
+          </Link>
+        ))}
+
+        <Link href={`${localePrefix(locale)}/download`} className={styles.slotTile}>
+          <span className={styles.slotTitle}>{t.appTitle}</span>
+          <span className={styles.slotCaption}>{t.appCaption}</span>
         </Link>
-      ))}
-
-      <Link href={`${localePrefix(locale)}/download`} className={styles.slotTile}>
-        <span className={styles.slotTitle}>{t.appTitle}</span>
-        <span className={styles.slotCaption}>{t.appCaption}</span>
-      </Link>
+      </div>
     </div>
   );
 }

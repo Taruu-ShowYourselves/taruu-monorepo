@@ -21,13 +21,13 @@ const COPY: Record<Locale, BagsListCopy> = {
   he: {
     loadingAriaLabel: 'טוען את שוק ה-BAGS',
     errorLine: 'לא הצלחנו לטעון את שוק ה-BAGS כרגע.',
-    emptyLine: 'עוד לא נפתחו BAGS. הראשון ייפתח עם ההצבעה הראשונה, ב-04.08.',
+    emptyLine: 'עוד לא נפתחו BAGS.',
     listAriaLabel: 'חמשת ה-BAGS המובילים',
   },
   en: {
     loadingAriaLabel: 'Loading the BAGS market',
     errorLine: 'We could not load the BAGS market right now.',
-    emptyLine: 'No BAGS have opened yet. The first opens with the first vote, on 04.08.',
+    emptyLine: 'No BAGS have opened yet.',
     listAriaLabel: 'The five leading BAGS',
   },
 };

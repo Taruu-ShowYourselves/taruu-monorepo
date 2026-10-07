@@ -1,11 +1,16 @@
 import type { Metadata } from 'next';
-import { Masthead } from '@/components/press';
-import { Colophon } from '@/components/press/sections';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { Figure, Mark } from '@/components/press/bento/parts';
+import { Cta, Display, Kicker, Lede, Tag } from '@/components/press/bento/type';
+import { FigureTile, PlateTile } from '@/components/press/government/GovTiles';
 import {
   MandateBoard,
   type MandateBoardCopy,
 } from '@/components/press/mandate/MandateBoard';
-import styles from '@/components/press/mandate/Mandate.module.css';
+import board from '@/components/press/mandate/Mandate.module.css';
 import { civicMandate } from '@/server/read/mandate';
 import { MANDATE_MIN_BALLOTS } from '@/server/domain/mandate/mandate';
 import {
@@ -15,7 +20,8 @@ import {
   DEMO_TOTALS,
   isDemoRequested,
 } from '@/server/domain/mandate/demoMandate';
-import type { Locale } from '@/lib/i18n';
+import { localePath, navHref, type Locale } from '@/lib/i18n';
+import styles from './page.module.css';
 
 // The register moves when a ballot closes, not between one reader and the
 // next; five minutes matches the desks and the municipal profiles.
@@ -43,6 +49,11 @@ interface MandateCopy extends MandateBoardCopy {
   method: string;
   demoStamp: string;
   demoNote: string;
+  /** The board's sheet: the register itself. */
+  boardLabel: string;
+  /** Where every decision on the register came from, and the way to one. */
+  nextLead: string;
+  openCta: string;
 }
 
 const COPY: Record<Locale, MandateCopy> = {
@@ -65,6 +76,9 @@ const COPY: Record<Locale, MandateCopy> = {
     demoStamp: 'הדגמה · DEMO',
     demoNote:
       'המסך הזה מציג מנדט לדוגמה לצורכי הצגה בלבד. ההכרעות, הרוב ומספרי הקולות שבו הומצאו ואינם תוצאה של הצבעה. המנדט האמיתי נמצא בכתובת הזו ללא ?demo=1.',
+    boardLabel: 'פנקס ההכרעות',
+    nextLead: 'כל הכרעה בפנקס הזה התחילה כהצבעה פתוחה של תושבים מאומתים.',
+    openCta: 'להצבעות הפתוחות',
     tabNational: 'ממשלה וכנסת',
     tabMunicipal: 'מדינה · רשויות',
     decided: 'הוכרע',
@@ -104,6 +118,9 @@ const COPY: Record<Locale, MandateCopy> = {
     demoStamp: 'DEMO',
     demoNote:
       'This screen shows a sample mandate for presentation only. Its decisions, majorities and vote counts are invented and are not the result of any ballot. The real register is at this address without ?demo=1.',
+    boardLabel: 'The register of decisions',
+    nextLead: 'Every decision on this register began as an open ballot of verified residents.',
+    openCta: 'To the open ballots',
     tabNational: 'Government & Knesset',
     tabMunicipal: 'The state · authorities',
     decided: 'Decided',
@@ -152,75 +169,95 @@ export default async function MandatePage({ params, searchParams }: PageProps) {
   const mandate = demo
     ? { national: [...DEMO_NATIONAL], municipal: [...DEMO_MUNICIPAL], totals: DEMO_TOTALS }
     : await civicMandate();
-  const numberFormat = (value: number) =>
-    value.toLocaleString(locale === 'he' ? 'he-IL' : 'en-US');
+  const count = (value: number) => (
+    <Figure value={value} locale={locale} withheld={BENTO_COPY[locale].withheld} />
+  );
+  /* Every figure on a demo run carries the stamp where it is read: a total
+     screenshotted on its own must still say it was invented. */
+  const demoTag = demo ? <Tag dot>{t.demoStamp}</Tag> : null;
 
   return (
-    <div className="np-page">
-      <Masthead locale={locale} />
-
-      <main className={styles.page}>
-        <div className={styles.inner}>
-          <header className={styles.hero}>
-            <nav className={styles.breadcrumb} aria-label={t.crumbMandate}>
-              <a className={styles.crumb} href={locale === 'he' ? '/' : `/${locale}`}>
-                {t.crumbHome}
-              </a>
-              <span aria-hidden>/</span>
-              <span>{t.crumbMandate}</span>
-            </nav>
-
-            <span className={styles.kicker}>
-              <span aria-hidden className={styles.kickerTick} />
-              {t.kicker}
-            </span>
-
-            {/* The stamp sits with the headline, not in a footnote: anything
-                that can be screenshotted has to carry its own disclaimer. */}
-            {demo && (
-              <p className={styles.demoBanner} role="status">
-                <span className={styles.demoStamp}>{t.demoStamp}</span>
-                {t.demoNote}
-              </p>
-            )}
-
-            <h1 className={styles.title}>
+    <BentoMain page="mandate">
+      {/* ---- Opening: the register's title and its counted state ---------- */}
+      <Sheet composition="mosaic" label={t.crumbMandate}>
+        <Tile area="head" kind="bare" className={styles.head}>
+          <nav className={styles.crumbs} aria-label={t.crumbMandate}>
+            <Mark n={1} />
+            <a href={localePath(locale)}>{t.crumbHome}</a>
+            <span aria-hidden>/</span>
+            <span aria-current="page">{t.crumbMandate}</span>
+          </nav>
+          {/* The stamp sits with the headline, not in a footnote: anything
+              that can be screenshotted has to carry its own disclaimer. */}
+          {demo && (
+            <p className={board.demoBanner} role="status">
+              <span className={board.demoStamp}>{t.demoStamp}</span>
+              {t.demoNote}
+            </p>
+          )}
+          <div className={styles.title}>
+            <Mark n={2} />
+            <Kicker>{t.kicker}</Kicker>
+            <Display>
               {t.titleLead} <span className={styles.red}>{t.titleAccent}</span>
-            </h1>
-            <p className={styles.standfirst}>{t.standfirst}</p>
-          </header>
+            </Display>
+            <Lede>{t.standfirst}</Lede>
+          </div>
+        </Tile>
+        <FigureTile area="a" mark={3} kind="spot" label={t.totalDecided} figure={count(mandate.totals.decided)}>
+          {demoTag}
+        </FigureTile>
+        <FigureTile area="b" mark={4} label={t.totalStanding} figure={count(mandate.totals.standing)}>
+          {demoTag}
+        </FigureTile>
+        <FigureTile area="c" mark={5} label={t.totalBallots} figure={count(mandate.totals.ballotsCounted)}>
+          {demoTag}
+        </FigureTile>
+        <FigureTile area="d" mark={6} label={t.totalAuthorities} figure={count(mandate.totals.authorities)}>
+          {demoTag}
+        </FigureTile>
+        <Tile area="e" mark={7} className={styles.legend}>
+          <span className={styles.stamp} data-standing="decided">
+            {t.decided}
+          </span>
+          <Lede>{t.decidedNote}</Lede>
+        </Tile>
+        <Tile area="f" mark={8} className={styles.legend}>
+          <span className={styles.stamp} data-standing="standing">
+            {t.standing}
+          </span>
+          <Lede>{t.standingNote}</Lede>
+        </Tile>
+        <PlateTile area="tall" mark={9} locale={locale} plate="square">
+          <Notch corner="top-start" mark={10}>
+            <Tag dot>{t.crumbMandate}</Tag>
+          </Notch>
+        </PlateTile>
+      </Sheet>
 
-          <dl className={styles.totals}>
-            <div className={styles.total}>
-              <dt>{t.totalDecided}</dt>
-              <dd>{numberFormat(mandate.totals.decided)}</dd>
-            </div>
-            <div className={styles.total}>
-              <dt>{t.totalStanding}</dt>
-              <dd>{numberFormat(mandate.totals.standing)}</dd>
-            </div>
-            <div className={styles.total}>
-              <dt>{t.totalBallots}</dt>
-              <dd>{numberFormat(mandate.totals.ballotsCounted)}</dd>
-            </div>
-            <div className={styles.total}>
-              <dt>{t.totalAuthorities}</dt>
-              <dd>{numberFormat(mandate.totals.authorities)}</dd>
-            </div>
-          </dl>
-
+      {/* ---- The register ------------------------------------------------- */}
+      <Sheet composition="notch" label={t.boardLabel}>
+        <Tile area="slab" mark={1} className={styles.board}>
           <MandateBoard
             national={mandate.national}
             municipal={mandate.municipal}
             copy={t}
             locale={locale}
           />
-
-          <p className={styles.emptyNote}>{t.method}</p>
-        </div>
-      </main>
-
-      <Colophon locale={locale} />
-    </div>
+        </Tile>
+        <Tile area="a" mark={2} className={styles.method}>
+          {demoTag}
+          <Kicker>{t.boardLabel}</Kicker>
+          <Lede>{t.method}</Lede>
+        </Tile>
+        <PlateTile area="b" mark={3} locale={locale} plate="decision" />
+        <Tile area="c" kind="ink" mark={4} className={styles.next}>
+          <Lede>{t.nextLead}</Lede>
+          <Cta href={navHref(locale, 'votes')} tone="secondary" onward>
+            {t.openCta}
+          </Cta>
+        </Tile>
+      </Sheet>
+    </BentoMain>
   );
 }

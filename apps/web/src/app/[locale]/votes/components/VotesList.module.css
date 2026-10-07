@@ -1,59 +1,50 @@
-.votesList {
-  background: var(--np-paper);
-  padding-inline: var(--np-gutter);
-  padding-block: clamp(var(--space-6), 3vw, var(--space-10)) clamp(var(--space-12), 8vw, var(--space-24));
+/*
+ * The votes list in the bento (docs/SITE_BENTO.md §5): the `notch` slab
+ * holds the ballots and the settled records as cards on the sheet; the rail
+ * beside it is the kit's. This file lays out only what sits inside the slab.
+ */
+
+.slab {
+  gap: var(--space-5);
 }
 
-.container {
-  max-width: var(--np-container);
-  margin-inline: auto;
-}
-
-/* Mobile-first: single column ballots. Broadsheet grid layers in at >=1024px. */
 .grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: clamp(var(--space-5), 2.5vw, var(--space-8));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--bento-gap);
 }
 
 .ballot {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
+  min-inline-size: 0;
 }
 
-.trustNote {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  letter-spacing: 0.04em;
-  color: var(--np-ink-faint);
-  padding-inline-start: var(--space-1);
-}
-
-@media (min-width: 1024px) {
-  .grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0;
-  }
-  /* Vertical ink column rules between cells (RTL-safe). */
-  .grid > * {
-    padding: clamp(var(--space-5), 2vw, var(--space-8));
-    border-block-start: var(--np-rule) solid var(--np-ink);
-    border-inline-start: var(--np-rule) solid var(--np-ink);
-  }
-  .grid > *:nth-child(2n) {
-    border-inline-start: 0;
+/* A band's rail has no height of its own to give the plate: it keeps a
+   floor beside the slab. Narrow screens take the kit's media floor. */
+@media (min-width: 60rem) {
+  .plate.plate {
+    min-block-size: calc(var(--bento-media-min) / 2);
   }
 }
 
-/* --- Settled record card --- */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block-start: auto;
+}
+
+/* ---- the settled record ------------------------------------------------ */
+
 .record {
   display: flex;
   flex-direction: column;
+  min-inline-size: 0;
+  padding: var(--bento-tile-pad);
+  border-radius: var(--bento-radius);
   background: var(--np-paper-box);
-  border: var(--np-rule) solid var(--np-ink);
-  padding: clamp(var(--space-4), 2vw, var(--space-6));
+  box-shadow: inset 0 0 0 var(--np-rule-hair) var(--bento-hair);
 }
 
 .recordHead {
@@ -65,38 +56,33 @@
   border-block-end: var(--np-rule-hair) solid var(--np-ink);
 }
 
-.recordKicker {
-  font-family: var(--np-font-mono);
+.recordKicker,
+.recordPlace,
+.recordMeta,
+.recordCount {
+  font-family: var(--np-font-meta);
   font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--np-ink-faint);
 }
 
-.recordPlace {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  letter-spacing: 0.06em;
-  color: var(--np-ink-faint);
+.recordKicker {
+  font-weight: var(--font-weight-semibold);
 }
 
 .recordTitle {
-  font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: clamp(var(--text-xl), 1.4vw + 0.9rem, var(--text-3xl));
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: var(--np-ink);
   margin-block: var(--space-3) var(--space-2);
+  font-family: var(--np-font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-tight);
+  color: var(--np-ink);
 }
 
 .recordDesc {
-  font-family: var(--np-font-body);
+  margin: 0 0 var(--space-4);
   font-size: var(--text-sm);
-  line-height: 1.45;
+  line-height: var(--leading-relaxed);
   color: var(--np-ink-soft);
-  margin-block-end: var(--space-4);
 }
 
 .recordTally {
@@ -111,35 +97,34 @@
 }
 
 .recordMark {
-  font-family: var(--np-font-mono);
-  font-weight: 800;
-  color: var(--np-red);
   flex-shrink: 0;
+  font-family: var(--np-font-meta);
+  font-weight: var(--font-weight-bold);
+  color: var(--np-red-text);
 }
 
 .recordLead {
   flex: 1;
-  min-width: 0;
+  min-inline-size: 0;
   font-family: var(--np-font-display);
-  font-weight: 700;
   font-size: var(--text-base);
+  font-weight: var(--font-weight-bold);
   color: var(--np-ink);
 }
 
 .recordPct {
-  font-family: var(--np-font-mono);
-  font-weight: 800;
-  font-size: var(--text-lg);
-  color: var(--np-red);
   flex-shrink: 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--np-red-text);
 }
 
 .recordCount {
   display: block;
   margin-block-start: var(--space-2);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  color: var(--np-ink-faint);
+  font-variant-numeric: tabular-nums;
 }
 
 .recordFoot {
@@ -152,156 +137,101 @@
   border-block-start: var(--np-rule-hair) solid var(--np-ink);
 }
 
-.recordMeta {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  letter-spacing: 0.04em;
-  color: var(--np-ink-faint);
+.recordLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--space-11);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--np-red-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
-.recordLink {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--np-red);
-  text-decoration: none;
-}
 .recordLink:hover {
   color: var(--np-ink);
 }
 
-/* --- Banners --- */
-.errorBanner,
-.demoBanner {
+/* ---- the error note ---------------------------------------------------- */
+
+.errorBanner {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin-block-end: var(--space-5);
-  padding: var(--space-3) var(--space-4);
-  border: var(--np-rule) solid var(--np-ink);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  letter-spacing: 0.04em;
+  font-size: var(--text-sm);
   color: var(--np-ink-soft);
 }
 
-.errorBanner {
-  background: var(--np-paper-box);
-}
-
 .bannerTick {
-  inline-size: 0.7em;
-  block-size: 0.7em;
-  background: var(--np-red);
   flex-shrink: 0;
-}
-
-.demoBanner {
-  background: var(--np-ink);
-  color: var(--np-paper);
-}
-
-.demoDot {
-  inline-size: 8px;
-  block-size: 8px;
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  border-radius: var(--np-radius-pill);
   background: var(--np-red);
-  flex-shrink: 0;
-  animation: np-list-pulse 1.4s steps(2, start) infinite;
 }
 
-@keyframes np-list-pulse {
-  50% {
-    opacity: 0.25;
-  }
-}
+/* ---- load more --------------------------------------------------------- */
 
-/* --- Load more --- */
 .loadMore {
   display: flex;
   justify-content: center;
-  margin-block-start: clamp(var(--space-8), 5vw, var(--space-16));
 }
 
-/* --- Empty state - ink dispatch --- */
+/* ---- the empty edition: the slab's ink ask ----------------------------- */
+
 .emptyState {
-  background: var(--np-ink);
-  color: var(--np-paper);
-  border: var(--np-rule-heavy) solid var(--np-ink);
-  padding: clamp(var(--space-6), 5vw, var(--space-16));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-4);
+  block-size: 100%;
 }
 
 .emptyHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-4);
-  flex-wrap: wrap;
-  width: 100%;
-  padding-block-end: var(--space-3);
-  border-block-end: var(--np-rule-hair) solid rgba(244, 241, 232, 0.3);
-}
-
-.emptyKicker {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--np-red);
-}
-
-.emptyDot {
-  inline-size: 9px;
-  block-size: 9px;
-  background: var(--np-red);
-  animation: np-list-pulse 1.4s steps(2, start) infinite;
+  inline-size: 100%;
 }
 
 .emptyDate {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--np-paper);
   margin-inline-start: auto;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
 }
 
 .emptyTitle {
+  margin: auto 0 0;
+  max-inline-size: 18ch;
   font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: clamp(var(--text-3xl), 4vw, var(--text-6xl));
-  line-height: 0.9;
-  letter-spacing: -0.03em;
-  color: var(--np-paper);
+  font-size: clamp(var(--text-3xl), 3.4vw, var(--text-5xl));
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--leading-tight);
+  text-wrap: balance;
 }
 
 .emptyText {
-  max-width: 48ch;
-  font-family: var(--np-font-body);
-  font-size: clamp(var(--text-base), 0.4vw + 0.9rem, var(--text-lg));
-  line-height: 1.5;
-  color: rgba(244, 241, 232, 0.85);
+  max-inline-size: 48ch;
+  font-size: var(--text-base);
 }
 
-/* --- Skeletons --- */
+/* ---- skeletons --------------------------------------------------------- */
+
 .skeletonCard {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  padding: var(--bento-tile-pad);
+  border-radius: var(--bento-radius);
   background: var(--np-paper-box);
-  border: var(--np-rule) solid var(--np-paper-edge);
-  padding: clamp(var(--space-4), 2vw, var(--space-6));
+  box-shadow: inset 0 0 0 var(--np-rule-hair) var(--bento-hair);
 }
 
-.skeletonRow {
+.skeletonRow,
+.skeletonFooter {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -309,46 +239,64 @@
 }
 
 .skeletonFooter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
   margin-block-start: var(--space-2);
 }
 
 .shimmer {
   display: block;
-  background: linear-gradient(
-    90deg,
-    var(--np-paper-2) 0%,
-    var(--np-paper-edge) 50%,
-    var(--np-paper-2) 100%
-  );
+  border-radius: var(--np-radius-pill);
+  background: linear-gradient(90deg, var(--np-paper-2) 0%, var(--np-paper-edge) 50%, var(--np-paper-2) 100%);
   background-size: 200% 100%;
-  animation: np-shimmer 1.4s linear infinite;
+  animation: votes-shimmer 1.4s linear infinite;
 }
 
-@keyframes np-shimmer {
+@keyframes votes-shimmer {
   0% {
     background-position: 200% 0;
   }
+
   100% {
     background-position: -200% 0;
   }
 }
 
-.skBadge { inline-size: 5rem; block-size: 1.4rem; }
-.skMeta { inline-size: 7rem; block-size: 0.9rem; }
-.skTitle { inline-size: 80%; block-size: 1.8rem; }
-.skLine { inline-size: 100%; block-size: 0.9rem; }
-.skLineShort { inline-size: 60%; block-size: 0.9rem; }
-.skBar { inline-size: 100%; block-size: 0.8rem; }
-.skPill { inline-size: 6rem; block-size: 2rem; }
+.skBadge {
+  inline-size: var(--space-20);
+  block-size: var(--space-6);
+}
+
+.skMeta {
+  inline-size: var(--space-24);
+  block-size: var(--space-4);
+}
+
+.skTitle {
+  inline-size: 80%;
+  block-size: var(--space-8);
+}
+
+.skLine {
+  inline-size: 100%;
+  block-size: var(--space-4);
+}
+
+.skLineShort {
+  inline-size: 60%;
+  block-size: var(--space-4);
+}
+
+.skBar {
+  inline-size: 100%;
+  block-size: var(--space-3);
+}
+
+.skPill {
+  inline-size: var(--space-24);
+  block-size: var(--space-8);
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .shimmer,
-  .emptyDot,
-  .demoDot {
+  .shimmer {
     animation: none;
   }
 }

@@ -1,0 +1,30 @@
+/*
+ * The feed in the bento (docs/SITE_BENTO.md §5): the reader fills the
+ * `notch` slab edge to edge and frames its own cards; the rail beside it
+ * lays out only what sits inside its tiles.
+ */
+
+/* Doubled class to outrank the kit's tile padding: the deck runs to the tile's edge. */
+.deck.deck {
+  padding: 0;
+  overflow: hidden;
+  background: var(--np-paper-2);
+}
+
+.split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block-start: auto;
+}

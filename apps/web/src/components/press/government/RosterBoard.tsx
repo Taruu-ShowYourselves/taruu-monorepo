@@ -147,7 +147,10 @@ export function RosterBoard({ members, copy }: RosterBoardProps) {
           <p className={styles.emptyBody}>{copy.noResults}</p>
         </div>
       ) : (
-        <div className={styles.roster}>
+        /* The board scrolls inside its tile, under its own search and
+           filters: the page keeps its rhythm and no member drops off it.
+           Lenis drives the window, so the list opts out of it. */
+        <div className={styles.roster} data-lenis-prevent>
           {shown.map((member) => {
             const { from, span } = trackGeometry(member.overallScore);
             return (
