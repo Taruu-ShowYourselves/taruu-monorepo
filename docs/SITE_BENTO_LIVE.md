@@ -64,8 +64,8 @@ Existing reads carry the record; one read is new.
 
 | Read | Change |
 | ---- | ------ |
-| `listVotes` (`/api/votes`, `server/infra/supabase/vote.repo.ts`) | honours `status` nationwide; cursor-paged on (`end_date`, `id`), bounded page size |
-| `getDecidedVotesWithOptions` | cursor-paged, filters `hidden_at`, returns a `Result` |
+| `listVotes` (`/api/votes`, `server/infra/supabase/vote.repo.ts`) | honours `status` nationwide; paged by the shared contract's `limit` (at most 100) and `offset` over a stable order (`created_at`, `id`), with the exact `total` |
+| `getDecidedVotesWithOptionsPage` | paged to the end, filters `hidden_at`, applies the mandate's ballot floor in SQL, throws on failure |
 | `closedBallots` / `/api/civic-record` | unchanged; valid on production since `votes.category` and `votes.opened_at` were migrated. It is a scope's 30-day record, not the archive; the archive reads `listVotes` |
 | Knesset (`getKnessetItemsByVoteIds`, `houseMatchedVotes`, `memberMatchedVotes`) | unchanged |
 | `server/read/heard-topics.ts` (new) | server-only, service role, projects the fields in §2, paged, newest first, by town |
@@ -156,7 +156,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 
 | # | Item | Layer | Status |
 | - | ---- | ----- | ------ |
-| 1 | Read contracts: `recordStateOf` with a test per state; active-votes and map-readings return failures; `listVotes` honours status nationwide with cursor paging; `getDecidedVotesWithOptions` paged and hidden-filtered; SITE_BENTO.md S6 follows the record rule | read | |
+| 1 | Read contracts: `recordStateOf` with a test per state; active-votes and map-readings return failures; `listVotes` honours status nationwide, paged; the decided read paged and hidden-filtered; SITE_BENTO.md S6 follows the record rule | read | done: bd9c38b, 6645a22, 986fd53, 16d1fd7 |
 | 2 | `heard-topics` and `ledger` reads (`/api/ledger`): set-aside filter, summary privacy check, head counts, 30 s cache, unit tests on the projection | read | |
 | 3 | Hero, static: brand line, standfirst, actions, readout, the map of heard / closed / open, the dispatch rail (§4) | home | |
 | 4 | Radius scale and shared tracks (§5) | kit | |

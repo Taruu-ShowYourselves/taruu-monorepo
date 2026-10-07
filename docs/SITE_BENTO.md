@@ -171,7 +171,7 @@ wireframes always matches the site.
 | S3 | On every route the print toggle round-trips: the bounds of every sheet and tile match within one pixel, and typed input in a form survives it |
 | S4 | The bar's locale switch lands on the same page in the other locale, with `hrefLang`                     |
 | S5 | Every bar and foot link, and every internal link on every route in both editions, answers below 400     |
-| S6 | The hero has one pin per placeable municipality with an open topic (national and unknown scopes excluded); with none, no pins and the words say so |
+| S6 | The hero's map follows the record rule (docs/SITE_BENTO_LIVE.md §2): one mark per placeable town for each state it has (open, closed, heard), national and unknown scopes excluded; with none, the words say so; a failed read says it could not be read |
 | S7 | Reduced motion: the fields request no frames once settled; a control run without it must count frames, or the check fails |
 | S8 | Keyboard: every control is reachable in reading order with a visible focus ring, and menus close on Escape |
 | S9 | No hydration warning on any route                                                                        |
