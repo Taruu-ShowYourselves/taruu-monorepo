@@ -77,9 +77,16 @@ test.describe('S2 narrow screens', () => {
     test(`${route} has no horizontal overflow at 390 px`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(route);
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
-      );
+      // The root clips horizontal overflow, so the document's scrollWidth
+      // cannot see it: measure the stage, and every bar, sheet and foot edge.
+      const overflow = await page.evaluate(() => {
+        const width = document.documentElement.clientWidth;
+        const stage = document.querySelector<HTMLElement>('[data-print]');
+        const edges = [...document.querySelectorAll('header, main[data-page] > section, footer')]
+          .map((el) => el.getBoundingClientRect())
+          .map((r) => Math.max(r.right - width, -r.left));
+        return Math.max(stage ? stage.scrollWidth - stage.clientWidth : 0, ...edges);
+      });
       expect(overflow).toBeLessThanOrEqual(0);
     });
   }

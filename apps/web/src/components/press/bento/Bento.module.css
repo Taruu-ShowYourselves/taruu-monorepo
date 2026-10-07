@@ -39,7 +39,10 @@
   --bento-hair: var(--np-paper-edge);
   --bento-mark: var(--np-blue);
 
+  /* One column that never grows past the screen: no child's min-content
+     (the bar, a wide table) can widen the page. */
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--bento-stack);
   padding: var(--bento-stage-top) var(--np-gutter) var(--space-12);
   background: var(--np-desk);
@@ -50,6 +53,7 @@
 /* A page's sheets, stacked at the stage's rhythm. */
 .main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--bento-stack);
   min-inline-size: 0;
 }
