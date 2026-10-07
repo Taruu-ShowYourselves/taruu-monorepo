@@ -37,9 +37,62 @@ export interface ClosedRecord {
   readonly recent: readonly ClosedBallot[];
 }
 
+/** Nobody answered: no participant and no counted option. One rule for every reader. */
+const noAnswer = (participants: number, tallies: readonly number[]): boolean =>
+  participants === 0 && tallies.every((count) => count === 0);
+
 /** Nobody answered: no participant and no counted option. */
 export const isUnanswered = (ballot: ClosedBallot): boolean =>
-  ballot.participants === 0 && ballot.results.every((result) => result.votes === 0);
+  noAnswer(
+    ballot.participants,
+    ballot.results.map((result) => result.votes)
+  );
+
+/**
+ * Where a vote stands on the public record (docs/SITE_BENTO_LIVE.md §2).
+ * `counting` covers a ballot past its close that the lifecycle sweep has
+ * not moved yet and one being resolved. `decided` needs a finished
+ * resolution and one leader; equal leaders are `tied`; a closed ballot
+ * with answers but no finished resolution is `tallied`. Participation
+ * alone never makes a ballot decided.
+ */
+export type RecordState = 'open' | 'counting' | 'decided' | 'tied' | 'tallied' | 'unanswered';
+
+/** The facts the record state reads off one vote row. */
+export interface RecordFacts {
+  /** `votes.status`. */
+  readonly status: string;
+  /** `votes.end_date` (ISO); null when the row has none. */
+  readonly endsAt: string | null;
+  readonly participants: number;
+  /** Each option's count, authoring order. */
+  readonly tallies: readonly number[];
+  /** `votes.resolution_status`: a process state, not an outcome. */
+  readonly resolution: string | null;
+}
+
+/** The statuses the public record carries; the review states are not on it. */
+const ON_RECORD = new Set(['active', 'ended', 'resolving', 'resolved', 'failed']);
+
+/** Two or more options share the highest non-zero count. */
+const isTie = (tallies: readonly number[]): boolean => {
+  const top = Math.max(0, ...tallies);
+  return top > 0 && tallies.filter((count) => count === top).length > 1;
+};
+
+/** A vote's state on the record at `now` (epoch ms), or null when it is not on the public record. */
+export function recordStateOf(vote: RecordFacts, now: number): RecordState | null {
+  if (!ON_RECORD.has(vote.status)) return null;
+  if (vote.status === 'active') {
+    return vote.endsAt !== null && Date.parse(vote.endsAt) <= now ? 'counting' : 'open';
+  }
+  if (noAnswer(vote.participants, vote.tallies)) return 'unanswered';
+  if (vote.status === 'resolving' || vote.resolution === 'pending' || vote.resolution === 'resolving') {
+    return 'counting';
+  }
+  if (isTie(vote.tallies)) return 'tied';
+  return vote.status === 'resolved' || vote.resolution === 'resolved' ? 'decided' : 'tallied';
+}
 
 /** Most recent closure first; ties by id. */
 export const byClosing = (a: ClosedBallot, b: ClosedBallot) =>
