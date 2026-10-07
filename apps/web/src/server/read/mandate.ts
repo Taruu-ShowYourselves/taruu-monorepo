@@ -1,9 +1,10 @@
 import 'server-only';
 import { cache } from 'react';
 import { KNESSET_SCOPE } from '@sync/shared';
-import { getDecidedVotesWithOptions } from '@/lib/supabase/db';
-import { activeVotesWithOptions } from './active-votes';
+import { getDecidedVotesWithOptionsPage } from '@/lib/supabase/db';
+import { activeVotes } from './active-votes';
 import {
+  MANDATE_MIN_BALLOTS,
   mandateFrom,
   mandateTotals,
   type MandateDecision,
@@ -18,20 +19,35 @@ export interface CivicMandateRead {
   totals: MandateTotals;
 }
 
+/** PostgREST's row cap; a shorter page is the last one. */
+const PAGE_SIZE = 1000;
+
+/** Every closed ballot that clears the mandate's floor, page by page. */
+async function decidedVotes() {
+  const rows: Awaited<ReturnType<typeof getDecidedVotesWithOptionsPage>> = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const page = await getDecidedVotesWithOptionsPage(from, from + PAGE_SIZE - 1, MANDATE_MIN_BALLOTS);
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) return rows;
+  }
+}
+
 /**
  * The whole civic mandate, memoised for the life of one request.
  *
  * Closed ballots and open ones are read together and told apart by their
  * standing rather than by which query they came from - the mandate page shows
- * both, and the homepage's closing beat shows whichever exist. Both reads
- * degrade to empty, so a young ledger prints an empty mandate instead of an
- * error, and so does a build-time prerender with no service-role key.
+ * both, and the homepage's closing beat shows whichever exist. Null when
+ * either read failed: the mandate says it could not be read, never that
+ * nothing was decided (docs/SITE_BENTO_LIVE.md §2).
  */
-export const civicMandate = cache(async (): Promise<CivicMandateRead> => {
-  const [decided, active] = await Promise.all([
-    getDecidedVotesWithOptions().catch(() => []),
-    activeVotesWithOptions(),
+export const civicMandate = cache(async (): Promise<CivicMandateRead | null> => {
+  const [decided, ledger] = await Promise.all([
+    decidedVotes().catch(() => null),
+    activeVotes(),
   ]);
+  if (decided === null || ledger.isErr()) return null;
+  const active = ledger.value;
 
   const decisions = mandateFrom(
     [...decided, ...active].map((vote) => ({

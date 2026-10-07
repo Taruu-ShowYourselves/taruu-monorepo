@@ -134,7 +134,7 @@ export async function BeatScoresStage({ locale }: { locale: Locale }) {
 export async function BeatMandateStage({ locale }: { locale: Locale }) {
   const t = COPY[locale];
   const mandate = await civicMandate();
-  const clauses = [...mandate.national, ...mandate.municipal].slice(0, 4);
+  const clauses = mandate === null ? [] : [...mandate.national, ...mandate.municipal].slice(0, 4);
 
   return (
     <div className={styles.stage} aria-hidden>
@@ -169,7 +169,7 @@ export async function BeatMandateStage({ locale }: { locale: Locale }) {
 export async function OpeningMandateSheet({ locale }: { locale: Locale }) {
   const t = COPY[locale];
   const mandate = await civicMandate();
-  const clauses = [...mandate.national, ...mandate.municipal].slice(0, 6);
+  const clauses = mandate === null ? [] : [...mandate.national, ...mandate.municipal].slice(0, 6);
 
   return (
     <div className={styles.openingSheet}>

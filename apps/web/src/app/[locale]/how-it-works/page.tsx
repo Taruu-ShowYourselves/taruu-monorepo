@@ -117,7 +117,7 @@ export default async function HowItWorksPage({ params }: HowItWorksPageProps) {
     stage,
     stage.knessetScope
   );
-  const clauses = [...mandate.national, ...mandate.municipal].slice(0, 4);
+  const clauses = mandate === null ? [] : [...mandate.national, ...mandate.municipal].slice(0, 4);
   const [listen, majority, score, court] = beats;
 
   return (
@@ -317,7 +317,13 @@ export default async function HowItWorksPage({ params }: HowItWorksPageProps) {
                 </>
               ) : (
                 <div className={explain.empty}>
-                  <strong>{stage.mandateEmpty}</strong> {stage.mandateEmptyNote}
+                  {mandate === null ? (
+                    bento.unreadable
+                  ) : (
+                    <>
+                      <strong>{stage.mandateEmpty}</strong> {stage.mandateEmptyNote}
+                    </>
+                  )}
                 </div>
               )}
             </div>

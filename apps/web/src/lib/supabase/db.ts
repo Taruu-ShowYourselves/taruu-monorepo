@@ -941,21 +941,18 @@ export async function getVotesPage(filter: {
 }
 
 /**
- * Every ballot the public has finished with, tallies included.
- *
- * The mirror of `getActiveVotesWithOptions` for the far end of a topic's life:
- * once a vote closes it stops being a question and becomes a decision, and the
- * civic mandate is nothing but the list of those decisions. `resolving` and
- * `resolved` are in the window because a closed count does not stop being the
- * public's answer while the authority is being told about it.
- *
- * Degrades to an empty list rather than throwing, like its active twin: a
- * mandate with nothing on it is a true statement about a young ledger, and a
- * failed page is not.
+ * One page of closed public votes that drew at least `minBallots`
+ * participants, newest closure first, with their options and source.
+ * Moderated votes stay out. The ballot floor is applied in SQL so a reader
+ * that only counts answered ballots (the mandate) never pages through the
+ * unanswered record. Throws on a failed read, so a broken read is never
+ * an empty mandate.
  */
-export async function getDecidedVotesWithOptions(): Promise<
-  (Vote & { options: VoteOption[]; source: VoteSource | null })[]
-> {
+export async function getDecidedVotesWithOptionsPage(
+  from: number,
+  to: number,
+  minBallots: number
+): Promise<(Vote & { options: VoteOption[]; source: VoteSource | null })[]> {
   const { data, error } = await supabaseAdmin
     .from('votes')
     .select(`
@@ -964,12 +961,13 @@ export async function getDecidedVotesWithOptions(): Promise<
       vote_sources (*)
     `)
     .in('status', ['ended', 'resolving', 'resolved'])
-    .order('end_date', { ascending: false });
+    .is('hidden_at', null)
+    .gte('participant_count', minBallots)
+    .order('end_date', { ascending: false })
+    .order('id', { ascending: false })
+    .range(from, to);
 
-  if (error) {
-    console.error('Failed to get decided votes with options:', error);
-    return [];
-  }
+  if (error) throw error;
 
   return (data || []).map((row: any) => {
     const { vote_options, vote_sources, ...vote } = row;

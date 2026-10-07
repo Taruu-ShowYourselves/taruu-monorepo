@@ -171,7 +171,10 @@ export default async function MandatePage({ params, searchParams }: PageProps) {
   const mandate = demo
     ? { national: [...DEMO_NATIONAL], municipal: [...DEMO_MUNICIPAL], totals: DEMO_TOTALS }
     : await civicMandate();
-  const count = (value: number) => (
+  /* Null when the counted register could not be read: every figure is then
+     withheld and the board says so, never that nothing was decided. */
+  const unreadable = mandate === null;
+  const count = (value: number | null) => (
     <Figure value={value} locale={locale} withheld={BENTO_COPY[locale].withheld} />
   );
   /* Every figure on a demo run carries the stamp where it is read: a total
@@ -206,16 +209,16 @@ export default async function MandatePage({ params, searchParams }: PageProps) {
             <Lede>{t.standfirst}</Lede>
           </div>
         </Tile>
-        <FigureTile area="a" mark={3} kind="spot" label={t.totalDecided} figure={count(mandate.totals.decided)}>
+        <FigureTile area="a" mark={3} kind="spot" label={t.totalDecided} figure={count(mandate?.totals.decided ?? null)}>
           {demoTag}
         </FigureTile>
-        <FigureTile area="b" mark={4} label={t.totalStanding} figure={count(mandate.totals.standing)}>
+        <FigureTile area="b" mark={4} label={t.totalStanding} figure={count(mandate?.totals.standing ?? null)}>
           {demoTag}
         </FigureTile>
-        <FigureTile area="c" mark={5} label={t.totalBallots} figure={count(mandate.totals.ballotsCounted)}>
+        <FigureTile area="c" mark={5} label={t.totalBallots} figure={count(mandate?.totals.ballotsCounted ?? null)}>
           {demoTag}
         </FigureTile>
-        <FigureTile area="d" mark={6} label={t.totalAuthorities} figure={count(mandate.totals.authorities)}>
+        <FigureTile area="d" mark={6} label={t.totalAuthorities} figure={count(mandate?.totals.authorities ?? null)}>
           {demoTag}
         </FigureTile>
         <Tile area="e" mark={7} className={styles.legend}>
@@ -241,9 +244,17 @@ export default async function MandatePage({ params, searchParams }: PageProps) {
       <Sheet composition="notch" label={t.boardLabel}>
         <Tile area="slab" mark={1} className={styles.board}>
           <MandateBoard
-            national={mandate.national}
-            municipal={mandate.municipal}
-            copy={t}
+            national={mandate?.national ?? []}
+            municipal={mandate?.municipal ?? []}
+            copy={
+              unreadable
+                ? {
+                    ...t,
+                    emptyNational: BENTO_COPY[locale].unreadable,
+                    emptyMunicipal: BENTO_COPY[locale].unreadable,
+                  }
+                : t
+            }
             locale={locale}
           />
         </Tile>
