@@ -158,14 +158,26 @@ test.describe('S6 the hero map', () => {
 test.describe('S7 reduced motion, with its control', () => {
   const countFieldFrames = async (page: Page, reduce: boolean) => {
     await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
+    // Counts the work, not a name: every paint on a field's own canvas.
+    // Production minifies function names, so a stack-trace match would
+    // count nothing and make the reduced-motion half vacuous.
     await page.addInitScript(() => {
       const w = window as unknown as { __fieldFrames: number };
       w.__fieldFrames = 0;
-      const raf = window.requestAnimationFrame.bind(window);
-      window.requestAnimationFrame = (callback) => {
-        if (/RisoField/.test(new Error().stack ?? '')) w.__fieldFrames += 1;
-        return raf(callback);
-      };
+      const proto = CanvasRenderingContext2D.prototype;
+      for (const name of ['fill', 'drawImage'] as const) {
+        const paint = proto[name] as (...args: unknown[]) => void;
+        Object.defineProperty(proto, name, {
+          configurable: true,
+          writable: true,
+          value: function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+            if (this.canvas instanceof HTMLCanvasElement && this.canvas.hasAttribute('data-riso-field')) {
+              w.__fieldFrames += 1;
+            }
+            return paint.apply(this, args);
+          },
+        });
+      }
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
