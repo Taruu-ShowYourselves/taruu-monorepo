@@ -12,10 +12,14 @@
  */
 
 .stage {
-  --bento-measure: 76rem;
-  --bento-gap: var(--space-5);
-  --bento-stack: var(--space-6);
-  --bento-pad: var(--space-6);
+  /* Side to side: the sheets run the full width of the screen, with one
+     small rhythm for the screen's edge, the seam between sheets and a
+     sheet's own padding. */
+  --bento-measure: 100%;
+  --bento-edge: var(--space-2);
+  --bento-gap: var(--space-3);
+  --bento-stack: var(--space-2);
+  --bento-pad: var(--space-3);
   --bento-tile-pad: var(--space-5);
   --bento-radius: var(--radius-3xl);
   --bento-cut: var(--np-radius-card);
@@ -26,7 +30,7 @@
   --bento-opening-max: 50rem;
   /* The bar's geometry, and from it everything above a page's opening, so
      the opening ends at the fold whatever the bar's controls measure. */
-  --bento-stage-top: var(--space-4);
+  --bento-stage-top: var(--bento-edge);
   --bento-control: var(--space-11);
   --bento-bar-pad: var(--space-3);
   --bento-bar: calc(var(--bento-control) + 2 * var(--bento-bar-pad));
@@ -44,7 +48,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--bento-stack);
-  padding: var(--bento-stage-top) var(--np-gutter) var(--space-12);
+  padding: var(--bento-stage-top) var(--bento-edge) var(--space-12);
   background: var(--np-desk);
   font-family: var(--np-font-body);
   color: var(--np-ink);
@@ -1341,9 +1345,7 @@
 
 @media (max-width: 60rem) {
   .stage {
-    --bento-pad: var(--space-4);
     --bento-tile-pad: var(--space-4);
-    padding-inline: var(--space-4);
   }
 
   .sheet,
