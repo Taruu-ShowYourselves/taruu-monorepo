@@ -38,6 +38,7 @@ import {
 } from '@/server/domain/votes/vote';
 import { REVIEW_VOTE_STATUSES } from '@/server/domain/space/review';
 import { UniqueViolationError } from './errors';
+import { HEARD_TOPIC_COLUMNS, type HeardTopicRow } from '@/lib/living-consensus/heard';
 
 // ============================================
 // USER OPERATIONS
@@ -1108,6 +1109,136 @@ export interface ClosedBallotRow {
   opened_at: string | null;
   end_date: string;
   vote_options: { id: string; text: string; votes: number; created_at: string }[] | null;
+}
+
+/**
+ * The discovery fleet's town ids, resolved to the names the site uses. The
+ * fleet keys its topics by its own id (`il-500…`); `discovery.sources` rows
+ * of type `municipality` carry that id beside the town's name, which is
+ * `municipalities.name_he`. Read from data, never hardcoded. Throws on a
+ * failed read.
+ */
+export async function getDiscoveryTownNames(): Promise<Map<string, string>> {
+  const { data, error } = await supabaseAdmin
+    .schema('discovery')
+    .from('sources')
+    .select('municipality_slug, name')
+    .eq('type', 'municipality');
+  if (error) throw error;
+  return new Map(
+    (data ?? [])
+      .filter((row) => row.municipality_slug && row.name)
+      .map((row) => [row.municipality_slug as string, (row.name as string).trim()])
+  );
+}
+
+/**
+ * The ledger's head counts (docs/SITE_BENTO_LIVE.md §3): each a count with
+ * no rows read. Each throws on a failed read, so a failure never counts as
+ * zero.
+ */
+export async function countHeardTopics(sinceIso?: string): Promise<number> {
+  let query = supabaseAdmin
+    .schema('discovery')
+    .from('topics')
+    .select('id', { count: 'exact', head: true });
+  if (sinceIso) query = query.gte('created_at', sinceIso);
+  const { count, error } = await query;
+  if (error) throw error;
+  return count ?? 0;
+}
+
+export async function countPublicVotes(statuses: readonly PublicVoteStatus[]): Promise<number> {
+  const { count, error } = await supabaseAdmin
+    .from('votes')
+    .select('id', { count: 'exact', head: true })
+    .in('status', [...statuses])
+    .is('hidden_at', null);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+export async function countKnessetItems(): Promise<number> {
+  const { count, error } = await supabaseAdmin
+    .from('knesset_items')
+    .select('id', { count: 'exact', head: true });
+  if (error) throw error;
+  return count ?? 0;
+}
+
+/** Public groups the fleet watches: enabled group sources. */
+export async function countWatchedSources(): Promise<number> {
+  const { count, error } = await supabaseAdmin
+    .schema('discovery')
+    .from('sources')
+    .select('id', { count: 'exact', head: true })
+    .eq('type', 'facebook_group')
+    .eq('enabled', true);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+/** One page of the fleet town ids of topics heard since a moment. Throws. */
+export async function getHeardTownSlugsPage(
+  from: number,
+  to: number,
+  sinceIso: string
+): Promise<string[]> {
+  const { data, error } = await supabaseAdmin
+    .schema('discovery')
+    .from('topics')
+    .select('municipality_slug')
+    .gte('created_at', sinceIso)
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .range(from, to);
+  if (error) throw error;
+  return (data ?? []).map((row) => row.municipality_slug);
+}
+
+/**
+ * One page of the towns of public votes in some statuses, optionally only
+ * those that closed since a moment. Throws.
+ */
+export async function getVoteTownsPage(
+  from: number,
+  to: number,
+  filter: { statuses: readonly PublicVoteStatus[]; closedSinceIso?: string }
+): Promise<string[]> {
+  let query = supabaseAdmin
+    .from('votes')
+    .select('municipality_id')
+    .in('status', [...filter.statuses])
+    .is('hidden_at', null);
+  if (filter.closedSinceIso) query = query.gte('end_date', filter.closedSinceIso);
+  const { data, error } = await query
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .range(from, to);
+  if (error) throw error;
+  return (data ?? []).map((row) => row.municipality_id);
+}
+
+/**
+ * One page of heard topics, newest first: the columns a heard topic may
+ * print (`HEARD_TOPIC_COLUMNS`), never the quoted posts or their links.
+ * Optionally one town's (by fleet id) and only since a moment. Throws on a
+ * failed read.
+ */
+export async function getHeardTopicRowsPage(
+  from: number,
+  to: number,
+  filter: { sinceIso?: string; slug?: string } = {}
+): Promise<HeardTopicRow[]> {
+  let query = supabaseAdmin.schema('discovery').from('topics').select(HEARD_TOPIC_COLUMNS);
+  if (filter.sinceIso) query = query.gte('created_at', filter.sinceIso);
+  if (filter.slug) query = query.eq('municipality_slug', filter.slug);
+  const { data, error } = await query
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .range(from, to);
+  if (error) throw error;
+  return data ?? [];
 }
 
 /**

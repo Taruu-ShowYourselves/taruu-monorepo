@@ -250,3 +250,16 @@ export const CIVIC_VOTES = {
   /** Next Question: a swipe turns the card past this share of its width. */
   swipeShare: 0.18,
 } as const;
+
+/**
+ * The live ledger (docs/SITE_BENTO_LIVE.md §3-4): the readout's short
+ * window, days; the map's window, which is the closed record's; the
+ * dispatch's length; and how often a page polls it, seconds, which is also
+ * how long the server keeps one reading.
+ */
+export const LEDGER = {
+  weekDays: 7,
+  mapDays: CIVIC_VOTES.record.windowDays,
+  dispatch: 8,
+  pollSeconds: 30,
+} as const;

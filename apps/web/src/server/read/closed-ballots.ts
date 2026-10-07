@@ -2,23 +2,18 @@ import 'server-only';
 import { cache } from 'react';
 import { ResultAsync } from 'neverthrow';
 import { getClosedBallotRowsPage, type ClosedBallotRow } from '@/lib/supabase/db';
+import { readAllPages } from '@/lib/supabase/pages';
 import { dbError, type AppError } from '@/server/http/errors';
 import { byAuthoring } from '@/lib/living-consensus/ballot';
 import type { ClosedBallot } from '@/lib/living-consensus/closed';
 import { CIVIC_VOTES } from '@/lib/living-consensus/params';
 
-/** PostgREST's row cap; a shorter page is the last one. */
-const PAGE_SIZE = 1000;
 const DAY_MS = 86_400_000;
 
-async function readAllRows(scope: string, sinceIso: string, nowIso: string) {
-  const rows: ClosedBallotRow[] = [];
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const page = await getClosedBallotRowsPage(from, from + PAGE_SIZE - 1, scope, sinceIso, nowIso);
-    rows.push(...page);
-    if (page.length < PAGE_SIZE) return rows;
-  }
-}
+const readAllRows = (scope: string, sinceIso: string, nowIso: string) =>
+  readAllPages<ClosedBallotRow>((from, to) =>
+    getClosedBallotRowsPage(from, to, scope, sinceIso, nowIso)
+  );
 
 /** Ledger row → ClosedBallot; results in authoring order, never by count. */
 export function toClosedBallot(row: ClosedBallotRow): ClosedBallot {

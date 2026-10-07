@@ -1,0 +1,76 @@
+import 'server-only';
+import { unstable_cache } from 'next/cache';
+import { ResultAsync } from 'neverthrow';
+import { KNESSET_SCOPE } from '@sync/shared';
+import {
+  countHeardTopics,
+  countKnessetItems,
+  countPublicVotes,
+  countWatchedSources,
+  getDiscoveryTownNames,
+  getHeardTopicRowsPage,
+  getHeardTownSlugsPage,
+  getVoteTownsPage,
+} from '@/lib/supabase/db';
+import { readAllPages } from '@/lib/supabase/pages';
+import { toHeardTopic, type HeardTopic } from '@/lib/living-consensus/heard';
+import { composeLedger, type Ledger } from '@/lib/living-consensus/ledger';
+import { LEDGER } from '@/lib/living-consensus/params';
+import { dbError, type AppError } from '@/server/http/errors';
+
+const DAY_MS = 86_400_000;
+const CLOSED = ['ended', 'resolving', 'resolved'] as const;
+
+/** One reading of the ledger, taken at `now`. Throws if any read fails. */
+async function readLedger(now: number): Promise<Ledger> {
+  const weekIso = new Date(now - LEDGER.weekDays * DAY_MS).toISOString();
+  const mapIso = new Date(now - LEDGER.mapDays * DAY_MS).toISOString();
+  const [names, counts, weekSlugs, mapSlugs, closedOnMap, openNow, dispatchRows] =
+    await Promise.all([
+      getDiscoveryTownNames(),
+      Promise.all([
+        countHeardTopics(weekIso),
+        countHeardTopics(),
+        countPublicVotes(['active']),
+        countPublicVotes(CLOSED),
+        countKnessetItems(),
+        countWatchedSources(),
+      ]),
+      readAllPages((from, to) => getHeardTownSlugsPage(from, to, weekIso)),
+      readAllPages((from, to) => getHeardTownSlugsPage(from, to, mapIso)),
+      readAllPages((from, to) =>
+        getVoteTownsPage(from, to, { statuses: CLOSED, closedSinceIso: mapIso })
+      ),
+      readAllPages((from, to) => getVoteTownsPage(from, to, { statuses: ['active'] })),
+      getHeardTopicRowsPage(0, LEDGER.dispatch - 1),
+    ]);
+  const [heardWeek, heardAll, votesOpen, votesClosed, knessetItems, sourcesWatched] = counts;
+  const townOf = (slug: string) => names.get(slug) ?? null;
+  const named = (slugs: readonly string[]) =>
+    slugs.map(townOf).filter((town): town is string => town !== null);
+  return composeLedger({
+    at: new Date(now).toISOString(),
+    counts: { heardWeek, heardAll, votesOpen, votesClosed, knessetItems, sourcesWatched },
+    heardThisWeek: named(weekSlugs),
+    heardOnMap: named(mapSlugs),
+    closedOnMap,
+    openNow,
+    dispatch: dispatchRows
+      .map((row) => toHeardTopic(row, townOf))
+      .filter((topic): topic is HeardTopic => topic !== null),
+    nationalScope: KNESSET_SCOPE,
+  });
+}
+
+/**
+ * The server keeps one reading for the poll's length, so every reader in
+ * that window (the home, /api/ledger, every visitor) prints the same one. A
+ * failed reading throws and is not kept.
+ */
+const cachedLedger = unstable_cache(() => readLedger(Date.now()), ['live-ledger'], {
+  revalidate: LEDGER.pollSeconds,
+});
+
+/** The live ledger (docs/SITE_BENTO_LIVE.md §3); a failed read is a failure. */
+export const ledger = (): ResultAsync<Ledger, AppError> =>
+  ResultAsync.fromPromise(cachedLedger(), (cause) => dbError('ledger.read', cause));

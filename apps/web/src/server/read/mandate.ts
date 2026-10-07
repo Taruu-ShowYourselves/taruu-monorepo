@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { KNESSET_SCOPE } from '@sync/shared';
 import { getDecidedVotesWithOptionsPage } from '@/lib/supabase/db';
+import { readAllPages } from '@/lib/supabase/pages';
 import { activeVotes } from './active-votes';
 import {
   MANDATE_MIN_BALLOTS,
@@ -19,18 +20,9 @@ export interface CivicMandateRead {
   totals: MandateTotals;
 }
 
-/** PostgREST's row cap; a shorter page is the last one. */
-const PAGE_SIZE = 1000;
-
-/** Every closed ballot that clears the mandate's floor, page by page. */
-async function decidedVotes() {
-  const rows: Awaited<ReturnType<typeof getDecidedVotesWithOptionsPage>> = [];
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const page = await getDecidedVotesWithOptionsPage(from, from + PAGE_SIZE - 1, MANDATE_MIN_BALLOTS);
-    rows.push(...page);
-    if (page.length < PAGE_SIZE) return rows;
-  }
-}
+/** Every closed ballot that clears the mandate's floor, to the last page. */
+const decidedVotes = () =>
+  readAllPages((from, to) => getDecidedVotesWithOptionsPage(from, to, MANDATE_MIN_BALLOTS));
 
 /**
  * The whole civic mandate, memoised for the life of one request.

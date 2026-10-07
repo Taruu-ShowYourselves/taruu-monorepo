@@ -2812,6 +2812,51 @@ export interface Database {
       nft_type: 'verified_voter' | 'civic_patron';
     };
   };
+  /**
+   * The discovery fleet's schema, read by the site through the service role
+   * only. Typed for the columns the site reads, and read-only: the site never
+   * writes here, so no table has an Insert or Update shape it could use.
+   */
+  discovery: {
+    Tables: {
+      topics: {
+        Row: {
+          id: string;
+          municipality_slug: string;
+          title_he: string | null;
+          summary: string | null;
+          category: string | null;
+          urgency: number | null;
+          sample_size: number | null;
+          discussion_count: number | null;
+          comments_count: number | null;
+          reactions: Record<string, number> | number | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      sources: {
+        Row: {
+          id: string;
+          municipality_slug: string;
+          type: string;
+          name: string | null;
+          enabled: boolean | null;
+          status: string | null;
+          last_run_at: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+    };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
+    Enums: Record<string, never>;
+  };
 }
 
 // Utility types for easier access
