@@ -1255,7 +1255,8 @@
 
 .stage[data-print='wire'] .field,
 .stage[data-print='wire'] .dotColumns,
-.stage[data-print='wire'] [data-kind='media'] img {
+.stage[data-print='wire'] [data-kind='media'] img,
+.stage[data-print='wire'] [data-kind='media'] video {
   visibility: hidden;
 }
 

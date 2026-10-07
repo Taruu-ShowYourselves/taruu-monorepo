@@ -426,6 +426,30 @@
   position: relative;
 }
 
+/* ---- the film band ----------------------------------------------------- */
+
+.film {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  background: var(--np-paper-2);
+}
+
+.filmLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--space-11);
+  margin-block-start: auto;
+  color: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 @media (max-width: 60rem) {
   .hero {
     min-block-size: 36rem;

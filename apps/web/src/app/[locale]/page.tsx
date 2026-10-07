@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { HomeFilm } from '@/components/press/home/HomeFilm';
 import { HomeOpening } from '@/components/press/home/HomeOpening';
 import { HomeDesks } from '@/components/press/sections/HomeDesks';
 import type { Locale } from '@/lib/i18n';
@@ -43,6 +44,7 @@ export default async function HomePage({ params }: HomePageProps) {
   return (
     <BentoMain page="home">
       <HomeOpening locale={locale} figures={figures} map={map} />
+      <HomeFilm locale={locale} />
       <HomeDesks locale={locale} />
     </BentoMain>
   );

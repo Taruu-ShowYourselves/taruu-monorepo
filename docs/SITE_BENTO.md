@@ -95,10 +95,18 @@ the same separation (`@sync/print`) and the same motion table.
 
 ### 4.3 Section two: the film
 
-Real captures of the running product are cut into a short film with
-video-shotcraft's Ink Press template (Apache-2.0, Remotion, 1920 × 1080). The
-captures are the vote page, the feed, the mandate board, the roster and a
-municipality.
+Real captures of the running product are cut into a 29-second film with
+video-shotcraft's Ink Press template (Apache-2.0, Remotion, 1920 × 1080, no
+audio). The captures are the pages that hold content on the data they are
+taken from:
+
+- the authority search, typed letter by letter
+- a municipality's topics on the table
+- a vote's ballot
+- the Knesset roster
+
+Its title cards are the mechanism steps from `Bento.copy.ts`. It plays only
+while in view, never under reduced motion, and not in the wire print.
 
 The film plays muted in a `notch` band beside caption tiles. Each tile names
 what is on screen, with no claim the product does not make. The source,

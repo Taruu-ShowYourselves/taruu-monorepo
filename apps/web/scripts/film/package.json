@@ -1,0 +1,25 @@
+{
+  "name": "taruu-film",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The homepage film: real captures of the running product, cut with video-shotcraft's Ink Press template (Remotion). Standalone; not a pnpm workspace member.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "capture": "node capture.mjs",
+    "studio": "remotion studio src/index.jsx",
+    "render": "remotion render src/index.jsx TaruuFilm out/taruu-film-master.mp4 --codec=h264 --crf=12 --image-format=jpeg --jpeg-quality=95 --muted --gl=angle --concurrency=6",
+    "encode": "sh encode.sh out/taruu-film-master.mp4 ../../public/press/film",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.484",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "remotion": "4.0.484"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@types/react": "19.2.17",
+    "typescript": "6.0.3"
+  }
+}

@@ -63,6 +63,11 @@ export interface BentoCopy {
   readonly orbitRegistered: string;
   readonly withheld: string;
   readonly display: string;
+  readonly filmKicker: string;
+  /** The film's accessible name: what it shows. */
+  readonly filmAlt: string;
+  /** What each part of the film shows, and the page it was taken from. */
+  readonly filmCaptions: readonly (BentoLink & { readonly page: string })[];
 }
 
 export const BENTO_COPY: Record<Locale, BentoCopy> = {
@@ -136,6 +141,13 @@ export const BENTO_COPY: Record<Locale, BentoCopy> = {
     orbitRegistered: 'תושבים רשומים',
     withheld: 'טרם נמדד',
     display: 'הפנקס הציבורי',
+    filmKicker: 'תַּרְאוּ בפעולה',
+    filmAlt: 'סרטון ללא קול: חיפוש רשות, הנושאים שעל השולחן בחיפה, פתק הצבעה ומצבת הכנסת',
+    filmCaptions: [
+      { label: 'מוצאים את הרשות שלכם', href: 'explore', page: 'לחיפוש רשות' },
+      { label: 'מצביעים במקום, ₪1 לקול', href: 'votes', page: 'להצבעות הפתוחות' },
+      { label: 'הרוב הופך למנדט', href: 'mandate', page: 'למנדט האזרחי' },
+    ],
   },
   en: {
     printToggle: 'Page wireframe',
@@ -207,6 +219,13 @@ export const BENTO_COPY: Record<Locale, BentoCopy> = {
     orbitRegistered: 'registered residents',
     withheld: 'Not yet measured',
     display: 'The public ledger',
+    filmKicker: 'Taruu at work',
+    filmAlt: 'A silent film: searching an authority, the topics on Haifa’s table, a ballot, and the Knesset roster',
+    filmCaptions: [
+      { label: 'Find your own authority', href: 'explore', page: 'Search authorities' },
+      { label: 'Residents vote in place, ₪1 a vote', href: 'votes', page: 'Open votes' },
+      { label: 'The majority becomes a mandate', href: 'mandate', page: 'The civic mandate' },
+    ],
   },
 };
 
