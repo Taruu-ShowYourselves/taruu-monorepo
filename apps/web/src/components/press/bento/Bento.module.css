@@ -116,6 +116,12 @@
     'd e f tall';
 }
 
+/* A section that is itself a composed desk: the sheet frames it, the desk tiles itself. */
+.solo {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'main';
+}
+
 /* ---- tiles ------------------------------------------------------------- */
 
 .tile {

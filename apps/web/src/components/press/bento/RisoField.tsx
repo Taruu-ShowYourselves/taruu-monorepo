@@ -168,8 +168,9 @@ interface RisoFieldProps {
 
 /**
  * An image printed as press dots on spot red and ink (docs/SITE_BENTO.md §4.2).
- * The dots fall into place the first time the field is seen, then a slow
- * roller band swells the dots it passes, sleeping between draws. Under
+ * The dots of a field on screen at load fall into place; a field first met
+ * further down is already printed. While in view a slow roller band swells
+ * the dots it passes, sleeping between draws. Under
  * `prefers-reduced-motion` the settled print is drawn once per invalidation
  * (size, source); off screen, with the tab hidden and in the wireframe print
  * nothing animates.
@@ -273,11 +274,19 @@ export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps
         return;
       }
       if (!visible) {
-        // Unseen: the settled print stands; an unentered field keeps its entry for later.
-        if (entered.current) settle();
+        /* Unseen: the settled print stands. The entry belongs to the fields a
+           reader lands on; one first met below the fold is already printed,
+           and only the band moves it once it is in view. */
+        entered.current = true;
+        settle();
         return;
       }
       schedule();
+    };
+
+    const onScreen = () => {
+      const box = canvas.getBoundingClientRect();
+      return box.bottom > 0 && box.top < window.innerHeight && box.right > 0 && box.left < window.innerWidth;
     };
 
     const image = new Image();
@@ -290,6 +299,8 @@ export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps
       if (!current) return;
       canvas.width = current.settled.width;
       canvas.height = current.settled.height;
+      // Read the viewport directly: the observer's first report may still be pending.
+      visible = onScreen();
       run();
     };
 
