@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { KNESSET_SCOPE } from '@sync/shared';
 import { BENTO_COPY, topicsLabelOf } from '@sync/civic/press/Bento.copy';
 import { STAGE_COPY } from '@sync/civic/press/BeatStages.copy';
 import { EXPLAIN_COPY, explainPlate } from '@sync/civic/press/Explain.copy';
@@ -116,7 +115,7 @@ export default async function HowItWorksPage({ params }: HowItWorksPageProps) {
       })),
     },
     stage,
-    KNESSET_SCOPE
+    stage.knessetScope
   );
   const clauses = [...mandate.national, ...mandate.municipal].slice(0, 4);
   const [listen, majority, score, court] = beats;

@@ -15,6 +15,8 @@ export interface StageCopy {
   scoreUnmeasured: string;
   /** The term's name before its number: "כנסת 25". */
   knessetTerm: string;
+  /** The national reading's name where no term number is known. */
+  knessetScope: string;
   authoritiesKicker: string;
   mandateKicker: string;
   mandateLead: string;
@@ -34,6 +36,7 @@ export const STAGE_COPY: Record<Locale, StageCopy> = {
     scoreTrust: 'אמון',
     scoreUnmeasured: 'טרם נמדד',
     knessetTerm: 'כנסת',
+    knessetScope: 'כנסת ישראל',
     authoritiesKicker: 'רשויות · AUTHORITIES',
     mandateKicker: 'המנדט האזרחי · THE MANDATE',
     mandateLead: 'הוכרע על ידי האזרחים ש-',
@@ -51,6 +54,7 @@ export const STAGE_COPY: Record<Locale, StageCopy> = {
     scoreTrust: 'Trust',
     scoreUnmeasured: 'Not measured yet',
     knessetTerm: 'Knesset',
+    knessetScope: 'The Knesset of Israel',
     authoritiesKicker: 'AUTHORITIES',
     mandateKicker: 'THE CIVIC MANDATE',
     mandateLead: 'The residents decided that',

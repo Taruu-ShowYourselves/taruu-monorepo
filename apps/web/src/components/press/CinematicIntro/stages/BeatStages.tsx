@@ -1,5 +1,4 @@
 import 'server-only';
-import { KNESSET_SCOPE } from '@sync/shared';
 import { formatScore, scoreBand } from '@/lib/civic/score';
 import { municipalityCivicStats } from '@/server/read/municipality-stats';
 import { governmentStats } from '@/server/read/government';
@@ -66,7 +65,7 @@ export async function BeatScoresStage({ locale }: { locale: Locale }) {
       })),
     },
     t,
-    KNESSET_SCOPE
+    t.knessetScope
   );
 
   /* Each card carries its own instrument (see ledgerMarks): the reading and
