@@ -140,6 +140,34 @@ test.describe('S5 the bar and the foot resolve', () => {
       expect(response.status(), href).toBeLessThan(400);
     }
   });
+
+  test('every in-page link on every route answers below 400', async ({ page, request }) => {
+    test.setTimeout(10 * 60_000);
+    const hrefs = new Set<string>();
+    for (const edition of EDITIONS) {
+      for (const route of ROUTES) {
+        await page.goto(`${edition}${route === '/' && edition ? '' : route}` || '/');
+        await page.waitForLoadState('networkidle');
+        const found = await page
+          .locator('a[href^="/"]')
+          .evaluateAll((links) => links.map((a) => (a.getAttribute('href') ?? '').split('#')[0]));
+        found.filter(Boolean).forEach((href) => hrefs.add(href));
+      }
+    }
+    // An auth redirect is an answer; only a 4xx or 5xx is a dead link.
+    const dead: string[] = [];
+    const queue = [...hrefs];
+    await Promise.all(
+      Array.from({ length: 8 }, async () => {
+        for (let href = queue.pop(); href !== undefined; href = queue.pop()) {
+          const response = await request.get(href, { maxRedirects: 0 });
+          if (response.status() >= 400) dead.push(`${response.status()} ${href}`);
+        }
+      })
+    );
+    test.info().annotations.push({ type: 'links checked', description: String(hrefs.size) });
+    expect(dead, `${hrefs.size} links checked`).toEqual([]);
+  });
 });
 
 test.describe('S6 the hero map', () => {

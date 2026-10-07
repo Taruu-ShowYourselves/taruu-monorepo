@@ -53,7 +53,7 @@ Pages compose it and never restyle it.
 | `Tile`                  | One region: `paper` · `media` · `spot` · `ink` · `glass`; optional notches by logical corner; a region number for the wire print. |
 | `RisoField`             | A plate or the map, printed as dots (§4.2), `cover` or `contain`; the entry starts when first seen; pauses off screen, under reduced motion, and in the wire print. |
 | `PlateField` · `MapField` | A plate with a gallery cut into its head; the live map with its pins as links. |
-| `type`                  | `Kicker` · `Display` · `Title` · `TitleSm` · `Lede` · `BigFigure` · `Tag` · `Cta` (primary, secondary, spot) |
+| `type`                  | `Kicker` · `Display` · `Title` · `TitleSm` · `Lede` · `BigFigure` · `Tag` · `Cta` (primary, secondary, spot) · `Action`, the same tones on a real `button` |
 | `parts`                 | `Figure` (live or withheld) · `Headline` (stress chip) · `DotDisc` · `DotColumns` · `Bars` · `Orbit` · arrows · `Mark` |
 | `field-src`             | `fieldSrcOf`: a plate's optimised URL at the one sampling width. |
 
@@ -170,7 +170,7 @@ wireframes always matches the site.
 | S2 | No horizontal overflow at 390 px on any route, and nothing clipped off screen                            |
 | S3 | On every route the print toggle round-trips: the bounds of every sheet and tile match within one pixel, and typed input in a form survives it |
 | S4 | The bar's locale switch lands on the same page in the other locale, with `hrefLang`                     |
-| S5 | Every bar and foot link resolves (no 404)                                                                |
+| S5 | Every bar and foot link, and every internal link on every route in both editions, answers below 400     |
 | S6 | The hero has one pin per placeable municipality with an open topic (national and unknown scopes excluded); with none, no pins and the words say so |
 | S7 | Reduced motion: the fields request no frames once settled; a control run without it must count frames, or the check fails |
 | S8 | Keyboard: every control is reachable in reading order with a visible focus ring, and menus close on Escape |
@@ -188,6 +188,7 @@ integrated validation (screenshots, e2e, build) once the groups land.
 The antislop gate runs before delivery: Hard Gate, Purpose-Gate, Liveliness,
 Craftsmanship. Each line is PASS or FAIL with evidence, and the click-through
 of every interactive element is recorded. A report with a FAIL does not ship.
+The report is docs/SITE_BENTO_GATE.md.
 
 ## 10. Second opinion
 
