@@ -615,6 +615,15 @@
   color: var(--np-paper);
 }
 
+/* A disabled action reads as unavailable, in every tone. */
+.cta:disabled,
+.cta[aria-disabled='true'] {
+  background: var(--np-paper-2);
+  color: var(--np-ink-soft);
+  box-shadow: inset 0 0 0 var(--np-rule-hair) var(--np-paper-edge);
+  cursor: not-allowed;
+}
+
 [data-kind='ink'] .cta[data-tone='secondary'],
 [data-kind='spot'] .cta[data-tone='secondary'] {
   border-color: currentColor;
@@ -845,7 +854,9 @@
 
 .signIn {
   display: inline-flex;
+  flex: none;
   align-items: center;
+  white-space: nowrap;
   min-block-size: var(--bento-control);
   padding-inline: var(--space-4);
   border-radius: var(--bento-cut);
@@ -1326,6 +1337,7 @@
   .sheet,
   .sheet[data-height='opening'] {
     block-size: auto;
+    min-block-size: 0;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
     grid-template-areas: none;
@@ -1348,19 +1360,25 @@
     display: none;
   }
 
+  /* Two rows: the wordmark and the menu, then the tools across the full
+     measure. The search is the one part that gives way: its label
+     truncates, so the row never widens the stage. */
   .barNav {
-    order: 3;
-    flex-basis: 100%;
+    order: 1;
+    margin-inline-start: auto;
+  }
+
+  .barTools {
+    order: 2;
+    flex: 1 1 100%;
+    min-inline-size: 0;
+    justify-content: flex-end;
   }
 
   .search {
     inline-size: auto;
-    flex: 1 1 auto;
-  }
-
-  .barTools {
-    flex: 1 1 auto;
-    justify-content: flex-end;
+    flex: 1 1 0;
+    min-inline-size: 0;
   }
 }
 

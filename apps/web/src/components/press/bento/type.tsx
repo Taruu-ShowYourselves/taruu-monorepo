@@ -81,15 +81,26 @@ export function Cta({ href, tone = 'primary', onward = false, external = false, 
   );
 }
 
-interface ActionProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'> {
+interface ActionProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly tone?: CtaTone;
   readonly children: ReactNode;
 }
 
 /** An action that happens here: the kit's button, printed like `Cta`. */
-export function Action({ tone = 'primary', type = 'button', children, ...rest }: ActionProps) {
+export function Action({
+  tone = 'primary',
+  type = 'button',
+  className,
+  children,
+  ...rest
+}: ActionProps) {
   return (
-    <button {...rest} type={type} className={styles.cta} data-tone={tone}>
+    <button
+      {...rest}
+      type={type}
+      className={className ? `${styles.cta} ${className}` : styles.cta}
+      data-tone={tone}
+    >
       {children}
     </button>
   );
