@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
+import { BAG_FEE_SHARE, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import {
   ECON_CTA_COPY,
   ECON_FAQ_COPY,
@@ -196,7 +196,7 @@ export default async function EconomicsPage({ params }: EconomicsPageProps) {
         </Tile>
         <Tile area="text" kind="paper" mark={3}>
           <div className={styles.price}>
-            <BigFigure as="span">70%</BigFigure>
+            <BigFigure as="span">{BAG_FEE_SHARE.municipality}%</BigFigure>
           </div>
           <Lede>{tracks.feeTitle}</Lede>
           <p className={styles.meta}>{tracks.feeSub}</p>

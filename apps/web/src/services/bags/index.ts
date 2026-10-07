@@ -24,6 +24,7 @@ import type {
   LaunchTransactionResponse,
   ClaimTransactionResponse,
 } from '@sync/shared';
+import { BAG_FEE_SHARE } from '@sync/shared';
 import { logger } from '@/lib/logger';
 
 // === Configuration ===
@@ -318,10 +319,9 @@ export function generateTokenSymbol(voteId: string): string {
 }
 
 /**
- * Create default fee share config for a vote
- * - Platform: 10%
- * - Creator: 10%
- * - Municipality treasury: 80%
+ * Create default fee share config for a vote, at `BAG_FEE_SHARE`
+ * (@sync/shared): the platform, the creator when one is named, and the
+ * municipality treasury.
  */
 export function createDefaultFeeShareConfig(
   tokenMint: string,
@@ -331,11 +331,11 @@ export function createDefaultFeeShareConfig(
     municipalityProviderId?: string;
   }
 ): FeeShareConfig {
-  const feeEarners = [
+  const feeEarners: FeeShareConfig['feeEarners'] = [
     {
       provider: 'twitter' as const, // Platform account
       providerId: options.platformProviderId,
-      sharePercentage: 10,
+      sharePercentage: BAG_FEE_SHARE.platform,
     },
   ];
 
@@ -343,7 +343,7 @@ export function createDefaultFeeShareConfig(
     feeEarners.push({
       provider: 'twitter' as const,
       providerId: options.creatorProviderId,
-      sharePercentage: 10,
+      sharePercentage: BAG_FEE_SHARE.creator,
     });
   }
 
@@ -351,7 +351,7 @@ export function createDefaultFeeShareConfig(
     feeEarners.push({
       provider: 'twitter' as const,
       providerId: options.municipalityProviderId,
-      sharePercentage: 80,
+      sharePercentage: BAG_FEE_SHARE.municipality,
     });
   }
 

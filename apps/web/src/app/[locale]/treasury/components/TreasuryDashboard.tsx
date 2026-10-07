@@ -54,9 +54,6 @@ interface FundFigures extends FundRead {
   readonly multiplier: number | null;
 }
 
-/** The split the receipt prints (its own words: 70% to the fund, 30% to operations). */
-const FUND_SHARE = 0.7;
-const OPS_SHARE = 1 - FUND_SHARE;
 /** The ledger rows one read returns; the votes figure counts within them. */
 const LEDGER_WINDOW = 25;
 
@@ -115,8 +112,6 @@ interface TreasuryDashboardCopy {
   multiplierMeta: (x: string) => string;
   allocationTitle: string;
   receiptKicker: string;
-  receiptFund: string;
-  receiptOps: string;
   receiptTotal: string;
   receiptFooter: string;
   /** `{n}` is the ledger window the figure counts within. */
@@ -153,11 +148,9 @@ const COPY: Record<Locale, TreasuryDashboardCopy> = {
     statMultiplier: 'מכפיל SocialFi',
     multiplierMeta: (x) => `כל ₪1 מקומי הפך ל-₪${x}`,
     allocationTitle: 'התפלגות הכנסות',
-    receiptKicker: 'חלוקה · ALLOCATION',
-    receiptFund: '70% לקרן הרשות',
-    receiptOps: '30% תפעול הפלטפורמה',
+    receiptKicker: 'הקרן · TOTAL',
     receiptTotal: 'סך הקרן',
-    receiptFooter: 'כל סכום מתועד · חתום בבלוקצ׳יין · ביקורת חשבונאית עצמאית',
+    receiptFooter: 'כל סכום הוא שורה בפנקס הקרן',
     resolvedLabel: 'הצבעות ב־{n} הרשומות האחרונות',
     activeLabel: 'הצבעות פעילות',
     historyTitle: 'היסטוריית תנועות',
@@ -189,11 +182,9 @@ const COPY: Record<Locale, TreasuryDashboardCopy> = {
     statMultiplier: 'SocialFi multiplier',
     multiplierMeta: (x) => `Every local ₪1 became ₪${x}`,
     allocationTitle: 'Revenue breakdown',
-    receiptKicker: 'The split · ALLOCATION',
-    receiptFund: '70% to the municipal fund',
-    receiptOps: '30% platform operations',
+    receiptKicker: 'The fund · TOTAL',
     receiptTotal: 'Fund total',
-    receiptFooter: 'Every amount recorded · Signed on the blockchain · Independent accounting audit',
+    receiptFooter: 'Every amount is a line in the fund’s ledger',
     resolvedLabel: 'Votes in the latest {n} entries',
     activeLabel: 'Active votes',
     historyTitle: 'Transaction history',
@@ -292,7 +283,6 @@ export function TreasuryDashboard({ locale = 'he' }: TreasuryDashboardProps) {
   const plate =
     BENTO_COPY[locale].plates.find((p) => p.src === LOCAL_PLATE) ?? BENTO_COPY[locale].rail;
   const shekels = (value: number | null) => <Shekels value={value} locale={locale} withheld={withheld} />;
-  const share = (part: number) => (f.balanceILS === null ? null : f.balanceILS * part);
 
   return (
     <>
@@ -421,17 +411,10 @@ export function TreasuryDashboard({ locale = 'he' }: TreasuryDashboardProps) {
           {loading ? (
             <span className={styles.skeletons} aria-hidden>
               <Skeleton />
-              <Skeleton />
-              <Skeleton />
             </span>
           ) : (
-            <Tally
-              rows={[
-                { label: t.receiptFund, value: shekels(share(FUND_SHARE)) },
-                { label: t.receiptOps, value: shekels(share(OPS_SHARE)) },
-                { label: t.receiptTotal, value: shekels(f.balanceILS), strong: true },
-              ]}
-            />
+            /* The balance only: nothing in the ledger divides it, so no split of it prints. */
+            <Tally rows={[{ label: t.receiptTotal, value: shekels(f.balanceILS), strong: true }]} />
           )}
           <p className={styles.receiptFooter}>{t.receiptFooter}</p>
         </Tile>

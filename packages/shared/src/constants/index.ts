@@ -11,6 +11,14 @@
 export const VOTE_PARTICIPATION_COST = 0;
 export const CREATE_VOTE_COST = 50;
 
+/**
+ * How a BAG's fee share on bags.fm is divided, in percent: the share each
+ * BAG is launched with (`createDefaultFeeShareConfig` in apps/web
+ * services/bags). The creator's share applies only when a creator is named.
+ * Copy that names the split reads it from here.
+ */
+export const BAG_FEE_SHARE = { platform: 10, creator: 10, municipality: 80 } as const;
+
 // Merch store (ILS, settled via Green Invoice)
 export const MERCH_CURRENCY = 'ILS' as const;
 /** Flat print-on-demand shipping fee in ILS. */

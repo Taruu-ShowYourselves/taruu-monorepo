@@ -4,7 +4,12 @@
  * and the founders' ask.
  */
 
+import { BAG_FEE_SHARE } from '@sync/shared';
 import type { Locale } from '../i18n/config';
+
+/** The BAG fee share's split, as services/bags launches every BAG with it. */
+const FUND_PCT = BAG_FEE_SHARE.municipality;
+const PLATFORM_PCT = BAG_FEE_SHARE.platform;
 
 export interface EconHeroCopy {
   kicker: string;
@@ -150,10 +155,10 @@ export const ECON_FLYWHEEL_COPY: Record<Locale, FlywheelCopy> = {
     headlineAccent: 'סביב הנושא.',
     steps: [
       { id: 'local', title: 'תושב מקומי', description: 'מצביע חינם, מאומת זהות ו-GPS', icon: 'resident' },
-      { id: 'coin', title: 'BAG נוצר ב-bags.fm', description: 'ההצבעה נרשמת בבלוקצ\'יין', icon: 'coin' },
+      { id: 'coin', title: 'BAG נוצר ב-bags.fm', description: 'מטבע של ההצבעה, על בלוקצ׳יין ציבורי', icon: 'coin' },
       { id: 'external', title: 'תומך חיצוני', description: 'מזהה נושא שחשוב לו', icon: 'globe' },
       { id: 'trade', title: 'קונה את ה-BAG', description: 'תמיכה שמייצרת עמלות', icon: 'trade' },
-      { id: 'fees', title: 'עמלות מחולקות', description: '70% לקרן הרשות, 30% לפלטפורמה', icon: 'split' },
+      { id: 'fees', title: 'עמלות מחולקות', description: `${FUND_PCT}% מחלק העמלות לקרן הרשות, ${PLATFORM_PCT}% לפלטפורמה`, icon: 'split' },
       { id: 'result', title: 'תוצאה נקבעת', description: 'תעודה דיגיטלית לכל משתתף', icon: 'award' },
     ],
     resultLabel: 'התוצאה',
@@ -166,7 +171,7 @@ export const ECON_FLYWHEEL_COPY: Record<Locale, FlywheelCopy> = {
     colAllocation: 'הקצאה',
     revenueStreams: [
       { stream: 'יצירת הצבעה', source: '₪50 להצבעה חדשה', allocation: 'תפעול הפלטפורמה' },
-      { stream: 'עמלות מסחר', source: '1% על כל עסקה', allocation: '70% לקרן · 30% לפלטפורמה' },
+      { stream: 'עמלות מסחר', source: 'העמלה של bags.fm על כל עסקה', allocation: `${FUND_PCT}% לקרן · ${PLATFORM_PCT}% לפלטפורמה` },
       { stream: 'רכישות חיצוניות', source: 'תמיכה → BAGS ב-bags.fm', allocation: '100% לקופת הקרן' },
     ],
     noteHead: 'ללא תלות במשקיעים חיצוניים',
@@ -184,10 +189,10 @@ export const ECON_FLYWHEEL_COPY: Record<Locale, FlywheelCopy> = {
     headlineAccent: 'around the topic.',
     steps: [
       { id: 'local', title: 'Local resident', description: 'Votes free, identity and GPS verified', icon: 'resident' },
-      { id: 'coin', title: 'A BAG is created on bags.fm', description: 'The vote is recorded on the blockchain', icon: 'coin' },
+      { id: 'coin', title: 'A BAG is created on bags.fm', description: "The vote's coin, on a public blockchain", icon: 'coin' },
       { id: 'external', title: 'Outside backer', description: 'Spots a topic that matters to them', icon: 'globe' },
       { id: 'trade', title: 'Buys the BAG', description: 'Support that generates fees', icon: 'trade' },
-      { id: 'fees', title: 'Fees are split', description: "70% to the municipality's fund, 30% to the platform", icon: 'split' },
+      { id: 'fees', title: 'Fees are split', description: `${FUND_PCT}% of the fee share to the municipality's fund, ${PLATFORM_PCT}% to the platform`, icon: 'split' },
       { id: 'result', title: 'A result is set', description: 'A digital certificate for every participant', icon: 'award' },
     ],
     resultLabel: 'The result',
@@ -200,7 +205,7 @@ export const ECON_FLYWHEEL_COPY: Record<Locale, FlywheelCopy> = {
     colAllocation: 'Allocation',
     revenueStreams: [
       { stream: 'Creating a vote', source: '₪50 per new vote', allocation: 'Platform operations' },
-      { stream: 'Trading fees', source: '1% on every transaction', allocation: '70% to the fund · 30% to the platform' },
+      { stream: 'Trading fees', source: "bags.fm's fee on every trade", allocation: `${FUND_PCT}% to the fund · ${PLATFORM_PCT}% to the platform` },
       { stream: 'Outside purchases', source: 'Support → BAGS on bags.fm', allocation: '100% to the fund' },
     ],
     noteHead: 'No dependence on outside investors',
@@ -272,8 +277,8 @@ export const ECON_TRACKS_COPY: Record<Locale, EconTracksCopy> = {
       { number: '4', title: 'מסחר לפי הסנטימנט', description: 'הערך משקף את מידת התמיכה בנושא', icon: 'trend' },
       { number: '5', title: 'תעודת תומך קהילתי', description: 'תג שמתקבל בסיום ההצבעה', icon: 'badge' },
     ],
-    feeTitle: 'מכל עמלות המסחר זורמים לקרן הקהילתית של הרשות',
-    feeSub: '30% מממנים את התחזוקה והפיתוח של הפלטפורמה',
+    feeTitle: 'מחלק העמלות של כל BAG זורמים לקרן הקהילתית של הרשות',
+    feeSub: `${PLATFORM_PCT}% מממנים את התחזוקה והפיתוח של הפלטפורמה`,
   },
   en: {
     kicker: 'TWO TRACKS',
@@ -299,8 +304,8 @@ export const ECON_TRACKS_COPY: Record<Locale, EconTracksCopy> = {
       { number: '4', title: 'Trade on sentiment', description: 'The value reflects how much support a topic carries', icon: 'trend' },
       { number: '5', title: 'Community-supporter certificate', description: 'A badge issued when the vote ends', icon: 'badge' },
     ],
-    feeTitle: "of every trading fee flows to the municipality's community fund",
-    feeSub: '30% funds the upkeep and development of the platform',
+    feeTitle: "of each BAG's fee share flows to the municipality's community fund",
+    feeSub: `${PLATFORM_PCT}% funds the upkeep and development of the platform`,
   },
 };
 
@@ -321,7 +326,7 @@ const HE_FAQS = [
   {
     question: 'מה קורה לכסף?',
     answer:
-      '70% זורם ישירות לקרן הקהילתית. 30% מממן את הפלטפורמה. הכל שקוף על הבלוקצ\'יין, ואפשר לראות כל עסקה בזמן אמת.',
+      `${FUND_PCT}% מחלק העמלות של ה-BAG זורם לקרן הקהילתית, ו-${PLATFORM_PCT}% מממן את הפלטפורמה. המסחר ב-BAG גלוי על בלוקצ׳יין ציבורי, ופנקס הקרן פתוח בעמוד הקרן.`,
   },
   {
     question: 'האם זה קריפטו?',
@@ -346,7 +351,7 @@ const HE_FAQS = [
   {
     question: 'איך הפלטפורמה מרוויחה כסף?',
     answer:
-      '30% מעמלות המסחר ומדמי יצירת הצבעות. אנחנו לא תלויים במשקיעים חיצוניים. המודל הכלכלי מתקיים מעצמו מהיום הראשון.',
+      `${PLATFORM_PCT}% מחלק העמלות של כל BAG, ודמי יצירת הצבעות. אנחנו לא תלויים במשקיעים חיצוניים. המודל הכלכלי מתקיים מעצמו מהיום הראשון.`,
   },
   {
     question: 'מה קורה כשההצבעה מסתיימת?',
@@ -356,7 +361,7 @@ const HE_FAQS = [
   {
     question: 'האם זה בטוח?',
     answer:
-      'כן. אנחנו משתמשים בטכנולוגיית בלוקצ\'יין מוכחת, תשלומים מאובטחים דרך Merchant of Record, ואימות זהות באמצעות Google, מספר טלפון ו-GPS. כל הקוד פתוח לביקורת.',
+      'כן. תשלומים עוברים דרך Merchant of Record ישראלי, הזהות מאומתת עם Google ומספר טלפון, והמקום בצ׳ק-אין GPS חד-פעמי. כל הקוד פתוח לביקורת.',
   },
 ];
 
@@ -369,7 +374,7 @@ const EN_FAQS = [
   {
     question: 'What happens to the money?',
     answer:
-      '70% flows straight into the community fund. 30% funds the platform. All of it is transparent on the blockchain, and every transaction can be watched in real time.',
+      `${FUND_PCT}% of the BAG's fee share flows to the community fund, and ${PLATFORM_PCT}% funds the platform. Trading in the BAG is visible on a public blockchain, and the fund's ledger is open on the treasury page.`,
   },
   {
     question: 'Is this crypto?',
@@ -394,7 +399,7 @@ const EN_FAQS = [
   {
     question: 'How does the platform make money?',
     answer:
-      '30% of trading fees and of vote-creation fees. We do not depend on outside investors. The economic model sustains itself from day one.',
+      `${PLATFORM_PCT}% of each BAG's fee share, and the vote-creation fees. We do not depend on outside investors. The economic model sustains itself from day one.`,
   },
   {
     question: 'What happens when a vote ends?',
@@ -404,7 +409,7 @@ const EN_FAQS = [
   {
     question: 'Is it safe?',
     answer:
-      'Yes. We use proven blockchain technology, secured payments through a Merchant of Record, and identity verification via Google, phone number and GPS. All the code is open to audit.',
+      'Yes. Payments go through an Israeli Merchant of Record, identity is verified with Google and a phone number, and place with a one-time GPS check-in. All the code is open to audit.',
   },
 ];
 
@@ -446,7 +451,7 @@ export const ECON_CTA_COPY: Record<Locale, EconCtaCopy> = {
     foundersCta: 'להצטרפות לקבוצת המייסדים',
     trustStats: [
       { value: 'חינם', label: 'עלות הצבעה' },
-      { value: '70%', label: 'לקרן הקהילתית' },
+      { value: `${FUND_PCT}%`, label: 'מעמלות ה-BAG לקרן' },
       { value: 'תעודה', label: 'לכל משתתף' },
     ],
     arrow: '←',
@@ -460,7 +465,7 @@ export const ECON_CTA_COPY: Record<Locale, EconCtaCopy> = {
     foundersCta: 'Join the founders group',
     trustStats: [
       { value: 'Free', label: 'cost of a vote' },
-      { value: '70%', label: 'to the community fund' },
+      { value: `${FUND_PCT}%`, label: 'of BAG fees to the fund' },
       { value: 'Certificate', label: 'for every participant' },
     ],
     arrow: '→',
