@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { KNESSET_SCOPE } from '@sync/shared';
+import {
+  BENTO_LIMITS,
+  BENTO_VARIANTS,
+  bentoFiguresOf,
+  isBentoVariant,
+  type BentoStatsRow,
+  type BentoVoteRow,
+} from './home-bento';
+import { MUNICIPALITY_MIN_COHORT } from './stats';
+
+const vote = (id: string, place: string, createdAt: string, ballots = 0): BentoVoteRow => ({
+  id,
+  title: `title ${id}`,
+  municipality_id: place,
+  participant_count: ballots,
+  created_at: createdAt,
+});
+
+const stat = (municipality: string, activeParticipants: number): BentoStatsRow => ({
+  municipality,
+  activeParticipants,
+});
+
+describe('isBentoVariant', () => {
+  it('admits the registry and nothing else', () => {
+    for (const variant of BENTO_VARIANTS) expect(isBentoVariant(variant)).toBe(true);
+    expect(isBentoVariant('broadsheet')).toBe(false);
+    expect(isBentoVariant('')).toBe(false);
+  });
+});
+
+describe('bentoFiguresOf', () => {
+  it('withholds every figure on empty reads rather than printing zeros', () => {
+    expect(bentoFiguresOf({ votes: [], stats: [], registered: null })).toEqual({
+      openVotes: null,
+      authorities: null,
+      registered: null,
+      latest: [],
+      leaders: [],
+    });
+    expect(bentoFiguresOf({ votes: [], stats: [], registered: 0 }).registered).toBeNull();
+  });
+
+  it('counts open votes in every scope and authorities without the Knesset', () => {
+    const figures = bentoFiguresOf({
+      votes: [
+        vote('a', 'חיפה', '2026-10-01'),
+        vote('b', 'חיפה', '2026-10-02'),
+        vote('c', 'אילת', '2026-10-03'),
+        vote('d', KNESSET_SCOPE, '2026-10-04'),
+      ],
+      stats: [],
+      registered: 1200,
+    });
+    expect(figures.openVotes).toBe(4);
+    expect(figures.authorities).toBe(2);
+    expect(figures.registered).toBe(1200);
+  });
+
+  it('lists the newest votes first, breaking ties by id', () => {
+    const figures = bentoFiguresOf({
+      votes: [
+        vote('b', 'חיפה', '2026-10-02', 9),
+        vote('z', 'אילת', '2026-10-05', 3),
+        vote('a', 'חיפה', '2026-10-02', 7),
+        vote('q', 'אילת', '2026-09-01', 1),
+      ],
+      stats: [],
+      registered: null,
+    });
+    expect(figures.latest.map((v) => v.id)).toEqual(['z', 'a', 'b']);
+    expect(figures.latest).toHaveLength(BENTO_LIMITS.latest);
+    expect(figures.latest[0]).toEqual({ id: 'z', title: 'title z', place: 'אילת', ballots: 3 });
+  });
+
+  it('prints an authority only at or over the cohort floor', () => {
+    const floor = MUNICIPALITY_MIN_COHORT;
+    const figures = bentoFiguresOf({
+      votes: [],
+      stats: [stat('חיפה', floor), stat('אילת', floor - 1), stat('ירוחם', 1)],
+      registered: null,
+    });
+    expect(figures.leaders).toEqual([{ place: 'חיפה', voters: floor }]);
+  });
+
+  it('forms no total a withheld cohort could be recovered from', () => {
+    const figures = bentoFiguresOf({
+      votes: [],
+      stats: [stat('חיפה', 40), stat('אילת', 1)],
+      registered: null,
+    });
+    // Every printed per-authority figure is a cleared cohort, and nothing
+    // printed is a sum over authorities: the only network-wide head count is
+    // `registered`, which comes from its own read.
+    const printed = figures.leaders.map((l) => l.voters);
+    expect(printed).toEqual([40]);
+    expect(Object.values(figures)).not.toContain(41);
+  });
+
+  it('ranks leaders by voters, then by name, and keeps the top five', () => {
+    const figures = bentoFiguresOf({
+      votes: [],
+      stats: [
+        stat('ו', 50),
+        stat('א', 90),
+        stat('ב', 90),
+        stat('ג', 30),
+        stat('ד', 20),
+        stat('ה', 10),
+        stat(KNESSET_SCOPE, 500),
+      ],
+      registered: null,
+    });
+    expect(figures.leaders.map((l) => l.place)).toEqual(['א', 'ב', 'ו', 'ג', 'ד']);
+    expect(figures.leaders).toHaveLength(BENTO_LIMITS.leaders);
+  });
+});

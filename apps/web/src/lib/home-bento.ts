@@ -1,0 +1,111 @@
+/**
+ * The home bento study (docs/HOME_BENTO_STUDY.md): the variant registry and
+ * the figures the bento prints, derived purely from the reads the desks
+ * already make. Geometry is CSS grid in the components, not computed here.
+ *
+ *   triptych  three columns around one tall media column
+ *   notch     one notched media slab beside a stacked rail
+ */
+
+import { KNESSET_SCOPE } from '@sync/shared';
+import { MUNICIPALITY_MIN_COHORT } from './stats';
+
+export const BENTO_VARIANTS = ['triptych', 'notch'] as const;
+export type BentoVariant = (typeof BENTO_VARIANTS)[number];
+
+export const isBentoVariant = (value: string): value is BentoVariant =>
+  (BENTO_VARIANTS as readonly string[]).includes(value);
+
+/** How many rows each list region prints. */
+export const BENTO_LIMITS = { latest: 3, leaders: 5 } as const;
+
+/** The slice of an active vote the bento reads. */
+export interface BentoVoteRow {
+  readonly id: string;
+  readonly title: string;
+  readonly municipality_id: string;
+  readonly participant_count: number;
+  readonly created_at: string;
+}
+
+/** The slice of an authority's civic stats the bento reads. */
+export interface BentoStatsRow {
+  readonly municipality: string;
+  readonly activeParticipants: number;
+}
+
+export interface BentoVote {
+  readonly id: string;
+  readonly title: string;
+  readonly place: string;
+  readonly ballots: number;
+}
+
+export interface BentoLeader {
+  readonly place: string;
+  /** Distinct voters across the authority's votes (`municipality_civic_stats`). */
+  readonly voters: number;
+}
+
+/**
+ * What the hero prints. A figure the reads cannot vouch for is null, and the
+ * card prints the withheld label: an empty read may be a failed one, and a
+ * zero printed for a failure is a false claim.
+ */
+export interface BentoFigures {
+  readonly openVotes: number | null;
+  /** Municipal authorities with at least one open topic; the Knesset is not one. */
+  readonly authorities: number | null;
+  /** Registered residents, network-wide (`countRegisteredUsers`). */
+  readonly registered: number | null;
+  readonly latest: readonly BentoVote[];
+  readonly leaders: readonly BentoLeader[];
+}
+
+export interface BentoReads {
+  readonly votes: readonly BentoVoteRow[];
+  readonly stats: readonly BentoStatsRow[];
+  readonly registered: number | null;
+}
+
+const byNewest = (a: BentoVoteRow, b: BentoVoteRow): number =>
+  b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id);
+
+const byVoters = (a: BentoLeader, b: BentoLeader): number =>
+  b.voters - a.voters || a.place.localeCompare(b.place);
+
+const nonEmpty = (count: number): number | null => (count > 0 ? count : null);
+
+/**
+ * The bento's figures. Per-authority counts print only at or over
+ * `MUNICIPALITY_MIN_COHORT`, and no total is formed from them: a total over
+ * every authority beside the cleared ones would give a withheld cohort away
+ * by subtraction, and the per-authority counts are not distinct people
+ * across authorities, so they do not sum to a head count either.
+ */
+export function bentoFiguresOf(reads: BentoReads): BentoFigures {
+  const { votes, stats, registered } = reads;
+  const municipal = votes.filter((vote) => vote.municipality_id !== KNESSET_SCOPE);
+  return {
+    openVotes: nonEmpty(votes.length),
+    authorities: nonEmpty(new Set(municipal.map((vote) => vote.municipality_id)).size),
+    registered: registered !== null && registered > 0 ? registered : null,
+    latest: [...votes]
+      .sort(byNewest)
+      .slice(0, BENTO_LIMITS.latest)
+      .map((vote) => ({
+        id: vote.id,
+        title: vote.title,
+        place: vote.municipality_id,
+        ballots: vote.participant_count,
+      })),
+    leaders: stats
+      .filter(
+        (row) =>
+          row.municipality !== KNESSET_SCOPE && row.activeParticipants >= MUNICIPALITY_MIN_COHORT
+      )
+      .map((row) => ({ place: row.municipality, voters: row.activeParticipants }))
+      .sort(byVoters)
+      .slice(0, BENTO_LIMITS.leaders),
+  };
+}
