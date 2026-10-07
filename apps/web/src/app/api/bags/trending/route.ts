@@ -78,10 +78,10 @@ export async function GET(request: Request) {
       voteId: coin.vote_id,
       voteTitle: coin.votes?.title || coin.token_name,
       municipality: coin.votes?.municipality_id || '',
-      // Price change would require historical data - placeholder for now
-      // In production, this would come from Bags.fm API or tracking
-      priceChange24h: 0,
-      volume24h: 0,
+      // No price history is tracked yet: null, which readers withhold,
+      // rather than a zero that would print as a measurement.
+      priceChange24h: null,
+      volume24h: null,
       totalRaised: (coin.total_value_ils || 0) / 100, // Convert from agorot to ILS
       tokenMint: coin.token_mint,
       imageUrl: art.get(coin.vote_id) ?? null,

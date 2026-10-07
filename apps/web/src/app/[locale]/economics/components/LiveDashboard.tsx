@@ -23,8 +23,8 @@ interface TrendingCoin {
   voteId: string;
   voteTitle: string;
   municipality: string;
-  priceChange24h: number;
-  volume24h: number;
+  priceChange24h: number | null;
+  volume24h: number | null;
   totalRaised: number;
   tokenMint?: string;
   imageUrl?: string | null;
@@ -152,9 +152,13 @@ export function LiveDashboard({ locale }: { locale: Locale }) {
                   <MunicipalityLink name={coin.municipality} className={styles.meta} locale={locale} />
                 </span>
                 <span className={styles.stepBody}>
-                  <span className={coin.priceChange24h >= 0 ? styles.accent : styles.meta}>
-                    {formatPercent(coin.priceChange24h)}
-                  </span>
+                  {coin.priceChange24h === null ? (
+                    <span className={styles.meta}>{withheld}</span>
+                  ) : (
+                    <span className={coin.priceChange24h >= 0 ? styles.accent : styles.meta}>
+                      {formatPercent(coin.priceChange24h)}
+                    </span>
+                  )}
                   <span className={styles.meta}>{formatCurrency(coin.totalRaised)}</span>
                 </span>
               </li>

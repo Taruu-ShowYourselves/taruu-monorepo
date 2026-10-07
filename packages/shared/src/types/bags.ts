@@ -315,10 +315,10 @@ export interface TrendingCoin {
   voteTitle: string;
   /** Municipality ID */
   municipality: string;
-  /** Price change in last 24h (decimal: 0.23 = 23%) */
-  priceChange24h: number;
-  /** Trading volume in last 24h */
-  volume24h: number;
+  /** Price change in last 24h (decimal: 0.23 = 23%); null until tracked */
+  priceChange24h: number | null;
+  /** Trading volume in last 24h; null until tracked */
+  volume24h: number | null;
   /** Total ILS raised */
   totalRaised: number;
   /** Solana mint address */

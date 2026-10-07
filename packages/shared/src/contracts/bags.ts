@@ -248,8 +248,10 @@ export const TrendingCoinSchema = z.object({
   voteId: z.string().uuid(),
   voteTitle: z.string().min(1),
   municipality: z.string(),
-  priceChange24h: z.number(), // Can be negative
-  volume24h: z.number().nonnegative(),
+  // Null until a price history is tracked: an unmeasured change or volume
+  // is withheld by the reader, never printed as a measured zero.
+  priceChange24h: z.number().nullable(), // Can be negative
+  volume24h: z.number().nonnegative().nullable(),
   totalRaised: z.number().nonnegative(),
   tokenMint: z.string().optional(),
   imageUrl: z.string().url().optional().nullable(),
