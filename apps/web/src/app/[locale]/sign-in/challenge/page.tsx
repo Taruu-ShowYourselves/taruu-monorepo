@@ -8,25 +8,27 @@
  * The user submits a 6-digit authenticator code (or toggles to a recovery
  * code); success stores the minted tokens and continues to the dashboard.
  * An expired/exhausted challenge restarts the login.
+ *
+ * Printed in `notch` (docs/SITE_BENTO.md §5): the code form in the slab, why
+ * the step is asked on ink, the plate, and the way back to sign-in.
  */
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { CHALLENGE_COPY } from '@sync/civic/press/ActAuth.copy';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Tile } from '@/components/press/bento/Tile';
+import { Action, Cta, Lede, Tag, Title, TitleSm, ctaClass } from '@/components/press/bento/type';
+import { PlateTile } from '@/components/press/act/ActTiles';
 import { useAuthStore } from '@/stores/authStore';
+import type { Locale } from '@/lib/i18n';
+import act from '@/components/press/act/Act.module.css';
 import styles from './page.module.css';
 
 type Mode = 'totp' | 'recovery';
-
-const ERROR_MESSAGES: Record<string, string> = {
-  INVALID_CODE: 'הקוד שגוי. נסו שוב.',
-  CHALLENGE_EXPIRED: 'זמן האימות פג. יש להתחבר מחדש.',
-  CHALLENGE_REPLAYED: 'האימות כבר הושלם או בוטל. יש להתחבר מחדש.',
-  CHALLENGE_EXHAUSTED: 'יותר מדי ניסיונות. יש להתחבר מחדש.',
-  NO_PENDING_CHALLENGE: 'לא נמצא אימות פעיל. יש להתחבר מחדש.',
-  INVALID_CHALLENGE: 'לא נמצא אימות פעיל. יש להתחבר מחדש.',
-  RATE_LIMITED: 'יותר מדי ניסיונות. נסו שוב מאוחר יותר.',
-};
 
 /** Codes after which the only way forward is a fresh login. */
 const RESTART_CODES = new Set([
@@ -39,6 +41,10 @@ const RESTART_CODES = new Set([
 
 export default function ChallengePage() {
   const router = useRouter();
+  const { locale: rawLocale } = useParams<{ locale: string }>();
+  const locale: Locale = rawLocale === 'en' ? 'en' : 'he';
+  const t = CHALLENGE_COPY[locale];
+  const errorMessages: Readonly<Record<string, string>> = t.errors;
   const { setTokens, setUser } = useAuthStore();
   const [mode, setMode] = useState<Mode>('totp');
   const [code, setCode] = useState('');
@@ -70,75 +76,113 @@ export default function ChallengePage() {
       }
 
       const messageCode = typeof data.code === 'string' ? data.code : 'INVALID_CODE';
-      setError(ERROR_MESSAGES[messageCode] ?? ERROR_MESSAGES.INVALID_CODE);
+      setError(errorMessages[messageCode] ?? errorMessages.INVALID_CODE);
       if (RESTART_CODES.has(messageCode)) setMustRestart(true);
       if (typeof data.attemptsRemaining === 'number') {
         setAttemptsRemaining(data.attemptsRemaining);
       }
       setCode('');
     } catch {
-      setError('שגיאה זמנית. נסו שוב.');
+      setError(t.transient);
     } finally {
       setSubmitting(false);
     }
   }
 
+  const plate = BENTO_COPY[locale].plates[2];
+  const [whyFirst, whySecond, whyThird] = t.why;
+
   return (
-    <div className={styles.page} dir="rtl">
-      <div className={styles.card}>
-        <h1 className={styles.title}>אימות דו-שלבי</h1>
+    <BentoMain page="sign-in-challenge">
+      <Sheet composition="notch" label={t.kicker}>
+        <Tile area="slab" kind="paper" mark={1} className={styles.desk}>
+          <Tag dot>{t.kicker}</Tag>
+          <Title as="h1" className={styles.title}>
+            {t.title}
+          </Title>
+          <Lede className={styles.prompt}>{mode === 'totp' ? t.totpPrompt : t.recoveryPrompt}</Lede>
 
-        {mode === 'totp' ? (
-          <p className={styles.subtitle}>הזינו את הקוד בן 6 הספרות מאפליקציית האימות שלכם.</p>
-        ) : (
-          <p className={styles.subtitle}>הזינו אחד מקודי השחזור ששמרתם בעת ההרשמה לאימות הדו-שלבי.</p>
-        )}
+          <form onSubmit={submit} className={styles.form}>
+            <label htmlFor="mfa-code" className={styles.label}>
+              {t.codeLabel}
+            </label>
+            <input
+              id="mfa-code"
+              className={styles.codeInput}
+              data-mode={mode}
+              type="text"
+              inputMode={mode === 'totp' ? 'numeric' : 'text'}
+              autoComplete="one-time-code"
+              autoFocus
+              dir="ltr"
+              maxLength={mode === 'totp' ? 6 : 24}
+              placeholder={mode === 'totp' ? '000000' : 'XXXX-XXXX-XXXX-XXXX'}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              disabled={submitting || mustRestart}
+            />
 
-        <form onSubmit={submit} className={styles.form}>
-          <input
-            className={styles.codeInput}
-            type="text"
-            inputMode={mode === 'totp' ? 'numeric' : 'text'}
-            autoComplete="one-time-code"
-            autoFocus
-            dir="ltr"
-            maxLength={mode === 'totp' ? 6 : 24}
-            placeholder={mode === 'totp' ? '000000' : 'XXXX-XXXX-XXXX-XXXX'}
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            disabled={submitting || mustRestart}
-          />
+            {error && (
+              <p className={`${act.alert} ${styles.error}`} role="alert">
+                <span aria-hidden>✕</span>
+                {error}
+              </p>
+            )}
+            {attemptsRemaining !== null && !mustRestart && (
+              <p className={styles.attempts}>{t.attemptsLeft.replace('{n}', String(attemptsRemaining))}</p>
+            )}
 
-          {error && <p className={styles.error}>{error}</p>}
-          {attemptsRemaining !== null && !mustRestart && (
-            <p className={styles.attempts}>נותרו {attemptsRemaining} ניסיונות</p>
-          )}
+            <div className={`${act.actions} ${styles.submitRow}`}>
+              {mustRestart ? (
+                <Link href="/sign-in" className={ctaClass} data-tone="primary">
+                  {t.restart}
+                </Link>
+              ) : (
+                <Action type="submit" tone="primary" disabled={submitting || !code.trim()}>
+                  {submitting ? t.submitting : t.submit}
+                </Action>
+              )}
+            </div>
+          </form>
 
-          {mustRestart ? (
-            <Link href="/sign-in" className={styles.submit}>
-              חזרה להתחברות
-            </Link>
-          ) : (
-            <button type="submit" className={styles.submit} disabled={submitting || !code.trim()}>
-              {submitting ? 'מאמת…' : 'אימות'}
+          {!mustRestart && (
+            <button
+              type="button"
+              className={styles.toggle}
+              onClick={() => {
+                setMode(mode === 'totp' ? 'recovery' : 'totp');
+                setCode('');
+                setError(null);
+              }}
+            >
+              {mode === 'totp' ? t.toRecovery : t.toTotp}
             </button>
           )}
-        </form>
+        </Tile>
 
-        {!mustRestart && (
-          <button
-            type="button"
-            className={styles.toggle}
-            onClick={() => {
-              setMode(mode === 'totp' ? 'recovery' : 'totp');
-              setCode('');
-              setError(null);
-            }}
-          >
-            {mode === 'totp' ? 'איבדתם גישה לאפליקציה? השתמשו בקוד שחזור' : 'חזרה לקוד מהאפליקציה'}
-          </button>
-        )}
-      </div>
-    </div>
+        <Tile area="a" kind="ink" mark={2} className={styles.why}>
+          <TitleSm as="h2">{t.whyTitle}</TitleSm>
+          <ul className={act.rows}>
+            <li>
+              <i className={act.dot} aria-hidden />
+              {whyFirst}
+            </li>
+            <li>
+              <i className={act.dot} aria-hidden />
+              {whySecond}
+            </li>
+          </ul>
+        </Tile>
+
+        <PlateTile area="b" plate={plate} mark={3} />
+
+        <Tile area="c" kind="paper" mark={4} className={styles.door}>
+          <p className={act.note}>{whyThird}</p>
+          <Cta href="/sign-in" tone="secondary" onward>
+            {t.restart}
+          </Cta>
+        </Tile>
+      </Sheet>
+    </BentoMain>
   );
 }

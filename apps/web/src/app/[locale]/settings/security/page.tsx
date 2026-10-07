@@ -11,12 +11,21 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { useParams } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { SECURITY_PRINT_COPY, SETTINGS_SHELF_COPY } from '@sync/civic/press/ActSettings.copy';
 import { useAuth } from '@/providers/AuthProvider';
 import { useAuthStore } from '@/stores/authStore';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
 import { ReauthDialog } from '@/components/security/ReauthDialog';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { BigFigure, Cta, Kicker, Tag, Title, TitleSm, ctaClass } from '@/components/press/bento/type';
+import { FlowLoading, PlateTile, Skeleton } from '@/components/press/act/ActTiles';
+import { localePrefix, type Locale } from '@/lib/i18n';
+import act from '@/components/press/act/Act.module.css';
+import { SettingsDesk, SettingsHead } from '../SettingsSheet';
 import styles from './page.module.css';
 
 interface SecurityStatus {
@@ -59,6 +68,10 @@ const EVENT_LABELS: Record<string, string> = {
 };
 
 export default function SecuritySettingsPage() {
+  const { locale: rawLocale } = useParams<{ locale: string }>();
+  const locale: Locale = rawLocale === 'en' ? 'en' : 'he';
+  const print = SECURITY_PRINT_COPY[locale];
+  const plates = BENTO_COPY[locale];
   const { isAuthenticated, isLoading } = useAuth();
   const { setTokens } = useAuthStore();
 
@@ -181,76 +194,122 @@ export default function SecuritySettingsPage() {
     if (recoveryCodes) void navigator.clipboard.writeText(recoveryCodes.join('\n'));
   }
 
-  if (isLoading) return null;
+  if (isLoading) {
+    return <FlowLoading page="settings-security" label="טוען…" plate={plates.plates[0]} />;
+  }
   if (!isAuthenticated) {
     return (
-      <div className={styles.page} dir="rtl">
-        <Header />
-        <main className={styles.main}>
-          <p>יש להתחבר כדי לצפות בהגדרות האבטחה.</p>
-        </main>
-        <Footer />
-      </div>
+      <BentoMain page="settings-security">
+        <div dir="rtl" className={styles.flow}>
+          <SettingsDesk
+            page="security"
+            locale={locale}
+            label="אבטחת החשבון"
+            plate={plates.plates[0]}
+            context={<p className={styles.lede}>יש להתחבר כדי לצפות בהגדרות האבטחה.</p>}
+          >
+            <SettingsHead
+              kicker={SETTINGS_SHELF_COPY[locale].kicker}
+              title="אבטחת החשבון"
+              standfirst={<bdi>{print.gatedNote}</bdi>}
+            />
+            <div className={act.actions}>
+              <Cta
+                href={`${localePrefix(locale)}/sign-in?redirect=${localePrefix(locale)}/settings/security`}
+                onward
+              >
+                {print.signIn}
+              </Cta>
+            </div>
+          </SettingsDesk>
+        </div>
+      </BentoMain>
     );
   }
 
   const usedRecoveryThisSession = status?.amr?.includes('recovery') ?? false;
 
   return (
-    <div className={styles.page} dir="rtl">
-      <Header />
-      <main className={styles.main}>
-        <h1 className={styles.title}>אבטחת החשבון</h1>
-
-        {usedRecoveryThisSession && (
-          <div className={styles.recoveryBanner}>
-            התחברתם עם קוד שחזור. מומלץ לוודא שיש לכם גישה לאפליקציית האימות ולחדש את קודי השחזור.
-          </div>
-        )}
-
-        {notice && <div className={styles.notice}>{notice}</div>}
-        {error && <div className={styles.errorBox}>{error}</div>}
-
-        {!status ? (
-          <p className={styles.muted}>טוען…</p>
-        ) : (
-          <>
-            {/* Security score - rendered against its explicit /20 maximum. */}
-            <section className={styles.card}>
-              <h2 className={styles.cardTitle}>ציון אבטחה</h2>
-              <div className={styles.scoreRow}>
-                <span className={styles.scoreValue}>
+    <BentoMain page="settings-security">
+      <div dir="rtl" className={styles.flow}>
+        <SettingsDesk
+          page="security"
+          locale={locale}
+          label="אבטחת החשבון"
+          plate={plates.plates[0]}
+          context={
+            !status ? (
+              <Skeleton lines={3} />
+            ) : (
+              /* Security score - rendered against its explicit /20 maximum. */
+              <section className={styles.score}>
+                <Kicker as="h2">ציון אבטחה</Kicker>
+                <BigFigure className={styles.scoreValue}>
                   {status.securityScore}/{SECURITY_SCORE_MAX}
-                </span>
-                <div className={styles.scoreBar}>
+                </BigFigure>
+                <div className={styles.scoreBar} aria-hidden>
                   <div
                     className={styles.scoreFill}
-                    style={{ width: `${(status.securityScore / SECURITY_SCORE_MAX) * 100}%` }}
+                    style={{ inlineSize: `${(status.securityScore / SECURITY_SCORE_MAX) * 100}%` }}
                   />
                 </div>
-              </div>
-              <p className={styles.muted}>
-                {status.enrolled && !status.enforcementEnabled
-                  ? 'אימות דו-שלבי פעיל. הניקוד יתווסף כשאכיפת האימות תופעל לכלל המשתמשים.'
-                  : 'ציון האבטחה משקף אימות דו-שלבי פעיל ונאכף. הוא אינו משפיע על הזכאות להצביע.'}
-              </p>
-            </section>
+                <p className={act.note}>
+                  {status.enrolled && !status.enforcementEnabled
+                    ? 'אימות דו-שלבי פעיל. הניקוד יתווסף כשאכיפת האימות תופעל לכלל המשתמשים.'
+                    : 'ציון האבטחה משקף אימות דו-שלבי פעיל ונאכף. הוא אינו משפיע על הזכאות להצביע.'}
+                </p>
+              </section>
+            )
+          }
+        >
+          <SettingsHead
+            kicker={SETTINGS_SHELF_COPY[locale].kicker}
+            title="אבטחת החשבון"
+            standfirst={<bdi>{print.gatedNote}</bdi>}
+          />
 
-            {/* MFA status + enroll/disable */}
-            <section className={styles.card}>
-              <h2 className={styles.cardTitle}>אימות דו-שלבי (אפליקציית אימות)</h2>
+          {usedRecoveryThisSession && (
+            <div className={styles.recoveryBanner}>
+              התחברתם עם קוד שחזור. מומלץ לוודא שיש לכם גישה לאפליקציית האימות ולחדש את קודי השחזור.
+            </div>
+          )}
+
+          {notice && (
+            <div className={styles.notice} role="status">
+              {notice}
+            </div>
+          )}
+          {error && (
+            <div className={act.alert} role="alert">
+              {error}
+            </div>
+          )}
+
+          {!status ? (
+            <p className={styles.muted} role="status">
+              טוען…
+            </p>
+          ) : (
+            /* MFA status + enroll/disable */
+            <section className={styles.mfa}>
+              <TitleSm as="h2">אימות דו-שלבי (אפליקציית אימות)</TitleSm>
 
               {status.enrolled ? (
                 <>
-                  <p className={styles.statusOn}>פעיל{status.enrolledAt ? ` מאז ${new Date(status.enrolledAt).toLocaleDateString('he-IL')}` : ''}</p>
+                  <p className={styles.statusOn}>
+                    <Tag dot>
+                      פעיל{status.enrolledAt ? ` מאז ${new Date(status.enrolledAt).toLocaleDateString('he-IL')}` : ''}
+                    </Tag>
+                  </p>
                   <p className={styles.muted}>
                     קודי שחזור שנותרו: {status.recoveryCodesRemaining}
                     {status.recoveryCodesRemaining <= RECOVERY_LOW_WATERMARK && ' - מומלץ לחדש'}
                   </p>
-                  <div className={styles.buttonRow}>
+                  <div className={act.actions}>
                     {status.enrollmentAvailable && (
                       <button
-                        className={styles.secondaryButton}
+                        className={ctaClass}
+                        data-tone="secondary"
                         onClick={() => setReauthFor('recovery_regenerate')}
                         disabled={busy}
                       >
@@ -258,14 +317,15 @@ export default function SecuritySettingsPage() {
                       </button>
                     )}
                     <button
-                      className={styles.dangerButton}
+                      className={`${ctaClass} ${styles.danger}`}
+                      data-tone="secondary"
                       onClick={() => setReauthFor('mfa_disable')}
                       disabled={busy}
                     >
                       השבתת אימות דו-שלבי
                     </button>
                   </div>
-                  <p className={styles.smallPrint}>
+                  <p className={act.note}>
                     השבתה תנתק את כל ההתחברויות הפעילות ותסיר את ציון האבטחה.
                   </p>
                 </>
@@ -292,7 +352,12 @@ export default function SecuritySettingsPage() {
                       onChange={(e) => setConfirmCode(e.target.value)}
                       disabled={busy}
                     />
-                    <button className={styles.primaryButton} type="submit" disabled={busy || !confirmCode.trim()}>
+                    <button
+                      className={ctaClass}
+                      data-tone="primary"
+                      type="submit"
+                      disabled={busy || !confirmCode.trim()}
+                    >
                       {busy ? 'מאמת…' : 'אישור והפעלה'}
                     </button>
                   </form>
@@ -302,25 +367,36 @@ export default function SecuritySettingsPage() {
                   <p className={styles.muted}>
                     הוסיפו שכבת הגנה: קוד חד-פעמי מאפליקציית אימות בכל התחברות.
                   </p>
-                  <button className={styles.primaryButton} onClick={startEnrollment} disabled={busy}>
-                    {busy ? 'מכין…' : 'הפעלת אימות דו-שלבי'}
-                  </button>
+                  <div className={act.actions}>
+                    <button className={ctaClass} data-tone="primary" onClick={startEnrollment} disabled={busy}>
+                      {busy ? 'מכין…' : 'הפעלת אימות דו-שלבי'}
+                    </button>
+                  </div>
                 </>
               ) : (
                 <p className={styles.muted}>הרשמה לאימות דו-שלבי אינה זמינה כרגע.</p>
               )}
             </section>
+          )}
+        </SettingsDesk>
 
-            {/* Recent security events */}
-            <section className={styles.card}>
-              <h2 className={styles.cardTitle}>פעילות אבטחה אחרונה</h2>
+        {status && (
+          /* Recent security events */
+          <Sheet composition="column" label="פעילות אבטחה אחרונה">
+            <Tile area="head" kind="paper" mark={1}>
+              <Title>פעילות אבטחה אחרונה</Title>
+            </Tile>
+            <Tile area="strip" kind="paper" mark={2} className={styles.events}>
               {status.events.length === 0 ? (
                 <p className={styles.muted}>אין אירועים.</p>
               ) : (
-                <ul className={styles.eventList}>
+                <ul className={act.rows}>
                   {status.events.map((event, i) => (
                     <li key={i} className={styles.eventRow}>
-                      <span>{EVENT_LABELS[event.eventType] ?? event.eventType}</span>
+                      <i className={act.dot} aria-hidden />
+                      <span className={styles.eventLabel}>
+                        {EVENT_LABELS[event.eventType] ?? event.eventType}
+                      </span>
                       <time className={styles.eventTime}>
                         {new Date(event.createdAt).toLocaleString('he-IL')}
                       </time>
@@ -328,64 +404,74 @@ export default function SecuritySettingsPage() {
                   ))}
                 </ul>
               )}
-            </section>
-          </>
+            </Tile>
+            <Tile area="foot" kind="ink" mark={3}>
+              <p className={act.note}>
+                <bdi>{print.eventsNote}</bdi>
+              </p>
+            </Tile>
+            <PlateTile area="tall" plate={plates.slab} mark={4} tall>
+              <Notch corner="top-end" mark={5}>
+                <Tag dot>{plates.slab.name}</Tag>
+              </Notch>
+            </PlateTile>
+          </Sheet>
         )}
-      </main>
-      <Footer />
 
-      {/* One-time recovery-code display - never retrievable again. */}
-      {recoveryCodes && (
-        <div className={styles.codesBackdrop} role="dialog" aria-modal="true">
-          <div className={styles.codesDialog}>
-            <h2 className={styles.cardTitle}>קודי השחזור שלכם</h2>
-            <p className={styles.muted}>
-              שמרו את הקודים במקום בטוח. הם מוצגים פעם אחת בלבד ולא ניתן לשחזרם.
-              כל קוד ניתן לשימוש פעם אחת.
-            </p>
-            <div className={styles.codesGrid} dir="ltr">
-              {recoveryCodes.map((code) => (
-                <code key={code}>{code}</code>
-              ))}
+        {/* One-time recovery-code display - never retrievable again. */}
+        {recoveryCodes && (
+          <div className={styles.codesBackdrop} role="dialog" aria-modal="true">
+            <div className={styles.codesDialog}>
+              <TitleSm as="h2">קודי השחזור שלכם</TitleSm>
+              <p className={styles.muted}>
+                שמרו את הקודים במקום בטוח. הם מוצגים פעם אחת בלבד ולא ניתן לשחזרם.
+                כל קוד ניתן לשימוש פעם אחת.
+              </p>
+              <div className={styles.codesGrid} dir="ltr">
+                {recoveryCodes.map((code) => (
+                  <code key={code}>{code}</code>
+                ))}
+              </div>
+              <button className={ctaClass} data-tone="secondary" onClick={copyCodes}>העתקת הקודים</button>
+              <label className={styles.ackRow}>
+                <input
+                  type="checkbox"
+                  checked={codesAcknowledged}
+                  onChange={(e) => setCodesAcknowledged(e.target.checked)}
+                />
+                שמרתי את הקודים במקום בטוח
+              </label>
+              <button
+                className={ctaClass}
+                data-tone="primary"
+                disabled={!codesAcknowledged}
+                onClick={() => setRecoveryCodes(null)}
+              >
+                סיום
+              </button>
             </div>
-            <button className={styles.secondaryButton} onClick={copyCodes}>העתקת הקודים</button>
-            <label className={styles.ackRow}>
-              <input
-                type="checkbox"
-                checked={codesAcknowledged}
-                onChange={(e) => setCodesAcknowledged(e.target.checked)}
-              />
-              שמרתי את הקודים במקום בטוח
-            </label>
-            <button
-              className={styles.primaryButton}
-              disabled={!codesAcknowledged}
-              onClick={() => setRecoveryCodes(null)}
-            >
-              סיום
-            </button>
           </div>
-        </div>
-      )}
+        )}
 
-      {reauthFor === 'mfa_disable' && (
-        <ReauthDialog
-          purpose="mfa_disable"
-          title="השבתת אימות דו-שלבי"
-          description="פעולה רגישה: נדרש אימות נוסף. ההשבתה תנתק את כל ההתחברויות האחרות."
-          onTicket={disableWithTicket}
-          onClose={() => setReauthFor(null)}
-        />
-      )}
-      {reauthFor === 'recovery_regenerate' && (
-        <ReauthDialog
-          purpose="recovery_regenerate"
-          title="חידוש קודי שחזור"
-          description="הקודים הקיימים יבוטלו ותקבלו עשרה קודים חדשים."
-          onTicket={regenerateWithTicket}
-          onClose={() => setReauthFor(null)}
-        />
-      )}
-    </div>
+        {reauthFor === 'mfa_disable' && (
+          <ReauthDialog
+            purpose="mfa_disable"
+            title="השבתת אימות דו-שלבי"
+            description="פעולה רגישה: נדרש אימות נוסף. ההשבתה תנתק את כל ההתחברויות האחרות."
+            onTicket={disableWithTicket}
+            onClose={() => setReauthFor(null)}
+          />
+        )}
+        {reauthFor === 'recovery_regenerate' && (
+          <ReauthDialog
+            purpose="recovery_regenerate"
+            title="חידוש קודי שחזור"
+            description="הקודים הקיימים יבוטלו ותקבלו עשרה קודים חדשים."
+            onTicket={regenerateWithTicket}
+            onClose={() => setReauthFor(null)}
+          />
+        )}
+      </div>
+    </BentoMain>
   );
 }

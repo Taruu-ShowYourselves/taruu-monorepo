@@ -1,13 +1,21 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { PILOT_RAIL_COPY } from '@sync/civic/press/ActVote.copy';
 import { NewsButton } from '@/components/press/NewsButton';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { Kicker, Lede, Tag } from '@/components/press/bento/type';
+import { PlateTile, Skeleton } from '@/components/press/act/ActTiles';
 import { useAuth } from '@/providers/AuthProvider';
 import { setStoredMunicipality } from '@/lib/locality';
+import type { Locale } from '@/lib/i18n';
 import { municipalityFromCoords } from '@sync/shared';
+import act from '@/components/press/act/Act.module.css';
+import kit from '@/components/press/bento/Bento.module.css';
 import styles from './PilotArrivalClient.module.css';
 
 type Role = 'participant' | 'observer';
@@ -29,6 +37,11 @@ interface Coords {
   accuracyM?: number;
 }
 
+/** The flow is Hebrew; its kicker names the sheet. */
+const PILOT_KICKER = 'פיילוט הרשויות · 10 המובילות';
+/** The order the steps are walked, for the rail's progress list. */
+const STEP_ORDER: readonly Step[] = ['intro', 'role', 'consent', 'confirm', 'done'];
+
 const SESSION_KEY = 'taruu.pilot';
 const CONSENT_VERSION = 'pilot-gps-v1';
 
@@ -44,6 +57,11 @@ export function PilotArrivalClient() {
   const router = useRouter();
   const search = useSearchParams();
   const { isAuthenticated } = useAuth();
+  // The bento rail reads the locale for its own words; the flow stays Hebrew.
+  const { locale: rawLocale } = useParams<{ locale: string }>();
+  const locale: Locale = rawLocale === 'en' ? 'en' : 'he';
+  const rail = PILOT_RAIL_COPY[locale];
+  const plates = BENTO_COPY[locale];
   const [status, setStatus] = useState<PilotStatus | null>(null);
   const [step, setStep] = useState<Step>('intro');
   const [role, setRole] = useState<Role | null>(null);
@@ -150,73 +168,135 @@ export function PilotArrivalClient() {
     }
   }, [coords, isAuthenticated, role, router, selectedMuni]);
 
+  const why = rail.why[step];
+  const cohortLoading = status === null;
+  const currentIndex = STEP_ORDER.indexOf(step);
+
+  /*
+   * The pilot in `notch` (docs/SITE_BENTO.md §5): the step in the slab at its
+   * own height; why the step is asked on ink; the councils' plate with the
+   * cohort's size; the steps of joining, the current one marked.
+   */
   return (
-    <>
-      <Header />
-      <main className={styles.main}>
-        <section className={styles.desk} aria-live="polite">
-          <span className={styles.kicker}><span aria-hidden>■</span> פיילוט הרשויות · 10 המובילות</span>
-          {step === 'intro' && (
-            <>
-              <h1>הקול של <em>{linkedMunicipality?.municipalityId ?? 'הרשויות המשתתפות'}</em> עולה למבחן.</h1>
-              <p className={styles.lead}>
-                עשר רשויות נמדדו כבעלות המעורבות האזרחית הגבוהה בארץ. חמשת הנושאים שנרשמו בכל רשות פתוחים עכשיו לצפייה - ולהצבעה לתושביה בלבד.
-              </p>
-              {linkedMunicipality ? <Topics municipality={linkedMunicipality} /> : <p className={styles.note}>הגעתם בלי קישור קבוצה? אפשר לבחור רשות פיילוט בשלב הבא.</p>}
-              <NewsButton variant="red" size="lg" onClick={() => setStep('role')} trailing={<span aria-hidden>←</span>}>המשיכו לפיילוט</NewsButton>
-            </>
-          )}
-          {step === 'role' && (
-            <>
-              <h1>אתם כאן כדי <em>להשתתף</em> או לצפות?</h1>
-              <div className={styles.roleGrid}>
-                <button className={styles.roleCard} onClick={() => { setRole('participant'); setStep('consent'); }}>
-                  <strong>אני תושב/ת</strong><span>אאשר את הרשות שלי ואוכל להצביע בנושאים הפתוחים בה.</span>
-                </button>
-                <button className={styles.roleCard} onClick={() => { setRole('observer'); setStep('consent'); }}>
-                  <strong>אני צופה</strong><span>אראה את הנושאים והתוצאות, בלי להשתתף בהצבעה.</span>
-                </button>
-              </div>
-            </>
-          )}
-          {step === 'consent' && (
-            <>
-              <h1>שיתוף מיקום - <em>הפעם הוא נשלח אלינו.</em></h1>
-              <p className={styles.lead}>המיקום נשלח פעם אחת כדי לאמת את הרשות המשתתפת. הוא נשמר רק לתיעוד הפיילוט, לא משמש לפרסום ולא נחשף למשתתפים אחרים.</p>
-              <div className={styles.consent}><span>מה נשלח</span><strong>קואורדינטות GPS ורמת דיוק</strong><span>למה</span><strong>אימות שיוך לרשות</strong></div>
-              <div className={styles.actions}>
-                <NewsButton variant="red" size="lg" disabled={locating} onClick={locate}>{locating ? 'בודקים מיקום…' : 'אשרו ושתפו מיקום'}</NewsButton>
-                <button className={styles.textButton} onClick={() => setStep('confirm')}>בלי מיקום - אבחר ידנית</button>
-              </div>
-            </>
-          )}
-          {step === 'confirm' && (
-            <>
-              <h1>אשרו את <em>הרשות שלכם.</em></h1>
-              <p className={styles.lead}>{gpsHint ?? 'הבחירה שלכם היא זו שתיקבע את הרשות שמוצגת לכם באתר.'}</p>
-              <div className={styles.municipalities}>
-                {municipalities.map((municipality) => (
-                  <button key={municipality.municipalityId} className={selectedMuni === municipality.municipalityId ? styles.muniSelected : styles.muni} onClick={() => setSelectedMuni(municipality.municipalityId)}>
-                    <span>{selectedMuni === municipality.municipalityId ? '✓' : '○'}</span><strong>{municipality.municipalityId}</strong><small>מקום {municipality.rank ?? '-'} · {municipality.votes.length} נושאים</small>
+    <BentoMain page="pilot">
+      <Sheet composition="notch" label={PILOT_KICKER}>
+        <Tile area="slab" kind="paper" mark={1} className={styles.desk}>
+          <section className={styles.steps} aria-live="polite" dir="rtl" lang="he">
+            <Tag dot>{PILOT_KICKER}</Tag>
+            {step === 'intro' && (
+              <>
+                <h1>הקול של <em>{linkedMunicipality?.municipalityId ?? 'הרשויות המשתתפות'}</em> עולה למבחן.</h1>
+                <p className={styles.lead}>
+                  עשר רשויות נמדדו כבעלות המעורבות האזרחית הגבוהה בארץ. חמשת הנושאים שנרשמו בכל רשות פתוחים עכשיו לצפייה, ולהצבעה לתושביה בלבד.
+                </p>
+                {cohortLoading ? (
+                  <div role="status" className={styles.pending}>
+                    <span className={kit.srOnly}>{rail.loading}</span>
+                    <Skeleton lines={3} />
+                  </div>
+                ) : linkedMunicipality ? (
+                  <Topics municipality={linkedMunicipality} />
+                ) : (
+                  <p className={styles.note}>הגעתם בלי קישור קבוצה? אפשר לבחור רשות פיילוט בשלב הבא.</p>
+                )}
+                <div className={act.actions}>
+                  <NewsButton variant="red" size="lg" onClick={() => setStep('role')} trailing={<span aria-hidden>←</span>}>המשיכו לפיילוט</NewsButton>
+                </div>
+              </>
+            )}
+            {step === 'role' && (
+              <>
+                <h1>אתם כאן כדי <em>להשתתף</em> או לצפות?</h1>
+                <div className={styles.roleGrid}>
+                  <button type="button" className={styles.roleCard} onClick={() => { setRole('participant'); setStep('consent'); }}>
+                    <strong>אני תושב/ת</strong><span>אאשר את הרשות שלי ואוכל להצביע בנושאים הפתוחים בה.</span>
                   </button>
-                ))}
-              </div>
-              {selected ? <Topics municipality={selected} compact /> : null}
-              {error ? <p className={styles.error}>{error}</p> : null}
-              <NewsButton variant="red" size="lg" disabled={!selectedMuni || submitting} onClick={register}>{submitting ? 'רושמים…' : role === 'observer' ? 'התחילו לצפות' : 'אשרו והצטרפו'}</NewsButton>
-            </>
-          )}
-          {step === 'done' && (
-            <>
-              <h1>הרשות שלכם <em>נרשמה.</em></h1>
-              <p className={styles.lead}>{role === 'participant' ? `ברוכים הבאים לפיילוט של ${selectedMuni}. חמשת הנושאים מחכים להצבעה שלכם.` : `אתם צופים עכשיו בפיילוט של ${selectedMuni}.`}</p>
-              <NewsButton variant="red" size="lg" onClick={() => router.push('/votes')}>לנושאים הפעילים</NewsButton>
-            </>
-          )}
-        </section>
-      </main>
-      <Footer />
-    </>
+                  <button type="button" className={styles.roleCard} onClick={() => { setRole('observer'); setStep('consent'); }}>
+                    <strong>אני צופה</strong><span>אראה את הנושאים והתוצאות, בלי להשתתף בהצבעה.</span>
+                  </button>
+                </div>
+              </>
+            )}
+            {step === 'consent' && (
+              <>
+                <h1>שיתוף מיקום: <em>הפעם הוא נשלח אלינו.</em></h1>
+                <p className={styles.lead}>המיקום נשלח פעם אחת כדי לאמת את הרשות המשתתפת. הוא נשמר רק לתיעוד הפיילוט, לא משמש לפרסום ולא נחשף למשתתפים אחרים.</p>
+                <dl className={styles.consent}><dt>מה נשלח</dt><dd>קואורדינטות GPS ורמת דיוק</dd><dt>למה</dt><dd>אימות שיוך לרשות</dd></dl>
+                <div className={act.actions}>
+                  <NewsButton variant="red" size="lg" disabled={locating} onClick={locate}>{locating ? 'בודקים מיקום…' : 'אשרו ושתפו מיקום'}</NewsButton>
+                  <button type="button" className={styles.textButton} onClick={() => setStep('confirm')}>בלי מיקום, אבחר ידנית</button>
+                </div>
+              </>
+            )}
+            {step === 'confirm' && (
+              <>
+                <h1>אשרו את <em>הרשות שלכם.</em></h1>
+                <p className={styles.lead}>{gpsHint ?? 'הבחירה שלכם היא זו שתיקבע את הרשות שמוצגת לכם באתר.'}</p>
+                {cohortLoading ? (
+                  <div role="status" className={styles.pending}>
+                    <span className={kit.srOnly}>{rail.loading}</span>
+                    <Skeleton lines={2} />
+                  </div>
+                ) : municipalities.length === 0 ? (
+                  <p className={styles.note}>{rail.empty}</p>
+                ) : (
+                  <div className={styles.municipalities}>
+                    {municipalities.map((municipality) => (
+                      <button type="button" key={municipality.municipalityId} className={selectedMuni === municipality.municipalityId ? styles.muniSelected : styles.muni} aria-pressed={selectedMuni === municipality.municipalityId} onClick={() => setSelectedMuni(municipality.municipalityId)}>
+                        <span aria-hidden>{selectedMuni === municipality.municipalityId ? '✓' : '○'}</span><strong>{municipality.municipalityId}</strong><small>מקום {municipality.rank ?? '-'} · {municipality.votes.length} נושאים</small>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {selected ? <Topics municipality={selected} compact /> : null}
+                {error ? <p className={act.alert} role="alert">{error}</p> : null}
+                <div className={act.actions}>
+                  <NewsButton variant="red" size="lg" disabled={!selectedMuni || submitting} onClick={register}>{submitting ? 'רושמים…' : role === 'observer' ? 'התחילו לצפות' : 'אשרו והצטרפו'}</NewsButton>
+                </div>
+              </>
+            )}
+            {step === 'done' && (
+              <>
+                <h1>הרשות שלכם <em>נרשמה.</em></h1>
+                <p className={styles.lead}>{role === 'participant' ? `ברוכים הבאים לפיילוט של ${selectedMuni}. חמשת הנושאים מחכים להצבעה שלכם.` : `אתם צופים עכשיו בפיילוט של ${selectedMuni}.`}</p>
+                <div className={act.actions}>
+                  <NewsButton variant="red" size="lg" onClick={() => router.push('/votes')}>לנושאים הפעילים</NewsButton>
+                </div>
+              </>
+            )}
+          </section>
+        </Tile>
+
+        <Tile area="a" kind="ink" mark={2}>
+          <Kicker>{why.title}</Kicker>
+          <Lede>{why.body}</Lede>
+        </Tile>
+
+        <PlateTile area="b" plate={plates.plates[2] ?? plates.slab} mark={3}>
+          {municipalities.length > 0 ? (
+            <Notch corner="bottom-start" mark={4}>
+              <Tag dot>{rail.cohort.replace('{n}', String(municipalities.length))}</Tag>
+            </Notch>
+          ) : null}
+        </PlateTile>
+
+        <Tile area="c" kind="paper" mark={5}>
+          <Kicker>{rail.stepsKicker}</Kicker>
+          <ol className={styles.progress}>
+            {STEP_ORDER.map((key, index) => (
+              <li
+                key={key}
+                data-state={index < currentIndex ? 'past' : index === currentIndex ? 'current' : 'next'}
+                aria-current={index === currentIndex ? 'step' : undefined}
+              >
+                <i aria-hidden />
+                {rail.steps[key]}
+              </li>
+            ))}
+          </ol>
+        </Tile>
+      </Sheet>
+    </BentoMain>
   );
 }
 

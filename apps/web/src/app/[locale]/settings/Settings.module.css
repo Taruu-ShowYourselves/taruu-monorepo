@@ -1,0 +1,147 @@
+/*
+ * The settings pages' shared inner layout (SettingsSheet). The sheet, tiles
+ * and type are the kit's; this sets only what sits inside them. Each page's
+ * own module adds what only it holds.
+ */
+
+/* The form's tile: content height, the head over the form. */
+.slab {
+  justify-content: center;
+  gap: var(--space-5);
+  padding: var(--space-8);
+}
+
+.head {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+}
+
+.standfirst {
+  max-inline-size: 56ch;
+  font-size: var(--text-base);
+}
+
+/*
+ * The shared PressFormCard prints as a floating card; inside the slab it
+ * lies flat on the tile, set off by its ink head rule and red tick.
+ */
+.slab .form {
+  padding: var(--space-5) 0 0;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 0;
+  border-block-start: var(--np-rule) solid var(--np-ink);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.slab .form::before {
+  inset-inline-start: 0;
+}
+
+/* The rail's head: what the setting holds, the way back at its foot. */
+.context {
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+
+/* ---- messages ---------------------------------------------------------- */
+
+.message {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-1);
+  padding-inline: var(--space-4) var(--space-1);
+}
+
+.ok {
+  border: var(--np-rule) solid var(--np-ink);
+  border-radius: var(--bento-cut);
+  background: var(--np-paper);
+  color: var(--np-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-snug);
+}
+
+.messageGlyph {
+  flex: none;
+  font-weight: var(--font-weight-black);
+}
+
+.messageText {
+  flex: 1;
+  margin: 0;
+}
+
+.dismiss {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--space-11);
+  block-size: var(--space-11);
+  padding: 0;
+  border: 0;
+  border-radius: var(--bento-cut);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.dismiss:hover {
+  background: var(--np-paper-2);
+}
+
+/* ---- the shelf --------------------------------------------------------- */
+
+.shelf {
+  gap: var(--space-4);
+}
+
+.shelfRows > li {
+  padding-block: 0;
+}
+
+.shelfLink {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--space-11);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+.shelfLink:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--np-red);
+  text-underline-offset: 0.2em;
+}
+
+.shelfLink[aria-current='page'] {
+  font-weight: var(--font-weight-extrabold);
+}
+
+/* A sibling page's bullet: the press dot, unlit. */
+.shelfDot {
+  flex: none;
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  border-radius: var(--np-radius-pill);
+  box-shadow: inset 0 0 0 var(--np-rule-hair) currentColor;
+}
+
+@media (max-width: 60rem) {
+  .slab {
+    padding: var(--bento-tile-pad);
+  }
+}

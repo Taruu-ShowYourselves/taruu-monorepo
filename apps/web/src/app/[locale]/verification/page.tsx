@@ -1,15 +1,22 @@
 'use client';
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/providers/AuthProvider';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
 import { NewsButton, Stepper, SealCard, PressInput } from '@/components/press';
 import { CheerBurst } from '@/components/uikit/cheer-burst';
 import { isEligibleToVote } from '@/lib/verification';
 import { safeRedirect } from '@/lib/safeRedirect';
 import { chime, primeChime } from '@/lib/feedback/chime';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { VERIFICATION_DESK_COPY } from '@sync/civic/press/ActDesk.copy';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
+import { FlowLoading, PlateTile } from '@/components/press/act/ActTiles';
+import type { Locale } from '@/lib/i18n';
+import act from '@/components/press/act/Act.module.css';
 import { DocumentScanStep } from './components/DocumentScanStep';
 import styles from './page.module.css';
 
@@ -78,6 +85,9 @@ function VerificationView() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, isAuthenticated, isLoading, refreshSession } = useAuth();
+  // The flow's own lines are Hebrew; the print's rail is set by the segment.
+  const params = useParams<{ locale?: string }>();
+  const locale: Locale = params?.locale === 'en' ? 'en' : 'he';
 
   /** Where to send the user once they can vote (preserve through sign-in). */
   // Sanitised: this value is pushed to the router and re-embedded in the
@@ -368,339 +378,328 @@ function VerificationView() {
     }
   }, [flow]);
 
-  /* ---- Loading skeleton (preserved) ---- */
-  /* The skeleton prints on the same desk/sheet chrome as the loaded page, with
-     the dateline and heavy rule typeset for real - only the content shimmers -
-     so resolve swaps lines within a standing frame instead of jump-cutting. */
+  /* ---- Loading: the flow's own sheet while the session settles ---- */
   if (isLoading) {
-    return (
-      <div className="np-page">
-        <Header />
-        <main className={`${styles.main} np-desk`}>
-          <div className={styles.container} aria-busy="true" aria-label="טוען">
-            <div className={`${styles.sheet} np-sheet`}>
-              <div className={styles.dateline}>
-                <span className={styles.datelineTick} aria-hidden />
-                <span>אימות תושב · VERIFICATION</span>
-                <span className={styles.datelineSep} aria-hidden>■</span>
-                <span>פרוצדורה חד-פעמית</span>
-              </div>
-
-              <div className="np-rule-heavy" aria-hidden />
-
-              <div className={styles.skeletonContainer}>
-                <div className={styles.skeletonHeader}>
-                  <div className={`${styles.skelLine} ${styles.skelKicker}`} />
-                  <div className={`${styles.skelLine} ${styles.skelTitle}`} />
-                  <div className={`${styles.skelLine} ${styles.skelLead}`} />
-                  <div className={`${styles.skelLine} ${styles.skelLeadShort}`} />
-                </div>
-                <div className={styles.skelStepper} />
-                <div className={styles.skeletonGrid}>
-                  <div className={styles.skelPanel} />
-                  <div className={styles.skelLedger} />
-                </div>
-              </div>
-            </div>
-          </div>
-        </main>
-        <Footer />
-      </div>
-    );
+    return <FlowLoading page="verification" label="טוען" plate={BENTO_COPY[locale].rail} />;
   }
 
+  // The print's rail (docs/SITE_BENTO.md §5): what the current step does and
+  // why it is asked, read from the local flow; the plates are the site's.
+  const desk = VERIFICATION_DESK_COPY[locale];
+  const rail = desk.steps[flow];
+  const plates = BENTO_COPY[locale];
+  const refusals = LEDGER_ITEMS.filter((item) => item.tone === 'red');
+  const checks = LEDGER_ITEMS.filter((item) => item.tone === 'ink');
+
   return (
-    <div className="np-page">
-      <Header />
-      <main className={`${styles.main} np-desk`}>
-        <div className={styles.container}>
-          <div className={`${styles.sheet} np-sheet`}>
-          {/* Dateline + masthead-ear meta */}
-          <div className={styles.dateline}>
-            <span className={styles.datelineTick} aria-hidden />
-            <span>אימות תושב · VERIFICATION</span>
-            <span className={styles.datelineSep} aria-hidden>■</span>
-            <span>פרוצדורה חד-פעמית</span>
-          </div>
-
-          <div className="np-rule-heavy" aria-hidden />
-
+    <BentoMain page="verification">
+      {/* ===== The procedure: the current step in the slab, its reason in the rail ===== */}
+      <Sheet composition="notch" label="אימות תושב · VERIFICATION">
+        <Tile area="slab" kind="paper" mark={1} className={styles.desk}>
           {/* Lead: reassurance-first headline + standfirst */}
           <header className={styles.lead}>
-            <span className={styles.kicker}>
-              <span aria-hidden className={styles.kickerTick} />
-              שקיפות · פרטיות · אמון
-            </span>
-            <h1 className={styles.heading}>
+            <Tag dot>אימות תושב · VERIFICATION</Tag>
+            <Display className={styles.heading}>
               מאמתים שאתם מכאן.{' '}
-              <span className={styles.headingAccent}>לא עוקבים אחריכם.</span>
-            </h1>
-            <p className={styles.lead_p}>
+              <span className={act.red}>לא עוקבים אחריכם.</span>
+            </Display>
+            <Kicker>שקיפות · פרטיות · אמון</Kicker>
+            <Lede className={styles.standfirst}>
               שלושה שלבים: אימות טלפון, סריקת תעודה על המכשיר שלכם ובדיקת
               מיקום חד-פעמית. כך מוודאים שאתם תושבי הרשות, בלי שצילום התעודה
               או מספר הזהות נשמרים אצלנו, בלי מסלולים ובלי מעקב. התוצאה: כל
               קול בעיר הוא של תושב אמיתי.
-            </p>
+            </Lede>
           </header>
 
           {/* The press procedure: stepper */}
           <Stepper steps={STEPS} current={currentStep} className={styles.stepper} />
 
-          {/* Two-column spread: state panel + reassurance ledger sidebar */}
-          <div className={styles.spread}>
-            <section className={styles.panelCol}>
-              {/* ---- STEP 1 - זהות (phone) ---- */}
-              {flow === 'phone' && (
-                <article className={styles.panel}>
-                  <header className={styles.panelHead}>
-                    <span className={styles.panelTag}>שלב 1 · זהות</span>
-                    <h2 className={styles.panelTitle}>אמתו את הטלפון</h2>
-                  </header>
-                  <p className={styles.panelText}>
-                    נשלח קוד אימות חד-פעמי. זה מוודא שאתם בעלי החשבון לפני בדיקת
-                    המיקום.
-                  </p>
+          <section className={styles.panelCol}>
+            {/* ---- STEP 1 - זהות (phone) ---- */}
+            {flow === 'phone' && (
+              <article className={styles.panel}>
+                <header className={styles.panelHead}>
+                  <span className={styles.panelTag}>שלב 1 · זהות</span>
+                  <h2 className={styles.panelTitle}>אמתו את הטלפון</h2>
+                </header>
+                <p className={styles.panelText}>
+                  נשלח קוד אימות חד-פעמי. זה מוודא שאתם בעלי החשבון לפני בדיקת
+                  המיקום.
+                </p>
 
-                  <PressInput
-                    label="מספר טלפון"
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel"
-                    placeholder="05X-XXXXXXX"
-                    value={phone}
-                    onChange={(e) => {
-                      setPhone(e.target.value);
-                      if (phoneError) setPhoneError(null);
-                    }}
-                    error={phoneError}
-                    disabled={busy}
-                  />
-
-                  <div className={styles.gpsBox}>
-                    <NewsButton
-                      variant="red"
-                      size="lg"
-                      onClick={handleSendCode}
-                      disabled={busy}
-                      trailing={<span aria-hidden>←</span>}
-                    >
-                      {busy ? 'שולחים…' : 'שלחו קוד'}
-                    </NewsButton>
-                    <span className={styles.gpsNote}>
-                      קוד חד-פעמי. לא שומרים אותו.
-                    </span>
-                  </div>
-                </article>
-              )}
-
-              {/* ---- STEP 1b - קוד (OTP) ---- */}
-              {flow === 'otp' && (
-                <article className={styles.panel}>
-                  <header className={styles.panelHead}>
-                    <span className={styles.panelTag}>שלב 1 · זהות</span>
-                    <h2 className={styles.panelTitle}>הזינו את הקוד</h2>
-                  </header>
-                  <p className={styles.panelText}>
-                    שלחנו קוד בן 6 ספרות אל{' '}
-                    {delivery?.channel === 'email' ? delivery.sentTo : phone}. הזינו
-                    אותו כדי להמשיך לבדיקת המיקום.
-                  </p>
-
-                  {delivery?.channel === 'email' && (
-                    <p className={styles.panelText}>{COPY.emailFallbackNote}</p>
-                  )}
-
-                  <PressInput
-                    label="קוד אימות"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    placeholder="------"
-                    value={code}
-                    onChange={(e) => {
-                      setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
-                      if (otpError) setOtpError(null);
-                    }}
-                    error={otpError}
-                    disabled={busy}
-                  />
-
-                  <div className={styles.gpsBox}>
-                    <NewsButton
-                      variant="red"
-                      size="lg"
-                      onClick={handleVerifyCode}
-                      disabled={busy}
-                      trailing={<span aria-hidden>←</span>}
-                    >
-                      {busy ? 'מאמתים…' : 'אמתו קוד'}
-                    </NewsButton>
-                    <button
-                      type="button"
-                      className={styles.backLink}
-                      onClick={() => {
-                        setCode('');
-                        setOtpError(null);
-                        setFlow('phone');
-                      }}
-                      disabled={busy}
-                    >
-                      ↳ שינוי מספר
-                    </button>
-                  </div>
-                </article>
-              )}
-
-              {/* ---- STEP 2 - תעודה (document scan) ---- */}
-              {flow === 'document' && (
-                <DocumentScanStep
-                  profileFirstName={user?.firstName}
-                  profileLastName={user?.lastName}
-                  onDone={(result) => {
-                    // The scan's gesture lives inside DocumentScanStep and
-                    // this callback runs after its fetch. On a context no
-                    // gesture has started yet, chime() drops the note rather
-                    // than queueing it against a frozen clock.
-                    chime('tick');
-                    setDocStatus(result.status);
-                    setFlow('gps');
+                <PressInput
+                  label="מספר טלפון"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="05X-XXXXXXX"
+                  value={phone}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    if (phoneError) setPhoneError(null);
                   }}
+                  error={phoneError}
+                  disabled={busy}
                 />
-              )}
 
-              {/* ---- STEP 3 - נוכחות (GPS check-in) ---- */}
-              {flow === 'gps' && (
-                <article className={styles.panel}>
-                  <header className={styles.panelHead}>
-                    <span className={styles.panelTag}>שלב 3 · נוכחות</span>
-                    <h2 className={styles.panelTitle}>אמתו נוכחות</h2>
-                  </header>
-                  <p className={styles.panelText}>
-                    בדיקת מיקום אחת מספיקה כדי שתוכלו להצביע. נקרא את המיקום פעם
-                    אחת ונוודא שאתם בתחום הרשות.
-                  </p>
+                <div className={`${act.actions} ${styles.gpsBox}`}>
+                  <NewsButton
+                    variant="red"
+                    size="lg"
+                    onClick={handleSendCode}
+                    disabled={busy}
+                    trailing={<span aria-hidden>←</span>}
+                  >
+                    {busy ? 'שולחים…' : 'שלחו קוד'}
+                  </NewsButton>
+                  <span className={act.note}>
+                    קוד חד-פעמי. לא שומרים אותו.
+                  </span>
+                </div>
+              </article>
+            )}
 
-                  {gpsError && (
-                    <p className={styles.payError} role="alert">
-                      <span aria-hidden>✕ </span>
+            {/* ---- STEP 1b - קוד (OTP) ---- */}
+            {flow === 'otp' && (
+              <article className={styles.panel}>
+                <header className={styles.panelHead}>
+                  <span className={styles.panelTag}>שלב 1 · זהות</span>
+                  <h2 className={styles.panelTitle}>הזינו את הקוד</h2>
+                </header>
+                <p className={styles.panelText}>
+                  שלחנו קוד בן 6 ספרות אל{' '}
+                  {delivery?.channel === 'email' ? delivery.sentTo : phone}. הזינו
+                  אותו כדי להמשיך לבדיקת המיקום.
+                </p>
+
+                {delivery?.channel === 'email' && (
+                  <p className={styles.panelText}>{COPY.emailFallbackNote}</p>
+                )}
+
+                <PressInput
+                  label="קוד אימות"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  placeholder="------"
+                  value={code}
+                  onChange={(e) => {
+                    setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    if (otpError) setOtpError(null);
+                  }}
+                  error={otpError}
+                  disabled={busy}
+                />
+
+                <div className={`${act.actions} ${styles.gpsBox}`}>
+                  <NewsButton
+                    variant="red"
+                    size="lg"
+                    onClick={handleVerifyCode}
+                    disabled={busy}
+                    trailing={<span aria-hidden>←</span>}
+                  >
+                    {busy ? 'מאמתים…' : 'אמתו קוד'}
+                  </NewsButton>
+                  <button
+                    type="button"
+                    className={styles.backLink}
+                    onClick={() => {
+                      setCode('');
+                      setOtpError(null);
+                      setFlow('phone');
+                    }}
+                    disabled={busy}
+                  >
+                    ↳ שינוי מספר
+                  </button>
+                </div>
+              </article>
+            )}
+
+            {/* ---- STEP 2 - תעודה (document scan) ---- */}
+            {flow === 'document' && (
+              <DocumentScanStep
+                profileFirstName={user?.firstName}
+                profileLastName={user?.lastName}
+                onDone={(result) => {
+                  // The scan's gesture lives inside DocumentScanStep and
+                  // this callback runs after its fetch. On a context no
+                  // gesture has started yet, chime() drops the note rather
+                  // than queueing it against a frozen clock.
+                  chime('tick');
+                  setDocStatus(result.status);
+                  setFlow('gps');
+                }}
+              />
+            )}
+
+            {/* ---- STEP 3 - נוכחות (GPS check-in) ---- */}
+            {flow === 'gps' && (
+              <article className={styles.panel}>
+                <header className={styles.panelHead}>
+                  <span className={styles.panelTag}>שלב 3 · נוכחות</span>
+                  <h2 className={styles.panelTitle}>אמתו נוכחות</h2>
+                </header>
+                <p className={styles.panelText}>
+                  בדיקת מיקום אחת מספיקה כדי שתוכלו להצביע. נקרא את המיקום פעם
+                  אחת ונוודא שאתם בתחום הרשות.
+                </p>
+
+                {gpsError && (
+                  <p className={act.alert} role="alert">
+                    <span aria-hidden>✕ </span>
+                    <span>
                       {gpsError}
                       {nextWindow ? (
                         <span className={styles.windowNote}>
                           {' '}חלון הבדיקה הבא: {nextWindow}
                         </span>
                       ) : null}
-                    </p>
-                  )}
-
-                  <div className={styles.gpsBox}>
-                    <NewsButton
-                      variant="red"
-                      size="lg"
-                      onClick={handleCheckIn}
-                      disabled={busy}
-                      trailing={<span aria-hidden>←</span>}
-                    >
-                      {busy
-                        ? 'בודקים מיקום…'
-                        : gpsError
-                          ? 'נסו שוב'
-                          : 'אמתו נוכחות'}
-                    </NewsButton>
-                    <span className={styles.gpsNote}>
-                      בדיקה חד-פעמית. לא שומרים מיקום.
                     </span>
-                  </div>
-                </article>
-              )}
-
-              {/* ---- STEP 4 - אישור (eligible / verified) ---- */}
-              {flow === 'done' && (
-                <article className={styles.panel}>
-                  {/* Confetti only for a verification earned this session -
-                      returning verified users get the seal, not the party. */}
-                  {earnedDoneRef.current && <CheerBurst />}
-                  <header className={styles.panelHead}>
-                    <span className={styles.panelTag}>שלב 4 · אישור</span>
-                    <h2 className={styles.panelTitle}>אתם מאומתים. אפשר להצביע</h2>
-                  </header>
-
-                  <SealCard
-                    hash="מאומת · תושב/ת הרשות שלכם"
-                    status="sealed"
-                    meta={[
-                      { label: 'סטטוס', value: 'מאומת' },
-                      { label: 'רשות', value: 'לפי המיקום שלכם' },
-                      {
-                        label: 'אימות',
-                        value:
-                          docStatus === 'verified' || docStatus === 'pending_review'
-                            ? 'טלפון · תעודה · מיקום'
-                            : 'טלפון · מיקום',
-                      },
-                    ]}
-                    className={styles.seal}
-                  />
-
-                  {docStatus === 'pending_review' && (
-                    <p className={styles.panelText}>
-                      פרטי התעודה נקלטו ונמצאים בבדיקה ידנית. נעדכן אתכם אם יידרש
-                      משהו נוסף. בינתיים אפשר להמשיך.
-                    </p>
-                  )}
-
-                  <p className={styles.panelText}>
-                    סיימתם את האימות. הקול שלכם נספר כקול של תושב אמיתי, ואפשר
-                    להמשיך ולהצביע.
                   </p>
+                )}
 
-                  <div className={styles.gpsBox}>
-                    <NewsButton
-                      variant="ink"
-                      size="lg"
-                      onClick={() => router.push(redirect)}
-                      trailing={<span aria-hidden>←</span>}
-                    >
-                      {redirect === DEFAULT_REDIRECT
-                        ? 'צפו בהצבעות פעילות'
-                        : 'חזרה להצבעה'}
-                    </NewsButton>
-                  </div>
-                </article>
-              )}
-            </section>
+                <div className={`${act.actions} ${styles.gpsBox}`}>
+                  <NewsButton
+                    variant="red"
+                    size="lg"
+                    onClick={handleCheckIn}
+                    disabled={busy}
+                    trailing={<span aria-hidden>←</span>}
+                  >
+                    {busy
+                      ? 'בודקים מיקום…'
+                      : gpsError
+                        ? 'נסו שוב'
+                        : 'אמתו נוכחות'}
+                  </NewsButton>
+                  <span className={act.note}>
+                    בדיקה חד-פעמית. לא שומרים מיקום.
+                  </span>
+                </div>
+              </article>
+            )}
 
-            {/* Reassurance ledger - "מה אנחנו לא עושים" */}
-            <aside className={styles.ledgerCol}>
-              <div className={styles.ledger}>
-                <h2 className={styles.ledgerTitle}>מה אנחנו לא עושים</h2>
-                <ul className={styles.ledgerList}>
-                  {LEDGER_ITEMS.map((item) => (
-                    <li
-                      key={item.text}
-                      className={`${styles.ledgerItem} ${
-                        item.tone === 'red' ? styles.ledgerItemRed : styles.ledgerItemInk
-                      }`}
-                    >
-                      <span className={styles.ledgerMark} aria-hidden>
-                        {item.mark}
-                      </span>
-                      <span className={styles.ledgerText}>{item.text}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className={styles.ledgerFoot}>
-                  <span aria-hidden className={styles.mobileGlyph}>▍</span>
-                  פרטיות לפי תכן · חתום בבלוקצ׳יין
+            {/* ---- STEP 4 - אישור (eligible / verified) ---- */}
+            {flow === 'done' && (
+              <article className={styles.panel}>
+                {/* Confetti only for a verification earned this session -
+                    returning verified users get the seal, not the party. */}
+                {earnedDoneRef.current && <CheerBurst />}
+                <header className={styles.panelHead}>
+                  <span className={styles.panelTag}>שלב 4 · אישור</span>
+                  <h2 className={styles.panelTitle}>אתם מאומתים. אפשר להצביע</h2>
+                </header>
+
+                <SealCard
+                  hash="מאומת · תושב/ת הרשות שלכם"
+                  status="sealed"
+                  meta={[
+                    { label: 'סטטוס', value: 'מאומת' },
+                    { label: 'רשות', value: 'לפי המיקום שלכם' },
+                    {
+                      label: 'אימות',
+                      value:
+                        docStatus === 'verified' || docStatus === 'pending_review'
+                          ? 'טלפון · תעודה · מיקום'
+                          : 'טלפון · מיקום',
+                    },
+                  ]}
+                  className={styles.seal}
+                />
+
+                {docStatus === 'pending_review' && (
+                  <p className={styles.panelText}>
+                    פרטי התעודה נקלטו ונמצאים בבדיקה ידנית. נעדכן אתכם אם יידרש
+                    משהו נוסף. בינתיים אפשר להמשיך.
+                  </p>
+                )}
+
+                <p className={styles.panelText}>
+                  סיימתם את האימות. הקול שלכם נספר כקול של תושב אמיתי, ואפשר
+                  להמשיך ולהצביע.
                 </p>
-              </div>
-            </aside>
-          </div>
-          </div>
-        </div>
-      </main>
-      <Footer />
-    </div>
+
+                <div className={`${act.actions} ${styles.gpsBox}`}>
+                  <NewsButton
+                    variant="ink"
+                    size="lg"
+                    onClick={() => router.push(redirect)}
+                    trailing={<span aria-hidden>←</span>}
+                  >
+                    {redirect === DEFAULT_REDIRECT
+                      ? 'צפו בהצבעות פעילות'
+                      : 'חזרה להצבעה'}
+                  </NewsButton>
+                </div>
+              </article>
+            )}
+          </section>
+        </Tile>
+
+        <Tile area="a" kind="ink" mark={2} className={styles.rail}>
+          <Kicker>
+            {desk.doesKicker} · {desk.stepOf(currentStep + 1, STEPS.length)}
+          </Kicker>
+          <TitleSm>{rail.title}</TitleSm>
+          <Lede>{rail.does}</Lede>
+        </Tile>
+
+        <PlateTile area="b" plate={plates.rail} mark={3}>
+          <Notch corner="bottom-start" mark={4}>
+            <Tag dot>פרוצדורה חד-פעמית</Tag>
+          </Notch>
+        </PlateTile>
+
+        <Tile area="c" kind="paper" mark={5} className={styles.rail}>
+          <Kicker>{desk.whyKicker}</Kicker>
+          <Lede>{rail.why}</Lede>
+        </Tile>
+      </Sheet>
+
+      {/* ===== Reassurance ledger - "מה אנחנו לא עושים", in `column` ===== */}
+      <Sheet composition="column" label="מה אנחנו לא עושים">
+        <Tile area="head" kind="paper" mark={1} className={styles.ledger}>
+          <Title>מה אנחנו לא עושים</Title>
+          <ul className={styles.ledgerList}>
+            {refusals.map((item) => (
+              <li key={item.text} className={styles.ledgerItem}>
+                <span className={styles.ledgerMarkRed} aria-hidden>
+                  {item.mark}
+                </span>
+                <span>{item.text}</span>
+              </li>
+            ))}
+          </ul>
+        </Tile>
+
+        <Tile area="strip" kind="ink" mark={2} className={styles.ledger}>
+          <Kicker>{desk.checksKicker}</Kicker>
+          <ul className={styles.ledgerList}>
+            {checks.map((item) => (
+              <li key={item.text} className={styles.ledgerItem}>
+                <span className={styles.ledgerMark} aria-hidden>
+                  {item.mark}
+                </span>
+                <span>{item.text}</span>
+              </li>
+            ))}
+          </ul>
+        </Tile>
+
+        <Tile area="foot" kind="paper" mark={3} className={styles.ledgerFootTile}>
+          <p className={styles.ledgerFoot}>
+            <i aria-hidden className={act.dot} />
+            פרטיות לפי תכן · חתום בבלוקצ׳יין
+          </p>
+        </Tile>
+
+        <PlateTile area="tall" plate={plates.plates[2] ?? plates.slab} mark={4} tall />
+      </Sheet>
+    </BentoMain>
   );
 }
 

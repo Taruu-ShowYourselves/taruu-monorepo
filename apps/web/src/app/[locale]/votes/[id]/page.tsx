@@ -5,16 +5,22 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { CIVIC_TIME_ZONE } from '@sync/shared';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { VOTE_DETAIL_COPY, type VoteDetailCopy } from '@sync/civic/press/ActVote.copy';
 import { useReducedMotion } from '@/hooks';
 import { NewsButton } from '@/components/press/NewsButton';
 import { CertificateCard, type Certificate } from '@/components/certificate/CertificateCard';
 import { MunicipalityLink } from '@/components/uikit/municipality-link';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { Action, BigFigure, Cta, Kicker, Lede, Tag, Title } from '@/components/press/bento/type';
+import { FlowLoading, PlateTile } from '@/components/press/act/ActTiles';
 import { ParticipationFlow, type FlowOption } from './flow/ParticipationFlow';
 import type { Locale } from '@/lib/i18n';
 import { localePrefix } from '@/lib/i18n';
 import { easings } from '@sync/design-tokens/animations';
+import act from '@/components/press/act/Act.module.css';
 import styles from './page.module.css';
 
 interface VoteOption {
@@ -66,203 +72,6 @@ interface Vote {
  */
 const LONG_TITLE_CHARS = 42;
 
-interface VoteDetailCopy {
-  timeEnded: string;
-  daysUnit: string;
-  hoursUnit: string;
-  notFound: string;
-  loadError: string;
-  loadErrorNetwork: string;
-  linkCopied: string;
-  errorLead: string;
-  backToVotes: string;
-  /** Back glyph is direction-semantic: mirrored between RTL and LTR. */
-  backGlyph: string;
-  back: string;
-  /** Edition line composes `${editionActivePrefix}${timeRemaining}${editionActiveSuffix}`. */
-  editionActivePrefix: string;
-  editionActiveSuffix: string;
-  editionEnded: string;
-  liveKicker: string;
-  votesStat: string;
-  optionsStat: string;
-  remainingStat: string;
-  proposalKicker: string;
-  by: string;
-  docSummaryAria: string;
-  docSummaryKicker: string;
-  docLink: string;
-  docSummaryNote: string;
-  factSheetAria: string;
-  factSheetKicker: string;
-  factSource: string;
-  factSourceValue: string;
-  factItemType: string;
-  discussionSuffix: string;
-  factKnesset: string;
-  knessetNumPrefix: string;
-  factSession: string;
-  sessionNumPrefix: string;
-  factOrdinal: string;
-  agendaItemPrefix: string;
-  factDoc: string;
-  docFallback: string;
-  /** Includes its trailing glyph - direction-semantic, mirrored between RTL and LTR. */
-  agendaLink: string;
-  contextAria: string;
-  contextKicker: string;
-  contextKnessetLead: string;
-  contextLocalLead: string;
-  contextItem1: string;
-  contextItem2: string;
-  contextItem3: string;
-  openedOn: string;
-  closesOn: string;
-  closedOn: string;
-  share: string;
-  resultsAria: string;
-  resultsKicker: string;
-  verifiedVotes: string;
-  votesUnit: string;
-  votedMessage: string;
-  metaVerified: string;
-  metaOneVote: string;
-  certKicker: string;
-}
-
-const COPY: Record<Locale, VoteDetailCopy> = {
-  he: {
-    timeEnded: 'הסתיים',
-    daysUnit: 'ימים',
-    hoursUnit: 'שעות',
-    notFound: 'ההצבעה לא נמצאה',
-    loadError: 'שגיאה בטעינת ההצבעה',
-    loadErrorNetwork: 'שגיאה בטעינת ההצבעה. בדקו את חיבור האינטרנט.',
-    linkCopied: 'הקישור הועתק ללוח',
-    errorLead: 'לא ניתן לטעון את פרטי ההצבעה',
-    backToVotes: 'חזרה להצבעות',
-    backGlyph: '↳',
-    back: 'חזרה',
-    editionActivePrefix: 'פעיל · נותרו ',
-    editionActiveSuffix: '',
-    editionEnded: 'ההצבעה הסתיימה',
-    liveKicker: 'הצבעה חיה · ',
-    votesStat: 'קולות',
-    optionsStat: 'אפשרויות',
-    remainingStat: 'נותרו',
-    proposalKicker: 'ההצעה',
-    by: 'מאת',
-    docSummaryAria: 'תקציר המסמך',
-    docSummaryKicker: 'מה על השולחן · THE DOCUMENT',
-    docLink: 'למסמך הרשמי המלא ↗',
-    docSummaryNote: 'תקציר אוטומטי מתוך המסמך הרשמי - הנוסח המחייב הוא המקור.',
-    factSheetAria: 'רקע',
-    factSheetKicker: 'רקע · BACKGROUND',
-    factSource: 'מקור',
-    factSourceValue: 'סדר היום של מליאת הכנסת',
-    factItemType: 'סוג הסעיף',
-    discussionSuffix: ' · דיון',
-    factKnesset: 'כנסת',
-    knessetNumPrefix: 'ה-',
-    factSession: 'ישיבת מליאה',
-    sessionNumPrefix: 'מס׳ ',
-    factOrdinal: 'מיקום בסדר היום',
-    agendaItemPrefix: 'סעיף ',
-    factDoc: 'מסמך רשמי',
-    docFallback: 'למסמך המלא',
-    agendaLink: 'לסדר היום המלא של הכנסת ←',
-    contextAria: 'ההקשר',
-    contextKicker: 'מה מודדים כאן · CONTEXT',
-    contextKnessetLead:
-      'הנושא עומד על סדר יומה של מליאת הכנסת. ההצבעה כאן רצה במקביל להליך הרשמי ומודדת דבר אחד: איפה עומד הרוב האזרחי - כדי שעמדת הציבור תעמוד, שקופה ומאומתת, מול עמדת הבית.',
-    contextLocalLead:
-      'הנושא עלה מהשטח. ההצבעה מודדת את עמדת הרוב של התושבים המאומתים, ומייצרת תמונת מצב אחת ברורה שמוגשת לרשות - קשה להתעלם ממספר.',
-    contextItem1:
-      'כל קול מאומת בזהות ובמיקום ונספר פעם אחת בלבד - קול אחד לתושב, בלי כפילויות.',
-    contextItem2:
-      'התוצאות פתוחות לכולם בזמן אמת; בסיום ההצבעה התמונה המלאה נשמרת כרשומה ציבורית קבועה.',
-    contextItem3:
-      'ההצבעה אינה מחייבת משפטית - היא עמדה אזרחית מדודה, שנועדה לעמוד מול מקבלי ההחלטות.',
-    openedOn: 'נפתחה',
-    closesOn: 'נסגרת',
-    closedOn: 'נסגרה',
-    share: 'שתפו את ההצבעה',
-    resultsAria: 'תוצאות',
-    resultsKicker: 'תוצאות · RESULTS',
-    verifiedVotes: 'קולות מאומתים',
-    votesUnit: 'קולות',
-    votedMessage: 'הצבעתכם נרשמה ונספרה',
-    metaVerified: 'מאומת · זהות + GPS',
-    metaOneVote: 'קול אחד לתושב מאומת',
-    certKicker: 'התעודה שלכם · YOUR CERTIFICATE',
-  },
-  en: {
-    timeEnded: 'Ended',
-    daysUnit: 'days',
-    hoursUnit: 'hours',
-    notFound: 'The vote was not found',
-    loadError: 'Error loading the vote',
-    loadErrorNetwork: 'Error loading the vote. Check your internet connection.',
-    linkCopied: 'Link copied to clipboard',
-    errorLead: 'The vote details could not be loaded',
-    backToVotes: 'Back to votes',
-    backGlyph: '↲',
-    back: 'Back',
-    editionActivePrefix: 'Active · ',
-    editionActiveSuffix: ' remaining',
-    editionEnded: 'This vote has ended',
-    liveKicker: 'Live vote · ',
-    votesStat: 'votes',
-    optionsStat: 'options',
-    remainingStat: 'remaining',
-    proposalKicker: 'The proposal',
-    by: 'By',
-    docSummaryAria: 'Document summary',
-    docSummaryKicker: 'What is on the table · THE DOCUMENT',
-    docLink: 'Full official document ↗',
-    docSummaryNote: 'Automated summary of the official document - the binding text is the original.',
-    factSheetAria: 'Background',
-    factSheetKicker: 'BACKGROUND',
-    factSource: 'Source',
-    factSourceValue: 'The Knesset plenum agenda',
-    factItemType: 'Item type',
-    discussionSuffix: ' · Discussion',
-    factKnesset: 'Knesset',
-    knessetNumPrefix: 'No. ',
-    factSession: 'Plenum session',
-    sessionNumPrefix: 'No. ',
-    factOrdinal: 'Place on the agenda',
-    agendaItemPrefix: 'Item ',
-    factDoc: 'Official document',
-    docFallback: 'Full document',
-    agendaLink: 'Full Knesset agenda →',
-    contextAria: 'Context',
-    contextKicker: 'What is measured here · CONTEXT',
-    contextKnessetLead:
-      'This matter stands on the agenda of the Knesset plenum. The vote here runs in parallel to the official proceedings and measures one thing: where the civic majority stands - so that the public position, transparent and verified, stands before the position of the House.',
-    contextLocalLead:
-      'This matter was raised by residents. The vote measures the position of the majority of verified residents, producing one clear picture submitted to the municipality - a number is hard to ignore.',
-    contextItem1:
-      'Every vote is verified by identity and location and counted exactly once - one vote per resident, no duplicates.',
-    contextItem2:
-      'Results are open to everyone in real time; when the vote closes, the full picture is preserved as a permanent public record.',
-    contextItem3:
-      'The vote is not legally binding - it is a measured civic position, meant to stand before decision makers.',
-    openedOn: 'Opened',
-    closesOn: 'Closes',
-    closedOn: 'Closed',
-    share: 'Share this vote',
-    resultsAria: 'Results',
-    resultsKicker: 'RESULTS',
-    verifiedVotes: 'verified votes',
-    votesUnit: 'votes',
-    votedMessage: 'Your vote has been recorded and counted',
-    metaVerified: 'Verified · identity + GPS',
-    metaOneVote: 'One vote per verified resident',
-    certKicker: 'YOUR CERTIFICATE',
-  },
-};
-
 function formatDate(iso: string | null): string {
   if (!iso) return '';
   const date = new Date(iso);
@@ -294,7 +103,7 @@ export default function VoteDetailPage() {
   const router = useRouter();
   const reduced = useReducedMotion();
   const locale: Locale = params?.locale === 'en' ? 'en' : 'he';
-  const t = COPY[locale];
+  const t = VOTE_DETAIL_COPY[locale];
   const [vote, setVote] = useState<Vote | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -386,47 +195,36 @@ export default function VoteDetailPage() {
   }, [vote]);
 
   if (loading) {
-    return (
-      <>
-        <Header />
-        <main className={`${styles.main} np-desk`}>
-          <div className={styles.container}>
-            <div className={styles.skeletonHead}>
-              <span className={`${styles.shimmer} ${styles.skBadge}`} />
-              <span className={`${styles.shimmer} ${styles.skMeta}`} />
-            </div>
-            <span className={`${styles.shimmer} ${styles.skTitle}`} />
-            <span className={`${styles.shimmer} ${styles.skStats}`} />
-            <span className={`${styles.shimmer} ${styles.skCard}`} />
-            <span className={`${styles.shimmer} ${styles.skCard}`} />
-          </div>
-        </main>
-        <Footer />
-      </>
-    );
+    return <FlowLoading page="votes-id" label={t.loading} plate={BENTO_COPY[locale].slab} />;
   }
 
   if (!vote || error) {
     return (
-      <>
-        <Header />
-        <main className={`${styles.main} np-desk`}>
-          <div className={styles.errorContainer}>
-            <span className={styles.errorIcon} aria-hidden>
-              <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M12 8v5M12 16h.01" strokeLinecap="round" />
-              </svg>
-            </span>
-            <h1>{error || t.notFound}</h1>
-            <p>{t.errorLead}</p>
-            <NewsButton variant="red" size="lg" onClick={() => router.push(`${localePrefix(locale)}/votes`)}>
-              {t.backToVotes}
-            </NewsButton>
-          </div>
-        </main>
-        <Footer />
-      </>
+      <BentoMain page="votes-id">
+        <Sheet composition="split" label={error || t.notFound}>
+          <Tile area="slab" kind="paper" mark={1} className={styles.desk}>
+            <Tag dot>{t.proposalKicker}</Tag>
+            <Title as="h1">{error || t.notFound}</Title>
+            <Lede>{t.errorLead}</Lede>
+            <div className={act.actions}>
+              <NewsButton variant="red" size="lg" onClick={() => router.push(`${localePrefix(locale)}/votes`)}>
+                {t.backToVotes}
+              </NewsButton>
+            </div>
+          </Tile>
+          <PlateTile area="a" plate={BENTO_COPY[locale].rail} mark={2} />
+          <Tile area="text" kind="paper" mark={3}>
+            <Kicker>{t.missingKicker}</Kicker>
+            <Lede>{t.missingLead}</Lede>
+          </Tile>
+          <Tile area="b" kind="ink" mark={4} className={styles.door}>
+            <Kicker>{t.archiveKicker}</Kicker>
+            <Cta href={`${localePrefix(locale)}/votes/archive`} tone="secondary" onward>
+              {t.archiveCta}
+            </Cta>
+          </Tile>
+        </Sheet>
+      </BentoMain>
     );
   }
 
@@ -477,321 +275,345 @@ export default function VoteDetailPage() {
     transition: { duration: reduced ? 0 : 0.4 },
   };
 
+  const plate = BENTO_COPY[locale];
+  const edition = isActive
+    ? `${t.editionActivePrefix}${timeRemaining}${t.editionActiveSuffix}`
+    : t.editionEnded;
+
+  /*
+   * The vote in bento (docs/SITE_BENTO.md §5): the question and the ballot in
+   * the notch's slab, the count, the vote's plate and what it measures in the
+   * rail; the proposal in a column; the Knesset background in a split.
+   */
   return (
-    <>
-      <Header />
-      <main className={`${styles.main} np-desk`}>
-        <div className={styles.container}>
-          <div className={`${styles.sheet} np-sheet`}>
-          {/* Back / dateline bar */}
+    <BentoMain page="votes-id">
+      <Sheet composition="notch" label={vote.title}>
+        <Tile area="slab" kind="paper" mark={1} className={styles.desk}>
           <div className={styles.topBar}>
-            <button className={styles.backButton} onClick={() => router.back()}>
+            <button type="button" className={styles.back} onClick={() => router.back()}>
               <span aria-hidden>{t.backGlyph}</span>
               {t.back}
             </button>
             <span className={styles.edition}>
               <span className={styles.editionDot} data-status={vote.status} aria-hidden />
-              {isActive
-                ? `${t.editionActivePrefix}${timeRemaining}${t.editionActiveSuffix}`
-                : t.editionEnded}
+              {edition}
             </span>
           </div>
 
-          <div className={styles.ruleHeavy} aria-hidden />
+          <Kicker>
+            {isActive ? t.liveKicker : null}
+            <MunicipalityLink name={vote.municipality} className={styles.muniLink} />
+          </Kicker>
 
-          {/* Article masthead - kicker + headline + standfirst */}
-          <header className={styles.head}>
-            {vote.artUrl ? (
-              /* The same duotone plate the desk tiles print, at masthead size:
-                 a reader arriving from a tile should recognise the story.
-                 Plain <img> on purpose - a pre-optimized WebP out of storage,
-                 and next/image optimization is unverified on Workers. */
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={vote.artUrl}
-                alt=""
-                aria-hidden
-                decoding="async"
-                className={styles.headArt}
-              />
-            ) : null}
+          {/* Long headlines set smaller. Hebrew legal citations run to a
+              dozen words, and one display size cannot serve both them and a
+              four-word municipal topic. */}
+          <motion.h1
+            className={`${styles.question} ${vote.title.length > LONG_TITLE_CHARS ? styles.questionLong : ''}`}
+            {...titleAnim}
+          >
+            {vote.title}
+          </motion.h1>
 
-            <span className={styles.kicker}>
-              <span aria-hidden className={styles.kickerTick} />
-              {t.liveKicker}<MunicipalityLink name={vote.municipality} />
-            </span>
+          {/* Participation: the flow while the vote is open, results otherwise. */}
+          {showFlow && (
+            <ParticipationFlow
+              voteId={String(params.id)}
+              voteTitle={vote.title}
+              options={flowOptions}
+              totalVotes={totalVotes}
+              initialOptionId={selectedOption}
+              onComplete={(optionId: string) => {
+                setSelectedOption(optionId);
+                setHasVoted(true);
+              }}
+            />
+          )}
 
-            {/* Long headlines set smaller. Hebrew legal citations run to a
-                dozen words, and one display size cannot serve both them and a
-                four-word municipal topic - at the larger step they filled the
-                column with four lines of 80px type. */}
-            <motion.h1
-              className={`${styles.title} ${
-                vote.title.length > LONG_TITLE_CHARS ? styles.titleLong : ''
-              }`}
-              {...titleAnim}
-            >
-              {vote.title}
-            </motion.h1>
+          {showResults && (
+            <section className={styles.results} aria-label={t.resultsAria}>
+              <header className={styles.resultsHead}>
+                <Kicker>{t.resultsKicker}</Kicker>
+                <span className={styles.place}>
+                  {totalVotes.toLocaleString('he-IL')} {t.verifiedVotes}
+                </span>
+              </header>
 
-            {/* Stats - mono figures */}
-            <div className={styles.stats}>
-              <div className={styles.stat}>
-                <span className={styles.statValue}>{totalVotes.toLocaleString('he-IL')}</span>
-                <span className={styles.statLabel}>{t.votesStat}</span>
-              </div>
-              <span className={styles.statDivider} aria-hidden />
-              <div className={styles.stat}>
-                <span className={styles.statValue}>{vote.options.length}</span>
-                <span className={styles.statLabel}>{t.optionsStat}</span>
-              </div>
-              <span className={styles.statDivider} aria-hidden />
-              <div className={styles.stat}>
-                <span className={styles.statValue}>{timeRemaining}</span>
-                <span className={styles.statLabel}>{t.remainingStat}</span>
-              </div>
-            </div>
-          </header>
-
-          {/* Broadsheet spread: editorial column + participation panel */}
-          <div className={styles.spread}>
-            {/* Editorial column - description */}
-            <article className={styles.story}>
-              <span className={styles.colKicker}>{t.proposalKicker}</span>
-              <p className={styles.description}>{vote.description}</p>
-              <div className={styles.byline}>
-                {vote.creator?.name ? (
-                  <>
-                    <span>{t.by} {vote.creator.name}</span>
-                    <span className={styles.sep} aria-hidden>■</span>
-                  </>
-                ) : null}
-                <MunicipalityLink name={vote.municipality} />
-              </div>
-
-              {/* Document summary - what the attached bill/proposal says */}
-              {vote.knesset?.summary ? (
-                <section className={styles.docSummary} aria-label={t.docSummaryAria}>
-                  <span className={styles.colKicker}>
-                    {t.docSummaryKicker}
-                  </span>
-                  <p className={styles.docSummaryText}>{vote.knesset.summary}</p>
-                  <div className={styles.docSummaryMeta}>
-                    {vote.knesset.docGroup ? (
-                      <span>{vote.knesset.docGroup}</span>
-                    ) : null}
-                    {vote.knesset.docUrl ? (
-                      <a
-                        href={vote.knesset.docUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={styles.factLink}
-                      >
-                        {t.docLink}
-                      </a>
-                    ) : null}
-                  </div>
-                  <p className={styles.docSummaryNote}>
-                    {t.docSummaryNote}
-                  </p>
-                </section>
-              ) : null}
-
-              {/* Background fact sheet - plenum context for Knesset votes */}
-              {vote.knesset ? (
-                <section className={styles.factSheet} aria-label={t.factSheetAria}>
-                  <span className={styles.colKicker}>{t.factSheetKicker}</span>
-                  <dl className={styles.facts}>
-                    <div className={styles.fact}>
-                      <dt>{t.factSource}</dt>
-                      <dd>{t.factSourceValue}</dd>
-                    </div>
-                    {vote.knesset.itemType ? (
-                      <div className={styles.fact}>
-                        <dt>{t.factItemType}</dt>
-                        <dd>
-                          {vote.knesset.itemType}
-                          {vote.knesset.isDiscussion ? t.discussionSuffix : ''}
-                        </dd>
+              <ul className={styles.options}>
+                {vote.options.map((option, index) => {
+                  const percentage =
+                    totalVotes > 0 ? Math.round((option.votes / totalVotes) * 100) : 0;
+                  const isMine = hasVoted && selectedOption === option.id;
+                  return (
+                    <li key={option.id}>
+                      <div className={`${styles.option} ${isMine ? styles.optionMine : ''}`}>
+                        <span className={styles.optionTop}>
+                          <span className={styles.mark} aria-hidden>
+                            {isMine ? '■' : '□'}
+                          </span>
+                          <span className={styles.optionLabel}>{option.text}</span>
+                          <span className={styles.pct}>{percentage}%</span>
+                        </span>
+                        <span className={styles.track} aria-hidden>
+                          <motion.span
+                            className={`${styles.fill} ${isMine ? styles.fillMine : ''}`}
+                            initial={reduced ? false : { width: 0 }}
+                            whileInView={{ width: `${percentage}%` }}
+                            viewport={{ once: true, margin: '-40px' }}
+                            transition={{
+                              duration: reduced ? 0 : 0.7,
+                              delay: reduced ? 0 : 0.05 * index,
+                              ease: easings.press,
+                            }}
+                          />
+                        </span>
+                        <span className={styles.optionCount}>
+                          {option.votes.toLocaleString('he-IL')} {t.votesUnit}
+                        </span>
                       </div>
-                    ) : null}
-                    {vote.knesset.knessetNum ? (
-                      <div className={styles.fact}>
-                        <dt>{t.factKnesset}</dt>
-                        <dd>{t.knessetNumPrefix}{vote.knesset.knessetNum}</dd>
-                      </div>
-                    ) : null}
-                    {vote.knesset.sessionNumber ? (
-                      <div className={styles.fact}>
-                        <dt>{t.factSession}</dt>
-                        <dd>
-                          {t.sessionNumPrefix}
-                          {vote.knesset.sessionNumber}
-                          {vote.knesset.sessionDate
-                            ? ` · ${formatDate(vote.knesset.sessionDate)}`
-                            : ''}
-                        </dd>
-                      </div>
-                    ) : null}
-                    {vote.knesset.ordinal ? (
-                      <div className={styles.fact}>
-                        <dt>{t.factOrdinal}</dt>
-                        <dd>{t.agendaItemPrefix}{vote.knesset.ordinal}</dd>
-                      </div>
-                    ) : null}
-                    {!vote.knesset.summary && vote.knesset.docUrl ? (
-                      <div className={styles.fact}>
-                        <dt>{t.factDoc}</dt>
-                        <dd>
-                          <a
-                            href={vote.knesset.docUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={styles.factLink}
-                          >
-                            {vote.knesset.docGroup ?? t.docFallback} ↗
-                          </a>
-                        </dd>
-                      </div>
-                    ) : null}
-                  </dl>
-                  <Link href={`${localePrefix(locale)}/knesset`} className={styles.factLink}>
-                    {t.agendaLink}
-                  </Link>
-                </section>
-              ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
 
-              {/* Context - what this civic vote measures */}
-              <section className={styles.contextBox} aria-label={t.contextAria}>
-                <span className={styles.colKicker}>{t.contextKicker}</span>
-                <p className={styles.contextLead}>
-                  {vote.knesset ? t.contextKnessetLead : t.contextLocalLead}
-                </p>
-                <ul className={styles.contextList}>
-                  <li>
-                    {t.contextItem1}
-                  </li>
-                  <li>
-                    {t.contextItem2}
-                  </li>
-                  <li>
-                    {t.contextItem3}
-                  </li>
-                </ul>
-                <div className={styles.timelineRow}>
-                  <span>{t.openedOn} {formatDate(vote.startDate)}</span>
-                  <span className={styles.sep} aria-hidden>■</span>
-                  <span>
-                    {isActive
-                      ? `${t.closesOn} ${formatDate(vote.endDate)}`
-                      : `${t.closedOn} ${formatDate(vote.endDate)}`}
-                  </span>
+              {hasVoted && (
+                <div className={styles.voted}>
+                  <span className={styles.votedGlyph} aria-hidden>✓</span>
+                  {t.votedMessage}
                 </div>
-              </section>
+              )}
 
-              <div className={styles.shareRow}>
-                <button className={styles.shareButton} onClick={handleShare}>
-                  <span aria-hidden>↗</span>
-                  {t.share}
-                </button>
+              <footer className={styles.resultsMeta}>
+                <span>{t.metaVerified}</span>
+                <span className={styles.sep} aria-hidden>■</span>
+                <span>{t.metaOneVote}</span>
+              </footer>
+
+              {myCert && (
+                <div className={styles.certBlock}>
+                  <Kicker>{t.certKicker}</Kicker>
+                  <CertificateCard cert={myCert} />
+                </div>
+              )}
+            </section>
+          )}
+        </Tile>
+
+        <Tile area="a" kind="ink" mark={2} className={styles.tally}>
+          <Kicker>{t.tallyKicker}</Kicker>
+          <div className={styles.figure}>
+            <BigFigure>{totalVotes.toLocaleString('he-IL')}</BigFigure>
+            <span className={styles.figureUnit}>{t.votesStat}</span>
+          </div>
+          <dl className={styles.stats}>
+            <div>
+              <dt>{t.optionsStat}</dt>
+              <dd>{vote.options.length}</dd>
+            </div>
+            <div>
+              <dt>{t.remainingStat}</dt>
+              <dd>{timeRemaining}</dd>
+            </div>
+          </dl>
+        </Tile>
+
+        {vote.artUrl ? (
+          /* The vote's own duotone plate, as the desk tiles print it: a reader
+             arriving from a tile should recognise the story. Plain <img> on
+             purpose: a pre-optimized WebP out of storage, and next/image
+             optimization is unverified on Workers. */
+          <Tile area="b" kind="media" mark={3} className={styles.art}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={vote.artUrl} alt="" aria-hidden decoding="async" className={styles.artImg} />
+            <Notch corner="bottom-start" mark={4}>
+              <Tag dot>{vote.municipality}</Tag>
+            </Notch>
+          </Tile>
+        ) : (
+          <PlateTile area="b" plate={plate.slab} mark={3}>
+            <Notch corner="bottom-start" mark={4}>
+              <Tag dot>{vote.municipality}</Tag>
+            </Notch>
+          </PlateTile>
+        )}
+
+        <Tile area="c" kind="paper" mark={5} as="section" label={t.contextAria}>
+          <Kicker>{t.contextKicker}</Kicker>
+          <Lede>{vote.knesset ? t.contextKnessetLead : t.contextLocalLead}</Lede>
+        </Tile>
+      </Sheet>
+
+      <Sheet composition="column" label={t.proposalKicker}>
+        <Tile area="head" kind="paper" mark={1} as="article" className={styles.story}>
+          <Kicker>{t.proposalKicker}</Kicker>
+          <p className={styles.description}>{vote.description}</p>
+          <p className={styles.byline}>
+            {vote.creator?.name ? (
+              <>
+                <span>
+                  {t.by} {vote.creator.name}
+                </span>
+                <span className={styles.sep} aria-hidden>■</span>
+              </>
+            ) : null}
+            <MunicipalityLink name={vote.municipality} className={styles.muniLink} />
+          </p>
+        </Tile>
+
+        <Tile area="strip" kind="ink" mark={2}>
+          <Kicker>{t.rulesKicker}</Kicker>
+          <ul className={`${act.rows} ${styles.rules}`}>
+            <li>
+              <i className={act.dot} aria-hidden />
+              {t.contextItem1}
+            </li>
+            <li>
+              <i className={act.dot} aria-hidden />
+              {t.contextItem2}
+            </li>
+            <li>
+              <i className={act.dot} aria-hidden />
+              {t.contextItem3}
+            </li>
+          </ul>
+        </Tile>
+
+        <Tile area="foot" kind="paper" mark={3} className={styles.dates}>
+          <div>
+            <Kicker>{t.datesKicker}</Kicker>
+            <p className={styles.timeline}>
+              <span>
+                {t.openedOn} {formatDate(vote.startDate)}
+              </span>
+              <span className={styles.sep} aria-hidden>■</span>
+              <span>
+                {isActive
+                  ? `${t.closesOn} ${formatDate(vote.endDate)}`
+                  : `${t.closedOn} ${formatDate(vote.endDate)}`}
+              </span>
+            </p>
+          </div>
+          <Action tone="secondary" onClick={handleShare}>
+            <span aria-hidden>↗</span>
+            {t.share}
+          </Action>
+        </Tile>
+
+        <PlateTile area="tall" plate={plate.rail} mark={4} tall />
+      </Sheet>
+
+      {/* Background: plenum context for Knesset votes. */}
+      {vote.knesset ? (
+        <Sheet composition="split" label={t.factSheetAria}>
+          <Tile
+            area="slab"
+            kind="paper"
+            mark={1}
+            as="section"
+            label={vote.knesset.summary ? t.docSummaryAria : t.factSheetAria}
+            className={styles.story}
+          >
+            <Kicker>{vote.knesset.summary ? t.docSummaryKicker : t.factSheetKicker}</Kicker>
+            {vote.knesset.summary ? (
+              <p className={styles.docSummary}>{vote.knesset.summary}</p>
+            ) : (
+              <Title>{t.factSourceValue}</Title>
+            )}
+            <dl className={styles.facts}>
+              <div className={styles.fact}>
+                <dt>{t.factSource}</dt>
+                <dd>{t.factSourceValue}</dd>
               </div>
-            </article>
+              {vote.knesset.itemType ? (
+                <div className={styles.fact}>
+                  <dt>{t.factItemType}</dt>
+                  <dd>
+                    {vote.knesset.itemType}
+                    {vote.knesset.isDiscussion ? t.discussionSuffix : ''}
+                  </dd>
+                </div>
+              ) : null}
+              {vote.knesset.knessetNum ? (
+                <div className={styles.fact}>
+                  <dt>{t.factKnesset}</dt>
+                  <dd>
+                    {t.knessetNumPrefix}
+                    {vote.knesset.knessetNum}
+                  </dd>
+                </div>
+              ) : null}
+              {vote.knesset.sessionNumber ? (
+                <div className={styles.fact}>
+                  <dt>{t.factSession}</dt>
+                  <dd>
+                    {t.sessionNumPrefix}
+                    {vote.knesset.sessionNumber}
+                    {vote.knesset.sessionDate ? ` · ${formatDate(vote.knesset.sessionDate)}` : ''}
+                  </dd>
+                </div>
+              ) : null}
+              {vote.knesset.ordinal ? (
+                <div className={styles.fact}>
+                  <dt>{t.factOrdinal}</dt>
+                  <dd>
+                    {t.agendaItemPrefix}
+                    {vote.knesset.ordinal}
+                  </dd>
+                </div>
+              ) : null}
+              {!vote.knesset.summary && vote.knesset.docUrl ? (
+                <div className={styles.fact}>
+                  <dt>{t.factDoc}</dt>
+                  <dd>
+                    <a
+                      href={vote.knesset.docUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={styles.factLink}
+                    >
+                      {vote.knesset.docGroup ?? t.docFallback} ↗
+                    </a>
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          </Tile>
 
-            {/* Participation panel - flow when active, results otherwise */}
-            <aside className={styles.panelCol}>
-              {showFlow && (
-                <ParticipationFlow
-                  voteId={String(params.id)}
-                  voteTitle={vote.title}
-                  options={flowOptions}
-                  totalVotes={totalVotes}
-                  initialOptionId={selectedOption}
-                  onComplete={(optionId: string) => {
-                    setSelectedOption(optionId);
-                    setHasVoted(true);
-                  }}
-                />
-              )}
+          <PlateTile area="a" plate={plate.plates[0] ?? plate.rail} mark={2} />
 
-              {showResults && (
-                <section className={styles.results} aria-label={t.resultsAria}>
-                  <header className={styles.resultsHead}>
-                    <span className={styles.kicker}>
-                      <span aria-hidden className={styles.kickerTick} />
-                      {t.resultsKicker}
-                    </span>
-                    <span className={styles.place}>
-                      {totalVotes.toLocaleString('he-IL')} {t.verifiedVotes}
-                    </span>
-                  </header>
+          <Tile area="text" kind="paper" mark={3} className={styles.docFoot}>
+            <Kicker>{t.factDoc}</Kicker>
+            {vote.knesset.summary ? (
+              <>
+                <p className={styles.docMeta}>
+                  {vote.knesset.docGroup ? <span>{vote.knesset.docGroup}</span> : null}
+                  {vote.knesset.docUrl ? (
+                    <a
+                      href={vote.knesset.docUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={styles.factLink}
+                    >
+                      {t.docLink}
+                    </a>
+                  ) : null}
+                </p>
+                <p className={act.note}>{t.docSummaryNote}</p>
+              </>
+            ) : (
+              <p className={act.note}>{vote.knesset.docGroup ?? t.factSourceValue}</p>
+            )}
+          </Tile>
 
-                  <ul className={styles.options}>
-                    {vote.options.map((option, index) => {
-                      const percentage =
-                        totalVotes > 0 ? Math.round((option.votes / totalVotes) * 100) : 0;
-                      const isMine = hasVoted && selectedOption === option.id;
-                      return (
-                        <li key={option.id}>
-                          <div className={`${styles.option} ${isMine ? styles.optionMine : ''}`}>
-                            <span className={styles.optionTop}>
-                              <span className={styles.mark} aria-hidden>
-                                {isMine ? '■' : '□'}
-                              </span>
-                              <span className={styles.optionLabel}>{option.text}</span>
-                              <span className={styles.pct}>{percentage}%</span>
-                            </span>
-                            <span className={styles.track} aria-hidden>
-                              <motion.span
-                                className={`${styles.fill} ${isMine ? styles.fillMine : ''}`}
-                                initial={reduced ? false : { width: 0 }}
-                                whileInView={{ width: `${percentage}%` }}
-                                viewport={{ once: true, margin: '-40px' }}
-                                transition={{
-                                  duration: reduced ? 0 : 0.7,
-                                  delay: reduced ? 0 : 0.05 * index,
-                                  ease: easings.press,
-                                }}
-                              />
-                            </span>
-                            <span className={styles.optionCount}>
-                              {option.votes.toLocaleString('he-IL')} {t.votesUnit}
-                            </span>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-
-                  {hasVoted && (
-                    <div className={styles.votedMessage}>
-                      <span className={styles.votedGlyph} aria-hidden>✓</span>
-                      {t.votedMessage}
-                    </div>
-                  )}
-
-                  <footer className={styles.resultsMeta}>
-                    <span>{t.metaVerified}</span>
-                    <span className={styles.sep} aria-hidden>■</span>
-                    <span>{t.metaOneVote}</span>
-                  </footer>
-
-                  {myCert && (
-                    <div className={styles.certBlock}>
-                      <span className={styles.certKicker}>
-                        <span aria-hidden className={styles.certTick} />
-                        {t.certKicker}
-                      </span>
-                      <CertificateCard cert={myCert} />
-                    </div>
-                  )}
-                </section>
-              )}
-            </aside>
-          </div>
-          </div>
-        </div>
-      </main>
-      <Footer />
-    </>
+          <Tile area="b" kind="ink" mark={4} className={styles.agenda}>
+            <Kicker>{t.factSource}</Kicker>
+            <p className={styles.agendaSource}>{t.factSourceValue}</p>
+            <Link href={`${localePrefix(locale)}/knesset`} className={styles.factLink}>
+              {t.agendaLink}
+            </Link>
+          </Tile>
+        </Sheet>
+      ) : null}
+    </BentoMain>
   );
 }

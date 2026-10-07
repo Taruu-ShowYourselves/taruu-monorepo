@@ -1,219 +1,69 @@
-/* Settings · Profile - boxed ink-ruled form. Brutalist Tech-Press. */
+/*
+ * The profile desk's own inner layout. The shared settings print
+ * (../Settings.module.css) sets the slab, head, messages and shelf.
+ */
 
-.main {
-  position: relative;
-  background: var(--np-desk);
-  min-height: 60vh;
-  padding-block: var(--space-10) var(--space-16);
-}
-
-.container {
-  position: relative;
-  z-index: 1;
-  inline-size: 100%;
-  max-inline-size: 44rem;
-  margin-inline: auto;
-  padding-inline: var(--space-4);
+/*
+ * Two names side by side where the slab has the measure; one column below.
+ * `div.` outranks the shared card's own flex column.
+ */
+div.formCard {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
 }
 
-.head {
-  margin-block-end: var(--space-8);
+div.formCard > [data-field]:nth-child(n + 3) {
+  grid-column: 1 / -1;
 }
 
-.kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--np-red);
-}
-.kickerTick {
-  inline-size: 0.7em;
-  block-size: 0.7em;
-  background: var(--np-red);
+.formActions {
+  padding-block-start: var(--space-4);
+  border-block-start: var(--np-rule-hair) solid var(--bento-hair);
 }
 
-.title {
-  font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: clamp(var(--text-4xl), 5.5vw, var(--text-8xl));
-  line-height: 0.88;
-  letter-spacing: -0.04em;
-  color: var(--np-ink);
-  margin-block: var(--space-3) var(--space-3);
-  overflow-wrap: break-word;
-}
-.red {
-  color: var(--np-red);
-}
-
-.standfirst {
-  font-family: var(--np-font-body);
-  font-size: clamp(var(--text-base), 0.5vw + 0.9rem, var(--text-lg));
-  line-height: 1.5;
-  color: var(--np-ink-soft);
-  margin: 0;
-}
-
-/* Messages */
-.message {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  margin-block-end: var(--space-6);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  border: var(--np-rule) solid var(--np-ink);
-}
-.message p {
-  margin: 0;
-  flex: 1;
-  line-height: 1.4;
-}
-.message button {
-  background: transparent;
-  border: 0;
-  color: inherit;
-  font-family: var(--np-font-mono);
-  font-size: var(--text-base);
-  cursor: pointer;
-  line-height: 1;
-}
-.msgGlyph {
-  font-weight: 800;
-}
-.success {
-  border-color: var(--np-ink);
-  color: var(--np-ink);
-  background: var(--np-paper-box);
-}
-.success .msgGlyph {
-  color: var(--np-red);
-}
-.error {
-  border-color: var(--np-red);
-  color: var(--np-red-ink);
-  background: var(--np-paper);
-}
-
-/* Avatar card - elevated translucent paper, matches PressFormCard depth */
+/* The Google photo: read-only, a press dot of a portrait. */
 .avatarCard {
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 38%),
-    color-mix(in srgb, var(--np-paper-box) 88%, transparent);
-  backdrop-filter: blur(14px) saturate(120%);
-  -webkit-backdrop-filter: blur(14px) saturate(120%);
-  border: var(--np-rule-hair) solid var(--np-paper-edge);
-  border-block-start: var(--np-rule) solid var(--np-ink);
-  border-radius: var(--np-radius-card);
-  box-shadow: var(--np-shadow-soft);
-  padding: var(--space-5);
-  margin-block-end: var(--space-8);
 }
-/* Circle - deliberate breakage from the square press grid. */
+
 .avatarWrap {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  inline-size: 4rem;
-  block-size: 4rem;
-  flex-shrink: 0;
+  inline-size: var(--space-16);
+  block-size: var(--space-16);
   overflow: hidden;
-  background: var(--np-ink);
   border: var(--np-rule) solid var(--np-ink);
   border-radius: var(--np-radius-pill);
-  box-shadow: var(--np-shadow-soft);
+  background: var(--np-ink);
 }
+
 .avatarImg {
+  display: block;
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
-  display: block;
 }
+
 .avatarFallback {
   font-family: var(--np-font-display);
-  font-weight: 900;
   font-size: var(--text-2xl);
+  font-weight: var(--font-weight-black);
   color: var(--np-paper);
 }
+
 .avatarText {
+  display: grid;
+  gap: var(--space-1);
   min-inline-size: 0;
 }
-.avatarTitle {
-  font-family: var(--np-font-display);
-  font-weight: 800;
-  font-size: var(--text-lg);
-  color: var(--np-ink);
-  margin: 0;
-  line-height: 1.1;
-}
-.avatarNote {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  line-height: 1.45;
-  color: var(--np-ink-faint);
-  margin: var(--space-2) 0 0;
-}
 
-/* Form - visuals come from PressFormCard; page only spaces it */
-.formCard {
-  margin-block-end: var(--space-8);
-}
-.formActions {
-  display: flex;
-  padding-block-start: var(--space-2);
-  border-block-start: var(--np-rule-hair) solid var(--np-ink);
-}
-
-.backLink {
-  display: flex;
-}
-
-/* Loading */
-.loadingContainer {
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-  background: var(--np-paper);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  letter-spacing: 0.08em;
-  color: var(--np-ink-soft);
-}
-.spinner {
-  inline-size: 2rem;
-  block-size: 2rem;
-  border: var(--np-rule) solid var(--np-ink);
-  border-block-start-color: var(--np-red);
-  animation: spin 0.8s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+@media (max-width: 40rem) {
+  div.formCard {
+    grid-template-columns: minmax(0, 1fr);
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation: none;
-  }
-}
-
-/* The form lies on a lifted sheet; `.main` is the desk. See .np-desk /
-   .np-sheet in globals.css - this only adds the page's own rhythm. */
-.sheet {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
 }

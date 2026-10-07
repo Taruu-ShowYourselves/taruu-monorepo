@@ -1,10 +1,10 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { VOTER_SEAL_PLATE } from '@sync/civic/press/ActSettings.copy';
 import { useAuth } from '@/providers/AuthProvider';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
 import { NewsButton } from '@/components/press/NewsButton';
 import {
   redirectToFacebookAuth,
@@ -16,7 +16,14 @@ import {
   IDENTITY_SCORE_MAX,
 } from '@sync/shared';
 import type { SocialProof, IdentityScore } from '@sync/shared';
-import { PressLoader } from '@/components/press/PressMachine';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { Tag, Title, TitleSm } from '@/components/press/bento/type';
+import { FlowLoading, PlateTile } from '@/components/press/act/ActTiles';
+import type { Locale } from '@/lib/i18n';
+import act from '@/components/press/act/Act.module.css';
+import { SettingsDesk, SettingsHead, SettingsMessage } from '../SettingsSheet';
 import styles from './page.module.css';
 
 interface SocialProofsData {
@@ -25,6 +32,9 @@ interface SocialProofsData {
 }
 
 function SocialConnectionsContent() {
+  const { locale: rawLocale } = useParams<{ locale: string }>();
+  const locale: Locale = rawLocale === 'en' ? 'en' : 'he';
+  const plates = BENTO_COPY[locale];
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, isAuthenticated, isLoading } = useAuth();
@@ -116,12 +126,7 @@ function SocialConnectionsContent() {
   };
 
   if (isLoading || dataLoading) {
-    return (
-      <div className={styles.loadingContainer}>
-        <PressLoader />
-        <p>טוען…</p>
-      </div>
-    );
+    return <FlowLoading page="settings-social-connections" label="טוען…" plate={plates.plates[2]} />;
   }
 
   const socialProofs = data?.socialProofs || [];
@@ -131,100 +136,122 @@ function SocialConnectionsContent() {
   const instagramProof = socialProofs.find((p) => p.platform === 'instagram');
 
   return (
-    <>
-      <Header />
-      <main className={`${styles.main} np-desk`}>
-        <div className={styles.container}>
-          {/* The form sits on a lifted sheet; the main is the desk. */}
-          <div className={`${styles.sheet} np-sheet`}>
-          <header className={styles.head}>
-            <span className={styles.kicker}>
-              <span aria-hidden className={styles.kickerTick} />
-              הגדרות · CONNECTIONS
-            </span>
-            <h1 className={styles.title}>
-              חיבור <span className={styles.red}>רשתות חברתיות.</span>
-            </h1>
-            <p className={styles.standfirst}>
-              כל חשבון מחובר מוסיף נקודות לציון הזהות. ציון גבוה נדרש לחלק
-              מההצבעות.
-            </p>
-          </header>
-
-          {/* Messages */}
-          {successMessage && (
-            <div className={`${styles.message} ${styles.success}`} role="status">
-              <span aria-hidden className={styles.msgGlyph}>
-                ✓
-              </span>
-              <p>{successMessage}</p>
-              <button onClick={() => setSuccessMessage(null)} aria-label="סגור">
-                ✕
-              </button>
-            </div>
-          )}
-
-          {errorMessage && (
-            <div className={`${styles.message} ${styles.error}`} role="alert">
-              <span aria-hidden className={styles.msgGlyph}>
-                ✕
-              </span>
-              <p>{errorMessage}</p>
-              <button onClick={() => setErrorMessage(null)} aria-label="סגור">
-                ✕
-              </button>
-            </div>
-          )}
-
-          {/* Identity score */}
-          <section className={styles.scoreCard}>
-            <div className={styles.scoreHeader}>
-              <h2 className={styles.scoreTitle}>ציון זהות</h2>
-              <span className={styles.scoreBadge}>
-                {getIdentityLevelLabel(identityScore?.level || 'basic')}
-              </span>
-            </div>
-
-            <div className={styles.scoreProgress}>
-              <div className={styles.progressBar}>
-                <div
-                  className={styles.progressFill}
-                  style={{
-                    inlineSize: `${((identityScore?.total || 0) / IDENTITY_SCORE_MAX) * 100}%`,
-                  }}
-                  aria-hidden
-                />
-              </div>
-              <span className={styles.scoreValue}>
-                {identityScore?.total || 0}/{IDENTITY_SCORE_MAX}
-              </span>
-            </div>
-
-            <p className={styles.scoreDescription}>
-              {getIdentityLevelDescription(identityScore?.level || 'basic')}
-            </p>
-
-            <dl className={styles.scoreBreakdown}>
-              <div className={styles.breakdownItem}>
-                <dt>Google</dt>
-                <dd>{identityScore?.breakdown?.google || 0} נקודות</dd>
-              </div>
-              <div className={styles.breakdownItem}>
-                <dt>Facebook</dt>
-                <dd>{identityScore?.breakdown?.facebook || 0} נקודות</dd>
-              </div>
-              <div className={styles.breakdownItem}>
-                <dt>Instagram</dt>
-                <dd>{identityScore?.breakdown?.instagram || 0} נקודות</dd>
-              </div>
-            </dl>
+    <BentoMain page="settings-social-connections">
+      <SettingsDesk
+        page="social-connections"
+        locale={locale}
+        label="חיבור רשתות חברתיות"
+        plate={plates.plates[2]}
+        context={
+          /* Info */
+          <section className={styles.info}>
+            <TitleSm as="h2">למה לחבר רשתות חברתיות?</TitleSm>
+            <ul className={act.rows}>
+              <li>
+                <i className={act.dot} aria-hidden />
+                <span>
+                  <strong>אימות זהות.</strong> כל חשבון מחובר מוסיף שכבת אימות
+                  נוספת.
+                </span>
+              </li>
+              <li>
+                <i className={act.dot} aria-hidden />
+                <span>
+                  <strong>ציון גבוה יותר.</strong> ציון זהות גבוה מאפשר השתתפות
+                  בהצבעות שדורשות רמת אימות גבוהה.
+                </span>
+              </li>
+              <li>
+                <i className={act.dot} aria-hidden />
+                <span>
+                  <strong>אמינות.</strong> משתמשים עם ציון גבוה נחשבים אמינים יותר
+                  בקהילה.
+                </span>
+              </li>
+            </ul>
           </section>
+        }
+      >
+        <SettingsHead
+          kicker="הגדרות · CONNECTIONS"
+          title={
+            <>
+              חיבור <span className={act.red}>רשתות חברתיות.</span>
+            </>
+          }
+          standfirst="כל חשבון מחובר מוסיף נקודות לציון הזהות. ציון גבוה נדרש לחלק מההצבעות."
+        />
 
-          {/* Connections */}
-          <section className={styles.connectionsSection}>
-            <h2 className={styles.sectionTitle}>חשבונות מחוברים</h2>
+        {/* Messages */}
+        {successMessage && (
+          <SettingsMessage
+            tone="ok"
+            text={successMessage}
+            dismissLabel="סגור"
+            onDismiss={() => setSuccessMessage(null)}
+          />
+        )}
 
-            <ul className={styles.rows}>
+        {errorMessage && (
+          <SettingsMessage
+            tone="error"
+            text={errorMessage}
+            dismissLabel="סגור"
+            onDismiss={() => setErrorMessage(null)}
+          />
+        )}
+
+        {/* Identity score */}
+        <section className={styles.scoreCard}>
+          <div className={styles.scoreHeader}>
+            <TitleSm as="h2">ציון זהות</TitleSm>
+            <Tag dot>{getIdentityLevelLabel(identityScore?.level || 'basic')}</Tag>
+          </div>
+
+          <div className={styles.scoreProgress}>
+            <div className={styles.progressBar}>
+              <div
+                className={styles.progressFill}
+                style={{
+                  inlineSize: `${((identityScore?.total || 0) / IDENTITY_SCORE_MAX) * 100}%`,
+                }}
+                aria-hidden
+              />
+            </div>
+            <span className={styles.scoreValue}>
+              {identityScore?.total || 0}/{IDENTITY_SCORE_MAX}
+            </span>
+          </div>
+
+          <p className={styles.scoreDescription}>
+            {getIdentityLevelDescription(identityScore?.level || 'basic')}
+          </p>
+
+          <dl className={styles.scoreBreakdown}>
+            <div className={styles.breakdownItem}>
+              <dt>Google</dt>
+              <dd>{identityScore?.breakdown?.google || 0} נקודות</dd>
+            </div>
+            <div className={styles.breakdownItem}>
+              <dt>Facebook</dt>
+              <dd>{identityScore?.breakdown?.facebook || 0} נקודות</dd>
+            </div>
+            <div className={styles.breakdownItem}>
+              <dt>Instagram</dt>
+              <dd>{identityScore?.breakdown?.instagram || 0} נקודות</dd>
+            </div>
+          </dl>
+        </section>
+      </SettingsDesk>
+
+      {/* Connections */}
+      <Sheet composition="column" label="חשבונות מחוברים">
+        <Tile area="head" kind="paper" mark={1}>
+          <Title>חשבונות מחוברים</Title>
+        </Tile>
+
+        <Tile area="strip" kind="paper" mark={2} className={styles.connections}>
+          <ul className={styles.rows}>
               {/* Google - always connected */}
               <li className={`${styles.row} ${styles.connected}`}>
                 <div className={styles.rowInfo}>
@@ -343,33 +370,15 @@ function SocialConnectionsContent() {
                   )}
                 </div>
               </li>
-            </ul>
-          </section>
+          </ul>
+        </Tile>
 
-          {/* Info */}
-          <section className={styles.infoSection}>
-            <h3 className={styles.infoTitle}>למה לחבר רשתות חברתיות?</h3>
-            <ul className={styles.infoList}>
-              <li>
-                <strong>אימות זהות.</strong> כל חשבון מחובר מוסיף שכבת אימות
-                נוספת.
-              </li>
-              <li>
-                <strong>ציון גבוה יותר.</strong> ציון זהות גבוה מאפשר השתתפות
-                בהצבעות שדורשות רמת אימות גבוהה.
-              </li>
-              <li>
-                <strong>אמינות.</strong> משתמשים עם ציון גבוה נחשבים אמינים יותר
-                בקהילה.
-              </li>
-            </ul>
-            <p className={styles.privacyNote}>
-              אנחנו לא מפרסמים בשמכם או משתפים את המידע שלכם. החיבור משמש לאימות
-              זהות בלבד.
-            </p>
-          </section>
-
-          <div className={styles.backLink}>
+        <Tile area="foot" kind="paper" mark={3} className={styles.foot}>
+          <p className={act.note}>
+            אנחנו לא מפרסמים בשמכם או משתפים את המידע שלכם. החיבור משמש לאימות
+            זהות בלבד.
+          </p>
+          <div className={act.actions}>
             <NewsButton
               variant="outline"
               size="md"
@@ -379,11 +388,15 @@ function SocialConnectionsContent() {
               חזרה ללוח הבקרה
             </NewsButton>
           </div>
-          </div>
-        </div>
-      </main>
-      <Footer />
-    </>
+        </Tile>
+
+        <PlateTile area="tall" plate={VOTER_SEAL_PLATE[locale]} mark={4} tall>
+          <Notch corner="top-end" mark={5}>
+            <Tag dot>{VOTER_SEAL_PLATE[locale].name}</Tag>
+          </Notch>
+        </PlateTile>
+      </Sheet>
+    </BentoMain>
   );
 }
 
@@ -391,13 +404,16 @@ function SocialConnectionsContent() {
 const SuspenseWrapper = Suspense as any;
 
 export default function SocialConnectionsPage() {
+  const { locale: rawLocale } = useParams<{ locale: string }>();
+  const locale: Locale = rawLocale === 'en' ? 'en' : 'he';
   return (
     <SuspenseWrapper
       fallback={
-        <div className={styles.loadingContainer}>
-          <PressLoader />
-          <p>טוען…</p>
-        </div>
+        <FlowLoading
+          page="settings-social-connections"
+          label="טוען…"
+          plate={BENTO_COPY[locale].plates[2]}
+        />
       }
     >
       <SocialConnectionsContent />

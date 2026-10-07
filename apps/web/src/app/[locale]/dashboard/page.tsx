@@ -4,8 +4,6 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/providers/AuthProvider';
 import { motion } from 'framer-motion';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
 import { NewsButton, Segmented, TallyBar } from '@/components/press';
 import { useReducedMotion, useVotingGate } from '@/hooks';
 import { resolveLocationState } from '@/lib/locationStatus';
@@ -18,10 +16,18 @@ import {
   IDENTITY_SCORE_WEIGHTS,
 } from '@sync/shared';
 import { voterGate } from '@/lib/verification';
-import { PressLoader } from '@/components/press/PressMachine';
 import type { Locale } from '@/lib/i18n';
 import { localePrefix } from '@/lib/i18n';
 import { easings } from '@sync/design-tokens/animations';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { DASHBOARD_DESK_COPY } from '@sync/civic/press/ActDesk.copy';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { BigFigure, Cta, Display, Kicker, Lede, Tag, TitleSm } from '@/components/press/bento/type';
+import { Figure } from '@/components/press/bento/parts';
+import { FlowLoading, PlateTile } from '@/components/press/act/ActTiles';
+import act from '@/components/press/act/Act.module.css';
 import styles from './page.module.css';
 
 interface DashboardStats {
@@ -364,10 +370,10 @@ function ComingSoonStat({
 }) {
   const t = COMING_SOON_COPY[locale];
   return (
-    <div className={`${styles.statCard} ${styles.statCardSoon}`}>
+    <div className={styles.soonStat}>
       <span className={styles.statLabel}>{label}</span>
       <span className={styles.statSoon}>
-        <span aria-hidden className={styles.statSoonMark}>●</span>
+        <i aria-hidden className={styles.statSoonMark} />
         {t.soon}
       </span>
       <span className={styles.statMeta}>{note}</span>
@@ -533,14 +539,7 @@ export default function DashboardPage() {
   }, [isLoading, isAuthenticated, router]);
 
   if (isLoading || dataLoading) {
-    return (
-      <div className={styles.loadingContainer}>
-        <span className={styles.loadingWordmark}>תַּרְאוּ.</span>
-        <span className={styles.loadingKicker}>{t.mastheadKicker}</span>
-        <PressLoader />
-        <p className={styles.loadingText}>{t.loading}</p>
-      </div>
-    );
+    return <FlowLoading page="dashboard" label={t.loading} plate={BENTO_COPY[locale].slab} />;
   }
 
   // Get identity level info
@@ -599,23 +598,30 @@ export default function DashboardPage() {
           transition: { duration: 0.22, ease: easings.press, delay },
         };
 
+  // The print's own words and plates (docs/SITE_BENTO.md §5). A figure the
+  // stats read could not vouch for prints as withheld, never as a zero.
+  const desk = DASHBOARD_DESK_COPY[locale];
+  const plates = BENTO_COPY[locale];
+  const gateLine = gate.canVote
+    ? t.gateClearedLine
+    : `${t.gateHavePrefix}${gate.total}${t.gateNeedMid}${gate.required}${t.gateNeedSuffix}`;
+  const figures = [
+    { key: 'total', value: stats ? stats.totalVotes : null, label: t.totalVotesLabel },
+    { key: 'active', value: stats ? stats.activeVotes : null, label: t.activeVotesLabel },
+    { key: 'created', value: stats ? stats.votesCreated : null, label: t.createdVotesLabel },
+  ];
+
   return (
-    <>
-      <Header />
-      <main className={`${styles.main} np-desk`}>
-        <div className={styles.container}>
-          {/* The whole ledger sits on one lifted sheet; the main is the desk. */}
-          <div className={`${styles.sheet} np-sheet`}>
-          {/* ===== Masthead: personal edition ===== */}
-          <motion.header className={styles.masthead} {...reveal(0)}>
-            <span className={styles.kicker}>
-              <span aria-hidden className={styles.kickerTick} />
-              {t.mastheadKicker}
-            </span>
-            <h1 className={styles.title}>
+    <BentoMain page="dashboard">
+      {/* ===== The personal edition: name, place and figures; the next step in the rail ===== */}
+      <Sheet composition="notch" label={t.mastheadKicker}>
+        <Tile area="slab" kind="paper" mark={1} className={styles.edition}>
+          <motion.div className={styles.stack} {...reveal(0)}>
+            <Tag dot>{t.mastheadKicker}</Tag>
+            <Display className={styles.hello}>
               {t.helloPrefix}
-              <span className={styles.red}>{user?.firstName || t.nameFallback}</span>.
-            </h1>
+              <span className={act.red}>{user?.firstName || t.nameFallback}</span>.
+            </Display>
             <div className={styles.editionMeta}>
               {/* Location. Never falls back to a default town - see
                   resolveLocationState. Each state carries its own way forward. */}
@@ -628,129 +634,138 @@ export default function DashboardPage() {
                   {t.setLocation}
                 </button>
               ) : (
-                <MunicipalityLink name={user?.municipality} locale={locale} />
+                <MunicipalityLink name={user?.municipality} locale={locale} className={styles.place} />
               )}
-              <span className={styles.sep} aria-hidden>■</span>
-              <span>
-                {t.editionPrefix}
-                {issueNo}
-              </span>
-              <span className={styles.sep} aria-hidden>■</span>
-              <span>{today}</span>
               {/* Verification slot. Omitted while the town is unset, because
                   residency cannot be verified before a town is chosen - the
                   "הגדר מיקום" CTA above is the real next step, and a second
                   competing CTA would only split it. */}
               {locationState === 'verified' && (
-                <>
-                  <span className={styles.sep} aria-hidden>■</span>
-                  <span className={styles.badgeOk}>{t.verifiedBadge}</span>
-                </>
+                <span className={styles.badgeOk}>{t.verifiedBadge}</span>
               )}
               {locationState === 'unverified' && (
-                <>
-                  <span className={styles.sep} aria-hidden>■</span>
-                  <button
-                    type="button"
-                    className={styles.metaCta}
-                    onClick={() => router.push(`${prefix}/verification`)}
-                  >
-                    {t.verifyLocation}
-                  </button>
-                </>
+                <button
+                  type="button"
+                  className={styles.metaCta}
+                  onClick={() => router.push(`${prefix}/verification`)}
+                >
+                  {t.verifyLocation}
+                </button>
               )}
             </div>
-          </motion.header>
+          </motion.div>
 
-          {/* ===== Verification dispatch (only when incomplete) ===== */}
-          {!isVerified && (
-            <motion.section className={styles.verifyBox} {...reveal(0.04)}>
-              <div className={styles.verifyText}>
-                <span className={styles.boxKicker}>
-                  <span aria-hidden className={styles.kickerTick} />
-                  {t.verifyKicker}
-                </span>
-                <p className={styles.verifyBody}>
-                  {verificationPhase === 'not_started'
-                    ? t.verifyNotStarted
-                    : verificationPhase === 'in_progress'
-                      ? `${t.verifyInProgressPrefix}${user?.verificationStatus?.checkInsCompleted || 0}/${user?.verificationStatus?.checkInsTotal || 0}${t.verifyInProgressSuffix}`
-                      : t.verifyFailed}
-                </p>
-              </div>
-              <NewsButton
-                variant="red"
-                size="md"
-                onClick={() => router.push(`${prefix}/verification`)}
-                trailing={<span aria-hidden>{t.arrow}</span>}
-              >
+          <div className={styles.figures}>
+            <Kicker>{desk.figuresKicker}</Kicker>
+            <dl className={styles.figureRow}>
+              {figures.map((figure) => (
+                <div key={figure.key} className={styles.figureCell}>
+                  <dt className={styles.figureLabel}>{figure.label}</dt>
+                  <dd className={styles.figureValue}>
+                    <Figure value={figure.value} locale={locale} withheld={desk.figureWithheld} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {stats === null && (
+              <p className={act.alert} role="status">
+                {t.statLoadError}
+              </p>
+            )}
+          </div>
+        </Tile>
+
+        <PlateTile area="a" plate={plates.slab} mark={2}>
+          <Notch corner="bottom-start" mark={3}>
+            <Tag dot>
+              {t.editionPrefix}
+              {issueNo} · {today}
+            </Tag>
+          </Notch>
+        </PlateTile>
+
+        {/* The next step: the verification dispatch until residency is
+            complete, the ballot gate's standing once it is. */}
+        <Tile area="b" kind="ink" mark={4} className={styles.next}>
+          {!isVerified ? (
+            <>
+              <Kicker>{t.verifyKicker}</Kicker>
+              <p className={styles.nextLine}>
                 {verificationPhase === 'not_started'
-                  ? t.verifyStartCta
-                  : t.verifyStatusCta}
-              </NewsButton>
-            </motion.section>
+                  ? t.verifyNotStarted
+                  : verificationPhase === 'in_progress'
+                    ? `${t.verifyInProgressPrefix}${user?.verificationStatus?.checkInsCompleted || 0}/${user?.verificationStatus?.checkInsTotal || 0}${t.verifyInProgressSuffix}`
+                    : t.verifyFailed}
+              </p>
+              <div className={act.actions}>
+                <NewsButton
+                  variant="red"
+                  size="md"
+                  onClick={() => router.push(`${prefix}/verification`)}
+                  trailing={<span aria-hidden>{t.arrow}</span>}
+                >
+                  {verificationPhase === 'not_started'
+                    ? t.verifyStartCta
+                    : t.verifyStatusCta}
+                </NewsButton>
+              </div>
+            </>
+          ) : (
+            <>
+              <Kicker>{desk.nextKicker}</Kicker>
+              <span className={styles.nextBadge}>{t.verifiedBadge}</span>
+              <p className={styles.nextLine}>{gateLine}</p>
+            </>
           )}
+        </Tile>
 
-          {/* ===== Ledger band: identity + key figures ===== */}
-          <motion.section className={styles.ledgerBand} {...reveal(0.08)}>
-            {/* Identity ledger */}
-            <div className={styles.identityBox}>
-              <div className={styles.boxHead}>
-                <span className={styles.boxKicker}>
-                  <span aria-hidden className={styles.kickerTick} />
-                  {t.identityKicker}
-                </span>
-                <span className={`${styles.levelBadge} ${styles[identityLevel] || ''}`}>
-                  {getIdentityLevelLabel(identityLevel)}
-                </span>
-              </div>
-              <div className={styles.identityFigureRow}>
-                <span className={styles.identityFigure}>{identityTotal}</span>
-                <span className={styles.identityFigureMax}>/ 100</span>
-              </div>
-              <div className={styles.identityTally}>
-                <TallyBar pct={Math.min(100, Math.max(0, identityTotal))} />
-              </div>
-              <p className={styles.boxBody}>{getIdentityLevelDescription(identityLevel)}</p>
+        <Tile area="c" kind="paper" mark={5}>
+          <Kicker>{desk.actionsKicker}</Kicker>
+          <div className={act.actions}>
+            <NewsButton
+              variant="ink"
+              size="md"
+              onClick={() => router.push(`${prefix}/votes`)}
+            >
+              {t.viewActiveVotes}
+            </NewsButton>
+            <NewsButton
+              variant="outline"
+              size="md"
+              onClick={() => router.push(`${prefix}/votes/create`)}
+            >
+              {t.createVote}
+            </NewsButton>
+          </div>
+        </Tile>
+      </Sheet>
 
-              {/* The route to a ballot, as a numbered running order: which
-                  step, what it is worth, whether it is done. Printed because
-                  "ציון זהות 40" alone never said what 40 was short of. */}
-              <div className={styles.stepsBlock}>
-                <span className={styles.boxKicker}>
-                  <span aria-hidden className={styles.kickerTick} />
-                  {t.stepsKicker}
-                </span>
-                <ol className={styles.stepsList}>
-                  {verificationSteps.map((step, i) => (
-                    <li
-                      key={step.label}
-                      className={step.done ? styles.stepDone : styles.step}
-                    >
-                      <span aria-hidden className={styles.stepNum}>
-                        {String(i + 1).padStart(2, '0')}
-                      </span>
-                      <span className={styles.stepText}>
-                        <span className={styles.stepLabel}>{step.label}</span>
-                        <span className={styles.stepMeta}>{step.meta}</span>
-                      </span>
-                      <span className={styles.stepPoints}>
-                        {step.earned}/{step.worth}
-                        {t.stepPointsSuffix}
-                      </span>
-                      <span className={styles.stepState}>
-                        {step.done ? t.stepDone : t.stepOpen}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-                <p className={gate.canVote ? styles.gateCleared : styles.gateShort}>
-                  {gate.canVote
-                    ? t.gateClearedLine
-                    : `${t.gateHavePrefix}${gate.total}${t.gateNeedMid}${gate.required}${t.gateNeedSuffix}`}
-                </p>
-              </div>
-
+      {/* ===== Identity: the score over the route to a ballot and the community's figures ===== */}
+      <Sheet composition="mosaic" label={t.identityKicker}>
+        <Tile area="head" kind="paper" mark={1} className={styles.identity}>
+          <div className={styles.identityTop}>
+            <Kicker>{t.identityKicker}</Kicker>
+            <span className={`${styles.levelBadge} ${styles[identityLevel] || ''}`}>
+              {getIdentityLevelLabel(identityLevel)}
+            </span>
+          </div>
+          <div className={styles.identityBody}>
+            <p className={styles.identityFigure}>
+              <BigFigure as="span">{identityTotal}</BigFigure>
+              <span className={styles.identityMax}>/ 100</span>
+            </p>
+            <div className={styles.identityRead}>
+              <TallyBar pct={Math.min(100, Math.max(0, identityTotal))} />
+              <Lede>{getIdentityLevelDescription(identityLevel)}</Lede>
+            </div>
+          </div>
+          {/* The route to a ballot is printed below as three numbered tiles:
+              which step, what it is worth, whether it is done. Printed because
+              "ציון זהות 40" alone never said what 40 was short of. */}
+          <div className={styles.gateRow}>
+            <Kicker>{t.stepsKicker}</Kicker>
+            <p className={gate.canVote ? styles.gateCleared : styles.gateShort}>{gateLine}</p>
+            <div className={styles.inlineLinks}>
               {!gate.canVote && (
                 <button
                   type="button"
@@ -770,144 +785,99 @@ export default function DashboardPage() {
                 </button>
               )}
             </div>
+          </div>
+        </Tile>
 
-            {/* Figures grid */}
-            <div className={styles.figuresGrid}>
-              <div className={styles.figureCell}>
-                <span className={styles.figureNum}>{stats?.totalVotes || 0}</span>
-                <span className={styles.figureLabel}>{t.totalVotesLabel}</span>
-              </div>
-              <div className={styles.figureCell}>
-                <span className={styles.figureNum}>{stats?.activeVotes || 0}</span>
-                <span className={styles.figureLabel}>{t.activeVotesLabel}</span>
-              </div>
-              <div className={styles.figureCell}>
-                <span className={styles.figureNum}>{stats?.votesCreated || 0}</span>
-                <span className={styles.figureLabel}>{t.createdVotesLabel}</span>
-              </div>
-            </div>
-          </motion.section>
-
-          {/* ===== Community statistics ===== */}
-          <motion.section className={styles.statsBand} {...reveal(0.09)}>
-            <span className={styles.boxKicker}>
-              <span aria-hidden className={styles.kickerTick} />
-              {t.communityKicker}
+        {verificationSteps.map((step, i) => (
+          <Tile
+            key={step.label}
+            area={(['a', 'b', 'c'] as const)[i] ?? 'a'}
+            kind="paper"
+            mark={i + 2}
+            className={styles.step}
+          >
+            <span aria-hidden className={step.done ? styles.stepNumDone : styles.stepNum}>
+              {String(i + 1).padStart(2, '0')}
             </span>
+            <TitleSm>{step.label}</TitleSm>
+            <p className={styles.stepMeta}>{step.meta}</p>
+            <p className={styles.stepFoot}>
+              <span className={styles.stepPoints}>
+                {step.earned}/{step.worth}
+                {t.stepPointsSuffix}
+              </span>
+              <span className={step.done ? styles.stepStateDone : styles.stepState}>
+                {step.done ? t.stepDone : t.stepOpen}
+              </span>
+            </p>
+          </Tile>
+        ))}
 
-            <div className={styles.statsGrid}>
-              {/* Registered residents - real figures, never fabricated. */}
-              <div className={styles.statCard}>
-                <span className={styles.statLabel}>{t.registeredLabel}</span>
-                {registrations ? (
-                  <>
-                    <span className={styles.statNum}>
-                      {registrations.registeredTotal.toLocaleString(t.dateLocale)}
-                    </span>
-                    <span className={styles.statMeta}>
-                      {registrations.registeredInMunicipality !== null
-                        ? `${t.registeredInCityPrefix}${registrations.registeredInMunicipality.toLocaleString(t.dateLocale)}${t.registeredInCityMid}${user?.municipality || t.cityFallbackYours}`
-                        : registrations.municipalityWithheld
-                          ? t.municipalityWithheld
-                          : t.registeredTotalMeta}
-                    </span>
-                  </>
-                ) : (
-                  <span className={styles.statMeta}>{t.statLoadError}</span>
-                )}
-              </div>
-
-              {/* Community fund + Issue Coins are not live in the MVP. Render an
-                  honest placeholder rather than a zero or an invented figure -
-                  no endpoint is called for these cards on purpose. */}
-              <ComingSoonStat
-                label={t.fundStatLabel}
-                note={t.fundStatNote}
-                locale={locale}
-              />
-              <ComingSoonStat
-                label={t.bagsStatLabel}
-                note={t.bagsStatNote}
-                locale={locale}
-              />
-            </div>
-          </motion.section>
-
-          {/* ===== Quick actions strip ===== */}
-          {activeInCity.length > 0 && (
-            <motion.section className={styles.cityCallout} {...reveal(0.1)}>
-              <div className={styles.cityMain}>
-                <span className={styles.cityKicker}>
-                  <span aria-hidden className={styles.kickerTick} />
-                  {t.activeInCityPrefix}
-                  {user?.municipality || t.cityFallbackYour} · {activeInCity.length}
-                </span>
-                <p className={styles.cityLine}>
-                  {activeInCity.length === 1
-                    ? t.cityLineSingle
-                    : `${activeInCity.length}${t.cityLinePluralSuffix}`}
-                </p>
-                <ul className={styles.cityList}>
-                  {activeInCity.slice(0, 3).map((v) => (
-                    <li key={v.id}>
-                      <button
-                        type="button"
-                        className={styles.cityItem}
-                        onClick={() => router.push(`${prefix}/votes/${v.id}`)}
-                      >
-                        <span aria-hidden>▍</span> {v.title}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <NewsButton
-                variant="red"
-                size="md"
-                onClick={() => router.push(`${prefix}/votes`)}
-              >
-                {t.allVotesCta}
-              </NewsButton>
-            </motion.section>
+        {/* Registered residents - real figures, never fabricated. */}
+        <Tile area="d" kind="paper" mark={5} className={styles.statCard}>
+          <Kicker>{t.communityKicker}</Kicker>
+          <span className={styles.statLabel}>{t.registeredLabel}</span>
+          {registrations ? (
+            <>
+              <span className={styles.statNum}>
+                {registrations.registeredTotal.toLocaleString(t.dateLocale)}
+              </span>
+              <span className={styles.statMeta}>
+                {registrations.registeredInMunicipality !== null
+                  ? `${t.registeredInCityPrefix}${registrations.registeredInMunicipality.toLocaleString(t.dateLocale)}${t.registeredInCityMid}${user?.municipality || t.cityFallbackYours}`
+                  : registrations.municipalityWithheld
+                    ? t.municipalityWithheld
+                    : t.registeredTotalMeta}
+              </span>
+            </>
+          ) : (
+            <span className={styles.statError}>{t.statLoadError}</span>
           )}
+        </Tile>
 
-          <motion.section className={styles.actionsStrip} {...reveal(0.12)}>
-            <NewsButton
-              variant="ink"
-              size="md"
-              onClick={() => router.push(`${prefix}/votes`)}
-            >
-              {t.viewActiveVotes}
-            </NewsButton>
-            <NewsButton
-              variant="outline"
-              size="md"
-              onClick={() => router.push(`${prefix}/votes/create`)}
-            >
-              {t.createVote}
-            </NewsButton>
-          </motion.section>
+        {/* Community fund + Issue Coins are not live in the MVP. Render an
+            honest placeholder rather than a zero or an invented figure -
+            no endpoint is called for these cards on purpose. */}
+        <Tile area="e" kind="paper" mark={6}>
+          <ComingSoonStat label={t.fundStatLabel} note={t.fundStatNote} locale={locale} />
+        </Tile>
+        <Tile area="f" kind="paper" mark={7}>
+          <ComingSoonStat label={t.bagsStatLabel} note={t.bagsStatNote} locale={locale} />
+        </Tile>
 
-          {/* ===== Tabbed ledger sections ===== */}
-          <motion.section className={styles.tabbed} {...reveal(0.16)}>
-            <Segmented<DashboardTab>
-              segments={t.tabs}
-              value={tab}
-              onChange={setTab}
-              variant="ink"
-              aria-label={t.sectionsAria}
-            />
+        <PlateTile area="tall" plate={plates.rail} mark={8} tall />
+      </Sheet>
 
-            {/* --- HISTORY --- */}
-            {tab === 'history' && (
-              <div className={styles.panel}>
-                <span className={styles.panelKicker}>
-                  <span aria-hidden className={styles.kickerTick} />
-                  {t.historyKicker}
-                </span>
-                {recentVotes.length === 0 ? (
-                  <div className={styles.emptyState}>
-                    <p className={styles.emptyText}>{t.historyEmpty}</p>
+      {/* ===== The ledger: the tabbed sections over the city's open votes ===== */}
+      <Sheet composition="column" label={t.sectionsAria}>
+        <Tile area="head" kind="paper" mark={1} className={styles.tabsHead}>
+          <Segmented<DashboardTab>
+            segments={t.tabs}
+            value={tab}
+            onChange={setTab}
+            variant="ink"
+            aria-label={t.sectionsAria}
+            className={styles.tabs}
+          />
+        </Tile>
+
+        <Tile area="strip" kind="paper" mark={2} className={styles.panel}>
+          {/* --- HISTORY --- */}
+          {tab === 'history' && (
+            <>
+              <Kicker>{t.historyKicker}</Kicker>
+              {recentVotes.length === 0 ? (
+                <div className={styles.emptyState}>
+                  {/* With the stats read failed, an empty list cannot be
+                      vouched for as "not voted yet": say the read failed. */}
+                  {stats === null ? (
+                    <p className={act.alert} role="status">
+                      {t.statLoadError}
+                    </p>
+                  ) : (
+                    <Lede>{t.historyEmpty}</Lede>
+                  )}
+                  <div className={act.actions}>
                     <NewsButton
                       variant="red"
                       size="md"
@@ -916,54 +886,51 @@ export default function DashboardPage() {
                       {t.startVoting}
                     </NewsButton>
                   </div>
-                ) : (
-                  <ul className={styles.recordList}>
-                    {recentVotes.map((vote) => (
-                      <li
-                        key={vote.id}
-                        className={styles.record}
-                        onClick={() => router.push(`${prefix}/votes/${vote.id}`)}
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            router.push(`${prefix}/votes/${vote.id}`);
-                          }
-                        }}
-                      >
-                        <div className={styles.recordMain}>
-                          <h3 className={styles.recordTitle}>{vote.title}</h3>
-                          <div className={styles.recordMeta}>
-                            <span className={styles.recordChoice}>
-                              {t.recordChoicePrefix}
-                              {vote.option}
-                            </span>
-                            <span className={styles.recordDate}>{vote.votedAt}</span>
-                          </div>
+                </div>
+              ) : (
+                <ul className={styles.recordList}>
+                  {recentVotes.map((vote) => (
+                    <li
+                      key={vote.id}
+                      className={styles.record}
+                      onClick={() => router.push(`${prefix}/votes/${vote.id}`)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          router.push(`${prefix}/votes/${vote.id}`);
+                        }
+                      }}
+                    >
+                      <div className={styles.recordMain}>
+                        <h3 className={styles.recordTitle}>{vote.title}</h3>
+                        <div className={styles.recordMeta}>
+                          <span className={styles.recordChoice}>
+                            {t.recordChoicePrefix}
+                            {vote.option}
+                          </span>
+                          <span className={styles.recordDate}>{vote.votedAt}</span>
                         </div>
-                        <span
-                          className={`${styles.recordStatus} ${styles[vote.status]}`}
-                        >
-                          {vote.status === 'active' ? t.statusActive : t.statusEnded}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
+                      </div>
+                      <span className={`${styles.recordStatus} ${styles[vote.status]}`}>
+                        {vote.status === 'active' ? t.statusActive : t.statusEnded}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
 
-            {/* --- CERTIFICATES --- */}
-            {tab === 'certificates' && (
-              <div className={styles.panel}>
-                <span className={styles.panelKicker}>
-                  <span aria-hidden className={styles.kickerTick} />
-                  {t.certsKicker}
-                </span>
-                {certificates.length === 0 ? (
-                  <div className={styles.emptyState}>
-                    <p className={styles.emptyText}>{t.certsEmpty}</p>
+          {/* --- CERTIFICATES --- */}
+          {tab === 'certificates' && (
+            <>
+              <Kicker>{t.certsKicker}</Kicker>
+              {certificates.length === 0 ? (
+                <div className={styles.emptyState}>
+                  <Lede>{t.certsEmpty}</Lede>
+                  <div className={act.actions}>
                     <NewsButton
                       variant="red"
                       size="md"
@@ -972,112 +939,156 @@ export default function DashboardPage() {
                       {t.toActiveVotes}
                     </NewsButton>
                   </div>
-                ) : (
-                  <div className={styles.certGrid}>
-                    {certificates.map((cert) => (
-                      <CertificateCard key={cert.id} cert={cert} />
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* --- COMMUNITY FUND --- */}
-            {/* UI-only. The fund is not live in the MVP, so the reader's
-                contribution ledger is deliberately NOT fetched or rendered
-                here - no totals, no rows, no zero balance. */}
-            {tab === 'fund' && (
-              <div className={styles.panel}>
-                <span className={styles.panelKicker}>
-                  <span aria-hidden className={styles.kickerTick} />
-                  {t.fundKicker}
-                </span>
-                <div className={styles.newsSoon}>
-                  <span aria-hidden className={styles.newsSoonMark}>●</span>
-                  <h3 className={styles.newsSoonTitle}>{t.soonTitle}</h3>
-                  <p className={styles.newsSoonText}>{t.fundSoonText}</p>
                 </div>
-              </div>
-            )}
-
-            {/* --- SETTINGS --- */}
-            {/* --- NEWS --- */}
-            {/* UI-only. There is deliberately no news backend, API, table or
-                sample article behind this: an empty promise is honest, an
-                invented headline is not. */}
-            {tab === 'news' && (
-              <div className={styles.panel}>
-                <span className={styles.panelKicker}>
-                  <span aria-hidden className={styles.kickerTick} />
-                  {t.newsKicker}
-                </span>
-                <div className={styles.newsSoon}>
-                  <span aria-hidden className={styles.newsSoonMark}>●</span>
-                  <h3 className={styles.newsSoonTitle}>{t.soonTitle}</h3>
-                  <p className={styles.newsSoonText}>{t.newsSoonText}</p>
-                </div>
-              </div>
-            )}
-
-            {tab === 'settings' && (
-              <div className={styles.panel}>
-                <span className={styles.panelKicker}>
-                  <span aria-hidden className={styles.kickerTick} />
-                  {t.settingsKicker}
-                </span>
-                <ul className={styles.settingsList}>
-                  {[
-                    {
-                      label: t.settingsProfile,
-                      meta: t.settingsProfileMeta,
-                      href: `${prefix}/settings/profile`,
-                    },
-                    {
-                      label: t.settingsMunicipality,
-                      meta: user?.municipality || t.settingsMunicipalityFallback,
-                      href: `${prefix}/settings/municipality`,
-                    },
-                    {
-                      label: t.settingsNotifications,
-                      meta: t.settingsNotificationsMeta,
-                      href: `${prefix}/settings/notifications`,
-                    },
-                    {
-                      label: t.settingsAccounts,
-                      meta: t.settingsAccountsMeta,
-                      href: `${prefix}/settings/social-connections`,
-                    },
-                  ].map((s) => (
-                    <li
-                      key={s.href}
-                      className={styles.settingsRow}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => router.push(s.href)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          router.push(s.href);
-                        }
-                      }}
-                    >
-                      <div className={styles.settingsText}>
-                        <span className={styles.settingsLabel}>{s.label}</span>
-                        <span className={styles.settingsMeta}>{s.meta}</span>
-                      </div>
-                      <span className={styles.settingsArrow} aria-hidden>
-                        {t.arrow}
-                      </span>
-                    </li>
+              ) : (
+                <div className={styles.certGrid}>
+                  {certificates.map((cert) => (
+                    <CertificateCard key={cert.id} cert={cert} />
                   ))}
-                </ul>
+                </div>
+              )}
+            </>
+          )}
+
+          {/* --- COMMUNITY FUND --- */}
+          {/* UI-only. The fund is not live in the MVP, so the reader's
+              contribution ledger is deliberately NOT fetched or rendered
+              here - no totals, no rows, no zero balance. */}
+          {tab === 'fund' && (
+            <>
+              <Kicker>{t.fundKicker}</Kicker>
+              <div className={styles.soon}>
+                <i aria-hidden className={act.dot} />
+                <TitleSm>{t.soonTitle}</TitleSm>
+                <Lede>{t.fundSoonText}</Lede>
               </div>
-            )}
-          </motion.section>
-          </div>
-        </div>
-      </main>
-      <Footer />
-    </>
+            </>
+          )}
+
+          {/* --- NEWS --- */}
+          {/* UI-only. There is deliberately no news backend, API, table or
+              sample article behind this: an empty promise is honest, an
+              invented headline is not. */}
+          {tab === 'news' && (
+            <>
+              <Kicker>{t.newsKicker}</Kicker>
+              <div className={styles.soon}>
+                <i aria-hidden className={act.dot} />
+                <TitleSm>{t.soonTitle}</TitleSm>
+                <Lede>{t.newsSoonText}</Lede>
+              </div>
+            </>
+          )}
+
+          {/* --- SETTINGS --- */}
+          {tab === 'settings' && (
+            <>
+              <Kicker>{t.settingsKicker}</Kicker>
+              <ul className={styles.settingsList}>
+                {[
+                  {
+                    label: t.settingsProfile,
+                    meta: t.settingsProfileMeta,
+                    href: `${prefix}/settings/profile`,
+                  },
+                  {
+                    label: t.settingsMunicipality,
+                    meta: user?.municipality || t.settingsMunicipalityFallback,
+                    href: `${prefix}/settings/municipality`,
+                  },
+                  {
+                    label: t.settingsNotifications,
+                    meta: t.settingsNotificationsMeta,
+                    href: `${prefix}/settings/notifications`,
+                  },
+                  {
+                    label: t.settingsAccounts,
+                    meta: t.settingsAccountsMeta,
+                    href: `${prefix}/settings/social-connections`,
+                  },
+                ].map((s) => (
+                  <li
+                    key={s.href}
+                    className={styles.settingsRow}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => router.push(s.href)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        router.push(s.href);
+                      }
+                    }}
+                  >
+                    <div className={styles.settingsText}>
+                      <span className={styles.settingsLabel}>{s.label}</span>
+                      <span className={styles.settingsMeta}>{s.meta}</span>
+                    </div>
+                    <span className={styles.settingsArrow} aria-hidden>
+                      {t.arrow}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </Tile>
+
+        {/* Open votes in the reader's own city, waiting for a ballot. An empty
+            read prints its own line rather than leaving the foot blank. */}
+        <Tile area="foot" kind="paper" mark={3} className={styles.city}>
+          <Kicker>
+            {t.activeInCityPrefix}
+            {user?.municipality || t.cityFallbackYour}
+            {activeInCity.length > 0 ? ` · ${activeInCity.length}` : null}
+          </Kicker>
+          {activeInCity.length > 0 ? (
+            <>
+              <p className={styles.cityLine}>
+                {activeInCity.length === 1
+                  ? t.cityLineSingle
+                  : `${activeInCity.length}${t.cityLinePluralSuffix}`}
+              </p>
+              <ul className={styles.cityList}>
+                {activeInCity.slice(0, 3).map((v) => (
+                  <li key={v.id}>
+                    <button
+                      type="button"
+                      className={styles.cityItem}
+                      onClick={() => router.push(`${prefix}/votes/${v.id}`)}
+                    >
+                      <i aria-hidden className={act.dot} />
+                      <span>{v.title}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className={act.actions}>
+                <NewsButton
+                  variant="red"
+                  size="md"
+                  onClick={() => router.push(`${prefix}/votes`)}
+                >
+                  {t.allVotesCta}
+                </NewsButton>
+              </div>
+            </>
+          ) : (
+            <>
+              <Lede>
+                {user?.municipality ? desk.cityEmpty(user.municipality) : desk.cityUnset}
+              </Lede>
+              <div className={act.actions}>
+                <Cta href={`${prefix}/votes`} tone="secondary" onward>
+                  {t.allVotesCta}
+                </Cta>
+              </div>
+            </>
+          )}
+        </Tile>
+
+        <PlateTile area="tall" plate={plates.plates[2] ?? plates.slab} mark={4} tall />
+      </Sheet>
+    </BentoMain>
   );
 }

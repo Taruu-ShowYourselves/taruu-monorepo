@@ -1,128 +1,38 @@
 'use client';
 
+/**
+ * The connect-social step after sign-up, printed in two bands
+ * (docs/SITE_BENTO.md §5): `split` carries the identity score and the way
+ * on, `column` the four sources that raise it. Presentation only: every
+ * hook, effect, redirect and handler is the flow's own.
+ */
+
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { CONNECT_SOCIAL_COPY } from '@sync/civic/press/ActAuth.copy';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { Arrow } from '@/components/press/bento/parts';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Tile } from '@/components/press/bento/Tile';
+import { BigFigure, Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
+import { FlowLoading, PlateTile } from '@/components/press/act/ActTiles';
 import { NewsButton } from '@/components/press/NewsButton';
 import { useAuth } from '@/providers/AuthProvider';
-import { getIdentityLevelLabel, IDENTITY_SCORE_MAX } from '@sync/shared';
-import { PressLoader } from '@/components/press/PressMachine';
+import { getIdentityLevelLabel, IDENTITY_SCORE_MAX, IDENTITY_SCORE_WEIGHTS } from '@sync/shared';
 import type { Locale } from '@/lib/i18n';
 import { localePrefix } from '@/lib/i18n';
+import act from '@/components/press/act/Act.module.css';
 import styles from './page.module.css';
 
-interface ConnectSocialCopy {
-  loading: string;
-  kicker: string;
-  titleLead: string;
-  titleRed: string;
-  standfirst: string;
-  scoreLabel: string;
-  levelLabel: string;
-  errors: { facebook: string; instagram: string; dismissLabel: string };
-  status: { connected: string; connect: string; connecting: string };
-  document: {
-    title: string;
-    meta: string;
-    ready: string;
-    pending: string;
-    rejected: string;
-    scan: string;
-  };
-  points: { google: string; social: string; socialMeta: string };
-  privacyNote: string;
-  continueApp: string;
-  continueWithout: string;
-  continueArrow: string;
-  skip: string;
-}
-
-const COPY: Record<Locale, ConnectSocialCopy> = {
-  he: {
-    loading: 'טוען…',
-    kicker: 'אימות זהות · IDENTITY',
-    titleLead: 'שפרו את',
-    titleRed: 'ציון הזהות.',
-    standfirst: 'חברו עוד רשתות חברתיות לאימות זהות מלא ולגישה לכל ההצבעות.',
-    scoreLabel: 'הציון הנוכחי שלכם',
-    levelLabel: 'רמה',
-    errors: {
-      facebook: 'שגיאה בהתחברות לפייסבוק',
-      instagram: 'שגיאה בהתחברות לאינסטגרם',
-      dismissLabel: 'סגור',
-    },
-    status: {
-      connected: 'מחובר',
-      connect: 'חברו',
-      connecting: 'מתחבר…',
-    },
-    document: {
-      title: 'סריקת תעודת זהות',
-      meta: 'אימות תעודה מלא, בעיבוד על המכשיר בלבד',
-      ready: 'מאומת',
-      pending: 'ממתין לבדיקה',
-      rejected: 'נדרשת סריקה מחדש',
-      scan: 'סרקו תעודה',
-    },
-    points: {
-      google: '+40 נקודות',
-      social: '+30 נקודות',
-      socialMeta: '+30 נקודות לציון',
-    },
-    privacyNote:
-      'אנחנו לא מפרסמים בשמכם ולא משתפים מידע. החיבור משמש לאימות זהות בלבד.',
-    continueApp: 'המשך לאפליקציה',
-    continueWithout: 'המשך בלי לחבר',
-    continueArrow: '←',
-    skip: 'אפשר לחבר גם אחר כך בהגדרות',
-  },
-  en: {
-    loading: 'Loading…',
-    kicker: 'Identity verification · IDENTITY',
-    titleLead: 'Raise your',
-    titleRed: 'identity score.',
-    standfirst:
-      'Connect additional social networks for full identity verification and access to every vote.',
-    scoreLabel: 'Your current score',
-    levelLabel: 'Level',
-    errors: {
-      facebook: 'Facebook connection failed',
-      instagram: 'Instagram connection failed',
-      dismissLabel: 'Close',
-    },
-    status: {
-      connected: 'Connected',
-      connect: 'Connect',
-      connecting: 'Connecting…',
-    },
-    document: {
-      title: 'ID scan',
-      meta: 'Full document verification, processed only on your device',
-      ready: 'Verified',
-      pending: 'Pending review',
-      rejected: 'Rescan required',
-      scan: 'Scan ID',
-    },
-    points: {
-      google: '+40 points',
-      social: '+30 points',
-      socialMeta: '+30 points toward your score',
-    },
-    privacyNote:
-      'We never post on your behalf and never share your information. The connection is used for identity verification only.',
-    continueApp: 'Continue to the app',
-    continueWithout: 'Continue without connecting',
-    continueArrow: '→',
-    skip: 'You can also connect later in Settings',
-  },
-};
+/** A source's points, as `IDENTITY_SCORE_WEIGHTS` counts them. */
+const pointsOf = (template: string, weight: number): string => template.replace('{n}', String(weight));
 
 export default function ConnectSocialPage() {
   const router = useRouter();
   const { locale: rawLocale } = useParams<{ locale: string }>();
   const locale: Locale = rawLocale === 'en' ? 'en' : 'he';
-  const t = COPY[locale];
+  const t = CONNECT_SOCIAL_COPY[locale];
   const { user, isAuthenticated, isLoading } = useAuth();
   const [connecting, setConnecting] = useState<string | null>(null);
   const [connectedPlatforms, setConnectedPlatforms] = useState<string[]>([]);
@@ -211,12 +121,7 @@ export default function ConnectSocialPage() {
   }, [isAuthenticated]);
 
   if (isLoading) {
-    return (
-      <div className={styles.loadingContainer}>
-        <PressLoader />
-        <p>{t.loading}</p>
-      </div>
-    );
+    return <FlowLoading page="sign-up-connect-social" label={t.loading} plate={BENTO_COPY[locale].rail} />;
   }
 
   const currentScore = user?.identityScore?.total || 40;
@@ -232,72 +137,101 @@ export default function ConnectSocialPage() {
           ? t.document.rejected
           : null;
 
-  return (
-    <>
-      <Header />
-      <main className={styles.main}>
-        <div className={styles.container}>
-          <header className={styles.head}>
-            <span className={styles.kicker}>
-              <span aria-hidden className={styles.kickerTick} />
-              {t.kicker}
-            </span>
-            <h1 className={styles.title}>
-              {t.titleLead} <span className={styles.red}>{t.titleRed}</span>
-            </h1>
-            <p className={styles.standfirst}>{t.standfirst}</p>
-          </header>
+  const plates = BENTO_COPY[locale];
+  const documentDone = documentStatus === 'verified' || documentStatus === 'pending_review';
 
-          {/* Current score */}
-          <section className={styles.scoreCard}>
-            <div className={styles.scoreHeader}>
-              <span className={styles.scoreLabel}>{t.scoreLabel}</span>
-              <span className={styles.scoreBadge}>
-                {currentScore}/{IDENTITY_SCORE_MAX}
-              </span>
-            </div>
-            <div className={styles.progressBar}>
-              <div
-                className={styles.progressFill}
+  return (
+    <BentoMain page="sign-up-connect-social">
+      <Sheet composition="split" label={t.kicker}>
+        <Tile area="slab" kind="paper" mark={1} className={styles.desk}>
+          <Tag dot>{t.kicker}</Tag>
+          <Display className={styles.title}>
+            {t.titleLead} <span className={act.red}>{t.titleRed}</span>
+          </Display>
+          <Lede className={styles.standfirst}>{t.standfirst}</Lede>
+
+          <div className={styles.score}>
+            <Kicker>{t.scoreLabel}</Kicker>
+            <BigFigure>
+              {currentScore}/{IDENTITY_SCORE_MAX}
+            </BigFigure>
+            <div className={styles.track} aria-hidden>
+              <span
+                className={styles.fill}
                 style={{ inlineSize: `${(currentScore / IDENTITY_SCORE_MAX) * 100}%` }}
-                aria-hidden
               />
             </div>
-            <span className={styles.levelText}>{t.levelLabel} · {currentLevel}</span>
-          </section>
+            <p className={styles.level}>
+              {t.levelLabel} · {currentLevel}
+            </p>
+          </div>
+        </Tile>
 
-          {/* Error */}
-          {connectionError && (
-            <div className={styles.errorMessage} role="alert">
-              <span aria-hidden className={styles.errorGlyph}>
-                ✕
-              </span>
-              <p>{connectionError}</p>
+        <PlateTile area="a" plate={plates.rail} mark={2} />
+
+        <Tile area="text" kind="paper" mark={3} className={styles.text}>
+          {connectionError ? (
+            <div className={`${act.alert} ${styles.alert}`} role="alert">
+              <span aria-hidden>✕</span>
+              <p className={styles.alertText}>{connectionError}</p>
               <button
-                className={styles.dismissError}
+                type="button"
+                className={styles.dismiss}
                 onClick={() => setConnectionError(null)}
                 aria-label={t.errors.dismissLabel}
               >
                 ✕
               </button>
             </div>
+          ) : (
+            <p className={styles.privacy}>
+              <i className={act.dot} aria-hidden />
+              {t.privacyNote}
+            </p>
           )}
+        </Tile>
 
-          {/* Social platforms */}
-          <ul className={styles.platforms}>
-            <li className={`${styles.row} ${documentStatus === 'verified' ? styles.connected : ''}`}>
-              <div className={styles.rowInfo}>
-                <span className={styles.rowIcon} aria-hidden>{locale === 'he' ? 'ת״ז' : 'ID'}</span>
-                <div className={styles.rowText}>
-                  <h3>{t.document.title}</h3>
-                  <p className={styles.rowMeta}>
-                    {documentLabel ?? t.document.meta}
-                  </p>
-                </div>
-              </div>
-              <div className={styles.rowStatus}>
-                {documentStatus === 'verified' || documentStatus === 'pending_review' ? (
-                  <span className={styles.statusOn}>
+        <Tile area="b" kind="ink" mark={4} className={styles.next}>
+          <Kicker>{t.next}</Kicker>
+          <p className={styles.nextLine}>{t.nextLine}</p>
+          <div className={act.actions}>
+            <NewsButton
+              variant="red"
+              size="lg"
+              className={styles.primaryBtn}
+              onClick={handleContinue}
+              trailing={<Arrow />}
+            >
+              {connectedPlatforms.length > 0 ? t.continueApp : t.continueWithout}
+            </NewsButton>
+            {connectedPlatforms.length === 0 && (
+              <button type="button" className={styles.skip} onClick={handleSkip}>
+                {t.skip}
+              </button>
+            )}
+          </div>
+        </Tile>
+      </Sheet>
+
+      <Sheet composition="column" label={t.sources.kicker}>
+        <Tile area="head" kind="bare" mark={1} className={styles.head}>
+          <Kicker>{t.sources.kicker}</Kicker>
+          <Title>{t.sources.title}</Title>
+        </Tile>
+
+        <Tile area="strip" kind="bare" mark={2}>
+          <ul className={styles.sources}>
+            <li className={styles.source} data-on={documentStatus === 'verified' || undefined}>
+              <span className={styles.glyph} aria-hidden>
+                {t.document.glyph}
+              </span>
+              <TitleSm>{t.document.title}</TitleSm>
+              <p className={styles.meta}>
+                {documentStatus === 'rejected' ? t.document.rejected : t.document.meta}
+              </p>
+              <div className={styles.state}>
+                {documentDone ? (
+                  <span className={styles.on}>
                     <span aria-hidden>{documentStatus === 'verified' ? '✓ ' : '⧗ '}</span>
                     {documentLabel}
                   </span>
@@ -313,48 +247,37 @@ export default function ConnectSocialPage() {
               </div>
             </li>
 
-            {/* Google - already connected */}
-            <li className={`${styles.row} ${styles.connected}`}>
-              <div className={styles.rowInfo}>
-                <span className={`${styles.rowIcon} ${styles.google}`} aria-hidden>
-                  G
-                </span>
-                <div className={styles.rowText}>
-                  <h3>Google</h3>
-                  <p className={styles.rowMeta}>{t.status.connected}</p>
-                </div>
-              </div>
-              <div className={styles.rowStatus}>
-                <span className={styles.statusOn}>
+            <li className={styles.source} data-on>
+              <span className={styles.glyph} aria-hidden>
+                G
+              </span>
+              <TitleSm>Google</TitleSm>
+              <p className={styles.meta}>{pointsOf(t.points.google, IDENTITY_SCORE_WEIGHTS.google)}</p>
+              <div className={styles.state}>
+                <span className={styles.on}>
                   <span aria-hidden>✓ </span>
                   {t.status.connected}
                 </span>
-                <span className={styles.points}>{t.points.google}</span>
               </div>
             </li>
 
-            {/* Facebook */}
-            <li className={`${styles.row} ${facebookConnected ? styles.connected : ''}`}>
-              <div className={styles.rowInfo}>
-                <span className={`${styles.rowIcon} ${styles.facebook}`} aria-hidden>
-                  f
-                </span>
-                <div className={styles.rowText}>
-                  <h3>Facebook</h3>
-                  <p className={styles.rowMeta}>
-                    {facebookConnected ? t.status.connected : t.points.socialMeta}
-                  </p>
-                </div>
-              </div>
-              <div className={styles.rowStatus}>
+            <li className={styles.source} data-on={facebookConnected || undefined}>
+              <span className={styles.glyph} aria-hidden>
+                f
+              </span>
+              <TitleSm>Facebook</TitleSm>
+              <p className={styles.meta}>
+                {pointsOf(
+                  facebookConnected ? t.points.social : t.points.socialMeta,
+                  IDENTITY_SCORE_WEIGHTS.facebook
+                )}
+              </p>
+              <div className={styles.state}>
                 {facebookConnected ? (
-                  <>
-                    <span className={styles.statusOn}>
-                      <span aria-hidden>✓ </span>
-                      {t.status.connected}
-                    </span>
-                    <span className={styles.points}>{t.points.social}</span>
-                  </>
+                  <span className={styles.on}>
+                    <span aria-hidden>✓ </span>
+                    {t.status.connected}
+                  </span>
                 ) : (
                   <NewsButton
                     variant="ink"
@@ -368,30 +291,25 @@ export default function ConnectSocialPage() {
               </div>
             </li>
 
-            {/* Instagram */}
-            <li className={`${styles.row} ${instagramConnected ? styles.connected : ''}`}>
-              <div className={styles.rowInfo}>
-                <span className={`${styles.rowIcon} ${styles.instagram}`} aria-hidden>
-                  <svg viewBox="0 0 24 24" fill="currentColor" width="24" height="24">
-                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
-                  </svg>
-                </span>
-                <div className={styles.rowText}>
-                  <h3>Instagram</h3>
-                  <p className={styles.rowMeta}>
-                    {instagramConnected ? t.status.connected : t.points.socialMeta}
-                  </p>
-                </div>
-              </div>
-              <div className={styles.rowStatus}>
+            <li className={styles.source} data-on={instagramConnected || undefined}>
+              <span className={styles.glyph} aria-hidden>
+                <svg viewBox="0 0 24 24" fill="currentColor" className={styles.glyphMark}>
+                  <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
+                </svg>
+              </span>
+              <TitleSm>Instagram</TitleSm>
+              <p className={styles.meta}>
+                {pointsOf(
+                  instagramConnected ? t.points.social : t.points.socialMeta,
+                  IDENTITY_SCORE_WEIGHTS.instagram
+                )}
+              </p>
+              <div className={styles.state}>
                 {instagramConnected ? (
-                  <>
-                    <span className={styles.statusOn}>
-                      <span aria-hidden>✓ </span>
-                      {t.status.connected}
-                    </span>
-                    <span className={styles.points}>{t.points.social}</span>
-                  </>
+                  <span className={styles.on}>
+                    <span aria-hidden>✓ </span>
+                    {t.status.connected}
+                  </span>
                 ) : (
                   <NewsButton
                     variant="ink"
@@ -405,35 +323,17 @@ export default function ConnectSocialPage() {
               </div>
             </li>
           </ul>
+        </Tile>
 
-          {/* Privacy note */}
-          <div className={styles.info}>
-            <span aria-hidden className={styles.infoGlyph}>
-              ■
-            </span>
-            <p>{t.privacyNote}</p>
-          </div>
+        <Tile area="foot" kind="paper" mark={3} className={styles.foot}>
+          <p className={act.note}>{t.sources.settingsNote}</p>
+          <Cta href={`${localePrefix(locale)}/settings/social-connections`} tone="secondary" onward>
+            {t.sources.settingsCta}
+          </Cta>
+        </Tile>
 
-          {/* Actions */}
-          <div className={styles.actions}>
-            <NewsButton
-              variant="red"
-              size="lg"
-              className={styles.primaryBtn}
-              onClick={handleContinue}
-              trailing={<span aria-hidden>{t.continueArrow}</span>}
-            >
-              {connectedPlatforms.length > 0 ? t.continueApp : t.continueWithout}
-            </NewsButton>
-            {connectedPlatforms.length === 0 && (
-              <button className={styles.skipButton} onClick={handleSkip}>
-                {t.skip}
-              </button>
-            )}
-          </div>
-        </div>
-      </main>
-      <Footer />
-    </>
+        <PlateTile area="tall" plate={plates.plates[2]} mark={4} tall />
+      </Sheet>
+    </BentoMain>
   );
 }

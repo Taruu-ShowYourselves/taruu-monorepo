@@ -1,297 +1,237 @@
-/* Connect-social - press list of social-connect rows. Brutalist Tech-Press. */
+/*
+ * The connect-social step's inner layout (docs/SITE_BENTO.md §5). The
+ * sheets, tiles, type and actions are the kit's; this sets only what sits
+ * inside them: the score and its dotted track, the four source cards, the
+ * alert's dismiss, and the way on.
+ */
 
-.main {
-  background: var(--np-paper);
-  min-height: 60vh;
-  padding-block: var(--space-10) var(--space-16);
-}
+/* ---- sheet 1: the score -------------------------------------------------- */
 
-.container {
-  inline-size: 100%;
-  max-inline-size: 40rem;
-  margin-inline: auto;
-  padding-inline: var(--space-4);
-}
-
-.head {
-  margin-block-end: var(--space-8);
-}
-
-.kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--np-red);
-}
-.kickerTick {
-  inline-size: 0.7em;
-  block-size: 0.7em;
-  background: var(--np-red);
+.desk {
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-8);
 }
 
 .title {
-  font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: clamp(var(--text-4xl), 5.5vw, var(--text-8xl));
-  line-height: 0.88;
-  letter-spacing: -0.04em;
-  color: var(--np-ink);
-  margin-block: var(--space-3) var(--space-3);
-  overflow-wrap: break-word;
-}
-.red {
-  color: var(--np-red);
+  margin-block-start: var(--space-2);
 }
 
 .standfirst {
-  font-family: var(--np-font-body);
-  font-size: clamp(var(--text-base), 0.5vw + 0.9rem, var(--text-lg));
-  line-height: 1.5;
+  max-inline-size: 52ch;
+  font-size: var(--text-base);
+}
+
+.score {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-4);
+  border-block-start: var(--np-rule-hair) solid var(--bento-hair);
+}
+
+/* The track prints as a row of dots; the score inks them red from the start. */
+.track,
+.fill {
+  background-image: radial-gradient(circle, var(--dot) 0 32%, transparent 36%);
+  background-size: var(--space-3) var(--space-3);
+  background-repeat: repeat-x;
+}
+
+.track {
+  --dot: var(--np-ink-faint);
+  position: relative;
+  block-size: var(--space-3);
+  max-inline-size: 36rem;
+}
+
+.fill {
+  --dot: var(--np-red);
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+}
+
+/* Anchor the dots at the reading start so the fill sits on the track's dots. */
+.track:dir(rtl),
+.fill:dir(rtl) {
+  background-position: right center;
+}
+
+.level {
+  margin: 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
   color: var(--np-ink-soft);
+}
+
+/* The alert or the privacy note. */
+.text {
+  justify-content: center;
+}
+
+.alert {
+  align-items: center;
+}
+
+.alertText {
+  flex: 1 1 auto;
   margin: 0;
 }
 
-/* Score card */
-.scoreCard {
-  background: var(--np-paper-box);
-  border: var(--np-rule) solid var(--np-ink);
-  padding: var(--space-5);
-  margin-block-end: var(--space-6);
+.dismiss {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--space-11);
+  block-size: var(--space-11);
+  margin-block: calc(-1 * var(--space-2));
+  margin-inline-end: calc(-1 * var(--space-2));
+  padding: 0;
+  border: 0;
+  border-radius: var(--bento-cut);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
-.scoreHeader {
+
+.dismiss:hover {
+  background: var(--np-paper-box);
+}
+
+.privacy {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: var(--space-3);
-  margin-block-end: var(--space-3);
+  max-inline-size: 48ch;
+  margin: 0;
+  font-family: var(--np-font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-snug);
+  color: var(--np-ink);
+  text-wrap: pretty;
 }
-.scoreLabel {
-  font-family: var(--np-font-mono);
+
+/* The way on, on ink. */
+.next {
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.nextLine {
+  margin: 0;
+  font-family: var(--np-font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+}
+
+.primaryBtn {
+  flex: 1 1 auto;
+}
+
+.skip {
+  min-block-size: var(--space-11);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
   font-size: var(--text-sm);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--np-ink-soft);
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: var(--np-red);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
 }
-.scoreBadge {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xl);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: var(--np-red);
+
+/* ---- sheet 2: the sources ------------------------------------------------ */
+
+.head {
+  gap: var(--space-2);
 }
-.progressBar {
-  block-size: 0.75rem;
-  background: var(--np-paper-2);
-  border: var(--np-rule-hair) solid var(--np-ink);
+
+.sources {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--bento-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.progressFill {
-  block-size: 100%;
+
+.source {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--bento-radius);
+  background: var(--np-paper-box);
+  box-shadow: inset 0 0 0 var(--np-rule-hair) var(--bento-hair);
+}
+
+/* A source's glyph, printed in ink; a counted source takes the red. */
+.glyph {
+  display: grid;
+  place-items: center;
+  inline-size: var(--space-10);
+  block-size: var(--space-10);
+  border-radius: var(--np-radius-pill);
+  background: var(--np-ink);
+  color: var(--np-paper);
+  font-family: var(--np-font-display);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-extrabold);
+}
+
+.source[data-on] .glyph {
   background: var(--np-red);
 }
-.levelText {
-  display: block;
-  margin-block-start: var(--space-3);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  letter-spacing: 0.06em;
+
+.glyphMark {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+}
+
+.meta {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
   color: var(--np-ink-soft);
 }
 
-/* Error */
-.errorMessage {
+/* The status or the action sits at the card's foot. */
+.state {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  background: var(--np-paper);
-  border: var(--np-rule) solid var(--np-red);
-  padding: var(--space-3) var(--space-4);
-  margin-block-end: var(--space-6);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  color: var(--np-red-ink);
-}
-.errorMessage p {
-  margin: 0;
-  flex: 1;
-  line-height: 1.4;
-}
-.errorGlyph {
-  color: var(--np-red);
-  font-weight: 800;
-}
-.dismissError {
-  background: transparent;
-  border: 0;
-  color: var(--np-ink);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-base);
-  cursor: pointer;
-  line-height: 1;
-}
-.dismissError:hover {
-  color: var(--np-red);
+  margin-block-start: auto;
+  padding-block-start: var(--space-2);
+  min-block-size: var(--space-11);
 }
 
-/* Rows */
-.platforms {
-  list-style: none;
-  margin: 0 0 var(--space-6);
-  padding: 0;
-  border: var(--np-rule) solid var(--np-ink);
-  background: var(--np-paper-box);
-}
-.row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-  padding: var(--space-4) var(--space-5);
-  border-block-start: var(--np-rule-hair) solid var(--np-ink);
-}
-.platforms > .row:first-child {
-  border-block-start: 0;
-}
-.rowInfo {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-inline-size: 0;
-}
-.rowIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  flex-shrink: 0;
-  font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: var(--text-lg);
-  color: var(--np-paper);
-  background: var(--np-ink);
-  border: var(--np-rule) solid var(--np-ink);
-}
-.rowText h3 {
-  font-family: var(--np-font-display);
-  font-weight: 800;
-  font-size: var(--text-lg);
-  color: var(--np-ink);
-  margin: 0;
-  line-height: 1.1;
-}
-.rowMeta {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  color: var(--np-ink-faint);
-  margin: var(--space-1) 0 0;
-}
-.rowStatus {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-.statusOn {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: var(--np-ink);
-}
-.points {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--np-red);
+.on {
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--np-red-text);
 }
 
-/* Info note */
-.info {
-  display: flex;
+.foot {
+  gap: var(--space-3);
   align-items: flex-start;
-  gap: var(--space-3);
-  border-block: var(--np-rule-hair) solid var(--np-ink);
-  padding-block: var(--space-4);
-  margin-block-end: var(--space-8);
-}
-.info p {
-  margin: 0;
-  font-family: var(--np-font-body);
-  font-size: var(--text-base);
-  line-height: 1.45;
-  color: var(--np-ink-soft);
-}
-.infoGlyph {
-  color: var(--np-red);
-  font-size: 0.7em;
-  line-height: 1.6;
-  flex-shrink: 0;
 }
 
-/* Actions */
-.actions {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-3);
-}
-.primaryBtn {
-  inline-size: 100%;
-}
-.skipButton {
-  align-self: center;
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--np-ink-faint);
-  background: transparent;
-  border: 0;
-  padding: var(--space-2);
-  cursor: pointer;
-}
-.skipButton:hover {
-  color: var(--np-red);
-}
-
-/* Loading */
-.loadingContainer {
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-  background: var(--np-paper);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  letter-spacing: 0.08em;
-  color: var(--np-ink-soft);
-}
-.spinner {
-  inline-size: 2rem;
-  block-size: 2rem;
-  border: var(--np-rule) solid var(--np-ink);
-  border-block-start-color: var(--np-red);
-  animation: spin 0.8s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+@media (max-width: 60rem) {
+  .desk {
+    padding: var(--bento-tile-pad);
   }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation: none;
+  .sources {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

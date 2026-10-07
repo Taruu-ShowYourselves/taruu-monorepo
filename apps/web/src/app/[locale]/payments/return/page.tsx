@@ -1,9 +1,16 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
+import { useParams, useRouter } from 'next/navigation';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { PAYMENT_RETURN_COPY } from '@sync/civic/press/ActVote.copy';
 import { NewsButton } from '@/components/press';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Tile } from '@/components/press/bento/Tile';
+import { Cta, Kicker, Lede, Tag, Title } from '@/components/press/bento/type';
+import { PlateTile } from '@/components/press/act/ActTiles';
+import { localePrefix, type Locale } from '@/lib/i18n';
+import act from '@/components/press/act/Act.module.css';
 import styles from './page.module.css';
 
 /**
@@ -19,32 +26,52 @@ import styles from './page.module.css';
  * its failure URL and this page has never read it, so a declined participation
  * payment sees the acknowledgement below. Fixing that is a real improvement to
  * the participation flow and belongs with it, not here.
+ *
+ * Printed as a short `split` (docs/SITE_BENTO.md §5): the acknowledgement and
+ * the way on in the slab, the plate beside it, where the reader came from and
+ * the refund policy below.
  */
 export default function PaymentReturnPage() {
   const router = useRouter();
+  const { locale: rawLocale } = useParams<{ locale: string }>();
+  const locale: Locale = rawLocale === 'en' ? 'en' : 'he';
+  const t = PAYMENT_RETURN_COPY[locale];
+  const bento = BENTO_COPY[locale];
 
   return (
-    <>
-      <Header />
-      <main className={styles.page}>
-        <div className={styles.inner}>
-          <span className={styles.kicker}>
-            <span aria-hidden className={styles.kickerTick} />
-            התקבל · RECEIVED
-          </span>
-          <h1 className={styles.headline}>
-            התשלום <span className={styles.red}>התקבל.</span>
-          </h1>
-          <p className={styles.standfirst}>תודה. אפשר להמשיך מהלוח האישי.</p>
+    <BentoMain page="payments-return">
+      <Sheet composition="split" label={t.kicker}>
+        <Tile area="slab" kind="paper" mark={1} className={styles.desk}>
+          <Tag dot>{t.kicker}</Tag>
+          <Title as="h1" className={styles.title}>
+            {t.titleLead} <span className={act.red}>{t.titleRed}</span>
+          </Title>
+          <Lede className={styles.standfirst}>{t.standfirst}</Lede>
 
-          <div className={styles.actions}>
+          <div className={act.actions}>
             <NewsButton variant="red" size="lg" onClick={() => router.push('/dashboard')}>
-              ללוח שלי
+              {t.boardCta}
             </NewsButton>
           </div>
-        </div>
-      </main>
-      <Footer />
-    </>
+        </Tile>
+
+        <PlateTile area="a" plate={bento.rail} mark={2} />
+
+        <Tile area="text" kind="paper" mark={3} className={styles.where}>
+          <Kicker>{t.whereKicker}</Kicker>
+          <Lede>{t.whereBody}</Lede>
+          <Cta href={`${localePrefix(locale)}/${bento.primaryCta.href}`} tone="secondary" onward>
+            {bento.primaryCta.label}
+          </Cta>
+        </Tile>
+
+        <Tile area="b" kind="ink" mark={4} className={styles.refund}>
+          <Kicker>{t.refundKicker}</Kicker>
+          <Cta href={`${localePrefix(locale)}/refund`} tone="secondary" onward>
+            {t.refundCta}
+          </Cta>
+        </Tile>
+      </Sheet>
+    </BentoMain>
   );
 }

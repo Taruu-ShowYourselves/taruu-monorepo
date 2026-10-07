@@ -1,257 +1,204 @@
-.page {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  background: #fafafa;
+/*
+ * The security desk's own inner layout. The shared settings print
+ * (../Settings.module.css) sets the slab, head and shelf; the kit sets the
+ * actions (`ctaClass`).
+ */
+
+/*
+ * The page is Hebrew-only and reads right to left in both locales; the
+ * wrapper only carries `dir`. The print's locale copy sits in <bdi>.
+ */
+.flow {
+  display: contents;
 }
 
-.main {
-  flex: 1;
-  width: 100%;
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 32px 20px 64px;
-}
-
-.title {
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: #171717;
-  margin: 0 0 20px;
-}
-
-.recoveryBanner {
-  background: #fef3c7;
-  border: 1px solid #f59e0b;
-  color: #78350f;
-  border-radius: 8px;
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  font-size: 0.92rem;
-}
-
-.notice {
-  background: #ecfdf5;
-  border: 1px solid #10b981;
-  color: #064e3b;
-  border-radius: 8px;
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  font-size: 0.92rem;
-}
-
-.errorBox {
-  background: #fef2f2;
-  border: 1px solid #ef4444;
-  color: #7f1d1d;
-  border-radius: 8px;
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  font-size: 0.92rem;
-}
-
-.card {
-  background: #ffffff;
-  border: 1px solid #e5e5e5;
-  border-radius: 12px;
-  padding: 24px;
-  margin-bottom: 20px;
-}
-
-.cardTitle {
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #171717;
-  margin: 0 0 12px;
-}
-
-.scoreRow {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 8px;
-}
-
-.scoreValue {
-  font-size: 1.4rem;
-  font-weight: 700;
-  color: #171717;
-  font-variant-numeric: tabular-nums;
-}
-
-.scoreBar {
-  flex: 1;
-  height: 8px;
-  background: #e5e5e5;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.scoreFill {
-  height: 100%;
-  background: #171717;
-  border-radius: 4px;
+.lede {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: var(--leading-relaxed);
 }
 
 .muted {
-  color: #737373;
-  font-size: 0.9rem;
-  margin: 4px 0;
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  color: var(--np-ink-soft);
+}
+
+/* ---- banners ----------------------------------------------------------- */
+
+.recoveryBanner,
+.notice {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--bento-cut);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-snug);
+}
+
+/* Signed in with a recovery code: the one red ground on the page. */
+.recoveryBanner {
+  background: var(--np-red);
+  color: var(--np-paper);
+}
+
+.notice {
+  border: var(--np-rule) solid var(--np-ink);
+  background: var(--np-paper);
+}
+
+/* ---- two-step verification -------------------------------------------- */
+
+.mfa {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding-block-start: var(--space-5);
+  border-block-start: var(--np-rule) solid var(--np-ink);
 }
 
 .statusOn {
-  color: #065f46;
-  font-weight: 600;
-  margin: 0 0 4px;
+  margin: 0;
 }
 
-.buttonRow {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-  flex-wrap: wrap;
-}
-
-.primaryButton {
-  background: #171717;
-  color: #ffffff;
-  border: none;
-  border-radius: 8px;
-  padding: 10px 20px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.secondaryButton {
-  background: #f5f5f5;
-  color: #171717;
-  border: 1px solid #d4d4d4;
-  border-radius: 8px;
-  padding: 10px 20px;
-  cursor: pointer;
-}
-
-.dangerButton {
-  background: #ffffff;
-  color: #b91c1c;
-  border: 1px solid #fca5a5;
-  border-radius: 8px;
-  padding: 10px 20px;
-  cursor: pointer;
-}
-
-.primaryButton:disabled,
-.secondaryButton:disabled,
-.dangerButton:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.smallPrint {
-  color: #a3a3a3;
-  font-size: 0.8rem;
-  margin: 10px 0 0;
+/* Disabling is the one destructive action: its words print red. */
+.mfa button.danger {
+  color: var(--np-red-text);
 }
 
 .enrollFlow {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  gap: var(--space-4);
+  inline-size: 100%;
 }
 
 .qrWrap {
   display: flex;
   justify-content: center;
-  padding: 12px;
-  background: #ffffff;
+  justify-self: start;
+  padding: var(--space-4);
+  border-radius: var(--bento-cut);
+  background: var(--np-paper);
+  box-shadow: inset 0 0 0 var(--np-rule-hair) var(--bento-hair);
 }
 
 .secret {
   display: block;
+  padding: var(--space-3);
+  border: var(--np-rule-hair) dashed var(--np-ink-soft);
+  border-radius: var(--bento-cut);
+  background: var(--np-paper-2);
+  font-family: var(--np-font-mono);
+  font-size: var(--text-sm);
+  letter-spacing: var(--tracking-widest);
   text-align: center;
-  background: #f5f5f5;
-  border: 1px dashed #d4d4d4;
-  border-radius: 8px;
-  padding: 10px;
-  font-size: 0.9rem;
-  letter-spacing: 0.15em;
-  word-break: break-all;
+  overflow-wrap: anywhere;
   user-select: all;
 }
 
 .confirmForm {
   display: flex;
-  gap: 8px;
-  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
 }
 
 .codeInput {
-  font-size: 1.2rem;
-  letter-spacing: 0.3em;
+  inline-size: var(--space-44);
+  min-block-size: var(--space-11);
+  padding: var(--space-2) var(--space-3);
+  border: var(--np-rule) solid var(--np-ink);
+  border-radius: var(--bento-cut);
+  background: var(--np-paper);
+  color: var(--np-ink);
+  font-family: var(--np-font-mono);
+  font-size: var(--text-lg);
+  letter-spacing: var(--tracking-widest);
   text-align: center;
-  padding: 10px;
-  border: 1px solid #d4d4d4;
-  border-radius: 8px;
-  width: 160px;
   font-variant-numeric: tabular-nums;
 }
 
-.eventList {
-  list-style: none;
+/* ---- the score, under the slab ---------------------------------------- */
+
+.score {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.scoreValue {
   margin: 0;
-  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.scoreBar {
+  block-size: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--np-radius-pill);
+  background: var(--np-paper-2);
+}
+
+.scoreFill {
+  block-size: 100%;
+  border-radius: var(--np-radius-pill);
+  background: var(--np-ink);
+}
+
+/* ---- recent events ----------------------------------------------------- */
+
+.events {
+  gap: var(--space-2);
 }
 
 .eventRow {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid #f5f5f5;
-  font-size: 0.9rem;
-  color: #404040;
+  flex-wrap: wrap;
 }
 
-.eventRow:last-child {
-  border-bottom: none;
+.eventLabel {
+  flex: 1;
+  min-inline-size: 0;
 }
 
 .eventTime {
-  color: #a3a3a3;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  color: var(--np-ink-faint);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
+/* ---- the one-time recovery codes -------------------------------------- */
+
 .codesBackdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.45);
+  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 100;
-  padding: 24px;
+  padding: var(--space-6);
+  background: color-mix(in srgb, var(--np-ink) 45%, transparent);
 }
 
 .codesDialog {
-  width: 100%;
-  max-width: 440px;
-  background: #ffffff;
-  border-radius: 12px;
-  padding: 28px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
+  inline-size: min(100%, 28rem);
+  padding: var(--space-6);
+  border-radius: var(--bento-radius);
+  background: var(--np-paper-box);
+  box-shadow: var(--np-shadow-float);
 }
 
 .codesGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  background: #f5f5f5;
-  border-radius: 8px;
-  padding: 14px;
-  font-size: 0.85rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--bento-cut);
+  background: var(--np-paper-2);
+  font-family: var(--np-font-mono);
+  font-size: var(--text-sm);
   text-align: center;
   user-select: all;
 }
@@ -259,7 +206,13 @@
 .ackRow {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.9rem;
-  color: #404040;
+  gap: var(--space-2);
+  min-block-size: var(--space-11);
+  font-size: var(--text-sm);
+}
+
+.ackRow input {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+  accent-color: var(--np-ink);
 }

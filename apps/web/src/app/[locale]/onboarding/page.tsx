@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { safeRedirect } from '@/lib/safeRedirect';
 import { useAuth } from '@/providers/AuthProvider';
@@ -10,10 +10,17 @@ import { NewsButton } from '@/components/press/NewsButton';
 import { PressInput } from '@/components/press/PressInput/PressInput';
 import { Stepper } from '@/components/press/Stepper/Stepper';
 import { MUNICIPALITIES } from '@sync/shared';
-import { cn } from '@/lib/cn';
 import { chime, primeChime } from '@/lib/feedback/chime';
-import { PressLoader } from '@/components/press/PressMachine';
 import { easings } from '@sync/design-tokens/animations';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { ONBOARDING_DESK_COPY } from '@sync/civic/press/ActDesk.copy';
+import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { Display, Kicker, Lede, Tag, TitleSm } from '@/components/press/bento/type';
+import { FlowLoading, PlateTile } from '@/components/press/act/ActTiles';
+import type { Locale } from '@/lib/i18n';
+import act from '@/components/press/act/Act.module.css';
 import styles from './page.module.css';
 
 const STEPS = [
@@ -39,6 +46,10 @@ export default function OnboardingPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const reduced = useReducedMotion();
+  // The flow's own lines are Hebrew; the print's rail is set by the segment.
+  const params = useParams<{ locale?: string }>();
+  const locale: Locale = params?.locale === 'en' ? 'en' : 'he';
+  const desk = ONBOARDING_DESK_COPY[locale];
 
   /* Step-swap choreography: the outgoing sheet lifts away, the incoming one
      settles from below. Under reduced motion the props vanish and, with no
@@ -104,237 +115,222 @@ export default function OnboardingPage() {
 
   // Show loading while checking auth
   if (isLoading) {
-    return (
-      <div className={styles.loadingContainer}>
-        <span className={styles.loadingWordmark}>תַּרְאוּ.</span>
-        <span className={styles.loadingKicker}>קליטת חבר · ONBOARDING</span>
-        <PressLoader />
-        <p>טוען…</p>
-      </div>
-    );
+    return <FlowLoading page="onboarding" label="טוען…" plate={BENTO_COPY[locale].slab} />;
   }
 
+  // The rail follows the stepper: what this step does and why it is asked.
+  const rail = desk.steps[Math.min(Math.max(step - 1, 0), STEPS.length - 1)] ?? desk.steps[0];
+
   return (
-    <div className={styles.field}>
-      <div className={styles.desk}>
-        <span className={styles.wordmark}>תַּרְאוּ</span>
+    <BentoMain page="onboarding">
+      <Sheet composition="notch" label="קליטת חבר · ONBOARDING">
+        <Tile area="slab" kind="paper" mark={1} className={styles.desk}>
+          <Stepper steps={STEPS} current={step - 1} className={styles.stepper} />
 
-        <Stepper steps={STEPS} current={step - 1} className={styles.stepper} />
+          <AnimatePresence mode="wait" initial={false}>
+          {step === 1 && (
+            <motion.section key="step-1" className={styles.step} {...stepMotion}>
+              <Tag dot>קליטת חבר · ONBOARDING</Tag>
+              <Display className={styles.title}>
+                ברוכים הבאים, <span className={act.red}>{user?.firstName || 'חבר'}.</span>
+              </Display>
+              <Lede className={styles.standfirst}>
+                הגדרת הפרופיל אורכת שלושה שלבים קצרים. בסופם אפשר להצביע.
+              </Lede>
 
-        <AnimatePresence mode="wait" initial={false}>
-        {step === 1 && (
-          <motion.section key="step-1" className={styles.step} {...stepMotion}>
-            <span className={styles.kicker}>
-              <span aria-hidden className={styles.kickerTick} />
-              קליטת חבר · ONBOARDING
-            </span>
-            <h1 className={styles.title}>
-              ברוכים הבאים, <span className={styles.red}>{user?.firstName || 'חבר'}.</span>
-            </h1>
-            <p className={styles.standfirst}>
-              הגדרת הפרופיל אורכת שלושה שלבים קצרים. בסופם אפשר להצביע.
-            </p>
+              <ul className={styles.briefs}>
+                <li className={styles.brief}>
+                  <span className={styles.briefNum}>01</span>
+                  <div>
+                    <span className={styles.briefKicker}>הצביעו</span>
+                    <p className={styles.briefText}>
+                      השפיעו על ההחלטות המקומיות בקהילה שלכם.
+                    </p>
+                  </div>
+                </li>
+                <li className={styles.brief}>
+                  <span className={styles.briefNum}>02</span>
+                  <div>
+                    <span className={styles.briefKicker}>מאומת</span>
+                    <p className={styles.briefText}>
+                      כל הצבעה נשמרת, נחתמת ומאומתת.
+                    </p>
+                  </div>
+                </li>
+                <li className={styles.brief}>
+                  <span className={styles.briefNum}>03</span>
+                  <div>
+                    <span className={styles.briefKicker}>שקוף</span>
+                    <p className={styles.briefText}>
+                      תמונת מצב ברורה לאורך זמן, פתוחה לכולם.
+                    </p>
+                  </div>
+                </li>
+              </ul>
 
-            <div className={styles.rule} aria-hidden />
+              <div className={act.actions}>
+                <NewsButton
+                  variant="red"
+                  size="lg"
+                  className={styles.primaryBtn}
+                  onClick={() => {
+                    chime('tick');
+                    setStep(2);
+                  }}
+                  trailing={<span aria-hidden>←</span>}
+                >
+                  לשלב הראשון
+                </NewsButton>
+              </div>
+            </motion.section>
+          )}
 
-            <ul className={styles.briefs}>
-              <li className={styles.brief}>
-                <span className={styles.briefNum}>01</span>
-                <div>
-                  <span className={styles.briefKicker}>הצביעו</span>
-                  <p className={styles.briefText}>
-                    השפיעו על ההחלטות המקומיות בקהילה שלכם.
-                  </p>
-                </div>
-              </li>
-              <li className={styles.brief}>
-                <span className={styles.briefNum}>02</span>
-                <div>
-                  <span className={styles.briefKicker}>מאומת</span>
-                  <p className={styles.briefText}>
-                    כל הצבעה נשמרת, נחתמת ומאומתת.
-                  </p>
-                </div>
-              </li>
-              <li className={styles.brief}>
-                <span className={styles.briefNum}>03</span>
-                <div>
-                  <span className={styles.briefKicker}>שקוף</span>
-                  <p className={styles.briefText}>
-                    תמונת מצב ברורה לאורך זמן, פתוחה לכולם.
-                  </p>
-                </div>
-              </li>
-            </ul>
+          {step === 2 && (
+            <motion.section key="step-2" className={styles.step} {...stepMotion}>
+              <Tag dot>בחירת רשות · LOCALE</Tag>
+              <Display className={styles.title}>
+                איפה אתם <span className={act.red}>גרים?</span>
+              </Display>
+              <Lede className={styles.standfirst}>
+                בחרו את הרשות המקומית שלכם כדי לראות הצבעות רלוונטיות.
+              </Lede>
 
-            <div className={styles.actions}>
-              <NewsButton
-                variant="red"
-                size="lg"
-                className={styles.primaryBtn}
-                onClick={() => {
-                  chime('tick');
-                  setStep(2);
-                }}
-                trailing={<span aria-hidden>←</span>}
+              <PressInput
+                type="text"
+                label="הרשות שלכם"
+                placeholder="בחרו עיר / מועצה"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className={styles.search}
+              />
+
+              <ul className={styles.muniList} role="listbox" aria-label="רשות מקומית">
+                {filteredMunicipalities.map((municipality) => {
+                  const selected = selectedMunicipality === municipality;
+                  return (
+                    <li key={municipality}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        className={`${styles.muniBtn} ${selected ? styles.selected : ''}`}
+                        onClick={() => setSelectedMunicipality(municipality)}
+                      >
+                        <span className={styles.muniMark} aria-hidden>
+                          {selected ? '✓' : '○'}
+                        </span>
+                        <span className={styles.muniName}>{municipality}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+                {filteredMunicipalities.length === 0 && (
+                  <li className={styles.muniEmpty}>לא נמצאה רשות תואמת.</li>
+                )}
+              </ul>
+
+              <div className={act.actions}>
+                <button
+                  type="button"
+                  className={styles.backBtn}
+                  onClick={() => setStep(1)}
+                >
+                  → חזרה
+                </button>
+                <NewsButton
+                  variant="red"
+                  size="lg"
+                  className={styles.primaryBtn}
+                  onClick={() => {
+                    chime('tick');
+                    setStep(3);
+                  }}
+                  disabled={!selectedMunicipality}
+                  trailing={<span aria-hidden>←</span>}
+                >
+                  המשך
+                </NewsButton>
+              </div>
+            </motion.section>
+          )}
+
+          {step === 3 && (
+            <motion.section key="step-3" className={styles.step} {...stepMotion}>
+              <Tag dot>שביעות רצון · BASELINE</Tag>
+              <Display className={styles.title}>
+                כמה אתם מרוצים <span className={act.red}>מהרשות שלכם?</span>
+              </Display>
+              <Lede className={styles.standfirst}>
+                דירוג אחד, מ-1 עד 5. זו נקודת הפתיחה למדידת שביעות הרצון של
+                התושבים ב{selectedMunicipality} לאורך זמן.
+              </Lede>
+
+              <div
+                role="radiogroup"
+                aria-label="דירוג שביעות רצון מהרשות"
+                className={styles.ratingRow}
+                dir="ltr"
               >
-                לשלב הראשון
-              </NewsButton>
-            </div>
-          </motion.section>
-        )}
-
-        {step === 2 && (
-          <motion.section key="step-2" className={styles.step} {...stepMotion}>
-            <span className={styles.kicker}>
-              <span aria-hidden className={styles.kickerTick} />
-              בחירת רשות · LOCALE
-            </span>
-            <h1 className={styles.title}>
-              איפה אתם <span className={styles.red}>גרים?</span>
-            </h1>
-            <p className={styles.standfirst}>
-              בחרו את הרשות המקומית שלכם כדי לראות הצבעות רלוונטיות.
-            </p>
-
-            <div className={styles.rule} aria-hidden />
-
-            <PressInput
-              type="text"
-              label="הרשות שלכם"
-              placeholder="בחרו עיר / מועצה"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className={styles.search}
-            />
-
-            <ul className={styles.muniList} role="listbox" aria-label="רשות מקומית">
-              {filteredMunicipalities.map((municipality) => {
-                const selected = selectedMunicipality === municipality;
-                return (
-                  <li key={municipality}>
+                {[1, 2, 3, 4, 5].map((value) => {
+                  const selected = rating === value;
+                  return (
                     <button
+                      key={value}
                       type="button"
-                      role="option"
-                      aria-selected={selected}
-                      className={`${styles.muniBtn} ${selected ? styles.selected : ''}`}
-                      onClick={() => setSelectedMunicipality(municipality)}
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={`${value} · ${RATING_LABELS[value]}`}
+                      onClick={() => setRating(value)}
+                      className={styles.ratingBtn}
                     >
-                      <span className={styles.muniMark} aria-hidden>
-                        {selected ? '✓' : '○'}
-                      </span>
-                      <span className={styles.muniName}>{municipality}</span>
+                      <span className={styles.ratingValue}>{value}</span>
+                      <span className={styles.ratingLabel}>{RATING_LABELS[value]}</span>
                     </button>
-                  </li>
-                );
-              })}
-              {filteredMunicipalities.length === 0 && (
-                <li className={styles.muniEmpty}>לא נמצאה רשות תואמת.</li>
-              )}
-            </ul>
+                  );
+                })}
+              </div>
 
-            <div className={styles.actions}>
-              <button
-                type="button"
-                className={styles.backBtn}
-                onClick={() => setStep(1)}
-              >
-                → חזרה
-              </button>
-              <NewsButton
-                variant="red"
-                size="lg"
-                className={styles.primaryBtn}
-                onClick={() => {
-                  chime('tick');
-                  setStep(3);
-                }}
-                disabled={!selectedMunicipality}
-                trailing={<span aria-hidden>←</span>}
-              >
-                המשך
-              </NewsButton>
-            </div>
-          </motion.section>
-        )}
+              <div className={act.actions}>
+                <button
+                  type="button"
+                  className={styles.backBtn}
+                  onClick={() => setStep(2)}
+                >
+                  → חזרה
+                </button>
+                <NewsButton
+                  variant="red"
+                  size="lg"
+                  className={styles.primaryBtn}
+                  onClick={handleComplete}
+                  disabled={loading}
+                  trailing={<span aria-hidden>←</span>}
+                >
+                  {loading ? 'שומר…' : rating === null ? 'דילוג וסיום' : 'סיום והתחלה'}
+                </NewsButton>
+              </div>
+            </motion.section>
+          )}
+          </AnimatePresence>
+        </Tile>
 
-        {step === 3 && (
-          <motion.section key="step-3" className={styles.step} {...stepMotion}>
-            <span className={styles.kicker}>
-              <span aria-hidden className={styles.kickerTick} />
-              שביעות רצון · BASELINE
-            </span>
-            <h1 className={styles.title}>
-              כמה אתם מרוצים <span className={styles.red}>מהרשות שלכם?</span>
-            </h1>
-            <p className={styles.standfirst}>
-              דירוג אחד, מ-1 עד 5. זו נקודת הפתיחה למדידת שביעות הרצון של
-              התושבים ב{selectedMunicipality} לאורך זמן.
-            </p>
+        <Tile area="a" kind="ink" mark={2} className={styles.rail}>
+          <Kicker>{desk.doesKicker}</Kicker>
+          <TitleSm>{rail.title}</TitleSm>
+          <Lede>{rail.does}</Lede>
+        </Tile>
 
-            <div className={styles.rule} aria-hidden />
+        <PlateTile area="b" plate={BENTO_COPY[locale].plates[2] ?? BENTO_COPY[locale].slab} mark={3}>
+          <Notch corner="bottom-start" mark={4}>
+            <Tag dot>{desk.stepOf(step, STEPS.length)}</Tag>
+          </Notch>
+        </PlateTile>
 
-            <div
-              role="radiogroup"
-              aria-label="דירוג שביעות רצון מהרשות"
-              className="flex flex-row-reverse justify-between gap-2"
-              dir="ltr"
-            >
-              {[1, 2, 3, 4, 5].map((value) => {
-                const selected = rating === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    aria-label={`${value} · ${RATING_LABELS[value]}`}
-                    onClick={() => setRating(value)}
-                    className={cn(
-                      'flex flex-1 cursor-pointer flex-col items-center gap-2 border-2 border-ink bg-paper-box px-2 py-4 transition-colors',
-                      'hover:bg-paper focus-visible:outline-2 focus-visible:outline-red',
-                      selected && 'border-red bg-ink text-paper'
-                    )}
-                  >
-                    <span className="font-mono text-3xl font-black leading-none tabular-nums">
-                      {value}
-                    </span>
-                    <span
-                      className={cn(
-                        'font-mono text-xs tracking-wider',
-                        selected ? 'text-paper' : 'text-ink-soft'
-                      )}
-                    >
-                      {RATING_LABELS[value]}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className={styles.actions}>
-              <button
-                type="button"
-                className={styles.backBtn}
-                onClick={() => setStep(2)}
-              >
-                → חזרה
-              </button>
-              <NewsButton
-                variant="red"
-                size="lg"
-                className={styles.primaryBtn}
-                onClick={handleComplete}
-                disabled={loading}
-                trailing={<span aria-hidden>←</span>}
-              >
-                {loading ? 'שומר…' : rating === null ? 'דילוג וסיום' : 'סיום והתחלה'}
-              </NewsButton>
-            </div>
-          </motion.section>
-        )}
-        </AnimatePresence>
-      </div>
-    </div>
+        <Tile area="c" kind="paper" mark={5} className={styles.rail}>
+          <Kicker>{desk.whyKicker}</Kicker>
+          <Lede>{rail.why}</Lede>
+        </Tile>
+      </Sheet>
+    </BentoMain>
   );
 }
