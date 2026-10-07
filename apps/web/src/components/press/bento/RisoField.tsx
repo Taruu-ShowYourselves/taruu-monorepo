@@ -343,12 +343,14 @@ export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps
   }, [src, print, fit]);
 
   return (
-    <canvas
-      ref={ref}
-      className={fieldClassOf(className)}
-      role="img"
-      aria-label={alt}
-      data-riso-field=""
-    />
+    <span className={styles.fieldHold} data-field-hold="">
+      <canvas
+        ref={ref}
+        className={fieldClassOf(className)}
+        role="img"
+        aria-label={alt}
+        data-riso-field=""
+      />
+    </span>
   );
 }

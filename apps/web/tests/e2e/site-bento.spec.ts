@@ -37,6 +37,25 @@ const EDITIONS = ['', '/en'] as const;
 
 const toggle = (page: Page) => page.locator('header button[aria-pressed]').first();
 
+/**
+ * A reading of the page once it has held for a full second (three readings
+ * half a second apart agree), or after twenty seconds. Client reads (the
+ * archive, the authority index) and the faces land after load; a settled
+ * reading, not an idle network, is the gate, since the film streams and
+ * third-party pings never close.
+ */
+async function steady<T>(page: Page, read: () => Promise<T>): Promise<T> {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  let last = await read();
+  for (let held = 0, tries = 0; held < 2 && tries < 40; tries += 1) {
+    await page.waitForTimeout(500);
+    const next = await read();
+    held = JSON.stringify(next) === JSON.stringify(last) ? held + 1 : 0;
+    last = next;
+  }
+  return last;
+}
+
 // The site's own locality modal is not a page's: stand it down for the checks.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -97,9 +116,6 @@ test.describe('S3 the wireframe print', () => {
     test(`${route}: the print toggle round-trips without moving a tile`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(route);
-      // Client reads (the archive, the authority index) land after load; the
-      // print is measured once they have, so only the toggle can move a tile.
-      await page.waitForLoadState('networkidle');
       const bounds = () =>
         page.locator('main[data-page] section[data-composition], main[data-page] [data-kind]').evaluateAll((nodes) =>
           nodes.map((node) => {
@@ -107,7 +123,8 @@ test.describe('S3 the wireframe print', () => {
             return [r.x, r.y, r.width, r.height].map(Math.round);
           })
         );
-      const before = await bounds();
+      // Measured on a settled layout, so only the toggle can move a tile.
+      const before = await steady(page, bounds);
       await toggle(page).click();
       await expect(page.locator('[data-print="wire"]')).toHaveCount(1);
       const wired = await bounds();
@@ -147,10 +164,11 @@ test.describe('S5 the bar and the foot resolve', () => {
     for (const edition of EDITIONS) {
       for (const route of ROUTES) {
         await page.goto(`${edition}${route === '/' && edition ? '' : route}` || '/');
-        await page.waitForLoadState('networkidle');
-        const found = await page
-          .locator('a[href^="/"]')
-          .evaluateAll((links) => links.map((a) => (a.getAttribute('href') ?? '').split('#')[0]));
+        const found = await steady(page, () =>
+          page
+            .locator('a[href^="/"]')
+            .evaluateAll((links) => links.map((a) => (a.getAttribute('href') ?? '').split('#')[0]))
+        );
         found.filter(Boolean).forEach((href) => hrefs.add(href));
       }
     }
@@ -176,7 +194,7 @@ test.describe('S6 the hero map', () => {
     const pins = page.locator('main[data-page="home"] li[style*="left"]');
     const count = await pins.count();
     if (count === 0) {
-      await expect(page.locator('main[data-page="home"] [data-riso-field] ~ p')).toBeVisible();
+      await expect(page.locator('main[data-page="home"] [data-field-hold] ~ p')).toBeVisible();
     } else {
       await expect(pins.first().locator('a, span').first()).toHaveAttribute('aria-label', /.+/);
     }
@@ -209,7 +227,17 @@ test.describe('S7 reduced motion, with its control', () => {
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await page.waitForLoadState('networkidle');
+    // Measured once every field in view has printed (its canvas has left the
+    // default 300 x 150), not on an idle network: the film streams and
+    // third-party pings never close.
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll<HTMLCanvasElement>('canvas[data-riso-field]')]
+        .filter((canvas) => {
+          const box = canvas.getBoundingClientRect();
+          return box.bottom > 0 && box.top < window.innerHeight;
+        })
+        .every((canvas) => canvas.width !== 300 || canvas.height !== 150)
+    );
     const read = () => page.evaluate(() => (window as unknown as { __fieldFrames: number }).__fieldFrames);
     const start = await read();
     await page.waitForTimeout(1500);

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Script from 'next/script';
-import { Secular_One, Heebo } from 'next/font/google';
+import { Assistant, Heebo, IBM_Plex_Sans_Hebrew, Secular_One } from 'next/font/google';
 import { AuthProvider } from '@/providers/AuthProvider';
 import { LenisProvider } from '@/providers/LenisProvider';
 import { GeoGate } from '@/components/press/GeoGate/GeoGate';
@@ -30,6 +30,22 @@ const secularOne = Secular_One({
 const heebo = Heebo({
   subsets: ['hebrew', 'latin'],
   variable: '--font-heebo',
+  display: 'swap',
+});
+
+/* The body face and the meta face, self-hosted like the display face: no
+   page waits on an external stylesheet for its text (tokens.css names them
+   through these variables). */
+const assistant = Assistant({
+  subsets: ['hebrew', 'latin'],
+  variable: '--font-assistant',
+  display: 'swap',
+});
+
+const plexHebrew = IBM_Plex_Sans_Hebrew({
+  weight: ['300', '400', '500', '600', '700'],
+  subsets: ['hebrew', 'latin'],
+  variable: '--font-plex-hebrew',
   display: 'swap',
 });
 
@@ -300,7 +316,7 @@ export default async function LocaleLayout({
   const restyleUrl = siteDiffusionUrl();
 
   return (
-    <html lang={locale} dir={direction} className={`${secularOne.variable} ${heebo.variable}`}>
+    <html lang={locale} dir={direction} className={`${secularOne.variable} ${heebo.variable} ${assistant.variable} ${plexHebrew.variable}`}>
       <head>
         {/* JSON-LD Structured Data for SEO & AEO */}
         {structuredData.map((data, index) => (

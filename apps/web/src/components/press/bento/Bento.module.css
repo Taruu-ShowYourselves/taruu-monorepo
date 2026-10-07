@@ -167,6 +167,16 @@
   isolation: isolate;
 }
 
+/* A plate is printed at most one screen tall: beside a neighbour longer than
+   the screen (a list of records) its field holds at the top of the view
+   while the tile passes, so the print costs one screen whatever the tile
+   measures. */
+.tile[data-kind='media'] > .fieldHold > .field {
+  position: sticky;
+  inset-block-start: 0;
+  block-size: min(100%, 100lvh);
+}
+
 /* In a band the rows follow their content; a media tile keeps a floor so
    a plate beside short text never collapses. */
 .sheet[data-height='band'] > .tile[data-kind='media'] {
@@ -348,9 +358,14 @@
 
 /* ---- the riso field and the map --------------------------------------- */
 
-.field {
+/* The field's hold covers its frame; the field fills the hold. */
+.fieldHold {
   position: absolute;
   inset: 0;
+}
+
+.field {
+  display: block;
   inline-size: 100%;
   block-size: 100%;
   column-gap: var(--bento-cell);

@@ -103,8 +103,8 @@
    * ============================================ */
 
   /* Font Families */
-  --font-primary: 'Heebo', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-secondary: 'Assistant', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-primary: var(--font-heebo, 'Heebo'), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-secondary: var(--font-assistant, 'Assistant'), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: var(--np-font-meta);
 
   /* Font Sizes - Scale 1.2 */
@@ -388,9 +388,9 @@
      Hebrew text face. Meta/labels (ex-mono role): IBM Plex Sans Hebrew -
      engineered grotesque, keeps the technical register without teletype LARP.
      --np-font-mono kept as an alias so 400 call sites keep working. */
-  --np-font-display: 'Heebo', system-ui, sans-serif;
-  --np-font-body: 'Assistant', 'Heebo', system-ui, sans-serif;
-  --np-font-meta: 'IBM Plex Sans Hebrew', 'Assistant', system-ui, sans-serif;
+  --np-font-display: var(--font-heebo, 'Heebo'), system-ui, sans-serif;
+  --np-font-body: var(--font-assistant, 'Assistant'), var(--font-heebo, 'Heebo'), system-ui, sans-serif;
+  --np-font-meta: var(--font-plex-hebrew, 'IBM Plex Sans Hebrew'), var(--font-assistant, 'Assistant'), system-ui, sans-serif;
   --np-font-mono: var(--np-font-meta);
 
   /* Rules (border widths) */
