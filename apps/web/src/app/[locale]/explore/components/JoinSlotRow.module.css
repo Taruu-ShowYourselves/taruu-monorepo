@@ -34,7 +34,7 @@
   color: var(--np-paper);
 }
 .slotTile:active {
-  transform: translateY(1px);
+  transform: translateY(var(--np-rule-hair));
 }
 
 .slotTitle {

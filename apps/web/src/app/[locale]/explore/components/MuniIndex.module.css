@@ -32,7 +32,7 @@
   text-underline-offset: 0.2em;
 }
 .rowLink:active {
-  transform: translateY(1px);
+  transform: translateY(var(--np-rule-hair));
 }
 
 .rowName {
@@ -134,5 +134,5 @@
   text-underline-offset: 0.2em;
 }
 .gazLink:active {
-  transform: translateY(1px);
+  transform: translateY(var(--np-rule-hair));
 }
