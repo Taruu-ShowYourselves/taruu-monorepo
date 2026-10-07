@@ -28,6 +28,16 @@ export function localePath(locale: string, path = '/'): string {
 }
 
 /**
+ * Href for a navigation entry as the copy modules write it: a route segment
+ * ('votes', 'government/x') or a homepage anchor ('#live-dashboard'). Hash
+ * anchors stay rooted on the locale's homepage ('/#x', '/en#x'), never
+ * relative to whatever page the reader is on.
+ */
+export function navHref(locale: string, href: string): string {
+  return href.startsWith('#') ? `${localePath(locale)}${href}` : `${localePrefix(locale)}/${href}`;
+}
+
+/**
  * Same page, other locale - for the language switcher. Strips whatever
  * locale prefix the current pathname carries (the default locale carries
  * none) and re-roots the bare path in the target locale.
