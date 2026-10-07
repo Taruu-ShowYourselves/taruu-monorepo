@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { press } from '@sync/design-tokens/press';
 import { animeEase } from '@/lib/anime-ease';
+import styles from './Bento.module.css';
 import { useBentoPrint } from './BentoStage';
 import {
   DRUM_SPOT,
@@ -337,5 +338,13 @@ export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps
     };
   }, [src, print, fit]);
 
-  return <canvas ref={ref} className={className} role="img" aria-label={alt} data-riso-field="" />;
+  return (
+    <canvas
+      ref={ref}
+      className={className ? `${styles.field} ${className}` : styles.field}
+      role="img"
+      aria-label={alt}
+      data-riso-field=""
+    />
+  );
 }

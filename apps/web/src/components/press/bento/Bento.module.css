@@ -68,7 +68,9 @@
 }
 
 .sheet[data-height='opening'] {
-  block-size: clamp(
+  /* A floor, not a fixed height: content that wraps at a mid width grows
+     the opening rather than spilling out of it. */
+  min-block-size: clamp(
     var(--bento-opening-min),
     calc(100svh - var(--bento-above)),
     var(--bento-opening-max)
@@ -150,9 +152,17 @@
 
 .tile[data-kind='media'] {
   padding: 0;
-  overflow: hidden;
+  /* Clip, not hidden: no scroll container, so a sticky print inside still
+     holds beside a long neighbour. */
+  overflow: clip;
   background: var(--bento-media);
   isolation: isolate;
+}
+
+/* In a band the rows follow their content; a media tile keeps a floor so
+   a plate beside short text never collapses. */
+.sheet[data-height='band'] > .tile[data-kind='media'] {
+  min-block-size: var(--bento-media-min);
 }
 
 .tile[data-kind='spot'] {

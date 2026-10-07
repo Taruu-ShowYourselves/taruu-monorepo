@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ComponentPropsWithoutRef, CSSProperties, ReactNode } from 'react';
 import styles from './Bento.module.css';
 
 /**
@@ -29,23 +29,35 @@ export const AREAS = {
 
 export type AreaOf<C extends Composition> = (typeof AREAS)[C][number];
 
-interface SheetProps {
+interface SheetProps
+  extends Omit<ComponentPropsWithoutRef<'section'>, 'aria-label' | 'children' | 'className'> {
   readonly composition: Composition;
   /** An opening is one viewport high; a band is as tall as its content. */
   readonly height?: 'opening' | 'band';
   /** The section's accessible name. */
   readonly label: string;
   readonly id?: string;
+  /** A page's own tuning of the composition's tracks, layered after the kit's. */
+  readonly className?: string;
   readonly children: ReactNode;
 }
 
 /** One composition on paper: a section of a bento page. */
-export function Sheet({ composition, height = 'band', label, id, children }: SheetProps) {
+export function Sheet({
+  composition,
+  height = 'band',
+  label,
+  id,
+  className,
+  children,
+  ...attributes
+}: SheetProps) {
   return (
     <section
+      {...attributes}
       id={id}
       aria-label={label}
-      className={`${styles.sheet} ${styles[composition]}`}
+      className={[styles.sheet, styles[composition], className].filter(Boolean).join(' ')}
       data-height={height}
       data-composition={composition}
     >
