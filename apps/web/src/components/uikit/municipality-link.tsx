@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { MUNICIPALITIES } from '@sync/shared';
-import { localePrefix, i18n } from '@/lib/i18n/config';
+import { localePrefix } from '@/lib/i18n/config';
 import type { Locale } from '@/lib/i18n/config';
 import { cn } from '@/lib/cn';
 
@@ -10,10 +10,12 @@ interface MunicipalityLinkProps {
   className?: string;
   /** Rendered when `name` is empty. Pass '-' where call sites showed a dash. */
   fallback?: string;
-  locale?: Locale;
+  /** Required: a link without it would land an English reader on the Hebrew page. */
+  locale: Locale;
 }
 
-export function municipalityHref(name: string, locale: string = i18n.defaultLocale): string {
+/** The profile's path in the reader's edition; there is no default edition to fall back to. */
+export function municipalityHref(name: string, locale: Locale): string {
   return `${localePrefix(locale)}/municipality/${encodeURIComponent(name)}`;
 }
 
@@ -31,7 +33,7 @@ export function MunicipalityLink({
   name,
   className,
   fallback,
-  locale = 'he',
+  locale,
 }: MunicipalityLinkProps) {
   if (!name) {
     return fallback ? <span className={className}>{fallback}</span> : null;

@@ -1014,7 +1014,7 @@ export function DeskTopicRow({
           along with it drifted to the middle of the card. */}
       {isMunicipality(municipality) ? (
         <Link
-          href={municipalityHref(municipality)}
+          href={municipalityHref(municipality, locale)}
           className={styles.topicMuni}
           title={t.muniProfileTitle(municipality)}
         >

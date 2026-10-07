@@ -95,7 +95,7 @@ function VoteArchiveCard({ vote, locale }: { vote: EndedVote; locale: Locale }) 
         </span>
       </header>
 
-      <MunicipalityLink name={vote.municipality} className={styles.municipality} />
+      <MunicipalityLink name={vote.municipality} locale={locale} className={styles.municipality} />
       <h3 className={styles.cardTitle}>{vote.title}</h3>
       <p className={styles.cardDescription}>{vote.description}</p>
 

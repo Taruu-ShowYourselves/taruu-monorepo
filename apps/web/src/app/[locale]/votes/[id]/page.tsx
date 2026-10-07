@@ -303,7 +303,7 @@ export default function VoteDetailPage() {
 
           <Kicker>
             {isActive ? t.liveKicker : null}
-            <MunicipalityLink name={vote.municipality} className={styles.muniLink} />
+            <MunicipalityLink name={vote.municipality} locale={locale} className={styles.muniLink} />
           </Kicker>
 
           {/* Long headlines set smaller. Hebrew legal citations run to a
@@ -393,7 +393,7 @@ export default function VoteDetailPage() {
               {myCert && (
                 <div className={styles.certBlock}>
                   <Kicker>{t.certKicker}</Kicker>
-                  <CertificateCard cert={myCert} />
+                  <CertificateCard cert={myCert} locale={locale} />
                 </div>
               )}
             </section>
@@ -457,7 +457,7 @@ export default function VoteDetailPage() {
                 <span className={styles.sep} aria-hidden>■</span>
               </>
             ) : null}
-            <MunicipalityLink name={vote.municipality} className={styles.muniLink} />
+            <MunicipalityLink name={vote.municipality} locale={locale} className={styles.muniLink} />
           </p>
         </Tile>
 

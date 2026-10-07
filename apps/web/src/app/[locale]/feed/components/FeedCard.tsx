@@ -199,7 +199,7 @@ function FeedCardImpl({
             {isNational ? (
               <span className={styles.scope}>{KNESSET_SCOPE}</span>
             ) : (
-              <MunicipalityLink name={scope} className={styles.scope} />
+              <MunicipalityLink name={scope} locale={locale} className={styles.scope} />
             )}
           </header>
 

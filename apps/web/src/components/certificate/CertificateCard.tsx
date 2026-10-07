@@ -1,6 +1,7 @@
 'use client';
 
 import { MunicipalityLink } from '@/components/uikit/municipality-link';
+import type { Locale } from '@/lib/i18n';
 import styles from './CertificateCard.module.css';
 
 export type CertificateType = 'verified_voter' | 'civic_patron';
@@ -42,7 +43,7 @@ function fmtDate(iso?: string | null): string {
 }
 
 /** Hard-edged press certificate - type-based seal artwork + the vote's record. */
-export function CertificateCard({ cert }: { cert: Certificate }) {
+export function CertificateCard({ cert, locale }: { cert: Certificate; locale: Locale }) {
   const status = STATUS[cert.status] ?? STATUS.pending;
   const seal = cert.mintTxHash || cert.mintAddress || null;
 
@@ -60,7 +61,7 @@ export function CertificateCard({ cert }: { cert: Certificate }) {
         <dl className={styles.meta}>
           <div className={styles.metaRow}>
             <dt>רשות</dt>
-            <dd><MunicipalityLink name={cert.municipality} /></dd>
+            <dd><MunicipalityLink name={cert.municipality} locale={locale} /></dd>
           </div>
           <div className={styles.metaRow}>
             <dt>הונפק</dt>

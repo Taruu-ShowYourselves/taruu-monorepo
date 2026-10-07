@@ -91,7 +91,7 @@ function MuniKicker({ name, locale = 'he' }: { name: string; locale?: Locale }) 
   if (isMunicipality(name)) {
     return (
       <Link
-        href={municipalityHref(name)}
+        href={municipalityHref(name, locale)}
         className={styles.muni}
         title={`${t.muniProfileTitlePrefix}${name}`}
       >

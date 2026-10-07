@@ -579,7 +579,7 @@ function TopicDialogBody({
           {isActive ? t.liveKicker : t.endedKicker}
           {isMunicipality(municipality) ? (
             <Link
-              href={municipalityHref(municipality)}
+              href={municipalityHref(municipality, locale)}
               className={styles.muniLink}
               title={t.muniProfileTitle(municipality)}
             >

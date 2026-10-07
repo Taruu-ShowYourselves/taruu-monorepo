@@ -207,7 +207,7 @@ function RecordCard({ vote, locale }: { vote: Vote; locale: Locale }) {
         <span className={styles.recordKicker}>
           {ended ? t.recordClosed : t.recordAwaiting}
         </span>
-        <MunicipalityLink name={vote.municipality} className={styles.recordPlace} />
+        <MunicipalityLink name={vote.municipality} locale={locale} className={styles.recordPlace} />
       </header>
 
       <h3 className={styles.recordTitle}>{vote.title}</h3>
@@ -372,7 +372,7 @@ export function VotesList({ filter, municipality, locale = 'he' }: VotesListProp
                   <VoteWidget
                     locale={locale}
                     kicker={t.liveKicker}
-                    place={<MunicipalityLink name={vote.municipality} />}
+                    place={<MunicipalityLink name={vote.municipality} locale={locale} />}
                     question={vote.title}
                     options={toWidgetOptions(vote)}
                     totalLabel={`${vote.participantCount.toLocaleString('he-IL')} ${t.votesUnit}`}

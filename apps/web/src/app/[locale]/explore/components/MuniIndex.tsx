@@ -85,7 +85,7 @@ function MuniIndexRow({ row, hasData, locale = 'he' }: MuniIndexRowProps) {
   return (
     <li className={styles.row}>
       <Link
-        href={municipalityHref(row.name)}
+        href={municipalityHref(row.name, locale)}
         className={styles.rowLink}
         title={`${t.muniProfileTitlePrefix}${row.name}`}
       >
@@ -169,7 +169,7 @@ export function MuniIndex({ rows, hasData, locale = 'he' }: MuniIndexProps) {
               options={options}
               value=""
               onChange={(name) => {
-                if (name) router.push(municipalityHref(name));
+                if (name) router.push(municipalityHref(name, locale));
               }}
               onInputChange={setQuery}
               placeholder={t.searchPlaceholder}
@@ -203,7 +203,7 @@ export function MuniIndex({ rows, hasData, locale = 'he' }: MuniIndexProps) {
                   {dormant.map((row) => (
                     <li key={row.name} className={styles.gazItem}>
                       <Link
-                        href={municipalityHref(row.name)}
+                        href={municipalityHref(row.name, locale)}
                         className={styles.gazLink}
                         title={`${t.muniProfileTitlePrefix}${row.name}`}
                       >

@@ -944,7 +944,7 @@ export default function DashboardPage() {
               ) : (
                 <div className={styles.certGrid}>
                   {certificates.map((cert) => (
-                    <CertificateCard key={cert.id} cert={cert} />
+                    <CertificateCard key={cert.id} cert={cert} locale={locale} />
                   ))}
                 </div>
               )}
