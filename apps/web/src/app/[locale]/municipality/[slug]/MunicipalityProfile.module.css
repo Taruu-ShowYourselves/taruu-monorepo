@@ -574,12 +574,12 @@
   max-inline-size: 52ch;
 }
 
-/* The rail's plate stays in view down a long stretch of ballots: the tile
-   clips without becoming a scroll box, so the plate can stick. Tripled to
-   outrank the kit's media tile. */
-.railPlate.railPlate.railPlate {
-  min-block-size: var(--bento-media-min);
-  overflow: clip;
+/* The rail's plate stays in view down a long stretch of ballots. The kit's
+   media tile already clips without becoming a scroll box, so the plate can
+   stick, and keeps its floor in a band; the pinned plate carries the media
+   ground, so in the design print the tall tile around it is left clear.
+   Scoped to the design print, so the wireframe still marks it as media. */
+[data-print='design'] .railPlate[data-kind='media'] {
   background: transparent;
 }
 
