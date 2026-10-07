@@ -28,7 +28,14 @@ import { ThesisChapters } from './ThesisChapters';
  * that tiles itself (the tabbed river's bento, the map) sits in a `solo`
  * sheet; the sheet frames it at the page's measure and rhythm.
  */
-export function HomeDesks({ locale }: { readonly locale: Locale }) {
+export function HomeDesks({
+  locale,
+  path,
+}: {
+  readonly locale: Locale;
+  /** The page the local desk's links return to; the locale home by default. */
+  readonly path?: string;
+}) {
   const desk = (label: string, children: ReactNode) => (
     <Sheet composition="solo" label={label}>
       <Tile area="main" kind="bare">
@@ -42,7 +49,7 @@ export function HomeDesks({ locale }: { readonly locale: Locale }) {
         DESK_TABS_COPY[locale].sectionLabel,
         <DeskTabs
           locale={locale}
-          localPanel={localPanelFor(locale)}
+          localPanel={localPanelFor(locale, path)}
           nationalPanel={<KnessetDesk locale={locale} embedded />}
         />
       )}

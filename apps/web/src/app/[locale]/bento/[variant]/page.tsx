@@ -5,7 +5,7 @@ import { BentoNotch } from '@/components/press/bento/BentoNotch';
 import { HomeOpening } from '@/components/press/home/HomeOpening';
 import { HomeDesks } from '@/components/press/sections/HomeDesks';
 import { BENTO_VARIANTS, isBentoVariant } from '@/lib/home-bento';
-import type { Locale } from '@/lib/i18n';
+import { localePath, type Locale } from '@/lib/i18n';
 import { bentoFigures } from '@/server/read/bento-figures';
 import { mapReadings } from '@/server/read/map-readings';
 
@@ -39,7 +39,7 @@ export default async function BentoPreviewPage({ params }: BentoPreviewProps) {
       ) : (
         <BentoNotch locale={locale} figures={figures} />
       )}
-      <HomeDesks locale={locale} />
+      <HomeDesks locale={locale} path={localePath(locale, `/bento/${variant}`)} />
     </BentoMain>
   );
 }

@@ -9,9 +9,11 @@ import { LivingConsensusDesk } from './living-consensus/LivingConsensusDesk';
  * The local desk in the front page's tabbed section: the civic votes variant
  * when its gate names one, else the Living Consensus canvas behind its own
  * gate, else the shipping ConsensusDesk. One rule for every page that prints
- * the tabbed desk under its own opening (the home, the bento study).
+ * the tabbed desk under its own opening (the home, the bento study). `path`
+ * is the page the desk's links return to: the locale home unless a page
+ * names its own.
  */
-export function localPanelFor(locale: Locale) {
+export function localPanelFor(locale: Locale, path: string = localePath(locale)) {
   const variant = civicVotesVariant();
   if (variant) {
     return (
@@ -22,7 +24,7 @@ export function localPanelFor(locale: Locale) {
         topic={null}
         concerns={null}
         query={null}
-        path={localePath(locale)}
+        path={path}
         mode="home"
       />
     );
