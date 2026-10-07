@@ -97,6 +97,9 @@ test.describe('S3 the wireframe print', () => {
     test(`${route}: the print toggle round-trips without moving a tile`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(route);
+      // Client reads (the archive, the authority index) land after load; the
+      // print is measured once they have, so only the toggle can move a tile.
+      await page.waitForLoadState('networkidle');
       const bounds = () =>
         page.locator('main[data-page] section[data-composition], main[data-page] [data-kind]').evaluateAll((nodes) =>
           nodes.map((node) => {
