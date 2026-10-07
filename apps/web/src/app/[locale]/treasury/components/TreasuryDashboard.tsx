@@ -57,6 +57,8 @@ interface FundFigures extends FundRead {
 /** The split the receipt prints (its own words: 70% to the fund, 30% to operations). */
 const FUND_SHARE = 0.7;
 const OPS_SHARE = 1 - FUND_SHARE;
+/** The ledger rows one read returns; the votes figure counts within them. */
+const LEDGER_WINDOW = 25;
 
 const LOCAL_PLATE = '/press/routes/route-local.webp';
 
@@ -117,6 +119,7 @@ interface TreasuryDashboardCopy {
   receiptOps: string;
   receiptTotal: string;
   receiptFooter: string;
+  /** `{n}` is the ledger window the figure counts within. */
   resolvedLabel: string;
   activeLabel: string;
   historyTitle: string;
@@ -155,7 +158,7 @@ const COPY: Record<Locale, TreasuryDashboardCopy> = {
     receiptOps: '30% תפעול הפלטפורמה',
     receiptTotal: 'סך הקרן',
     receiptFooter: 'כל סכום מתועד · חתום בבלוקצ׳יין · ביקורת חשבונאית עצמאית',
-    resolvedLabel: 'הצבעות שהסתיימו',
+    resolvedLabel: 'הצבעות ב־{n} הרשומות האחרונות',
     activeLabel: 'הצבעות פעילות',
     historyTitle: 'היסטוריית תנועות',
   },
@@ -191,7 +194,7 @@ const COPY: Record<Locale, TreasuryDashboardCopy> = {
     receiptOps: '30% platform operations',
     receiptTotal: 'Fund total',
     receiptFooter: 'Every amount recorded · Signed on the blockchain · Independent accounting audit',
-    resolvedLabel: 'Votes concluded',
+    resolvedLabel: 'Votes in the latest {n} entries',
     activeLabel: 'Active votes',
     historyTitle: 'Transaction history',
   },
@@ -227,7 +230,7 @@ export function TreasuryDashboard({ locale = 'he' }: TreasuryDashboardProps) {
         let transactions: Transaction[] | null = null;
         try {
           const txRes = await fetch(
-            `/api/treasury/${selectedMunicipality}/transactions?limit=25`
+            `/api/treasury/${selectedMunicipality}/transactions?limit=${LEDGER_WINDOW}`
           );
           if (txRes.ok) {
             const txData = await txRes.json();
@@ -364,7 +367,7 @@ export function TreasuryDashboard({ locale = 'he' }: TreasuryDashboardProps) {
           area="e"
           kind="paper"
           mark={6}
-          label={t.resolvedLabel}
+          label={t.resolvedLabel.replace('{n}', String(LEDGER_WINDOW))}
           loading={loading}
           figure={<Figure value={f.resolved} locale={locale} withheld={withheld} />}
         />
