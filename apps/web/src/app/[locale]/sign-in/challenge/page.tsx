@@ -24,7 +24,7 @@ import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
 import { Action, Cta, Lede, Tag, Title, TitleSm, ctaClass } from '@/components/press/bento/type';
 import { useAuthStore } from '@/stores/authStore';
-import type { Locale } from '@/lib/i18n';
+import { localePath, type Locale } from '@/lib/i18n';
 import act from '@/components/press/act/Act.module.css';
 import styles from './page.module.css';
 
@@ -71,7 +71,7 @@ export default function ChallengePage() {
       if (response.ok && data.success) {
         setTokens(data.accessToken, data.refreshToken, data.expiresAt);
         if (data.user) setUser(data.user);
-        router.push('/dashboard');
+        router.push(localePath(locale, '/dashboard'));
         return;
       }
 
@@ -134,7 +134,7 @@ export default function ChallengePage() {
 
             <div className={`${act.actions} ${styles.submitRow}`}>
               {mustRestart ? (
-                <Link href="/sign-in" className={ctaClass} data-tone="primary">
+                <Link href={localePath(locale, '/sign-in')} className={ctaClass} data-tone="primary">
                   {t.restart}
                 </Link>
               ) : (
@@ -178,7 +178,7 @@ export default function ChallengePage() {
 
         <Tile area="c" kind="paper" mark={4} className={styles.door}>
           <p className={act.note}>{whyThird}</p>
-          <Cta href="/sign-in" tone="secondary" onward>
+          <Cta href={localePath(locale, '/sign-in')} tone="secondary" onward>
             {t.restart}
           </Cta>
         </Tile>
