@@ -8,7 +8,8 @@
   letter-spacing: 0.01em;
   text-decoration: none;
   border: var(--np-rule) solid var(--np-ink);
-  border-radius: 0;
+  /* The bento stage's cut corner for actions (docs/SITE_BENTO.md §3); square outside it. */
+  border-radius: var(--bento-cut, 0);
   cursor: pointer;
   max-width: 100%;
   white-space: normal;

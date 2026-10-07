@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { ElementType, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ElementType, ReactNode } from 'react';
 import { Arrow } from './parts';
 import styles from './Bento.module.css';
 
@@ -81,5 +81,19 @@ export function Cta({ href, tone = 'primary', onward = false, external = false, 
   );
 }
 
-/** The class an existing button takes to print as a kit action. */
+interface ActionProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'> {
+  readonly tone?: CtaTone;
+  readonly children: ReactNode;
+}
+
+/** An action that happens here: the kit's button, printed like `Cta`. */
+export function Action({ tone = 'primary', type = 'button', children, ...rest }: ActionProps) {
+  return (
+    <button {...rest} type={type} className={styles.cta} data-tone={tone}>
+      {children}
+    </button>
+  );
+}
+
+/** The class an existing control takes to print as a kit action; pair it with `data-tone`. */
 export const ctaClass = styles.cta;
