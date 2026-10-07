@@ -9,8 +9,7 @@ import type {
 import { CIVIC_TIME_ZONE } from '@sync/shared';
 import { BENTO_COPY, type BentoPlate } from '@sync/civic/press/Bento.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
-import { RisoField } from '@/components/press/bento/RisoField';
-import { fieldSrcOf } from '@/components/press/bento/field-src';
+import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Figure } from '@/components/press/bento/parts';
@@ -181,11 +180,6 @@ const councilPlateOf = (edition: Locale): BentoPlate => {
   return b.plates.find((plate) => plate.src.endsWith('route-local.webp')) ?? b.slab;
 };
 
-/** A plate printed as a riso field filling its media tile. */
-function Plate({ plate }: { plate: BentoPlate }) {
-  return <RisoField src={fieldSrcOf(plate.src, plate.alt)} alt={plate.alt} />;
-}
-
 function MetricCard({
   metric,
   label,
@@ -261,13 +255,12 @@ function LoadingState({ edition, t }: { edition: Locale; t: CouncilCopy }) {
   return (
     <BentoMain page="council">
       <Sheet composition="split" height="opening" label={t.eyebrow}>
-        <Tile area="slab" kind="media" mark={1}>
-          <Plate plate={councilPlateOf(edition)} />
+        <PlateTile area="slab" plate={councilPlateOf(edition)} mark={1}>
           <Notch corner="bottom-start" mark={2}>
             <Tag dot>{t.eyebrow}</Tag>
             <span className={styles.skeletonTitle} aria-hidden />
           </Notch>
-        </Tile>
+        </PlateTile>
         <Tile area="a" kind="paper" mark={3}>
           <div className={styles.skeleton} role="status" aria-busy="true" aria-label={t.loadingAria}>
             <span className={styles.skeletonLine} />
@@ -301,21 +294,18 @@ function MessageState({
   return (
     <BentoMain page="council">
       <Sheet composition="notch" height="opening" label={title}>
-        <Tile area="slab" kind="media" mark={1}>
-          <Plate plate={councilPlateOf(edition)} />
+        <PlateTile area="slab" plate={councilPlateOf(edition)} mark={1}>
           <Notch corner="bottom-start" mark={2}>
             <Tag dot>{t.eyebrow}</Tag>
             <Display className={styles.name}>{title}</Display>
           </Notch>
-        </Tile>
+        </PlateTile>
         <Tile area="a" kind="paper" mark={3}>
           <div role="status">
             <Lede>{children}</Lede>
           </div>
         </Tile>
-        <Tile area="b" kind="media" mark={4}>
-          <Plate plate={BENTO_COPY[edition].rail} />
-        </Tile>
+        <PlateTile area="b" plate={BENTO_COPY[edition].rail} mark={4} />
         <Tile area="c" kind="paper" mark={5}>
           <Cta href={localePath(edition)} tone="secondary" onward>
             {t.backHome}
@@ -403,13 +393,12 @@ export function CouncilPublicPage({
   return (
     <BentoMain page="council">
       <Sheet composition="split" height="opening" label={profile.council.name}>
-        <Tile area="slab" kind="media" mark={1}>
-          <Plate plate={councilPlateOf(edition)} />
+        <PlateTile area="slab" plate={councilPlateOf(edition)} mark={1}>
           <Notch corner="bottom-start" mark={2}>
             <Tag dot>{t.eyebrow}</Tag>
             <Display className={styles.name}>{profile.council.name}</Display>
           </Notch>
-        </Tile>
+        </PlateTile>
         <Tile area="a" kind="paper" mark={3} className={styles.intro}>
           <Lede>{t.intro}</Lede>
           <Kicker>{t.generatedAt(formatDate(t, profile.generatedAt))}</Kicker>
@@ -450,9 +439,7 @@ export function CouncilPublicPage({
             t={t}
           />
         ))}
-        <Tile area="tall" kind="media" mark={metrics.length + 2}>
-          <Plate plate={BENTO_COPY[edition].rail} />
-        </Tile>
+        <PlateTile area="tall" plate={BENTO_COPY[edition].rail} mark={metrics.length + 2} />
       </Sheet>
     </BentoMain>
   );
