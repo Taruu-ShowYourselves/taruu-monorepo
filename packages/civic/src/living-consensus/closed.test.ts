@@ -73,7 +73,9 @@ describe('the record state of a vote', () => {
 
   it('a closed vote nobody answered is unanswered, whatever its resolution', () => {
     expect(recordStateOf(vote({}), NOW)).toBe('unanswered');
-    expect(recordStateOf(vote({ status: 'resolved', resolution: 'resolved' }), NOW)).toBe('unanswered');
+    expect(recordStateOf(vote({ status: 'resolved', resolution: 'resolved' }), NOW)).toBe(
+      'unanswered'
+    );
     expect(recordStateOf(vote({ status: 'failed' }), NOW)).toBe('unanswered');
   });
 
@@ -88,7 +90,12 @@ describe('the record state of a vote', () => {
 
   it('equal leaders are a tie, resolved or not', () => {
     expect(recordStateOf(vote({ participants: 6, tallies: [3, 3, 0] }), NOW)).toBe('tied');
-    const resolved = { status: 'resolved', resolution: 'resolved', participants: 6, tallies: [3, 3, 0] };
+    const resolved = {
+      status: 'resolved',
+      resolution: 'resolved',
+      participants: 6,
+      tallies: [3, 3, 0],
+    };
     expect(recordStateOf(vote(resolved), NOW)).toBe('tied');
   });
 

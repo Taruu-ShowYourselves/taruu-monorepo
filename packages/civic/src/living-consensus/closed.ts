@@ -87,7 +87,11 @@ export function recordStateOf(vote: RecordFacts, now: number): RecordState | nul
     return vote.endsAt !== null && Date.parse(vote.endsAt) <= now ? 'counting' : 'open';
   }
   if (noAnswer(vote.participants, vote.tallies)) return 'unanswered';
-  if (vote.status === 'resolving' || vote.resolution === 'pending' || vote.resolution === 'resolving') {
+  if (
+    vote.status === 'resolving' ||
+    vote.resolution === 'pending' ||
+    vote.resolution === 'resolving'
+  ) {
     return 'counting';
   }
   if (isTie(vote.tallies)) return 'tied';
