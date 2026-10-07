@@ -4,6 +4,8 @@ import {
   countOf,
   formatCivicDate,
   formatCivicDay,
+  formatCivicTime,
+  formatRelative,
   formatCount,
   formatTimeLeft,
   timeLeftOf,
@@ -26,6 +28,19 @@ describe('civic format', () => {
     expect(formatCivicDay('2026-09-28T22:30:00.000Z', 'en')).toMatch(/29.*2026/);
     expect(formatCivicDay('2026-09-28T22:30:00.000Z', 'en')).not.toMatch(/:/);
     expect(formatCivicDay('never', 'en')).toBeNull();
+  });
+
+  it('says a dual once, without the number Intl appends to it', () => {
+    expect(formatRelative(-2, 'hour', 'he', 'auto')).toBe('לפני שעתיים');
+    expect(formatRelative(2, 'day', 'he', 'always')).toBe('בעוד יומיים');
+    expect(formatRelative(-4, 'hour', 'he', 'auto')).toBe('לפני 4 שעות');
+    expect(formatRelative(-1, 'day', 'he', 'auto')).toBe('אתמול');
+    expect(formatRelative(-2, 'hour', 'en', 'auto')).toBe('2 hours ago');
+  });
+
+  it('says the hour a reading was taken on the civic clock, whatever the device zone', () => {
+    expect(formatCivicTime('2026-10-07T21:39:00.000Z', 'he')).toBe('0:39');
+    expect(formatCivicTime('never', 'he')).toBeNull();
   });
 
   it('reads time left in the largest honest unit, rounded up', () => {

@@ -30,11 +30,42 @@ export function timeLeftOf(endDate: string, now: number): { value: number; unit:
   return { value: Math.ceil(hours / 24), unit: 'day' };
 }
 
+/**
+ * A relative time as Intl writes it, without the number Intl appends in
+ * parentheses to a word that already carries it: Hebrew's dual says
+ * "לפני שעתיים", and Intl adds "(2)" after it. The parenthesised number is
+ * dropped wherever Intl wraps the integer that way; every other form is
+ * Intl's own.
+ */
+export function formatRelative(
+  value: number,
+  unit: TimeUnit,
+  locale: Locale,
+  numeric: 'always' | 'auto'
+): string {
+  const parts = new Intl.RelativeTimeFormat(locale, { numeric }).formatToParts(value, unit);
+  const at = parts.findIndex((part) => part.type === 'integer');
+  const before = parts[at - 1]?.value ?? '';
+  const after = parts[at + 1]?.value ?? '';
+  if (at < 0 || !before.trimEnd().endsWith('(') || !after.trimStart().startsWith(')')) {
+    return parts.map((part) => part.value).join('');
+  }
+  return [
+    ...parts.slice(0, at - 1).map((part) => part.value),
+    before.trimEnd().slice(0, -1),
+    after.trimStart().slice(1),
+    ...parts.slice(at + 2).map((part) => part.value),
+  ]
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /** "in 4 days" / "בעוד 4 ימים". */
 export function formatTimeLeft(endDate: string, now: number, locale: Locale): string | null {
   const left = timeLeftOf(endDate, now);
   if (!left) return null;
-  return new Intl.RelativeTimeFormat(locale, { numeric: 'always' }).format(left.value, left.unit);
+  return formatRelative(left.value, left.unit, locale, 'always');
 }
 
 /**
@@ -61,15 +92,23 @@ export function formatCivicDay(iso: string, locale: Locale): string | null {
   );
 }
 
+/** "18:52" - the hour a reading was taken, on the civic clock. */
+export function formatCivicTime(iso: string, locale: Locale): string | null {
+  const at = Date.parse(iso);
+  if (!Number.isFinite(at)) return null;
+  return new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: CIVIC_TIME_ZONE }).format(
+    at
+  );
+}
+
 /** "3 days ago" / "לפני 3 ימים" - when a count was observed. */
 export function formatAgo(iso: string, now: number, locale: Locale): string | null {
   const at = Date.parse(iso);
   if (!Number.isFinite(at)) return null;
   const hours = Math.max(0, (now - at) / HOUR_MS);
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
   return hours < 48
-    ? format.format(-Math.max(1, Math.round(hours)), 'hour')
-    : format.format(-Math.round(hours / 24), 'day');
+    ? formatRelative(-Math.max(1, Math.round(hours)), 'hour', locale, 'auto')
+    : formatRelative(-Math.round(hours / 24), 'day', locale, 'auto');
 }
 
 export const formatCount = (value: number, locale: Locale): string =>
