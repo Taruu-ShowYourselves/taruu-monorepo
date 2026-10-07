@@ -144,6 +144,10 @@ export interface MunicipalityCopy {
   cohortWithheld: (floor: number) => string;
   /** Why the count above is not printed. */
   cohortNote: (floor: number) => string;
+  /** A sum withheld because one of its parts is under the floor. */
+  cohortHeld: string;
+  /** A ballot's count under the floor, printed in its place. */
+  ballotsWithheld: (floor: number) => string;
   /** The national median beside the other authorities. */
   medianLabel: string;
   measuredLabel: string;
@@ -257,6 +261,8 @@ export const COPY: Record<Locale, MunicipalityCopy> = {
 
     cohortWithheld: (floor) => `פחות מ-${floor}`,
     cohortNote: (floor) => `מספר קטן מ-${floor} לא מודפס, כדי שאף תושב לא יזוהה ממנו`,
+    cohortHeld: 'לא מודפס',
+    ballotsWithheld: (floor) => `פחות מ-${floor} קולות`,
     medianLabel: 'הציון הכולל החציוני בארץ',
     measuredLabel: 'רשויות נמדדות',
     othersEmpty: 'אין כרגע רשויות נוספות להשוואה.',
@@ -373,6 +379,8 @@ export const COPY: Record<Locale, MunicipalityCopy> = {
 
     cohortWithheld: (floor) => `Fewer than ${floor}`,
     cohortNote: (floor) => `A count under ${floor} is not printed, so no resident can be singled out by it`,
+    cohortHeld: 'Not printed',
+    ballotsWithheld: (floor) => `Fewer than ${floor} ballots`,
     medianLabel: 'National median, overall',
     measuredLabel: 'Measured authorities',
     othersEmpty: 'No other authority to compare against right now.',

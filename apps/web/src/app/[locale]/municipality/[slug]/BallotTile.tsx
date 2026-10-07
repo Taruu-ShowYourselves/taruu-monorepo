@@ -16,6 +16,11 @@ interface BallotTileProps {
   index: number;
   /** 0-100 share of the busiest ballot in this stretch - the heat rule. */
   heat: number;
+  /**
+   * Set when the ballot's count is under the cohort floor: printed in place
+   * of the count, and the option split is withheld with it.
+   */
+  withheldBallots: string | null;
   /** Duotone plate from the desk's art job; null until an agent plated it. */
   artUrl: string | null;
   kind: BallotKind;
@@ -46,6 +51,7 @@ export function BallotTile({
   vote,
   index,
   heat,
+  withheldBallots,
   artUrl,
   kind,
   locale,
@@ -97,7 +103,7 @@ export function BallotTile({
 
       {vote.description ? <p className={styles.tileDesc}>{vote.description}</p> : null}
 
-      {isTopic ? (
+      {isTopic || withheldBallots !== null ? (
         <ul className={styles.options}>
           {vote.options.map((option) => (
             <li key={option.id} className={styles.optionChip}>
@@ -133,7 +139,7 @@ export function BallotTile({
       <div className={styles.tileFoot}>
         <span className={styles.tileMeta}>
           {isTopic ? null : (
-            <span>{t.ballots(vote.totalBallots.toLocaleString(t.dateLocale))}</span>
+            <span>{withheldBallots ?? t.ballots(vote.totalBallots.toLocaleString(t.dateLocale))}</span>
           )}
           <span>
             {t.opened} {formatDate(t, vote.startDate)}

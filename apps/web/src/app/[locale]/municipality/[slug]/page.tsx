@@ -20,7 +20,7 @@ import { municipalityHref } from '@/components/uikit/municipality-link';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/uikit/tabs';
 import { AnimateIn } from '@/components/uikit/animate-in';
 import { logger } from '@/lib/logger';
-import { MUNICIPALITY_MIN_COHORT } from '@/lib/stats';
+import { MUNICIPALITY_MIN_COHORT, printableCount, printableSum } from '@/lib/stats';
 import {
   getCardArtByVoteIds,
   getMunicipalityProfile,
@@ -78,7 +78,14 @@ function formatHours(t: MunicipalityCopy, hours: number): string {
  * person registered here" is a statement about a person, not a statistic.
  * Zero is an honest zero and prints.
  */
-const printable = (count: number): boolean => count === 0 || count >= MUNICIPALITY_MIN_COHORT;
+const printable = printableCount;
+
+/**
+ * A vote's ballot count is a head-count too: ballots are UNIQUE(user_id,
+ * vote_id), so one vote's count is its distinct voters, and its option split
+ * says how they voted. Both print only when the count does.
+ */
+const ballotsPrint = (vote: MunicipalityVoteSummary): boolean => printable(vote.totalBallots);
 
 /** A plate of the kit's copy, by its file, so the alt text is the kit's own. */
 const plateOf = (plates: readonly BentoPlate[], file: string, fallback: BentoPlate): BentoPlate =>
@@ -241,8 +248,13 @@ function Stretch({ votes, kind, art, locale, t, emptyTitle, emptyBody, emptyCta 
   }
 
   // The heat rule is comparable only inside one stretch, so it is scaled to
-  // the busiest ballot printed beside it rather than to a global maximum.
-  const busiest = votes.reduce((max, vote) => Math.max(max, vote.totalBallots), 0);
+  // the busiest ballot printed beside it rather than to a global maximum. A
+  // withheld count neither sets the scale nor draws a share of it, since
+  // either would give the count back.
+  const busiest = votes
+    .filter(ballotsPrint)
+    .reduce((max, vote) => Math.max(max, vote.totalBallots), 0);
+  const withheldBallots = t.ballotsWithheld(MUNICIPALITY_MIN_COHORT);
 
   return (
     <AnimateIn className={styles.ballotGrid}>
@@ -253,7 +265,8 @@ function Stretch({ votes, kind, art, locale, t, emptyTitle, emptyBody, emptyCta 
           key={vote.id}
           vote={vote}
           index={i + 1}
-          heat={busiest > 0 ? (vote.totalBallots / busiest) * 100 : 0}
+          heat={busiest > 0 && ballotsPrint(vote) ? (vote.totalBallots / busiest) * 100 : 0}
+          withheldBallots={ballotsPrint(vote) ? null : withheldBallots}
           artUrl={art.get(vote.id) ?? null}
           kind={kind}
           locale={locale}
@@ -315,10 +328,11 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
   // are live races; without, they are topics waiting for a first voice.
   const liveVotes = openVotes.filter((v) => v.totalBallots > 0);
   const openTopics = openVotes.filter((v) => v.totalBallots === 0);
-  const ballotsCounted = [...openVotes, ...closedVotes].reduce(
-    (sum, vote) => sum + vote.totalBallots,
-    0
-  );
+  // The sum is withheld when any vote in it is: the difference between the
+  // total and the printed votes would give a withheld count back.
+  const counted = [...openVotes, ...closedVotes];
+  const ballotsCounted = printableSum(counted.map((vote) => vote.totalBallots));
+  const ballotsPartsPrint = counted.every(ballotsPrint);
 
   // ---- Where this city stands in the field --------------------------------
   const self: MunicipalityCivicStats | undefined = stats.find((entry) => entry.municipality === name);
@@ -356,6 +370,9 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
   const cohortWithheld = t.cohortWithheld(MUNICIPALITY_MIN_COHORT);
   const cohortNote = t.cohortNote(MUNICIPALITY_MIN_COHORT);
   const engagementRate = votersPrint ? metrics.engagementRate : null;
+  // An average over fewer raters than the floor is withheld with its count.
+  const ratingsPrint = printable(metrics.satisfactionCount);
+  const satisfaction = ratingsPrint ? metrics.satisfactionAvg : null;
 
   // Faster engagement fills the bar more; 72h+ reads as empty.
   const timeFill =
@@ -469,8 +486,8 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
           mark={7}
           label={t.railBallots}
           value={ballotsCounted}
-          withheld={t.unmeasured}
-          note={t.railBallotsNote}
+          withheld={ballotsPartsPrint ? cohortWithheld : t.cohortHeld}
+          note={ballotsCounted === null ? cohortNote : t.railBallotsNote}
           locale={t.dateLocale}
         />
 
@@ -559,12 +576,14 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
             />
             <TempoCell
               label={t.tempoSatisfaction}
-              display={metrics.satisfactionAvg !== null ? `${metrics.satisfactionAvg.toFixed(1)} / 5` : EM_DASH}
-              fill={metrics.satisfactionAvg !== null ? (metrics.satisfactionAvg / 5) * 100 : null}
+              display={satisfaction !== null ? `${satisfaction.toFixed(1)} / 5` : EM_DASH}
+              fill={satisfaction !== null ? (satisfaction / 5) * 100 : null}
               caption={
-                metrics.satisfactionCount > 0
-                  ? t.tempoSatisfactionCaption(metrics.satisfactionCount.toLocaleString(t.dateLocale))
-                  : t.tempoNoRatings
+                metrics.satisfactionCount === 0
+                  ? t.tempoNoRatings
+                  : ratingsPrint
+                    ? t.tempoSatisfactionCaption(metrics.satisfactionCount.toLocaleString(t.dateLocale))
+                    : cohortNote
               }
             />
           </AnimateIn>
