@@ -1,0 +1,187 @@
+/**
+ * The site in bento: its acceptance (docs/SITE_BENTO.md §8), over one route
+ * table. Run against a dev server: PLAYWRIGHT_BASE_URL=http://localhost:3601.
+ */
+
+import { test, expect, type Page } from '@playwright/test';
+
+/** Public routes that render without auth or ids; each is checked in both editions. */
+const ROUTES = [
+  '/',
+  '/how-it-works',
+  '/what-is-taruu',
+  '/about',
+  '/faq',
+  '/pricing',
+  '/support',
+  '/download',
+  '/economics',
+  '/explore',
+  '/feed',
+  '/knesset',
+  '/government',
+  '/mandate',
+  '/votes',
+  '/votes/archive',
+  '/treasury',
+  '/coin',
+  '/store',
+  '/privacy',
+  '/terms',
+  '/refund',
+  '/sign-in',
+  '/sign-up',
+] as const;
+
+const EDITIONS = ['', '/en'] as const;
+
+const toggle = (page: Page) => page.locator('header button[aria-pressed]').first();
+
+// The site's own locality modal is not a page's: stand it down for the checks.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      sessionStorage.setItem('taruu.muni.dismissed', '1');
+    } catch {
+      /* storage unavailable: the modal may show, the checks still read the page */
+    }
+  });
+});
+
+test.describe('S1 status and S9 hydration', () => {
+  for (const edition of EDITIONS) {
+    for (const route of ROUTES) {
+      const path = `${edition}${route === '/' && edition ? '' : route}` || '/';
+      test(`${path} renders in the bento chrome without a hydration warning`, async ({ page }) => {
+        const warnings: string[] = [];
+        page.on('console', (m) => {
+          if (/hydrat/i.test(m.text())) warnings.push(m.text().slice(0, 200));
+        });
+        const response = await page.goto(path);
+        expect(response?.status()).toBeLessThan(400);
+        await expect(page.locator('[data-print] > header')).toBeVisible();
+        await expect(page.locator('main[data-page]')).toHaveCount(1);
+        expect(warnings).toEqual([]);
+      });
+    }
+  }
+
+  test('an unknown route is a genuine 404', async ({ page }) => {
+    const response = await page.goto('/no-such-page');
+    expect(response?.status()).toBe(404);
+  });
+});
+
+test.describe('S2 narrow screens', () => {
+  for (const route of ROUTES) {
+    test(`${route} has no horizontal overflow at 390 px`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(route);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
+});
+
+test.describe('S3 the wireframe print', () => {
+  for (const route of ROUTES) {
+    test(`${route}: the print toggle round-trips without moving a tile`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(route);
+      const bounds = () =>
+        page.locator('main[data-page] section[data-composition], main[data-page] [data-kind]').evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const r = node.getBoundingClientRect();
+            return [r.x, r.y, r.width, r.height].map(Math.round);
+          })
+        );
+      const before = await bounds();
+      await toggle(page).click();
+      await expect(page.locator('[data-print="wire"]')).toHaveCount(1);
+      const wired = await bounds();
+      expect(wired.length).toBe(before.length);
+      wired.forEach((box, i) => box.forEach((v, j) => expect(Math.abs(v - (before[i]?.[j] ?? v))).toBeLessThanOrEqual(1)));
+      await toggle(page).click();
+      await expect(page.locator('[data-print="design"]')).toHaveCount(1);
+    });
+  }
+});
+
+test.describe('S4 the other edition', () => {
+  for (const route of ['/how-it-works', '/government', '/store'] as const) {
+    test(`${route}: the locale switch lands on the same page`, async ({ page }) => {
+      await page.goto(route);
+      const link = page.locator('header a[hreflang="en"]');
+      await expect(link).toHaveAttribute('href', `/en${route}`);
+    });
+  }
+});
+
+test.describe('S5 the bar and the foot resolve', () => {
+  test('every bar and foot link answers below 400', async ({ page, request }) => {
+    await page.goto('/');
+    const hrefs = await page
+      .locator('[data-print] > header a[href^="/"], footer a[href^="/"]')
+      .evaluateAll((links) => [...new Set(links.map((a) => a.getAttribute('href') ?? ''))]);
+    for (const href of hrefs) {
+      const response = await request.get(href, { maxRedirects: 0 });
+      expect(response.status(), href).toBeLessThan(400);
+    }
+  });
+});
+
+test.describe('S6 the hero map', () => {
+  test('one pin per placeable town with an open topic, or the words say none', async ({ page }) => {
+    await page.goto('/');
+    const pins = page.locator('main[data-page="home"] li[style*="left"]');
+    const count = await pins.count();
+    if (count === 0) {
+      await expect(page.locator('main[data-page="home"] [data-riso-field] ~ p')).toBeVisible();
+    } else {
+      await expect(pins.first().locator('a, span').first()).toHaveAttribute('aria-label', /.+/);
+    }
+  });
+});
+
+test.describe('S7 reduced motion, with its control', () => {
+  const countFieldFrames = async (page: Page, reduce: boolean) => {
+    await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
+    await page.addInitScript(() => {
+      const w = window as unknown as { __fieldFrames: number };
+      w.__fieldFrames = 0;
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (callback) => {
+        if (/RisoField/.test(new Error().stack ?? '')) w.__fieldFrames += 1;
+        return raf(callback);
+      };
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    const read = () => page.evaluate(() => (window as unknown as { __fieldFrames: number }).__fieldFrames);
+    const start = await read();
+    await page.waitForTimeout(1500);
+    return (await read()) - start;
+  };
+
+  test('the control counts frames, so the measure works', async ({ page }) => {
+    expect(await countFieldFrames(page, false)).toBeGreaterThan(0);
+  });
+
+  test('under reduced motion the fields ask for none', async ({ page }) => {
+    expect(await countFieldFrames(page, true)).toBe(0);
+  });
+});
+
+test.describe('S8 keyboard', () => {
+  test('the bar is reachable in order, with a visible focus ring', async ({ page }) => {
+    await page.goto('/');
+    await page.keyboard.press('Tab');
+    const focused = page.locator(':focus');
+    await expect(focused).toBeVisible();
+    const outline = await focused.evaluate((el) => getComputedStyle(el).outlineStyle);
+    expect(outline).not.toBe('none');
+  });
+});
