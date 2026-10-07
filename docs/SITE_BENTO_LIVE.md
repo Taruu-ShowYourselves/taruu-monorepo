@@ -33,7 +33,7 @@ A surface shows what exists, labelled as what it is.
 | Counting | `status = 'resolving'` | closed, being counted |
 | Closed with ballots | ended or resolved, with participants | closed, with its tally; "decided" only when `resolution_status` records an outcome, and a tie prints as a tie |
 | Closed without an answer | ended, resolving or resolved with no participants (`isUnanswered`) | closed without an answer; never "decided", never a result link |
-| Heard | `discovery.topics`, minus `topic_set_aside` | heard, with town, category, urgency and discussion counts |
+| Heard | `discovery.topics`, its town resolved through `discovery.sources` (`type = 'municipality'`) | heard, with town, category, urgency and discussion counts |
 
 The state is one pure function over a vote row (`recordStateOf`, beside
 `isUnanswered` in `packages/civic/src/living-consensus/closed.ts`), with a
@@ -50,10 +50,14 @@ majority or as the authority's answer.
 - Heard topics print `title_he`, `summary`, `category`, `urgency`,
   `sample_size`, `discussion_count`, `comments_count`, `reactions`, the
   town and the date. `evidence_excerpt` quotes residents' posts and is
-  never printed. Topics in `topic_set_aside` are never printed. Summaries
-  are machine-written from public group discussion; before first print a
-  sample is checked for names of private people, and the read drops any
-  summary that fails the same check at run time.
+  never printed. Summaries are machine-written from public group
+  discussion; the read drops, whole, any summary that carries a contact
+  detail (an email, a phone number, a link, a handle). A sample of 30 was
+  read by hand on 2026-10-08 for names of private people and held none;
+  officials appear by role.
+- Discovery topics carry no moderation flag: a heard topic can be taken
+  off the site only by removing it upstream. A withdrawal flag is an open
+  decision (§9).
 - When nothing is open, a surface that leads with open votes leads with
   the record instead, under its true label. It never relabels a closed
   vote as open.
@@ -157,7 +161,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | # | Item | Layer | Status |
 | - | ---- | ----- | ------ |
 | 1 | Read contracts: `recordStateOf` with a test per state; active-votes and map-readings return failures; `listVotes` honours status nationwide, paged; the decided read paged and hidden-filtered; SITE_BENTO.md S6 follows the record rule | read | done: bd9c38b, 6645a22, 986fd53, 16d1fd7 |
-| 2 | `heard-topics` and `ledger` reads (`/api/ledger`): set-aside filter, summary privacy check, head counts, 30 s cache, unit tests on the projection | read | |
+| 2 | `heard-topics` and `ledger` reads (`/api/ledger`): summary contact check, head counts, 30 s cache, unit tests on the projection | read | done: 929c514 |
 | 3 | Hero, static: brand line, standfirst, actions, readout, the map of heard / closed / open, the dispatch rail (§4) | home | |
 | 4 | Radius scale and shared tracks (§5) | kit | |
 | 5 | Motion gate `useMotionAllowed`, the readout's count-up (anime), the dispatch's presence (motion), the ledger poll | kit | |
@@ -175,7 +179,13 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 17 | Publishing: find the Cloudflare rule behind the ingest 403 (read-only) and propose the narrowest fix in docs/INGEST_PUBLISH.md | ops | |
 | 18 | Refresh docs/SITE_BENTO_GATE.md, re-render the film, `next build` in an isolated checkout | docs | |
 
-## 9. Second opinion
+## 9. Open decisions
+
+- A withdrawal flag for heard topics (a column or table in `discovery`,
+  set by a moderator), so a topic can leave the site without leaving the
+  pipeline.
+
+## 10. Second opinion
 
 | Reviewer | Scope | Date | Outcome |
 | -------- | ----- | ---- | ------- |
