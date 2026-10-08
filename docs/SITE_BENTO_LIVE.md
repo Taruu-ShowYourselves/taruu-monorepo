@@ -75,6 +75,59 @@ Existing reads carry the record; one read is new.
 | `server/read/heard-topics.ts` (new) | server-only, service role, projects the fields in §2, paged, newest first, by town |
 | `server/read/ledger.ts` (new, from the legacy CivicSignalMap reads) | one timestamped response that carries the readout (towns heard from, topics heard this week and in all, votes closed, Knesset items, sources watched), the map's classes and the newest dispatch page together, so figures, map and dispatch never disagree. Counts are `head` counts, never row scans. The server caches it for 30 s; the client polls `/api/ledger` every 30 s, pauses while the tab is hidden, and backs off on failure |
 
+### 3.1 Geography
+
+One registry names every authority the site knows: its canonical name,
+the spellings residents type, its kind, and one display point.
+`MUNICIPALITY_GEO` in `packages/shared/src/constants/geo.ts` composes it.
+The map projects the display point (`pointForMunicipality`), free text
+resolves through names and aliases (`municipalityFromText`), and a
+reader's position is matched to the nearest point
+(`municipalityFromCoords`) as a suggestion the reader confirms, never as
+proof of residence.
+
+- **Population.** `MUNICIPALITIES`, the authorities the discovery fleet
+  covers (cities, local councils, regional councils, industrial
+  councils), each key kept as the seed spells it. A name absent from the
+  registry is drawn nowhere, and a resident of an unlisted town is
+  matched to a neighbour.
+- **Source.** Wikidata (CC0): the authority's item and its coordinate
+  location (P625), a representative point rather than a geometric
+  centroid. A committed generator,
+  `packages/shared/scripts/municipality-geo.mjs`, reads the keys from
+  `MUNICIPALITIES`, queries Wikidata, and writes
+  `packages/shared/src/constants/municipality-geo.data.ts`: per key, the
+  point, the kind, the item's QID and its revision, sorted by key, with
+  the retrieval date in the header. It reruns when the seed changes.
+- **Matching.** An entry in the override table beside the generator
+  (`municipality-qids.json`, name to QID or to an explicit "not placed"
+  with its reason) wins. Otherwise a key must match exactly one item, by
+  Hebrew label or alias after normalisation, whose class is an Israeli
+  authority kind (city council, local council in Israel, regional council
+  of Israel, or a subclass), or, for a city, the city item itself. No
+  other class is accepted. No match, two matches or two coordinate
+  statements fail the run; the table is written whole or not at all. A
+  point outside the seed's geography (Israel with the Golan and the West
+  Bank) fails as implausible.
+- **Dissolved and split authorities.** A key whose authority was
+  dissolved or split (`אבו בסמה`, `חריש-קציר`) is resolved in the
+  override table on purpose, to one successor's item or to "not placed",
+  never silently.
+- **Position matching.** A regional or industrial council's point marks a
+  seat, not where its residents live, and can sit beside a city it would
+  then capture. Those kinds carry `gpsEligible: false`: they stay on the
+  map and in text matching and never answer a position. Pilot
+  registration stores a town from a position only after the reader
+  confirms it. Matching a position against jurisdiction boundaries
+  (point in polygon) is the later step.
+- **Text matching.** A prefix resolves only when it is unique; the
+  normaliser keeps a hyphen as a space.
+- **Aliases.** Hand-curated in `geo.ts`, keyed by name, apart from the
+  generated points.
+- **Check.** A unit test asserts every key in `MUNICIPALITIES` is either
+  placed, inside the seed's geography, or listed as not placed with a
+  reason.
+
 ## 4. The hero
 
 The opening is the ledger, live, as one `triptych`:
@@ -168,7 +221,8 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 1 | Read contracts: `recordStateOf` with a test per state; active-votes and map-readings return failures; `listVotes` honours status nationwide, paged; the decided read paged and hidden-filtered; SITE_BENTO.md S6 follows the record rule | read | done: bd9c38b, 6645a22, 986fd53, 16d1fd7 |
 | 2 | `heard-topics` and `ledger` reads (`/api/ledger`): summary contact check, head counts, 30 s cache, unit tests on the projection | read | done: 929c514 |
 | 3 | Hero, static: brand line, standfirst, actions, readout, the map of heard / closed / open, the dispatch rail (§4) | home | done: f4c8f7a |
-| 3a | Geography for every town: `MUNICIPALITY_GEO` holds 54 centroids for the 259 municipalities, so 49 of the ledger's 90 towns cannot be placed. Generate the table from an authoritative public source by a committed script, with a test that every name in `MUNICIPALITIES` places | data | |
+| 3a | Geography for every town (§3.1): the generator, the override table, the generated points with kinds, `MUNICIPALITY_GEO` composed from them, unique-prefix text matching, the coverage test. 49 of the ledger's 90 towns cannot be placed today | data | |
+| 3b | Position matching guard (§3.1): `gpsEligible` excludes council seats from `municipalityFromCoords`; pilot registration stores a position's town only once confirmed | data | |
 | 4 | Radius scale and shared tracks (§5) | kit | |
 | 5 | Motion gate `useMotionAllowed`, the readout's count-up (anime), the dispatch's presence (motion), the ledger poll | kit | |
 | 6 | Home record: latest closures, orbit measured zero, the desks' closed record | home | |
@@ -196,3 +250,4 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | Reviewer | Scope | Date | Outcome |
 | -------- | ----- | ---- | ------- |
 | codex (gpt-6-astra) | §2 record rule, §3 reads, §5 geometry, §6 motion, §7 components, §8 order | 2026-10-08 | incorporated |
+| codex (gpt-6-astra) | §3.1 geography: one registry, Wikidata source, matching, position matching | 2026-10-08 | incorporated |
