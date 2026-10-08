@@ -256,7 +256,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 10a | Town finder (`Command`) in the bar: every authority by name or the spelling residents type, opened by the bar's search or ⌘K / Ctrl+K, onward to its table | chrome | done: 1c0611e |
 | 10b | Town cards (`Popover`) on the map: the town's newest heard topic, its last closure and its table; marks that do not crowd on a phone | chrome | done: 2749497 |
 | 11a | /explore's opening prints the live ledger: the record's figures counting up, the ledger's map with its legend and town cards | civic | done: bf7c6dd |
-| 11b | /explore's desks: what is heard and the most discussed closures where nothing is open, closed and heard counts per authority, the Knesset's closed record | civic | |
+| 11b | /explore's desks: what is heard and the most discussed closures where nothing is open, closed and heard counts per authority, the Knesset's closed record | civic | done: a8b7c36 |
 | 11c | /explore's section index follows the reader (sticky, with its scrollspy) | civic | |
 | 12 | /knesset's last sitting with roll-call outcomes; /dashboard's town record; LiveVoteWidget's newest closure | civic | |
 | 13 | The mechanism's five steps as a scroll story on /how-it-works (GSAP + ScrollTrigger) | explain | |
