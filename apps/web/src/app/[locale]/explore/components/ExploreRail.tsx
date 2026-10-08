@@ -1,8 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import clsx from 'clsx';
+import { AnimatePresence, motion } from 'framer-motion';
+import { press } from '@sync/design-tokens/press';
 import type { Locale } from '@/lib/i18n';
+import { useMotionAllowed } from '@/components/press/bento/motion';
+import { usePortalContainer } from '@/components/site-diffusion/SiteDiffusionContext';
 import styles from './ExploreRail.module.css';
 
 export interface RailItem {
@@ -30,9 +35,12 @@ const prefersReducedMotion = () =>
 
 /**
  * S1 rail - the page's standing index, printed as pill chips in the
- * opening's index tile. Scrollspy marks the chip of the section in view;
- * the pin sentinel still reports when the index has scrolled away
- * (`pinned`), for any chrome that wants to answer it.
+ * opening's index tile. Scrollspy marks the chip of the section in view.
+ * Once the tile has scrolled away (`pinned`, the sentinel above it has left
+ * the top), the same chips follow the reader at the foot of the screen,
+ * portalled into the stage, so every section stays one tap away and the
+ * one in view stays marked. Their entrance is motion's, behind the kit's
+ * gate.
  */
 export function ExploreRail({
   items,
@@ -42,6 +50,8 @@ export function ExploreRail({
   locale?: Locale;
 }) {
   const t = COPY[locale];
+  const host = usePortalContainer();
+  const allowed = useMotionAllowed();
   const [active, setActive] = useState<string>(items[0]?.id ?? '');
   const [pinned, setPinned] = useState(false);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -89,28 +99,52 @@ export function ExploreRail({
     history.replaceState(null, '', `#${id}`);
   };
 
+  const chips = (
+    <ul className={styles.list}>
+      {items.map((item) => (
+        <li key={item.id} className={styles.item}>
+          <a
+            href={`#${item.id}`}
+            onClick={scrollTo(item.id)}
+            className={clsx(styles.chip, active === item.id && styles.chipActive)}
+            aria-current={active === item.id ? 'true' : undefined}
+          >
+            {item.label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+  const enter = allowed
+    ? { duration: press.motion.durationRevealMs / 1000, ease: press.motion.ease }
+    : { duration: 0 };
+
   return (
     <>
       <div ref={sentinelRef} aria-hidden />
-      <nav
-        className={clsx(styles.rail, pinned && styles.pinned)}
-        aria-label={t.navAriaLabel}
-      >
-        <ul className={styles.list}>
-          {items.map((item) => (
-            <li key={item.id} className={styles.item}>
-              <a
-                href={`#${item.id}`}
-                onClick={scrollTo(item.id)}
-                className={clsx(styles.chip, active === item.id && styles.chipActive)}
-                aria-current={active === item.id ? 'true' : undefined}
-              >
-                {item.label}
-              </a>
-            </li>
-          ))}
-        </ul>
+      <nav className={styles.rail} aria-label={t.navAriaLabel}>
+        {chips}
       </nav>
+      {host
+        ? createPortal(
+            <AnimatePresence>
+              {pinned ? (
+                <motion.nav
+                  key="follow"
+                  className={styles.follow}
+                  aria-label={t.navAriaLabel}
+                  initial={allowed ? { opacity: 0, y: '1rem' } : false}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: allowed ? '1rem' : 0, transition: enter }}
+                  transition={enter}
+                >
+                  {chips}
+                </motion.nav>
+              ) : null}
+            </AnimatePresence>,
+            host
+          )
+        : null}
     </>
   );
 }

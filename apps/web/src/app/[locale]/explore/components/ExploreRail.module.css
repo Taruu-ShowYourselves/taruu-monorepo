@@ -57,6 +57,38 @@
   background: var(--np-red);
 }
 
+/* The index following the reader once its tile has scrolled away: one row
+   of the same chips at the foot of the screen, side to side within the
+   stage's edge, scrolling sideways when the row is wider than a phone. */
+.follow {
+  position: fixed;
+  inset-block-end: var(--bento-edge);
+  inset-inline: var(--bento-edge);
+  z-index: var(--z-sticky);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.follow .list {
+  flex-wrap: nowrap;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  padding: var(--space-2);
+  border-radius: var(--np-radius-pill);
+  background: color-mix(in srgb, var(--bento-sheet) 92%, transparent);
+  box-shadow:
+    inset 0 0 0 var(--np-rule-hair) var(--bento-hair),
+    0 var(--space-2) var(--space-6) color-mix(in srgb, var(--np-ink) 16%, transparent);
+  backdrop-filter: blur(var(--space-2));
+  pointer-events: auto;
+  scrollbar-width: none;
+}
+
+.follow .list::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chip {
     transition: none;
