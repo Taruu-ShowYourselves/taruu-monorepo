@@ -17,7 +17,9 @@ import {
 } from '@sync/shared/contracts';
 import { Progress } from '@/components/uikit/progress';
 import { municipalityHref } from '@/components/uikit/municipality-link';
+import { ScoreText } from '@/components/uikit/score-text';
 import { sidewaysWheel } from './sidewaysWheel';
+import { scoreBand } from '@/lib/civic/score';
 import { chime } from '@/lib/feedback/chime';
 import type { Locale } from '@/lib/i18n';
 import { easings } from '@sync/design-tokens/animations';
@@ -180,16 +182,6 @@ interface MunicipalityDockProps {
 const formatCount = (value: number | null, locale: Locale, dash: string): string =>
   value === null ? dash : value.toLocaleString(locale === 'he' ? 'he-IL' : 'en-GB');
 
-/** A signed score prints its sign; an unmeasured one prints an em-dash. */
-const formatScore = (score: number | null): string =>
-  score === null ? '-' : `${score > 0 ? '+' : ''}${score}`;
-
-const scoreBand = (score: number | null): 'up' | 'down' | 'flat' | 'none' => {
-  if (score === null) return 'none';
-  if (score > 12) return 'up';
-  if (score < -12) return 'down';
-  return 'flat';
-};
 
 /**
  * A figure that ticks from its previous value to its next one when the dial
@@ -252,7 +244,9 @@ function ScoreMeter({ label, score, unmeasured, scaleNote }: ScoreMeterProps) {
   return (
     <div className={styles.meter} data-band={scoreBand(score)}>
       <span className={styles.meterLabel}>{label}</span>
-      <b className={styles.meterValue}>{formatScore(score)}</b>
+      <b className={styles.meterValue}>
+        <ScoreText score={score} />
+      </b>
       <div className={styles.meterTrack}>
         <Progress
           className={styles.meterProgress}
@@ -969,7 +963,7 @@ export function MunicipalityDock({
                         className={styles.indexScore}
                         data-band={scoreBand(entry?.overallScore ?? null)}
                       >
-                        {formatScore(entry?.overallScore ?? null)}
+                        <ScoreText score={entry?.overallScore ?? null} />
                       </span>
                     </button>
                   );

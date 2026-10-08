@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { formatScore, scoreBand, trackGeometry } from '@/lib/civic/score';
+import { ScoreText } from '@/components/uikit/score-text';
+import { scoreBand, trackGeometry } from '@/lib/civic/score';
 import type { RosterCopy } from './copy';
 import styles from './Government.module.css';
 
@@ -161,7 +162,7 @@ export function RosterBoard({ members, copy }: RosterBoardProps) {
                     className={styles.memberScore}
                     data-band={scoreBand(member.overallScore)}
                   >
-                    {formatScore(member.overallScore)}
+                    <ScoreText score={member.overallScore} />
                   </b>
                 </span>
                 <span className={styles.memberLine}>{member.officeLine}</span>

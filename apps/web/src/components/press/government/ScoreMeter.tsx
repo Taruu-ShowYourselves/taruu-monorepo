@@ -1,4 +1,5 @@
-import { formatScore, scoreBand, trackGeometry } from '@/lib/civic/score';
+import { ScoreText } from '@/components/uikit/score-text';
+import { scoreBand, trackGeometry } from '@/lib/civic/score';
 import styles from './Government.module.css';
 
 interface ScoreMeterProps {
@@ -36,7 +37,9 @@ export function ScoreMeter({
     <div className={styles.meter} data-band={scoreBand(score)}>
       <div className={styles.meterHead}>
         <span className={styles.meterLabel}>{label}</span>
-        <b className={styles.meterValue}>{formatScore(score)}</b>
+        <b className={styles.meterValue}>
+          <ScoreText score={score} />
+        </b>
       </div>
 
       <div className={`${styles.track}${unmeasured ? ` ${styles.trackEmpty}` : ''}`}>

@@ -1,5 +1,6 @@
 import 'server-only';
-import { formatScore, scoreBand } from '@/lib/civic/score';
+import { ScoreText } from '@/components/uikit/score-text';
+import { scoreBand } from '@/lib/civic/score';
 import { municipalityCivicStats } from '@/server/read/municipality-stats';
 import { governmentStats } from '@/server/read/government';
 import { civicMandate } from '@/server/read/mandate';
@@ -89,7 +90,7 @@ export async function BeatScoresStage({ locale }: { locale: Locale }) {
             {card.demo && <b className={styles.demoStamp}>{t.demoStamp}</b>}
           </span>
           <b className={styles.scoreValue}>
-            {formatScore(card.score)}
+            <ScoreText score={card.score} />
             <i className={styles.scoreBandGlyph} data-band={scoreBand(card.score)}>
               {bandGlyph(scoreBand(card.score))}
             </i>
