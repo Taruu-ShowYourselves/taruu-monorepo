@@ -28,7 +28,7 @@ import { getProductBySlug, localizeProduct } from '@/lib/merch/catalog';
 import type { Locale } from '@/lib/i18n';
 import { ProductImage } from '../../components/ProductImage';
 import { QtyStepper } from '../../components/QtyStepper';
-import { useHydrated } from '../../components/useHydrated';
+import { useHydrated } from '@/hooks/useHydrated';
 import money from '@/components/press/money/Money.module.css';
 import styles from './CartView.module.css';
 import { localePrefix } from '@/lib/i18n';

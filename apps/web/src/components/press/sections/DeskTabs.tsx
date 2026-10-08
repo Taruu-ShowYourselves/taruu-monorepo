@@ -36,7 +36,7 @@ interface DeskTabsProps {
 
 export function DeskTabs({ locale = 'he', localPanel, nationalPanel }: DeskTabsProps) {
   const t = COPY[locale];
-  const { active, select, onKeyDown, tabRef } = useDeskTabs(locale);
+  const { active, ready, select, onKeyDown, tabRef } = useDeskTabs(locale);
   const tabId = deskTabId;
   const panelId = deskPanelId;
 
@@ -91,7 +91,13 @@ export function DeskTabs({ locale = 'he', localPanel, nationalPanel }: DeskTabsP
           the rail picks the place, this picks the level - one control strip
           at the bottom of the screen, and the field above it uninterrupted.
           After the panels in the DOM too, so reading order matches. */}
-      <div className={styles.tabs} role="tablist" aria-label={t.tablistLabel} onKeyDown={onKeyDown}>
+      <div
+        className={styles.tabs}
+        role="tablist"
+        aria-label={t.tablistLabel}
+        aria-busy={!ready}
+        onKeyDown={onKeyDown}
+      >
         {DESK_TABS.map((tab) => (
           <button
             key={tab}

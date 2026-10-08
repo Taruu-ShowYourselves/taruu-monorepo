@@ -44,6 +44,18 @@ const sheetAt = (page: Page, index: number): Locator =>
 
 const open = (page: Page, route: string) => page.goto(route, { waitUntil: 'domcontentloaded' });
 
+/**
+ * The consensus sheet, once its tabs answer: the tablist is `aria-busy`
+ * until the island hydrates, and a press before then is lost.
+ */
+const consensusDesk = async (page: Page): Promise<Locator> => {
+  const sheet = page.locator('[data-section="consensus-desk"]').first();
+  await expect(sheet.getByRole('tablist')).toHaveAttribute('aria-busy', 'false', {
+    timeout: 20_000,
+  });
+  return sheet;
+};
+
 /** A sheet's tiles and notches as the page prints them, in DOM order. */
 const printed = (sheet: Locator) =>
   sheet.evaluate((root) => {
@@ -168,7 +180,7 @@ test.describe('H5 the runtime hooks', () => {
 
   test('#knesset-desk opens the national scope', async ({ page }) => {
     await open(page, '/#knesset-desk');
-    const sheet = page.locator('[data-section="consensus-desk"]').first();
+    const sheet = await consensusDesk(page);
     await expect(sheet.getByRole('tab', { selected: true })).toHaveAttribute('aria-controls', /.+/);
     const selected = sheet.getByRole('tab', { selected: true });
     const panel = page.locator(`#${await selected.getAttribute('aria-controls')}`);
@@ -179,7 +191,7 @@ test.describe('H5 the runtime hooks', () => {
 
   test('the editions answer the keyboard, and the hidden one holds no focus', async ({ page }) => {
     await open(page, '/');
-    const sheet = page.locator('[data-section="consensus-desk"]').first();
+    const sheet = await consensusDesk(page);
     const first = sheet.getByRole('tab', { selected: true });
     const local = await first.getAttribute('aria-controls');
     await first.focus();

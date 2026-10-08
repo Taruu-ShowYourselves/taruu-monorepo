@@ -58,7 +58,7 @@ export function DeskSheet({
   note,
   media,
 }: DeskSheetProps) {
-  const { active, select, onKeyDown, tabRef } = useDeskTabs(locale);
+  const { active, ready, select, onKeyDown, tabRef } = useDeskTabs(locale);
   return (
     <Sheet
       composition="ribbon"
@@ -75,6 +75,7 @@ export function DeskSheet({
         <div
           role="tablist"
           aria-labelledby="consensus-desk-tabs"
+          aria-busy={!ready}
           className={pillsClass}
           onKeyDown={onKeyDown}
         >

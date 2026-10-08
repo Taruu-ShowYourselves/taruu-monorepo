@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { MONEY_COPY } from '@sync/civic/press/Money.copy';
 import { useCartCount } from '@/stores/merchCartStore';
 import type { Locale } from '@/lib/i18n';
-import { useHydrated } from './useHydrated';
+import { useHydrated } from '@/hooks/useHydrated';
 import styles from './CartLink.module.css';
 
 interface CartLinkProps {

@@ -8,7 +8,7 @@ import { Tile } from '@/components/press/bento/Tile';
 import { BigFigure, Cta, Kicker, Lede } from '@/components/press/bento/type';
 import { useCartCount } from '@/stores/merchCartStore';
 import type { Locale } from '@/lib/i18n';
-import { useHydrated } from './useHydrated';
+import { useHydrated } from '@/hooks/useHydrated';
 import styles from './CartTile.module.css';
 
 interface CartTileProps {
