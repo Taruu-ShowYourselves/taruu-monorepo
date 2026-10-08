@@ -9,9 +9,10 @@ import { getMunicipalityCivicStats } from '@/lib/supabase/db';
  * the dial must not wait on a fetch per city - and more than one desk on the
  * page may want the same list, so the read collapses to a single RPC.
  *
- * Degrades to an empty list rather than throwing, matching
- * `activeVotesWithOptions`: a build-time prerender with no service-role key
- * (#39) prints a desk with no dial, not a failed page.
+ * Degrades to an empty list rather than throwing: the dial steers the desk
+ * and claims no count of its own when it is empty, and a build-time
+ * prerender with no service-role key (#39) prints a desk with no dial, not
+ * a failed page.
  */
 export const municipalityCivicStats = cache(() =>
   getMunicipalityCivicStats().catch(() => [])

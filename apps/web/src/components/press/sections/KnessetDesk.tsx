@@ -1,6 +1,8 @@
 import { KNESSET_SCOPE } from '@sync/shared';
 import { getKnessetRankingsByVoteIds } from '@/lib/supabase/db';
-import { activeVotesWithOptions } from '@/server/read/active-votes';
+import { activeVotes } from '@/server/read/active-votes';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { DeskRecord } from './DeskRecord';
 import { activeVoteCardArt } from '@/server/read/card-art';
 import { NewsButton } from '@/components/press/NewsButton';
 import type { Locale } from '@/lib/i18n';
@@ -39,15 +41,15 @@ function outletsCountedOf(evidence: unknown): number | null {
  */
 export async function KnessetDesk({ locale = 'he', embedded = false }: KnessetDeskProps) {
   const t = KNESSET_DESK_COPY[locale];
-  // Degrade to the empty-state desk when the DB is unreachable - notably at
-  // build-time prerender in CI, where the service-role key deliberately does
-  // not exist (#39); ISR refills real data at runtime on the Worker.
   // Filtered out of the shared request-scoped ledger rather than fetched
   // again: the civic desk already pulls every active vote and discards the
-  // national ones, so a second scoped query was buying nothing.
-  const votes = (await activeVotesWithOptions()).filter(
-    (vote) => vote.municipality_id === KNESSET_SCOPE
-  );
+  // national ones, so a second scoped query was buying nothing. A failed read
+  // is a failure (docs/SITE_BENTO_LIVE.md §2): the desk says so.
+  const read = await activeVotes();
+  if (read.isErr()) {
+    return <p className={styles.unreadable}>{BENTO_COPY[locale].unreadable}</p>;
+  }
+  const votes = read.value.filter((vote) => vote.municipality_id === KNESSET_SCOPE);
   // Editorial hotness from the ranker agent orders the desk; social-source
   // engagement is the fallback signal for unranked items. Card art is the
   // art job's faded tile plates. (Both helpers degrade to an empty map on
@@ -91,20 +93,8 @@ export async function KnessetDesk({ locale = 'he', embedded = false }: KnessetDe
     };
   };
 
-  const emptyState = (
-    <div className={styles.emptyState}>
-      <p className={styles.emptyLede}>{t.emptyLede}</p>
-      <p className={styles.emptyNote}>{t.emptyNote}</p>
-      <NewsButton
-        href={`${localePrefix(locale)}/knesset`}
-        variant="outline"
-        size="md"
-        trailing={<span aria-hidden>{t.arrow}</span>}
-      >
-        {t.emptyCta}
-      </NewsButton>
-    </div>
-  );
+  // Nothing open in the Knesset: the desk leads with its record (docs/SITE_BENTO_LIVE.md §2).
+  const emptyState = <DeskRecord locale={locale} scope="national" />;
 
   const stream = (
     <DeskStream

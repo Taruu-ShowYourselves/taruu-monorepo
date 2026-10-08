@@ -28,12 +28,3 @@ export const activeVotes = cache(
     )
 );
 
-/**
- * The legacy desks' contract on top of `activeVotes`: a failed read prints
- * their empty desk. Only ConsensusDesk, KnessetDesk, FrontPageLead and the
- * card-art read use it; it goes when the record desks replace them
- * (docs/SITE_BENTO_LIVE.md §8, item 6).
- */
-export const activeVotesWithOptions = cache(
-  async (): Promise<ActiveVoteRow[]> => (await activeVotes()).unwrapOr([])
-);

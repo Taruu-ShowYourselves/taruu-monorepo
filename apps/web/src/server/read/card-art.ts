@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { getCardArtByVoteIds } from '@/lib/supabase/db';
-import { activeVotesWithOptions } from './active-votes';
+import { activeVotes } from './active-votes';
 
 /**
  * Card-art plates for every active vote, memoised for one request.
@@ -13,10 +13,13 @@ import { activeVotesWithOptions } from './active-votes';
  * entry per caller; this read is argument-free on purpose, derives the ids
  * from the shared ledger, and every desk takes its plates out of the one map.
  *
- * The underlying helper already degrades to an empty map on DB failure, so
- * the empty edition stays empty rather than failing the page.
+ * Plates are decoration, not record: when the ledger cannot be read there is
+ * no plate to print (the desks say the ledger could not be read), and the
+ * underlying helper degrades to an empty map on its own failure.
  */
-export const activeVoteCardArt = cache(async () => {
-  const votes = await activeVotesWithOptions();
-  return getCardArtByVoteIds(votes.map((v) => v.id));
-});
+export const activeVoteCardArt = cache(async () =>
+  (await activeVotes()).match(
+    (votes) => getCardArtByVoteIds(votes.map((v) => v.id)),
+    () => new Map<string, never>()
+  )
+);

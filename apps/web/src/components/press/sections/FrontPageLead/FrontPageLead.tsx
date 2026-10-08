@@ -1,6 +1,6 @@
 import { KNESSET_SCOPE } from '@sync/shared';
 import { NewsButton } from '@/components/press/NewsButton';
-import { activeVotesWithOptions } from '@/server/read/active-votes';
+import { activeVotes } from '@/server/read/active-votes';
 import { Reveal } from '@/components/press/sections/Reveal';
 import { localePath, type Locale } from '@/lib/i18n';
 import { LiveLedger } from './LiveLedger';
@@ -70,9 +70,14 @@ export async function FrontPageLead({ locale = 'he' }: { locale?: Locale }) {
   // so this is free). The national figure is on the first screen on purpose:
   // 58 government topics were open while the page said nothing about them,
   // because they sat behind an unselected tab.
-  const votes = await activeVotesWithOptions();
-  const national = votes.filter((v) => v.municipality_id === KNESSET_SCOPE).length;
-  const local = votes.length - national;
+  // A failed read withholds both counts rather than printing zeros.
+  const seed = (await activeVotes()).match(
+    (votes) => {
+      const national = votes.filter((v) => v.municipality_id === KNESSET_SCOPE).length;
+      return { local: votes.length - national, national };
+    },
+    () => null
+  );
 
   return (
     /* The masthead's live-pulse link anchors here on the variant: this rail
@@ -130,7 +135,7 @@ export async function FrontPageLead({ locale = 'he' }: { locale?: Locale }) {
         </div>
 
         <div className={styles.rail} style={{ '--i': 2 } as React.CSSProperties}>
-          <LiveLedger locale={locale} seed={{ local, national }} />
+          <LiveLedger locale={locale} seed={seed} />
         </div>
       </div>
     </section>

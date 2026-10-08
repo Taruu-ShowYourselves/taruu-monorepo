@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MUNICIPALITY_GEO, distanceKm } from '@sync/shared';
 import type { MunicipalityCivicStats } from '@sync/shared/contracts';
 import { NewsButton } from '@/components/press/NewsButton';
@@ -96,6 +96,12 @@ interface ConsensusDeskClientProps {
    * second header inside somebody else's header.
    */
   embedded?: boolean;
+  /**
+   * What the desk leads with when nothing is open: the record, under its
+   * true label (docs/SITE_BENTO_LIVE.md §2). Without it the desk prints its
+   * invitation to raise a topic.
+   */
+  record?: ReactNode;
 }
 
 /**
@@ -112,6 +118,7 @@ export function ConsensusDeskClient({
   decorative = false,
   drifting = false,
   embedded = false,
+  record,
 }: ConsensusDeskClientProps) {
   const t = COPY[locale];
   const [home, setHome] = useState<string | null>(null);
@@ -205,7 +212,7 @@ export function ConsensusDeskClient({
      payload rendered twice per page. */
   const shown = decorative ? entries.slice(0, 8) : entries;
 
-  const emptyState = (
+  const emptyState = record ?? (
     <div className={styles.emptyState}>
       <p className={styles.emptyLede}>{t.emptyLede}</p>
       <p className={styles.emptyNote}>{t.emptyNote}</p>

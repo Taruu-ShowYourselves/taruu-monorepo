@@ -32,9 +32,9 @@ async function readAllRows(municipality?: string): Promise<CivicSceneRow[]> {
  * Every open, public, municipal topic - complete, for the civic scene -
  * optionally for one municipality.
  *
- * Unlike the desk's `activeVotesWithOptions`, a failure is a failure: the
- * canvas renders "unavailable" rather than an empty field that would claim
- * nothing is open. Memoised per request.
+ * A failure is a failure (docs/SITE_BENTO_LIVE.md §2): the canvas renders
+ * "unavailable" rather than an empty field that would claim nothing is
+ * open. Memoised per request.
  */
 export const civicSceneVotes = cache(
   (municipality?: string): ResultAsync<SceneVote[], AppError> =>

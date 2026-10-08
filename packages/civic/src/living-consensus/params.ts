@@ -265,3 +265,9 @@ export const LEDGER = {
   /** A failing poll waits twice as long each time, up to this. */
   pollMaxSeconds: 240,
 } as const;
+
+/** A desk with nothing open leads with the record (docs/SITE_BENTO_LIVE.md §2). */
+export const RECORD_DESK = {
+  /** The latest closures it prints: two rows of the desk's three. */
+  closures: 6,
+} as const;

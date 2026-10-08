@@ -2472,3 +2472,10 @@ a.topicMuni:hover { background: var(--np-red); }
     animation: none;
   }
 }
+
+/* The ledger could not be read: the desk says so instead of printing empty. */
+.unreadable {
+  margin: 0;
+  padding-block: var(--space-6);
+  color: var(--np-ink-soft);
+}

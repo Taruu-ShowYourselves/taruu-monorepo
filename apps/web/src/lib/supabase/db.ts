@@ -39,6 +39,7 @@ import {
 import { REVIEW_VOTE_STATUSES } from '@/server/domain/space/review';
 import { UniqueViolationError } from './errors';
 import { HEARD_TOPIC_COLUMNS, type HeardTopicRow } from '@/lib/living-consensus/heard';
+import { CLOSED_STATUSES } from '@/lib/living-consensus/closed';
 
 // ============================================
 // USER OPERATIONS
@@ -949,6 +950,35 @@ export async function getVotesPage(filter: {
  * unanswered record. Throws on a failed read, so a broken read is never
  * an empty mandate.
  */
+/**
+ * The latest closed votes of one scope, newest closure first, with their
+ * options' counts: the towns' (every scope but the Knesset) or the Knesset's.
+ * Throws on failure; the read turns it into a Result.
+ */
+export async function getLatestClosedVotes(filter: {
+  scope: 'municipal' | 'national';
+  limit: number;
+}): Promise<(Vote & { options: VoteOption[] })[]> {
+  const base = supabaseAdmin
+    .from('votes')
+    .select('*, vote_options (*)')
+    .in('status', CLOSED_STATUSES)
+    .is('hidden_at', null);
+  const scoped =
+    filter.scope === 'national'
+      ? base.eq('municipality_id', KNESSET_SCOPE)
+      : base.neq('municipality_id', KNESSET_SCOPE);
+  const { data, error } = await scoped
+    .order('end_date', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(filter.limit);
+  if (error) throw error;
+  return (data || []).map((row: any) => {
+    const { vote_options, ...vote } = row;
+    return { ...vote, options: vote_options || [] };
+  });
+}
+
 export async function getDecidedVotesWithOptionsPage(
   from: number,
   to: number,

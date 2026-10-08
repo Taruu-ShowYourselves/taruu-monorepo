@@ -16,10 +16,10 @@ import { readAllPages } from '@/lib/supabase/pages';
 import { toHeardTopic, type HeardTopic } from '@/lib/living-consensus/heard';
 import { composeLedger, type Ledger } from '@/lib/living-consensus/ledger';
 import { LEDGER } from '@/lib/living-consensus/params';
+import { CLOSED_STATUSES as CLOSED } from '@/lib/living-consensus/closed';
 import { dbError, type AppError } from '@/server/http/errors';
 
 const DAY_MS = 86_400_000;
-const CLOSED = ['ended', 'resolving', 'resolved'] as const;
 
 /** One reading of the ledger, taken at `now`. Throws if any read fails. */
 async function readLedger(now: number): Promise<Ledger> {

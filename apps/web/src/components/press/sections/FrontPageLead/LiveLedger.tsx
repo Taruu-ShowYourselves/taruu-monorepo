@@ -36,6 +36,8 @@ interface LedgerCopy {
   retry: string;
   stamp: (time: string) => string;
   loadingLabel: string;
+  /** Printed for a figure that could not be read. */
+  withheld: string;
 }
 
 const COPY: Record<Locale, LedgerCopy> = {
@@ -53,6 +55,7 @@ const COPY: Record<Locale, LedgerCopy> = {
     retry: 'נסו שוב',
     stamp: (time) => `עודכן ${time} · נקרא מחדש כל 30 שניות`,
     loadingLabel: 'קורא את המונה',
+    withheld: '–',
   },
   en: {
     title: 'The live count',
@@ -68,6 +71,7 @@ const COPY: Record<Locale, LedgerCopy> = {
     retry: 'Try again',
     stamp: (time) => `Updated ${time} · re-read every 30s`,
     loadingLabel: 'Reading the count',
+    withheld: '–',
   },
 };
 
@@ -104,7 +108,8 @@ export function LiveLedger({
   seed,
 }: {
   locale?: Locale;
-  seed: LedgerSeed;
+  /** Null when the ledger could not be read: the scope rows are withheld. */
+  seed: LedgerSeed | null;
 }) {
   const t = COPY[locale];
   const [state, setState] = useState<LedgerState>({ phase: 'loading' });
@@ -139,8 +144,8 @@ export function LiveLedger({
 
   // Scope counts are server-rendered and revalidate with the page; only the
   // network figures come from the poll.
-  const readFigure = (key: RowKey, stats: NetworkStats) =>
-    key === 'local' || key === 'national' ? seed[key] : (stats[key] ?? 0);
+  const readFigure = (key: RowKey, stats: NetworkStats): number | null =>
+    key === 'local' || key === 'national' ? (seed?.[key] ?? null) : (stats[key] ?? null);
 
   const numbers = new Intl.NumberFormat(locale === 'he' ? 'he-IL' : 'en-US');
   const clock = new Intl.DateTimeFormat(locale === 'he' ? 'he-IL' : 'en-US', {
@@ -190,10 +195,14 @@ export function LiveLedger({
       {state.phase === 'ready' && (
         <>
           <ul className={styles.rows}>
-            {orderByEvidence(t.rows, (key) => readFigure(key, state.stats)).map((row, index) => (
+            {/* A withheld figure orders as no evidence; it prints as withheld below. */}
+            {orderByEvidence(t.rows, (key) => readFigure(key, state.stats) ?? 0).map((row, index) => (
               <li key={row.key} className={styles.row} style={{ '--i': index } as React.CSSProperties}>
                 <span className={styles.value}>
-                  {numbers.format(readFigure(row.key, state.stats))}
+                  {(() => {
+                    const figure = readFigure(row.key, state.stats);
+                    return figure === null ? t.withheld : numbers.format(figure);
+                  })()}
                 </span>
                 <span className={styles.rowLabel}>
                   {row.label}
@@ -202,7 +211,7 @@ export function LiveLedger({
               </li>
             ))}
           </ul>
-          {seed.local + seed.national === 0 && state.stats.totalVoters === 0 && (
+          {seed !== null && seed.local + seed.national === 0 && state.stats.totalVoters === 0 && (
             <p className={styles.ledgerEmpty}>{t.empty}</p>
           )}
           <p className={styles.stamp}>{t.stamp(clock.format(new Date(state.stats.updatedAt)))}</p>

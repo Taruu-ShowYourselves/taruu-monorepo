@@ -1,11 +1,14 @@
 import { KNESSET_SCOPE } from '@sync/shared';
-import { activeVotesWithOptions } from '@/server/read/active-votes';
+import { activeVotes } from '@/server/read/active-votes';
 import { activeVoteCardArt } from '@/server/read/card-art';
 import { municipalityCivicStats } from '@/server/read/municipality-stats';
 import type { Locale } from '@/lib/i18n';
+import styles from './ConsensusDesk.module.css';
 import type { DeskTopic } from './DeskTopicRow';
 import { toDeskTopic } from './deskData';
 import { ConsensusDeskClient } from './ConsensusDeskClient';
+import { DeskRecord } from './DeskRecord';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 
 interface ConsensusDeskProps {
   locale?: Locale;
@@ -43,19 +46,23 @@ export async function ConsensusDesk({
   embedded = false,
 }: ConsensusDeskProps) {
   // Request-scoped read shared with the national desk - one ledger query per
-  // render, not one per desk. Degrades to the empty desk when the DB is
-  // unreachable (build-time prerender in CI has no service-role key - #39);
-  // ISR refills at runtime.
+  // render, not one per desk. A failed read is a failure (docs/SITE_BENTO_LIVE.md
+  // §2): the desk says it could not be read; scenery prints nothing.
   // The stats feed the dock's dial and are independent of the ledger read -
   // both are request-memoised, so issue them together rather than in series.
   // Scenery has no dial, so the decorative render skips the stats read.
-  const [votes, stats, art] = await Promise.all([
-    activeVotesWithOptions(),
+  const [read, stats, art] = await Promise.all([
+    activeVotes(),
     decorative ? Promise.resolve([]) : municipalityCivicStats(),
     // Faded tile plates from the art job; request-memoised across all three
     // desks on the page, and degrades to an empty map on failure.
     activeVoteCardArt(),
   ]);
+
+  if (read.isErr()) {
+    return decorative ? null : <p className={styles.unreadable}>{BENTO_COPY[locale].unreadable}</p>;
+  }
+  const votes = read.value;
 
   const byMunicipality = new Map<string, DeskTopic[]>();
   for (const vote of votes) {
@@ -129,6 +136,11 @@ export async function ConsensusDesk({
       decorative={decorative}
       drifting={drifting}
       embedded={embedded}
+      record={
+        !decorative && desks.length === 0 ? (
+          <DeskRecord locale={locale} scope="municipal" />
+        ) : undefined
+      }
     />
   );
 }

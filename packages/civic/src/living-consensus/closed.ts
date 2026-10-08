@@ -71,8 +71,11 @@ export interface RecordFacts {
   readonly resolution: string | null;
 }
 
+/** The statuses of a vote that has closed: the ledger's count and every closed list read these. */
+export const CLOSED_STATUSES = ['ended', 'resolving', 'resolved'] as const;
+
 /** The statuses the public record carries; the review states are not on it. */
-const ON_RECORD = new Set(['active', 'ended', 'resolving', 'resolved', 'failed']);
+const ON_RECORD = new Set<string>(['active', ...CLOSED_STATUSES, 'failed']);
 
 /** Two or more options share the highest non-zero count. */
 const isTie = (tallies: readonly number[]): boolean => {
