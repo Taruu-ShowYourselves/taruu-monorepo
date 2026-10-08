@@ -1,17 +1,24 @@
 import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { BENTO_COPY, topicsLabelOf } from '@sync/civic/press/Bento.copy';
-import { marksOfPins } from '@sync/civic/press/map-marks';
 import { CIVIC_EXPLORE_COPY } from '@sync/civic/press/CivicExplore.copy';
+import { LEDGER_COPY } from '@sync/civic/press/Ledger.copy';
+import { RECORD_COPY } from '@sync/civic/press/Record.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
-import { MapField } from '@/components/press/bento/MapField';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile, type TileKind } from '@/components/press/bento/Tile';
-import { Arrow, Figure } from '@/components/press/bento/parts';
+import { Arrow, Figure, mapTileClass } from '@/components/press/bento/parts';
 import { BigFigure, Display, Lede, Tag } from '@/components/press/bento/type';
+import {
+  LedgerFigure,
+  LedgerLegend,
+  LedgerMap,
+  LedgerStamp,
+  LiveLedger,
+} from '@/components/press/home/LiveLedger';
 import { getActiveVotesWithOptions, countRegisteredUsers } from '@/lib/supabase/db';
-import { localePrefix, type Locale } from '@/lib/i18n';
-import { mapReadings } from '@/server/read/map-readings';
+import { localePrefix, navHref, type Locale } from '@/lib/i18n';
+import { ledger } from '@/server/read/ledger';
 import { buildExploreEdition, getMoneyStats } from './data';
 import { ExploreRail } from './components/ExploreRail';
 import { NowDecidingDesk } from './components/NowDecidingDesk';
@@ -54,33 +61,17 @@ interface PulseTileProps {
   readonly area: string;
   readonly kind: TileKind;
   readonly mark: number;
-  readonly locale: Locale;
   readonly label: string;
-  readonly value: number | null;
-  readonly withheld: string;
-  /** Printed before a live figure (the ₪ glyph). */
-  readonly unit?: string;
+  /** The figure: a live reading of the ledger, or one read for the page. */
+  readonly figure: ReactNode;
   readonly href?: string;
 }
 
-/** One pulse figure: live or withheld, its label the way on when it has one. */
-function PulseTile({
-  area,
-  kind,
-  mark,
-  locale,
-  label,
-  value,
-  withheld,
-  unit,
-  href,
-}: PulseTileProps) {
+/** One pulse figure, its label the way on when it has one. */
+function PulseTile({ area, kind, mark, label, figure, href }: PulseTileProps) {
   return (
     <Tile area={area} kind={kind} mark={mark} className={sheet.pulse}>
-      <BigFigure className={sheet.pulseFigure}>
-        {value !== null && unit ? <span className={sheet.pulseUnit}>{unit}</span> : null}
-        <Figure value={value} locale={locale} withheld={withheld} />
-      </BigFigure>
+      <BigFigure className={sheet.pulseFigure}>{figure}</BigFigure>
       {href ? (
         <Link href={href} className={sheet.pulseLink}>
           {label}
@@ -98,8 +89,10 @@ function PulseTile({
  * homepage is the front page; this is the full standing index of everything
  * the paper covers, ordered by visitor intent: see it live → near you → the
  * country → the money → the mechanism → join. The opening is a `mosaic`:
- * the title and the section index over the network's pulse, beside the live
- * map. Public end to end; the only gated acts (vote / create / dashboard)
+ * the title and the section index over the record's pulse, beside the live
+ * map. The pulse and the map print the live ledger (docs/SITE_BENTO_LIVE.md
+ * §3), the home's own reading, polled while the page is open; the fund and
+ * the registered residents are read for the page. Public end to end; the only gated acts (vote / create / dashboard)
  * bounce through /sign-in?redirect=… on their own pages.
  *
  * One page, one votes query (S3/S4/S5 all derive from it); every server
@@ -108,109 +101,91 @@ function PulseTile({
 export default async function ExplorePage({ params }: ExplorePageProps) {
   const { locale } = await params;
 
-  const [votes, money, registered, map] = await Promise.all([
+  const [votes, money, registered, reading] = await Promise.all([
     getActiveVotesWithOptions().catch(() => []),
     getMoneyStats().catch(() => null),
     countRegisteredUsers().catch(() => null),
-    mapReadings(),
+    ledger(),
   ]);
 
   const edition = buildExploreEdition(votes);
   const t = CIVIC_EXPLORE_COPY[locale];
-  const b = BENTO_COPY[locale];
-  const growth = money?.weeklyGrowth ?? null;
-  const growthPct = growth === null ? null : Math.round(Math.abs(growth) * 100);
-  const growthLine =
-    growth === null
-      ? t.growthKicker
-      : growth === 0
-        ? t.growthFlat
-        : growth > 0
-          ? t.growthMore
-          : t.growthLess;
+  const l = LEDGER_COPY[locale];
 
   return (
     <BentoMain page="explore">
-      <Sheet composition="mosaic" height="opening" label={t.openingLabel}>
-        <Tile area="head" kind="bare" mark={1} className={sheet.head}>
-          <Tag dot>{t.kicker}</Tag>
-          <Display>
-            {t.headline} <span className={sheet.accent}>{t.headlineRed}</span>
-          </Display>
-          <Lede className={sheet.standfirst}>{t.standfirst}</Lede>
-        </Tile>
+      <LiveLedger initial={reading.unwrapOr(null)}>
+        <Sheet composition="mosaic" height="opening" label={t.openingLabel}>
+          <Tile area="head" kind="bare" mark={1} className={sheet.head}>
+            <Tag dot>{t.kicker}</Tag>
+            <Display>
+              {t.headline} <span className={sheet.accent}>{t.headlineRed}</span>
+            </Display>
+            <Lede className={sheet.standfirst}>{t.standfirst}</Lede>
+          </Tile>
 
-        <PulseTile
-          area="a"
-          kind="paper"
-          mark={2}
-          locale={locale}
-          label={t.registeredLabel}
-          value={registered}
-          withheld={t.withheld}
-        />
-        <PulseTile
-          area="b"
-          kind="spot"
-          mark={3}
-          locale={locale}
-          label={t.activeVotesLabel}
-          value={edition.activeVotes}
-          withheld={t.withheld}
-          href={`${localePrefix(locale)}/votes`}
-        />
-        <PulseTile
-          area="c"
-          kind="paper"
-          mark={4}
-          locale={locale}
-          label={t.municipalitiesLabel}
-          value={edition.municipalitiesLive}
-          withheld={t.withheld}
-        />
-        <PulseTile
-          area="d"
-          kind="ink"
-          mark={5}
-          locale={locale}
-          label={t.fundLabel}
-          value={money === null ? null : Math.round(money.totalRaisedIls)}
-          withheld={t.withheld}
-          unit="₪"
-          href={`${localePrefix(locale)}/treasury`}
-        />
-
-        <Tile area="e" kind="paper" mark={6} className={sheet.pulse}>
-          <BigFigure className={sheet.pulseFigure}>
-            {growth !== null && growth !== 0 ? (
-              <span className={sheet.pulseUnit} aria-hidden>
-                {growth > 0 ? '↑' : '↓'}
-              </span>
-            ) : null}
-            <Figure value={growthPct} locale={locale} withheld={t.withheld} />
-            {growthPct !== null ? '%' : null}
-          </BigFigure>
-          <Lede>{growthLine}</Lede>
-        </Tile>
-
-        <Tile area="f" kind="paper" mark={7} className={sheet.index}>
-          <ExploreRail items={[...t.railItems]} locale={locale} />
-        </Tile>
-
-        <Tile area="tall" kind="media" mark={8} className={sheet.map}>
-          <MapField
-            locale={locale}
-            marks={map ? marksOfPins(map.pins) : null}
-            alt={b.mapAlt}
-            labelOf={(mark) => `${mark.name}: ${topicsLabelOf(b, mark.open)}`}
-            emptyLabel={b.mapEmpty}
-            unreadableLabel={b.unreadable}
+          {/* The record's own figures, the home's reading, counting and polled live. */}
+          <PulseTile
+            area="a"
+            kind="paper"
+            mark={2}
+            label={l.readout.heardWeek}
+            figure={<LedgerFigure field="heardWeek" locale={locale} />}
           />
-          <Notch corner="top-center" mark={9}>
-            <Tag dot>{t.mapKicker}</Tag>
-          </Notch>
-        </Tile>
-      </Sheet>
+          <PulseTile
+            area="b"
+            kind="spot"
+            mark={3}
+            label={l.readout.votesClosed}
+            figure={<LedgerFigure field="votesClosed" locale={locale} />}
+            href={navHref(locale, RECORD_COPY[locale].archive.href)}
+          />
+          <PulseTile
+            area="c"
+            kind="paper"
+            mark={4}
+            label={l.readout.townsWeek}
+            figure={<LedgerFigure field="townsWeek" locale={locale} />}
+          />
+          <PulseTile
+            area="d"
+            kind="ink"
+            mark={5}
+            label={t.fundLabel}
+            figure={
+              <>
+                {money === null ? null : <span className={sheet.pulseUnit}>₪</span>}
+                <Figure
+                  value={money === null ? null : Math.round(money.totalRaisedIls)}
+                  locale={locale}
+                  withheld={t.withheld}
+                />
+              </>
+            }
+            href={`${localePrefix(locale)}/treasury`}
+          />
+          <PulseTile
+            area="e"
+            kind="paper"
+            mark={6}
+            label={t.registeredLabel}
+            figure={<Figure value={registered} locale={locale} withheld={t.withheld} />}
+          />
+
+          <Tile area="f" kind="paper" mark={7} className={sheet.index}>
+            <ExploreRail items={[...t.railItems]} locale={locale} />
+          </Tile>
+
+          <Tile area="tall" kind="media" mark={8} className={mapTileClass}>
+            <LedgerMap locale={locale} />
+            <Notch corner="top-center" mark={9}>
+              <Tag dot>{l.mapKicker}</Tag>
+              <LedgerStamp locale={locale} />
+            </Notch>
+            <LedgerLegend locale={locale} />
+          </Tile>
+        </Sheet>
+      </LiveLedger>
 
       <NowDecidingDesk locale={locale} topics={edition.nowDeciding} />
       <MuniIndex locale={locale} rows={edition.muniRows} hasData={edition.hasVotes} />

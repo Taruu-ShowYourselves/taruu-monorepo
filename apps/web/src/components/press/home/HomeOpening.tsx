@@ -5,7 +5,7 @@ import type { Ledger } from '@sync/civic/living-consensus/ledger';
 import { navHref, type Locale } from '@/lib/i18n';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
-import { Headline, Mark } from '@/components/press/bento/parts';
+import { Headline, Mark, mapTileClass } from '@/components/press/bento/parts';
 import { Cta, Kicker, Lede, Tag } from '@/components/press/bento/type';
 import {
   LedgerClosed,
@@ -65,7 +65,7 @@ export function HomeOpening({ locale, ledger }: HomeOpeningProps) {
           </section>
         </Tile>
 
-        <Tile area="hero" kind="media" mark={5} className={styles.hero}>
+        <Tile area="hero" kind="media" mark={5} className={mapTileClass}>
           <LedgerMap locale={locale} />
           <Notch corner="top-center" mark={6}>
             <Tag dot>{t.mapKicker}</Tag>

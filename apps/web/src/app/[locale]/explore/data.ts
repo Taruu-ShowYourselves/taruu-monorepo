@@ -37,10 +37,6 @@ export interface ExploreEdition {
   muniRows: MuniRow[];
   /** Top Knesset agenda topics, hotness-descending. */
   knessetTop: NowTopic[];
-  /** All active votes network-wide (municipal + national). */
-  activeVotes: number;
-  /** Distinct municipalities with at least one live vote. */
-  municipalitiesLive: number;
   /** False when the votes payload came back empty (no data / DB down). */
   hasVotes: boolean;
 }
@@ -87,8 +83,6 @@ export function buildExploreEdition(votes: VoteWithRelations[]): ExploreEdition 
     nowDeciding: municipal.slice(0, 8),
     muniRows,
     knessetTop: knesset.slice(0, 3),
-    activeVotes: votes.length,
-    municipalitiesLive: perMuni.size,
     hasVotes: votes.length > 0,
   };
 }
@@ -96,48 +90,20 @@ export function buildExploreEdition(votes: VoteWithRelations[]): ExploreEdition 
 export interface MoneyStats {
   /** Total ILS accrued across all municipal treasuries. */
   totalRaisedIls: number;
-  /** Week-over-week voter growth, -1..n (0 = flat). */
-  weeklyGrowth: number;
 }
 
 /**
- * Money aggregates for the pulse strip + money desk. Same figures as
+ * The fund's total for the pulse and the money desk. Same figures as
  * `GET /api/stats/network`, trimmed to what /explore prints, fetched
  * server-side inside the page's ISR window. Throws on failure - callers
  * `.catch(() => null)` so a missing figure prints `-`, never a fake 0.
  */
 export async function getMoneyStats(): Promise<MoneyStats> {
-  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const twoWeeksAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
-
-  const [treasuryRes, weekRes, prevWeekRes] = await Promise.all([
-    supabaseAdmin.from('treasury').select('total_collected_ils'),
-    supabaseAdmin
-      .from('user_votes')
-      .select('id', { count: 'exact', head: true })
-      .gte('created_at', weekAgo),
-    supabaseAdmin
-      .from('user_votes')
-      .select('id', { count: 'exact', head: true })
-      .gte('created_at', twoWeeksAgo)
-      .lt('created_at', weekAgo),
-  ]);
-
-  if (treasuryRes.error) throw treasuryRes.error;
-
-  const totalAgorot = (treasuryRes.data ?? []).reduce(
-    (sum: number, t: { total_collected_ils: number | null }) =>
-      sum + (t.total_collected_ils || 0),
+  const { data, error } = await supabaseAdmin.from('treasury').select('total_collected_ils');
+  if (error) throw error;
+  const totalAgorot = (data ?? []).reduce(
+    (sum: number, t: { total_collected_ils: number | null }) => sum + (t.total_collected_ils || 0),
     0
   );
-
-  const week = weekRes.count ?? 0;
-  const prevWeek = prevWeekRes.count ?? 0;
-  const weeklyGrowth =
-    prevWeek > 0 ? (week - prevWeek) / prevWeek : week > 0 ? 1 : 0;
-
-  return {
-    totalRaisedIls: totalAgorot / 100,
-    weeklyGrowth: Math.round(weeklyGrowth * 100) / 100,
-  };
+  return { totalRaisedIls: totalAgorot / 100 };
 }

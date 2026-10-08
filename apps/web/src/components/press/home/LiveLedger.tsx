@@ -11,7 +11,7 @@ import { LEDGER_COPY, READOUT_KEYS } from '@sync/civic/press/Ledger.copy';
 import { pointForMunicipality } from '@sync/civic/press/israel-map';
 import { legendOf, MARK_STATES, marksOfTowns, type MapMark } from '@sync/civic/press/map-marks';
 import { countOf, formatAgo, formatCivicTime } from '@sync/civic/living-consensus/civic-format';
-import { isLedger, type Ledger } from '@sync/civic/living-consensus/ledger';
+import { isLedger, type Ledger, type LedgerReadout as LedgerReadoutFigures } from '@sync/civic/living-consensus/ledger';
 import { reconnectDelayMs } from '@sync/civic/living-consensus/live';
 import { LEDGER } from '@sync/civic/living-consensus/params';
 import { navHref, type Locale } from '@/lib/i18n';
@@ -88,6 +88,20 @@ export function LiveLedger({
   }, [startsEmpty]);
 
   return <LedgerContext.Provider value={ledger}>{children}</LedgerContext.Provider>;
+}
+
+/** One figure of the reading, counting to the latest; withheld while there is no reading. */
+export function LedgerFigure({
+  field,
+  locale,
+}: {
+  readonly field: keyof LedgerReadoutFigures;
+  readonly locale: Locale;
+}) {
+  const ledger = useLedger();
+  return (
+    <CountUp value={ledger ? ledger.readout[field] : null} locale={locale} withheld={BENTO_COPY[locale].withheld} />
+  );
 }
 
 /** The readout's figures, each counting to the latest reading. */

@@ -7,6 +7,8 @@ import styles from './Bento.module.css';
 /** A region's number, shown only in the wireframe print (docs/HOME_BENTO_STUDY.md §3). */
 /** The kit's visually hidden text: read by screen readers, never seen. */
 export const srOnlyClass = styles.srOnly;
+/** A media tile that holds a map: the map between its notch and its legend. */
+export const mapTileClass = styles.mapTile;
 
 export function Mark({ n }: { readonly n: number }) {
   return (

@@ -16,7 +16,6 @@
   position: relative;
 }
 
-
 .headline {
   margin: 0;
   font-family: var(--np-font-display);
@@ -81,18 +80,6 @@
 }
 
 /* ---- the hero ---------------------------------------------------------- */
-
-/* The map fills the tile below its notch and above its legend. Doubled
-   class to outrank the kit's media tile. */
-.hero.hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  place-items: center;
-  gap: var(--space-3);
-  padding-block: var(--space-14) var(--space-4);
-  padding-inline: var(--space-4);
-}
 
 .stamp {
   font-family: var(--np-font-meta);
@@ -242,10 +229,4 @@
   font-weight: var(--font-weight-semibold);
   text-decoration: underline;
   text-underline-offset: 0.2em;
-}
-
-@media (max-width: 60rem) {
-  .hero.hero {
-    min-block-size: 36rem;
-  }
 }

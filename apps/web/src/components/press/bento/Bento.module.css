@@ -197,6 +197,18 @@
   isolation: isolate;
 }
 
+/* A map tile (a MapField with its notch above and its legend below): the
+   map fills the tile between them. */
+.tile[data-kind='media'].mapTile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  place-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-14) var(--space-4);
+  padding-inline: var(--space-4);
+}
+
 /* A plate is printed at most one screen tall: beside a neighbour longer than
    the screen (a list of records) its field holds at the top of the view
    while the tile passes, so the print costs one screen whatever the tile

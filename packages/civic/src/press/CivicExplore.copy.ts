@@ -21,16 +21,8 @@ export interface CivicExploreCopy {
   readonly railItems: readonly ExploreRailEntry[];
   readonly openingLabel: string;
   readonly registeredLabel: string;
-  readonly activeVotesLabel: string;
-  readonly municipalitiesLabel: string;
   readonly fundLabel: string;
-  readonly growthKicker: string;
-  readonly growthMore: string;
-  readonly growthLess: string;
-  readonly growthFlat: string;
   readonly withheld: string;
-  /** The map tile's notch. */
-  readonly mapKicker: string;
 }
 
 export const CIVIC_EXPLORE_COPY: Record<Locale, CivicExploreCopy> = {
@@ -50,15 +42,8 @@ export const CIVIC_EXPLORE_COPY: Record<Locale, CivicExploreCopy> = {
     ],
     openingLabel: 'סדר היום המלא',
     registeredLabel: 'אזרחים רשומים',
-    activeVotesLabel: 'הצבעות פעילות',
-    municipalitiesLabel: 'רשויות על הלוח',
     fundLabel: 'בקרן האזרחית',
-    growthKicker: 'השבוע מול השבוע שעבר',
-    growthMore: 'יותר מצביעים מבשבוע שעבר',
-    growthLess: 'פחות מצביעים מבשבוע שעבר',
-    growthFlat: 'אותו מספר מצביעים כמו בשבוע שעבר',
     withheld: 'בהכנה',
-    mapKicker: 'נושאים פתוחים לפי רשות',
   },
   en: {
     kicker: 'The key · THE FULL INDEX',
@@ -76,14 +61,7 @@ export const CIVIC_EXPLORE_COPY: Record<Locale, CivicExploreCopy> = {
     ],
     openingLabel: 'The agenda in full',
     registeredLabel: 'Registered citizens',
-    activeVotesLabel: 'Active votes',
-    municipalitiesLabel: 'Municipalities on the board',
     fundLabel: 'In the civic fund',
-    growthKicker: 'This week against last',
-    growthMore: 'More voters than last week',
-    growthLess: 'Fewer voters than last week',
-    growthFlat: 'The same number of voters as last week',
     withheld: 'pending',
-    mapKicker: 'Open topics by municipality',
   },
 };
