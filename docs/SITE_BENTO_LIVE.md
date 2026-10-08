@@ -268,6 +268,8 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 16 | Remaining parity: store descriptions, the sign-in list, scroll reveals | pages | done: ae7e243 |
 | 17 | Publishing: find the Cloudflare rule behind the ingest 403 (read-only) and propose the narrowest fix in docs/INGEST_PUBLISH.md | ops | done: ce27ff7 |
 | 18 | Refresh docs/SITE_BENTO_GATE.md, re-render the film, `next build` in an isolated checkout | docs | |
+| 19 | Server reads tell a failure from absence: `knessetRoster` and the other reads in `server/read/government.ts` that turn a failed RPC into an empty roster or `null` return the failure, so a member's page never answers 404 for a read that failed, the roster never prints empty for one, and a revalidation that fails keeps the last good page (gate R-27) | read | |
+| 20 | The record pages that render per request (/votes/archive, /mandate) read the closed record through a shared cache with its own window, so a latency spike of the database delays at most one render, never every reader's (gate Acceptance) | read | |
 
 ## 9. Open decisions
 
