@@ -44,8 +44,8 @@ const inputSx = {
     color: 'var(--np-ink)',
     background:
       'linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0) 45%), var(--np-paper-box)',
-    /* Radius is reserved for cards; a field is newsprint chrome and sits flat. */
-    borderRadius: 0,
+    /* A field is a thing you do: cut like the kit's actions (docs/SITE_BENTO_LIVE.md §5). */
+    borderRadius: 'var(--bento-cut, var(--np-radius-card))',
     boxShadow: 'var(--np-shadow-soft)',
     minHeight: '3rem',
     transition: 'box-shadow 200ms cubic-bezier(0.2,0,0,1), transform 200ms cubic-bezier(0.2,0,0,1)',

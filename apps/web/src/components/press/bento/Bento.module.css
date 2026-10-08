@@ -6,9 +6,12 @@
  * on the stage, and nowhere else.
  *
  * Radius has two voices on purpose: chips and filters are pills (a label you
- * pick), actions and tiles are cut corners (a thing you do, a place on the
- * page). The palette is paper, ink and press red; blue prints only as the
- * wireframe's region marks.
+ * pick), actions, fields and tiles are cut corners (a thing you do, a place
+ * on the page). Cut corners are one concentric scale (docs/SITE_BENTO_LIVE.md
+ * §5): a sheet's corner, a tile's inset by the sheet's padding, a surface
+ * inside a tile inset again, each floored so it never falls to a point. The
+ * palette is paper, ink and press red; blue prints only as the wireframe's
+ * region marks.
  */
 
 .stage {
@@ -22,8 +25,16 @@
   --bento-pad: var(--space-3);
   --bento-tile-pad: var(--space-5);
   --bento-radius: var(--radius-3xl);
+  /* Concentric with the sheet across its padding. */
+  --bento-radius-tile: max(var(--bento-radius) - var(--bento-pad), var(--radius-sm));
+  /* Concentric with the tile across its padding; never under half the tile's corner. */
+  --bento-radius-inner: max(
+    var(--bento-radius-tile) - var(--bento-tile-pad),
+    var(--bento-radius-tile) / 2
+  );
   --bento-cut: var(--np-radius-card);
-  --bento-fillet: var(--space-5);
+  /* A notch's fillet is the corner of the tile it cuts. */
+  --bento-fillet: var(--bento-radius-tile);
   /* The riso field's screen cell: RisoField reads it back as its column gap. */
   --bento-cell: calc(var(--space-1) * 1.5);
   --bento-opening-min: 38rem;
@@ -36,6 +47,24 @@
   --bento-bar: calc(var(--bento-control) + 2 * var(--bento-bar-pad));
   --bento-above: calc(var(--bento-stage-top) + var(--bento-bar) + var(--bento-stack));
   --bento-media-min: 20rem;
+  /* The shared tracks (docs/SITE_BENTO_LIVE.md §5): the triptych's lead, hero
+     and side in their approved proportion. Every composition takes its side
+     column (and the ribbon its lead) at the triptych's width, so the line
+     between a sheet's body and its side runs straight down the page. A
+     percentage in a track is the sheet's content width, the same on every
+     sheet. */
+  --bento-frac-lead: 1;
+  --bento-frac-hero: 1.25;
+  --bento-frac-side: 1;
+  --bento-frac-sum: calc(var(--bento-frac-lead) + var(--bento-frac-hero) + var(--bento-frac-side));
+  --bento-col-lead: minmax(
+    0,
+    calc((100% - 2 * var(--bento-gap)) * var(--bento-frac-lead) / var(--bento-frac-sum))
+  );
+  --bento-col-side: minmax(
+    0,
+    calc((100% - 2 * var(--bento-gap)) * var(--bento-frac-side) / var(--bento-frac-sum))
+  );
   --bento-display-leading: 0.92;
   --bento-sheet: var(--np-paper);
   --bento-media: var(--np-paper-2);
@@ -71,6 +100,7 @@
   padding: var(--bento-pad);
   display: grid;
   gap: var(--bento-gap);
+  border-radius: var(--bento-radius);
   background: var(--bento-sheet);
   box-shadow: 0 0 0 var(--np-rule-hair) var(--bento-hair);
 }
@@ -86,12 +116,12 @@
 }
 
 .triptych {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: var(--bento-col-lead) minmax(0, 1fr) var(--bento-col-side);
   grid-template-areas: 'lead hero side';
 }
 
 .notch {
-  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) var(--bento-col-side);
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     'slab a'
@@ -100,7 +130,7 @@
 }
 
 .ribbon {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.8fr);
+  grid-template-columns: var(--bento-col-lead) var(--bento-col-lead) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas:
     'head head media'
@@ -108,7 +138,7 @@
 }
 
 .split {
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) var(--bento-col-side);
   grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr);
   grid-template-areas:
     'slab a'
@@ -116,7 +146,7 @@
 }
 
 .column {
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) var(--bento-col-side);
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     'head tall'
@@ -125,7 +155,7 @@
 }
 
 .mosaic {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr)) var(--bento-col-side);
   grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas:
     'head head head tall'
@@ -150,7 +180,7 @@
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--bento-tile-pad);
-  border-radius: var(--bento-radius);
+  border-radius: var(--bento-radius-tile);
 }
 
 .tile[data-kind='paper'] {
@@ -750,6 +780,7 @@
   gap: var(--space-4);
   min-block-size: var(--bento-bar);
   padding: var(--bento-bar-pad) var(--bento-pad);
+  border-radius: var(--bento-radius);
   background: var(--bento-sheet);
   box-shadow: 0 0 0 var(--np-rule-hair) var(--bento-hair);
 }

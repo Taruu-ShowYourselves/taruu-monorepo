@@ -168,27 +168,32 @@ The opening is the ledger, live, as one `triptych`:
 
 ## 5. Radius and grid
 
-**Radius.** One scale, derived rather than tuned:
+**Radius.** One scale, derived rather than tuned, set on the stage:
 
-- `--bento-radius` is a sheet's corner.
+- `--bento-radius` is a sheet's corner, and the bar's.
 - A tile's corner is concentric with its sheet:
   `--bento-radius-tile: max(var(--bento-radius) - var(--bento-pad), var(--radius-sm))`.
-- A surface inside a tile is concentric with the tile:
-  `--bento-radius-inner: max(var(--bento-radius-tile) - var(--bento-tile-pad), var(--radius-xs))`.
-- Chips and filters are pills; actions take `--bento-cut`; a notch's
-  fillet equals the tile radius it cuts.
+- A surface inside a tile is concentric with the tile, and never under
+  half the tile's corner:
+  `--bento-radius-inner: max(var(--bento-radius-tile) - var(--bento-tile-pad), var(--bento-radius-tile) / 2)`.
+- A card laid straight on a sheet or in a bare tile is a tile and takes
+  the tile radius; a dialog is a sheet.
+- Chips and filters are pills; actions and fields take `--bento-cut`; a
+  notch's fillet is the tile radius it cuts.
 
 Concentric corners hold only at the inset the subtraction uses; where a
-floor applies, the corner is simply the floor. Sheets carry
-`--bento-radius`; media tiles, which have no padding, carry the tile
-radius directly.
+floor applies, the corner is simply the floor.
 
-**Grid.** Compositions keep their approved proportions (the triptych's
-1 : 1.25 : 1). Where neighbouring sheets should line up, they share
-named tracks on the stage (`--bento-col-lead`, `--bento-col-side`), so a
-lead column ends at the same edge down the page. Every track is
-`minmax(0, …)`, phones stack, and an opening grows with its content.
-Tablet widths and long Hebrew lines are checked at every geometry change.
+**Grid.** The triptych's lead, hero and side keep their approved
+proportion (1 : 1.25 : 1), named on the stage as fractions. From them the
+stage derives two shared tracks, `--bento-col-lead` and
+`--bento-col-side`, as a share of a sheet's content width. Every
+composition takes its side column at `--bento-col-side` (the ribbon takes
+its two leading columns at `--bento-col-lead`), so the line between a
+sheet's body and its side runs straight down the page at every width. Every
+track is `minmax(0, …)`, phones stack, and an opening grows with its
+content. Tablet widths and long Hebrew lines are checked at every geometry
+change.
 
 ## 6. Motion
 
@@ -239,7 +244,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 3 | Hero, static: brand line, standfirst, actions, readout, the map of heard / closed / open, the dispatch rail (§4) | home | done: f4c8f7a |
 | 3a | Geography for every town (§3.1): the generator, the override table, the generated points with kinds and populations, `MUNICIPALITY_GEO` composed from them, councils out of position matching, unique-prefix text matching, the coverage test | data | done: d942327 |
 | 3b | Pilot registration stores a town from a position only once the reader confirms it (§3.1) | data | done: 622db3e |
-| 4 | Radius scale and shared tracks (§5) | kit | |
+| 4 | Radius scale and shared tracks (§5) | kit | done: COMMIT4 |
 | 5 | Motion gate `useMotionAllowed`, the readout's count-up (anime), the dispatch's presence (motion), the ledger poll | kit | |
 | 6 | Home record: latest closures, orbit measured zero, the desks' closed record | home | |
 | 7 | /votes and /votes/archive print the 2452 closed votes; the town Closed tab stamps "closed without an answer" | civic | |

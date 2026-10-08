@@ -588,7 +588,7 @@
   inset-block-start: var(--space-4);
   block-size: clamp(var(--bento-media-min), 60svh, var(--bento-opening-min));
   overflow: hidden;
-  border-radius: var(--bento-radius);
+  border-radius: var(--bento-radius-tile);
   background: var(--bento-media);
 }
 
