@@ -1,6 +1,5 @@
 export { Lead } from './Lead';
 export { ConsensusDesk } from './ConsensusDesk';
-export { HowToJoin } from './HowToJoin';
 export { KnessetDesk } from './KnessetDesk';
 export { DeskTabs } from './DeskTabs';
 export { KnessetAgenda } from './KnessetAgenda';

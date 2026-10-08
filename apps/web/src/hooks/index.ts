@@ -1,7 +1,5 @@
 export { useReducedMotion, getMotionProps } from './useReducedMotion';
 export { useLockPageScroll } from './useLockPageScroll';
-export { useParallaxBackdrop } from './useParallaxBackdrop';
-export type { ParallaxDepths } from './useParallaxBackdrop';
 // useLiveTallies is deliberately NOT re-exported here. Its module pulls in
 // @/lib/supabase/client, whose module-scope side effects drag all of
 // @supabase/supabase-js (~61KB gz) into every consumer of this barrel - which

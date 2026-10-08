@@ -521,11 +521,15 @@
           "kind": "ink",
           "mark": 8,
           "primitive": 3,
-          "content": "the ask: the residents registered so far, counted; sign up and vote; what is Taruu",
+          "content": "the ask: the residents registered so far, counted, and what they signed up for; sign up and vote; what is Taruu; the calls stand at the tile's foot",
           "parts": [
             {
               "t": "figure",
               "label": "registered residents"
+            },
+            {
+              "t": "lede",
+              "lines": 2
             },
             {
               "t": "cta",

@@ -357,8 +357,9 @@ export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps
       <canvas
         ref={ref}
         className={fieldClassOf(className)}
-        role="img"
-        aria-label={alt}
+        role={alt ? 'img' : undefined}
+        aria-label={alt || undefined}
+        aria-hidden={alt ? undefined : true}
         data-riso-field=""
       />
     </span>

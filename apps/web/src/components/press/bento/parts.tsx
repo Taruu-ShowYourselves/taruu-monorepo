@@ -278,7 +278,7 @@ export function ScoreColumns({
   );
 }
 
-/** Where an inset sits in its media tile, by logical corner. */
+/** Where an inset or a hotspot sits in its media tile, by logical corner. */
 export type InsetCorner = 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end';
 
 /**
@@ -299,6 +299,27 @@ export function Inset({
     <div className={styles.inset} data-at={at} role={label ? 'group' : undefined} aria-label={label}>
       {children}
     </div>
+  );
+}
+
+/**
+ * A hotspot (the PillarCap pin and label): a pin and a short label set on a
+ * media tile at a logical corner, naming what the field stands for. It is
+ * print, not a control: the tile beside it carries the link, so a route is
+ * read and followed once.
+ */
+export function Hotspot({
+  at = 'top-start',
+  children,
+}: {
+  readonly at?: InsetCorner;
+  readonly children: ReactNode;
+}) {
+  return (
+    <span className={styles.hotspot} data-at={at} aria-hidden>
+      <i className={styles.hotspotPin} />
+      {children}
+    </span>
   );
 }
 

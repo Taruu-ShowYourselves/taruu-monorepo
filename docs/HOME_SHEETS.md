@@ -149,10 +149,14 @@ and `data-nav-reveal` stay on the sheet's root.
 | 1 | head | bare | 2 | kicker, headline, standfirst |
 | 2, 4, 6 | a, b, c | media | 7 | each route's plate (`public/press/routes/`) as a riso field, its index as the hotspot |
 | 3, 5, 7 | d, e, f | paper | 9 | each route: its name, its body, the link that names its action |
-| 8 | tall | ink | 3, 8 | the residents registered so far, counted (`bentoFigures`, the opening's read, withheld when unread); sign up and vote; what is Taruu |
+| 8 | tall | ink | 3, 8 | the residents registered so far, counted (`bentoFigures`, the opening's read, withheld when unread), and what they signed up for; sign up and vote; what is Taruu |
 
-The desk becomes a server sheet: the blurred backdrop tiles and the
-parallax go, and with them its fetch of `/api/votes`.
+A server sheet with no state and no fetch of its own: the count is the
+opening's memoised read. Each plate's index is a `Hotspot` (P7, a pin
+and its label at a logical corner, print rather than a control), and the
+plate is decorative, since the card beside it names the route and holds
+its one link. Each card closes on an `Actions` row, which stands at the
+tile's foot, so the three calls line up whatever their copy's length.
 
 ### 3.4 `claim`: `column`
 
@@ -205,6 +209,11 @@ covers a pin.
 - No horizontal scroll at 390 px; nothing clipped.
 - A signed score prints through `ScoreText` (`<bdi>`), so a Hebrew line
   keeps its sign before its digits.
+- A plate whose tile beside it names what it shows is decorative: an
+  empty `alt` takes the field out of the accessibility tree, as on an
+  `<img>`.
+- A tile's calls sit in the kit's `Actions` row; a row that closes its
+  tile stands at the tile's foot.
 - The runtime hooks stay where they are read: `data-section`
   (analytics, the canvas census), `data-locality-gate` (the GeoGate),
   `data-nav-reveal` (the masthead), `data-thesis-metric` (the intro),
@@ -216,7 +225,7 @@ One sheet per commit, each verified at 1440 and 390 and in the wire
 print, after the contract they answer to:
 
 0. `data-area` on `Tile`, and the oracle (§6).
-1. `claim`: the sample values are live on the home today.
+1. `claim`: the sample values are live on the home today. Done (547d7e4).
 2. `join`: a server sheet with no state.
 3. `map-desk`: one client desk, one read.
 4. `locality-desk`: one client desk, four faces.

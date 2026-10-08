@@ -10,7 +10,7 @@ import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
 import { Figure, Headline, Inset, Orbit, ScoreColumns } from '@/components/press/bento/parts';
-import { ctaClass, Kicker, Lede, titleClass } from '@/components/press/bento/type';
+import { Actions, ctaClass, Kicker, Lede, titleClass } from '@/components/press/bento/type';
 import { GOV_COPY } from '@/components/press/government/copy';
 import { plateOf } from '@/components/press/government/plates';
 import { ChapterCta } from '@/components/press/sections/ChapterCta';
@@ -49,14 +49,14 @@ export async function ScoreSheet({ locale }: { readonly locale: Locale }) {
       <Tile area="head" kind="bare" mark={1}>
         <Kicker>{s.scoresKicker}</Kicker>
         <Headline as="h2" text={beat.head} mosaic={false} className={titleClass} />
-        <p>
+        <Actions>
           <ChapterCta
             kind={CHAPTER_DOORS[SCORE_BEAT]}
             locale={locale}
             className={ctaClass}
             tone="primary"
           />
-        </p>
+        </Actions>
       </Tile>
 
       <Tile area="strip" mark={2} labelledBy="score-index">

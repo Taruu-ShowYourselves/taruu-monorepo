@@ -107,6 +107,14 @@ export function Action({
 }
 
 /** The class an existing control takes to print as a kit action; pair it with `data-tone`. */
+/**
+ * A row of actions (the PillarCap primary and secondary): each keeps its own
+ * width inside a flex tile, and the row wraps when the tile is narrow.
+ */
+export function Actions({ children }: { readonly children: ReactNode }) {
+  return <div className={styles.actions}>{children}</div>;
+}
+
 export const ctaClass = styles.cta;
 /** The title's type, for a headline set with stressed chips (`Headline as="h2"`). */
 export const titleClass = styles.title;

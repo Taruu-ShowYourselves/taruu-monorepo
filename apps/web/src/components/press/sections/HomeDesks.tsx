@@ -1,15 +1,14 @@
 import type { ReactNode } from 'react';
 import { DESK_TABS_COPY } from '@sync/civic/press/DeskTabs.copy';
-import { HOW_TO_JOIN_COPY } from '@sync/civic/press/HowToJoin.copy';
 import { MAP_COPY } from '@sync/civic/press/IsraelMap.copy';
 import { LOCALITY_DESK_COPY } from '@sync/civic/press/LocalityDesk.copy';
 import { LocalityDesk } from '@/components/press/GeoGate/LocalityDesk';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
+import { JoinSheet } from '@/components/press/home/JoinSheet';
 import { ScoreSheet } from '@/components/press/home/ScoreSheet';
 import type { Locale } from '@/lib/i18n';
 import { DeskTabs } from './DeskTabs';
-import { HowToJoin } from './HowToJoin';
 import { IsraelMapDesk } from './IsraelMapDesk';
 import { KnessetDesk } from './KnessetDesk';
 import { localPanelFor } from './localPanel';
@@ -55,7 +54,7 @@ export function HomeDesks({
           flipped through what is actually open, and "how do I take part"
           is the next question - not the page's goodbye. The full argument
           (the four claims and their backdrops) moved to /how-it-works. */}
-      {desk(HOW_TO_JOIN_COPY[locale].headline, <HowToJoin locale={locale} />)}
+      <JoinSheet locale={locale} />
       {/* One claim stays on the front page: the score. It is the claim
           the desks themselves cannot make - that all of this adds up to
           a number the authority carries into the next election - printed
