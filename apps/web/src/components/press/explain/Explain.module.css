@@ -616,3 +616,30 @@ a.clauseBody:hover strong {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---- the deck's question (QuestionSheet) -------------------------------- */
+
+/* The record's count leads the question in the press red. */
+.questionFigure {
+  color: var(--np-red-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The intro's second line, on a line of its own. */
+.questionAsk {
+  display: block;
+}
+
+.thesisAsk {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  margin-block-start: auto;
+}
+
+.thesisQuote {
+  font-family: var(--np-font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--leading-tight);
+}

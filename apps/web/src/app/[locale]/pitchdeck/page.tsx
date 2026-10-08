@@ -9,8 +9,14 @@ import { Tile } from '@/components/press/bento/Tile';
 import { Cta, Kicker, Lede, Title } from '@/components/press/bento/type';
 import { CaseSheet } from '@/components/press/explain/CaseSheet';
 import { DeclarationSheet } from '@/components/press/explain/DeclarationSheet';
+import { EvidenceSheet } from '@/components/press/explain/EvidenceSheet';
+import { QuestionSheet } from '@/components/press/explain/QuestionSheet';
+import { LiveLedger } from '@/components/press/home/LiveLedger';
 import { ConsensusDesk, KnessetDesk } from '@/components/press/sections';
 import { navHref, type Locale } from '@/lib/i18n';
+import { DECK_EVIDENCE } from '@/lib/living-consensus/params';
+import { houseMatchedVotes } from '@/server/read/government';
+import { ledger } from '@/server/read/ledger';
 import styles from '@/components/press/explain/Explain.module.css';
 
 // The investor edition: the case and the live desks, on the same data as the
@@ -52,22 +58,30 @@ export async function generateMetadata({
 }
 
 /**
- * The investor edition (docs/SITE_BENTO.md §5), noindex: the case and the
- * declaration the public pages argue, then the live surfaces that make them
- * true - the consensus desk, the live numbers, the Knesset desk - each a
- * functional component set whole in a tile.
+ * The investor edition (docs/SITE_BENTO.md §5), noindex. It opens on the
+ * legacy intro's question and thesis over the live map, and its two
+ * evidence panels, through the record (docs/SITE_BENTO_LIVE.md backlog 15);
+ * then the case and the declaration the public pages argue, and the live
+ * surfaces that make them true - the consensus desk, the live numbers, the
+ * Knesset desk - each a functional component set whole in a tile.
  *
- * Running order: `column` (the case) · `triptych` (the declaration) ·
- * `solo` (the desk) · `notch` (the live numbers) · `solo` (the Knesset).
+ * Running order: `notch` (the question) · `column` (the evidence) ·
+ * `column` (the case) · `triptych` (the declaration) · `solo` (the desk) ·
+ * `notch` (the live numbers) · `solo` (the Knesset).
  */
 export default async function PitchDeckPage({ params }: PitchDeckPageProps) {
   const { locale } = await params;
   const x = EXPLAIN_COPY[locale];
   const bento = BENTO_COPY[locale];
+  const [reading, house] = await Promise.all([ledger(), houseMatchedVotes(DECK_EVIDENCE.houseRows)]);
 
   return (
     <BentoMain page="pitchdeck">
-      <CaseSheet locale={locale} />
+      <LiveLedger initial={reading.unwrapOr(null)}>
+        <QuestionSheet locale={locale} />
+        <EvidenceSheet locale={locale} house={house} />
+      </LiveLedger>
+      <CaseSheet locale={locale} opens={false} />
       <DeclarationSheet locale={locale} />
 
       <Sheet composition="solo" label={x.deckDeskKicker}>

@@ -13,20 +13,27 @@ import styles from './Explain.module.css';
  * beside them, in a `column`. It opens /what-is-taruu and the investor
  * edition alike, the same three beats in the same words.
  */
-export function CaseSheet({ locale, id }: { readonly locale: Locale; readonly id?: string }) {
+interface CaseSheetProps {
+  readonly locale: Locale;
+  readonly id?: string;
+  /** Where the case opens the page its headline is the page's; after an opening, a section's. */
+  readonly opens?: boolean;
+}
+
+export function CaseSheet({ locale, id, opens = true }: CaseSheetProps) {
   const t = CASE_COPY[locale];
   return (
     <Sheet composition="column" label={t.headline} id={id}>
       <Tile area="head" kind="bare" mark={1}>
         <Kicker>{t.editionLine}</Kicker>
-        <Display>{t.headline}</Display>
+        <Display as={opens ? 'h1' : 'h2'}>{t.headline}</Display>
       </Tile>
       <Tile area="strip" kind="paper" mark={2}>
         <ol className={styles.lozenges} aria-label={t.authoritiesLabel}>
           {t.authorities.map((authority) => (
             <li key={authority.number} className={styles.lozenge}>
               <span className={styles.ordinal}>{authority.number}</span>
-              <TitleSm as="h2">{authority.title}</TitleSm>
+              <TitleSm as={opens ? 'h2' : 'h3'}>{authority.title}</TitleSm>
               <p className={styles.stepText}>{authority.role}</p>
             </li>
           ))}

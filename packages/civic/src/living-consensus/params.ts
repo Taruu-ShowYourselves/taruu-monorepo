@@ -301,3 +301,9 @@ export const KNESSET_DESK = {
   /** The closed sittings it prints, newest first. */
   closedSittings: 3,
 } as const;
+
+/** The investor edition's evidence (/pitchdeck, docs/SITE_BENTO_LIVE.md backlog 15). */
+export const DECK_EVIDENCE = {
+  /** The plenum's latest roll calls it sets beside the public's answer. */
+  houseRows: 4,
+} as const;

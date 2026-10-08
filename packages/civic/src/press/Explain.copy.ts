@@ -105,6 +105,21 @@ export interface ExplainCopy {
   readonly deckLiveLede: string;
   readonly deckDeskKicker: string;
   readonly deckKnessetKicker: string;
+  /**
+   * The deck's opening question, the legacy intro's, through the record: its
+   * first line is the ledger's count of topics heard (printed before these
+   * words), its second the intro's own "why does no one hear them".
+   */
+  readonly deckQuestionKicker: string;
+  readonly deckQuestionHeard: string;
+  /** The opening's ways on, each naming where it leads. */
+  readonly deckAgendaCta: string;
+  /** The two evidence panels: what a town raised, and what the plenum decided. */
+  readonly deckEvidenceKicker: string;
+  readonly deckEvidenceTitle: string;
+  readonly deckTownsKicker: string;
+  readonly deckHouseKicker: string;
+  readonly deckHouseCta: string;
 }
 
 export const EXPLAIN_COPY: Record<Locale, ExplainCopy> = {
@@ -118,6 +133,14 @@ export const EXPLAIN_COPY: Record<Locale, ExplainCopy> = {
     deckLiveLede: 'הנרשמים, ההצבעות הפתוחות והרשויות, נקראים מהפנקס כל 30 שניות.',
     deckDeskKicker: 'שולחן הקונצנזוס',
     deckKnessetKicker: 'סדר היום של הכנסת',
+    deckQuestionKicker: 'השאלה · THE QUESTION',
+    deckQuestionHeard: 'נושאים עלו בקבוצות הציבוריות של הרשויות,',
+    deckAgendaCta: 'לסדר היום הציבורי',
+    deckEvidenceKicker: 'הראיות · THE EVIDENCE',
+    deckEvidenceTitle: 'מה שעלה בעיר, ומה שהוכרע במליאה',
+    deckTownsKicker: 'נשמע עכשיו ברשויות',
+    deckHouseKicker: 'המליאה מול הציבור',
+    deckHouseCta: 'לכל ההצבעות השמיות',
   },
   en: {
     chapterUnit: 'Chapter',
@@ -129,5 +152,13 @@ export const EXPLAIN_COPY: Record<Locale, ExplainCopy> = {
     deckLiveLede: 'Sign-ups, open votes and authorities, read from the ledger every 30 seconds.',
     deckDeskKicker: 'The consensus desk',
     deckKnessetKicker: 'The Knesset agenda',
+    deckQuestionKicker: 'THE QUESTION',
+    deckQuestionHeard: "topics were raised in the authorities' public groups,",
+    deckAgendaCta: 'To the public agenda',
+    deckEvidenceKicker: 'THE EVIDENCE',
+    deckEvidenceTitle: 'What a town raised, and what the plenum decided',
+    deckTownsKicker: 'Heard now in the authorities',
+    deckHouseKicker: 'The plenum against the public',
+    deckHouseCta: 'Every roll call',
   },
 };
