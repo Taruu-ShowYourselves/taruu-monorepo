@@ -238,7 +238,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 2 | `heard-topics` and `ledger` reads (`/api/ledger`): summary contact check, head counts, 30 s cache, unit tests on the projection | read | done: 929c514 |
 | 3 | Hero, static: brand line, standfirst, actions, readout, the map of heard / closed / open, the dispatch rail (§4) | home | done: f4c8f7a |
 | 3a | Geography for every town (§3.1): the generator, the override table, the generated points with kinds and populations, `MUNICIPALITY_GEO` composed from them, councils out of position matching, unique-prefix text matching, the coverage test | data | done: d942327 |
-| 3b | Pilot registration stores a town from a position only once the reader confirms it (§3.1) | data | |
+| 3b | Pilot registration stores a town from a position only once the reader confirms it (§3.1) | data | done: 622db3e |
 | 4 | Radius scale and shared tracks (§5) | kit | |
 | 5 | Motion gate `useMotionAllowed`, the readout's count-up (anime), the dispatch's presence (motion), the ledger poll | kit | |
 | 6 | Home record: latest closures, orbit measured zero, the desks' closed record | home | |
