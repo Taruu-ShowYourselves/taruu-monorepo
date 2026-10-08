@@ -254,7 +254,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 8 | Heard topics on /feed and each town's Topics tab | civic | done: d7dc95f |
 | 9 | Live events dashboard (`Dialog`, `#live-dashboard`, portal inside the stage) and the bar's live link | chrome | done: b795f6c |
 | 10a | Town finder (`Command`) in the bar: every authority by name or the spelling residents type, opened by the bar's search or ⌘K / Ctrl+K, onward to its table | chrome | done: 1c0611e |
-| 10b | Town cards (`Popover`) on the map: the town's newest heard topic, its last closure and its table; marks that do not crowd on a phone | chrome | |
+| 10b | Town cards (`Popover`) on the map: the town's newest heard topic, its last closure and its table; marks that do not crowd on a phone | chrome | done: 2749497 |
 | 11 | /explore: most discussed closures and heard topics, town counts, Knesset strip, the sticky section index | civic | |
 | 12 | /knesset's last sitting with roll-call outcomes; /dashboard's town record; LiveVoteWidget's newest closure | civic | |
 | 13 | The mechanism's five steps as a scroll story on /how-it-works (GSAP + ScrollTrigger) | explain | |
