@@ -1,0 +1,740 @@
+{
+  "title": "Taruu home: the sheets under the opening",
+  "reference": "PillarCap (github.com/vedwet/PillarCap): composition only, no code, artwork, copy or figures",
+  "primitives": {
+    "1": "top bar: wordmark and a menu pill",
+    "2": "headline with a stressed chip, standfirst",
+    "3": "primary and secondary action",
+    "4": "promo strip with a pager",
+    "5": "hero media filling its region",
+    "6": "tabs cut into a notch",
+    "7": "hotspots: a pin and a label",
+    "8": "proof card: one counted figure and its link",
+    "9": "values card: link pills",
+    "10": "search row: a field and its go",
+    "11": "plans list: rows of pill, side value and arrow, the first expanded",
+    "12": "chart: five bars",
+    "13": "orbit: a figure ring with labels on its arc"
+  },
+  "sheets": [
+    {
+      "section": "opening",
+      "composition": "triptych",
+      "unchanged": true,
+      "label": "The paper's reminder (docs/SITE_BENTO_LIVE.md §4)",
+      "regions": [
+        {
+          "area": "lead",
+          "kind": "bare",
+          "primitive": 2,
+          "content": "the reminder, its standfirst and actions, the promo",
+          "parts": [
+            {
+              "t": "headline",
+              "lines": 3,
+              "stress": true
+            },
+            {
+              "t": "lede",
+              "lines": 2
+            },
+            {
+              "t": "cta",
+              "tone": "primary",
+              "label": "open votes"
+            },
+            {
+              "t": "cta",
+              "tone": "secondary",
+              "label": "how it works"
+            }
+          ]
+        },
+        {
+          "area": "hero",
+          "kind": "media",
+          "primitive": 5,
+          "content": "the country as a riso field, the mechanism's four steps as hotspots, the registered-residents card",
+          "parts": [
+            {
+              "t": "pins",
+              "labels": [
+                "a topic opens",
+                "residents vote",
+                "counted",
+                "a mandate"
+              ]
+            }
+          ]
+        },
+        {
+          "area": "side",
+          "kind": "bare",
+          "primitive": 11,
+          "content": "newest votes, participation by authority, the orbit",
+          "parts": [
+            {
+              "t": "list",
+              "rows": 3,
+              "expanded": true
+            },
+            {
+              "t": "bars",
+              "labels": [
+                "",
+                "",
+                "",
+                "",
+                ""
+              ]
+            },
+            {
+              "t": "orbit",
+              "labels": [
+                "",
+                "",
+                ""
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "film",
+      "composition": "notch",
+      "unchanged": true,
+      "label": "The product film beside its three captions (docs/SITE_BENTO.md §4.3)",
+      "regions": [
+        {
+          "area": "slab",
+          "kind": "media",
+          "mark": 1,
+          "primitive": 5,
+          "content": "the film, muted, in view only",
+          "parts": [
+            {
+              "t": "plate",
+              "label": "film"
+            }
+          ]
+        },
+        {
+          "area": "a",
+          "kind": "spot",
+          "mark": 2,
+          "primitive": 8,
+          "content": "caption: find your authority",
+          "parts": [
+            {
+              "t": "title"
+            },
+            {
+              "t": "link",
+              "label": "authority search"
+            }
+          ]
+        },
+        {
+          "area": "b",
+          "kind": "paper",
+          "mark": 3,
+          "primitive": 8,
+          "content": "caption: vote where you live, free",
+          "parts": [
+            {
+              "t": "title"
+            },
+            {
+              "t": "link",
+              "label": "open votes"
+            }
+          ]
+        },
+        {
+          "area": "c",
+          "kind": "ink",
+          "mark": 4,
+          "primitive": 8,
+          "content": "caption: the majority becomes a mandate",
+          "parts": [
+            {
+              "t": "title"
+            },
+            {
+              "t": "link",
+              "label": "civic mandate"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "consensus-desk",
+      "composition": "ribbon",
+      "label": "Topics on the table: the town's desk and the Knesset's, as two scopes of one sheet",
+      "regions": [
+        {
+          "area": "head",
+          "kind": "bare",
+          "mark": 1,
+          "primitive": 2,
+          "content": "kicker; the headline states the record as it is (open now in N towns, or no vote open and how the latest closed), the state set as the stressed chip; the standfirst",
+          "parts": [
+            {
+              "t": "kicker"
+            },
+            {
+              "t": "headline",
+              "lines": 2,
+              "stress": true
+            },
+            {
+              "t": "lede",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "area": "ctrl",
+          "kind": "paper",
+          "mark": 2,
+          "primitive": 6,
+          "content": "the scope tabs (local councils / government), each with its open count; the keyboard tablist the desk already has",
+          "parts": [
+            {
+              "t": "tabs",
+              "labels": [
+                "local councils",
+                "government"
+              ]
+            },
+            {
+              "t": "figures",
+              "labels": [
+                "open",
+                "open"
+              ]
+            }
+          ]
+        },
+        {
+          "area": "wide",
+          "kind": "paper",
+          "mark": 3,
+          "primitive": 11,
+          "content": "with topics open, the open topics (the desk's stream, each opening its ballot); with none, the latest closures as rows: state pill, town, closed date, arrow to its record; the first row expanded with its title",
+          "parts": [
+            {
+              "t": "list",
+              "rows": 5,
+              "expanded": true
+            }
+          ]
+        },
+        {
+          "area": "note",
+          "kind": "spot",
+          "mark": 4,
+          "primitive": 8,
+          "content": "the scope's closed record, counted, and the link to all of it",
+          "parts": [
+            {
+              "t": "figure",
+              "label": "closed votes"
+            },
+            {
+              "t": "link",
+              "label": "the full closed record"
+            }
+          ]
+        },
+        {
+          "area": "media",
+          "kind": "media",
+          "mark": 5,
+          "primitive": 5,
+          "content": "the active scope's plate as a riso field (the vote plate for councils, the Knesset plate for government); its three newest entries' towns as hotspots, each linking to its town",
+          "parts": [
+            {
+              "t": "plate",
+              "label": "scope plate"
+            },
+            {
+              "t": "pins",
+              "labels": [
+                "town",
+                "town",
+                "town"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "locality-desk",
+      "composition": "split",
+      "label": "Which board opens for you: the reader's town, found or typed",
+      "regions": [
+        {
+          "area": "text",
+          "kind": "bare",
+          "mark": 1,
+          "primitive": 2,
+          "content": "kicker, headline, standfirst",
+          "parts": [
+            {
+              "t": "kicker"
+            },
+            {
+              "t": "headline",
+              "lines": 1,
+              "stress": false
+            },
+            {
+              "t": "lede",
+              "lines": 2
+            }
+          ]
+        },
+        {
+          "area": "slab",
+          "kind": "media",
+          "mark": 2,
+          "primitive": 5,
+          "content": "the local route plate as a riso field",
+          "parts": [
+            {
+              "t": "plate",
+              "label": "local plate"
+            }
+          ]
+        },
+        {
+          "area": "slab",
+          "kind": "notch",
+          "mark": 3,
+          "primitive": 10,
+          "corner": "top-center",
+          "content": "the town field cut into the plate's head: the name, the towns list, open the board",
+          "parts": [
+            {
+              "t": "input",
+              "label": "town name"
+            },
+            {
+              "t": "go",
+              "label": "open the board"
+            }
+          ]
+        },
+        {
+          "area": "a",
+          "kind": "spot",
+          "mark": 4,
+          "primitive": 3,
+          "content": "locate me, and the privacy line; the same tile carries the confirm face (is it X? yes / no) and the settled face (your board: X; change, read the whole country)",
+          "parts": [
+            {
+              "t": "cta",
+              "tone": "primary",
+              "label": "locate me"
+            },
+            {
+              "t": "lede",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "area": "b",
+          "kind": "paper",
+          "mark": 5,
+          "primitive": 9,
+          "content": "quick picks: the six largest towns as pills, and show the whole country",
+          "parts": [
+            {
+              "t": "pills",
+              "labels": [
+                "town",
+                "town",
+                "town",
+                "town",
+                "town",
+                "town"
+              ]
+            },
+            {
+              "t": "link",
+              "label": "show the whole country"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "join",
+      "composition": "mosaic",
+      "label": "How to take part: three routes, one ask",
+      "regions": [
+        {
+          "area": "head",
+          "kind": "bare",
+          "mark": 1,
+          "primitive": 2,
+          "content": "kicker, headline, standfirst",
+          "parts": [
+            {
+              "t": "kicker"
+            },
+            {
+              "t": "headline",
+              "lines": 1,
+              "stress": false
+            },
+            {
+              "t": "lede",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "area": "a",
+          "kind": "media",
+          "mark": 2,
+          "primitive": 7,
+          "content": "route 01's plate as a riso field, its index as the hotspot",
+          "parts": [
+            {
+              "t": "plate",
+              "label": "vote"
+            },
+            {
+              "t": "pins",
+              "labels": [
+                "01"
+              ]
+            }
+          ]
+        },
+        {
+          "area": "d",
+          "kind": "paper",
+          "mark": 3,
+          "primitive": 9,
+          "content": "route 01: vote in the open votes; its body; the link that names it",
+          "parts": [
+            {
+              "t": "title"
+            },
+            {
+              "t": "lede",
+              "lines": 2
+            },
+            {
+              "t": "link",
+              "label": "see what is open now"
+            }
+          ]
+        },
+        {
+          "area": "b",
+          "kind": "media",
+          "mark": 4,
+          "primitive": 7,
+          "content": "route 02's plate, its index as the hotspot",
+          "parts": [
+            {
+              "t": "plate",
+              "label": "Knesset"
+            },
+            {
+              "t": "pins",
+              "labels": [
+                "02"
+              ]
+            }
+          ]
+        },
+        {
+          "area": "e",
+          "kind": "paper",
+          "mark": 5,
+          "primitive": 9,
+          "content": "route 02: raise a vote to the Knesset",
+          "parts": [
+            {
+              "t": "title"
+            },
+            {
+              "t": "lede",
+              "lines": 2
+            },
+            {
+              "t": "link",
+              "label": "the Knesset agenda"
+            }
+          ]
+        },
+        {
+          "area": "c",
+          "kind": "media",
+          "mark": 6,
+          "primitive": 7,
+          "content": "route 03's plate, its index as the hotspot",
+          "parts": [
+            {
+              "t": "plate",
+              "label": "local"
+            },
+            {
+              "t": "pins",
+              "labels": [
+                "03"
+              ]
+            }
+          ]
+        },
+        {
+          "area": "f",
+          "kind": "paper",
+          "mark": 7,
+          "primitive": 9,
+          "content": "route 03: open your own vote",
+          "parts": [
+            {
+              "t": "title"
+            },
+            {
+              "t": "lede",
+              "lines": 2
+            },
+            {
+              "t": "link",
+              "label": "raise a vote"
+            }
+          ]
+        },
+        {
+          "area": "tall",
+          "kind": "ink",
+          "mark": 8,
+          "primitive": 3,
+          "content": "the ask: the residents registered so far, counted; sign up and vote; what is Taruu",
+          "parts": [
+            {
+              "t": "figure",
+              "label": "registered residents"
+            },
+            {
+              "t": "cta",
+              "tone": "primary",
+              "label": "sign up and vote"
+            },
+            {
+              "t": "cta",
+              "tone": "secondary",
+              "label": "what is Taruu"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "claim",
+      "composition": "column",
+      "label": "The score: what the record adds up to",
+      "regions": [
+        {
+          "area": "head",
+          "kind": "bare",
+          "mark": 1,
+          "primitive": 2,
+          "content": "kicker, the claim as the headline, and its door (your town's desk, or the Knesset)",
+          "parts": [
+            {
+              "t": "kicker"
+            },
+            {
+              "t": "headline",
+              "lines": 2,
+              "stress": false
+            },
+            {
+              "t": "cta",
+              "tone": "primary",
+              "label": "the score"
+            }
+          ]
+        },
+        {
+          "area": "strip",
+          "kind": "paper",
+          "mark": 2,
+          "primitive": 12,
+          "content": "the house's score on its five axes, each measured or printed unmeasured; never a sample value",
+          "parts": [
+            {
+              "t": "bars",
+              "labels": [
+                "representation",
+                "engagement",
+                "cooperation",
+                "trust",
+                "overall"
+              ]
+            }
+          ]
+        },
+        {
+          "area": "foot",
+          "kind": "paper",
+          "mark": 3,
+          "primitive": 11,
+          "content": "the busiest authorities: town pill, its score or unmeasured, its open topics",
+          "parts": [
+            {
+              "t": "list",
+              "rows": 3,
+              "expanded": false
+            }
+          ]
+        },
+        {
+          "area": "tall",
+          "kind": "media",
+          "mark": 4,
+          "primitive": 13,
+          "content": "the Knesset plate as a riso field, the house's evidence on an arc: items matched, items agreed, ballots counted",
+          "parts": [
+            {
+              "t": "plate",
+              "label": "Knesset plate"
+            },
+            {
+              "t": "orbit",
+              "labels": [
+                "matched",
+                "agreed",
+                "ballots"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "map-desk",
+      "composition": "notch",
+      "label": "Every open topic at its town",
+      "regions": [
+        {
+          "area": "slab",
+          "kind": "media",
+          "mark": 1,
+          "primitive": 5,
+          "content": "the country with each open topic pinned at its town; pan and zoom",
+          "parts": [
+            {
+              "t": "map"
+            }
+          ]
+        },
+        {
+          "area": "slab",
+          "kind": "notch",
+          "mark": 2,
+          "primitive": 10,
+          "corner": "top-end",
+          "content": "zoom in, out, reset",
+          "parts": [
+            {
+              "t": "pills",
+              "labels": [
+                "+",
+                "-",
+                "reset"
+              ]
+            }
+          ]
+        },
+        {
+          "area": "slab",
+          "kind": "notch",
+          "mark": 3,
+          "primitive": 2,
+          "corner": "bottom-start",
+          "content": "kicker and headline",
+          "parts": [
+            {
+              "t": "kicker"
+            },
+            {
+              "t": "headline",
+              "lines": 1,
+              "stress": false
+            }
+          ]
+        },
+        {
+          "area": "a",
+          "kind": "spot",
+          "mark": 4,
+          "primitive": 8,
+          "content": "the figures: residents registered, open topics, towns with one; ballots once any were cast",
+          "parts": [
+            {
+              "t": "figures",
+              "labels": [
+                "registered",
+                "topics",
+                "towns"
+              ]
+            }
+          ]
+        },
+        {
+          "area": "b",
+          "kind": "paper",
+          "mark": 5,
+          "primitive": 11,
+          "content": "the chosen town's docket: its open topics with their ballots, and its desk; with none open, the sentence that says so",
+          "parts": [
+            {
+              "t": "list",
+              "rows": 3,
+              "expanded": true
+            },
+            {
+              "t": "link",
+              "label": "the town's desk"
+            }
+          ]
+        },
+        {
+          "area": "c",
+          "kind": "paper",
+          "mark": 6,
+          "primitive": 9,
+          "content": "the towns with an open topic as pills, and the legend",
+          "parts": [
+            {
+              "t": "pills",
+              "labels": [
+                "town",
+                "town",
+                "town",
+                "town"
+              ]
+            },
+            {
+              "t": "lede",
+              "lines": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
