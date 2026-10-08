@@ -76,7 +76,7 @@ export const BENTO_COPY: Record<Locale, BentoCopy> = {
   he: {
     printToggle: 'שלד העמוד',
     menu: 'תפריט',
-    search: 'חפשו רשות או נושא',
+    search: 'חפשו רשות',
     searchHref: 'explore',
     primaryCta: { label: 'להצבעות הפתוחות', href: 'votes' },
     secondaryCta: { label: 'איך זה עובד', href: 'how-it-works' },
@@ -155,7 +155,7 @@ export const BENTO_COPY: Record<Locale, BentoCopy> = {
   en: {
     printToggle: 'Page wireframe',
     menu: 'Menu',
-    search: 'Search an authority or topic',
+    search: 'Find an authority',
     searchHref: 'explore',
     primaryCta: { label: 'Open votes', href: 'votes' },
     secondaryCta: { label: 'How it works', href: 'how-it-works' },

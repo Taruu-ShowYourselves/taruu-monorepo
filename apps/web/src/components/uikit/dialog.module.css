@@ -25,6 +25,19 @@
   color: var(--np-ink);
 }
 
+/* A dialog that holds one task, a finder or a form: under the bar, as wide as
+   it reads, as tall as its list needs up to the stage's foot. A column, so
+   the part that scrolls shrinks to the room it has. */
+.content[data-fit='task'] {
+  display: flex;
+  flex-direction: column;
+  inset-block: var(--bento-above) auto;
+  inset-inline: var(--bento-edge);
+  margin-inline: auto;
+  max-inline-size: var(--container-2xl);
+  max-block-size: calc(100dvh - var(--bento-above) - var(--bento-edge));
+}
+
 .content:focus-visible {
   outline: var(--np-rule) solid var(--np-red);
   outline-offset: var(--space-1);

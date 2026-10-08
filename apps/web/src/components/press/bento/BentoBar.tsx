@@ -15,6 +15,7 @@ import { localePath, localePrefix, localeSwitchPath, navHref, type Locale } from
 import { useAuth } from '@/providers/AuthProvider';
 import { LivePulse, LIVE_PULSE_HASH } from '@/components/press/home/LivePulse';
 import { PrintToggle } from './BentoStage';
+import { TownFinder } from './TownFinder';
 import { Arrow } from './parts';
 import styles from './Bento.module.css';
 
@@ -42,9 +43,9 @@ const ACCOUNT_CLASSES: AccountClasses = {
 
 /**
  * The site's bar (docs/SITE_BENTO.md §3): the wordmark home, the masthead's
- * navigation (the primary entries as pills, the rest under one menu), search,
- * the print toggle, the other edition of this same page, and the reader's
- * account or the way in. Every entry is the masthead's own; nothing here is
+ * navigation (the primary entries as pills, the rest under one menu), the
+ * town finder, the print toggle, the other edition of this same page, and
+ * the reader's account or the way in. Every entry is the masthead's own; nothing here is
  * a destination the site does not have. The masthead's live pulse opens the
  * events dashboard over whatever page is printed (`LivePulse`).
  */
@@ -83,11 +84,11 @@ export function BentoBar({ locale }: { readonly locale: Locale }) {
       </nav>
 
       <div className={styles.barTools}>
-        <Link href={navHref(locale, t.searchHref)} className={styles.search}>
+        <TownFinder locale={locale} href={navHref(locale, t.searchHref)} className={styles.search}>
           <span className={styles.searchRing} aria-hidden />
           <span className={styles.searchText}>{t.search}</span>
           <Arrow className={styles.searchGo} />
-        </Link>
+        </TownFinder>
         <PrintToggle label={t.printToggle} className={styles.roundButton} />
         <Link
           href={localeSwitchPath(pathname ?? localePath(locale), other)}
