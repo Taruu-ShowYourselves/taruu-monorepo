@@ -219,10 +219,13 @@ test.describe('S7 reduced motion, with its control', () => {
     await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
     // Counts the work, not a name: every paint on a field's own canvas.
     // Production minifies function names, so a stack-trace match would
-    // count nothing and make the reduced-motion half vacuous.
+    // count nothing and make the reduced-motion half vacuous. A field's
+    // first print, its settled image laid once when its plate decodes, is
+    // not a frame: a field below the fold may lay it inside the window.
     await page.addInitScript(() => {
       const w = window as unknown as { __fieldFrames: number };
       w.__fieldFrames = 0;
+      const printed = new WeakSet<HTMLCanvasElement>();
       const proto = CanvasRenderingContext2D.prototype;
       for (const name of ['fill', 'drawImage'] as const) {
         const paint = proto[name] as (...args: unknown[]) => void;
@@ -230,8 +233,10 @@ test.describe('S7 reduced motion, with its control', () => {
           configurable: true,
           writable: true,
           value: function (this: CanvasRenderingContext2D, ...args: unknown[]) {
-            if (this.canvas instanceof HTMLCanvasElement && this.canvas.hasAttribute('data-riso-field')) {
-              w.__fieldFrames += 1;
+            const canvas = this.canvas;
+            if (canvas instanceof HTMLCanvasElement && canvas.hasAttribute('data-riso-field')) {
+              if (name === 'drawImage' && !printed.has(canvas)) printed.add(canvas);
+              else w.__fieldFrames += 1;
             }
             return paint.apply(this, args);
           },
