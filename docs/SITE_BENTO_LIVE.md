@@ -68,7 +68,7 @@ Existing reads carry the record; one read is new.
 
 | Read | Change |
 | ---- | ------ |
-| `listVotes` (`/api/votes`, `server/infra/supabase/vote.repo.ts`) | honours `status` nationwide; paged by the shared contract's `limit` (at most 100) and `offset` over a stable order (`created_at`, `id`), with the exact `total` |
+| `listVotes` (`/api/votes`, `server/infra/supabase/vote.repo.ts`) | reads a record (`scope`: municipal or national) and a phase (`phase`: scheduled, open or closed, mapped to statuses by `PHASE_STATUSES`), narrowed by `status` when both are given, so an incompatible pair reads nothing; paged by the shared contract's `limit` (at most 100) and `offset` over a stable order (`created_at`, `id`), with the exact `total`. /votes prints that total, never the length of a page |
 | `getDecidedVotesWithOptionsPage` | paged to the end, filters `hidden_at`, applies the mandate's ballot floor in SQL, throws on failure |
 | `closedBallots` / `/api/civic-record` | unchanged; valid on production since `votes.category` and `votes.opened_at` were migrated. It is a scope's 30-day record, not the archive; the archive reads `listVotes` |
 | Knesset (`getKnessetItemsByVoteIds`, `houseMatchedVotes`, `memberMatchedVotes`) | unchanged |
@@ -249,7 +249,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 6 | Home record: latest closures, orbit measured zero, the desks' closed record | home | done: 954e698 |
 | 7 | /votes/archive prints every closed vote, paged and narrowed by the URL, each stamped by the kit's RecordCard; the votes API carries each vote's `recordState` | civic | done: 8e62f7d |
 | 7b | The /votes list and the town page's Closed tab print the kit's RecordCard from `recordState`, never a leading option on a vote nobody answered | civic | done: 657fea4 |
-| 7c | /votes prints the edition's count from a read of the whole record, not the API's page of 100, and its closed filter leads to the archive; /government's "decided" rail counts decisions, not closures | civic | |
+| 7c | /votes prints the edition's count from a read of the whole record, not the API's page of 100, and its closed filter leads to the archive; /government's "decided" rail counts decisions, not closures | civic | done: 738da88 |
 | 8 | Heard topics on /feed and each town's Topics tab | civic | |
 | 9 | Live events dashboard (`Dialog`, `#live-dashboard`, portal inside the stage) and the bar's live link | chrome | |
 | 10 | Town finder (`Command`) in the bar; town cards (`Popover`) on the map | chrome | |
@@ -278,3 +278,4 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | -------- | ----- | ---- | ------- |
 | codex (gpt-6-astra) | §2 record rule, §3 reads, §5 geometry, §6 motion, §7 components, §8 order | 2026-10-08 | incorporated |
 | codex (gpt-6-astra) | §3.1 geography: one registry, Wikidata source, matching, position matching | 2026-10-08 | incorporated |
+| codex (gpt-6-astra) | §3 `/api/votes` scope and phase, server paging of /votes | 2026-10-08 | incorporated |
