@@ -72,8 +72,8 @@ export interface MunicipalityCopy {
   railVotersNone: string;
   railOpen: string;
   railOpenNote: string;
-  railDecided: string;
-  railDecidedNote: string;
+  railClosed: string;
+  railClosedNote: string;
   railBallots: string;
   railBallotsNote: string;
 
@@ -112,16 +112,13 @@ export interface MunicipalityCopy {
   tabTopics: string;
   tabClosed: string;
   statusLive: string;
-  statusClosed: string;
   statusFresh: string;
   decided: (option: string) => string;
   ballots: (n: string) => string;
   opened: string;
   closes: string;
-  closed: string;
   voteCta: string;
   voteFirstCta: string;
-  resultCta: string;
   emptyKicker: string;
   emptyLiveTitle: string;
   emptyLiveBody: (name: string) => string;
@@ -129,6 +126,8 @@ export interface MunicipalityCopy {
   emptyTopicsBody: (name: string) => string;
   emptyClosedTitle: string;
   emptyClosedBody: (name: string) => string;
+  /** The way from the tab to the authority's whole page of the closed record. */
+  recordAll: (name: string) => string;
 
   // ---- Other editions ----
   stripTitle: string;
@@ -189,8 +188,8 @@ export const COPY: Record<Locale, MunicipalityCopy> = {
     railVotersNone: 'עוד לא נספר קול ברשות',
     railOpen: 'נושאים פתוחים',
     railOpenNote: 'הצבעות שאפשר להשפיע עליהן עכשיו',
-    railDecided: 'הוכרעו',
-    railDecidedNote: 'הצבעות שנסגרו ותוצאותיהן פומביות',
+    railClosed: 'נסגרו',
+    railClosedNote: 'כל הצבעה שנסגרה, ומה שקרה לה',
     railBallots: 'קולות שנספרו',
     railBallotsNote: 'סך הקולות בכל הצבעות הרשות',
 
@@ -228,18 +227,15 @@ export const COPY: Record<Locale, MunicipalityCopy> = {
       'כל נושא כאן נפתח מדיון אמיתי של תושבים. ההצבעה מאומתת מיקום וזהות, והתוצאה נספרת בפומבי.',
     tabLive: 'הצבעות חיות',
     tabTopics: 'נושאים פתוחים',
-    tabClosed: 'הוכרעו',
+    tabClosed: 'נסגרו',
     statusLive: 'חיה',
-    statusClosed: 'הוכרעה',
     statusFresh: 'עדיין בלי קולות',
     decided: (option) => `הוכרע: ${option}`,
     ballots: (n) => `${n} קולות מאומתים`,
     opened: 'נפתחה',
     closes: 'נסגרת',
-    closed: 'נסגרה',
     voteCta: 'להצבעה',
     voteFirstCta: 'הצביעו ראשונים',
-    resultCta: 'לתוצאה המלאה',
     emptyKicker: 'טור ריק · NIL',
     emptyLiveTitle: 'עוד לא נספר קול',
     emptyLiveBody: (name) =>
@@ -247,9 +243,10 @@ export const COPY: Record<Locale, MunicipalityCopy> = {
     emptyTopicsTitle: 'השולחן ריק',
     emptyTopicsBody: (name) =>
       `אין כרגע נושא פתוח ב${name}. נושא נפתח כשתושב מעלה אותו - וזה יכול להיות אתם.`,
-    emptyClosedTitle: 'טרם הוכרעה הצבעה',
+    emptyClosedTitle: 'עוד לא נסגרה הצבעה',
     emptyClosedBody: (name) =>
-      `עוד לא נסגרה הצבעה ב${name}. כשתיסגר, התוצאה תודפס כאן במלואה - כולל פילוח הקולות.`,
+      `עוד לא נסגרה הצבעה ב${name}. כל הצבעה שתיסגר תישאר כאן ברשומה, גם אם איש לא ענה עליה.`,
+    recordAll: (name) => `כל הרשומה הסגורה של ${name}`,
 
     stripTitle: 'רשויות נוספות',
     stripNote: 'לפי הציון האזרחי הכולל. רשויות שטרם נמדדו בסוף הרשימה.',
@@ -307,8 +304,8 @@ export const COPY: Record<Locale, MunicipalityCopy> = {
     railVotersNone: 'No ballot counted here yet',
     railOpen: 'Open topics',
     railOpenNote: 'Votes you can still move',
-    railDecided: 'Decided',
-    railDecidedNote: 'Closed votes with public results',
+    railClosed: 'Closed',
+    railClosedNote: 'Every vote that closed, and what became of it',
     railBallots: 'Ballots counted',
     railBallotsNote: 'Across every vote in this municipality',
 
@@ -346,18 +343,15 @@ export const COPY: Record<Locale, MunicipalityCopy> = {
       'Every topic here opened out of a real residents’ discussion. Voting is location- and identity-verified, and the result is counted in public.',
     tabLive: 'Live votes',
     tabTopics: 'Open topics',
-    tabClosed: 'Decided',
+    tabClosed: 'Closed',
     statusLive: 'Live',
-    statusClosed: 'Decided',
     statusFresh: 'No ballots yet',
     decided: (option) => `Decided: ${option}`,
     ballots: (n) => `${n} verified ballots`,
     opened: 'Opened',
     closes: 'Closes',
-    closed: 'Closed',
     voteCta: 'Vote',
     voteFirstCta: 'Be the first to vote',
-    resultCta: 'Full result',
     emptyKicker: 'EMPTY COLUMN · NIL',
     emptyLiveTitle: 'No ballot counted yet',
     emptyLiveBody: (name) =>
@@ -365,9 +359,10 @@ export const COPY: Record<Locale, MunicipalityCopy> = {
     emptyTopicsTitle: 'The table is clear',
     emptyTopicsBody: (name) =>
       `There is no open topic in ${name} right now. A topic opens when a resident raises it - and that can be you.`,
-    emptyClosedTitle: 'Nothing decided yet',
+    emptyClosedTitle: 'Nothing has closed yet',
     emptyClosedBody: (name) =>
-      `No vote has closed in ${name} yet. When one does, the full result prints here - breakdown included.`,
+      `No vote has closed in ${name} yet. Every vote that closes stays here on the record, even when nobody answered it.`,
+    recordAll: (name) => `${name}'s whole closed record`,
 
     stripTitle: 'Other authorities',
     stripNote: 'By overall civic score. Unmeasured authorities sit at the end.',

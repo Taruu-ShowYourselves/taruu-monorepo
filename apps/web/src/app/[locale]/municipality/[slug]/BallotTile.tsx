@@ -8,7 +8,7 @@ import styles from './MunicipalityProfile.module.css';
 /** How many option rows a tile prints before it stops; the rest are implied. */
 const MAX_TALLY_ROWS = 4;
 
-export type BallotKind = 'live' | 'topic' | 'closed';
+export type BallotKind = 'live' | 'topic';
 
 interface BallotTileProps {
   vote: MunicipalityVoteSummary;
@@ -43,9 +43,9 @@ function formatDate(t: MunicipalityCopy, iso: string | null): string {
  * instead of an icon, a status pill, and the tally printed as bars that share
  * a scale down the whole stretch.
  *
- * Three states, because they are three different objects to a reader: a live
- * race with a tally, a topic still waiting for its first voice, and a decided
- * vote whose winner is the point.
+ * Two states, because they are two different objects to a reader: a live race
+ * with a tally, and a topic still waiting for its first voice. A closed vote
+ * is the record's, printed by the kit's RecordCard with its state.
  */
 export function BallotTile({
   vote,
@@ -59,7 +59,6 @@ export function BallotTile({
 }: BallotTileProps) {
   const href = `${localePrefix(locale)}/votes/${vote.id}`;
   const isTopic = kind === 'topic';
-  const isClosed = kind === 'closed';
 
   const rows = [...vote.options]
     .sort((a, b) => b.votes - a.votes)
@@ -85,8 +84,6 @@ export function BallotTile({
         </span>
         {isTopic ? (
           <span className={`${styles.chip} ${styles.chipOpen}`}>{t.statusFresh}</span>
-        ) : isClosed ? (
-          <span className={`${styles.chip} ${styles.chipClosed}`}>{t.statusClosed}</span>
         ) : (
           <span className={`${styles.chip} ${styles.chipLive}`}>
             <span aria-hidden className={styles.chipDot} />
@@ -145,12 +142,12 @@ export function BallotTile({
             {t.opened} {formatDate(t, vote.startDate)}
           </span>
           <span>
-            {isClosed ? t.closed : t.closes} {formatDate(t, vote.endDate)}
+            {t.closes} {formatDate(t, vote.endDate)}
           </span>
         </span>
 
-        <Cta href={href} tone={isClosed ? 'secondary' : 'primary'} onward>
-          {isClosed ? t.resultCta : isTopic ? t.voteFirstCta : t.voteCta}
+        <Cta href={href} onward>
+          {isTopic ? t.voteFirstCta : t.voteCta}
         </Cta>
       </div>
     </article>

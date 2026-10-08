@@ -6,13 +6,15 @@ import { KNESSET_SCOPE, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { CIVIC_FEED_COPY } from '@sync/civic/press/CivicFeed.copy';
 import { CIVIC_VOTES_INDEX_COPY } from '@sync/civic/press/CivicVotesIndex.copy';
+import { CLOSED_STATUSES, type RecordState } from '@sync/civic/living-consensus/closed';
 import { fieldSrcOf } from '@/components/press/bento/field-src';
 import { Figure } from '@/components/press/bento/parts';
 import { RisoField } from '@/components/press/bento/RisoField';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
+import { RecordCard } from '@/components/press/bento/RecordCard';
 import { BigFigure, Cta, ctaClass, Kicker, Lede, Tag } from '@/components/press/bento/type';
-import { VoteWidget, TallyBar } from '@/components/press';
+import { VoteWidget } from '@/components/press';
 import { MunicipalityLink } from '@/components/uikit/municipality-link';
 import { useLiveTallies } from '@/hooks/useLiveTallies';
 import { hasLaunched } from '@/lib/launch';
@@ -26,17 +28,12 @@ const PAGE_SIZE = 6;
 interface ListCopy {
   liveKicker: string;
   votesUnit: string;
-  verifiedVotes: string;
-  statusActive: string;
   statusEnded: string;
   statusPending: string;
-  statusCancelled: string;
   daysUnit: string;
   hoursUnit: string;
   underHour: string;
-  recordClosed: string;
   recordAwaiting: string;
-  viewRecord: string;
   viewDetails: string;
   loadError: string;
   loadingAria: string;
@@ -53,17 +50,12 @@ const COPY: Record<Locale, ListCopy> = {
   he: {
     liveKicker: 'הצבעה חיה',
     votesUnit: 'קולות',
-    verifiedVotes: 'קולות מאומתים',
-    statusActive: 'פעילה',
     statusEnded: 'הסתיימה',
     statusPending: 'ממתינה',
-    statusCancelled: 'בוטלה',
     daysUnit: 'ימים',
     hoursUnit: 'שעות',
     underHour: 'פחות משעה',
-    recordClosed: 'רשומה סגורה',
     recordAwaiting: 'ממתינה לפתיחה',
-    viewRecord: 'צפו ברשומה ←',
     viewDetails: 'לפרטים ←',
     loadError: 'לא ניתן לטעון את ההצבעות כרגע. נסו לרענן את העמוד.',
     loadingAria: 'טוען הצבעות',
@@ -80,17 +72,12 @@ const COPY: Record<Locale, ListCopy> = {
   en: {
     liveKicker: 'Live vote',
     votesUnit: 'votes',
-    verifiedVotes: 'verified votes',
-    statusActive: 'Active',
     statusEnded: 'Ended',
     statusPending: 'Pending',
-    statusCancelled: 'Cancelled',
     daysUnit: 'days',
     hoursUnit: 'hours',
     underHour: 'Under an hour',
-    recordClosed: 'Closed record',
     recordAwaiting: 'Awaiting opening',
-    viewRecord: 'View the record →',
     viewDetails: 'Details →',
     loadError: 'The votes cannot be loaded right now. Try refreshing the page.',
     loadingAria: 'Loading votes',
@@ -119,26 +106,13 @@ interface Vote {
   title: string;
   description: string;
   municipality: string;
-  status: 'pending' | 'active' | 'completed' | 'cancelled' | 'ended';
+  /** One of the public statuses (`PUBLIC_VOTE_STATUSES`). */
+  status: string;
   participantCount: number;
   endDate: string;
   options: VoteOption[];
-}
-
-function getStatusLabel(status: string, t: ListCopy): string {
-  switch (status) {
-    case 'active':
-      return t.statusActive;
-    case 'completed':
-    case 'ended':
-      return t.statusEnded;
-    case 'pending':
-      return t.statusPending;
-    case 'cancelled':
-      return t.statusCancelled;
-    default:
-      return status;
-  }
+  /** Its state on the public record; null for a vote not yet on it (scheduled). */
+  recordState?: RecordState | null;
 }
 
 function getTimeRemaining(endDate: string | Date, t: ListCopy): string {
@@ -157,10 +131,10 @@ function getTimeRemaining(endDate: string | Date, t: ListCopy): string {
 }
 
 function isVoteEnded(status: string): boolean {
-  return status === 'completed' || status === 'ended' || status === 'cancelled';
+  return (CLOSED_STATUSES as readonly string[]).includes(status);
 }
 
-function matchesFilter(status: Vote['status'], filter: VoteFilter): boolean {
+function matchesFilter(status: string, filter: VoteFilter): boolean {
   switch (filter) {
     case 'active':
       return status === 'active';
@@ -187,54 +161,27 @@ function toWidgetOptions(vote: Vote) {
 }
 
 /**
- * Settled-record press card for ended / pending votes - final tally, winner
- * marked, muted (no live pulse). Mirrors the archive record card.
+ * A vote approved and waiting for its start: no tally, since nobody can have
+ * answered it yet, only where it is, what it asks and how long until it ends.
  */
-function RecordCard({ vote, locale }: { vote: Vote; locale: Locale }) {
+function ScheduledCard({ vote, locale }: { vote: Vote; locale: Locale }) {
   const t = COPY[locale];
-  const options = vote.options ?? [];
-  const total = options.reduce((sum, o) => sum + o.voteCount, 0);
-  const leading =
-    options.length > 0
-      ? options.reduce((a, b) => (a.voteCount > b.voteCount ? a : b))
-      : { label: '-', voteCount: 0 };
-  const leadingPct = total > 0 ? Math.round((leading.voteCount / total) * 100) : 0;
-  const ended = isVoteEnded(vote.status);
-
   return (
     <article className={styles.record}>
       <header className={styles.recordHead}>
-        <span className={styles.recordKicker}>
-          {ended ? t.recordClosed : t.recordAwaiting}
-        </span>
+        <span className={styles.recordKicker}>{t.recordAwaiting}</span>
         <MunicipalityLink name={vote.municipality} locale={locale} className={styles.recordPlace} />
       </header>
 
       <h3 className={styles.recordTitle}>{vote.title}</h3>
       <p className={styles.recordDesc}>{vote.description}</p>
 
-      <div className={styles.recordTally}>
-        <div className={styles.recordTallyTop}>
-          <span className={styles.recordMark} aria-hidden>
-            {ended ? '✓' : '■'}
-          </span>
-          <span className={styles.recordLead}>{leading.label}</span>
-          <span className={styles.recordPct}>{leadingPct}%</span>
-        </div>
-        <TallyBar pct={leadingPct} selected={ended} />
-        <span className={styles.recordCount}>
-          {total.toLocaleString('he-IL')} {t.verifiedVotes}
-        </span>
-      </div>
-
       <footer className={styles.recordFoot}>
         <span className={styles.recordMeta}>
-          {ended
-            ? getStatusLabel(vote.status, t)
-            : `${getStatusLabel(vote.status, t)} · ${getTimeRemaining(vote.endDate, t)}`}
+          {t.statusPending} · {getTimeRemaining(vote.endDate, t)}
         </span>
         <Link href={`${localePrefix(locale)}/votes/${vote.id}`} className={styles.recordLink}>
-          {ended ? t.viewRecord : t.viewDetails}
+          {t.viewDetails}
         </Link>
       </footer>
     </article>
@@ -379,8 +326,23 @@ export function VotesList({ filter, municipality, locale = 'he' }: VotesListProp
                     href={`${localePrefix(locale)}/votes/${vote.id}`}
                   />
                 </div>
+              ) : vote.recordState ? (
+                /* On the record: stamped with what became of it, and no tally
+                   when nobody answered (docs/SITE_BENTO_LIVE.md §2). */
+                <RecordCard
+                  key={vote.id}
+                  entry={{
+                    id: vote.id,
+                    title: vote.title,
+                    town: vote.municipality,
+                    closedAt: vote.endDate ?? null,
+                    participants: vote.participantCount,
+                    state: vote.recordState,
+                  }}
+                  locale={locale}
+                />
               ) : (
-                <RecordCard key={vote.id} vote={vote} locale={locale} />
+                <ScheduledCard key={vote.id} vote={vote} locale={locale} />
               )
             )}
           </div>

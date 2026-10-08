@@ -8,9 +8,12 @@ import {
 } from '@sync/shared/contracts';
 import { BENTO_COPY, topicsLabelOf, type BentoPlate } from '@sync/civic/press/Bento.copy';
 import { marksOfPins } from '@sync/civic/press/map-marks';
+import { formatCount } from '@sync/civic/living-consensus/civic-format';
+import kit from '@/components/press/bento/Bento.module.css';
 import { CountUp } from '@/components/press/bento/CountUp';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { MapField } from '@/components/press/bento/MapField';
+import { RecordCard } from '@/components/press/bento/RecordCard';
 import { RisoField } from '@/components/press/bento/RisoField';
 import { fieldSrcOf } from '@/components/press/bento/field-src';
 import { Sheet } from '@/components/press/bento/Sheet';
@@ -20,6 +23,7 @@ import { BigFigure, Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/co
 import { municipalityHref } from '@/components/uikit/municipality-link';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/uikit/tabs';
 import { AnimateIn } from '@/components/uikit/animate-in';
+import { RECORD_ARCHIVE } from '@/lib/living-consensus/params';
 import { logger } from '@/lib/logger';
 import { MUNICIPALITY_MIN_COHORT, printableCount, printableSum } from '@/lib/stats';
 import {
@@ -28,6 +32,7 @@ import {
   type MunicipalityProfile,
   type MunicipalityVoteSummary,
 } from '@/lib/supabase/db';
+import { closedRecordPage, type RecordPage } from '@/server/read/latest-closures';
 import { mapReadings } from '@/server/read/map-readings';
 import { municipalityCivicStats } from '@/server/read/municipality-stats';
 import { localePrefix, type Locale } from '@/lib/i18n';
@@ -227,24 +232,33 @@ interface StretchProps {
   emptyCta?: { href: string; label: string };
 }
 
-/**
- * A stretch of ballots, or the reason there are none. The empty state is a
- * printed notice with a way out of it, not a dashed grey box apologising.
- */
+interface EmptyNoticeProps {
+  kicker: string;
+  title: string;
+  body: string;
+  cta?: { href: string; label: string };
+}
+
+/** Why a tab is empty, as a printed notice with a way out of it, not a dashed grey box apologising. */
+function EmptyNotice({ kicker, title, body, cta }: EmptyNoticeProps) {
+  return (
+    <div className={styles.empty}>
+      <Tag dot>{kicker}</Tag>
+      <TitleSm>{title}</TitleSm>
+      <Lede className={styles.emptyBody}>{body}</Lede>
+      {cta ? (
+        <Cta href={cta.href} onward>
+          {cta.label}
+        </Cta>
+      ) : null}
+    </div>
+  );
+}
+
+/** A stretch of ballots, or the reason there are none. */
 function Stretch({ votes, kind, art, locale, t, emptyTitle, emptyBody, emptyCta }: StretchProps) {
   if (votes.length === 0) {
-    return (
-      <div className={styles.empty}>
-        <Tag dot>{t.emptyKicker}</Tag>
-        <TitleSm>{emptyTitle}</TitleSm>
-        <Lede className={styles.emptyBody}>{emptyBody}</Lede>
-        {emptyCta ? (
-          <Cta href={emptyCta.href} onward>
-            {emptyCta.label}
-          </Cta>
-        ) : null}
-      </div>
-    );
+    return <EmptyNotice kicker={t.emptyKicker} title={emptyTitle} body={emptyBody} cta={emptyCta} />;
   }
 
   // The heat rule is comparable only inside one stretch, so it is scaled to
@@ -274,6 +288,49 @@ function Stretch({ votes, kind, art, locale, t, emptyTitle, emptyBody, emptyCta 
         />
       ))}
     </AnimateIn>
+  );
+}
+
+interface ClosedRecordProps {
+  /** The first page of the authority's closed record; null when it could not be read. */
+  record: RecordPage | null;
+  name: string;
+  locale: Locale;
+  t: MunicipalityCopy;
+  unreadable: string;
+}
+
+/**
+ * The authority's closed record, newest closure first: the archive's first
+ * page for this town (docs/SITE_BENTO_LIVE.md §2), every vote stamped by the
+ * kit's RecordCard with what became of it, so a vote nobody answered never
+ * prints a leading option, and the way to the rest of it.
+ */
+function ClosedRecord({ record, name, locale, t, unreadable }: ClosedRecordProps) {
+  if (record === null) {
+    return (
+      <p className={styles.emptyBody} role="alert">
+        {unreadable}
+      </p>
+    );
+  }
+  if (record.entries.length === 0) {
+    return <EmptyNotice kicker={t.emptyKicker} title={t.emptyClosedTitle} body={t.emptyClosedBody(name)} />;
+  }
+  const archive = `${localePrefix(locale)}/votes/archive?${new URLSearchParams({ town: name })}`;
+  return (
+    <div className={styles.closedRecord}>
+      <div className={kit.recordGrid}>
+        {record.entries.map((entry) => (
+          <RecordCard key={entry.id} entry={entry} locale={locale} />
+        ))}
+      </div>
+      {record.total > record.entries.length ? (
+        <Cta href={archive} tone="secondary" onward>
+          {t.recordAll(name)}
+        </Cta>
+      ) : null}
+    </div>
   );
 }
 
@@ -310,7 +367,7 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
 
   // Degrade to the empty state rather than a 500 - the page's "no data yet"
   // copy is honest for both an unreachable DB and a genuinely empty one.
-  const [profile, stats, map] = await Promise.all([
+  const [profile, stats, map, record] = await Promise.all([
     getMunicipalityProfile(name).catch((error) => {
       logger.error('municipality profile unavailable', { error, name });
       return EMPTY_PROFILE;
@@ -318,11 +375,19 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
     municipalityCivicStats(),
     // The live map beside the other authorities; null when the ledger could not be read.
     mapReadings(),
+    // The closed record, the archive's read: its count is the whole record, not a page of it.
+    closedRecordPage(name, 0, RECORD_ARCHIVE.pageSize).match(
+      (page) => page,
+      (error) => {
+        logger.error('municipality closed record unavailable', { error, name });
+        return null;
+      }
+    ),
   ]);
   const { metrics, openVotes, closedVotes } = profile;
 
   // Faded tile plates from the desk's art job; degrades to an empty map.
-  const art = await getCardArtByVoteIds([...openVotes, ...closedVotes].map((vote) => vote.id));
+  const art = await getCardArtByVoteIds(openVotes.map((vote) => vote.id));
 
   // Open votes split by whether anyone has actually voted: with ballots they
   // are live races; without, they are topics waiting for a first voice.
@@ -474,10 +539,10 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
           id="muni-decided"
           area="e"
           mark={6}
-          label={t.railDecided}
-          value={closedVotes.length}
+          label={t.railClosed}
+          value={record?.total ?? null}
           withheld={t.unmeasured}
-          note={t.railDecidedNote}
+          note={t.railClosedNote}
           locale={t.dateLocale}
         />
         <FigureTile
@@ -624,7 +689,7 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
               </TabsTrigger>
               <TabsTrigger value="closed" className={styles.tab}>
                 {t.tabClosed}
-                <span className={styles.tabCount}>{closedVotes.length}</span>
+                {record ? <span className={styles.tabCount}>{formatCount(record.total, locale)}</span> : null}
               </TabsTrigger>
             </TabsList>
 
@@ -654,15 +719,7 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
             </TabsContent>
 
             <TabsContent value="closed">
-              <Stretch
-                votes={closedVotes}
-                kind="closed"
-                art={art}
-                locale={locale}
-                t={t}
-                emptyTitle={t.emptyClosedTitle}
-                emptyBody={t.emptyClosedBody(name)}
-              />
+              <ClosedRecord record={record} name={name} locale={locale} t={t} unreadable={b.unreadable} />
             </TabsContent>
           </Tabs>
         </Tile>

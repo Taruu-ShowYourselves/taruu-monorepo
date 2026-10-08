@@ -58,8 +58,7 @@
 
 .recordKicker,
 .recordPlace,
-.recordMeta,
-.recordCount {
+.recordMeta {
   font-family: var(--np-font-meta);
   font-size: var(--text-xs);
   color: var(--np-ink-faint);
@@ -85,54 +84,13 @@
   color: var(--np-ink-soft);
 }
 
-.recordTally {
-  margin-block-start: auto;
-}
-
-.recordTallyTop {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin-block-end: var(--space-2);
-}
-
-.recordMark {
-  flex-shrink: 0;
-  font-family: var(--np-font-meta);
-  font-weight: var(--font-weight-bold);
-  color: var(--np-red-text);
-}
-
-.recordLead {
-  flex: 1;
-  min-inline-size: 0;
-  font-family: var(--np-font-display);
-  font-size: var(--text-base);
-  font-weight: var(--font-weight-bold);
-  color: var(--np-ink);
-}
-
-.recordPct {
-  flex-shrink: 0;
-  font-family: var(--np-font-meta);
-  font-size: var(--text-lg);
-  font-weight: var(--font-weight-bold);
-  font-variant-numeric: tabular-nums;
-  color: var(--np-red-text);
-}
-
-.recordCount {
-  display: block;
-  margin-block-start: var(--space-2);
-  font-variant-numeric: tabular-nums;
-}
-
 .recordFoot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-block-start: var(--space-4);
+  /* The foot sits on the card's floor, so a row of cards shares one rule. */
+  margin-block-start: auto;
   padding-block-start: var(--space-3);
   border-block-start: var(--np-rule-hair) solid var(--np-ink);
 }

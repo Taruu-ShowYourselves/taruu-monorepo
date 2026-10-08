@@ -3088,8 +3088,9 @@ function summarizeVote(
     votes: o.votes ?? 0,
     pct: totalBallots > 0 ? Math.round(((o.votes ?? 0) / totalBallots) * 100) : 0,
   }));
+  // A vote nobody answered has no winner: participation alone is not a decision.
   const winner =
-    vote.status === 'ended' && withPct.length > 0
+    vote.status === 'ended' && totalBallots > 0
       ? withPct.reduce((a, b) => (b.votes > a.votes ? b : a)).text
       : null;
   return {
@@ -3165,7 +3166,7 @@ export async function getMunicipalityProfile(
     .slice(0, voteLimit)
     .map(summarizeVote);
   const closedVotes = votes
-    .filter((v) => ['ended', 'resolving', 'resolved'].includes(v.status))
+    .filter((v) => (CLOSED_STATUSES as readonly string[]).includes(v.status))
     .slice(0, voteLimit)
     .map(summarizeVote);
 
