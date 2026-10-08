@@ -29,7 +29,7 @@ async function readLedger(now: number): Promise<Ledger> {
     await Promise.all([
       getDiscoveryTownNames(),
       Promise.all([
-        countHeardTopics(weekIso),
+        countHeardTopics({ sinceIso: weekIso }),
         countHeardTopics(),
         countPublicVotes(['active']),
         countPublicVotes(CLOSED),

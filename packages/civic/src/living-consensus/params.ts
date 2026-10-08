@@ -276,3 +276,8 @@ export const RECORD_DESK = {
 export const RECORD_ARCHIVE = {
   pageSize: 24,
 } as const;
+
+/** A desk of heard topics (docs/SITE_BENTO_LIVE.md §2): four rows of the record's three. */
+export const HEARD_DESK = {
+  topics: 12,
+} as const;

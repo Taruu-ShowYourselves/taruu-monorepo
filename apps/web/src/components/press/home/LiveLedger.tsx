@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { press } from '@sync/design-tokens/press';
 import { CIVIC_CATEGORY_LABELS } from '@sync/shared';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { HEARD_COPY } from '@sync/civic/press/Heard.copy';
 import { LEDGER_COPY, READOUT_KEYS } from '@sync/civic/press/Ledger.copy';
 import { pointForMunicipality } from '@sync/civic/press/israel-map';
 import { legendOf, MARK_STATES, marksOfTowns, type MapMark } from '@sync/civic/press/map-marks';
@@ -193,7 +194,7 @@ export function LedgerDispatch({ locale }: { readonly locale: Locale }) {
             <p className={styles.dispatchMeta}>
               <MunicipalityLink name={topic.town} locale={locale} className={styles.dispatchTown} />
               {topic.category ? <span>{CIVIC_CATEGORY_LABELS[topic.category][locale]}</span> : null}
-              <span>{t.discussions(countOf(topic.discussions, locale))}</span>
+              <span>{HEARD_COPY[locale].reactions(countOf(topic.reactions, locale))}</span>
               <time dateTime={topic.heardAt}>{formatAgo(topic.heardAt, at, locale)}</time>
             </p>
           </motion.li>

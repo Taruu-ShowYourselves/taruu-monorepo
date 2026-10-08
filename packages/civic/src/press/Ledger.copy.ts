@@ -33,7 +33,6 @@ export interface LedgerCopy {
   readonly dispatchKicker: string;
   /** What a heard topic is, said once above the dispatch. */
   readonly dispatchNote: string;
-  readonly discussions: (count: Count) => string;
   readonly dispatchEmpty: string;
   /** How many votes have closed, before the link to the record. */
   readonly closed: (count: Count) => string;
@@ -61,7 +60,6 @@ export const LEDGER_COPY: Record<Locale, LedgerCopy> = {
     updated: (time) => `עודכן ${time}`,
     dispatchKicker: 'נשמע עכשיו',
     dispatchNote: 'נושאים שתושבים העלו בקבוצות ציבוריות. עוד לא הצבעה.',
-    discussions: (count) => agree('he', count, { one: 'דיון אחד', other: `${count.text} דיונים` }),
     dispatchEmpty: 'עוד לא נשמע נושא.',
     closed: (count) =>
       agree('he', count, { one: 'הצבעה אחת נסגרה', other: `${count.text} הצבעות נסגרו` }),
@@ -87,8 +85,6 @@ export const LEDGER_COPY: Record<Locale, LedgerCopy> = {
     updated: (time) => `Updated ${time}`,
     dispatchKicker: 'Heard now',
     dispatchNote: 'Topics residents raised in public groups. Not a vote yet.',
-    discussions: (count) =>
-      agree('en', count, { one: 'one discussion', other: `${count.text} discussions` }),
     dispatchEmpty: 'No topic has been heard yet.',
     closed: (count) => agree('en', count, { one: 'one vote closed', other: `${count.text} votes closed` }),
     record: { label: 'The closed record', href: 'votes/archive' },

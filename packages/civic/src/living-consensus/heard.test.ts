@@ -11,8 +11,6 @@ const row = (over: Partial<HeardTopicRow> = {}): HeardTopicRow => ({
   summary: 'תושבים מדווחים על מחסור בחניה בשעות הבוקר.',
   category: 'traffic',
   urgency: 0.9,
-  sample_size: 264,
-  discussion_count: 91,
   comments_count: 40,
   reactions: { like: 30, love: 2 },
   created_at: '2026-10-07T21:28:18Z',
@@ -28,8 +26,6 @@ describe('a heard topic', () => {
       town: 'אופקים',
       category: 'traffic',
       urgency: 0.9,
-      sampleSize: 264,
-      discussions: 91,
       comments: 40,
       reactions: 32,
       heardAt: '2026-10-07T21:28:18Z',
@@ -38,6 +34,8 @@ describe('a heard topic', () => {
 
   it('never selects the quoted posts or the source links', () => {
     expect(HEARD_TOPIC_COLUMNS).not.toMatch(/evidence_excerpt|source_post_url|source_group_url/);
+    // The run's counts, shared by every topic it found, are not a topic's own.
+    expect(HEARD_TOPIC_COLUMNS).not.toMatch(/sample_size|discussion_count/);
   });
 
   it('leaves out a topic whose town the site cannot name, or that has no title', () => {

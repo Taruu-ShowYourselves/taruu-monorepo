@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CIVIC_FEED_COPY } from '@sync/civic/press/CivicFeed.copy';
 import { Cta, ctaClass } from '@/components/press/bento/type';
 import { useLiveTallies } from '@/hooks/useLiveTallies';
@@ -25,6 +25,12 @@ import { navHref, type Locale } from '@/lib/i18n';
 interface FeedReaderProps {
   items: FeedTopicItem[];
   locale: Locale;
+  /**
+   * What is heard in the towns, rendered on the server: printed after the
+   * empty edition when nothing is open, under its own label, never as a
+   * topic of the run (docs/SITE_BENTO_LIVE.md §2).
+   */
+  heard?: ReactNode;
 }
 
 /** Anchor id for a topic card - also the return target after an auth detour. */
@@ -83,7 +89,7 @@ function withLiveTallies(
  * `data-lenis-prevent` hands this container's wheel/touch back to the browser:
  * the site-wide smooth-scroll would otherwise fight CSS scroll snapping.
  */
-export function FeedReader({ items, locale }: FeedReaderProps) {
+export function FeedReader({ items, locale, heard }: FeedReaderProps) {
   const t = CIVIC_FEED_COPY[locale].reader;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const { isAuthenticated, isLoading } = useAuth();
@@ -304,6 +310,11 @@ export function FeedReader({ items, locale }: FeedReaderProps) {
       {topicCount === 0 ? (
         filtering ? (
           <NoMatch locale={locale} onClear={() => setFilter(NO_FILTER)} />
+        ) : heard ? (
+          <div className={styles.emptyRun} data-lenis-prevent tabIndex={-1}>
+            <EmptyEdition locale={locale} />
+            {heard}
+          </div>
         ) : (
           <EmptyEdition locale={locale} />
         )

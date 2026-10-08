@@ -14,6 +14,7 @@ import { CountUp } from '@/components/press/bento/CountUp';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { MapField } from '@/components/press/bento/MapField';
 import { RecordCard } from '@/components/press/bento/RecordCard';
+import { DeskHeard } from '@/components/press/sections/DeskHeard';
 import { RisoField } from '@/components/press/bento/RisoField';
 import { fieldSrcOf } from '@/components/press/bento/field-src';
 import { Sheet } from '@/components/press/bento/Sheet';
@@ -23,7 +24,7 @@ import { BigFigure, Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/co
 import { municipalityHref } from '@/components/uikit/municipality-link';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/uikit/tabs';
 import { AnimateIn } from '@/components/uikit/animate-in';
-import { RECORD_ARCHIVE } from '@/lib/living-consensus/params';
+import { HEARD_DESK, RECORD_ARCHIVE } from '@/lib/living-consensus/params';
 import { logger } from '@/lib/logger';
 import { MUNICIPALITY_MIN_COHORT, printableCount, printableSum } from '@/lib/stats';
 import {
@@ -32,6 +33,7 @@ import {
   type MunicipalityProfile,
   type MunicipalityVoteSummary,
 } from '@/lib/supabase/db';
+import { heardTopics } from '@/server/read/heard-topics';
 import { closedRecordPage, type RecordPage } from '@/server/read/latest-closures';
 import { mapReadings } from '@/server/read/map-readings';
 import { municipalityCivicStats } from '@/server/read/municipality-stats';
@@ -227,9 +229,8 @@ interface StretchProps {
   art: Map<string, string>;
   locale: Locale;
   t: MunicipalityCopy;
-  emptyTitle: string;
-  emptyBody: string;
-  emptyCta?: { href: string; label: string };
+  /** Why the stretch is empty; without it an empty stretch prints nothing, for a tab that says so itself. */
+  empty?: { title: string; body: string; cta?: { href: string; label: string } };
 }
 
 interface EmptyNoticeProps {
@@ -256,9 +257,9 @@ function EmptyNotice({ kicker, title, body, cta }: EmptyNoticeProps) {
 }
 
 /** A stretch of ballots, or the reason there are none. */
-function Stretch({ votes, kind, art, locale, t, emptyTitle, emptyBody, emptyCta }: StretchProps) {
+function Stretch({ votes, kind, art, locale, t, empty }: StretchProps) {
   if (votes.length === 0) {
-    return <EmptyNotice kicker={t.emptyKicker} title={emptyTitle} body={emptyBody} cta={emptyCta} />;
+    return empty ? <EmptyNotice kicker={t.emptyKicker} title={empty.title} body={empty.body} cta={empty.cta} /> : null;
   }
 
   // The heat rule is comparable only inside one stretch, so it is scaled to
@@ -367,7 +368,7 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
 
   // Degrade to the empty state rather than a 500 - the page's "no data yet"
   // copy is honest for both an unreachable DB and a genuinely empty one.
-  const [profile, stats, map, record] = await Promise.all([
+  const [profile, stats, map, record, heard] = await Promise.all([
     getMunicipalityProfile(name).catch((error) => {
       logger.error('municipality profile unavailable', { error, name });
       return EMPTY_PROFILE;
@@ -380,6 +381,14 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
       (page) => page,
       (error) => {
         logger.error('municipality closed record unavailable', { error, name });
+        return null;
+      }
+    ),
+    // What the town is raising: the Topics tab's desk reads the same memoised page.
+    heardTopics(HEARD_DESK.topics, name).match(
+      (page) => page,
+      (error) => {
+        logger.error('municipality heard topics unavailable', { error, name });
         return null;
       }
     ),
@@ -456,7 +465,9 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
 
   const createHref = `${localePrefix(locale)}/votes/create`;
   const homeHref = localePrefix(locale) || '/';
-  const defaultTab = liveVotes.length > 0 ? 'live' : openTopics.length > 0 ? 'topics' : 'closed';
+  // Topics: the open ones waiting for a first voice, and what the town is raising.
+  const topicCount = heard === null ? null : openTopics.length + heard.total;
+  const defaultTab = liveVotes.length > 0 ? 'live' : (topicCount ?? openTopics.length) > 0 ? 'topics' : 'closed';
   const overall = self?.overallScore ?? null;
 
   const councilPlate = plateOf(b.plates, 'route-local.webp', b.slab);
@@ -685,7 +696,9 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
               </TabsTrigger>
               <TabsTrigger value="topics" className={styles.tab}>
                 {t.tabTopics}
-                <span className={styles.tabCount}>{openTopics.length}</span>
+                {topicCount === null ? null : (
+                  <span className={styles.tabCount}>{formatCount(topicCount, locale)}</span>
+                )}
               </TabsTrigger>
               <TabsTrigger value="closed" className={styles.tab}>
                 {t.tabClosed}
@@ -700,22 +713,13 @@ export default async function MunicipalityProfilePage({ params }: PageProps) {
                 art={art}
                 locale={locale}
                 t={t}
-                emptyTitle={t.emptyLiveTitle}
-                emptyBody={t.emptyLiveBody(name)}
+                empty={{ title: t.emptyLiveTitle, body: t.emptyLiveBody(name) }}
               />
             </TabsContent>
 
             <TabsContent value="topics">
-              <Stretch
-                votes={openTopics}
-                kind="topic"
-                art={art}
-                locale={locale}
-                t={t}
-                emptyTitle={t.emptyTopicsTitle}
-                emptyBody={t.emptyTopicsBody(name)}
-                emptyCta={{ href: createHref, label: t.openTopicCta(name) }}
-              />
+              <Stretch votes={openTopics} kind="topic" art={art} locale={locale} t={t} />
+              <DeskHeard locale={locale} town={name} action={{ href: createHref, label: t.openTopicCta(name) }} />
             </TabsContent>
 
             <TabsContent value="closed">

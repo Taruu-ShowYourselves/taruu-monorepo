@@ -1192,12 +1192,15 @@ export async function getDiscoveryTownNames(): Promise<Map<string, string>> {
  * no rows read. Each throws on a failed read, so a failure never counts as
  * zero.
  */
-export async function countHeardTopics(sinceIso?: string): Promise<number> {
+export async function countHeardTopics(
+  filter: { sinceIso?: string; slug?: string } = {}
+): Promise<number> {
   let query = supabaseAdmin
     .schema('discovery')
     .from('topics')
     .select('id', { count: 'exact', head: true });
-  if (sinceIso) query = query.gte('created_at', sinceIso);
+  if (filter.sinceIso) query = query.gte('created_at', filter.sinceIso);
+  if (filter.slug) query = query.eq('municipality_slug', filter.slug);
   const { count, error } = await query;
   if (error) throw error;
   return count ?? 0;

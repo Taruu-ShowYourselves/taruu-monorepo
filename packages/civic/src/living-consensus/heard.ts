@@ -19,10 +19,7 @@ export interface HeardTopic {
   readonly category: CivicCategory | null;
   /** 0 to 1, as the pipeline scored it. */
   readonly urgency: number | null;
-  /** Posts the pipeline read to find the topic. */
-  readonly sampleSize: number;
-  /** Discussion threads, comments and reactions it drew. */
-  readonly discussions: number;
+  /** The comments and reactions the topic's own discussion drew. */
   readonly comments: number;
   readonly reactions: number;
   /** When it was heard (ISO). */
@@ -37,16 +34,19 @@ export interface HeardTopicRow {
   readonly summary: string | null;
   readonly category: string | null;
   readonly urgency: number | null;
-  readonly sample_size: number | null;
-  readonly discussion_count: number | null;
   readonly comments_count: number | null;
   readonly reactions: Record<string, number> | number | null;
   readonly created_at: string;
 }
 
-/** The columns a heard read selects: never `evidence_excerpt`, never the source links. */
+/**
+ * The columns a heard read selects: never `evidence_excerpt`, never the
+ * source links, and never `sample_size` or `discussion_count`, which count
+ * the pipeline run that found the topic and are shared by every topic of
+ * that run, so they say nothing of the topic itself.
+ */
 export const HEARD_TOPIC_COLUMNS =
-  'id, municipality_slug, title_he, summary, category, urgency, sample_size, discussion_count, comments_count, reactions, created_at';
+  'id, municipality_slug, title_he, summary, category, urgency, comments_count, reactions, created_at';
 
 /**
  * Contact details a summary must not carry: an email, a phone number, a
@@ -90,8 +90,6 @@ export function toHeardTopic(
     town,
     category: isCivicCategory(row.category) ? row.category : null,
     urgency: row.urgency,
-    sampleSize: countOf(row.sample_size),
-    discussions: countOf(row.discussion_count),
     comments: countOf(row.comments_count),
     reactions: sumOf(row.reactions),
     heardAt: row.created_at,

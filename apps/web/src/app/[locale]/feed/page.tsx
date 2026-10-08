@@ -9,6 +9,7 @@ import { RisoField } from '@/components/press/bento/RisoField';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
 import { BigFigure, Cta, Kicker, Lede, Tag, TitleSm } from '@/components/press/bento/type';
+import { DeskHeard } from '@/components/press/sections/DeskHeard';
 import {
   getActiveVotesWithOptions,
   getCardArtByVoteIds,
@@ -88,7 +89,12 @@ export default async function FeedPage({ params }: FeedPageProps) {
     <BentoMain page="feed">
       <Sheet composition="notch" label={t.reader.title}>
         <Tile area="slab" kind="paper" mark={1} className={styles.deck}>
-          <FeedReader items={items} locale={locale} />
+          {/* Nothing open: the edition leads with what the towns are raising, under its own label. */}
+          <FeedReader
+            items={items}
+            locale={locale}
+            heard={items.length === 0 ? <DeskHeard locale={locale} town={null} /> : undefined}
+          />
         </Tile>
 
         <Tile area="a" kind="spot" mark={2} labelledBy="feed-count">

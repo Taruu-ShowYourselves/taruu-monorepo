@@ -33,7 +33,7 @@ A surface shows what exists, labelled as what it is.
 | Counting | `status = 'resolving'` | closed, being counted |
 | Closed with ballots | ended or resolved, with participants | closed, with its tally; "decided" only when `resolution_status` records an outcome, and a tie prints as a tie |
 | Closed without an answer | ended, resolving or resolved with no participants (`isUnanswered`) | closed without an answer; never "decided", never a result link |
-| Heard | `discovery.topics`, its town resolved through `discovery.sources` (`type = 'municipality'`) | heard, with town, category, urgency and discussion counts |
+| Heard | `discovery.topics`, its town resolved through `discovery.sources` (`type = 'municipality'`) | heard, with town, category, and the comments and reactions its discussion drew |
 
 The state is one pure function over a vote row (`recordStateOf`, beside
 `isUnanswered` in `packages/civic/src/living-consensus/closed.ts`), with a
@@ -48,9 +48,10 @@ majority or as the authority's answer.
   `server/read/map-readings.ts`, the swallowing paths in
   `lib/supabase/db.ts`) return a `Result` instead.
 - Heard topics print `title_he`, `summary`, `category`, `urgency`,
-  `sample_size`, `discussion_count`, `comments_count`, `reactions`, the
-  town and the date. `evidence_excerpt` quotes residents' posts and is
-  never printed. Summaries are machine-written from public group
+  `comments_count`, `reactions`, the town and the date. `evidence_excerpt`
+  quotes residents' posts and is never printed. `sample_size` and
+  `discussion_count` count the pipeline run that found the topic, shared
+  by every topic of that run, so the read never selects them. Summaries are machine-written from public group
   discussion; the read drops, whole, any summary that carries a contact
   detail (an email, a phone number, a link, a handle). A sample of 30 was
   read by hand on 2026-10-08 for names of private people and held none;
@@ -163,7 +164,7 @@ The opening is the ledger, live, as one `triptych`:
   `Popover`: its newest heard topic, its last closed vote, and a link to
   its table.
 - **Side.** The dispatch: the newest heard topics streaming in, each
-  with town, category, discussion count and how long ago it was heard.
+  with town, category, its reactions and how long ago it was heard.
   New items enter at the top as the poll returns them.
 
 ## 5. Radius and grid

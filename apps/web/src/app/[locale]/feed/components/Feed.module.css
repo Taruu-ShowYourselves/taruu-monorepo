@@ -756,6 +756,20 @@
 
 /* ------------------------------------------------------------ empty edition */
 
+/* Nothing open: the empty edition, then what is heard, scrolled inside the
+   frame as the stream would be. */
+.emptyRun {
+  block-size: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-inline: var(--bento-tile-pad);
+  padding-block-end: var(--bento-tile-pad);
+}
+
+.emptyRun > .empty {
+  block-size: auto;
+}
+
 .empty {
   display: flex;
   flex-direction: column;

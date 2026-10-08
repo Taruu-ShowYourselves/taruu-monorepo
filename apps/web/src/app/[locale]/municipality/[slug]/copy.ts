@@ -122,8 +122,6 @@ export interface MunicipalityCopy {
   emptyKicker: string;
   emptyLiveTitle: string;
   emptyLiveBody: (name: string) => string;
-  emptyTopicsTitle: string;
-  emptyTopicsBody: (name: string) => string;
   emptyClosedTitle: string;
   emptyClosedBody: (name: string) => string;
   /** The way from the tab to the authority's whole page of the closed record. */
@@ -226,7 +224,7 @@ export const COPY: Record<Locale, MunicipalityCopy> = {
     votesNote:
       'כל נושא כאן נפתח מדיון אמיתי של תושבים. ההצבעה מאומתת מיקום וזהות, והתוצאה נספרת בפומבי.',
     tabLive: 'הצבעות חיות',
-    tabTopics: 'נושאים פתוחים',
+    tabTopics: 'נושאים',
     tabClosed: 'נסגרו',
     statusLive: 'חיה',
     statusFresh: 'עדיין בלי קולות',
@@ -239,10 +237,7 @@ export const COPY: Record<Locale, MunicipalityCopy> = {
     emptyKicker: 'טור ריק · NIL',
     emptyLiveTitle: 'עוד לא נספר קול',
     emptyLiveBody: (name) =>
-      `אף הצבעה ב${name} לא קיבלה עדיין קול. הנושאים שמחכים לקול הראשון נמצאים בלשונית «נושאים פתוחים».`,
-    emptyTopicsTitle: 'השולחן ריק',
-    emptyTopicsBody: (name) =>
-      `אין כרגע נושא פתוח ב${name}. נושא נפתח כשתושב מעלה אותו - וזה יכול להיות אתם.`,
+      `אין כרגע ב${name} הצבעה שמקבלת קולות. נושאים פתוחים ומה שנשמע בעיר נמצאים בלשונית «נושאים», וההצבעות שנסגרו בלשונית «נסגרו».`,
     emptyClosedTitle: 'עוד לא נסגרה הצבעה',
     emptyClosedBody: (name) =>
       `עוד לא נסגרה הצבעה ב${name}. כל הצבעה שתיסגר תישאר כאן ברשומה, גם אם איש לא ענה עליה.`,
@@ -342,7 +337,7 @@ export const COPY: Record<Locale, MunicipalityCopy> = {
     votesNote:
       'Every topic here opened out of a real residents’ discussion. Voting is location- and identity-verified, and the result is counted in public.',
     tabLive: 'Live votes',
-    tabTopics: 'Open topics',
+    tabTopics: 'Topics',
     tabClosed: 'Closed',
     statusLive: 'Live',
     statusFresh: 'No ballots yet',
@@ -355,10 +350,7 @@ export const COPY: Record<Locale, MunicipalityCopy> = {
     emptyKicker: 'EMPTY COLUMN · NIL',
     emptyLiveTitle: 'No ballot counted yet',
     emptyLiveBody: (name) =>
-      `No vote in ${name} has taken a ballot yet. The topics waiting for a first voice are under "Open topics".`,
-    emptyTopicsTitle: 'The table is clear',
-    emptyTopicsBody: (name) =>
-      `There is no open topic in ${name} right now. A topic opens when a resident raises it - and that can be you.`,
+      `No vote in ${name} is taking ballots right now. Open topics and what the town is raising are under "Topics", and the votes that closed under "Closed".`,
     emptyClosedTitle: 'Nothing has closed yet',
     emptyClosedBody: (name) =>
       `No vote has closed in ${name} yet. Every vote that closes stays here on the record, even when nobody answered it.`,
