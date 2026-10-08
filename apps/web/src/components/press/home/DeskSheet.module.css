@@ -1,0 +1,9 @@
+/* The open stream in the wide tile (docs/HOME_SHEETS.md §3.1): the river
+   keeps to its tile instead of bleeding to the viewport's edges, and the
+   sheet is not a viewport frame, so the nav and tab offsets the carousel
+   subtracts from the screen are zero here; the track keeps its own floor. */
+.wide {
+  --np-desk-bleed: 0;
+  --np-desk-top-pad: 0px;
+  --np-desk-tabs-h: 0rem;
+}

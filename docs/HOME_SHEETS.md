@@ -104,24 +104,50 @@ The town's desk and the Knesset's as two scopes of one sheet.
 | 4 | note | spot | 8 | the scope's closed record, counted, and the link to all of it |
 | 5 | media | media | 5, 7 | the scope's plate as a riso field (the vote plate for councils, the Knesset plate for government), the three newest entries' towns as hotspots to their towns |
 
-**Scopes.** The active tab chooses what tiles 3 to 5 print. Both scopes
-are read on the server as today (`activeVotes`, `latestClosures`, the
-Knesset rankings, the card art) and passed as rendered nodes, one per
-scope and tile. Each of those tiles holds both scopes' nodes, mounted:
-the active one shown, the inactive one hidden and `inert`, each inside
-its `DeskPanelActiveContext`, each with an id the tab's `aria-controls`
-names. The local scope is whatever `localPanelFor` picks, its
-feature-gated variants included. The first render is the local scope;
-the `#knesset-desk` hash and the stored town apply in an effect. The
-section roots keep `data-section` (`consensus-desk`, `knesset-desk`,
-`HOME_SECTIONS`) and the ids analytics observes.
+**Scopes.** The active tab chooses what tiles 1 and 3 to 5 print. Both
+scopes are read on the server (`activeVotes`, `latestClosures`,
+`closedRecordPage`, and through the desks the Knesset rankings and the
+card art) and passed to the client sheet as rendered nodes, one per scope
+and tile. The wide tile keeps both scopes' panels mounted, stacked in one
+cell (the kit's scopes): the active one shown, the inactive one hidden by
+visibility and `inert`, each inside its `DeskPanelActiveContext`, so a
+carousel keeps its measurements and position across a switch. That panel
+is the tab's `tabpanel` and the one id its `aria-controls` names:
+`desk-panel-local`, and `knesset-desk` for the national scope, which
+carries `data-section="knesset-desk"`; each panel takes focus from its tab
+(`tabIndex` 0), so an edition with nothing focusable in it is still
+reached. The head, the note and the media
+hold nothing that measures itself, so they print the active scope's node
+only. The local scope is whatever `localPanelFor` picks; under a feature
+gate that panel always prints, and the shipping desk leads with the
+record when nothing is open. The first render is the local scope; the
+`#knesset-desk` hash applies in an effect. The tablist keeps the desk's
+keyboard (one roving-tab hook, `useDeskTabs`, shared with `DeskTabs`).
+The sheet's root keeps `id="consensus-desk"` and
+`data-section="consensus-desk"`.
+
+**What a scope prints.** Its tally (`home/desk-sheet.ts`): the votes open
+(the Knesset's are national, every other authority's local), the latest
+closures, and the closed count, each edition from its own read: the
+councils' summed from the closed towns (which leave the Knesset out), the
+government's the Knesset's closed total. A count is never derived by
+subtracting two totals cached apart, and a failed read withholds it. The headline states it: so many open now, or nothing open
+and the latest closure's state as the stressed chip; an unread ledger
+says it could not be read. With nothing open the wide tile prints the
+latest closures as plan rows (title, state, the first expanded with its
+town, its day and its ballots), each opening its vote. The note counts
+the closed record and links to all of it (the archive for the councils,
+the Knesset agenda for the government). The media prints the scope's
+plate (the vote plate for the councils, the Knesset plate for the
+government) with the towns of the newest entries as hotspot links, at
+most three, the Knesset not being a town.
 
 **The stream in a tile.** The open stream (`DeskStream`, its carousel)
-sizes itself to the viewport today. In `wide` it runs in a contained
-mode: its track takes the tile's inline size and its height from its
-rows, with no viewport calculation; the ballot and sign-in dialogs are
-unchanged. The ribbon's media row has the kit's media floor (20rem), so
-the head row is at least that tall.
+keeps to its tile: the wide tile sets `--np-desk-bleed: 0`, so the river
+does not bleed to the viewport's edges, and the nav and tab offsets the
+track subtracts are zero, since the sheet is not a viewport frame; the
+track keeps its own floor. The ballot and sign-in dialogs are unchanged. The ribbon's media
+row has the kit's media floor, so the head row is at least that tall.
 
 ### 3.2 `locality-desk`: `split`
 
@@ -244,7 +270,7 @@ print, after the contract they answer to:
 1. `claim`: the sample values are live on the home today. Done (547d7e4).
 2. `join`: a server sheet with no state. Done (0602f7f).
 3. `map-desk`: one client desk, one read. Done (ccb3002).
-4. `locality-desk`: one client desk, four faces.
+4. `locality-desk`: one client desk, four faces. Done (56fb8b4).
 5. `consensus-desk`: two scopes, the open stream and its ballots.
 
 Then the site's wire capture is rerun (docs/SITE_BENTO.md §7) and the
@@ -260,7 +286,7 @@ film's captures, which show the desks, are retaken.
 | H2 | Each recomposed sheet's tiles carry exactly the table's areas and kinds, and its notches the table's host, corner and number; in the wire print each shows its number |
 | H3 | At 390 px no sheet overflows, nothing is clipped inside a tile, and the tiles stack in the table's reading order |
 | H4 | No figure on the home is stamped as a demonstration |
-| H5 | The runtime hooks of §4 work: the sections analytics observes are found, `#knesset-desk` opens the national scope, the locality desk stands the gate down |
+| H5 | The runtime hooks of §4 work: the sections analytics observes are found, `#knesset-desk` opens the national scope (its panel shown and not inert), the editions answer the tabs keyboard and the hidden one is inert, the locality desk stands the gate down |
 | H6 | What the live record cannot show today (open topics, a failed read, measured scores, each locality face) is held by unit tests of the pure parts and the desks' own states |
 
 ## 7. Open questions
@@ -274,6 +300,10 @@ film's captures, which show the desks, are retaken.
   unmeasured cards carry a stamped demonstration value on the busiest
   towns' names. Whether the canvas drops it too is decided on the
   canvas's own branch.
+- The councils' stream keeps the dial's selection as an index into the
+  river; when the reader's locality re-orders the river, the dial can name
+  a different town than the one chosen. Holding the chosen town instead is
+  a change to `ConsensusDeskClient`, outside the sheets.
 - The intro's stages (`CinematicIntro/stages/`: the mandate stage, the
   opening mandate sheet, `MandateSheet`) have no reader on the site. The
   mandate is legacy content the owner asked back; whether it returns as
@@ -284,3 +314,4 @@ film's captures, which show the desks, are retaken.
 | Reviewer | Scope | Date | Status |
 | -------- | ----- | ---- | ------ |
 | codex (gpt-6-astra) | §2 the table and its drawing, §3 each sheet's regions, scopes and behaviour, §5 order, §6 acceptance | 2026-10-08 | incorporated |
+| codex (gpt-6-astra) | §3.1 the consensus sheet: scopes, tablist and panels, per-edition tallies, the stream in a tile | 2026-10-08 | incorporated |

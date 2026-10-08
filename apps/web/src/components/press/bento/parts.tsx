@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import Link from 'next/link';
 import { emphasisParts } from '@sync/civic/press/thesisBeats';
 import { ScoreText } from '@/components/uikit/score-text';
 import { scoreBand, trackGeometry } from '@/lib/civic/score';
@@ -306,22 +307,29 @@ export function Inset({
 
 /**
  * A hotspot (the PillarCap pin and label): a pin and a short label set on a
- * media tile at a logical corner, naming what the field stands for. It is
- * print, not a control: the tile beside it carries the link, so a route is
- * read and followed once.
+ * media tile at a logical corner, naming what the field stands for. Without
+ * `href` it is print, not a control: the tile beside it carries the link,
+ * so a route is read and followed once. With one it is the link to the
+ * place it names.
  */
 export function Hotspot({
   at = 'top-start',
+  href,
   children,
 }: {
   readonly at?: InsetCorner;
+  readonly href?: string;
   readonly children: ReactNode;
 }) {
-  return (
+  return href === undefined ? (
     <span className={styles.hotspot} data-at={at} aria-hidden>
       <i className={styles.hotspotPin} />
       {children}
     </span>
+  ) : (
+    <Link href={href} className={styles.hotspot} data-at={at}>
+      <i className={styles.hotspotPin} aria-hidden />
+      {children}
+    </Link>
   );
 }
-

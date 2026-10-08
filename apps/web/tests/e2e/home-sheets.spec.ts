@@ -173,6 +173,27 @@ test.describe('H5 the runtime hooks', () => {
     const selected = sheet.getByRole('tab', { selected: true });
     const panel = page.locator(`#${await selected.getAttribute('aria-controls')}`);
     await expect(panel).toHaveAttribute('data-section', 'knesset-desk');
+    await expect(panel).toBeVisible();
+    await expect(panel).not.toHaveAttribute('inert', /.*/);
+  });
+
+  test('the editions answer the keyboard, and the hidden one holds no focus', async ({ page }) => {
+    await open(page, '/');
+    const sheet = page.locator('[data-section="consensus-desk"]').first();
+    const first = sheet.getByRole('tab', { selected: true });
+    const local = await first.getAttribute('aria-controls');
+    await first.focus();
+    // Hebrew reads right to left, so the next tab is the one to the left.
+    await page.keyboard.press('ArrowLeft');
+    const next = sheet.getByRole('tab', { selected: true });
+    await expect(next).toBeFocused();
+    await expect(next).not.toHaveAttribute('aria-controls', local ?? '');
+    await expect(page.locator(`#${local}`)).toHaveAttribute('inert', /.*/);
+    await page.keyboard.press('Home');
+    await expect(sheet.getByRole('tab', { selected: true })).toHaveAttribute(
+      'aria-controls',
+      local ?? ''
+    );
   });
 
   test('the locality desk stands the gate down', async ({ page }) => {

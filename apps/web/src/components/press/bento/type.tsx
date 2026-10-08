@@ -125,3 +125,6 @@ export const pillCountClass = styles.pillCount;
 /** A search row (a field and its go), and its field. */
 export const searchRowClass = styles.searchRow;
 export const searchFieldClass = styles.searchField;
+/** Editions of one tile stacked in one cell, and one edition (`data-active` on the shown one). */
+export const scopesClass = styles.scopes;
+export const scopeClass = styles.scope;

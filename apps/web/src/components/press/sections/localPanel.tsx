@@ -35,3 +35,10 @@ export function localPanelFor(locale: Locale, path: string = localePath(locale))
     <ConsensusDesk locale={locale} embedded />
   );
 }
+
+/**
+ * Whether the local edition leads with the record when nothing is open: the
+ * shipping desk does; a gated variant (civic votes, the Living Consensus
+ * canvas) prints its own empty state, so its panel always prints.
+ */
+export const localPanelLeadsWithRecord = (): boolean => !isLivingConsensusEnabled();

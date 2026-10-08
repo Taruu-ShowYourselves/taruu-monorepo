@@ -1,15 +1,9 @@
-import type { ReactNode } from 'react';
-import { DESK_TABS_COPY } from '@sync/civic/press/DeskTabs.copy';
 import { LocalityDesk } from '@/components/press/GeoGate/LocalityDesk';
-import { Sheet } from '@/components/press/bento/Sheet';
-import { Tile } from '@/components/press/bento/Tile';
+import { ConsensusSheet } from '@/components/press/home/ConsensusSheet';
 import { JoinSheet } from '@/components/press/home/JoinSheet';
 import { ScoreSheet } from '@/components/press/home/ScoreSheet';
 import type { Locale } from '@/lib/i18n';
-import { DeskTabs } from './DeskTabs';
 import { IsraelMapDesk } from './IsraelMapDesk';
-import { KnessetDesk } from './KnessetDesk';
-import { localPanelFor } from './localPanel';
 
 /**
  * The front page's running order under its opening screen: the tabbed desk,
@@ -18,9 +12,9 @@ import { localPanelFor } from './localPanel';
  * bento study). The locality desk also stands the site's GeoGate down: the
  * question is asked in the page's own flow, not by a modal over the opening.
  *
- * Each desk is a sheet of the bento page (docs/SITE_BENTO.md §4.4). A desk
- * that tiles itself (the tabbed river's bento, the map) sits in a `solo`
- * sheet; the sheet frames it at the page's measure and rhythm.
+ * Each desk is a sheet of the bento page, composed after its wireframe
+ * (docs/HOME_SHEETS.md): one table, read by the sheets, the wire drawing
+ * and the e2e oracle alike.
  */
 export function HomeDesks({
   locale,
@@ -30,23 +24,9 @@ export function HomeDesks({
   /** The page the local desk's links return to; the locale home by default. */
   readonly path?: string;
 }) {
-  const desk = (label: string, children: ReactNode) => (
-    <Sheet composition="solo" label={label}>
-      <Tile area="main" kind="bare">
-        {children}
-      </Tile>
-    </Sheet>
-  );
   return (
     <>
-      {desk(
-        DESK_TABS_COPY[locale].sectionLabel,
-        <DeskTabs
-          locale={locale}
-          localPanel={localPanelFor(locale, path)}
-          nationalPanel={<KnessetDesk locale={locale} embedded />}
-        />
-      )}
+      <ConsensusSheet locale={locale} path={path} />
       <LocalityDesk locale={locale} />
       {/* The ask sits right behind the evidence now: the reader has just
           flipped through what is actually open, and "how do I take part"

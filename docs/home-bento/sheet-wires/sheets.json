@@ -179,7 +179,7 @@
           "kind": "bare",
           "mark": 1,
           "primitive": 2,
-          "content": "kicker; the headline states the record as it is (open now in N towns, or no vote open and how the latest closed), the state set as the stressed chip; the standfirst",
+          "content": "the edition's kicker; the headline states the record as it is (N votes open now, or nothing open and the latest closure's state as the stressed chip); the standfirst",
           "parts": [
             {
               "t": "kicker"
@@ -200,20 +200,16 @@
           "kind": "paper",
           "mark": 2,
           "primitive": 6,
-          "content": "the scope tabs (local councils / government), each with its open count; the keyboard tablist the desk already has",
+          "content": "choose an edition: the scope tabs (local councils / government) as pills, each carrying its open count; the keyboard tablist",
           "parts": [
+            {
+              "t": "kicker"
+            },
             {
               "t": "tabs",
               "labels": [
-                "local councils",
-                "government"
-              ]
-            },
-            {
-              "t": "figures",
-              "labels": [
-                "open",
-                "open"
+                "local councils  0",
+                "government  0"
               ]
             }
           ]
@@ -244,7 +240,12 @@
               "label": "closed votes"
             },
             {
-              "t": "link",
+              "t": "lede",
+              "lines": 1
+            },
+            {
+              "t": "cta",
+              "tone": "secondary",
               "label": "the full closed record"
             }
           ]

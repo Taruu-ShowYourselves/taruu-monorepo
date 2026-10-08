@@ -2289,11 +2289,13 @@
 }
 
 .planSide {
-  min-inline-size: 0;
+  /* What the row is said to be (a state, a score) is never clipped: it
+     keeps its width and wraps, and the label beside it takes the ellipsis. */
+  flex: none;
+  max-inline-size: 40%;
   margin-inline-start: auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-align: end;
   color: var(--np-ink-soft);
   font-family: var(--np-font-meta);
   font-size: var(--text-xs);
@@ -2483,6 +2485,7 @@
 
 .pill:hover:not(:disabled),
 .pill[aria-pressed='true'],
+.pill[aria-selected='true'],
 .pill[aria-current] {
   background: var(--np-ink);
   color: var(--np-paper);
@@ -2498,6 +2501,44 @@
   font-weight: var(--font-weight-regular);
   font-variant-numeric: tabular-nums;
   opacity: 0.72;
+}
+
+/* ---- scopes: one tile, several editions stacked in one cell ------------
+   Every edition stays mounted and laid out, so a carousel keeps its
+   measurements and its place across a switch; the ones not shown are
+   hidden by visibility (and made inert by their owner). */
+
+.scopes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-block-size: 0;
+}
+
+.scopes > .scope {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+}
+
+.scopes > .scope:not([data-active]) {
+  visibility: hidden;
+}
+
+/* ---- hotspot as a link: the pin names a place the reader can open ------ */
+
+a.hotspot {
+  text-decoration: none;
+  transition: background var(--np-dur) var(--np-ease), color var(--np-dur) var(--np-ease);
+}
+
+a.hotspot:hover,
+a.hotspot:focus-visible {
+  background: var(--np-ink);
+  color: var(--np-paper);
+}
+
+a.hotspot:focus-visible {
+  outline: var(--np-rule-hair) solid var(--np-paper);
+  outline-offset: var(--space-1);
 }
 
 /* ---- stage tile: a working surface with its notches in the flow ---------

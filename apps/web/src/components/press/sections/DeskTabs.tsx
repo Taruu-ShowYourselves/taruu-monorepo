@@ -1,11 +1,10 @@
 'use client';
 
 import { DESK_TABS_COPY } from '@sync/civic/press/DeskTabs.copy';
-import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Locale } from '@/lib/i18n';
-import { chime } from '@/lib/feedback/chime';
 import { DeskPanelActiveContext } from './deskPanelActive';
+import { DESK_TABS, deskPanelId, deskTabId, useDeskTabs } from './useDeskTabs';
 import styles from './DeskTabs.module.css';
 import { homeSectionAttr } from '@sync/civic/press/home-sections';
 
@@ -25,11 +24,7 @@ import { homeSectionAttr } from '@sync/civic/press/home-sections';
  * reader's attention.
  */
 
-type DeskTab = 'local' | 'national';
-
 const COPY = DESK_TABS_COPY;
-
-const TABS: DeskTab[] = ['local', 'national'];
 
 interface DeskTabsProps {
   locale?: Locale;
@@ -39,62 +34,11 @@ interface DeskTabsProps {
   nationalPanel: ReactNode;
 }
 
-export function DeskTabs({
-  locale = 'he',
-  localPanel,
-  nationalPanel,
-}: DeskTabsProps) {
+export function DeskTabs({ locale = 'he', localPanel, nationalPanel }: DeskTabsProps) {
   const t = COPY[locale];
-  const [active, setActive] = useState<DeskTab>('local');
-  const tabRefs = useRef<Partial<Record<DeskTab, HTMLButtonElement | null>>>({});
-
-  /* `#knesset-desk` predates the tabs - the Knesset page links back to it.
-     The anchor now lands on this section with the national edition open. */
-  useEffect(() => {
-    const applyHash = () => {
-      if (window.location.hash === '#knesset-desk') setActive('national');
-    };
-    applyHash();
-    window.addEventListener('hashchange', applyHash);
-    return () => window.removeEventListener('hashchange', applyHash);
-  }, []);
-
-  /* Roving tabindex, per the tabs pattern: arrows move between the two tabs,
-     Home/End jump. The arrow keys are physical, so RTL flips which one is
-     "next" - the browser already reports them unflipped, and a reader's right
-     arrow should move toward the tab printed to the right. */
-  const onKeyDown = useCallback(
-    (event: React.KeyboardEvent) => {
-      const rtl = locale === 'he';
-      const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
-      const backward = rtl ? 'ArrowRight' : 'ArrowLeft';
-      let next: DeskTab | null = null;
-
-      if (event.key === forward) {
-        next = TABS[(TABS.indexOf(active) + 1) % TABS.length];
-      } else if (event.key === backward) {
-        next = TABS[(TABS.indexOf(active) + TABS.length - 1) % TABS.length];
-      } else if (event.key === 'Home') {
-        next = TABS[0];
-      } else if (event.key === 'End') {
-        next = TABS[TABS.length - 1];
-      }
-
-      if (!next) return;
-      event.preventDefault();
-      /* The tick marks a change of edition, so Home on the first tab and
-         End on the last stay silent - the arrows always wrap to the other. */
-      if (next !== active) chime('tick');
-      setActive(next);
-      tabRefs.current[next]?.focus();
-    },
-    [active, locale]
-  );
-
-  const tabId = (tab: DeskTab) => `desk-tab-${tab}`;
-  /* The national panel keeps the pre-tabs `#knesset-desk` id - see below. */
-  const panelId = (tab: DeskTab) =>
-    tab === 'national' ? 'knesset-desk' : 'desk-panel-local';
+  const { active, select, onKeyDown, tabRef } = useDeskTabs(locale);
+  const tabId = deskTabId;
+  const panelId = deskPanelId;
 
   return (
     /* No nav sentinel here on purpose: the pinned dock stays out of the
@@ -147,18 +91,11 @@ export function DeskTabs({
           the rail picks the place, this picks the level - one control strip
           at the bottom of the screen, and the field above it uninterrupted.
           After the panels in the DOM too, so reading order matches. */}
-      <div
-        className={styles.tabs}
-        role="tablist"
-        aria-label={t.tablistLabel}
-        onKeyDown={onKeyDown}
-      >
-        {TABS.map((tab) => (
+      <div className={styles.tabs} role="tablist" aria-label={t.tablistLabel} onKeyDown={onKeyDown}>
+        {DESK_TABS.map((tab) => (
           <button
             key={tab}
-            ref={(node) => {
-              tabRefs.current[tab] = node;
-            }}
+            ref={tabRef(tab)}
             type="button"
             role="tab"
             id={tabId(tab)}
@@ -166,12 +103,7 @@ export function DeskTabs({
             aria-controls={panelId(tab)}
             tabIndex={active === tab ? 0 : -1}
             className={styles.tab}
-            onClick={() => {
-              /* Silent on the tab that is already open - the tick belongs
-                 to the switch, not the press. */
-              if (tab !== active) chime('tick');
-              setActive(tab);
-            }}
+            onClick={() => select(tab)}
           >
             {tab === 'local' ? t.localTab : t.nationalTab}
           </button>

@@ -1,8 +1,9 @@
 .carousel {
   position: relative;
   /* Full-bleed: break out of the padded/centered section to the viewport
-     edges - the card river runs side to side with no gutters. */
-  margin-inline: calc(50% - 50vw);
+     edges - the card river runs side to side with no gutters. A desk set
+     in a tile sets `--np-desk-bleed: 0` and the river keeps to its tile. */
+  margin-inline: var(--np-desk-bleed, calc(50% - 50vw));
 }
 
 .viewport {
