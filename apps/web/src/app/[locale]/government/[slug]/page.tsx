@@ -11,6 +11,7 @@ import { GOV_COPY } from '@/components/press/government/copy';
 import { FigureTile, ScoreTrack } from '@/components/press/government/GovTiles';
 import { plateOf } from '@/components/press/government/plates';
 import { MatchedVoteList } from '@/components/press/government/MatchedVoteList';
+import { memberAxesOf, overallBasisOf } from '@/components/press/government/member-axes';
 import { ReviewPanel } from '@/components/press/government/ReviewPanel';
 import { ScoreMeter } from '@/components/press/government/ScoreMeter';
 import styles from '@/components/press/government/Government.module.css';
@@ -28,6 +29,13 @@ import { subjectOf } from '@/server/read/subject';
 // Same window as the house's own page: a member's score moves when a roll
 // call lands or a citizen rates them, neither of which is per-request live.
 export const revalidate = 300;
+
+/** Where each axis prints on the index sheet, and its tile's mark. */
+const AXIS_TILE = {
+  alignment: { area: 'a', mark: 2 },
+  participation: { area: 'b', mark: 3 },
+  trust: { area: 'c', mark: 4 },
+} as const;
 
 interface PageProps {
   params: Promise<{ locale: Locale; slug: string }>;
@@ -75,6 +83,8 @@ export default async function KnessetMemberPage({ params }: PageProps) {
   const reviews = reviewsRead.unwrapOr(null);
 
   const { scores } = member;
+  const axes = memberAxesOf(scores, t);
+  const basis = overallBasisOf(axes);
   const rosterHref = `${localePrefix(locale)}/government`;
 
   const dateFormat = new Intl.DateTimeFormat(t.dateLocale, {
@@ -107,9 +117,9 @@ export default async function KnessetMemberPage({ params }: PageProps) {
             </BigFigure>
             <ScoreTrack score={scores.overallScore} scaleMin={t.scaleMin} scaleMax={t.scaleMax} />
             <Lede>
-              {scores.overallScore === null
-                ? t.plateUnmeasured
-                : t.memberEvidenceAlignment(scores.matchedVotes)}
+              {basis.length === 0 || scores.overallScore === null
+                ? t.memberPlateUnmeasured
+                : t.memberPlateBasis(basis)}
             </Lede>
           </div>
         </Tile>
@@ -162,46 +172,18 @@ export default async function KnessetMemberPage({ params }: PageProps) {
           <Title>{t.indexTitle}</Title>
           <Lede>{t.indexNote}</Lede>
         </Tile>
-        <Tile area="a" mark={2}>
-          <ScoreMeter
-            label={t.memberScoreAlignment}
-            score={scores.alignmentScore}
-            evidence={
-              scores.matchedVotes === 0
-                ? t.unmeasured
-                : t.memberEvidenceAlignment(scores.matchedVotes)
-            }
-            method={t.memberMethodAlignment}
-            scaleMin={t.scaleMin}
-            scaleMax={t.scaleMax}
-          />
-        </Tile>
-        <Tile area="b" mark={3}>
-          <ScoreMeter
-            label={t.memberScoreParticipation}
-            score={scores.participationScore}
-            evidence={
-              scores.rollCalls === 0
-                ? t.unmeasured
-                : t.memberEvidenceParticipation(scores.recordedVotes, scores.rollCalls)
-            }
-            method={t.memberMethodParticipation}
-            scaleMin={t.scaleMin}
-            scaleMax={t.scaleMax}
-          />
-        </Tile>
-        <Tile area="c" mark={4}>
-          <ScoreMeter
-            label={t.memberScoreTrust}
-            score={scores.trustScore}
-            evidence={
-              scores.reviewCount === 0 ? t.unmeasured : t.memberEvidenceTrust(scores.reviewCount)
-            }
-            method={t.memberMethodTrust}
-            scaleMin={t.scaleMin}
-            scaleMax={t.scaleMax}
-          />
-        </Tile>
+        {axes.map((axis) => (
+          <Tile key={axis.key} area={AXIS_TILE[axis.key].area} mark={AXIS_TILE[axis.key].mark}>
+            <ScoreMeter
+              label={axis.label}
+              score={axis.score}
+              evidence={axis.evidence}
+              method={axis.method}
+              scaleMin={t.scaleMin}
+              scaleMax={t.scaleMax}
+            />
+          </Tile>
+        ))}
         <FigureTile
           area="d"
           mark={5}

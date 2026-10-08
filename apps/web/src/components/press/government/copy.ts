@@ -108,6 +108,10 @@ export interface GovernmentCopy {
   memberMethodParticipation: string;
   memberMethodTrust: string;
   memberEvidenceAlignment: (matched: number) => string;
+  /** Under a member's overall score: the measured axes it rests on, each with its evidence. */
+  memberPlateBasis: (axes: readonly { label: string; evidence: string }[]) => string;
+  /** Under a member's overall score when no axis is measured. */
+  memberPlateUnmeasured: string;
   memberEvidenceParticipation: (recorded: number, total: number) => string;
   memberEvidenceTrust: (count: number) => string;
 
@@ -290,7 +294,12 @@ export const GOV_COPY: Record<Locale, GovernmentCopy> = {
     memberMethodParticipation:
       'שיעור ההצבעות השמיות בכהונה שבהן נרשמה לו עמדה. הנתון נמדד מול ההצבעות שכבר מסונכרנות אצלנו.',
     memberMethodTrust: 'ממוצע הדירוגים שאזרחים מאומתים נתנו לו כאן.',
-    memberEvidenceAlignment: (matched) => `נמדד על ${matched} הצבעות תואמות`,
+    memberEvidenceAlignment: (matched) => `${matched} הצבעות תואמות`,
+    memberPlateBasis: (axes) =>
+      `נשען על ${new Intl.ListFormat('he', { type: 'conjunction' }).format(
+        axes.map(({ label, evidence }) => `${label} (${evidence})`)
+      )}`,
+    memberPlateUnmeasured: 'טרם נמדד: לאף אחד משלושת הצירים שלמטה אין עדיין נתון עבורו.',
     memberEvidenceParticipation: (recorded, total) =>
       `${recorded} מתוך ${total} הצבעות שמיות`,
     memberEvidenceTrust: (count) =>
@@ -485,7 +494,12 @@ export const GOV_COPY: Record<Locale, GovernmentCopy> = {
     memberMethodParticipation:
       'The share of this term’s recorded votes in which they took a side. Measured against the votes already mirrored here.',
     memberMethodTrust: 'The average rating verified citizens have given them.',
-    memberEvidenceAlignment: (matched) => `Measured over ${matched} matched votes`,
+    memberEvidenceAlignment: (matched) => `${matched} matched votes`,
+    memberPlateBasis: (axes) =>
+      `Rests on ${new Intl.ListFormat('en', { type: 'conjunction' }).format(
+        axes.map(({ label, evidence }) => `${label.toLowerCase()} (${evidence})`)
+      )}`,
+    memberPlateUnmeasured: 'Not measured yet: none of the three axes below has evidence for this member.',
     memberEvidenceParticipation: (recorded, total) =>
       `${recorded} of ${total} recorded votes`,
     memberEvidenceTrust: (count) =>

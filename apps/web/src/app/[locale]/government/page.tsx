@@ -11,6 +11,7 @@ import { GOV_COPY, type GovernmentCopy } from '@/components/press/government/cop
 import { FigureTile, ScoreTrack } from '@/components/press/government/GovTiles';
 import { plateOf } from '@/components/press/government/plates';
 import { MatchedVoteList } from '@/components/press/government/MatchedVoteList';
+import { memberAxesOf, overallBasisOf } from '@/components/press/government/member-axes';
 import {
   RosterBoard,
   type RosterEntry,
@@ -59,14 +60,17 @@ const CABINET_OFFICES = new Set<GovOffice>([
  * "+100" beside a politician's name reads as a verdict on how well they
  * represent their voters. The card says what was measured.
  */
-function basisOf(member: KnessetMember, copy: GovernmentCopy['roster']): string {
-  const axes = [
-    member.scores.alignmentScore !== null ? copy.basisAlignment : null,
-    member.scores.participationScore !== null ? copy.basisParticipation : null,
-    member.scores.trustScore !== null ? copy.basisTrust : null,
-  ].filter((axis): axis is string => axis !== null);
-
-  return axes.length === 0 ? copy.basisNone : `${copy.basisPrefix} ${axes.join(' · ')}`;
+function basisOf(member: KnessetMember, t: GovernmentCopy): string {
+  const { roster } = t;
+  const names = {
+    alignment: roster.basisAlignment,
+    participation: roster.basisParticipation,
+    trust: roster.basisTrust,
+  } as const;
+  const basis = overallBasisOf(memberAxesOf(member.scores, t));
+  return basis.length === 0
+    ? roster.basisNone
+    : `${roster.basisPrefix} ${basis.map((axis) => names[axis.key]).join(' · ')}`;
 }
 
 /** "Minister · Justice", or just the office when it carries no portfolio. */
@@ -128,7 +132,7 @@ export default async function GovernmentPage({ params }: PageProps) {
     factionName: member.factionName,
     officeLine: officeLineOf(member, t.officeNames),
     overallScore: member.scores.overallScore,
-    basis: basisOf(member, t.roster),
+    basis: basisOf(member, t),
     href: memberHref(member.slug),
   }));
 

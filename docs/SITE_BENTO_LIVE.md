@@ -62,6 +62,13 @@ majority or as the authority's answer.
 - When nothing is open, a surface that leads with open votes leads with
   the record instead, under its true label. It never relabels a closed
   vote as open.
+- A score rests on the evidence that measures it. An axis with no
+  evidence is unmeasured, never its floor: a member's attendance is
+  measured over the roll calls held while they held a seat
+  (`knesset_roster_public`, migration `20261008000001`), so a minister
+  without a seat is unmeasured, not absent. An overall score names the
+  axes it rests on (`overallBasisOf`), on the member's plate and in the
+  roster alike.
 
 ## 3. Reads
 
@@ -299,6 +306,13 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 23 | Production cache: a tag cache in `open-next.config.ts` so a moderation hide can `revalidateTag` the shared readings, and a revalidation queue for production in place of `queue: 'direct'` (OpenNext's preview queue); research and propose in a doc, the deploy is the owner's | ops | |
 
 ## 9. Open decisions
+
+- Apply `supabase/migrations/20261008000001_knesset_participation_by_seat.sql`.
+  Run against a copy of the production Knesset rows, it leaves 5 members
+  at -100 (each held a seat through all 78 roll calls and recorded none)
+  where 25 printed it, and 20 members unmeasured. Until it is applied the
+  plate names the basis of those scores, attendance over the term's roll
+  calls.
 
 - The map's land outline (`ISRAEL_MAP_PATH`) leaves out the West Bank, so
   the authorities there (Ariel, Ma'ale Adumim, the Samaria and Binyamin
