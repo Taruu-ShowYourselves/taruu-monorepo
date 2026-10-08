@@ -302,7 +302,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 19 | Server reads tell a failure from absence: `knessetRoster` and the other reads in `server/read/government.ts` that turn a failed RPC into an empty roster or `null` return the failure, so a member's page never answers 404 for a read that failed, the roster never prints empty for one, and a revalidation that fails keeps the last good page (gate R-27) | read | done: 1d9fe4f |
 | 20 | The record pages that render per request (/votes/archive, /mandate) read the closed record through a shared cache with its own window, so a latency spike of the database delays at most one render, never every reader's (gate Acceptance) | read | done: 48f13cd |
 | 21 | A member's plate prints an overall score beside "measured over N matched votes" even at N = 0 (seen: -100 over 0): read which axes the overall rests on, and label the plate by the evidence it actually rests on, or withhold the score where it rests on none | civic | done: 2f6bbd7 |
-| 22 | /explore and /feed read the open votes through the shared reading (`activeVotes`) and print a failed read as one, never as an empty edition | civic | |
+| 22 | /explore and /feed read the open votes through the shared reading (`activeVotes`) and print a failed read as one, never as an empty edition | civic | done: db0c1ec |
 | 23 | Production cache: a tag cache in `open-next.config.ts` so a moderation hide can `revalidateTag` the shared readings, and a revalidation queue for production in place of `queue: 'direct'` (OpenNext's preview queue); research and propose in a doc, the deploy is the owner's | ops | |
 
 ## 9. Open decisions
