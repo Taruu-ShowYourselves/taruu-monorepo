@@ -15,7 +15,7 @@ import { CLOSED_STATUSES, recordStateOf, type RecordState } from '@/lib/living-c
 import { recordFactsOf } from '@/server/domain/votes/vote';
 import { RECORD_READ } from '@/lib/living-consensus/params';
 import { dbError, type AppError } from '@/server/http/errors';
-import { sharedRead } from './shared';
+import { sharedRead, type SharedReading } from './shared';
 
 /** One vote as the record prints it. */
 export interface RecordEntry {
@@ -35,14 +35,15 @@ export interface RecordEntry {
  * window (`sharedRead`). A vote's state depends on the time of the render, so
  * the entries below are derived from the shared rows at each read, never kept.
  */
-const latestClosedRows = sharedRead('latest-closed', RECORD_READ.closedSeconds, getLatestClosedVotes);
+const CLOSED_READING: SharedReading = { windowSeconds: RECORD_READ.closedSeconds, carries: 'vote' };
+const latestClosedRows = sharedRead('latest-closed', CLOSED_READING, getLatestClosedVotes);
 const discussedClosedRows = sharedRead(
   'discussed-closed',
-  RECORD_READ.closedSeconds,
+  CLOSED_READING,
   getMostDiscussedClosedVotes
 );
-const closedRows = sharedRead('closed-page', RECORD_READ.closedSeconds, getVotesPage);
-const closedTownRows = sharedRead('closed-towns', RECORD_READ.closedSeconds, () =>
+const closedRows = sharedRead('closed-page', CLOSED_READING, getVotesPage);
+const closedTownRows = sharedRead('closed-towns', CLOSED_READING, () =>
   readAllPages((from, to) => getVoteTownsPage(from, to, { statuses: CLOSED_STATUSES }))
 );
 

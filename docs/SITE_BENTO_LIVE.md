@@ -81,7 +81,7 @@ Existing reads carry the record; one read is new.
 | `closedBallots` / `/api/civic-record` | unchanged; valid on production since `votes.category` and `votes.opened_at` were migrated. It is a scope's 30-day record, not the archive; the archive reads `listVotes` |
 | Knesset (`getKnessetItemsByVoteIds`, `houseMatchedVotes`, `memberMatchedVotes`) | unchanged |
 | `server/read/heard-topics.ts` (new) | server-only, service role, projects the fields in §2, paged, newest first, by town |
-| `server/read/ledger.ts` (new, from the legacy CivicSignalMap reads) | one timestamped response that carries the readout (towns heard from, topics heard this week and in all, votes closed, Knesset items, sources watched), the map's classes and the newest dispatch page together, so figures, map and dispatch never disagree. Counts are `head` counts, never row scans. The server caches it for 30 s; the client polls `/api/ledger` every 30 s, pauses while the tab is hidden, and backs off on failure. One reading per page: the chrome holds it (`LiveLedger`, the only poller), a surface with a server reading adopts it and seeds it while it is empty, and a reading older than the one held never replaces it. The chrome's ticker, the foot's ballot-box flag, the page's figures and the events dialog all read it |
+| `server/read/ledger.ts` (new, from the legacy CivicSignalMap reads) | one timestamped response that carries the readout (towns heard from, topics heard this week and in all, votes closed, Knesset items, sources watched), the map's classes and the newest dispatch page together, so figures, map and dispatch never disagree. Counts are `head` counts, never row scans. The server keeps it as a shared reading (below) for 30 s; the client polls `/api/ledger` every 30 s, pauses while the tab is hidden, and backs off on failure. One reading per page: the chrome holds it (`LiveLedger`, the only poller), a surface with a server reading adopts it and seeds it while it is empty, and a reading older than the one held never replaces it. The chrome's ticker, the foot's ballot-box flag, the page's figures and the events dialog all read it |
 
 **Shared readings.** A public read that is the same for every reader
 goes through `sharedRead` (`server/read/shared.ts`): Next's data cache,
@@ -95,9 +95,16 @@ one refresh runs, and only the first reading waits on the database. Only
 raw rows are kept; a vote's state is derived from them at each render. A
 load that fails is never kept, and a failed refresh leaves the reading
 before it in place. A read shaped by its viewer (a ballot, a session,
-eligibility) never goes through it. A vote moderation hides leaves the
-shared reading at its next refresh; an immediate takedown needs a tag
-cache in the OpenNext config and `revalidateTag` on the hide (§8, 23).
+eligibility) never goes through it. Each reading declares what its rows
+are (`carries: 'vote'`) and is tagged by it; Next attaches that tag to
+every page built on the reading. A moderation hide or unhide, once
+written and before its audit row, refreshes every reading that carries
+votes, and those pages, through that one tag (`refreshReadingsOf`); a
+revalidation Next refuses is logged and never fails the moderation. The
+refresh takes effect at the next request once production runs a tag
+cache (docs/CACHE_PRODUCTION.md); until then the readings keep their
+windows. A page that prints votes through a read of its own is outside
+the tag and keeps its print to its own window (§8, 26).
 
 **A page's own read.** What a page does with the read it is about is one
 rule, `subjectOf` (`server/read/subject.ts`): not found is a 404; any
@@ -301,6 +308,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 23 | Production cache: a tag cache in `open-next.config.ts` so a moderation hide can `revalidateTag` the shared readings, and a revalidation queue for production in place of `queue: 'direct'` (OpenNext's preview queue); research and propose in a doc, the deploy is the owner's | ops | done: docs/CACHE_PRODUCTION.md |
 | 24 | The takedown hook: after a moderation hide or unhide succeeds, revalidate the tags of every shared reading that can carry the vote, through one function beside `sharedRead` (docs/CACHE_PRODUCTION.md §4) | read | |
 | 25 | The home opening is the paper's reminder again (§4): its headline, standfirst and actions, the map of open topics with the mechanism's steps, the newest votes and the figures | home | done: 0e83dca |
+| 26 | Every vote a page prints comes through a shared reading that carries votes, so a takedown reaches it: the Knesset page's open and closed reads (`getActiveVotesWithOptions(KNESSET_SCOPE)`, `getLatestClosedVotes`), `houseMatchedVotes` (/government, /knesset), `civic-scene`, `civic-ballots` and `listVotes` (/votes, /municipality); and a unit test that fails when a page or a read under `server/read` calls a vote read of `lib/supabase/db` outside `sharedRead` | read | |
 
 ## 9. Open decisions
 
@@ -329,3 +337,4 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | codex (gpt-6-astra) | §3 one live reading per page: the chrome's ticker and nested `LiveLedger` providers | 2026-10-08 | incorporated |
 | codex (gpt-6-astra) | §3 a page's own read: Result reads, `subjectOf`, the error boundary | 2026-10-08 | incorporated |
 | codex (gpt-6-astra) | §3 shared readings: `sharedRead`, its windows, what never goes through it | 2026-10-08 | incorporated |
+| codex (gpt-6-astra) | §3 the takedown hook: one `carries:vote` tag, its place before the audit row, the readings and pages it reaches | 2026-10-08 | incorporated |

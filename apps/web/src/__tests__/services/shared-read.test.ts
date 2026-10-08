@@ -17,7 +17,10 @@ vi.mock('react', async (importOriginal) => ({
 }));
 // The data cache itself is Next's; here it passes the load through, and the
 // test reads what it was asked to keep.
-vi.mock('next/cache', () => ({ unstable_cache: vi.fn((load: unknown) => load) }));
+vi.mock('next/cache', () => ({
+  unstable_cache: vi.fn((load: unknown) => load),
+  revalidateTag: vi.fn(),
+}));
 vi.mock('@/lib/supabase/db', () => ({
   getActiveVotesWithOptions: vi.fn(),
   getDecidedVotesWithOptionsPage: vi.fn(),
@@ -30,13 +33,15 @@ vi.mock('@/server/read/active-votes', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/server/read/active-votes')>()),
 }));
 
-import { unstable_cache } from 'next/cache';
+import { revalidateTag, unstable_cache } from 'next/cache';
 import { getDecidedVotesWithOptionsPage, getVotesPage } from '@/lib/supabase/db';
 import { RECORD_READ } from '@/lib/living-consensus/params';
-import { sharedRead } from '@/server/read/shared';
+import { refreshReadingsOf, sharedRead } from '@/server/read/shared';
 import { closedRecordPage } from '@/server/read/latest-closures';
 import * as openVotes from '@/server/read/active-votes';
 import { civicMandate } from '@/server/read/mandate';
+// Imported for the reading it declares; its reads are not called here.
+import '@/server/read/ledger';
 
 const ballot = (id: string, status: string, end: string, votes: [number, number]) => ({
   id,
@@ -55,13 +60,33 @@ const ballot = (id: string, status: string, end: string, votes: [number, number]
 });
 
 describe('sharedRead', () => {
-  it('keeps one reading per name and arguments, refreshed on its window, tagged by name', () => {
+  it('keeps one reading per name and arguments, refreshed on its window, tagged by name and by what it carries', () => {
     const load = async (town: string) => [town];
-    sharedRead('closed-page', 300, load);
+    sharedRead('closed-page', { windowSeconds: 300, carries: 'vote' }, load);
     expect(unstable_cache).toHaveBeenCalledWith(load, ['shared-read', 'closed-page'], {
       revalidate: 300,
-      tags: ['read:closed-page'],
+      tags: ['read:closed-page', 'carries:vote'],
     });
+  });
+
+  it('declares every reading of the record as carrying votes, so a takedown reaches each one', () => {
+    const carried = (unstable_cache as Mock).mock.calls.map(([, [, name], { tags }]) => [
+      name,
+      tags.includes('carries:vote'),
+    ]);
+    expect(carried).toEqual(
+      expect.arrayContaining(
+        [
+          'ledger',
+          'open-votes',
+          'latest-closed',
+          'discussed-closed',
+          'closed-page',
+          'closed-towns',
+          'mandate-decided',
+        ].map((name) => [name, true])
+      )
+    );
   });
 
   it('refreshes open votes on the ledger poll and the closed record on its own window', () => {
@@ -71,12 +96,27 @@ describe('sharedRead', () => {
     ]);
     expect(windows).toEqual(
       expect.arrayContaining([
+        ['ledger', RECORD_READ.openSeconds],
         ['open-votes', RECORD_READ.openSeconds],
         ['closed-page', RECORD_READ.closedSeconds],
         ['closed-towns', RECORD_READ.closedSeconds],
         ['mandate-decided', RECORD_READ.closedSeconds],
       ])
     );
+  });
+});
+
+describe('refreshReadingsOf', () => {
+  it('invalidates every reading that carries the subject through one tag', () => {
+    expect(refreshReadingsOf('vote').isOk()).toBe(true);
+    expect(revalidateTag).toHaveBeenLastCalledWith('carries:vote');
+  });
+
+  it('is a failure, never a throw, where Next has nowhere to record it', () => {
+    (revalidateTag as Mock).mockImplementationOnce(() => {
+      throw new Error('Invariant: static generation store missing in revalidateTag');
+    });
+    expect(refreshReadingsOf('vote')._unsafeUnwrapErr()).toMatchObject({ kind: 'INTERNAL' });
   });
 });
 

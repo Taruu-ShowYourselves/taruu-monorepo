@@ -16,6 +16,7 @@ import 'server-only';
 
 import type { ResultAsync } from 'neverthrow';
 import type { ContentAction, ModerateContentRequest } from '@sync/shared/contracts';
+import { logger } from '@/lib/logger';
 import { authorize } from '@/server/app/space-admin/authorize';
 import type { AppError } from '@/server/http/errors';
 import { insertAuditRow } from '@/server/infra/supabase/space-audit.repo';
@@ -23,6 +24,7 @@ import {
   setContentModeration,
   type ModeratedContentRow,
 } from '@/server/infra/supabase/space-member.repo';
+import { refreshReadingsOf } from '@/server/read/shared';
 import type { Session } from '@/services/auth/session';
 
 /**
@@ -64,6 +66,33 @@ const priorStateOf = (action: ContentAction, next: ModerationState): ModerationS
     ? { ...next, hidden: !next.hidden }
     : { ...next, flagged: !next.flagged };
 
+/**
+ * Only a hide or an unhide changes what the public record prints; a flag is
+ * for the space's admins alone.
+ */
+const changesThePrint = (action: ContentAction): boolean =>
+  action === 'hide' || action === 'unhide';
+
+/**
+ * The takedown hook (docs/CACHE_PRODUCTION.md §4): once the change is
+ * written, every shared reading that carries votes, and the pages built on
+ * them, refresh at their next request. It runs before the audit row, so a
+ * failed audit (which fails the request, and a retry then answers 409)
+ * never leaves the print behind a change already made. The moderation has
+ * happened whether or not the refresh is recorded, so a revalidation Next
+ * refuses is logged and never fails the request.
+ */
+const refreshThePrint = (action: ContentAction, voteId: string): void => {
+  if (!changesThePrint(action)) return;
+  refreshReadingsOf('vote').mapErr((error) =>
+    logger.warn('takedown refresh not recorded; the readings keep their windows', {
+      voteId,
+      action,
+      error,
+    })
+  );
+};
+
 export function moderateContent(
   session: Session,
   rawSpaceId: string,
@@ -73,6 +102,7 @@ export function moderateContent(
   return authorize(session, rawSpaceId, 'content.moderate').andThen((scope) =>
     setContentModeration(scope, voteId, command.action).andThen((row) => {
       const next = stateOf(row);
+      refreshThePrint(command.action, row.id);
 
       return insertAuditRow({
         space_id: scope.spaceId,

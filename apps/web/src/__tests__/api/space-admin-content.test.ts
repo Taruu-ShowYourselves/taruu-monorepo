@@ -10,12 +10,16 @@
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { NextRequest } from 'next/server';
 import { errAsync, okAsync } from 'neverthrow';
-import { conflict } from '@/server/http/errors';
+import { conflict, dbError } from '@/server/http/errors';
 import { MUNICIPALITY_A, SESSION, SPACE_A, SPACE_B, USER_ID } from '../fixtures/space';
 
 const { limiterCheck } = vi.hoisted(() => ({ limiterCheck: vi.fn() }));
 
 vi.mock('@/services/auth/session', () => ({ getSessionFromRequest: vi.fn() }));
+
+// Outside a request Next has nowhere to record a revalidation; the test reads
+// what the takedown hook asked it to refresh.
+vi.mock('next/cache', () => ({ revalidateTag: vi.fn(), unstable_cache: vi.fn() }));
 
 vi.mock('@/server/infra/supabase/space.repo', () => ({
   findActiveGrant: vi.fn(),
@@ -46,6 +50,7 @@ vi.mock('@/lib/rate-limit', () => ({
     }),
 }));
 
+import { revalidateTag } from 'next/cache';
 import { getSessionFromRequest } from '@/services/auth/session';
 import { findActiveGrant, findGrantsForUser } from '@/server/infra/supabase/space.repo';
 import { insertAuditRow } from '@/server/infra/supabase/space-audit.repo';
@@ -189,6 +194,52 @@ describe('POST /api/space-admin/{spaceId}/proposals/{voteId}/content', () => {
     }
   );
 
+  it.each([
+    ['hide', true],
+    ['unhide', true],
+    ['flag', false],
+    ['unflag', false],
+  ] as const)(
+    '%s refreshes every shared reading that carries votes: %s',
+    async (action, refreshes) => {
+      holdsContentModerate();
+      const after = MODERATION.find(([name]) => name === action)?.[1];
+      (setContentModeration as Mock).mockReturnValue(okAsync({ id: VOTE_ID, ...after }));
+
+      await moderationRequest(action);
+
+      expect((revalidateTag as Mock).mock.calls).toEqual(refreshes ? [['carries:vote']] : []);
+    }
+  );
+
+  it('still answers the hide when the refresh cannot be recorded; the readings keep their windows', async () => {
+    holdsContentModerate();
+    (setContentModeration as Mock).mockReturnValue(
+      okAsync({ id: VOTE_ID, hidden_at: '2026-08-03T09:00:00.000Z', flagged_at: null })
+    );
+    (revalidateTag as Mock).mockImplementation(() => {
+      throw new Error('Invariant: static generation store missing in revalidateTag carries:vote');
+    });
+
+    const res = await moderationRequest('hide');
+
+    expect(res.status).toBe(200);
+    expect(insertAuditRow).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes the print once the hide is written, even when its audit row fails', async () => {
+    holdsContentModerate();
+    (setContentModeration as Mock).mockReturnValue(
+      okAsync({ id: VOTE_ID, hidden_at: '2026-08-03T09:00:00.000Z', flagged_at: null })
+    );
+    (insertAuditRow as Mock).mockReturnValue(errAsync(dbError('insertAuditRow')));
+
+    const res = await moderationRequest('hide');
+
+    expect(res.status).toBe(500);
+    expect(revalidateTag).toHaveBeenCalledWith('carries:vote');
+  });
+
   it('answers 409 when the content is already in the requested state', async () => {
     holdsContentModerate();
     (setContentModeration as Mock).mockReturnValue(
@@ -199,6 +250,7 @@ describe('POST /api/space-admin/{spaceId}/proposals/{voteId}/content', () => {
 
     expect(res.status).toBe(409);
     expect(insertAuditRow).not.toHaveBeenCalled();
+    expect(revalidateTag).not.toHaveBeenCalled();
   });
 
   it('refuses a caller without content.moderate', async () => {

@@ -10,8 +10,10 @@ import { sharedRead } from './shared';
 export type ActiveVoteRow = Awaited<ReturnType<typeof getActiveVotesWithOptions>>[number];
 
 /** One reading of the open votes, shared by every reader for the ledger's poll window. */
-const openVotes = sharedRead('open-votes', RECORD_READ.openSeconds, () =>
-  getActiveVotesWithOptions()
+const openVotes = sharedRead(
+  'open-votes',
+  { windowSeconds: RECORD_READ.openSeconds, carries: 'vote' },
+  () => getActiveVotesWithOptions()
 );
 
 /**

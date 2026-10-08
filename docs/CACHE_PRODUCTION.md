@@ -38,10 +38,11 @@ today only when a request finds them stale and revalidates in place.
 **No tag cache means no on-demand revalidation.** `revalidateTag` and
 `revalidatePath` record an invalidation in the tag cache; without one
 there is nowhere to record it, and only time-based refreshes run. The
-shared readings carry tags for this (`read:<name>`, `server/read/shared.ts`),
-and Next attaches the tags of the readings a page used to that page, but
-nothing can act on them, and the moderation use case
-(`server/app/space-admin/moderate-content.ts`) does not call either. A
+shared readings carry tags for this (`read:<name>`, and `carries:vote` for
+every reading of votes, `server/read/shared.ts`), Next attaches the tags
+of the readings a page used to that page, and the moderation use case
+(`server/app/space-admin/moderate-content.ts`) revalidates `carries:vote`
+on a hide or an unhide (§4), but nothing records it. A
 vote moderation hides therefore leaves the shared reading at a refresh
 after its window (30 s for open votes, 300 s for the closed record), and
 the ISR pages that printed it at their own regeneration; both windows
@@ -108,18 +109,23 @@ generated worker defines:
 export { DOQueueHandler, DOShardedTagCache } from './.open-next/worker.js';
 ```
 
-The tag cache alone changes nothing: the takedown also needs one call in
-the app. After `setContentModeration` hides or unhides a vote, the
-moderation use case revalidates the tags of every shared reading that
-can carry it (`read:open-votes`, `read:closed-page`, `read:closed-towns`,
-`read:latest-closed`, `read:discussed-closed`, `read:mandate-decided`)
-through one function beside `sharedRead` (`server/read/shared.ts`). Next
-attaches those tags to each ISR page that read them, so once the
-invalidation is recorded, the readings and the pages built on them
-regenerate when next requested. It is not a fail-closed guarantee: a tag
-read or write that fails is logged and leaves the entry served, and a
-reader's own browser cache is outside it. Without a tag cache the same
-call records nothing, so the hook can land before or after the deploy.
+The app's side is in place. Every shared reading declares what its rows
+are (`carries: 'vote'`), and `sharedRead` tags it `carries:vote` beside
+its name. Once `setContentModeration` has hidden or unhidden a vote, and
+before the audit row, the moderation use case calls `refreshReadingsOf('vote')`
+(`server/read/shared.ts`), which revalidates that one tag: every reading
+of votes (the live ledger's counts and towns, open votes, the latest
+and most discussed closures, the archive's pages, the closed towns, the
+mandate's decided ballots), and
+each ISR page that read one, regenerates when next requested. A reading
+added later is covered by declaring what it carries; a page that prints
+votes through a read of its own is not, and keeps its print to its own
+window (docs/SITE_BENTO_LIVE.md §8, 26). It is not a fail-closed
+guarantee: a revalidation Next refuses at the call is logged and never
+fails the moderation, a tag read or write that fails in the tag cache
+leaves the entry served, and a reader's own browser cache is outside
+it. With the dummy tag cache that runs today the call records
+nothing, and the readings keep their windows until the deploy.
 
 No cache purge: with `withRegionalCache` in `long-lived` mode on Next 15
 and no purge configured, a regional hit still checks the tag cache
@@ -144,8 +150,8 @@ those on later reopens the question.
    its logs show the revalidation `HEAD` answered by the app, not by the
    zone, and one revalidation per route group rather than one per
    isolate.
-4. On a preview deployment with a test space, once the takedown hook is
-   in: hide a test vote and read /explore and /votes from two regions.
+4. On a preview deployment with a test space: hide a test vote and read
+   /explore and /votes/archive from two regions.
    The vote is gone on the first request after the hide, not at the next
    window.
 

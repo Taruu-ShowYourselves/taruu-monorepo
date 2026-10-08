@@ -26,8 +26,10 @@ export interface CivicMandateRead {
  * Every closed ballot that clears the mandate's floor, to the last page: one
  * reading every reader shares for the record's window (`sharedRead`).
  */
-const decidedVotes = sharedRead('mandate-decided', RECORD_READ.closedSeconds, () =>
-  readAllPages((from, to) => getDecidedVotesWithOptionsPage(from, to, MANDATE_MIN_BALLOTS))
+const decidedVotes = sharedRead(
+  'mandate-decided',
+  { windowSeconds: RECORD_READ.closedSeconds, carries: 'vote' },
+  () => readAllPages((from, to) => getDecidedVotesWithOptionsPage(from, to, MANDATE_MIN_BALLOTS))
 );
 
 /**

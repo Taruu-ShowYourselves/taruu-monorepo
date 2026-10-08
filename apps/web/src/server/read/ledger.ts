@@ -1,5 +1,4 @@
 import 'server-only';
-import { unstable_cache } from 'next/cache';
 import { ResultAsync } from 'neverthrow';
 import { KNESSET_SCOPE } from '@sync/shared';
 import {
@@ -18,6 +17,7 @@ import { composeLedger, type Ledger } from '@/lib/living-consensus/ledger';
 import { LEDGER } from '@/lib/living-consensus/params';
 import { CLOSED_STATUSES as CLOSED } from '@/lib/living-consensus/closed';
 import { dbError, type AppError } from '@/server/http/errors';
+import { sharedRead } from './shared';
 
 const DAY_MS = 86_400_000;
 
@@ -63,13 +63,16 @@ async function readLedger(now: number): Promise<Ledger> {
 }
 
 /**
- * The server keeps one reading for the poll's length, so every reader in
- * that window (the home, /api/ledger, every visitor) prints the same one. A
- * failed reading throws and is not kept.
+ * One reading shared for the poll's length (`sharedRead`), so every reader
+ * in that window (the home, /api/ledger, every visitor) prints the same one.
+ * Its counts and towns are of votes, so a moderation hide refreshes it with
+ * the record. A failed reading throws and is not kept.
  */
-const cachedLedger = unstable_cache(() => readLedger(Date.now()), ['live-ledger'], {
-  revalidate: LEDGER.pollSeconds,
-});
+const cachedLedger = sharedRead(
+  'ledger',
+  { windowSeconds: LEDGER.pollSeconds, carries: 'vote' },
+  () => readLedger(Date.now())
+);
 
 /** The live ledger (docs/SITE_BENTO_LIVE.md §3); a failed read is a failure. */
 export const ledger = (): ResultAsync<Ledger, AppError> =>
