@@ -541,6 +541,12 @@
   gap: var(--space-3);
 }
 
+/* The town's record under the empty line: what was heard there, what closed. */
+.cityRecord {
+  display: grid;
+  gap: var(--space-3);
+}
+
 .cityLine {
   margin: 0;
   font-family: var(--np-font-display);

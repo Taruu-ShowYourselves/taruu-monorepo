@@ -7,7 +7,7 @@ import { motion } from 'framer-motion';
 import { NewsButton, Segmented, TallyBar } from '@/components/press';
 import { useReducedMotion, useVotingGate } from '@/hooks';
 import { resolveLocationState } from '@/lib/locationStatus';
-import { MunicipalityLink } from '@/components/uikit/municipality-link';
+import { MunicipalityLink, municipalityHref } from '@/components/uikit/municipality-link';
 import { CertificateCard, type Certificate } from '@/components/certificate/CertificateCard';
 import {
   getIdentityLevelLabel,
@@ -21,12 +21,14 @@ import { localePrefix } from '@/lib/i18n';
 import { easings } from '@sync/design-tokens/animations';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { DASHBOARD_DESK_COPY } from '@sync/civic/press/ActDesk.copy';
+import { TOWN_CARD_COPY } from '@sync/civic/press/TownCard.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { BigFigure, Cta, Display, Kicker, Lede, Tag, TitleSm } from '@/components/press/bento/type';
 import { Figure } from '@/components/press/bento/parts';
+import { TownRecord } from '@/components/press/bento/TownCards';
 import { FlowLoading } from '@/components/press/act/ActTiles';
 import act from '@/components/press/act/Act.module.css';
 import styles from './page.module.css';
@@ -50,6 +52,12 @@ interface RegistrationStats {
   registeredInMunicipality: number | null;
   municipalityWithheld: boolean;
 }
+
+/** The open votes in the reader's own town, as the read stands. */
+type CityRead =
+  | { readonly state: 'reading' }
+  | { readonly state: 'failed' }
+  | { readonly state: 'read'; readonly votes: readonly { id: string; title: string }[] };
 
 type DashboardTab =
   | 'history'
@@ -397,7 +405,7 @@ export default function DashboardPage() {
   const [recentVotes, setRecentVotes] = useState<RecentVote[]>([]);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [registrations, setRegistrations] = useState<RegistrationStats | null>(null);
-  const [activeInCity, setActiveInCity] = useState<{ id: string; title: string }[]>([]);
+  const [city, setCity] = useState<CityRead>({ state: 'reading' });
   const [dataLoading, setDataLoading] = useState(true);
   const [tab, setTab] = useState<DashboardTab>('history');
   // Server truth for the ballot gate. The session profile carries the identity
@@ -512,21 +520,29 @@ export default function DashboardPage() {
     };
 
     // Retention hook: open votes in the reader's own city, waiting for a ballot.
+    // A failed read is a failure, never "nothing open".
     const fetchActiveInCity = async () => {
       const municipality = user?.municipality;
-      if (!municipality) return;
+      if (!municipality) {
+        setCity({ state: 'read', votes: [] });
+        return;
+      }
       try {
         const res = await fetch(
           `/api/votes?municipality=${encodeURIComponent(municipality)}&status=active`
         );
-        if (!res.ok) return;
+        if (!res.ok) {
+          setCity({ state: 'failed' });
+          return;
+        }
         const data = await res.json();
         const votes = ((data.votes || []) as { id: string; title: string }[]).map(
           (v) => ({ id: v.id, title: v.title })
         );
-        setActiveInCity(votes);
+        setCity({ state: 'read', votes });
       } catch (error) {
         console.error('Error fetching active city votes:', error);
+        setCity({ state: 'failed' });
       }
     };
 
@@ -542,6 +558,8 @@ export default function DashboardPage() {
   if (isLoading || dataLoading) {
     return <FlowLoading page="dashboard" label={t.loading} plate={BENTO_COPY[locale].slab} />;
   }
+
+  const activeInCity = city.state === 'read' ? city.votes : [];
 
   // Get identity level info
   const identityLevel = user?.identityScore?.level || 'basic';
@@ -1074,11 +1092,34 @@ export default function DashboardPage() {
                 </NewsButton>
               </div>
             </>
+          ) : city.state === 'failed' ? (
+            <>
+              <div role="alert">
+                <Lede>{BENTO_COPY[locale].unreadable}</Lede>
+              </div>
+              <div className={act.actions}>
+                <Cta href={`${prefix}/votes`} tone="secondary" onward>
+                  {t.allVotesCta}
+                </Cta>
+              </div>
+            </>
+          ) : city.state === 'reading' ? null : user?.municipality ? (
+            /* Nothing open in the reader's town: its record stands in, what was
+               heard there and what closed, and the way to its table. */
+            <>
+              <Lede>{desk.cityEmpty(user.municipality)}</Lede>
+              <div className={styles.cityRecord}>
+                <TownRecord town={user.municipality} locale={locale} />
+              </div>
+              <div className={act.actions}>
+                <Cta href={municipalityHref(user.municipality, locale)} tone="secondary" onward>
+                  {TOWN_CARD_COPY[locale].table(user.municipality)}
+                </Cta>
+              </div>
+            </>
           ) : (
             <>
-              <Lede>
-                {user?.municipality ? desk.cityEmpty(user.municipality) : desk.cityUnset}
-              </Lede>
+              <Lede>{desk.cityUnset}</Lede>
               <div className={act.actions}>
                 <Cta href={`${prefix}/votes`} tone="secondary" onward>
                   {t.allVotesCta}

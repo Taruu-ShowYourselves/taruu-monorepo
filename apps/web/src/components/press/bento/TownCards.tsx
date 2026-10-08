@@ -35,60 +35,78 @@ function useTownCard(town: string): Reading {
   return reading;
 }
 
-/** What a town's card prints once its record is read. */
-function TownCardBody({ town, locale }: { readonly town: string; readonly locale: Locale }) {
+/**
+ * A town's record at a glance (docs/SITE_BENTO_LIVE.md §4): the newest topic
+ * heard there with how many have been, and the newest vote to close there,
+ * stamped with its state, with how many have. It reads the record as it
+ * mounts; a failed read says so, never "nothing here". The town card over a
+ * map prints it, and so does any surface that names a reader's own town.
+ */
+export function TownRecord({ town, locale }: { readonly town: string; readonly locale: Locale }) {
   const reading = useTownCard(town);
   const t = TOWN_CARD_COPY[locale];
   const heard = HEARD_COPY[locale];
   const record = RECORD_COPY[locale];
+  if (reading.state === 'reading') {
+    return (
+      <p className={styles.townCardNote} aria-busy>
+        {t.reading}
+      </p>
+    );
+  }
+  if (reading.state === 'failed') {
+    return (
+      <p className={styles.townCardNote} role="alert">
+        {BENTO_COPY[locale].unreadable}
+      </p>
+    );
+  }
+  const { card } = reading;
   return (
-    <article className={styles.townCard} aria-busy={reading.state === 'reading'}>
+    <>
+      <section className={styles.townCardPart}>
+        <p className={styles.townCardKicker}>{t.heardLatest}</p>
+        {card.heard ? (
+          <>
+            <p className={styles.townCardTitle}>{card.heard.title}</p>
+            <p className={styles.townCardNote}>
+              {formatCivicDay(card.heard.heardAt, locale)} ·{' '}
+              {heard.deskCount(countOf(card.heardTotal, locale), null)}
+            </p>
+          </>
+        ) : (
+          <p className={styles.townCardNote}>{heard.deskEmpty(town)}</p>
+        )}
+      </section>
+      <section className={styles.townCardPart}>
+        <p className={styles.townCardKicker}>{t.closedLatest}</p>
+        {card.closure ? (
+          <>
+            <p className={styles.townCardTitle}>
+              <RecordStamp state={card.closure.state} locale={locale} />{' '}
+              <Link href={`${localePrefix(locale)}/votes/${card.closure.id}`}>{card.closure.title}</Link>
+            </p>
+            <p className={styles.townCardNote}>
+              {card.closure.closedAt ? `${formatCivicDay(card.closure.closedAt, locale)} · ` : null}
+              {LEDGER_COPY[locale].closed(countOf(card.closedTotal, locale))}
+            </p>
+          </>
+        ) : (
+          <p className={styles.townCardNote}>{record.deskEmpty}</p>
+        )}
+      </section>
+    </>
+  );
+}
+
+/** What a town's card prints: its name, its record, and the way to its table. */
+function TownCardBody({ town, locale }: { readonly town: string; readonly locale: Locale }) {
+  return (
+    <article className={styles.townCard}>
       <h3 className={styles.townCardName}>{town}</h3>
-      {reading.state === 'reading' ? (
-        <p className={styles.townCardNote}>{t.reading}</p>
-      ) : reading.state === 'failed' ? (
-        <p className={styles.townCardNote} role="alert">
-          {BENTO_COPY[locale].unreadable}
-        </p>
-      ) : (
-        <>
-          <section className={styles.townCardPart}>
-            <p className={styles.townCardKicker}>{t.heardLatest}</p>
-            {reading.card.heard ? (
-              <>
-                <p className={styles.townCardTitle}>{reading.card.heard.title}</p>
-                <p className={styles.townCardNote}>
-                  {formatCivicDay(reading.card.heard.heardAt, locale)} ·{' '}
-                  {heard.deskCount(countOf(reading.card.heardTotal, locale), null)}
-                </p>
-              </>
-            ) : (
-              <p className={styles.townCardNote}>{heard.deskEmpty(town)}</p>
-            )}
-          </section>
-          <section className={styles.townCardPart}>
-            <p className={styles.townCardKicker}>{t.closedLatest}</p>
-            {reading.card.closure ? (
-              <>
-                <p className={styles.townCardTitle}>
-                  <RecordStamp state={reading.card.closure.state} locale={locale} />{' '}
-                  <Link href={`${localePrefix(locale)}/votes/${reading.card.closure.id}`}>
-                    {reading.card.closure.title}
-                  </Link>
-                </p>
-                <p className={styles.townCardNote}>
-                  {reading.card.closure.closedAt ? `${formatCivicDay(reading.card.closure.closedAt, locale)} · ` : null}
-                  {LEDGER_COPY[locale].closed(countOf(reading.card.closedTotal, locale))}
-                </p>
-              </>
-            ) : (
-              <p className={styles.townCardNote}>{record.deskEmpty}</p>
-            )}
-          </section>
-        </>
-      )}
+      <TownRecord town={town} locale={locale} />
       <Cta href={municipalityHref(town, locale)} onward>
-        {t.table(town)}
+        {TOWN_CARD_COPY[locale].table(town)}
       </Cta>
     </article>
   );
