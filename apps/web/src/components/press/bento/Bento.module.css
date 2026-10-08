@@ -388,8 +388,13 @@
 /* The head's centre: symmetric, so physical sides, no mirroring. */
 .cut[data-corner='top-center'] {
   inset-block-start: 0;
-  left: 50%;
-  translate: -50% 0;
+  /* Centred by its margins across the whole tile, so it shrink-wraps to
+     what it holds with the tile's width to grow into, a fillet clear of
+     each side. */
+  inset-inline: 0;
+  inline-size: fit-content;
+  max-inline-size: calc(100% - 2 * var(--bento-fillet));
+  margin-inline: auto;
   padding: var(--space-2) var(--space-3) var(--space-3);
   border-end-start-radius: var(--bento-fillet);
   border-end-end-radius: var(--bento-fillet);
@@ -2407,6 +2412,46 @@
   margin-block-start: auto;
 }
 
+/* ---- search row: a field and its go (P10) ------------------------------- */
+
+.searchRow {
+  /* One line, field then go: the field gives way when the row is narrow,
+     so the row's natural width is the two together and nothing wraps. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  max-inline-size: 100%;
+  margin: 0;
+}
+
+.searchField {
+  min-inline-size: 0;
+  min-block-size: var(--bento-control);
+  padding-inline: var(--space-4);
+  border: var(--np-rule-hair) solid var(--bento-hair);
+  border-radius: var(--np-radius-pill);
+  background: var(--np-paper-2);
+  color: var(--np-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.searchField::placeholder {
+  color: var(--np-ink-faint);
+}
+
+.searchField:focus-visible {
+  outline: var(--np-rule-hair) solid var(--np-ink);
+  outline-offset: var(--space-1);
+}
+
+.searchField:disabled,
+.pill:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* ---- pills: a values card's row of choices ------------------------------ */
 
 .pills {
@@ -2436,7 +2481,7 @@
   transition: background var(--np-dur) var(--np-ease), color var(--np-dur) var(--np-ease);
 }
 
-.pill:hover,
+.pill:hover:not(:disabled),
 .pill[aria-pressed='true'],
 .pill[aria-current] {
   background: var(--np-ink);

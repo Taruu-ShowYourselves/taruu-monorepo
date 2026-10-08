@@ -131,16 +131,21 @@ the head row is at least that tall.
 | 2 | slab | media | 5 | the local route plate as a riso field |
 | 3 | slab notch, top-center | notch | 10 | the town field, the towns list, open the board |
 | 4 | a | spot | 3 | locate me and the privacy line; the confirm face (is it X, yes or no) and the settled face (your board, change, the whole country) |
-| 5 | b | paper | 9 | the six largest towns as pills, and the whole country |
+| 5 | b | paper | 9 | the largest towns as pills (the reader's own left out), in every face; the quiet way out: cancel while changing, otherwise the whole country |
 
 The desk's modes, its storage, the locality event, geolocation and the
-matching are unchanged, and one state machine drives every tile: a face
-shows only its own controls, the others are not rendered, and a busy
-locate disables the field and the picks with it. The first render is the
-asking face; the stored town applies in an effect. The search notch is
-bounded to its tile and wraps at 390 px; the towns list is the native
-datalist, so no menu of its own overflows the plate. `data-locality-gate`
-and `data-nav-reveal` stay on the sheet's root.
+matching are unchanged, and one state machine drives every tile. The ask
+face carries the field (in the notch) and the locate; the confirm face,
+its yes and no; the settled face, the board and the change. A face's
+controls are rendered only in that face; the picks are the one control
+of every face, the direct way to name a town, and a busy locate disables
+them with the field. The first render is the asking face; the stored
+town applies in an effect. The search notch is the kit's search row (P10:
+the field gives way and the go keeps its width, so the row never wraps)
+in a top-center notch bounded by its tile; the towns list is the native
+datalist, so no menu of its own overflows the plate. The plate is the
+council plate, with the gallery's own alt. `data-locality-gate` and
+`data-nav-reveal` stay on the sheet's root.
 
 ### 3.3 `join`: `mosaic`
 
@@ -221,8 +226,10 @@ town's desk is the one way on. The selections are pure
   `<img>`.
 - A tile's calls sit in the kit's `Actions` row; a row that closes its
   tile stands at the tile's foot.
-- A media tile the reader works (pans, zooms, types into) is a stage
-  tile: its notches take room from the stage instead of covering it.
+- A media tile the reader works (pans, zooms) is a stage tile: its
+  notches take room from the stage instead of covering it.
+- A notch is bounded by its tile: a top-center notch is centred by its
+  margins across the whole tile and stops a fillet short of each side.
 - The runtime hooks stay where they are read: `data-section`
   (analytics, the canvas census), `data-locality-gate` (the GeoGate),
   `data-nav-reveal` (the masthead), `data-thesis-metric` (the intro),
@@ -236,7 +243,7 @@ print, after the contract they answer to:
 0. `data-area` on `Tile`, and the oracle (§6).
 1. `claim`: the sample values are live on the home today. Done (547d7e4).
 2. `join`: a server sheet with no state. Done (0602f7f).
-3. `map-desk`: one client desk, one read.
+3. `map-desk`: one client desk, one read. Done (ccb3002).
 4. `locality-desk`: one client desk, four faces.
 5. `consensus-desk`: two scopes, the open stream and its ballots.
 

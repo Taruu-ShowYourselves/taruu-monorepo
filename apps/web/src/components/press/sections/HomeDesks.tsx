@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { DESK_TABS_COPY } from '@sync/civic/press/DeskTabs.copy';
-import { LOCALITY_DESK_COPY } from '@sync/civic/press/LocalityDesk.copy';
 import { LocalityDesk } from '@/components/press/GeoGate/LocalityDesk';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
@@ -48,7 +47,7 @@ export function HomeDesks({
           nationalPanel={<KnessetDesk locale={locale} embedded />}
         />
       )}
-      {desk(LOCALITY_DESK_COPY[locale].askHeadline, <LocalityDesk locale={locale} />)}
+      <LocalityDesk locale={locale} />
       {/* The ask sits right behind the evidence now: the reader has just
           flipped through what is actually open, and "how do I take part"
           is the next question - not the page's goodbye. The full argument

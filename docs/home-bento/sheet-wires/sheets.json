@@ -303,11 +303,11 @@
           "kind": "media",
           "mark": 2,
           "primitive": 5,
-          "content": "the local route plate as a riso field",
+          "content": "the council plate as a riso field, with the gallery's own alt",
           "parts": [
             {
               "t": "plate",
-              "label": "local plate"
+              "label": "council plate"
             }
           ]
         },
@@ -352,8 +352,11 @@
           "kind": "paper",
           "mark": 5,
           "primitive": 9,
-          "content": "quick picks: the six largest towns as pills, and show the whole country",
+          "content": "or: the largest towns as pills (the reader's own left out), in every face; then the quiet way out, cancel while changing, otherwise show the whole country",
           "parts": [
+            {
+              "t": "kicker"
+            },
             {
               "t": "pills",
               "labels": [
@@ -366,7 +369,8 @@
               ]
             },
             {
-              "t": "link",
+              "t": "cta",
+              "tone": "secondary",
               "label": "show the whole country"
             }
           ]

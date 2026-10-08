@@ -122,3 +122,6 @@ export const titleClass = styles.title;
 export const pillsClass = styles.pills;
 export const pillClass = styles.pill;
 export const pillCountClass = styles.pillCount;
+/** A search row (a field and its go), and its field. */
+export const searchRowClass = styles.searchRow;
+export const searchFieldClass = styles.searchField;
