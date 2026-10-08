@@ -161,6 +161,7 @@ export default async function StorePage({ params }: StorePageProps) {
                         {product.name}
                       </Link>
                     </TitleSm>
+                    <p className={styles.cardDesc}>{product.description}</p>
                     <p className={styles.cardFoot}>
                       <span className={styles.cardPrice}>{t.fromPrice(product.basePriceILS)}</span>
                       <span aria-hidden>{t.cardMore}</span>

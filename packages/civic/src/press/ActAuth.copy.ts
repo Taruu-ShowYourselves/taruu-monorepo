@@ -34,6 +34,9 @@ export interface MembershipCopy {
     readonly line: string;
     readonly lineRed: string;
     readonly sub: string;
+    /** What a member follows, each the way to where it is printed. */
+    readonly followsLabel: string;
+    readonly follows: readonly { readonly label: string; readonly href: string }[];
   };
 }
 
@@ -70,6 +73,12 @@ export const SIGN_IN_COPY: Record<Locale, MembershipCopy> = {
       line: 'העיר זזה. הכנסת מצביעה. הממשלה פועלת.',
       lineRed: 'איפה אתם עומדים?',
       sub: 'חזרו לראות מה פתוח, מה השתנה ואיפה נדרשת עכשיו עמדה ציבורית.',
+      followsLabel: 'מה עוקבים אחריו כאן',
+      follows: [
+        { label: 'נושאים עירוניים', href: 'explore' },
+        { label: 'סדר היום בכנסת', href: 'knesset' },
+        { label: 'פעולות הממשלה', href: 'government' },
+      ],
     },
   },
   en: {
@@ -104,6 +113,12 @@ export const SIGN_IN_COPY: Record<Locale, MembershipCopy> = {
       line: 'The city moves. The Knesset votes. The government acts.',
       lineRed: 'Where do you stand?',
       sub: 'Come back to see what is open, what has changed and where a public position is needed now.',
+      followsLabel: 'What you follow here',
+      follows: [
+        { label: 'City topics', href: 'explore' },
+        { label: 'The Knesset agenda', href: 'knesset' },
+        { label: "The government's actions", href: 'government' },
+      ],
     },
   },
 };
@@ -141,6 +156,12 @@ export const SIGN_UP_COPY: Record<Locale, MembershipCopy> = {
       line: 'כתבתם. שיתפתם. צעקתם.',
       lineRed: 'מי ספר אתכם בכנסת ובממשלה?',
       sub: 'פוסט בודד נעלם בפיד. תַּרְאוּ מרכזת קולות מאומתים על מה שקורה בעיר, בכנסת ובממשלה, ומציגה את תוצאת המשתתפים בגלוי.',
+      followsLabel: 'מה עוקבים אחריו כאן',
+      follows: [
+        { label: 'מה קורה בעיר', href: 'explore' },
+        { label: 'מה עולה בכנסת', href: 'knesset' },
+        { label: 'מה עושה הממשלה', href: 'government' },
+      ],
     },
   },
   en: {
@@ -175,6 +196,12 @@ export const SIGN_UP_COPY: Record<Locale, MembershipCopy> = {
       line: 'You wrote. You shared. You shouted.',
       lineRed: 'Who counted you in the Knesset and the government?',
       sub: 'A single post disappears into the feed. Taruu gathers verified voices on what is happening in the city, the Knesset and the government, and shows the participants’ result in the open.',
+      followsLabel: 'What you follow here',
+      follows: [
+        { label: 'What is happening in the city', href: 'explore' },
+        { label: 'What comes before the Knesset', href: 'knesset' },
+        { label: 'What the government does', href: 'government' },
+      ],
     },
   },
 };

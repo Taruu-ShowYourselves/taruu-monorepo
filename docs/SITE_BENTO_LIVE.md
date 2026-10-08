@@ -208,6 +208,7 @@ final state without remounting.
 | Tool | Job |
 | ---- | --- |
 | CSS transitions | hover, focus and state changes, at the tokens' durations and easings |
+| CSS scroll-driven animation (a view timeline) | the tiles' reveal as they enter the viewport: opacity only, so no tile moves and no cut is redrawn; whole in the wire print, under reduced motion and where the browser has no view timeline |
 | motion (framer-motion) | presence and layout: dispatch items entering, readouts re-ordering, dialogs |
 | GSAP + ScrollTrigger (`@gsap/react` `useGSAP`) | scroll-driven narrative only, arriving with the mechanism's scroll story (backlog item 13), its first real requirement |
 | anime.js v4 | numbers and marks, extending the riso field's existing use: count-ups (the kit's `CountUp`, the one count-up on the site), map ring pulses, the "closed" stamp |

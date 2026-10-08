@@ -70,6 +70,19 @@
   background: var(--np-paper-2);
 }
 
+/* The catalogue's own line, held to three so the cards keep one rhythm. */
+.cardDesc {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+  color: var(--np-ink-soft);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
 .cardCat {
   font-family: var(--np-font-meta);
   font-size: var(--text-xs);

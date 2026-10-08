@@ -40,6 +40,8 @@
   --bento-opening-min: 38rem;
   /* The live ticker's pace: the time one line takes to run past. */
   --bento-ticker-pace: 6s;
+  /* How far a tile travels into view while its ink comes up. */
+  --bento-reveal: 30svh;
   --bento-opening-max: 50rem;
   /* The bar's geometry, and from it everything above a page's opening, so
      the opening ends at the fold whatever the bar's controls measure. */
@@ -1789,6 +1791,32 @@
   inset-block-start: 0;
   inset-inline-start: 0;
   translate: 0 -100%;
+}
+
+/* ---- scroll reveals ------------------------------------------------------
+   A tile's ink comes up as it enters the viewport, on the scroll itself (a
+   view timeline, no script). Opacity only: no tile moves and no cut is
+   redrawn, so the wireframe print, the server and a reader who asked for
+   less motion see every tile whole and in place. Where the browser has no
+   view timeline, nothing animates. */
+@supports (animation-timeline: view()) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .stage[data-print='design'] .tile {
+      animation: tile-ink linear both;
+      /* Inset 0: the root's scroll padding (room for the floating control)
+         would otherwise hold a tile in view at load short of whole. */
+      animation-timeline: view(block 0px);
+      /* Whole once it has fully entered, or after the reveal's length for a
+         tile taller than that: a tall tile never stays faded down its height. */
+      animation-range: entry 0% entry min(100%, var(--bento-reveal));
+    }
+  }
+}
+
+@keyframes tile-ink {
+  from {
+    opacity: 0;
+  }
 }
 
 /* ---- the live ticker (LedgerTicker) -------------------------------------

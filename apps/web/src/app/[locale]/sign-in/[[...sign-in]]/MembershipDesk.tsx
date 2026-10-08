@@ -9,7 +9,7 @@ import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Cta, Display, Kicker, Lede, Tag } from '@/components/press/bento/type';
 import { GoogleMark } from '@/components/uikit/google-mark';
-import { localePrefix, type Locale } from '@/lib/i18n';
+import { localePrefix, navHref, type Locale } from '@/lib/i18n';
 import act from '@/components/press/act/Act.module.css';
 import styles from './page.module.css';
 
@@ -89,6 +89,17 @@ export function MembershipDesk({
             {t.brand.line} <span className={act.red}>{t.brand.lineRed}</span>
           </p>
           <Lede>{t.brand.sub}</Lede>
+          <nav aria-label={t.brand.followsLabel}>
+            <ul className={styles.follows}>
+              {t.brand.follows.map((follow) => (
+                <li key={follow.href}>
+                  <Link href={navHref(locale, follow.href)} className={styles.follow}>
+                    {follow.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </Tile>
 
         <PlateTile area="b" plate={plate} mark={3} className={act.plate}>
