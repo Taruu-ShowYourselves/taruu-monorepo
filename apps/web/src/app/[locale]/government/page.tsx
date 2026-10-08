@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { Result } from 'neverthrow';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet, type Composition } from '@/components/press/bento/Sheet';
@@ -17,11 +19,13 @@ import { ScoreMeter } from '@/components/press/government/ScoreMeter';
 import styles from '@/components/press/government/Government.module.css';
 import { EM_DASH, formatScore, scoreBand } from '@/lib/civic/score';
 import { localePrefix, navHref, type Locale } from '@/lib/i18n';
+import { ReadFailedDesk } from '@/components/press/ReadFailedDesk';
 import {
   governmentStats,
   houseMatchedVotes,
   knessetRoster,
 } from '@/server/read/government';
+import { subjectOf } from '@/server/read/subject';
 import type { GovOffice, KnessetMember } from '@sync/shared/contracts';
 
 // The roster changes on reshuffles and the record on sitting days; five
@@ -97,11 +101,18 @@ export default async function GovernmentPage({ params }: PageProps) {
   const { locale } = await params;
   const t = GOV_COPY[locale];
 
-  const [stats, roster, matched] = await Promise.all([
+  const [statsRead, rosterRead, matchedRead] = await Promise.all([
     governmentStats(),
     knessetRoster(),
     houseMatchedVotes(12),
   ]);
+  // The house and its members are what this page is about: a failed read of
+  // either keeps the last good print (`subjectOf`), never an empty house.
+  const house = subjectOf(Result.combine([statsRead, rosterRead]));
+  if (house === null) return <ReadFailedDesk />;
+  const [stats, roster] = house;
+  // The roll-call evidence is one panel of it: a failure there prints as one.
+  const matched = matchedRead.unwrapOr(null);
 
   const numberFormat = (value: number) => value.toLocaleString(t.dateLocale);
   const term = stats?.knessetNum ?? null;
@@ -294,7 +305,11 @@ export default async function GovernmentPage({ params }: PageProps) {
           <Lede>{t.matchedNote}</Lede>
         </Tile>
         <Tile area="strip" mark={2} className={styles.board}>
-          {matched.length > 0 ? (
+          {matched === null ? (
+            <p className={styles.empty} role="alert">
+              {BENTO_COPY[locale].unreadable}
+            </p>
+          ) : matched.length > 0 ? (
             <MatchedVoteList votes={matched} locale={locale} t={t} />
           ) : (
             <div className={styles.empty}>

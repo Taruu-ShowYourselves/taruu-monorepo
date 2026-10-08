@@ -30,14 +30,27 @@ export const quotaExceeded = (scope: string, retryAfterSeconds?: number): AppErr
   scope,
   retryAfterSeconds,
 });
+/**
+ * A cause's own words. PostgREST resolves its failures as plain objects
+ * (`{ message, code, details }`), not `Error`s, so `String()` alone would log
+ * "[object Object]" in place of, say, the statement timeout that caused it.
+ */
+const causeOf = (cause: unknown): string | undefined => {
+  if (cause instanceof Error) return cause.message;
+  if (typeof cause === 'object' && cause !== null && 'message' in cause) {
+    return String(cause.message);
+  }
+  return cause ? String(cause) : undefined;
+};
+
 export const dbError = (op: string, cause?: unknown): AppError => ({
   kind: 'DB',
   op,
-  cause: cause instanceof Error ? cause.message : cause ? String(cause) : undefined,
+  cause: causeOf(cause),
 });
 export const internal = (cause?: unknown): AppError => ({
   kind: 'INTERNAL',
-  cause: cause instanceof Error ? cause.message : cause ? String(cause) : undefined,
+  cause: causeOf(cause),
 });
 
 export interface HttpError {

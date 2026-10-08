@@ -57,7 +57,7 @@ export async function BeatScoresStage({ locale }: { locale: Locale }) {
   const [gov, authorities] = await Promise.all([governmentStats(), municipalityCivicStats()]);
   const cards = scoreCards(
     {
-      gov,
+      gov: gov.unwrapOr(null),
       authorities: authorities.map((authority) => ({
         municipality: authority.municipality,
         openTopics: authority.openTopics ?? 0,

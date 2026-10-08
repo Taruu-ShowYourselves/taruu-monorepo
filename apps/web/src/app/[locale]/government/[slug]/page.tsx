@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { CIVIC_TIME_ZONE } from '@sync/shared';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { PlateTile } from '@/components/press/bento/PlateTile';
@@ -17,11 +17,13 @@ import styles from '@/components/press/government/Government.module.css';
 import { formatScore } from '@/lib/civic/score';
 import { localePrefix, navHref, type Locale } from '@/lib/i18n';
 import { getSessionFromCookies } from '@/services/auth/session';
+import { ReadFailedDesk } from '@/components/press/ReadFailedDesk';
 import {
   knessetMemberBySlug,
   memberMatchedVotes,
   memberReviews,
 } from '@/server/read/government';
+import { subjectOf } from '@/server/read/subject';
 
 // Same window as the house's own page: a member's score moves when a roll
 // call lands or a citizen rates them, neither of which is per-request live.
@@ -34,12 +36,15 @@ interface PageProps {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale, slug } = await params;
   const t = GOV_COPY[locale];
-  const member = await knessetMemberBySlug(decodeURIComponent(slug));
-  if (!member) return { title: t.memberNotFound };
-  return {
-    title: t.memberMetaTitle(member.fullName),
-    description: t.memberMetaDescription(member.fullName),
-  };
+  // A roster that could not be read names no one: the page itself answers
+  // that failure (`subjectOf`), and the metadata claims nothing it did not read.
+  return (await knessetMemberBySlug(decodeURIComponent(slug))).match(
+    (member): Metadata => ({
+      title: t.memberMetaTitle(member.fullName),
+      description: t.memberMetaDescription(member.fullName),
+    }),
+    (error): Metadata => (error.kind === 'NOT_FOUND' ? { title: t.memberNotFound } : {})
+  );
 }
 
 /**
@@ -51,18 +56,23 @@ export default async function KnessetMemberPage({ params }: PageProps) {
   const { locale, slug } = await params;
   const t = GOV_COPY[locale];
 
-  const member = await knessetMemberBySlug(decodeURIComponent(slug));
-  if (!member) notFound();
+  // Not found only when the roster was read and names no one by this slug.
+  const member = subjectOf(await knessetMemberBySlug(decodeURIComponent(slug)));
+  if (member === null) return <ReadFailedDesk />;
 
   /* The session decides one thing only: whether the review panel opens with a
      form or with an invitation to sign in, and which row is marked as the
      reader's own. Everything else on this page is public. */
   const session = await getSessionFromCookies();
 
-  const [votes, reviews] = await Promise.all([
+  // The evidence and the reviews are panels of the page: a failed read prints
+  // as one in its panel (`null`), never as no evidence or no reviews.
+  const [votesRead, reviewsRead] = await Promise.all([
     memberMatchedVotes(member.personId),
     memberReviews(member.personId, session?.userId ?? null),
   ]);
+  const votes = votesRead.unwrapOr(null);
+  const reviews = reviewsRead.unwrapOr(null);
 
   const { scores } = member;
   const rosterHref = `${localePrefix(locale)}/government`;
@@ -238,7 +248,11 @@ export default async function KnessetMemberPage({ params }: PageProps) {
           <Lede>{t.memberVotesNote}</Lede>
         </Tile>
         <Tile area="strip" mark={2} className={styles.board}>
-          {votes.length > 0 ? (
+          {votes === null ? (
+            <p className={styles.empty} role="alert">
+              {BENTO_COPY[locale].unreadable}
+            </p>
+          ) : votes.length > 0 ? (
             <MatchedVoteList votes={votes} locale={locale} t={t} withMemberStance />
           ) : (
             <div className={styles.empty}>
@@ -263,16 +277,22 @@ export default async function KnessetMemberPage({ params }: PageProps) {
           <Lede>{t.reviews.note}</Lede>
         </Tile>
         <Tile area="hero" mark={2} className={styles.reviews}>
-          <ReviewPanel
-            slug={member.slug}
-            initialReviews={reviews.reviews}
-            initialCount={reviews.reviewCount}
-            initialAverage={reviews.ratingAverage}
-            signedIn={session !== null}
-            signInHref={`${localePrefix(locale)}/sign-in`}
-            dateLocale={t.dateLocale}
-            copy={t.reviews}
-          />
+          {reviews === null ? (
+            <p className={styles.empty} role="alert">
+              {BENTO_COPY[locale].unreadable}
+            </p>
+          ) : (
+            <ReviewPanel
+              slug={member.slug}
+              initialReviews={reviews.reviews}
+              initialCount={reviews.reviewCount}
+              initialAverage={reviews.ratingAverage}
+              signedIn={session !== null}
+              signInHref={`${localePrefix(locale)}/sign-in`}
+              dateLocale={t.dateLocale}
+              copy={t.reviews}
+            />
+          )}
         </Tile>
         <Tile area="side" kind="ink" mark={3} className={styles.closing}>
           <Title>{t.closingTitle}</Title>

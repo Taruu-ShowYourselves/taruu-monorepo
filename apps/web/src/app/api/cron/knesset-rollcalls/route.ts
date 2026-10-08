@@ -39,7 +39,17 @@ export async function POST(request: NextRequest) {
 
     // The term comes from the roster rather than a constant, so an election
     // moves this job onto the new Knesset without a deploy.
-    const knessetNum = await currentKnessetNum();
+    // A term that could not be read is a failed run, not an empty roster: the
+    // schedule's next run retries it, and the log says which it was.
+    const term = await currentKnessetNum();
+    if (term.isErr()) {
+      log.error('roll-call sync failed: the current term could not be read', { error: term.error });
+      return NextResponse.json(
+        { success: false, error: 'Current Knesset term could not be read' },
+        { status: 503 }
+      );
+    }
+    const knessetNum = term.value;
     if (knessetNum === null) {
       log.warn('roll-call sync skipped: roster is empty');
       return NextResponse.json({

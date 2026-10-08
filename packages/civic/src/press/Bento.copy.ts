@@ -45,6 +45,13 @@ export interface BentoCopy {
   readonly mapEmpty: string;
   /** Printed where a read failed: the record could not be read, which is not the same as empty. */
   readonly unreadable: string;
+  /** The page printed in place of one whose record could not be read (`subjectOf`, the error boundary). */
+  readonly readFailed: {
+    readonly kicker: string;
+    readonly headline: string;
+    readonly lede: string;
+    readonly retry: string;
+  };
   readonly topicsOne: string;
   /** `{n}` is replaced by the count. */
   readonly topicsMany: string;
@@ -122,6 +129,12 @@ export const BENTO_COPY: Record<Locale, BentoCopy> = {
     mapAlt: 'מפת ישראל בהדפס נקודות, ועליה כל רשות שיש בה נושא פתוח',
     mapEmpty: 'אין כרגע נושא פתוח על המפה.',
     unreadable: 'לא הצלחנו לקרוא את הרשומה כרגע.',
+    readFailed: {
+      kicker: 'הרשומה לא נקראה',
+      headline: 'את הרשומה של העמוד הזה לא הצלחנו לקרוא.',
+      lede: 'הקריאה מהרשומה נכשלה, ולכן העמוד לא הודפס. נסו שוב בעוד רגע.',
+      retry: 'לקרוא שוב',
+    },
     topicsOne: 'נושא פתוח אחד',
     topicsMany: '{n} נושאים פתוחים',
     proofUnit: 'תושבים רשומים',
@@ -201,6 +214,12 @@ export const BENTO_COPY: Record<Locale, BentoCopy> = {
     mapAlt: 'A dot-printed map of Israel, marking every authority with an open topic',
     mapEmpty: 'No topic is open on the map right now.',
     unreadable: 'The record could not be read right now.',
+    readFailed: {
+      kicker: 'Record unread',
+      headline: "This page's record could not be read.",
+      lede: 'Reading the record failed, so the page was not printed. Try again in a moment.',
+      retry: 'Read it again',
+    },
     topicsOne: 'one open topic',
     topicsMany: '{n} open topics',
     proofUnit: 'registered residents',

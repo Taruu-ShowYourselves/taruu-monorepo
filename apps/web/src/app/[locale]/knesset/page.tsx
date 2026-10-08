@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ResultAsync } from 'neverthrow';
 import { KNESSET_SCOPE, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { CIVIC_KNESSET_COPY } from '@sync/civic/press/CivicKnesset.copy';
@@ -36,6 +37,9 @@ import {
 } from '@/lib/supabase/db';
 import { KNESSET_DESK } from '@/lib/living-consensus/params';
 import { houseMatchedVotes } from '@/server/read/government';
+import { subjectOf } from '@/server/read/subject';
+import { dbError } from '@/server/http/errors';
+import { ReadFailedDesk } from '@/components/press/ReadFailedDesk';
 import { navHref, type Locale } from '@/lib/i18n';
 import styles from './page.module.css';
 
@@ -87,15 +91,29 @@ export default async function KnessetPage({ params }: KnessetPageProps) {
   const t = CIVIC_KNESSET_COPY[locale];
   const a = KNESSET_AGENDA_COPY[locale];
 
-  // Degrade to the empty agenda when the DB is unreachable (build-time
-  // prerender in CI has no service-role key - #39); ISR refills at runtime.
-  const [open, closed, matched] = await Promise.all([
-    getActiveVotesWithOptions(KNESSET_SCOPE).catch(() => []),
-    getLatestClosedVotes({ scope: 'national', limit: KNESSET_DESK.closedRead }).catch(() => []),
-    houseMatchedVotes(KNESSET_DESK.closedRead),
-  ]);
-  const votes = [...open, ...closed.map((vote) => ({ ...vote, source: null }))];
-  const items = await getKnessetItemsByVoteIds(votes.map((v) => v.id)).catch(() => []);
+  // The day order is what this page is about: its sittings, their items and
+  // the plenum's roll calls are read together, and a failure of any keeps the
+  // last good print (`subjectOf`), never an empty agenda or a closed item
+  // without its roll call.
+  const read = subjectOf(
+    await ResultAsync.combine([
+      ResultAsync.fromPromise(getActiveVotesWithOptions(KNESSET_SCOPE), (cause) =>
+        dbError('knesset.open', cause)
+      ),
+      ResultAsync.fromPromise(
+        getLatestClosedVotes({ scope: 'national', limit: KNESSET_DESK.closedRead }),
+        (cause) => dbError('knesset.closed', cause)
+      ),
+      houseMatchedVotes(KNESSET_DESK.closedRead),
+    ]).andThen(([open, closed, matched]) => {
+      const votes = [...open, ...closed.map((vote) => ({ ...vote, source: null }))];
+      return ResultAsync.fromPromise(getKnessetItemsByVoteIds(votes.map((v) => v.id)), (cause) =>
+        dbError('knesset.items', cause)
+      ).map((items) => ({ open, votes, closed, matched, items }));
+    })
+  );
+  if (read === null) return <ReadFailedDesk />;
+  const { open, votes, closed, matched, items } = read;
   const agenda = newestSittings(
     buildKnessetAgenda(votes, items, { plenum: new Map(matched.map((m) => [m.voteId, m])) }),
     KNESSET_DESK.closedSittings,

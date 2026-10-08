@@ -5,7 +5,6 @@ import { BentoBar } from './BentoBar';
 import { BentoFoot } from './BentoFoot';
 import { BentoStage } from './BentoStage';
 import { LedgerTicker } from './LedgerTicker';
-import styles from './Bento.module.css';
 
 /**
  * Every page's chrome, owned by the locale layout (docs/SITE_BENTO.md §3):
@@ -27,17 +26,4 @@ export function BentoChrome({ locale, children }: { readonly locale: Locale; rea
   );
 }
 
-interface BentoMainProps {
-  /** Names the page for tests and wireframe captures. */
-  readonly page: string;
-  readonly children: ReactNode;
-}
-
-/** A page's sheets, stacked at the stage's rhythm: the page's one `main`. */
-export function BentoMain({ page, children }: BentoMainProps) {
-  return (
-    <main id="main" className={styles.main} data-page={page}>
-      {children}
-    </main>
-  );
-}
+export { BentoMain } from './BentoMain';

@@ -1,5 +1,5 @@
 /*
- * The 404's insides (docs/SITE_BENTO.md §5): the kit owns the `split` sheet,
+ * A notice's insides (docs/SITE_BENTO.md §5): the kit owns the `split` sheet,
  * its tiles, type and actions; this file only sets the two languages' blocks
  * and the ways back inside them.
  */
@@ -43,6 +43,7 @@
   gap: var(--space-3);
 }
 
-.actions > a {
+.actions > a,
+.actions > button {
   flex: 1 1 auto;
 }

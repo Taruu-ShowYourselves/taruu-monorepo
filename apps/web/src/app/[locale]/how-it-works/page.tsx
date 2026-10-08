@@ -130,9 +130,11 @@ export default async function HowItWorksPage({ params }: HowItWorksPageProps) {
   const second = HOW_HERO_COPY[locale];
   const chapter = (index: number) => `${x.chapterUnit} ${index + 1}`;
   const numberFormat = new Intl.NumberFormat(locale === 'he' ? 'he-IL' : 'en-IL');
+  // The explainer's cards stand a stamped demonstration in for any score
+  // not read (score-cards.ts), a failed read included: never a measured figure.
   const cards = scoreCards(
     {
-      gov,
+      gov: gov.unwrapOr(null),
       authorities: authorities.map((authority) => ({
         municipality: authority.municipality,
         openTopics: authority.openTopics ?? 0,

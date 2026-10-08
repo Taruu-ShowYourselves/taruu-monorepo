@@ -79,7 +79,7 @@ export default async function PitchDeckPage({ params }: PitchDeckPageProps) {
     <BentoMain page="pitchdeck">
       <LiveLedger initial={reading.unwrapOr(null)}>
         <QuestionSheet locale={locale} />
-        <EvidenceSheet locale={locale} house={house} />
+        <EvidenceSheet locale={locale} house={house.unwrapOr(null)} />
       </LiveLedger>
       <CaseSheet locale={locale} opens={false} />
       <DeclarationSheet locale={locale} />

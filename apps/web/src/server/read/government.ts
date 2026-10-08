@@ -1,5 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
+import { ResultAsync, err, ok } from 'neverthrow';
 import {
   GOV_OFFICE_ORDER,
   GovPositionSchema,
@@ -12,44 +13,34 @@ import {
   type MatchedVote,
 } from '@sync/shared/contracts';
 import { supabaseAdmin } from '@/lib/supabase/server';
+import type { Database } from '@/lib/supabase/types';
+import { dbError, notFound, type AppError } from '@/server/http/errors';
 
 /**
  * The government read models.
  *
- * Every one of them degrades to empty rather than throwing, like the desk
- * reads on the front page: a build-time prerender with no service-role key
- * (#39) must print a government page with an unpublished roster, not fail the
- * route. All are memoised per request - the roster page prints the house's
- * stats and all 120 members from one render.
+ * Each returns a Result (docs/SITE_BENTO_LIVE.md §2): a failed read is a
+ * failure, never an empty house, an unknown term, or a member who does not
+ * exist. What a failure prints is the page's call: the read a page is about
+ * goes through `subjectOf` (server/read/subject.ts), a panel prints that it
+ * could not be read. All but the reviews are memoised per request - the
+ * roster page prints the house's stats and all 120 members from one render.
  */
 
 /**
- * Whether a service-role key exists to read with.
- *
- * `supabaseAdmin` is a Proxy that builds the real client on first property
- * access, so a missing key throws at `supabaseAdmin.rpc` itself - before any
- * query runs, and so outside the `error` channel every read below already
- * handles. That is why the degrade documented above did not actually happen:
- * a build-time prerender with no key (#39) failed the whole route instead of
- * printing an unpublished roster, and took `next build` down with it.
- *
- * Only that one throw is absorbed. A network fault or a broken RPC still
- * propagates - a government page quietly printing an empty house on a real
- * failure is worse than a route that fails where someone will see it.
+ * One request as a Result. The client's own throw (a missing service-role
+ * key, #39, throws at `supabaseAdmin.rpc` itself), a rejected request and a
+ * resolved `{ error }` are all the read's failure; only a resolved `data` is
+ * shaped.
  */
-function hasServiceRole(): boolean {
-  try {
-    void supabaseAdmin.rpc;
-    return true;
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message.includes('SUPABASE_SERVICE_ROLE_KEY')
-    ) {
-      return false;
-    }
-    throw error;
-  }
+function read<Data, Out>(
+  op: string,
+  request: () => PromiseLike<{ data: Data; error: unknown }>,
+  shape: (data: Data) => Out
+): ResultAsync<Out, AppError> {
+  return ResultAsync.fromPromise(Promise.resolve().then(request), (cause) =>
+    dbError(op, cause)
+  ).andThen(({ data, error }) => (error ? err(dbError(op, error)) : ok(shape(data))));
 }
 
 const asScore = (value: number | null | undefined): number | null =>
@@ -77,12 +68,21 @@ function parsePositions(raw: unknown): GovPosition[] {
   });
 }
 
-export const knessetRoster = cache(async (): Promise<KnessetMember[]> => {
-  if (!hasServiceRole()) return [];
-  const { data, error } = await supabaseAdmin.rpc('knesset_roster_public');
-  if (error || !data) return [];
+export const knessetRoster = cache(
+  (): ResultAsync<KnessetMember[], AppError> =>
+    read(
+      'government.roster',
+      () => supabaseAdmin.rpc('knesset_roster_public'),
+      (data) => (data ?? []).map(memberOf)
+    )
+);
 
-  return data.map((row): KnessetMember => {
+type RpcRow<Name extends keyof Database['public']['Functions']> =
+  Database['public']['Functions'][Name]['Returns'] extends readonly (infer Row)[] ? Row : never;
+
+type RosterRow = RpcRow<'knesset_roster_public'>;
+
+function memberOf(row: RosterRow): KnessetMember {
     const positions = parsePositions(row.positions);
     return {
       personId: Number(row.person_id),
@@ -114,17 +114,23 @@ export const knessetRoster = cache(async (): Promise<KnessetMember[]> => {
             : Number(row.rating_average),
       },
     };
-  });
-});
+}
 
+/** The house's civic figures; `null` before the first roster sync writes a row. */
 export const governmentStats = cache(
-  async (): Promise<GovernmentCivicStats | null> => {
-    if (!hasServiceRole()) return null;
-    const { data, error } = await supabaseAdmin.rpc('government_civic_stats');
-    const row = Array.isArray(data) ? data[0] : data;
-    if (error || !row) return null;
+  (): ResultAsync<GovernmentCivicStats | null, AppError> =>
+    read(
+      'government.stats',
+      () => supabaseAdmin.rpc('government_civic_stats'),
+      (data) => {
+        const row = Array.isArray(data) ? data[0] : data;
+        return row ? statsOf(row) : null;
+      }
+    )
+);
 
-    return {
+function statsOf(row: RpcRow<'government_civic_stats'>): GovernmentCivicStats {
+  return {
       knessetNum: row.knesset_num,
       members: Number(row.members ?? 0),
       factions: Number(row.factions ?? 0),
@@ -141,23 +147,25 @@ export const governmentStats = cache(
       trustScore: asScore(row.trust_score),
       overallScore: asScore(row.overall_score),
     };
-  }
-);
+}
 
-/** The term the roster is currently on; null before the first roster sync. */
-export const currentKnessetNum = cache(async (): Promise<number | null> => {
-  if (!hasServiceRole()) return null;
-  const { data, error } = await supabaseAdmin
-    .from('knesset_persons')
-    .select('knesset_num')
-    .eq('is_current', true)
-    .not('knesset_num', 'is', null)
-    .order('knesset_num', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error || !data) return null;
-  return data.knesset_num;
-});
+/** The term the roster is currently on; `null` before the first roster sync. */
+export const currentKnessetNum = cache(
+  (): ResultAsync<number | null, AppError> =>
+    read(
+      'government.term',
+      () =>
+        supabaseAdmin
+          .from('knesset_persons')
+          .select('knesset_num')
+          .eq('is_current', true)
+          .not('knesset_num', 'is', null)
+          .order('knesset_num', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      (data) => data?.knesset_num ?? null
+    )
+);
 
 const SIDES = new Set(['for', 'against']);
 const asSide = (value: string | null): 'for' | 'against' | null =>
@@ -174,30 +182,16 @@ const asStance = (value: string | null): GovStance | null =>
  * member page prints them together on purpose.
  */
 export const memberMatchedVotes = cache(
-  async (personId: number): Promise<MatchedVote[]> => {
-    if (!hasServiceRole()) return [];
-    const { data, error } = await supabaseAdmin.rpc(
-      'knesset_member_votes_public',
-      { p_person_id: personId }
-    );
-    if (error || !data) return [];
-
-    return data.map((row): MatchedVote => ({
-      voteId: row.vote_id,
-      title: row.title,
-      itemId: Number(row.item_id),
-      voteDate: row.vote_date,
-      publicFor: Number(row.public_for ?? 0),
-      publicAgainst: Number(row.public_against ?? 0),
-      houseFor: Number(row.house_for ?? 0),
-      houseAgainst: Number(row.house_against ?? 0),
-      houseAbstain: Number(row.house_abstain ?? 0),
-      houseAccepted: Boolean(row.house_accepted),
-      publicSide: asSide(row.public_side),
-      houseSide: asSide(row.house_side),
-      memberStance: asStance(row.member_stance),
-    }));
-  }
+  (personId: number): ResultAsync<MatchedVote[], AppError> =>
+    read(
+      'government.memberVotes',
+      () => supabaseAdmin.rpc('knesset_member_votes_public', { p_person_id: personId }),
+      (data) =>
+        (data ?? []).map((row) => ({
+          ...matchedVoteOf(row),
+          memberStance: asStance(row.member_stance),
+        }))
+    )
 );
 
 /**
@@ -206,30 +200,32 @@ export const memberMatchedVotes = cache(
  * both pages print them through one component.
  */
 export const houseMatchedVotes = cache(
-  async (limit = 20): Promise<MatchedVote[]> => {
-    if (!hasServiceRole()) return [];
-    const { data, error } = await supabaseAdmin.rpc('knesset_matched_votes_public', {
-      p_limit: limit,
-    });
-    if (error || !data) return [];
-
-    return data.map((row): MatchedVote => ({
-      voteId: row.vote_id,
-      title: row.title,
-      itemId: Number(row.item_id),
-      voteDate: row.vote_date,
-      publicFor: Number(row.public_for ?? 0),
-      publicAgainst: Number(row.public_against ?? 0),
-      houseFor: Number(row.house_for ?? 0),
-      houseAgainst: Number(row.house_against ?? 0),
-      houseAbstain: Number(row.house_abstain ?? 0),
-      houseAccepted: Boolean(row.house_accepted),
-      publicSide: asSide(row.public_side),
-      houseSide: asSide(row.house_side),
-      memberStance: null,
-    }));
-  }
+  (limit = 20): ResultAsync<MatchedVote[], AppError> =>
+    read(
+      'government.houseVotes',
+      () => supabaseAdmin.rpc('knesset_matched_votes_public', { p_limit: limit }),
+      (data) => (data ?? []).map(matchedVoteOf)
+    )
 );
+
+/** One matched item, as both RPCs return it; the member's stance is the member read's to add. */
+function matchedVoteOf(row: RpcRow<'knesset_matched_votes_public'>): MatchedVote {
+  return {
+    voteId: row.vote_id,
+    title: row.title,
+    itemId: Number(row.item_id),
+    voteDate: row.vote_date,
+    publicFor: Number(row.public_for ?? 0),
+    publicAgainst: Number(row.public_against ?? 0),
+    houseFor: Number(row.house_for ?? 0),
+    houseAgainst: Number(row.house_against ?? 0),
+    houseAbstain: Number(row.house_abstain ?? 0),
+    houseAccepted: Boolean(row.house_accepted),
+    publicSide: asSide(row.public_side),
+    houseSide: asSide(row.house_side),
+    memberStance: null,
+  };
+}
 
 export interface MemberReviewsRead {
   reviewCount: number;
@@ -245,19 +241,18 @@ export interface MemberReviewsRead {
  * Not request-memoised: the viewer is part of the answer, and caching a
  * viewer-shaped read is how one citizen ends up seeing another's row.
  */
-export async function memberReviews(
+export function memberReviews(
   personId: number,
   viewerId: string | null
-): Promise<MemberReviewsRead> {
-  if (!hasServiceRole()) {
-    return { reviewCount: 0, ratingAverage: null, reviews: [] };
-  }
-  const { data, error } = await supabaseAdmin.rpc(
-    'knesset_member_reviews_public',
-    { p_person_id: personId, viewer: viewerId }
+): ResultAsync<MemberReviewsRead, AppError> {
+  return read(
+    'government.reviews',
+    () => supabaseAdmin.rpc('knesset_member_reviews_public', { p_person_id: personId, viewer: viewerId }),
+    (data) => reviewsOf(data ?? [])
   );
-  if (error || !data) return { reviewCount: 0, ratingAverage: null, reviews: [] };
+}
 
+function reviewsOf(data: RpcRow<'knesset_member_reviews_public'>[]): MemberReviewsRead {
   const reviews: GovReview[] = data.map((row) => ({
     id: row.review_id,
     rating: Number(row.rating),
@@ -283,10 +278,14 @@ export async function memberReviews(
   return { reviewCount: published.length, ratingAverage: average, reviews };
 }
 
-/** One member by URL slug, from the roster read. */
-export async function knessetMemberBySlug(
-  slug: string
-): Promise<KnessetMember | null> {
-  const roster = await knessetRoster();
-  return roster.find((member) => member.slug === slug) ?? null;
+/**
+ * One member by URL slug, from the roster read. Not found only when the
+ * roster was read and names no one by that slug; a roster that could not be
+ * read is that failure, never a member who does not exist.
+ */
+export function knessetMemberBySlug(slug: string): ResultAsync<KnessetMember, AppError> {
+  return knessetRoster().andThen((roster) => {
+    const member = roster.find((candidate) => candidate.slug === slug);
+    return member ? ok(member) : err(notFound('Knesset member'));
+  });
 }

@@ -32,9 +32,7 @@ function readBack(
   personId: number,
   userId: string | null
 ): ResultAsync<MemberReviewResponse, AppError> {
-  return ResultAsync.fromSafePromise(memberReviews(personId, userId)).map(
-    (read) => ({ personId, ...read })
-  );
+  return memberReviews(personId, userId).map((read) => ({ personId, ...read }));
 }
 
 export function submitMemberReview(
