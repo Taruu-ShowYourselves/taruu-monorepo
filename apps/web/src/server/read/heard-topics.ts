@@ -1,7 +1,13 @@
 import 'server-only';
 import { cache } from 'react';
 import { ResultAsync } from 'neverthrow';
-import { countHeardTopics, getDiscoveryTownNames, getHeardTopicRowsPage } from '@/lib/supabase/db';
+import {
+  countHeardTopics,
+  getDiscoveryTownNames,
+  getHeardTopicRowsPage,
+  getHeardTownSlugsPage,
+} from '@/lib/supabase/db';
+import { readAllPages } from '@/lib/supabase/pages';
 import { toHeardTopic, type HeardTopic } from '@/lib/living-consensus/heard';
 import { dbError, type AppError } from '@/server/http/errors';
 
@@ -48,4 +54,23 @@ export const heardTopics = cache(
         total,
       }));
     })
+);
+
+/**
+ * How many topics each town has had heard, every topic since the fleet
+ * began; a town the site cannot name is left out.
+ */
+export const heardTowns = cache(
+  (): ResultAsync<ReadonlyMap<string, number>, AppError> =>
+    townNames().andThen((names) =>
+      ResultAsync.fromPromise(
+        readAllPages((from, to) => getHeardTownSlugsPage(from, to)),
+        (cause) => dbError('heard.towns.counts', cause)
+      ).map((slugs) =>
+        slugs.reduce((counts, slug) => {
+          const town = names.get(slug);
+          return town ? counts.set(town, (counts.get(town) ?? 0) + 1) : counts;
+        }, new Map<string, number>())
+      )
+    )
 );

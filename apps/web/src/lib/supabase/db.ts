@@ -1004,6 +1004,36 @@ export async function getLatestClosedVotes(filter: {
   });
 }
 
+/**
+ * A scope's closed votes, the most discussed first: ordered by the comments
+ * the source discussion drew (`vote_sources`, one per vote), so only votes
+ * that came from a public discussion are read. Never a moderated (hidden)
+ * one. Throws on failure.
+ */
+export async function getMostDiscussedClosedVotes(filter: {
+  scope: RecordScope;
+  limit: number;
+}): Promise<(Vote & { options: VoteOption[]; comments: number })[]> {
+  const base = supabaseAdmin
+    .from('votes')
+    .select('*, vote_options (*), vote_sources!inner (comments_count)')
+    .in('status', CLOSED_STATUSES)
+    .is('hidden_at', null);
+  const scoped =
+    filter.scope === 'national'
+      ? base.eq('municipality_id', KNESSET_SCOPE)
+      : base.neq('municipality_id', KNESSET_SCOPE);
+  const { data, error } = await scoped
+    .order('vote_sources(comments_count)', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(filter.limit);
+  if (error) throw error;
+  return (data || []).map((row: any) => {
+    const { vote_options, vote_sources, ...vote } = row;
+    return { ...vote, options: vote_options || [], comments: vote_sources?.comments_count ?? 0 };
+  });
+}
+
 export async function getDecidedVotesWithOptionsPage(
   from: number,
   to: number,
@@ -1240,13 +1270,11 @@ export async function countWatchedSources(): Promise<number> {
 export async function getHeardTownSlugsPage(
   from: number,
   to: number,
-  sinceIso: string
+  sinceIso?: string
 ): Promise<string[]> {
-  const { data, error } = await supabaseAdmin
-    .schema('discovery')
-    .from('topics')
-    .select('municipality_slug')
-    .gte('created_at', sinceIso)
+  let query = supabaseAdmin.schema('discovery').from('topics').select('municipality_slug');
+  if (sinceIso) query = query.gte('created_at', sinceIso);
+  const { data, error } = await query
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .range(from, to);

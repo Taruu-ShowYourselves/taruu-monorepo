@@ -17,6 +17,8 @@ export interface RecordCopy {
   /** When it closes, given the day on the civic clock. */
   readonly closesOn: (day: string) => string;
   readonly ballots: (count: Count) => string;
+  /** The comments the discussion a vote came from drew. */
+  readonly discussed: (count: Count) => string;
   readonly record: string;
   /** The desk with nothing open. */
   readonly deskKicker: string;
@@ -24,6 +26,9 @@ export interface RecordCopy {
   readonly deskNote: string;
   readonly deskEmpty: string;
   readonly archive: BentoLink;
+  /** The most discussed closures, and what ranks them. */
+  readonly discussedKicker: string;
+  readonly discussedNote: string;
 }
 
 export const RECORD_COPY: Record<Locale, RecordCopy> = {
@@ -39,11 +44,15 @@ export const RECORD_COPY: Record<Locale, RecordCopy> = {
     closedOn: (day) => `נסגרה ${day}`,
     closesOn: (day) => `נסגרת ${day}`,
     ballots: (count) => agree('he', count, { one: 'קול אחד', other: `${count.text} קולות` }),
+    discussed: (count) =>
+      agree('he', count, { one: 'תגובה אחת בדיון', other: `${count.text} תגובות בדיון` }),
     record: 'לרשומה',
     deskKicker: 'הרשומה',
     deskTitle: 'אין כרגע הצבעה פתוחה. כך נסגרו האחרונות.',
     deskNote: 'כל הצבעה שנסגרה נשארת ברשומה, גם כשאיש לא ענה עליה.',
     deskEmpty: 'עוד לא נסגרה הצבעה.',
+    discussedKicker: 'נסגרו אחרי הדיון הגדול ביותר',
+    discussedNote: 'ההצבעות שנסגרו, לפי מספר התגובות בדיון הציבורי שממנו עלו.',
     archive: { label: 'כל הרשומה הסגורה', href: 'votes/archive' },
   },
   en: {
@@ -58,11 +67,15 @@ export const RECORD_COPY: Record<Locale, RecordCopy> = {
     closedOn: (day) => `Closed ${day}`,
     closesOn: (day) => `Closes ${day}`,
     ballots: (count) => agree('en', count, { one: 'one ballot', other: `${count.text} ballots` }),
+    discussed: (count) =>
+      agree('en', count, { one: 'one comment in its discussion', other: `${count.text} comments in its discussion` }),
     record: 'The record',
     deskKicker: 'The record',
     deskTitle: 'Nothing is open right now. This is how the latest closed.',
     deskNote: 'Every vote that closes stays on the record, even when nobody answered it.',
     deskEmpty: 'No vote has closed yet.',
+    discussedKicker: 'Closed after the largest discussion',
+    discussedNote: 'The votes that closed, ranked by the comments in the public discussion they came from.',
     archive: { label: 'The whole closed record', href: 'votes/archive' },
   },
 };

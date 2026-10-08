@@ -3,7 +3,12 @@ import { cache } from 'react';
 import { ResultAsync } from 'neverthrow';
 import { KNESSET_SCOPE } from '@sync/shared';
 import type { RecordScope } from '@sync/shared/contracts';
-import { getLatestClosedVotes, getVotesPage, getVoteTownsPage } from '@/lib/supabase/db';
+import {
+  getLatestClosedVotes,
+  getMostDiscussedClosedVotes,
+  getVotesPage,
+  getVoteTownsPage,
+} from '@/lib/supabase/db';
 import { readAllPages } from '@/lib/supabase/pages';
 import type { Vote, VoteOption } from '@/lib/supabase/types';
 import { CLOSED_STATUSES, recordStateOf, type RecordState } from '@/lib/living-consensus/closed';
@@ -19,6 +24,8 @@ export interface RecordEntry {
   readonly closedAt: string | null;
   readonly participants: number;
   readonly state: RecordState;
+  /** The comments its source discussion drew, when it came from one and the read carries it. */
+  readonly discussion?: number;
 }
 
 /** Rows as record entries at `now`; a row that is not on the public record is left out. */
@@ -49,6 +56,30 @@ export const latestClosures = cache(
     ResultAsync.fromPromise(getLatestClosedVotes({ scope, limit }), (cause) =>
       dbError('latestClosures.read', cause)
     ).map((rows) => entriesOf(rows, Date.now()))
+);
+
+/**
+ * A scope's most discussed closures, each with the comments its source
+ * discussion drew, each topic once: the pipeline filed some topics twice
+ * (the same town, title and discussion), so the first of each is kept.
+ */
+export const mostDiscussedClosures = cache(
+  (scope: RecordScope, limit: number, read: number): ResultAsync<readonly RecordEntry[], AppError> =>
+    ResultAsync.fromPromise(getMostDiscussedClosedVotes({ scope, limit: read }), (cause) =>
+      dbError('mostDiscussedClosures.read', cause)
+    ).map((rows) => {
+      const seen = new Set<string>();
+      const once = rows.filter((row) => {
+        const key = JSON.stringify([row.municipality_id, row.title.trim()]);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      const comments = new Map(once.map((row) => [row.id, row.comments]));
+      return entriesOf(once, Date.now())
+        .slice(0, limit)
+        .map((entry) => ({ ...entry, discussion: comments.get(entry.id) ?? 0 }));
+    })
 );
 
 export interface RecordPage {

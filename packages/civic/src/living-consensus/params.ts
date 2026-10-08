@@ -270,6 +270,13 @@ export const LEDGER = {
 export const RECORD_DESK = {
   /** The latest closures it prints: two rows of the desk's three. */
   closures: 6,
+  /** The most discussed closures it prints. */
+  discussed: 4,
+  /**
+   * How many it reads for them: the pipeline filed some topics twice, the
+   * same town, title and discussion, so it reads past the duplicates.
+   */
+  discussedRead: 24,
 } as const;
 
 /** The closed record's pages (/votes/archive): eight rows of the record's three. */

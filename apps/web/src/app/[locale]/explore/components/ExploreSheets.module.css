@@ -65,12 +65,9 @@
   gap: var(--space-4);
 }
 
-.plate {
-  min-block-size: var(--bento-media-min);
-}
-
-.ask {
-  justify-content: flex-end;
+/* With nothing open: the closures the largest discussions led to. */
+.discussed {
+  gap: var(--space-3);
 }
 
 /* ---- the municipal desks ------------------------------------------------ */

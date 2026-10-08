@@ -19,7 +19,10 @@ import {
 import { getActiveVotesWithOptions, countRegisteredUsers } from '@/lib/supabase/db';
 import { localePrefix, navHref, type Locale } from '@/lib/i18n';
 import { ledger } from '@/server/read/ledger';
-import { buildExploreEdition, getMoneyStats } from './data';
+import { heardTowns } from '@/server/read/heard-topics';
+import { closedTowns, latestClosures, mostDiscussedClosures } from '@/server/read/latest-closures';
+import { RECORD_DESK } from '@/lib/living-consensus/params';
+import { buildExploreEdition, getMoneyStats, muniRowsOf } from './data';
 import { ExploreRail } from './components/ExploreRail';
 import { NowDecidingDesk } from './components/NowDecidingDesk';
 import { MuniIndex } from './components/MuniIndex';
@@ -101,11 +104,16 @@ function PulseTile({ area, kind, mark, label, figure, href }: PulseTileProps) {
 export default async function ExplorePage({ params }: ExplorePageProps) {
   const { locale } = await params;
 
-  const [votes, money, registered, reading] = await Promise.all([
+  const [votes, money, registered, reading, heard, closed, discussed, national] = await Promise.all([
     getActiveVotesWithOptions().catch(() => []),
     getMoneyStats().catch(() => null),
     countRegisteredUsers().catch(() => null),
     ledger(),
+    // The record beside the open votes, each a shared read; a failed one prints as withheld.
+    heardTowns().unwrapOr(null),
+    closedTowns().unwrapOr(null),
+    mostDiscussedClosures('municipal', RECORD_DESK.discussed, RECORD_DESK.discussedRead).unwrapOr(null),
+    latestClosures('national', RECORD_DESK.closures).unwrapOr(null),
   ]);
 
   const edition = buildExploreEdition(votes);
@@ -185,11 +193,12 @@ export default async function ExplorePage({ params }: ExplorePageProps) {
             <LedgerLegend locale={locale} />
           </Tile>
         </Sheet>
-      </LiveLedger>
 
-      <NowDecidingDesk locale={locale} topics={edition.nowDeciding} />
-      <MuniIndex locale={locale} rows={edition.muniRows} hasData={edition.hasVotes} />
-      <KnessetStrip locale={locale} topics={edition.knessetTop} />
+        {/* Inside the opening's reading: with nothing open, its side prints the live dispatch. */}
+        <NowDecidingDesk locale={locale} topics={edition.nowDeciding} discussed={discussed} />
+      </LiveLedger>
+      <MuniIndex locale={locale} rows={muniRowsOf(edition.openByTown, heard, closed)} />
+      <KnessetStrip locale={locale} topics={edition.knessetTop} closures={national} />
       <MoneyDesk locale={locale} totalRaisedIls={money?.totalRaisedIls ?? null} />
       <MechanismTiles locale={locale} />
       <JoinDesk locale={locale} />

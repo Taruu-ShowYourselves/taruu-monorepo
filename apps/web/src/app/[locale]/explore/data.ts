@@ -1,12 +1,12 @@
 /**
  * /explore server data layer.
  *
- * One page, one votes query: S3 (now deciding), S4 (municipality index) and
- * S5 (Knesset strip) all derive from the single `getActiveVotesWithOptions()`
- * payload assembled here. The only extra queries are the money aggregates
- * (treasury sum + weekly growth) and the national registration count - both
- * degrade to `null` so the page can print an honest empty edition when the
- * DB is unreachable (build-time prerender in CI, issue #39 pattern).
+ * The open votes come from one `getActiveVotesWithOptions()` payload,
+ * assembled here for S3 (now deciding), S4 (the authorities' open counts)
+ * and S5 (the Knesset strip). The record beside them (heard and closed
+ * counts, the closures, the ledger) comes from the shared reads in
+ * `server/read`; the fund total and the registration count degrade to null
+ * so the page prints a withheld figure, never a fake zero.
  */
 
 import { KNESSET_SCOPE, MUNICIPALITIES } from '@sync/shared';
@@ -23,30 +23,29 @@ export interface NowTopic {
   topic: DeskTopic;
 }
 
-/** One row of the municipality directory (S4). */
+/**
+ * One row of the municipality directory (S4): what the authority holds on
+ * the record. A count is null when its read failed, never a zero.
+ */
 export interface MuniRow {
-  name: string;
-  openVotes: number;
-  ballots: number;
+  readonly name: string;
+  readonly open: number;
+  readonly heard: number | null;
+  readonly closed: number | null;
 }
 
 export interface ExploreEdition {
   /** Hottest municipal topics across all desks, hotness-descending. */
   nowDeciding: NowTopic[];
-  /** Full static municipality list with per-muni aggregates. */
-  muniRows: MuniRow[];
+  /** Each authority's open votes. */
+  openByTown: ReadonlyMap<string, number>;
   /** Top Knesset agenda topics, hotness-descending. */
   knessetTop: NowTopic[];
-  /** False when the votes payload came back empty (no data / DB down). */
-  hasVotes: boolean;
 }
 
 const byHotness = (a: NowTopic, b: NowTopic) =>
   (b.topic.source?.hotness ?? 0) - (a.topic.source?.hotness ?? 0) ||
   b.topic.participantCount - a.topic.participantCount;
-
-const ballotsOf = (topic: DeskTopic) =>
-  topic.options.reduce((sum, o) => sum + o.votes, 0);
 
 /** Split + derive every votes-driven surface from the single payload. */
 export function buildExploreEdition(votes: VoteWithRelations[]): ExploreEdition {
@@ -65,26 +64,30 @@ export function buildExploreEdition(votes: VoteWithRelations[]): ExploreEdition 
   municipal.sort(byHotness);
   knesset.sort(byHotness);
 
-  const perMuni = new Map<string, { openVotes: number; ballots: number }>();
-  for (const { municipality, topic } of municipal) {
-    const bucket = perMuni.get(municipality) ?? { openVotes: 0, ballots: 0 };
-    bucket.openVotes += 1;
-    bucket.ballots += ballotsOf(topic);
-    perMuni.set(municipality, bucket);
-  }
-
-  const muniRows: MuniRow[] = MUNICIPALITIES.map((name) => ({
-    name,
-    openVotes: perMuni.get(name)?.openVotes ?? 0,
-    ballots: perMuni.get(name)?.ballots ?? 0,
-  }));
+  const openByTown = municipal.reduce(
+    (counts, { municipality }) => counts.set(municipality, (counts.get(municipality) ?? 0) + 1),
+    new Map<string, number>()
+  );
 
   return {
     nowDeciding: municipal.slice(0, 8),
-    muniRows,
+    openByTown,
     knessetTop: knesset.slice(0, 3),
-    hasVotes: votes.length > 0,
   };
+}
+
+/** Every authority's row: its open votes, and the topics heard and votes closed there. */
+export function muniRowsOf(
+  openByTown: ReadonlyMap<string, number>,
+  heard: ReadonlyMap<string, number> | null,
+  closed: ReadonlyMap<string, number> | null
+): MuniRow[] {
+  return MUNICIPALITIES.map((name) => ({
+    name,
+    open: openByTown.get(name) ?? 0,
+    heard: heard === null ? null : (heard.get(name) ?? 0),
+    closed: closed === null ? null : (closed.get(name) ?? 0),
+  }));
 }
 
 export interface MoneyStats {

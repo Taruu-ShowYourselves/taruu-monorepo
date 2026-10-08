@@ -9,6 +9,7 @@ import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Cta, Lede, Tag, Title } from '@/components/press/bento/type';
 import { Arrow } from '@/components/press/bento/parts';
+import { RecordCard, type RecordCardEntry } from '@/components/press/bento/RecordCard';
 import type { NowTopic } from '../data';
 import { ShareBar } from './ShareBar';
 import styles from './KnessetStrip.module.css';
@@ -22,7 +23,6 @@ interface KnessetStripCopy {
   kicker: string;
   headline: string;
   headlineRed: string;
-  emptyLede: string;
   emptyLink: string;
   noBallots: string;
   civicVotesWord: string;
@@ -34,7 +34,6 @@ const COPY: Record<Locale, KnessetStripCopy> = {
     kicker: 'המהדורה הארצית · THE NATIONAL DESK',
     headline: 'על סדר היום',
     headlineRed: 'בכנסת.',
-    emptyLede: 'סדר היום הבא של המליאה בהכנה.',
     emptyLink: 'לדסק הארצי',
     noBallots: 'הקלפי האזרחית פתוחה. הקול הראשון שלכם.',
     civicVotesWord: 'קולות אזרחיים',
@@ -44,7 +43,6 @@ const COPY: Record<Locale, KnessetStripCopy> = {
     kicker: 'The National Edition · THE NATIONAL DESK',
     headline: 'On the agenda',
     headlineRed: 'in the Knesset.',
-    emptyLede: 'The plenum’s next agenda is in preparation.',
     emptyLink: 'The national desk',
     noBallots: 'The civic ballot box is open. The first vote is yours.',
     civicVotesWord: 'civic votes',
@@ -56,6 +54,11 @@ interface KnessetStripProps {
   locale: Locale;
   /** Top Knesset agenda topics (max 3). */
   topics: NowTopic[];
+  /**
+   * The national record's latest closures, printed down the rail when no
+   * topic is open; null when the record could not be read.
+   */
+  closures: readonly RecordCardEntry[] | null;
 }
 
 const RAIL = ['a', 'b', 'c'] as const;
@@ -64,20 +67,29 @@ const RAIL = ['a', 'b', 'c'] as const;
  * S5 - על סדר היום בכנסת, as a `notch` band (docs/SITE_BENTO.md §5): the
  * house's plate with the desk's name and the way to /knesset cut into it,
  * and the top three agenda items down the rail. Kept thin - /knesset owns
- * the depth. A rail slot with no item carries the national desk's own
- * standfirst, then the way to the roster.
+ * the depth. With no topic open the rail leads with the national record's
+ * latest closures, each stamped with its state (docs/SITE_BENTO_LIVE.md
+ * §2). A rail slot left over carries the national desk's own standfirst,
+ * then the way to the roster.
  */
-export function KnessetStrip({ locale, topics }: KnessetStripProps) {
+export function KnessetStrip({ locale, topics, closures }: KnessetStripProps) {
   const t = COPY[locale];
   const desk = CIVIC_KNESSET_COPY[locale];
   const house =
     BENTO_COPY[locale].plates.find((plate) => plate.src === KNESSET_PLATE) ??
     BENTO_COPY[locale].rail;
   const shown = topics.slice(0, RAIL.length);
+  // Nothing open: the national record's latest closures take the rail's first slots.
+  const record =
+    topics.length > 0
+      ? []
+      : closures === null
+        ? ([['unreadable', 'paper', <Lede key="l">{BENTO_COPY[locale].unreadable}</Lede>]] as const)
+        : closures
+            .slice(0, RAIL.length)
+            .map((entry) => [entry.id, 'bare', <RecordCard key="r" entry={entry} locale={locale} />] as const);
   const candidates = [
-    ...(topics.length === 0
-      ? ([['notice', 'spot', <Lede key="l">{t.emptyLede}</Lede>]] as const)
-      : []),
+    ...record,
     ['standfirst', 'paper', <Lede key="l">{desk.standfirst}</Lede>] as const,
     [
       'roster',

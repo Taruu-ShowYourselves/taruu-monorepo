@@ -1,11 +1,13 @@
 import Link from 'next/link';
-import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
-import { fieldSrcOf } from '@/components/press/bento/field-src';
-import { RisoField } from '@/components/press/bento/RisoField';
+import { LEDGER_COPY } from '@sync/civic/press/Ledger.copy';
+import { RECORD_COPY } from '@sync/civic/press/Record.copy';
+import { RecordCard, type RecordCardEntry } from '@/components/press/bento/RecordCard';
 import { Sheet } from '@/components/press/bento/Sheet';
-import { Notch, Tile } from '@/components/press/bento/Tile';
-import { Cta, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
+import { Tile } from '@/components/press/bento/Tile';
+import { Cta, Kicker, Lede, Tag, Title } from '@/components/press/bento/type';
+import kit from '@/components/press/bento/Bento.module.css';
+import { LedgerDispatch } from '@/components/press/home/LiveLedger';
 import { AnimateIn } from '@/components/uikit/animate-in';
 import { isMunicipality, municipalityHref } from '@/components/uikit/municipality-link';
 import type { Locale } from '@/lib/i18n';
@@ -28,9 +30,6 @@ interface NowDecidingDeskCopy {
   headline: string;
   headlineRed: string;
   noticeStamp: string;
-  noticeLede: string;
-  noticeNote: string;
-  noticeCta: string;
   footerLink: string;
   /** The side column when four or fewer ballots are live. */
   sideEmpty: string;
@@ -49,9 +48,6 @@ const COPY: Record<Locale, NowDecidingDeskCopy> = {
     headline: 'מכריעים',
     headlineRed: 'עכשיו.',
     noticeStamp: 'הקלפי ריקה כרגע',
-    noticeLede: 'הצבעות חדשות יופיעו כאן ברגע שייפתחו.',
-    noticeNote: 'בקבוצת המייסדים נקבעים הנושאים הבאים.',
-    noticeCta: 'הצטרפו למייסדים',
     footerLink: 'לכל ההצבעות',
     sideEmpty: 'אין עוד הצבעות פתוחות מעבר לאלה.',
   },
@@ -67,9 +63,6 @@ const COPY: Record<Locale, NowDecidingDeskCopy> = {
     headline: 'Deciding',
     headlineRed: 'now.',
     noticeStamp: 'The ballot box is empty right now',
-    noticeLede: 'New ballots appear here the moment they open.',
-    noticeNote: 'The founders’ group sets the next topics.',
-    noticeCta: 'Join the founders',
     footerLink: 'All votes',
     sideEmpty: 'No other ballots are open right now.',
   },
@@ -179,20 +172,28 @@ function CompactRow({ entry, index, locale }: { entry: NowTopic; index: number; 
 interface NowDecidingDeskProps {
   locale: Locale;
   topics: NowTopic[];
+  /**
+   * The most discussed closures, printed when nothing is open; null when
+   * the record could not be read.
+   */
+  discussed: readonly RecordCardEntry[] | null;
 }
 
 /**
  * S3 - מכריעים עכשיו, as a `triptych` band (docs/SITE_BENTO.md §5): the
  * desk's name and the way to every vote in the lead column, the four
  * hottest live municipal ballots in the hero, the next four compact in the
- * side. With nothing open the hero prints the square's plate under the
- * notice and the side carries the founders' ask.
+ * side. With nothing open it leads with the record under its true label
+ * (docs/SITE_BENTO_LIVE.md §2): the hero prints the closures that drew the
+ * largest discussion, each stamped with its state, and the side the topics
+ * heard now, live from the page's ledger.
  */
-export function NowDecidingDesk({ locale, topics }: NowDecidingDeskProps) {
+export function NowDecidingDesk({ locale, topics, discussed }: NowDecidingDeskProps) {
   const t = COPY[locale];
   const leads = topics.slice(0, 4);
   const compacts = topics.slice(4, 8);
-  const square = BENTO_COPY[locale].slab;
+  const record = RECORD_COPY[locale];
+  const ledger = LEDGER_COPY[locale];
 
   return (
     <Sheet composition="triptych" label={`${t.headline} ${t.headlineRed}`} id="now-deciding">
@@ -201,6 +202,7 @@ export function NowDecidingDesk({ locale, topics }: NowDecidingDeskProps) {
         <Title id="now-deciding-headline">
           {t.headline} <span className={sheet.accent}>{t.headlineRed}</span>
         </Title>
+        {topics.length === 0 ? <Tag>{t.noticeStamp}</Tag> : null}
         <Cta href={`${localePrefix(locale)}/votes`} tone="secondary" onward>
           {t.footerLink}
         </Cta>
@@ -208,21 +210,27 @@ export function NowDecidingDesk({ locale, topics }: NowDecidingDeskProps) {
 
       {topics.length === 0 ? (
         <>
-          <Tile area="hero" kind="media" mark={2} className={sheet.plate}>
-            <RisoField
-              src={fieldSrcOf(square.src, square.alt)}
-              alt={square.alt}
-            />
-            <Notch corner="bottom-start" mark={3}>
-              <Tag>{t.noticeStamp}</Tag>
-              <TitleSm as="p">{t.noticeLede}</TitleSm>
-            </Notch>
+          <Tile area="hero" kind="bare" mark={2} className={sheet.discussed}>
+            <Kicker>{record.discussedKicker}</Kicker>
+            <Lede>{record.discussedNote}</Lede>
+            {discussed === null ? (
+              <p className={kit.recordDeskEmpty} role="alert">
+                {BENTO_COPY[locale].unreadable}
+              </p>
+            ) : discussed.length === 0 ? (
+              <p className={kit.recordDeskEmpty}>{record.deskEmpty}</p>
+            ) : (
+              <div className={kit.recordGrid}>
+                {discussed.map((entry) => (
+                  <RecordCard key={entry.id} entry={entry} locale={locale} />
+                ))}
+              </div>
+            )}
           </Tile>
-          <Tile area="side" kind="spot" mark={4} className={sheet.ask}>
-            <TitleSm as="p">{t.noticeNote}</TitleSm>
-            <Cta href={WHATSAPP_FOUNDERS_LINK} tone="secondary" external onward>
-              {t.noticeCta}
-            </Cta>
+          <Tile area="side" kind="paper" mark={3}>
+            <Kicker>{ledger.dispatchKicker}</Kicker>
+            <Lede>{ledger.dispatchNote}</Lede>
+            <LedgerDispatch locale={locale} />
           </Tile>
         </>
       ) : (

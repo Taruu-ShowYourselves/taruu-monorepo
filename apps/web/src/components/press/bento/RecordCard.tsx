@@ -14,6 +14,8 @@ export interface RecordCardEntry {
   readonly closedAt: string | null;
   readonly participants: number;
   readonly state: RecordState;
+  /** The comments its source discussion drew, printed when the read carries it. */
+  readonly discussion?: number;
 }
 
 /**
@@ -42,6 +44,9 @@ export function RecordCard({ entry, locale }: { readonly entry: RecordCardEntry;
       <footer className={styles.recordFoot}>
         {entry.state === 'unanswered' ? null : (
           <span className={styles.recordBallots}>{t.ballots(countOf(entry.participants, locale))}</span>
+        )}
+        {entry.discussion === undefined ? null : (
+          <span className={styles.recordBallots}>{t.discussed(countOf(entry.discussion, locale))}</span>
         )}
         <Link href={`${localePrefix(locale)}/votes/${entry.id}`} className={styles.recordLink}>
           {t.record}
