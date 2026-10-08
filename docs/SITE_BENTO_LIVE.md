@@ -261,7 +261,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 12a | /knesset's last sittings as a closed day order, each item's public state beside the plenum's roll call | civic | done: 8c6404e |
 | 12b | LiveVoteWidget's newest closure, and the launch date the copy still prints as future (About, WhatIsTaruu, coin, FAQ) | civic | done: f9eacb1 |
 | 12c | /dashboard's town record: the town's latest closures beside its open ballots, and a failed read printed as one | civic | done: b525937 |
-| 13 | The mechanism's five steps as a scroll story on /how-it-works (GSAP + ScrollTrigger) | explain | |
+| 13 | The mechanism's five steps as a scroll story on /how-it-works (GSAP + ScrollTrigger) | explain | done: 80dc293 |
 | 14 | The foot's socials; the ticker fed from the ledger; the bar's dateline and edition | chrome | |
 | 15 | /pitchdeck: the question scene, the thesis line, the municipal and Knesset evidence panels | explain | |
 | 16 | Remaining parity: store descriptions, the sign-in list, scroll reveals | pages | |
