@@ -251,7 +251,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 7 | /votes/archive prints every closed vote, paged and narrowed by the URL, each stamped by the kit's RecordCard; the votes API carries each vote's `recordState` | civic | done: 8e62f7d |
 | 7b | The /votes list and the town page's Closed tab print the kit's RecordCard from `recordState`, never a leading option on a vote nobody answered | civic | done: 657fea4 |
 | 7c | /votes prints the edition's count from a read of the whole record, not the API's page of 100, and its closed filter leads to the archive; /government's "decided" rail counts decisions, not closures | civic | done: 738da88 |
-| 8 | Heard topics on /feed and each town's Topics tab | civic | |
+| 8 | Heard topics on /feed and each town's Topics tab | civic | done: d7dc95f |
 | 9 | Live events dashboard (`Dialog`, `#live-dashboard`, portal inside the stage) and the bar's live link | chrome | |
 | 10 | Town finder (`Command`) in the bar; town cards (`Popover`) on the map | chrome | |
 | 11 | /explore: most discussed closures and heard topics, town counts, Knesset strip, the sticky section index | civic | |
