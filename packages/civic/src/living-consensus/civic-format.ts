@@ -92,6 +92,25 @@ export function formatCivicDay(iso: string, locale: Locale): string | null {
   );
 }
 
+/**
+ * "יום רביעי · 08.10.26" / "Wednesday · 08.10.26" - the paper's dateline: the
+ * day a moment falls on in the town, its weekday and its date.
+ */
+export function formatCivicDateline(iso: string, locale: Locale): string | null {
+  const at = Date.parse(iso);
+  if (!Number.isFinite(at)) return null;
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: CIVIC_TIME_ZONE }).format(at);
+  const date = new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit',
+    timeZone: CIVIC_TIME_ZONE,
+  })
+    .format(at)
+    .replace(/\//g, '.');
+  return `${weekday} · ${date}`;
+}
+
 /** "18:52" - the hour a reading was taken, on the civic clock. */
 export function formatCivicTime(iso: string, locale: Locale): string | null {
   const at = Date.parse(iso);

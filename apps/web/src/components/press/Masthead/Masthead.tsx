@@ -9,7 +9,8 @@ import { NewsButton } from '@/components/press/NewsButton';
 import { useAuth } from '@/providers/AuthProvider';
 import type { Locale } from '@/lib/i18n';
 import styles from './Masthead.module.css';
-import { CIVIC_TIME_ZONE, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
+import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
+import { formatCivicDateline } from '@sync/civic/living-consensus/civic-format';
 import { localePath, localePrefix, localeSwitchPath, navHref } from '@/lib/i18n';
 import { AccountCluster, MoreMenu, type AccountClasses, type MoreMenuClasses } from './navParts';
 
@@ -66,24 +67,6 @@ const ACCOUNT_CLASSES: AccountClasses = {
  * Edition dateline in the locale's own convention (Israel time), e.g.
  * "יום חמישי · 23.07.26" / "Thursday · 23.07.26".
  */
-function formatDateline(date: Date, locale: Locale): string {
-  const intlLocale = locale === 'he' ? 'he-IL' : 'en-GB';
-  const weekday = new Intl.DateTimeFormat(intlLocale, {
-    weekday: 'long',
-    timeZone: CIVIC_TIME_ZONE,
-  }).format(date);
-  const dmy = new Intl.DateTimeFormat(intlLocale, {
-    day: '2-digit',
-    month: '2-digit',
-    year: '2-digit',
-    timeZone: CIVIC_TIME_ZONE,
-  }).format(date);
-  const dmyDotted = dmy.replace(/\//g, '.');
-  return locale === 'he'
-    ? `יום ${weekday.replace(/^יום /, '')} · ${dmyDotted}`
-    : `${weekday} · ${dmyDotted}`;
-}
-
 export function Masthead({ locale = 'he', liveDashboardHref, compact = false, overlay = false }: MastheadProps) {
   const t = MASTHEAD_COPY[locale];
   const { isAuthenticated } = useAuth();
@@ -171,7 +154,7 @@ export function Masthead({ locale = 'he', liveDashboardHref, compact = false, ov
         {/* Edition ears */}
         <div className={styles.ears}>
           {/* suppressHydrationWarning: server and client may straddle midnight */}
-          <span suppressHydrationWarning>{formatDateline(new Date(), locale)}</span>
+          <span suppressHydrationWarning>{formatCivicDateline(new Date().toISOString(), locale)}</span>
           <span>{t.edition}</span>
           <span>
             {/* Region and separator are the droppable half: on a phone they

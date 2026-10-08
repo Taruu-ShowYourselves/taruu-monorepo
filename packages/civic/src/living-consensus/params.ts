@@ -261,6 +261,8 @@ export const LEDGER = {
   weekDays: 7,
   mapDays: CIVIC_VOTES.record.windowDays,
   dispatch: 8,
+  /** The newest heard topics the chrome's ticker runs between its figures. */
+  tickerHeard: 3,
   pollSeconds: 30,
   /** A failing poll waits twice as long each time, up to this. */
   pollMaxSeconds: 240,

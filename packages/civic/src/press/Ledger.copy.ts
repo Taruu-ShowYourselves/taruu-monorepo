@@ -38,6 +38,20 @@ export interface LedgerCopy {
   readonly closed: (count: Count) => string;
   readonly record: BentoLink;
   readonly mapEmpty: string;
+  /** The chrome's strip: the reading's day and hour, then its lines. */
+  readonly ticker: TickerCopy;
+}
+
+export interface TickerCopy {
+  /** The strip's name for assistive tech. */
+  readonly label: string;
+  readonly flag: string;
+  /** The hour the reading was taken, as the edition. */
+  readonly edition: (time: string) => string;
+  /** The ballot box as the reading finds it. */
+  readonly open: (count: Count) => string;
+  /** A topic just heard, with its town. */
+  readonly heardIn: (town: string, title: string) => string;
 }
 
 export const LEDGER_COPY: Record<Locale, LedgerCopy> = {
@@ -65,6 +79,16 @@ export const LEDGER_COPY: Record<Locale, LedgerCopy> = {
       agree('he', count, { one: 'הצבעה אחת נסגרה', other: `${count.text} הצבעות נסגרו` }),
     record: { label: 'לרשומה הסגורה', href: 'votes/archive' },
     mapEmpty: 'אין עדיין עיר על המפה.',
+    ticker: {
+      label: 'הרשומה החיה',
+      flag: 'חי',
+      edition: (time) => `מהדורה חיה · ${time}`,
+      open: (count) =>
+        count.value === 0
+          ? 'אין כרגע הצבעה פתוחה'
+          : agree('he', count, { one: 'הצבעה אחת פתוחה עכשיו', other: `${count.text} הצבעות פתוחות עכשיו` }),
+      heardIn: (town, title) => `נשמע ב${town}: ${title}`,
+    },
   },
   en: {
     standfirst:
@@ -89,5 +113,15 @@ export const LEDGER_COPY: Record<Locale, LedgerCopy> = {
     closed: (count) => agree('en', count, { one: 'one vote closed', other: `${count.text} votes closed` }),
     record: { label: 'The closed record', href: 'votes/archive' },
     mapEmpty: 'No town is on the map yet.',
+    ticker: {
+      label: 'The live record',
+      flag: 'LIVE',
+      edition: (time) => `Live edition · ${time}`,
+      open: (count) =>
+        count.value === 0
+          ? 'No vote is open right now'
+          : agree('en', count, { one: 'one vote open now', other: `${count.text} votes open now` }),
+      heardIn: (town, title) => `Heard in ${town}: ${title}`,
+    },
   },
 };

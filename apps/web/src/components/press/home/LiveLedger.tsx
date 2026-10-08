@@ -1,7 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { press } from '@sync/design-tokens/press';
 import { CIVIC_CATEGORY_LABELS } from '@sync/shared';
@@ -22,9 +31,18 @@ import { MunicipalityLink } from '@/components/uikit/municipality-link';
 import { useMotionAllowed } from '@/components/press/bento/motion';
 import styles from './Home.module.css';
 
-const LedgerContext = createContext<Ledger | null>(null);
+/** The page's one live reading, and the way a nested surface lays its server reading in. */
+interface LedgerHold {
+  readonly ledger: Ledger | null;
+  /** Lays a reading in while the hold has none; never over one it holds. */
+  readonly seed: (reading: Ledger) => void;
+}
 
-const useLedger = (): Ledger | null => useContext(LedgerContext);
+// Undefined is "no provider here"; a provider with no reading yet holds null.
+const LedgerContext = createContext<LedgerHold | undefined>(undefined);
+
+/** The page's one live reading; null while there is none. */
+export const useLedger = (): Ledger | null => useContext(LedgerContext)?.ledger ?? null;
 
 /** The wait before the next reading: the poll's length, doubled per failure up to its cap. */
 const nextReadMs = (failures: number): number =>
@@ -33,14 +51,24 @@ const nextReadMs = (failures: number): number =>
     maxMs: LEDGER.pollMaxSeconds * 1000,
   });
 
+/** The later of two readings by when each was taken; the held one when it is not older. */
+const later = (held: Ledger | null, next: Ledger): Ledger =>
+  held !== null && Date.parse(held.at) >= Date.parse(next.at) ? held : next;
+
 /**
  * One live reading of the ledger for everything inside it
  * (docs/SITE_BENTO_LIVE.md §3): the server's reading first, then
  * `/api/ledger` every `LEDGER.pollSeconds` while the tab is visible, read
  * again on return, and twice as long after each failure. A failed or
- * malformed read keeps the last reading; with no reading at all (the server
- * could not take one, or a surface opened without one) the first read goes
- * out at once.
+ * malformed read keeps the last reading, and a reading older than the one
+ * held never replaces it; with no reading at all the first read goes out
+ * at once.
+ *
+ * There is one per page: the chrome holds it, and a surface that wraps itself
+ * in its own `LiveLedger` with a server reading adopts the chrome's, printing
+ * its server reading until the chrome has one and laying it in if the chrome
+ * has none yet. So the ticker, the page and the events dialog read one
+ * reading, polled once.
  */
 export function LiveLedger({
   initial,
@@ -49,9 +77,45 @@ export function LiveLedger({
   readonly initial: Ledger | null;
   readonly children: ReactNode;
 }) {
+  const outer = useContext(LedgerContext);
+  return outer ? (
+    <AdoptedLedger outer={outer} initial={initial}>
+      {children}
+    </AdoptedLedger>
+  ) : (
+    <OwnedLedger initial={initial}>{children}</OwnedLedger>
+  );
+}
+
+/** A surface inside a page's reading: it prints the page's, its own server reading until there is one. */
+function AdoptedLedger({
+  outer,
+  initial,
+  children,
+}: {
+  readonly outer: LedgerHold;
+  readonly initial: Ledger | null;
+  readonly children: ReactNode;
+}) {
+  const { ledger, seed } = outer;
+  useEffect(() => {
+    if (initial) seed(initial);
+  }, [initial, seed]);
+  const hold = useMemo(() => ({ ledger: ledger ?? initial, seed }), [ledger, initial, seed]);
+  return <LedgerContext.Provider value={hold}>{children}</LedgerContext.Provider>;
+}
+
+/** The page's reading: held here and polled from here alone. */
+function OwnedLedger({ initial, children }: { readonly initial: Ledger | null; readonly children: ReactNode }) {
   const [ledger, setLedger] = useState(initial);
   // Whether it opened with no reading: fixed at mount, like the reading it replaces.
   const [startsEmpty] = useState(initial === null);
+  // A surface's server reading laid in before the first read went out.
+  const seeded = useRef(false);
+  const seed = useCallback((reading: Ledger) => {
+    seeded.current = true;
+    setLedger((held) => held ?? reading);
+  }, []);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -68,7 +132,7 @@ export function LiveLedger({
         const body: unknown = response.ok ? await response.json() : null;
         if (!isLedger(body)) throw new Error('not a ledger reading');
         failures = 0;
-        if (live) setLedger((held) => (held?.at === body.at ? held : body));
+        if (live) setLedger((held) => later(held, body));
       } catch {
         failures += 1;
       }
@@ -78,7 +142,8 @@ export function LiveLedger({
       if (document.hidden) clearTimeout(timer);
       else schedule(0);
     };
-    schedule(startsEmpty ? 0 : nextReadMs(0));
+    // A nested surface's effect runs before this one, so a seeded page waits a poll.
+    schedule(startsEmpty && !seeded.current ? 0 : nextReadMs(0));
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       live = false;
@@ -87,7 +152,8 @@ export function LiveLedger({
     };
   }, [startsEmpty]);
 
-  return <LedgerContext.Provider value={ledger}>{children}</LedgerContext.Provider>;
+  const hold = useMemo(() => ({ ledger, seed }), [ledger, seed]);
+  return <LedgerContext.Provider value={hold}>{children}</LedgerContext.Provider>;
 }
 
 /** One figure of the reading, counting to the latest; withheld while there is no reading. */

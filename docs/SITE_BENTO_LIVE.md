@@ -74,7 +74,7 @@ Existing reads carry the record; one read is new.
 | `closedBallots` / `/api/civic-record` | unchanged; valid on production since `votes.category` and `votes.opened_at` were migrated. It is a scope's 30-day record, not the archive; the archive reads `listVotes` |
 | Knesset (`getKnessetItemsByVoteIds`, `houseMatchedVotes`, `memberMatchedVotes`) | unchanged |
 | `server/read/heard-topics.ts` (new) | server-only, service role, projects the fields in §2, paged, newest first, by town |
-| `server/read/ledger.ts` (new, from the legacy CivicSignalMap reads) | one timestamped response that carries the readout (towns heard from, topics heard this week and in all, votes closed, Knesset items, sources watched), the map's classes and the newest dispatch page together, so figures, map and dispatch never disagree. Counts are `head` counts, never row scans. The server caches it for 30 s; the client polls `/api/ledger` every 30 s, pauses while the tab is hidden, and backs off on failure |
+| `server/read/ledger.ts` (new, from the legacy CivicSignalMap reads) | one timestamped response that carries the readout (towns heard from, topics heard this week and in all, votes closed, Knesset items, sources watched), the map's classes and the newest dispatch page together, so figures, map and dispatch never disagree. Counts are `head` counts, never row scans. The server caches it for 30 s; the client polls `/api/ledger` every 30 s, pauses while the tab is hidden, and backs off on failure. One reading per page: the chrome holds it (`LiveLedger`, the only poller), a surface with a server reading adopts it and seeds it while it is empty, and a reading older than the one held never replaces it. The chrome's ticker, the foot's ballot-box flag, the page's figures and the events dialog all read it |
 
 ### 3.1 Geography
 
@@ -285,3 +285,4 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | codex (gpt-6-astra) | §2 record rule, §3 reads, §5 geometry, §6 motion, §7 components, §8 order | 2026-10-08 | incorporated |
 | codex (gpt-6-astra) | §3.1 geography: one registry, Wikidata source, matching, position matching | 2026-10-08 | incorporated |
 | codex (gpt-6-astra) | §3 `/api/votes` scope and phase, server paging of /votes | 2026-10-08 | incorporated |
+| codex (gpt-6-astra) | §3 one live reading per page: the chrome's ticker and nested `LiveLedger` providers | 2026-10-08 | incorporated |

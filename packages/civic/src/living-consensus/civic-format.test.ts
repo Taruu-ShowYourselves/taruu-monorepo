@@ -5,6 +5,7 @@ import {
   formatCivicDate,
   formatCivicClock,
   formatCivicDay,
+  formatCivicDateline,
   formatCivicTime,
   formatRelative,
   formatCount,
@@ -42,6 +43,13 @@ describe('civic format', () => {
   it('says the hour a reading was taken on the civic clock, whatever the device zone', () => {
     expect(formatCivicTime('2026-10-07T21:39:00.000Z', 'he')).toBe('0:39');
     expect(formatCivicTime('never', 'he')).toBeNull();
+  });
+
+  it('prints the dateline on the civic clock, a late UTC evening already the next day in town', () => {
+    // 21:39 UTC on Wednesday 7 October is 00:39 on Thursday 8 October in Israel.
+    expect(formatCivicDateline('2026-10-07T21:39:00.000Z', 'he')).toBe('יום חמישי · 08.10.26');
+    expect(formatCivicDateline('2026-10-07T21:39:00.000Z', 'en')).toBe('Thursday · 08.10.26');
+    expect(formatCivicDateline('never', 'en')).toBeNull();
   });
 
   it('runs the civic clock to the second, on a 24-hour face, whatever the device zone', () => {

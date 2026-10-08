@@ -1,21 +1,26 @@
 import Link from 'next/link';
 import { CONTACT_EMAIL, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { INTRO_COPY } from '@sync/civic/press/Intro.copy';
+import { INTRO_SOCIALS } from '@sync/civic/press/socials';
 import { COLOPHON_COPY } from '@/components/press/sections/Colophon.copy';
 import { SubscribeForm } from '@/components/press/sections/SubscribeForm';
 import { CountdownClock } from '@/components/press/Countdown/Countdown';
+import { SocialMark } from '@/components/uikit/social-mark';
 import { hasLaunched } from '@/lib/launch';
 import { localePath, navHref, type Locale } from '@/lib/i18n';
 import { fieldSrcOf } from './field-src';
 import { RisoField } from './RisoField';
 import { Sheet } from './Sheet';
 import { Tile } from './Tile';
+import { LedgerOpenFlag } from './LedgerTicker';
 import { Arrow } from './parts';
 import styles from './Bento.module.css';
 
 /**
  * The colophon as a band (docs/SITE_BENTO.md §3): the subscribe ask with its
- * clock, the imprint, the site's links in two groups and the legal line, set
+ * clock, the imprint with the paper's social accounts, the site's links in
+ * two groups and the legal line, set
  * in a `ribbon` so it reads as a page of its own rather than a template's
  * four columns. Every word is the Colophon's.
  */
@@ -40,7 +45,7 @@ export function BentoFoot({ locale }: { readonly locale: Locale }) {
           </h2>
           <div className={styles.footForm}>
             {launched ? (
-              <span className={styles.footLive}>{t.liveFlag}</span>
+              <LedgerOpenFlag locale={locale} className={styles.footLive} />
             ) : (
               <CountdownClock locale={locale} />
             )}
@@ -59,6 +64,20 @@ export function BentoFoot({ locale }: { readonly locale: Locale }) {
             {t.foundersCta}
             <Arrow />
           </a>
+          <nav className={styles.footSocials} aria-label={INTRO_COPY[locale].socialsAria}>
+            {INTRO_SOCIALS.map((social) => (
+              <a
+                key={social.href}
+                href={social.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={social.label}
+                className={styles.footSocial}
+              >
+                <SocialMark glyph={social.icon} fillClassName={styles.footSocialFill} />
+              </a>
+            ))}
+          </nav>
           <p className={styles.footContact}>
             {t.contactLabel} <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
           </p>
