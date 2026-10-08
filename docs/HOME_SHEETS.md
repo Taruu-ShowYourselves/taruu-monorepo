@@ -159,17 +159,22 @@ parallax go, and with them its fetch of `/api/votes`.
 | # | Area | Kind | P | Carries |
 | - | ---- | ---- | - | ------- |
 | 1 | head | bare | 2, 3 | kicker, the claim as the headline, its door (the reader's town, or the Knesset) |
-| 2 | strip | paper | 12 | the house's score on the five axes its read carries (`governmentStats`: representation, engagement, cooperation, trust, overall), each measured or printed unmeasured |
-| 3 | foot | paper | 11 | the busiest authorities (`municipalityCivicStats`): town, its score or unmeasured, its open topics |
-| 4 | tall | media | 5, 13 | the Knesset plate as a riso field, the house's evidence on an arc: items matched, items agreed, ballots counted |
+| 2 | strip | paper | 12 | the house's score on the five axes its read carries (`governmentStats`): the overall, the two it rests on (representation, trust), then the public's context (engagement, agreement); each a column run from zero, or an empty track under the unmeasured word |
+| 3 | foot | paper | 11 | the busiest authorities (`municipalityCivicStats`, most open topics, then most residents, the Knesset excluded): town, its score or unmeasured, the first row's open topics |
+| 4 | tall | media | 5, 8, 13 | the Knesset plate as a riso field; set into it as a glass inset, the house's evidence on an arc: items matched, items agreed, ballots counted |
 
 **No sample value.** An unmeasured score prints as unmeasured, never as a
-demonstration value, and with no authority read no town is named. The
-sheet prints from the composer's measured parts
-(`packages/civic/src/press/score-cards.ts`): the busiest authorities as
-read, and the house's axes as read. The composer's full card set, with
-its stamped demonstration, stays as the diffusion canvas uses it
-(§7). `data-thesis-metric` stays on the figures.
+demonstration value, and with no authority read no town is named; a read
+that fails says so in its tile. The sheet's selections are pure
+(`apps/web/src/components/press/home/score-sheet.ts`: `houseAxes`,
+`busiestAuthorities`), and it prints through three kit parts:
+`ScoreColumns` (P12 on the signed scale, the profiles' track geometry),
+`PlanList` (P11, one link per row) and `Inset` (P8, a glass card set into
+a media tile at a logical corner, `data-at`, never `data-corner`, which
+names notches). The composer's full card set
+(`packages/civic/src/press/score-cards.ts`), with its stamped
+demonstration, stays as the diffusion canvas uses it (§7).
+`data-thesis-metric` stays on the figures.
 
 ### 3.5 `map-desk`: `notch`
 
@@ -198,6 +203,8 @@ covers a pin.
 - A client desk's first render does not depend on the browser: storage,
   the hash and position apply in effects.
 - No horizontal scroll at 390 px; nothing clipped.
+- A signed score prints through `ScoreText` (`<bdi>`), so a Hebrew line
+  keeps its sign before its digits.
 - The runtime hooks stay where they are read: `data-section`
   (analytics, the canvas census), `data-locality-gate` (the GeoGate),
   `data-nav-reveal` (the masthead), `data-thesis-metric` (the intro),
@@ -242,6 +249,10 @@ film's captures, which show the desks, are retaken.
   unmeasured cards carry a stamped demonstration value on the busiest
   towns' names. Whether the canvas drops it too is decided on the
   canvas's own branch.
+- The intro's stages (`CinematicIntro/stages/`: the mandate stage, the
+  opening mandate sheet, `MandateSheet`) have no reader on the site. The
+  mandate is legacy content the owner asked back; whether it returns as
+  a sheet of its own or the tree goes is the owner's call.
 
 ## 8. Second opinion
 

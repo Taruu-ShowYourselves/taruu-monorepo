@@ -3,19 +3,16 @@ import { DESK_TABS_COPY } from '@sync/civic/press/DeskTabs.copy';
 import { HOW_TO_JOIN_COPY } from '@sync/civic/press/HowToJoin.copy';
 import { MAP_COPY } from '@sync/civic/press/IsraelMap.copy';
 import { LOCALITY_DESK_COPY } from '@sync/civic/press/LocalityDesk.copy';
-import { STAGE_COPY } from '@sync/civic/press/BeatStages.copy';
-import { BeatScoresStage } from '@/components/press/CinematicIntro/stages/BeatStages';
-import { FRONT_PAGE_CHAPTERS } from '@/components/press/CinematicIntro/thesisBeats';
 import { LocalityDesk } from '@/components/press/GeoGate/LocalityDesk';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
+import { ScoreSheet } from '@/components/press/home/ScoreSheet';
 import type { Locale } from '@/lib/i18n';
 import { DeskTabs } from './DeskTabs';
 import { HowToJoin } from './HowToJoin';
 import { IsraelMapDesk } from './IsraelMapDesk';
 import { KnessetDesk } from './KnessetDesk';
 import { localPanelFor } from './localPanel';
-import { ThesisChapters } from './ThesisChapters';
 
 /**
  * The front page's running order under its opening screen: the tabbed desk,
@@ -61,23 +58,10 @@ export function HomeDesks({
       {desk(HOW_TO_JOIN_COPY[locale].headline, <HowToJoin locale={locale} />)}
       {/* One claim stays on the front page: the score. It is the claim
           the desks themselves cannot make - that all of this adds up to
-          a number the authority carries into the next election - and it
-          stands on the live score field. The other three chapters print
-          on /how-it-works, where the argument runs in full. */}
-      {desk(
-        STAGE_COPY[locale].scoresKicker,
-        <ThesisChapters
-          locale={locale}
-          chapters={FRONT_PAGE_CHAPTERS}
-          section="claim"
-          backdrops={[
-            {
-              node: <BeatScoresStage key="scores" locale={locale} />,
-              stacked: true,
-            },
-          ]}
-        />
-      )}
+          a number the authority carries into the next election - printed
+          from the reads (docs/HOME_SHEETS.md §3.4). The other three
+          chapters print on /how-it-works, where the argument runs in full. */}
+      <ScoreSheet locale={locale} />
       {/* The live map closes the evidence: every open municipal topic
           pinned to its town, the country answering the score above it. */}
       {desk(MAP_COPY[locale].headline, <IsraelMapDesk locale={locale} />)}

@@ -1,0 +1,42 @@
+/* The chapter's door into the product: the house red slab. */
+.cta {
+  margin-block-start: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.7em 1.5em;
+  background: var(--np-red);
+  color: var(--np-paper);
+  font-family: var(--np-font-mono);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  border-radius: var(--np-radius-card);
+  box-shadow: var(--np-shadow-float);
+  transition:
+    background-color var(--np-dur-snap) var(--np-ease),
+    transform var(--np-dur-snap) var(--np-ease);
+}
+
+.cta:hover,
+.cta:focus-visible {
+  background: var(--np-ink);
+  transform: translateY(-1px);
+}
+
+.cta:focus-visible {
+  outline: var(--np-rule) solid var(--np-red);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta {
+    transition: background-color var(--np-dur-snap) var(--np-ease);
+  }
+
+  .cta:hover,
+  .cta:focus-visible {
+    transform: none;
+  }
+}

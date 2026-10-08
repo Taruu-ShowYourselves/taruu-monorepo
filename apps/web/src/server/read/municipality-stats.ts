@@ -1,6 +1,21 @@
 import 'server-only';
 import { cache } from 'react';
+import { ResultAsync } from 'neverthrow';
+import type { MunicipalityCivicStats } from '@sync/shared/contracts';
 import { getMunicipalityCivicStats } from '@/lib/supabase/db';
+import { dbError, type AppError } from '@/server/http/errors';
+
+/**
+ * Every municipality's civic stats as a Result, memoised for one request: a
+ * panel that prints them says it could not read them when the read fails,
+ * never that no authority exists (docs/SITE_BENTO_LIVE.md §2).
+ */
+export const municipalityCivicStatsRead = cache(
+  (): ResultAsync<MunicipalityCivicStats[], AppError> =>
+    ResultAsync.fromPromise(getMunicipalityCivicStats(), (cause) =>
+      dbError('municipalityCivicStats.read', cause)
+    )
+);
 
 /**
  * Every municipality's civic stats, memoised for the lifetime of one request.
@@ -14,6 +29,6 @@ import { getMunicipalityCivicStats } from '@/lib/supabase/db';
  * prerender with no service-role key (#39) prints a desk with no dial, not
  * a failed page.
  */
-export const municipalityCivicStats = cache(() =>
-  getMunicipalityCivicStats().catch(() => [])
+export const municipalityCivicStats = cache(
+  (): Promise<MunicipalityCivicStats[]> => municipalityCivicStatsRead().unwrapOr([])
 );

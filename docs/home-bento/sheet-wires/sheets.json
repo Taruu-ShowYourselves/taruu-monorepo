@@ -573,16 +573,16 @@
           "kind": "paper",
           "mark": 2,
           "primitive": 12,
-          "content": "the house's score on its five axes, each measured or printed unmeasured; never a sample value",
+          "content": "the house's score on its five axes: the overall, the two it rests on, then the public's context; each a column run from zero, or an empty track printed unmeasured; never a sample value",
           "parts": [
             {
               "t": "bars",
               "labels": [
+                "overall",
                 "representation",
-                "engagement",
-                "cooperation",
                 "trust",
-                "overall"
+                "engagement",
+                "agreement"
               ]
             }
           ]
@@ -592,12 +592,12 @@
           "kind": "paper",
           "mark": 3,
           "primitive": 11,
-          "content": "the busiest authorities: town pill, its score or unmeasured, its open topics",
+          "content": "the busiest authorities: town pill, its score or unmeasured; the first row expanded with its open topics",
           "parts": [
             {
               "t": "list",
               "rows": 3,
-              "expanded": false
+              "expanded": true
             }
           ]
         },
@@ -606,7 +606,7 @@
           "kind": "media",
           "mark": 4,
           "primitive": 13,
-          "content": "the Knesset plate as a riso field, the house's evidence on an arc: items matched, items agreed, ballots counted",
+          "content": "the Knesset plate as a riso field; set into it as a glass inset (P8), the house's evidence on an arc: items matched, items agreed, ballots counted",
           "parts": [
             {
               "t": "plate",

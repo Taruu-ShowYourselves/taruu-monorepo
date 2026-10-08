@@ -7,5 +7,4 @@ export { KnessetAgenda } from './KnessetAgenda';
 export { ActNow } from './ActNow';
 export { Colophon } from './Colophon';
 export { IsraelMapDesk } from './IsraelMapDesk';
-export { ThesisChapters } from './ThesisChapters';
 export { FrontPageLead } from './FrontPageLead';

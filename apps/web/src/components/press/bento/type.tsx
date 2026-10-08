@@ -108,3 +108,5 @@ export function Action({
 
 /** The class an existing control takes to print as a kit action; pair it with `data-tone`. */
 export const ctaClass = styles.cta;
+/** The title's type, for a headline set with stressed chips (`Headline as="h2"`). */
+export const titleClass = styles.title;

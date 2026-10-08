@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { getStoredMunicipality, LOCALITY_EVENT } from '@/lib/locality';
+import type { CtaTone } from '@/components/press/bento/type';
 import { localePrefix } from '@/lib/i18n';
 import type { Locale } from '@/lib/i18n';
 import { CHAPTER_CTA_COPY, chapterDoor, type ChapterCtaKind } from './ChapterCta.copy';
-import styles from './ThesisChapters.module.css';
+import styles from './ChapterCta.module.css';
 
 /**
  * A chapter's way into the product - each claim ends with the door to the
@@ -19,7 +20,18 @@ import styles from './ThesisChapters.module.css';
  * after mount and follows the locality desk live.
  */
 
-export function ChapterCta({ kind, locale = 'he' }: { kind: ChapterCtaKind; locale?: Locale }) {
+export function ChapterCta({
+  kind,
+  locale = 'he',
+  className,
+  tone,
+}: {
+  kind: ChapterCtaKind;
+  locale?: Locale;
+  /** A sheet that sets the door as the kit's action passes its class and tone. */
+  className?: string;
+  tone?: CtaTone;
+}) {
   const t = CHAPTER_CTA_COPY[locale];
   const [town, setTown] = useState<string | null>(null);
 
@@ -34,7 +46,7 @@ export function ChapterCta({ kind, locale = 'he' }: { kind: ChapterCtaKind; loca
   const href = `${localePrefix(locale)}/${door.path}`;
 
   return (
-    <Link className={styles.cta} href={href}>
+    <Link className={className ?? styles.cta} data-tone={tone} href={href}>
       {door.label} <span aria-hidden>{t.glyph}</span>
     </Link>
   );

@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { emphasisParts } from '@sync/civic/press/thesisBeats';
+import { ScoreText } from '@/components/uikit/score-text';
+import { scoreBand, trackGeometry } from '@/lib/civic/score';
 import { BENTO_LIMITS, type BentoLeader } from '@/lib/home-bento';
 import type { Locale } from '@/lib/i18n';
 import styles from './Bento.module.css';
@@ -45,13 +47,16 @@ export function Headline({
   text,
   className,
   mosaic = true,
+  as: Element = 'h1',
 }: {
   readonly text: string;
   readonly className?: string;
   readonly mosaic?: boolean;
+  /** The page's one h1 is its opening's; a sheet's headline is an h2. */
+  readonly as?: 'h1' | 'h2';
 }) {
   return (
-    <h1 className={className}>
+    <Element className={className}>
       {emphasisParts(text).map(({ text: part, stressed }, index) =>
         stressed ? (
           <span key={index} className={styles.chip}>
@@ -66,7 +71,7 @@ export function Headline({
           <DotDisc />
         </span>
       ) : null}
-    </h1>
+    </Element>
   );
 }
 
@@ -223,3 +228,77 @@ export function OpenArrow({ className }: { readonly className?: string }) {
     </svg>
   );
 }
+
+/** One signed score on the shared −100..+100 scale; null where it is not measured. */
+export interface SignedScore {
+  readonly key: string;
+  readonly label: string;
+  readonly score: number | null;
+}
+
+/**
+ * Signed scores as columns (the PillarCap chart): zero drawn across the
+ * middle, each bar run from zero up or down to its score, so its length is
+ * the deviation, on the same geometry as the profiles' tracks. An
+ * unmeasured score stands as an empty track under its word, never a value.
+ */
+export function ScoreColumns({
+  scores,
+  unmeasured,
+  label,
+}: {
+  readonly scores: readonly SignedScore[];
+  /** The word an unmeasured score prints. */
+  readonly unmeasured: string;
+  readonly label: string;
+}) {
+  return (
+    <ol className={styles.scoreColumns} aria-label={label}>
+      {scores.map(({ key, label: name, score }) => {
+        const { from, span } = trackGeometry(score);
+        return (
+          <li key={key} className={styles.scoreColumn} data-band={scoreBand(score)} data-thesis-metric>
+            <b className={styles.scoreColumnValue}>{score === null ? unmeasured : <ScoreText score={score} />}</b>
+            <span
+              className={styles.scoreColumnTrack}
+              data-empty={score === null ? '' : undefined}
+              aria-hidden
+            >
+              <i
+                className={styles.scoreColumnFill}
+                style={{ ['--from' as string]: `${from}%`, ['--span' as string]: `${span}%` }}
+              />
+              <i className={styles.scoreColumnZero} />
+            </span>
+            <span className={styles.scoreColumnLabel}>{name}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Where an inset sits in its media tile, by logical corner. */
+export type InsetCorner = 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end';
+
+/**
+ * A glass card set into a media tile (the PillarCap proof card): the
+ * evidence the media stands for, legible over its field, at a corner the
+ * field leaves open. It floats inside the tile and never sizes it.
+ */
+export function Inset({
+  at = 'bottom-start',
+  label,
+  children,
+}: {
+  readonly at?: InsetCorner;
+  readonly label?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className={styles.inset} data-at={at} role={label ? 'group' : undefined} aria-label={label}>
+      {children}
+    </div>
+  );
+}
+
