@@ -247,7 +247,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 4 | Radius scale and shared tracks (§5) | kit | done: e1320b6 |
 | 5 | Motion gate `useMotionAllowed`, the readout's count-up (anime), the dispatch's presence (motion), the ledger poll | kit | done: dac35b7 |
 | 6 | Home record: latest closures, orbit measured zero, the desks' closed record | home | done: 954e698 |
-| 7 | /votes/archive prints every closed vote, paged and narrowed by the URL, each stamped by the kit's RecordCard; the votes API carries each vote's `recordState` | civic | done: COMMIT7 |
+| 7 | /votes/archive prints every closed vote, paged and narrowed by the URL, each stamped by the kit's RecordCard; the votes API carries each vote's `recordState` | civic | done: 8e62f7d |
 | 7b | The /votes list and the town page's Closed tab print the kit's RecordCard from `recordState`, never a leading option on a vote nobody answered | civic | |
 | 8 | Heard topics on /feed and each town's Topics tab | civic | |
 | 9 | Live events dashboard (`Dialog`, `#live-dashboard`, portal inside the stage) and the bar's live link | chrome | |
