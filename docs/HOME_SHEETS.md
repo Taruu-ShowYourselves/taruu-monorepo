@@ -271,10 +271,11 @@ print, after the contract they answer to:
 2. `join`: a server sheet with no state. Done (0602f7f).
 3. `map-desk`: one client desk, one read. Done (ccb3002).
 4. `locality-desk`: one client desk, four faces. Done (56fb8b4).
-5. `consensus-desk`: two scopes, the open stream and its ballots.
+5. `consensus-desk`: two scopes, the open stream and its ballots. Done (c126d4f).
 
-Then the site's wire capture is rerun (docs/SITE_BENTO.md §7) and the
-film's captures, which show the desks, are retaken.
+The site's wire capture is rerun on the five sheets (docs/SITE_BENTO.md
+§7, at d529720). The film's captures, which show the desks, are retaken
+next.
 
 ## 6. Acceptance
 
