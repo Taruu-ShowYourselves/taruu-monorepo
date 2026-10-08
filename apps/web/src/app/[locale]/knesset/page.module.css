@@ -17,6 +17,15 @@
   margin-block-start: auto;
 }
 
+/* The roll calls' split under the record's figure. */
+.split {
+  margin: 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---- the newest sitting (ink) ------------------------------------------ */
 
 .sitting {

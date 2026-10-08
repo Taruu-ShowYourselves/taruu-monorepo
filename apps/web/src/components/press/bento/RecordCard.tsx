@@ -18,6 +18,15 @@ export interface RecordCardEntry {
   readonly discussion?: number;
 }
 
+/** A vote's state on the public record, stamped the one way every surface prints it. */
+export function RecordStamp({ state, locale }: { readonly state: RecordState; readonly locale: Locale }) {
+  return (
+    <span className={styles.recordStamp} data-state={state}>
+      {RECORD_COPY[locale].states[state]}
+    </span>
+  );
+}
+
 /**
  * One vote on the public record (docs/SITE_BENTO_LIVE.md §2): its state
  * stamped as what it is, the day it closed, its town, its title, its ballots
@@ -32,7 +41,7 @@ export function RecordCard({ entry, locale }: { readonly entry: RecordCardEntry;
   return (
     <article className={styles.record} data-state={entry.state}>
       <header className={styles.recordHead}>
-        <span className={styles.recordStamp}>{t.states[entry.state]}</span>
+        <RecordStamp state={entry.state} locale={locale} />
         {when ? (
           <time dateTime={entry.closedAt ?? undefined} className={styles.recordWhen}>
             {when}

@@ -1,5 +1,9 @@
 import Link from 'next/link';
-import type { Locale } from '@/lib/i18n';
+import { KNESSET_AGENDA_COPY } from '@sync/civic/press/KnessetAgenda.copy';
+import { RECORD_COPY } from '@sync/civic/press/Record.copy';
+import { countOf } from '@sync/civic/living-consensus/civic-format';
+import { RecordStamp } from '@/components/press/bento/RecordCard';
+import { localePrefix, type Locale } from '@/lib/i18n';
 import type { DeskTopic } from './DeskTopicRow';
 import {
   formatAgendaDate,
@@ -9,48 +13,6 @@ import {
   type KnessetAgenda as KnessetAgendaData,
 } from './knessetAgendaData';
 import styles from './KnessetAgenda.module.css';
-import { localePrefix } from '@/lib/i18n';
-
-export interface KnessetAgendaCopy {
-  noBallots: string;
-  participants: string;
-  endsToday: string;
-  daysLeft: (days: number) => string;
-  sessionStamp: string;
-  plenumSession: string;
-  sessionNo: (n: number) => string;
-  knessetNum: (n: number) => string;
-  voteCta: string;
-  extrasHeader: string;
-}
-
-/** The agenda's words; the Knesset page's sitting card reads the same labels. */
-export const KNESSET_AGENDA_COPY: Record<Locale, KnessetAgendaCopy> = {
-  he: {
-    noBallots: 'טרם נרשמו קולות',
-    participants: 'משתתפים',
-    endsToday: 'מסתיים היום',
-    daysLeft: (days) => `נותרו ${days} ימים`,
-    sessionStamp: 'סדר יום · DAY ORDER',
-    plenumSession: 'ישיבת מליאה',
-    sessionNo: (n) => ` מס׳ ${n}`,
-    knessetNum: (n) => `הכנסת ה-${n}`,
-    voteCta: 'להצבעה ←',
-    extrasHeader: '■ עוד על הדסק הארצי',
-  },
-  en: {
-    noBallots: 'No ballots recorded yet',
-    participants: 'participants',
-    endsToday: 'Ends today',
-    daysLeft: (days) => `${days} days remaining`,
-    sessionStamp: 'ORDER OF THE DAY',
-    plenumSession: 'Plenum sitting',
-    sessionNo: (n) => ` No. ${n}`,
-    knessetNum: (n) => `Knesset ${n}`,
-    voteCta: 'To the vote →',
-    extrasHeader: '■ More from the national desk',
-  },
-};
 
 function daysRemaining(endDate: string): number {
   const ms = new Date(endDate).getTime() - Date.now();
@@ -101,6 +63,51 @@ function ConsensusMeters({ topic, locale }: { topic: DeskTopic; locale: Locale }
   );
 }
 
+/**
+ * A closed item: what the public answered, stamped as its state on the
+ * record, beside what the plenum decided in its roll call. An item the
+ * house never called a roll on prints the public's side alone.
+ */
+function ClosedOutcome({ row, locale }: { row: AgendaRowData; locale: Locale }) {
+  const t = KNESSET_AGENDA_COPY[locale];
+  const { plenum } = row;
+  return (
+    <dl className={styles.outcome}>
+      <div className={styles.outcomeLine}>
+        <dt className={styles.outcomeSide}>{t.publicSide}</dt>
+        <dd className={styles.outcomeValue}>
+          <RecordStamp state={row.state} locale={locale} />
+          {row.state === 'unanswered' ? null : (
+            <span className={styles.outcomeTally}>
+              {RECORD_COPY[locale].ballots(countOf(row.topic.participantCount, locale))}
+            </span>
+          )}
+        </dd>
+      </div>
+      {plenum ? (
+        <div className={styles.outcomeLine}>
+          <dt className={styles.outcomeSide}>{t.plenumSide}</dt>
+          <dd className={styles.outcomeValue}>
+            <strong
+              className={styles.verdict}
+              data-verdict={plenum.houseAccepted ? 'accepted' : 'rejected'}
+            >
+              {t.verdicts[plenum.houseAccepted ? 'accepted' : 'rejected']}
+            </strong>
+            <span className={styles.outcomeTally}>
+              {t.tally(
+                countOf(plenum.houseFor, locale),
+                countOf(plenum.houseAgainst, locale),
+                countOf(plenum.houseAbstain, locale)
+              )}
+            </span>
+          </dd>
+        </div>
+      ) : null}
+    </dl>
+  );
+}
+
 function AgendaItemRow({
   row,
   position,
@@ -132,10 +139,14 @@ function AgendaItemRow({
           </Link>
         </h3>
 
-        <ConsensusMeters topic={topic} locale={locale} />
+        {row.state === 'open' ? (
+          <ConsensusMeters topic={topic} locale={locale} />
+        ) : (
+          <ClosedOutcome row={row} locale={locale} />
+        )}
 
         <Link href={`${localePrefix(locale)}/votes/${topic.id}`} className={styles.voteCta}>
-          {t.voteCta}
+          {row.state === 'open' ? t.voteCta : t.recordCta}
         </Link>
       </div>
     </li>
@@ -204,8 +215,10 @@ interface KnessetAgendaProps {
 
 /**
  * KnessetAgenda - the plenum day order (סדר יום המליאה) as a broadsheet
- * index: one block per sitting, entries in their official order, each one
- * a live ballot. National topics without sitting metadata trail at the end.
+ * index: one block per sitting, entries in their official order. An open
+ * entry is a live ballot; a closed one prints the public's answer beside
+ * the plenum's roll call. Open national topics without sitting metadata
+ * trail at the end.
  */
 export function KnessetAgenda({ agenda, locale }: KnessetAgendaProps) {
   const t = KNESSET_AGENDA_COPY[locale];
@@ -235,6 +248,8 @@ export function KnessetAgenda({ agenda, locale }: KnessetAgendaProps) {
                   ordinal: null,
                   itemType: null,
                   isDiscussion: false,
+                  state: 'open',
+                  plenum: null,
                 }}
                 position={i + 1}
                 locale={locale}

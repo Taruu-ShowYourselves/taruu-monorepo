@@ -1,14 +1,27 @@
+import type { MatchedVote } from '@sync/shared/contracts';
 import type { Locale } from '@/lib/i18n';
+import { recordStateOf, type RecordState } from '@/lib/living-consensus/closed';
 import type { KnessetItem } from '@/lib/supabase/types';
+import { recordFactsOf } from '@/server/domain/votes/vote';
 import type { DeskTopic } from './DeskTopicRow';
 import { toDeskTopic, type VoteWithRelations } from './deskData';
 
-/** One day-order entry: the ballot plus its place in the sitting. */
+/** The plenum's latest roll call on an item: its verdict and its count. */
+export type PlenumOutcome = Pick<
+  MatchedVote,
+  'houseAccepted' | 'houseFor' | 'houseAgainst' | 'houseAbstain'
+>;
+
+/** One day-order entry: the ballot, its place in the sitting, and where it stands. */
 export interface AgendaRow {
   topic: DeskTopic;
   ordinal: number | null;
   itemType: string | null;
   isDiscussion: boolean;
+  /** The public ballot's state on the record. */
+  state: RecordState;
+  /** The plenum's roll call on the item, when the house voted on it. */
+  plenum: PlenumOutcome | null;
 }
 
 /** One plenum sitting with its ordered day-order entries. */
@@ -54,21 +67,37 @@ export function weekdayOf(
   }).format(day);
 }
 
-/** Group national votes into sittings by their day-order metadata. */
+/** What the agenda reads beside the votes and their items. */
+export interface AgendaContext {
+  /** The plenum's roll call on each item, by vote id. */
+  readonly plenum?: ReadonlyMap<string, PlenumOutcome>;
+  /** The time the states are read at (epoch ms). */
+  readonly now?: number;
+}
+
+/**
+ * Group national votes into sittings by their day-order metadata, each row
+ * in its state on the record beside the plenum's roll call. A vote off the
+ * public record is left out; one with no sitting trails as an extra while
+ * it is open, and has no place in the day order once it has closed.
+ */
 export function buildKnessetAgenda(
   votes: VoteWithRelations[],
-  items: KnessetItem[]
+  items: KnessetItem[],
+  { plenum = new Map(), now = Date.now() }: AgendaContext = {}
 ): KnessetAgenda {
   const itemByVote = new Map(items.map((item) => [item.vote_id, item]));
   const sessionById = new Map<number, AgendaSession>();
   const extras: DeskTopic[] = [];
 
   for (const vote of votes) {
+    const state = recordStateOf(recordFactsOf(vote), now);
+    if (state === null) continue;
     const topic = toDeskTopic(vote);
     const item = itemByVote.get(vote.id);
 
     if (!item) {
-      extras.push(topic);
+      if (state === 'open') extras.push(topic);
       continue;
     }
 
@@ -89,6 +118,8 @@ export function buildKnessetAgenda(
       ordinal: item.ordinal,
       itemType: item.item_type,
       isDiscussion: item.is_discussion,
+      state,
+      plenum: plenum.get(vote.id) ?? null,
     });
   }
 
@@ -105,4 +136,26 @@ export function buildKnessetAgenda(
   extras.sort((a, b) => (b.source?.hotness ?? 0) - (a.source?.hotness ?? 0));
 
   return { sessions, extras };
+}
+
+/** A sitting with an item still open to the public. */
+export const isOpenSitting = (session: AgendaSession): boolean =>
+  session.rows.some((row) => row.state === 'open');
+
+/**
+ * The day order a page prints: every sitting with an open item, and the
+ * newest `closedSittings` of the rest. When the read was cut at its limit,
+ * its oldest sitting may hold only part of its items, so it is left out.
+ */
+export function newestSittings(
+  agenda: KnessetAgenda,
+  closedSittings: number,
+  cut: boolean
+): KnessetAgenda {
+  const whole = cut ? agenda.sessions.slice(0, -1) : agenda.sessions;
+  const closed = new Set(whole.filter((session) => !isOpenSitting(session)).slice(0, closedSittings));
+  return {
+    ...agenda,
+    sessions: whole.filter((session) => isOpenSitting(session) || closed.has(session)),
+  };
 }

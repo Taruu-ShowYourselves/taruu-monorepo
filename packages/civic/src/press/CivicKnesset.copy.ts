@@ -6,6 +6,7 @@
  */
 
 import type { Locale } from '../i18n/config';
+import type { Count } from '../living-consensus/civic-format';
 
 export interface CivicKnessetCopy {
   readonly kicker: string;
@@ -31,6 +32,13 @@ export interface CivicKnessetCopy {
   readonly agendaKicker: string;
   readonly agendaTitle: string;
   readonly agendaLede: string;
+  /** Over the plenum's roll calls when nothing is open: the record's figure. */
+  readonly recordTag: string;
+  readonly recordLabel: string;
+  readonly recordSplit: (passed: Count, rejected: Count) => string;
+  /** The agenda band's head when it carries closed sittings. */
+  readonly recordTitle: string;
+  readonly recordLede: string;
   readonly withheld: string;
 }
 
@@ -60,6 +68,13 @@ export const CIVIC_KNESSET_COPY: Record<Locale, CivicKnessetCopy> = {
     agendaKicker: 'סדר יום המליאה',
     agendaTitle: 'כל סעיף בסדר היום הוא הצבעה פתוחה',
     agendaLede: 'הסעיפים בסדר הרשמי של כל ישיבה. כותרת של סעיף פותחת את הפתק שלו.',
+    recordTag: 'המליאה הכריעה',
+    recordLabel: 'סעיפים שהמליאה הכריעה בהצבעה שמית, בישיבות שבעמוד',
+    recordSplit: (passed, rejected) => `${passed.text} התקבלו · ${rejected.text} נדחו`,
+    recordTitle: 'מה עלה על שולחן המליאה, ומה הוכרע',
+    recordLede:
+      'הסעיפים בסדר הרשמי של כל ישיבה. ליד כל סעיף: מה ענה הציבור כאן, ' +
+      'ומה הכריעה המליאה בהצבעה השמית.',
     withheld: 'אין נתון',
   },
   en: {
@@ -88,6 +103,13 @@ export const CIVIC_KNESSET_COPY: Record<Locale, CivicKnessetCopy> = {
     agendaKicker: 'The plenum day order',
     agendaTitle: 'Every item on the day order is an open ballot',
     agendaLede: "Items run in each sitting's official order. An item's title opens its ballot.",
+    recordTag: 'The plenum decided',
+    recordLabel: 'Items the plenum decided by roll call, in the sittings on this page',
+    recordSplit: (passed, rejected) => `${passed.text} passed · ${rejected.text} rejected`,
+    recordTitle: 'What came before the plenum, and what it decided',
+    recordLede:
+      "Items run in each sitting's official order. Beside each: what the public " +
+      'answered here, and what the plenum decided in its roll call.',
     withheld: 'No figure',
   },
 };

@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { KNESSET_SCOPE, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { CIVIC_KNESSET_COPY } from '@sync/civic/press/CivicKnesset.copy';
+import { KNESSET_AGENDA_COPY } from '@sync/civic/press/KnessetAgenda.copy';
+import { countOf } from '@sync/civic/living-consensus/civic-format';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { fieldSrcOf } from '@/components/press/bento/field-src';
 import { RisoField } from '@/components/press/bento/RisoField';
@@ -19,13 +21,21 @@ import {
   Title,
   TitleSm,
 } from '@/components/press/bento/type';
-import { KnessetAgenda, KNESSET_AGENDA_COPY } from '@/components/press/sections/KnessetAgenda';
+import { KnessetAgenda } from '@/components/press/sections/KnessetAgenda';
 import {
   buildKnessetAgenda,
   formatAgendaDate,
+  isOpenSitting,
+  newestSittings,
   weekdayOf,
 } from '@/components/press/sections/knessetAgendaData';
-import { getActiveVotesWithOptions, getKnessetItemsByVoteIds } from '@/lib/supabase/db';
+import {
+  getActiveVotesWithOptions,
+  getKnessetItemsByVoteIds,
+  getLatestClosedVotes,
+} from '@/lib/supabase/db';
+import { KNESSET_DESK } from '@/lib/living-consensus/params';
+import { houseMatchedVotes } from '@/server/read/government';
 import { navHref, type Locale } from '@/lib/i18n';
 import styles from './page.module.css';
 
@@ -62,12 +72,15 @@ export async function generateMetadata({ params }: KnessetPageProps): Promise<Me
 }
 
 /**
- * /knesset - the plenum day order (docs/SITE_BENTO.md §5, Civic). The
- * opening is a `notch`: the house's plate with the desk's name cut into it,
- * beside the count of open national ballots, the standfirst and the newest
- * sitting. The day order itself runs below in a `column`, the decision's
- * plate pinned beside it. With no agenda in the edition the opening carries
- * the notice and the page ends there.
+ * /knesset - the plenum day order (docs/SITE_BENTO.md §5, Civic;
+ * docs/SITE_BENTO_LIVE.md §2). The opening is a `notch`: the house's plate
+ * with the desk's name cut into it, beside the count of open national
+ * ballots (or, with none open, what the plenum decided in the sittings on
+ * the page), the standfirst and the newest sitting. The day order runs below
+ * in a `column`, the decision's plate pinned beside it: every sitting with
+ * an open item, and the newest closed sittings, each closed item printing
+ * the public's answer beside the plenum's roll call. With no sitting at all
+ * the opening carries the notice and the page ends there.
  */
 export default async function KnessetPage({ params }: KnessetPageProps) {
   const { locale } = await params;
@@ -76,10 +89,25 @@ export default async function KnessetPage({ params }: KnessetPageProps) {
 
   // Degrade to the empty agenda when the DB is unreachable (build-time
   // prerender in CI has no service-role key - #39); ISR refills at runtime.
-  const votes = await getActiveVotesWithOptions(KNESSET_SCOPE).catch(() => []);
+  const [open, closed, matched] = await Promise.all([
+    getActiveVotesWithOptions(KNESSET_SCOPE).catch(() => []),
+    getLatestClosedVotes({ scope: 'national', limit: KNESSET_DESK.closedRead }).catch(() => []),
+    houseMatchedVotes(KNESSET_DESK.closedRead),
+  ]);
+  const votes = [...open, ...closed.map((vote) => ({ ...vote, source: null }))];
   const items = await getKnessetItemsByVoteIds(votes.map((v) => v.id)).catch(() => []);
-  const agenda = buildKnessetAgenda(votes, items);
+  const agenda = newestSittings(
+    buildKnessetAgenda(votes, items, { plenum: new Map(matched.map((m) => [m.voteId, m])) }),
+    KNESSET_DESK.closedSittings,
+    closed.length === KNESSET_DESK.closedRead
+  );
   const hasContent = agenda.sessions.length > 0 || agenda.extras.length > 0;
+  const allOpen = agenda.sessions.every(isOpenSitting);
+  // What the plenum decided by roll call in the sittings the page prints.
+  const called = agenda.sessions.flatMap((session) =>
+    session.rows.flatMap((row) => (row.plenum ? [row.plenum] : []))
+  );
+  const passed = called.filter((call) => call.houseAccepted).length;
 
   const house = plateOf(locale, KNESSET_PLATE);
   const decision = plateOf(locale, DECISION_PLATE);
@@ -100,15 +128,28 @@ export default async function KnessetPage({ params }: KnessetPageProps) {
           </Notch>
         </Tile>
 
-        {hasContent ? (
+        {open.length > 0 ? (
           <Tile area="a" kind="spot" mark={3} labelledBy="knesset-open">
             <Tag dot>
               <span id="knesset-open">{t.openTag}</span>
             </Tag>
             <BigFigure className={styles.figure}>
-              <Figure value={votes.length} locale={locale} withheld={t.withheld} />
+              <Figure value={open.length} locale={locale} withheld={t.withheld} />
             </BigFigure>
             <Lede>{t.openLabel}</Lede>
+          </Tile>
+        ) : called.length > 0 ? (
+          <Tile area="a" kind="spot" mark={3} labelledBy="knesset-decided">
+            <Tag dot>
+              <span id="knesset-decided">{t.recordTag}</span>
+            </Tag>
+            <BigFigure className={styles.figure}>
+              <Figure value={called.length} locale={locale} withheld={t.withheld} />
+            </BigFigure>
+            <Lede>{t.recordLabel}</Lede>
+            <p className={styles.split}>
+              {t.recordSplit(countOf(passed, locale), countOf(called.length - passed, locale))}
+            </p>
           </Tile>
         ) : (
           <Tile area="a" kind="spot" mark={3} labelledBy="knesset-notice">
@@ -168,8 +209,8 @@ export default async function KnessetPage({ params }: KnessetPageProps) {
         <Sheet composition="column" label={t.agendaLabel} id="agenda">
           <Tile area="head" kind="bare" mark={1} className={styles.agendaHead}>
             <Kicker>{t.agendaKicker}</Kicker>
-            <Title>{t.agendaTitle}</Title>
-            <Lede>{t.agendaLede}</Lede>
+            <Title>{allOpen ? t.agendaTitle : t.recordTitle}</Title>
+            <Lede>{allOpen ? t.agendaLede : t.recordLede}</Lede>
           </Tile>
 
           <Tile area="strip" kind="bare" mark={2} className={styles.agenda}>

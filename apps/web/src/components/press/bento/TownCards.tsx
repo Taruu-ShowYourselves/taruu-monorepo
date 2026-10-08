@@ -13,6 +13,7 @@ import { localePrefix, type Locale } from '@/lib/i18n';
 import { municipalityHref } from '@/components/uikit/municipality-link';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/uikit/popover';
 import { isPlainClick } from './clicks';
+import { RecordStamp } from './RecordCard';
 import { Cta } from './type';
 import styles from './Bento.module.css';
 
@@ -70,9 +71,7 @@ function TownCardBody({ town, locale }: { readonly town: string; readonly locale
             {reading.card.closure ? (
               <>
                 <p className={styles.townCardTitle}>
-                  <span className={styles.recordStamp} data-state={reading.card.closure.state}>
-                    {record.states[reading.card.closure.state]}
-                  </span>{' '}
+                  <RecordStamp state={reading.card.closure.state} locale={locale} />{' '}
                   <Link href={`${localePrefix(locale)}/votes/${reading.card.closure.id}`}>
                     {reading.card.closure.title}
                   </Link>

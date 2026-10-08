@@ -288,3 +288,14 @@ export const RECORD_ARCHIVE = {
 export const HEARD_DESK = {
   topics: 12,
 } as const;
+
+/**
+ * The plenum day order (/knesset, docs/SITE_BENTO_LIVE.md §2): every sitting
+ * with an open item, and the newest closed sittings beside them.
+ */
+export const KNESSET_DESK = {
+  /** How many of the national record's latest closures the page reads. */
+  closedRead: 96,
+  /** The closed sittings it prints, newest first. */
+  closedSittings: 3,
+} as const;
