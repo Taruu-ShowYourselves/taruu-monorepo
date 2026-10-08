@@ -58,7 +58,7 @@ export const PilotRegisterRequestSchema = z
     locationConsent: z.literal(true).optional(),
     /** Version tag of the consent copy the user was shown, e.g. 'pilot-gps-v1'. */
     consentVersion: z.string().trim().min(1).max(40).optional(),
-    /** Manual fallback when GPS is denied or resolves nowhere. */
+    /** The town the reader confirmed; a position alone never names it (docs/SITE_BENTO_LIVE.md §3.1). */
     municipalityId: z.string().trim().min(1).max(100).optional(),
     /** Attribution fallback when the taruu_ref cookie did not survive. */
     refCode: z

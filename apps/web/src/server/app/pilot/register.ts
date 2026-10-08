@@ -11,6 +11,7 @@ import {
   upsertPilotRegistration,
 } from '@/server/infra/supabase/pilot-registration.repo';
 import { findCohortRow } from '@/server/infra/supabase/pilot.repo';
+import { resolvePilotResidence } from '@/server/domain/pilot/residence';
 import type { Session } from '@/services/auth/session';
 
 export function registerPilot(
@@ -24,21 +25,21 @@ export function registerPilot(
     if (!user) return errAsync<PilotRegisterResponse, AppError>(notFound('user'));
 
     const claimedMunicipality = command.municipalityId ?? null;
+    // The position is evidence kept beside the confirmed town, never the town itself.
     const gpsMunicipality = command.coords
       ? municipalityFromCoords(command.coords.lat, command.coords.lng)?.name ?? null
       : null;
-    const resolvedMunicipality = claimedMunicipality ?? gpsMunicipality ?? user.municipality_id ?? null;
-    const resolution = claimedMunicipality
-      ? 'manual' as const
-      : gpsMunicipality
-        ? 'gps' as const
-        : user.municipality_id
-          ? 'profile' as const
-          : 'none' as const;
+    const residence = resolvePilotResidence(
+      claimedMunicipality,
+      gpsMunicipality,
+      user.municipality_id ?? null
+    );
+    const { resolution } = residence;
+    const resolvedMunicipality = residence.resolved;
 
     if (!resolvedMunicipality) {
       return errAsync<PilotRegisterResponse, AppError>(
-        validation(['choose a municipality or share location before registering'])
+        validation(['confirm your municipality before registering'])
       );
     }
 
@@ -83,8 +84,7 @@ export function registerPilot(
             resolvedMunicipality,
             claimedMunicipality,
             gpsMunicipality,
-            locationMismatch:
-              Boolean(claimedMunicipality && gpsMunicipality) && claimedMunicipality !== gpsMunicipality,
+            locationMismatch: residence.mismatch,
             resolution,
             isPilotMunicipality: Boolean(cohort && cohort.status === 'active'),
           }));
