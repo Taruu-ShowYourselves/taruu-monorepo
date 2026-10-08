@@ -188,14 +188,21 @@ demonstration, stays as the diffusion canvas uses it (§7).
 | 2 | slab notch, top-end | notch | 10 | zoom in, out, reset |
 | 3 | slab notch, bottom-start | notch | 2 | kicker and headline |
 | 4 | a | spot | 8 | residents registered, open topics, towns with one; ballots once any were cast |
-| 5 | b | paper | 11 | the chosen town's docket: its open topics with their ballots, its desk; with none open, the sentence that says so |
-| 6 | c | paper | 9 | the towns with an open topic as pills, and the legend |
+| 5 | b | paper | 11 | the chosen town's docket: its open topics with their ballots, its desk; with none open, the sentence that says so and the call to open the first ballot |
+| 6 | c | paper | 9 | how to read the map, the towns with an open topic as pills with their counts, and the legend |
 
-One read as today (`mapReadings`); the client keeps its town, the
-locality it follows, and its gestures, with their pointer capture,
-cancellation and wheel escape. The notches sit outside the gesture
-surface, and the country is inset by their size, so no control or title
-covers a pin.
+One read as today (`mapReadings`); a ledger that could not be read
+reaches the sheet as null and each tile says so, never an empty country.
+The client keeps its town, the locality it follows, and its gestures,
+with their pointer capture, cancellation and wheel escape. The slab is
+a stage tile (`stageTileClass`): its notches leave the absolute corner
+and join the tile's flow, a row above the stage and a row below, so the
+country is inset by exactly their size and no control or title covers a
+pin; they sit outside the drawing that takes the gestures. The figures
+count through the kit's `CountUp`; the docket's topics carry no address
+of their own, so its rows are printed (`PlanList` without `href`) and the
+town's desk is the one way on. The selections are pure
+(`home/map-sheet.ts`: `mapFigures`, `docketRows`).
 
 ## 4. Rules
 
@@ -214,6 +221,8 @@ covers a pin.
   `<img>`.
 - A tile's calls sit in the kit's `Actions` row; a row that closes its
   tile stands at the tile's foot.
+- A media tile the reader works (pans, zooms, types into) is a stage
+  tile: its notches take room from the stage instead of covering it.
 - The runtime hooks stay where they are read: `data-section`
   (analytics, the canvas census), `data-locality-gate` (the GeoGate),
   `data-nav-reveal` (the masthead), `data-thesis-metric` (the intro),
@@ -226,7 +235,7 @@ print, after the contract they answer to:
 
 0. `data-area` on `Tile`, and the oracle (§6).
 1. `claim`: the sample values are live on the home today. Done (547d7e4).
-2. `join`: a server sheet with no state.
+2. `join`: a server sheet with no state. Done (0602f7f).
 3. `map-desk`: one client desk, one read.
 4. `locality-desk`: one client desk, four faces.
 5. `consensus-desk`: two scopes, the open stream and its ballots.

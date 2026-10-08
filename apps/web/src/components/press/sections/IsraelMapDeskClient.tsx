@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import {
   DESK_FRAME,
   DESK_VIEWBOX,
@@ -9,14 +8,31 @@ import {
   LABEL_HALF,
 } from '@/components/press/CinematicIntro/israel-map';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
-import { homePick, pinRadius, type MapPin, type MapStats } from '@sync/civic/press/map-pins';
+import { homeSectionAttr } from '@sync/civic/press/home-sections';
+import { MAP_COPY as COPY } from '@sync/civic/press/IsraelMap.copy';
+import { homePick, pinRadius, type MapPin, type MapReadings } from '@sync/civic/press/map-pins';
+import { CountUp } from '@/components/press/bento/CountUp';
+import { PlanList } from '@/components/press/bento/PlanList';
+import { Sheet } from '@/components/press/bento/Sheet';
+import { Notch, Tile } from '@/components/press/bento/Tile';
+import { stageTileClass } from '@/components/press/bento/parts';
+import {
+  Actions,
+  Cta,
+  Kicker,
+  Lede,
+  pillClass,
+  pillCountClass,
+  pillsClass,
+  Title,
+  TitleSm,
+} from '@/components/press/bento/type';
 import { municipalityHref } from '@/components/uikit/municipality-link';
 import { getStoredMunicipality, LOCALITY_EVENT } from '@/lib/locality';
 import { chime } from '@/lib/feedback/chime';
-import type { Locale } from '@/lib/i18n';
-import { MAP_COPY as COPY } from '@sync/civic/press/IsraelMap.copy';
+import { navHref, type Locale } from '@/lib/i18n';
+import { docketRows, mapFigures } from '@/components/press/home/map-sheet';
 import styles from './IsraelMapDesk.module.css';
-import { homeSectionAttr } from '@sync/civic/press/home-sections';
 
 export type { MapPin, MapStats } from '@sync/civic/press/map-pins';
 
@@ -51,6 +67,9 @@ interface MapView {
 
 const WHOLE_COUNTRY: MapView = { k: 1, x: 0, y: 0 };
 
+/** No ledger, no pins: one stable empty list, so the follow effect does not refire. */
+const NO_PINS: readonly MapPin[] = [];
+
 /**
  * Keep the country filling its frame: zoom is bounded, and the pan can never
  * walk the drawing off into blank paper. Solving "the visible window stays
@@ -68,44 +87,27 @@ function clampView({ k, x, y }: MapView): MapView {
 }
 
 /**
- * A figure that counts itself up the first time the section is seen. A
- * number that lands mid-flight reads as live in a way a static one never
- * does; under reduced motion it simply prints.
+ * The live map (docs/HOME_SHEETS.md §3.5), a `notch` sheet: the country
+ * with each open topic pinned at its town, its zoom and its title cut into
+ * the slab's corners and taken into its flow, so neither covers a pin;
+ * beside it the ledger's figures, the chosen town's docket and the towns
+ * as pills. The town follows the reader's locality until their hand picks
+ * one. A ledger that could not be read is said in each tile, never drawn
+ * as an empty country.
  */
-function useCountUp(target: number, run: boolean) {
-  const [value, setValue] = useState(0);
-  useEffect(() => {
-    if (!run) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setValue(target);
-      return;
-    }
-    let raf = 0;
-    const started = performance.now();
-    const DURATION = 900;
-    const tick = (now: number) => {
-      const p = Math.min(1, (now - started) / DURATION);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setValue(Math.round(target * eased));
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, run]);
-  return value;
-}
-
 export function IsraelMapDeskClient({
   locale = 'he',
-  pins,
-  stats,
+  readings,
 }: {
   locale?: Locale;
-  pins: readonly MapPin[];
-  stats: MapStats;
+  /** The request's map read; null when the ledger could not be read. */
+  readings: MapReadings | null;
 }) {
   const t = COPY[locale];
+  const b = BENTO_COPY[locale];
+  const pins: readonly MapPin[] = readings?.pins ?? NO_PINS;
   const fmt = new Intl.NumberFormat(locale === 'he' ? 'he-IL' : 'en-GB');
+  const numberLocale = locale === 'he' ? 'he-IL' : 'en-GB';
   /* Hottest town pre-renders (the server knows no reader), then the mount
      effect walks it home: the reader's own town if it has open topics,
      otherwise the active town nearest to it. A hand on the map outranks
@@ -113,36 +115,6 @@ export function IsraelMapDeskClient({
   const [active, setActive] = useState<string | null>(pins[0]?.name ?? null);
   const userPicked = useRef(false);
   const current = pins.find((p) => p.name === active) ?? pins[0] ?? null;
-
-  /* The section arms after mount and fires once it is properly on screen:
-     the reveal stagger and the counting figures wait for a reader. Without
-     JS neither attribute lands and everything simply prints. */
-  const sectionRef = useRef<HTMLElement | null>(null);
-  /* Debounce handle for the reading column's scroll glow (see below). */
-  const scrollGlow = useRef<number | null>(null);
-  const [armed, setArmed] = useState(false);
-  const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    setArmed(true);
-    const el = sectionRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        observer.disconnect();
-        setSeen(true);
-      },
-      { threshold: 0.25 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  // A registration count that could not be read counts up from nothing and prints withheld.
-  const liveSignups = useCountUp(stats.signups ?? 0, seen);
-  const liveTopics = useCountUp(stats.topics, seen);
-  const liveTowns = useCountUp(stats.towns, seen);
-  const liveBallots = useCountUp(stats.ballots, seen);
 
   useEffect(() => {
     const follow = () => {
@@ -348,138 +320,51 @@ export function IsraelMapDeskClient({
   };
 
   return (
-    <section
-      ref={sectionRef}
-      className={styles.section}
-      data-section={homeSectionAttr('map-desk')}
-      aria-labelledby="israel-map-headline"
-      data-armed={armed || undefined}
-      data-seen={seen || undefined}
-    >
-      {/* One spread: the country at full height on the far column, the
-          reading matter - head, figures, the chosen town's docket and the
-          ranked list - in a single editorial column beside it. */}
-      <div className={styles.inner}>
-        {/* data-lenis-prevent: the column scrolls inside itself, and the
-            page's smooth-scroll otherwise swallows the wheel over it.
-            data-scrolling (stamped here, capture phase so the docket's own
-            scroll counts too) lights the red rail while the reading moves;
-            the stylesheet clears it back to bare paper 700ms after. */}
-        <div
-          className={styles.column}
-          data-lenis-prevent
-          onScrollCapture={(event) => {
-            const column = event.currentTarget;
-            column.setAttribute('data-scrolling', '');
-            if (scrollGlow.current) window.clearTimeout(scrollGlow.current);
-            scrollGlow.current = window.setTimeout(
-              () => column.removeAttribute('data-scrolling'),
-              700
-            );
-          }}
-        >
-          <header className={styles.head}>
-            <span className={styles.kicker}>
-              <span aria-hidden className={styles.kickerTick} />
-              {t.kicker}
-            </span>
-            <h2 id="israel-map-headline" className={styles.headline}>
-              {t.headline}
-            </h2>
-            <p className={styles.standfirst}>{t.standfirst}</p>
-          </header>
+    <Sheet composition="notch" label={t.headline} data-section={homeSectionAttr('map-desk')}>
+      <Tile area="slab" kind="media" mark={1} className={stageTileClass}>
+        {/* The zoom: for every hand that does not pinch, and for the keyboard.
+            Cut into the corner, outside the drawing that takes the gestures. */}
+        <Notch corner="top-end" mark={2}>
+          <button
+            type="button"
+            className={styles.zoomBtn}
+            onClick={() => zoomBy(1.6)}
+            disabled={readings === null || view.k >= MAX_ZOOM}
+            aria-label={t.zoomIn}
+            title={t.zoomIn}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            className={styles.zoomBtn}
+            onClick={() => zoomBy(1 / 1.6)}
+            disabled={view.k <= MIN_ZOOM}
+            aria-label={t.zoomOut}
+            title={t.zoomOut}
+          >
+            −
+          </button>
+          <button
+            type="button"
+            className={styles.zoomBtn}
+            onClick={() => setView(WHOLE_COUNTRY)}
+            disabled={view.k <= MIN_ZOOM}
+            aria-label={t.zoomReset}
+            title={t.zoomReset}
+          >
+            ↺
+          </button>
+        </Notch>
 
-          {/* One ruled line of ledger figures - the recruitment count the
-              reader just became part of leads it, in red. Each counts itself
-              up the first time the section is seen. */}
-          <dl className={styles.figures}>
-            <div className={styles.figure}>
-              <dd className={`${styles.figureNum} ${styles.figureNumRed}`}>
-                {stats.signups === null
-                  ? BENTO_COPY[locale].withheld
-                  : fmt.format(seen ? liveSignups : stats.signups)}
-              </dd>
-              <dt className={styles.figureLabel}>{t.figSignups}</dt>
-            </div>
-            <div className={styles.figure}>
-              <dd className={styles.figureNum}>{fmt.format(seen ? liveTopics : stats.topics)}</dd>
-              <dt className={styles.figureLabel}>{t.figTopics}</dt>
-            </div>
-            <div className={styles.figure}>
-              <dd className={styles.figureNum}>{fmt.format(seen ? liveTowns : stats.towns)}</dd>
-              <dt className={styles.figureLabel}>{t.figTowns}</dt>
-            </div>
-            {/* A bold zero is a countdown that never started - the ballots
-                figure earns its place only once someone has voted. */}
-            {stats.ballots > 0 ? (
-              <div className={styles.figure}>
-                <dd className={styles.figureNum}>
-                  {fmt.format(seen ? liveBallots : stats.ballots)}
-                </dd>
-                <dt className={styles.figureLabel}>{t.figBallots}</dt>
-              </div>
-            ) : null}
-          </dl>
-
-          {pins.length === 0 ? (
-            <p className={styles.empty}>{t.empty}</p>
+        {/* The country itself. The outline prints even with nothing on it:
+            an empty map is the honest picture of an empty ledger. It opens
+            under the hand - Gush Dan is a knot of pins at country scale and
+            the reader has to be able to walk into it. */}
+        <div className={styles.mapStage}>
+          {readings === null ? (
+            <Lede>{b.unreadable}</Lede>
           ) : (
-            <>
-              {/* The chosen town's docket. aria-live so a keyboard reader
-                  hears the selection change the panel. */}
-              <div className={styles.docket} aria-live="polite">
-                {current ? (
-                  <>
-                    <h3 className={styles.docketTown}>
-                      <span key={current.name} className={styles.docketName}>
-                        {current.name}
-                      </span>
-                      <span className={styles.docketCount}>{t.topicsUnit(current.count)}</span>
-                    </h3>
-                    <ol className={styles.docketList}>
-                      {current.topics.map((topic) => (
-                        <li key={topic.title} className={styles.docketItem}>
-                          <span className={styles.docketTitle}>{topic.title}</span>
-                          {topic.ballots > 0 ? (
-                            <strong className={styles.docketBallots}>
-                              {t.ballotsUnit(fmt.format(topic.ballots))}
-                            </strong>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ol>
-                    <Link className={styles.deskLink} href={municipalityHref(current.name, locale)}>
-                      {t.deskLink} {current.name} <span aria-hidden>{t.deskGlyph}</span>
-                    </Link>
-                  </>
-                ) : null}
-              </div>
-
-              <nav className={styles.townList} aria-label={t.listLabel}>
-                {pins.map((pin) => (
-                  <button
-                    key={pin.name}
-                    type="button"
-                    className={styles.townRow}
-                    data-active={pin.name === active || undefined}
-                    onClick={() => pick(pin.name)}
-                  >
-                    <span className={styles.townName}>{pin.name}</span>
-                    <span className={styles.townCount}>{t.topicsUnit(pin.count)}</span>
-                  </button>
-                ))}
-              </nav>
-            </>
-          )}
-        </div>
-
-        {/* The country itself, drawn at the full height of the spread. The
-            outline prints even with nothing on it - an empty map is the
-            honest picture of an empty ledger. It opens under the hand:
-            Gush Dan is a knot of pins at country scale and the reader has
-            to be able to walk into it. */}
-        <div className={styles.mapWrap}>
-          <div className={styles.mapStage}>
             <svg
               ref={svgRef}
               className={styles.map}
@@ -564,51 +449,92 @@ export function IsraelMapDeskClient({
                   ))}
               </g>
             </svg>
-          </div>
-          {/* The caption line under the country: what the pins mean at the
-              reading end, the zoom at the other. Off the drawing entirely -
-              a control panel parked on the Galilee is a control panel in
-              the way. The gestures are for hands that know them; these
-              buttons are for every other hand, and for the keyboard. */}
-          <div className={styles.mapFoot}>
-            <p className={styles.legend} aria-hidden>
-              <span className={styles.legendDot} /> {t.legendPin}
-            </p>
-            <div className={styles.zoom}>
-              <button
-                type="button"
-                className={styles.zoomBtn}
-                onClick={() => zoomBy(1.6)}
-                disabled={view.k >= MAX_ZOOM}
-                aria-label={t.zoomIn}
-                title={t.zoomIn}
-              >
-                +
-              </button>
-              <button
-                type="button"
-                className={styles.zoomBtn}
-                onClick={() => zoomBy(1 / 1.6)}
-                disabled={view.k <= MIN_ZOOM}
-                aria-label={t.zoomOut}
-                title={t.zoomOut}
-              >
-                −
-              </button>
-              <button
-                type="button"
-                className={styles.zoomBtn}
-                onClick={() => setView(WHOLE_COUNTRY)}
-                disabled={view.k <= MIN_ZOOM}
-                aria-label={t.zoomReset}
-                title={t.zoomReset}
-              >
-                ↺
-              </button>
-            </div>
-          </div>
+          )}
         </div>
-      </div>
-    </section>
+
+        <Notch corner="bottom-start" mark={3}>
+          <Kicker>{t.kicker}</Kicker>
+          <Title id="israel-map-headline" className={styles.headline}>
+            {t.headline}
+          </Title>
+        </Notch>
+      </Tile>
+
+      <Tile area="a" kind="spot" mark={4} labelledBy="israel-map-headline">
+        {readings === null ? (
+          <Lede>{b.unreadable}</Lede>
+        ) : (
+          <dl className={styles.figures}>
+            {mapFigures(readings.stats, t).map((figure) => (
+              <div key={figure.key} className={styles.figure}>
+                <dt className={styles.figureLabel}>{figure.label}</dt>
+                <dd className={styles.figureNum}>
+                  <CountUp value={figure.value} locale={numberLocale} withheld={b.withheld} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </Tile>
+
+      {/* The chosen town's docket. aria-live so a keyboard reader hears the
+          selection change the panel. */}
+      <Tile area="b" mark={5}>
+        <div className={styles.docket} aria-live="polite">
+          {readings === null ? (
+            <Lede>{b.unreadable}</Lede>
+          ) : current === null ? (
+            <Lede>{t.empty}</Lede>
+          ) : (
+            <>
+              <TitleSm className={styles.docketTown}>
+                <span key={current.name} className={styles.docketName}>
+                  {current.name}
+                </span>
+                <span className={styles.docketCount}>{t.topicsUnit(current.count)}</span>
+              </TitleSm>
+              <PlanList rows={docketRows(current, t, (n) => fmt.format(n))} />
+            </>
+          )}
+        </div>
+        {readings === null ? null : (
+          <Actions>
+            {current === null ? (
+              <Cta href={navHref(locale, t.emptyCta.href)} tone="primary" onward>
+                {t.emptyCta.label}
+              </Cta>
+            ) : (
+              <Cta href={municipalityHref(current.name, locale)} tone="secondary" onward>
+                {t.deskLink} {current.name}
+              </Cta>
+            )}
+          </Actions>
+        )}
+      </Tile>
+
+      <Tile area="c" mark={6}>
+        <Lede>{t.standfirst}</Lede>
+        {pins.length > 0 ? (
+          <ul className={pillsClass} aria-label={t.listLabel}>
+            {pins.map((pin) => (
+              <li key={pin.name}>
+                <button
+                  type="button"
+                  className={pillClass}
+                  aria-pressed={pin.name === active}
+                  onClick={() => pick(pin.name)}
+                >
+                  {pin.name}
+                  <span className={pillCountClass}>{fmt.format(pin.count)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <p className={styles.legend} aria-hidden>
+          <span className={styles.legendDot} /> {t.legendPin}
+        </p>
+      </Tile>
+    </Sheet>
   );
 }

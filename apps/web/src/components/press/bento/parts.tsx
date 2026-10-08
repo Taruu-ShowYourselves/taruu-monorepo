@@ -11,6 +11,8 @@ import styles from './Bento.module.css';
 export const srOnlyClass = styles.srOnly;
 /** A media tile that holds a map: the map between its notch and its legend. */
 export const mapTileClass = styles.mapTile;
+/** A media tile the reader works, its notches in its flow (see `.stageTile`). */
+export const stageTileClass = styles.stageTile;
 
 export function Mark({ n }: { readonly n: number }) {
   return (

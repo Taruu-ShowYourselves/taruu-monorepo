@@ -18,6 +18,8 @@ export interface MapCopy {
   deskLink: string;
   deskGlyph: string;
   empty: string;
+  /** The way to light an empty map: open the first ballot (a locale-relative path). */
+  emptyCta: { label: string; href: string };
   listLabel: string;
   mapAria: string;
   zoomIn: string;
@@ -41,6 +43,7 @@ export const MAP_COPY: Record<Locale, MapCopy> = {
     deskLink: 'לדסק של',
     deskGlyph: '←',
     empty: 'אין כרגע נושאים פתוחים על המפה. ההצבעה הראשונה תדליק אותה.',
+    emptyCta: { label: 'לפתוח את ההצבעה הראשונה', href: 'votes/create' },
     listLabel: 'היישובים הפעילים, לפי חום ציבורי',
     mapAria: 'מפת ישראל עם כל הנושאים הפתוחים לפי יישוב',
     zoomIn: 'התקרבות למפה',
@@ -62,6 +65,7 @@ export const MAP_COPY: Record<Locale, MapCopy> = {
     deskLink: 'To the desk of',
     deskGlyph: '→',
     empty: 'No open topics on the map right now. The first ballot lights it up.',
+    emptyCta: { label: 'Open the first ballot', href: 'votes/create' },
     listLabel: 'Active towns, by public heat',
     mapAria: 'Map of Israel with every open topic by town',
     zoomIn: 'Zoom in',

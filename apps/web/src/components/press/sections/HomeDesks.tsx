@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { DESK_TABS_COPY } from '@sync/civic/press/DeskTabs.copy';
-import { MAP_COPY } from '@sync/civic/press/IsraelMap.copy';
 import { LOCALITY_DESK_COPY } from '@sync/civic/press/LocalityDesk.copy';
 import { LocalityDesk } from '@/components/press/GeoGate/LocalityDesk';
 import { Sheet } from '@/components/press/bento/Sheet';
@@ -63,7 +62,7 @@ export function HomeDesks({
       <ScoreSheet locale={locale} />
       {/* The live map closes the evidence: every open municipal topic
           pinned to its town, the country answering the score above it. */}
-      {desk(MAP_COPY[locale].headline, <IsraelMapDesk locale={locale} />)}
+      <IsraelMapDesk locale={locale} />
     </>
   );
 }

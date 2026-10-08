@@ -1,247 +1,56 @@
-/* The live map - the paper's weather page, set as one editorial spread.
-   The country stands at the full height of the section on the far column
-   (physical left in the Hebrew edition - the inline end); the reading
-   matter - kicker, headline, figures, the chosen town's docket, the ranked
-   list - is one start-aligned column beside it. Below the locality desk,
-   one viewport tall under the nav. */
+/* The live map's own drawing (docs/HOME_SHEETS.md §3.5): the country, its
+   pins and its zoom. The sheet, its tiles and its notches are the kit's;
+   what is here is what only a map has. */
 
-.section {
-  position: relative;
-  isolation: isolate;
-  min-block-size: calc(100svh - var(--np-nav-h));
+/* The stage row of the slab: the country centred in what its notches leave. */
+.mapStage {
   display: grid;
-  padding-block: clamp(var(--space-4), 2.5vh, var(--space-8));
-  border-block-start: var(--np-rule-heavy) solid var(--np-ink);
+  place-items: center;
+  padding: var(--space-4);
 }
 
-.section::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: var(--np-paper);
-}
-
-.inner {
-  inline-size: min(100% - 2 * var(--np-gutter), 78rem);
-  margin-inline: auto;
-  display: grid;
-  /* Text column at the inline start (right, in Hebrew), the country taking
-     the rest. */
-  grid-template-columns: minmax(20rem, 34rem) minmax(0, 1fr);
-  align-items: stretch;
-  column-gap: clamp(var(--space-8), 5vw, var(--space-16));
-  row-gap: var(--space-6);
-  min-block-size: 0;
-}
-
-/* ---- The reading column -------------------------------------------------- */
-
-.column {
-  display: grid;
-  align-content: start;
-  gap: var(--space-5);
-  min-block-size: 0;
-  max-block-size: 100%;
-  overflow-y: auto;
-  text-align: start;
-}
-
-/* The paper's own scroll rail: a red hairline in its own gutter beside the
-   reading, never the browser's fat overlay drawn across it. The webkit
-   pseudos are what buy both the 3px and the reserved gutter - setting the
-   standard scrollbar properties alongside them makes Chrome throw the
-   pseudos away and fall back to the overlay, so those are scoped to the
-   engines that have nothing else (Firefox). */
-.column,
-.docketList {
-  /* Air between the text and the rail. */
-  padding-inline-end: var(--space-2);
-}
-
-@supports not selector(::-webkit-scrollbar) {
-  .column,
-  .docketList {
-    scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
-  }
-
-  .column:hover,
-  .column:focus-within,
-  .column[data-scrolling],
-  .column[data-scrolling] .docketList,
-  .column:hover .docketList {
-    scrollbar-color: var(--np-red) transparent;
-  }
-}
-
-.column::-webkit-scrollbar,
-.docketList::-webkit-scrollbar {
-  inline-size: 3px;
-}
-
-/* The rail runs a short stretch of the column, not its full height - a
-   red line the length of the page read as a border, not an instrument. */
-.column::-webkit-scrollbar-track {
-  background: transparent;
-  margin-block: 22%;
-}
-
-.docketList::-webkit-scrollbar-track {
-  background: transparent;
-  margin-block: 12%;
-}
-
-/* Present only when wanted: while the pointer is over the reading column,
-   while it is being scrolled (data-scrolling, stamped by the client), or
-   while focus is inside it. The rest of the time the rail is bare paper. */
-.column::-webkit-scrollbar-thumb,
-.docketList::-webkit-scrollbar-thumb {
-  background: transparent;
-  border-radius: 999px;
-}
-
-.column:hover::-webkit-scrollbar-thumb,
-.column:focus-within::-webkit-scrollbar-thumb,
-.column[data-scrolling]::-webkit-scrollbar-thumb,
-.column:hover .docketList::-webkit-scrollbar-thumb,
-.column:focus-within .docketList::-webkit-scrollbar-thumb,
-.column[data-scrolling] .docketList::-webkit-scrollbar-thumb {
-  background: var(--np-red);
-}
-
-.head {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-3);
-}
-
-.kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  color: var(--np-red-ink);
-}
-
-.kickerTick {
-  inline-size: 0.7em;
-  block-size: 0.7em;
-  background: var(--np-red);
-}
-
+/* The title in its notch: the kit's title, held to the notch's measure. */
 .headline {
-  margin: 0;
-  font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: clamp(var(--text-3xl), 3.4vw, var(--text-5xl));
-  line-height: 1.02;
-  letter-spacing: -0.03em;
-  color: var(--np-ink);
+  max-inline-size: 18ch;
   text-wrap: balance;
 }
 
-.standfirst {
-  margin: 0;
-  max-inline-size: 42ch;
-  font-family: var(--np-font-body);
-  font-size: clamp(var(--text-sm), 1.2vw, var(--text-base));
-  line-height: 1.55;
-  color: var(--np-ink-soft);
-}
-
-/* The figures line: bold counts over mono labels, under one hairline -
-   the recruitment count leads it in red. */
+/* The ledger figures on the spot tile: each a count over its label. */
 .figures {
   margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: clamp(var(--space-6), 3vw, var(--space-10));
-  padding-block-start: var(--space-3);
-  border-block-start: var(--np-rule-hair) solid var(--np-paper-edge);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-3);
 }
 
 .figure {
   display: grid;
-  justify-items: start;
-  gap: 0.15rem;
+  align-content: start;
+  gap: var(--space-1);
+}
+
+.figure dd {
+  margin: 0;
 }
 
 .figureNum {
-  margin: 0;
   font-family: var(--np-font-display);
   font-weight: 900;
-  font-size: clamp(var(--text-2xl), 2.4vw, var(--text-3xl));
+  font-size: var(--text-3xl);
   line-height: 1;
   letter-spacing: -0.02em;
-  color: var(--np-ink);
   font-variant-numeric: tabular-nums;
 }
 
-.figureNumRed {
-  color: var(--np-red-ink);
-}
-
 .figureLabel {
-  font-family: var(--np-font-mono);
   font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--np-ink-faint);
+  font-weight: var(--font-weight-semibold);
 }
 
-/* ---- Entrance ------------------------------------------------------------ */
-
-/* Armed after mount, seen on first view: the column and the country rise in
-   a stagger, the pins land one by one, the figures count up (in the
-   client). Without JS neither attribute exists and everything prints. */
-.column > *,
-.mapWrap {
-  transition:
-    opacity 0.6s var(--np-ease),
-    transform 0.6s var(--np-ease);
-}
-
-.section[data-armed]:not([data-seen]) .column > *,
-.section[data-armed]:not([data-seen]) .mapWrap {
-  opacity: 0;
-  transform: translateY(14px);
-}
-
-.section[data-seen] .column > :nth-child(2) { transition-delay: 80ms; }
-.section[data-seen] .column > :nth-child(3) { transition-delay: 160ms; }
-.section[data-seen] .column > :nth-child(4) { transition-delay: 240ms; }
-.section[data-seen] .column > :nth-child(5) { transition-delay: 320ms; }
-.section[data-seen] .mapWrap { transition-delay: 120ms; }
-
-.section[data-armed]:not([data-seen]) .pin {
-  opacity: 0;
-}
-
-.section[data-seen] .pin {
-  animation: pin-land 0.5s var(--np-ease) both;
-}
-
-@keyframes pin-land {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-/* ---- The docket and the list --------------------------------------------- */
-
-/* The chosen town's docket: a sheet on the desk, same furniture as the
-   locality panel. */
+/* The chosen town's docket: its name and count, then its topics. */
 .docket {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  background: var(--np-paper-box);
-  border: var(--np-rule) solid var(--np-ink);
-  border-radius: var(--np-radius-card);
-  box-shadow: var(--np-shadow-float);
 }
 
 .docketTown {
@@ -250,11 +59,6 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
-  font-family: var(--np-font-display);
-  font-weight: 900;
-  font-size: var(--text-2xl);
-  letter-spacing: -0.02em;
-  color: var(--np-ink);
 }
 
 .docketName {
@@ -269,156 +73,6 @@
   letter-spacing: 0.06em;
   color: var(--np-red-ink);
   white-space: nowrap;
-}
-
-.docketList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  /* The full agenda, scrolled in place: the sheet keeps its size on the desk
-     and the reader leafs through it rather than the section growing. */
-  max-block-size: clamp(11rem, 30vh, 18rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.docketItem {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding-block: var(--space-2);
-  font-family: var(--np-font-body);
-  font-size: var(--text-sm);
-  line-height: 1.45;
-  color: var(--np-ink-soft);
-  border-block-start: var(--np-rule-hair) solid var(--np-paper-edge);
-}
-
-.docketTitle {
-  min-inline-size: 0;
-}
-
-/* The tally beside each topic: bold, tabular, unmissable. */
-.docketBallots {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 900;
-  color: var(--np-ink);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.deskLink {
-  justify-self: start;
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: var(--np-ink);
-  text-decoration: none;
-  border-block-end: var(--np-rule-hair) solid currentColor;
-  transition: color var(--np-dur-snap) var(--np-ease);
-}
-
-.deskLink:hover,
-.deskLink:focus-visible {
-  color: var(--np-red-ink);
-}
-
-/* The active towns, ranked by heat - each row a control that steers the map. */
-.townList {
-  display: grid;
-}
-
-.townRow {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-2);
-  background: none;
-  border: 0;
-  border-block-start: var(--np-rule-hair) solid var(--np-paper-edge);
-  border-inline-start: var(--np-rule) solid transparent;
-  cursor: pointer;
-  text-align: start;
-  transition:
-    background-color var(--np-dur-snap) var(--np-ease),
-    border-color var(--np-dur-snap) var(--np-ease);
-}
-
-.townRow:hover {
-  background: var(--np-paper-box);
-}
-
-.townRow[data-active] {
-  border-inline-start-color: var(--np-red);
-  background: var(--np-paper-box);
-}
-
-.townRow:focus-visible {
-  outline: var(--np-rule) solid var(--np-red);
-  outline-offset: -2px;
-}
-
-.townName {
-  font-family: var(--np-font-body);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--np-ink);
-}
-
-.townCount {
-  font-family: var(--np-font-mono);
-  font-size: var(--text-xs);
-  color: var(--np-ink-faint);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.empty {
-  margin: 0;
-  font-family: var(--np-font-mono);
-  font-size: var(--text-sm);
-  color: var(--np-ink-soft);
-}
-
-/* ---- The country --------------------------------------------------------- */
-
-.mapWrap {
-  display: grid;
-  grid-template-rows: 1fr auto;
-  justify-items: stretch;
-  align-items: center;
-  gap: var(--space-3);
-  min-block-size: 0;
-}
-
-/* The country and its zoom sit in one frame, so the buttons can hang on
-   the drawing rather than on the column beside it. */
-.mapStage {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  align-items: center;
-  min-block-size: 0;
-  max-inline-size: 100%;
-}
-
-/* ---- The caption line ---------------------------------------------------
-   One hairline-ruled row under the country: the legend at the reading end,
-   the zoom at the far one. Both are caption furniture, so neither sits on
-   the drawing. */
-.mapFoot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  inline-size: 100%;
-  padding-block-start: var(--space-2);
-  border-block-start: var(--np-rule-hair) solid var(--np-paper-edge);
 }
 
 .map {
@@ -454,12 +108,6 @@
 
 /* ---- The zoom ------------------------------------------------------------ */
 
-.zoom {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex: none;
-}
 
 .zoomBtn {
   inline-size: 1.75rem;
@@ -621,102 +269,7 @@
   }
 }
 
-/* ---- Widths -------------------------------------------------------------- */
-
-/* Two-column widths get the hard one-screen promise. The homepage's site
-   layer already sizes every `main > section` at 100svh and reserves the
-   pinned dock's height as padding-block-start (HomepageExperience.module.css),
-   so "one viewport including the navbar" is exactly block-size: 100svh here -
-   the nav sits inside the section's own top padding. The reading column
-   scrolls inside itself; the country takes the full remaining height. */
-@media (min-width: 801px) {
-  .section {
-    block-size: 100svh;
-  }
-
-  .inner {
-    block-size: 100%;
-    min-block-size: 0;
-    overflow: hidden;
-  }
-
-  .mapStage {
-    block-size: 100%;
-    min-block-size: 0;
-  }
-
-  .map {
-    block-size: 100%;
-    min-block-size: 0;
-    max-block-size: 46rem;
-  }
-}
-
-/* Stacked: the column dissolves so the country can sit between the head and
-   the docket - headline first, the map it introduces, then the reading. The
-   one-screen promise holds as a minimum, not a clip. */
-@media (max-width: 800px) {
-  .inner {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .column {
-    display: contents;
-  }
-
-  .head {
-    order: 0;
-  }
-
-  .mapWrap {
-    order: 1;
-  }
-
-  .figures {
-    order: 2;
-  }
-
-  .docket,
-  .empty {
-    order: 4;
-  }
-
-  .townList {
-    order: 5;
-  }
-
-  .map {
-    /* Stacked, the country is the hero of the screen rather than a stamp
-       between two blocks of text - it takes most of the viewport's height
-       and the pins get room to come apart under a finger. */
-    block-size: min(68svh, 38rem);
-  }
-
-  /* The name of the pin and its count still have to be readable at arm's
-     length, and the caption line wraps rather than crushing either end. */
-  .mapFoot {
-    flex-wrap: wrap;
-    row-gap: var(--space-2);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .column > *,
-  .mapWrap {
-    transition: none;
-  }
-
-  .section[data-armed]:not([data-seen]) .column > *,
-  .section[data-armed]:not([data-seen]) .mapWrap,
-  .section[data-armed]:not([data-seen]) .pin {
-    opacity: 1;
-    transform: none;
-  }
-
-  .section[data-seen] .pin {
-    animation: none;
-  }
-
   .pin[data-active] .pinHalo {
     animation: none;
     opacity: 0.5;
@@ -727,13 +280,4 @@
   .pinLabel {
     animation: none;
   }
-}
-
-/* The ledger could not be read: said in words, in the desk's meta voice. */
-.unreadable {
-  margin: 0;
-  padding: var(--space-6);
-  color: var(--np-ink-soft);
-  font-family: var(--np-font-meta);
-  font-size: var(--text-sm);
 }

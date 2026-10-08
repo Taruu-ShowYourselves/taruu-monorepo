@@ -638,7 +638,7 @@
           "kind": "media",
           "mark": 1,
           "primitive": 5,
-          "content": "the country with each open topic pinned at its town; pan and zoom",
+          "content": "the country with each open topic pinned at its town; pan and zoom. Its two notches sit in the tile's flow, a row above and a row below the stage, so neither covers a pin",
           "parts": [
             {
               "t": "map"
@@ -703,15 +703,16 @@
           "kind": "paper",
           "mark": 5,
           "primitive": 11,
-          "content": "the chosen town's docket: its open topics with their ballots, and its desk; with none open, the sentence that says so",
+          "content": "the chosen town's docket: its open topics with their ballots, and its desk at the tile's foot; with none open, the sentence that says so and the call to open the first ballot",
           "parts": [
             {
               "t": "list",
               "rows": 3,
-              "expanded": true
+              "expanded": false
             },
             {
-              "t": "link",
+              "t": "cta",
+              "tone": "secondary",
               "label": "the town's desk"
             }
           ]
@@ -721,8 +722,12 @@
           "kind": "paper",
           "mark": 6,
           "primitive": 9,
-          "content": "the towns with an open topic as pills, and the legend",
+          "content": "how to read the map (the standfirst), the towns with an open topic as pills with their counts, and the legend",
           "parts": [
+            {
+              "t": "lede",
+              "lines": 2
+            },
             {
               "t": "pills",
               "labels": [

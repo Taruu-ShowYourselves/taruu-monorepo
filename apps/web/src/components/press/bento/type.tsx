@@ -118,3 +118,7 @@ export function Actions({ children }: { readonly children: ReactNode }) {
 export const ctaClass = styles.cta;
 /** The title's type, for a headline set with stressed chips (`Headline as="h2"`). */
 export const titleClass = styles.title;
+/** A values card's row of choices, and one choice in it (a link or a button). */
+export const pillsClass = styles.pills;
+export const pillClass = styles.pill;
+export const pillCountClass = styles.pillCount;

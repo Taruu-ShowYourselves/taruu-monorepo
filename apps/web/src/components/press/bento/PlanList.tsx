@@ -6,8 +6,8 @@ import styles from './Bento.module.css';
 /** One row of a plans list. */
 export interface PlanRow {
   readonly key: string;
-  /** Where the row opens. */
-  readonly href: string;
+  /** Where the row opens; a row without one is printed, not followed. */
+  readonly href?: string;
   /** What the row is, set in the pill. */
   readonly label: string;
   /** What sits at the row's end: its place, its date, its score. */
@@ -19,7 +19,8 @@ export interface PlanRow {
 /**
  * A plans list (the PillarCap primitive): each row a pill with its dot, a
  * side value and the arrow that opens it; the first row, when it carries a
- * detail, is printed expanded. One link per row, so a row reads once.
+ * detail, is printed expanded. One link per row, so a row reads once; a row
+ * with nowhere to go prints the same, without the arrow.
  */
 export function PlanList({
   rows,
@@ -37,19 +38,34 @@ export function PlanList({
           className={styles.plan}
           data-open={index === 0 && row.detail ? '' : undefined}
         >
-          <Link href={row.href} className={styles.planLink}>
-            <span className={styles.planPill}>
-              <i className={styles.planDot} aria-hidden />
-              <span className={styles.planLabel}>{row.label}</span>
-            </span>
-            {row.side !== undefined ? <span className={styles.planSide}>{row.side}</span> : null}
-            <span className={styles.planGo} aria-hidden>
-              <Arrow />
-            </span>
-          </Link>
+          {row.href === undefined ? (
+            <div className={styles.planRow}>
+              <RowBody row={row} />
+            </div>
+          ) : (
+            <Link href={row.href} className={styles.planRow}>
+              <RowBody row={row} />
+              <span className={styles.planGo} aria-hidden>
+                <Arrow />
+              </span>
+            </Link>
+          )}
           {index === 0 && row.detail ? <div className={styles.planDetail}>{row.detail}</div> : null}
         </li>
       ))}
     </ol>
   );
 }
+
+function RowBody({ row }: { readonly row: PlanRow }) {
+  return (
+    <>
+      <span className={styles.planPill}>
+        <i className={styles.planDot} aria-hidden />
+        <span className={styles.planLabel}>{row.label}</span>
+      </span>
+      {row.side !== undefined ? <span className={styles.planSide}>{row.side}</span> : null}
+    </>
+  );
+}
+
