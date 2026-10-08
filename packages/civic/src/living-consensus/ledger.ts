@@ -88,3 +88,54 @@ export function composeLedger(reads: LedgerReads): Ledger {
     dispatch: reads.dispatch,
   };
 }
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
+const READOUT_FIELDS: readonly (keyof LedgerReadout)[] = [
+  'heardWeek',
+  'heardAll',
+  'townsWeek',
+  'votesOpen',
+  'votesClosed',
+  'knessetItems',
+  'sourcesWatched',
+];
+
+/**
+ * Whether a polled body is a ledger reading: a time, every readout count, and
+ * towns and dispatch as lists with their counts and names. A body that is
+ * not is a failed read, never a partial update.
+ */
+export function isLedger(value: unknown): value is Ledger {
+  if (!isRecord(value) || typeof value.at !== 'string' || Number.isNaN(Date.parse(value.at))) {
+    return false;
+  }
+  const { readout, towns, dispatch } = value;
+  return (
+    isRecord(readout) &&
+    READOUT_FIELDS.every((field) => isCount(readout[field])) &&
+    Array.isArray(towns) &&
+    towns.every(
+      (town) =>
+        isRecord(town) &&
+        typeof town.town === 'string' &&
+        isCount(town.heard) &&
+        isCount(town.closed) &&
+        isCount(town.open)
+    ) &&
+    Array.isArray(dispatch) &&
+    dispatch.every(
+      (topic) =>
+        isRecord(topic) &&
+        typeof topic.id === 'string' &&
+        typeof topic.title === 'string' &&
+        typeof topic.town === 'string' &&
+        typeof topic.heardAt === 'string'
+    )
+  );
+}
+

@@ -8,6 +8,7 @@ import {
 } from '@sync/shared/contracts';
 import { BENTO_COPY, topicsLabelOf, type BentoPlate } from '@sync/civic/press/Bento.copy';
 import { marksOfPins } from '@sync/civic/press/map-marks';
+import { CountUp } from '@/components/press/bento/CountUp';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { MapField } from '@/components/press/bento/MapField';
 import { RisoField } from '@/components/press/bento/RisoField';
@@ -31,7 +32,6 @@ import { mapReadings } from '@/server/read/map-readings';
 import { municipalityCivicStats } from '@/server/read/municipality-stats';
 import { localePrefix, type Locale } from '@/lib/i18n';
 import { BallotTile, type BallotKind } from './BallotTile';
-import { CountFigure } from './CountFigure';
 import {
   EM_DASH,
   formatScore,
@@ -117,7 +117,7 @@ function FigureTile({ id, area, mark, kind = 'paper', label, value, withheld, no
         {value === null ? (
           <span className={styles.withheldValue}>{withheld}</span>
         ) : (
-          <CountFigure value={value} locale={locale} />
+          <CountUp value={value} locale={locale} withheld={withheld} />
         )}
       </BigFigure>
       <Lede className={styles.figureNote}>{note}</Lede>
@@ -149,7 +149,7 @@ function ScoreCard({ label, score, medianScore, method, locale, t }: ScoreCardPr
       <div className={styles.scoreHead}>
         <span className={styles.scoreLabel}>{label}</span>
         <b className={styles.scoreValue}>
-          {score === null ? EM_DASH : <CountFigure value={score} locale={locale} signed />}
+          {score === null ? EM_DASH : <CountUp value={score} locale={locale} withheld={EM_DASH} signed />}
         </b>
       </div>
 

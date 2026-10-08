@@ -262,4 +262,6 @@ export const LEDGER = {
   mapDays: CIVIC_VOTES.record.windowDays,
   dispatch: 8,
   pollSeconds: 30,
+  /** A failing poll waits twice as long each time, up to this. */
+  pollMaxSeconds: 240,
 } as const;

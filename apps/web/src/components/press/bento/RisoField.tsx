@@ -5,6 +5,7 @@ import { press } from '@sync/design-tokens/press';
 import { animeEase } from '@/lib/anime-ease';
 import styles from './Bento.module.css';
 import { useBentoPrint } from './BentoStage';
+import { useMotionAllowed } from './motion';
 import {
   DRUM_SPOT,
   RISO_MOTION,
@@ -184,6 +185,7 @@ export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps
   const ref = useRef<HTMLCanvasElement>(null);
   const entered = useRef(false);
   const { print } = useBentoPrint();
+  const allowed = useMotionAllowed();
 
   // A new source falls into place like the first one did.
   useEffect(() => {
@@ -203,7 +205,6 @@ export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps
       return undefined;
     }
 
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
     let current: Print | null = null;
     let frame = 0;
     let timer = 0;
@@ -211,6 +212,8 @@ export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps
     let started = 0;
     let visible = false;
     let disposed = false;
+    /** The print the canvas holds settled, so a settle that would change nothing draws nothing. */
+    let showing: Print | null = null;
 
     const frameOf = (now: number) => {
       frame = 0;
@@ -220,6 +223,7 @@ export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps
       const dpr = canvas.width / p.width;
       const elapsed = (now - started) / 1000;
       const entry = !entered.current;
+      showing = null;
       blank();
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (entry) {
@@ -263,9 +267,10 @@ export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps
     };
 
     const settle = () => {
-      if (!current) return;
+      if (!current || showing === current) return;
       blank();
       context.drawImage(current.settled, 0, 0, canvas.width, canvas.height);
+      showing = current;
     };
 
     const run = () => {
@@ -273,8 +278,10 @@ export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps
       window.clearTimeout(timer);
       frame = 0;
       if (!current) return;
-      if (still.matches) {
-        entered.current = true;
+      // The kit's gate is closed: the settled print stands. The entry is not
+      // marked done, so a gate that opens once the page hydrates still lets
+      // the fields a reader lands on fall into place.
+      if (!allowed) {
         settle();
         return;
       }
@@ -300,10 +307,15 @@ export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps
 
     const layout = () => {
       if (disposed || !image.complete || !image.naturalWidth) return;
+      // An observer's report at the size already printed changes nothing.
+      const box = canvas.getBoundingClientRect();
+      if (current && box.width === current.width && box.height === current.height) return;
       current = printOf(canvas, image, fit);
       if (!current) return;
+      // Resizing the canvas clears it.
       canvas.width = current.settled.width;
       canvas.height = current.settled.height;
+      showing = null;
       // Read the viewport directly: the observer's first report may still be pending.
       visible = onScreen();
       run();
@@ -328,7 +340,6 @@ export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps
     });
     seen.observe(canvas);
     document.addEventListener('visibilitychange', run);
-    still.addEventListener('change', run);
 
     return () => {
       disposed = true;
@@ -338,9 +349,8 @@ export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps
       resized.disconnect();
       seen.disconnect();
       document.removeEventListener('visibilitychange', run);
-      still.removeEventListener('change', run);
     };
-  }, [src, print, fit]);
+  }, [src, print, fit, allowed]);
 
   return (
     <span className={styles.fieldHold} data-field-hold="">

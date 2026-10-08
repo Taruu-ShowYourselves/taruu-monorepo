@@ -209,7 +209,7 @@ final state without remounting.
 | CSS transitions | hover, focus and state changes, at the tokens' durations and easings |
 | motion (framer-motion) | presence and layout: dispatch items entering, readouts re-ordering, dialogs |
 | GSAP + ScrollTrigger (`@gsap/react` `useGSAP`) | scroll-driven narrative only, arriving with the mechanism's scroll story (backlog item 13), its first real requirement |
-| anime.js v4 | numbers and marks, extending the riso field's existing use: count-ups, map ring pulses, the "closed" stamp |
+| anime.js v4 | numbers and marks, extending the riso field's existing use: count-ups (the kit's `CountUp`, the one count-up on the site), map ring pulses, the "closed" stamp |
 
 ## 7. Components
 
@@ -245,7 +245,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 3a | Geography for every town (§3.1): the generator, the override table, the generated points with kinds and populations, `MUNICIPALITY_GEO` composed from them, councils out of position matching, unique-prefix text matching, the coverage test | data | done: d942327 |
 | 3b | Pilot registration stores a town from a position only once the reader confirms it (§3.1) | data | done: 622db3e |
 | 4 | Radius scale and shared tracks (§5) | kit | done: e1320b6 |
-| 5 | Motion gate `useMotionAllowed`, the readout's count-up (anime), the dispatch's presence (motion), the ledger poll | kit | |
+| 5 | Motion gate `useMotionAllowed`, the readout's count-up (anime), the dispatch's presence (motion), the ledger poll | kit | done: COMMIT5 |
 | 6 | Home record: latest closures, orbit measured zero, the desks' closed record | home | |
 | 7 | /votes and /votes/archive print the 2452 closed votes; the town Closed tab stamps "closed without an answer" | civic | |
 | 8 | Heard topics on /feed and each town's Topics tab | civic | |

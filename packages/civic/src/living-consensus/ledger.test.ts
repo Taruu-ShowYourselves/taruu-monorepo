@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composeLedger, type LedgerReads } from './ledger';
+import { composeLedger, isLedger, type LedgerReads } from './ledger';
 import { LEDGER, CIVIC_VOTES } from './params';
 
 const reads = (over: Partial<LedgerReads> = {}): LedgerReads => ({
@@ -53,3 +53,20 @@ describe('the live ledger', () => {
     expect(LEDGER.mapDays).toBe(CIVIC_VOTES.record.windowDays);
   });
 });
+
+describe('a polled reading', () => {
+  it('is a ledger when every count and list is there', () => {
+    expect(isLedger(composeLedger(reads()))).toBe(true);
+    expect(isLedger(JSON.parse(JSON.stringify(composeLedger(reads()))))).toBe(true);
+  });
+
+  it('is a failed read when anything is missing or malformed', () => {
+    const good = composeLedger(reads());
+    expect(isLedger(null)).toBe(false);
+    expect(isLedger({ ...good, at: 'yesterday' })).toBe(false);
+    expect(isLedger({ ...good, readout: { ...good.readout, votesClosed: -1 } })).toBe(false);
+    expect(isLedger({ ...good, towns: [{ town: 'עכו', heard: 1 }] })).toBe(false);
+    expect(isLedger({ ...good, dispatch: [{ id: 'x' }] })).toBe(false);
+  });
+});
+
