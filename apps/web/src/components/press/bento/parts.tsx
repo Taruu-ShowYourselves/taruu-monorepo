@@ -12,7 +12,7 @@ export const mapTileClass = styles.mapTile;
 
 export function Mark({ n }: { readonly n: number }) {
   return (
-    <i className={styles.mark} aria-hidden>
+    <i className={styles.mark} data-mark={n} aria-hidden>
       {n}
     </i>
   );

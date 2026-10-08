@@ -65,6 +65,7 @@ export function Tile({
     <Element
       className={`${styles.tile} ${className ?? ''}`}
       data-kind={kind}
+      data-area={area}
       style={areaStyle(area)}
       aria-label={label}
       aria-labelledby={labelledBy}
