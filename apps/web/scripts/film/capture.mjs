@@ -140,7 +140,8 @@ const SHOTS = {
       states.push({ file, typed });
     }
     const option = page.getByRole('option', { name, exact: true }).first();
-    const result = desk.getByRole('link', { name, exact: true }).first();
+    // The town's row is the link holding its name: the row also prints its counts.
+    const result = desk.getByRole('link').filter({ has: page.getByText(name, { exact: true }) }).first();
     return {
       w: CONFIG.viewport.width,
       h: clip.height,
