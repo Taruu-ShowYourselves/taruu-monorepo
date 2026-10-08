@@ -1,0 +1,77 @@
+/*
+ * The closed record's band (docs/SITE_BENTO_LIVE.md §2): a `column` whose
+ * head holds the title, the town filter and the count, whose strip holds the
+ * records, whose foot holds the pager, and whose tall tile is the square's
+ * plate. The kit owns the sheet, the tiles and the record card; this file
+ * lays out what sits inside them.
+ */
+
+.head {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.headText {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* The town filter: a plain GET form, so it works before any script runs. */
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.townSelect {
+  inline-size: min(100%, 20rem);
+}
+
+.count {
+  margin: 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  color: var(--np-ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.strip {
+  min-block-size: 0;
+}
+
+.empty {
+  margin: 0;
+  color: var(--np-ink-soft);
+}
+
+.foot {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pageOf {
+  font-family: var(--np-font-meta);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A band's tall tile has no height of its own beside a short strip: it keeps a floor. */
+@media (min-width: 60rem) {
+  .plate.plate {
+    min-block-size: var(--bento-media-min);
+  }
+}

@@ -7,6 +7,7 @@
 
 import { hotnessOf, reactionsTotalOf } from '@sync/shared';
 import type { Vote, VoteOption, VoteSource } from '@/lib/supabase/types';
+import type { RecordFacts, RecordState } from '@/lib/living-consensus/closed';
 
 export interface VoteDto {
   id: string;
@@ -20,6 +21,8 @@ export interface VoteDto {
   participantCount: number;
   createdAt: string;
   updatedAt: string;
+  /** Where the vote stands on the public record, when the read carried its counts. */
+  recordState?: RecordState | null;
 }
 
 export interface VoteOptionDto {
@@ -61,6 +64,15 @@ export function toVoteDto(row: Vote): VoteDto {
     updatedAt: row.updated_at,
   };
 }
+
+/** The facts `recordStateOf` reads off a vote row and its options (docs/SITE_BENTO_LIVE.md §2). */
+export const recordFactsOf = (row: Vote & { readonly options: readonly VoteOption[] }): RecordFacts => ({
+  status: row.status,
+  endsAt: row.end_date ?? null,
+  participants: row.participant_count ?? 0,
+  tallies: row.options.map((option) => option.votes ?? 0),
+  resolution: row.resolution_status ?? null,
+});
 
 export function toVoteSourceDto(row: VoteSource): VoteSourceDto {
   const reactions = (row.reactions ?? {}) as Record<string, number>;

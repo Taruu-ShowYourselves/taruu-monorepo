@@ -914,13 +914,19 @@ export async function getActiveVotes(
  */
 export async function getVotesPage(filter: {
   municipality?: string;
-  status?: PublicVoteStatus;
+  /** One status, or a set of them (the closed record's); none means the public allow-list. */
+  status?: PublicVoteStatus | readonly PublicVoteStatus[];
+  /**
+   * Newest first by creation, the listing's stable order, or by closure, the
+   * record's.
+   */
+  order?: 'created' | 'closed';
   offset: number;
   limit: number;
-}): Promise<{ rows: Vote[]; total: number }> {
+}): Promise<{ rows: (Vote & { options: VoteOption[] })[]; total: number }> {
   let query = supabaseAdmin
     .from('votes')
-    .select('*', { count: 'exact' })
+    .select('*, vote_options (*)', { count: 'exact' })
     .is('hidden_at', null);
 
   if (filter.municipality) {
@@ -929,17 +935,27 @@ export async function getVotesPage(filter: {
   // No explicit status means "everything a resident may see", not
   // "everything" - without the allow-list the listing would surface
   // review-state proposals the moment one can be written.
-  query = filter.status
-    ? query.eq('status', filter.status)
-    : query.in('status', PUBLIC_VOTE_STATUSES);
+  query =
+    filter.status === undefined
+      ? query.in('status', PUBLIC_VOTE_STATUSES)
+      : typeof filter.status === 'string'
+        ? query.eq('status', filter.status)
+        : query.in('status', filter.status);
 
-  const { data, error, count } = await query
-    .order('created_at', { ascending: false })
+  const ordered =
+    filter.order === 'closed'
+      ? query.order('end_date', { ascending: false })
+      : query.order('created_at', { ascending: false });
+  const { data, error, count } = await ordered
     .order('id', { ascending: false })
     .range(filter.offset, filter.offset + filter.limit - 1);
 
   if (error) throw error;
-  return { rows: data ?? [], total: count ?? 0 };
+  const rows = (data ?? []).map((row: any) => {
+    const { vote_options, ...vote } = row;
+    return { ...vote, options: vote_options ?? [] };
+  });
+  return { rows, total: count ?? 0 };
 }
 
 /**

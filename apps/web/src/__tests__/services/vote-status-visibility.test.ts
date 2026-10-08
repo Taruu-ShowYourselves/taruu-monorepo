@@ -127,6 +127,13 @@ describe('getVotesPage', () => {
     expect(eq.mock.calls.map(([column]) => column)).not.toContain('municipality_id');
   });
 
+  it('reads a set of statuses with .in, newest closure first when asked', async () => {
+    await getVotesPage({ status: ['ended', 'resolving', 'resolved'], order: 'closed', ...page });
+
+    expect(inSpy).toHaveBeenCalledWith('status', ['ended', 'resolving', 'resolved']);
+    expect(order).toHaveBeenCalledWith('end_date', { ascending: false });
+  });
+
   it('leaves moderated votes out and reads one bounded page', async () => {
     await getVotesPage({ offset: 200, limit: 100 });
 

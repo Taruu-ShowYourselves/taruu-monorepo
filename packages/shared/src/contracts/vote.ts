@@ -62,6 +62,17 @@ export const VoteCreatorSchema = z.object({
 
 export type VoteCreator = z.infer<typeof VoteCreatorSchema>;
 
+// === Record state ===
+
+/**
+ * Where a vote stands on the public record (docs/SITE_BENTO_LIVE.md §2),
+ * computed by the civic package's `recordStateOf`. A vote nobody answered is
+ * `unanswered`, never `decided`.
+ */
+export const RECORD_STATES = ['open', 'counting', 'decided', 'tied', 'tallied', 'unanswered'] as const;
+export const RecordStateSchema = z.enum(RECORD_STATES);
+export type RecordState = z.infer<typeof RecordStateSchema>;
+
 // === Vote Results ===
 
 export const VoteResultsSchema = z.object({

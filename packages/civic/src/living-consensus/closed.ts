@@ -6,6 +6,7 @@
  */
 
 import type { CivicCategory } from '@sync/shared';
+import type { RecordState } from '@sync/shared/contracts';
 import { CIVIC_VOTES } from './params';
 
 export interface ClosedResult {
@@ -56,7 +57,7 @@ export const isUnanswered = (ballot: ClosedBallot): boolean =>
  * with answers but no finished resolution is `tallied`. Participation
  * alone never makes a ballot decided.
  */
-export type RecordState = 'open' | 'counting' | 'decided' | 'tied' | 'tallied' | 'unanswered';
+export type { RecordState };
 
 /** The facts the record state reads off one vote row. */
 export interface RecordFacts {

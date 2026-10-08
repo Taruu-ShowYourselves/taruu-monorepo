@@ -54,9 +54,29 @@ export interface VotesIndexCopy {
 }
 
 export interface ArchiveIndexCopy {
+  readonly metaTitle: string;
+  readonly metaDescription: string;
+  readonly kicker: string;
+  readonly headingLead: string;
+  readonly headingEm: string;
+  /** What the record holds, said as it is: no outcome it does not carry. */
+  readonly deck: string;
+  /** Read after the count of closed votes. */
+  readonly closedLabel: string;
   /** Read after the count of authorities with a closed record. */
   readonly authoritiesLabel: string;
   readonly recordsTitle: string;
+  readonly filterLabel: string;
+  readonly allTowns: string;
+  readonly filterAction: string;
+  /** "{from}-{to} of {total}", the digits already in the locale's form. */
+  readonly showing: (from: string, to: string, total: string) => string;
+  readonly newer: string;
+  readonly older: string;
+  /** "Page {n} of {pages}". */
+  readonly pageOf: (page: string, pages: string) => string;
+  readonly pagerLabel: string;
+  readonly empty: string;
 }
 
 export interface CivicVotesIndexCopy {
@@ -104,8 +124,25 @@ export const CIVIC_VOTES_INDEX_COPY: Record<Locale, CivicVotesIndexCopy> = {
       emptyPending: 'אין הצבעות שממתינות לפתיחה במהדורה הזו.',
     },
     archive: {
+      metaTitle: 'הרשומה הסגורה | תראו',
+      metaDescription:
+        'כל הצבעה שנסגרה, כפי שנסגרה: הוכרעה, בתיקו או ללא מענה. כל רשומה נשארת פתוחה לכולם.',
+      kicker: 'רשומות סגורות · כל הארץ',
+      headingLead: 'הרשומה',
+      headingEm: 'הסגורה.',
+      deck: 'כל הצבעה שנסגרה נשארת כאן כפי שנסגרה: הוכרעה, בתיקו, או ללא מענה כשאיש לא ענה עליה. פתוחה לכולם.',
+      closedLabel: 'הצבעות נסגרו',
       authoritiesLabel: 'רשויות עם רשומה סגורה',
       recordsTitle: 'כל רשומה סגורה',
+      filterLabel: 'רשות',
+      allTowns: 'כל הרשויות',
+      filterAction: 'הצג',
+      showing: (from, to, total) => `${from}–${to} מתוך ${total}`,
+      newer: 'חדשות יותר',
+      older: 'ישנות יותר',
+      pageOf: (page, pages) => `עמוד ${page} מתוך ${pages}`,
+      pagerLabel: 'עמודי הרשומה',
+      empty: 'לרשות הזאת עוד אין רשומה סגורה.',
     },
   },
   en: {
@@ -146,8 +183,25 @@ export const CIVIC_VOTES_INDEX_COPY: Record<Locale, CivicVotesIndexCopy> = {
       emptyPending: 'No votes are waiting to open in this edition.',
     },
     archive: {
+      metaTitle: 'The closed record | Taruu',
+      metaDescription:
+        'Every vote that closed, as it closed: decided, tied, or without an answer. Every record stays open to all.',
+      kicker: 'Closed records · Nationwide',
+      headingLead: 'The closed',
+      headingEm: 'record.',
+      deck: 'Every vote that closed stays here as it closed: decided, tied, or without an answer when nobody answered it. Open to all.',
+      closedLabel: 'votes closed',
       authoritiesLabel: 'authorities with a closed record',
       recordsTitle: 'Every closed record',
+      filterLabel: 'Authority',
+      allTowns: 'All authorities',
+      filterAction: 'Show',
+      showing: (from, to, total) => `${from}–${to} of ${total}`,
+      newer: 'Newer',
+      older: 'Older',
+      pageOf: (page, pages) => `Page ${page} of ${pages}`,
+      pagerLabel: 'Pages of the record',
+      empty: 'This authority has no closed record yet.',
     },
   },
 };

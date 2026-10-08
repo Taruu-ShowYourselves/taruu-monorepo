@@ -1,11 +1,15 @@
 import 'server-only';
 import { cache } from 'react';
 import { ResultAsync } from 'neverthrow';
-import { getLatestClosedVotes } from '@/lib/supabase/db';
-import { recordStateOf, type RecordState } from '@/lib/living-consensus/closed';
+import { KNESSET_SCOPE } from '@sync/shared';
+import { getLatestClosedVotes, getVotesPage, getVoteTownsPage } from '@/lib/supabase/db';
+import { readAllPages } from '@/lib/supabase/pages';
+import type { Vote, VoteOption } from '@/lib/supabase/types';
+import { CLOSED_STATUSES, recordStateOf, type RecordState } from '@/lib/living-consensus/closed';
+import { recordFactsOf } from '@/server/domain/votes/vote';
 import { dbError, type AppError } from '@/server/http/errors';
 
-/** One closed vote as the record prints it. */
+/** One vote as the record prints it. */
 export interface RecordEntry {
   readonly id: string;
   readonly title: string;
@@ -18,6 +22,24 @@ export interface RecordEntry {
 
 export type RecordScope = 'municipal' | 'national';
 
+/** Rows as record entries at `now`; a row that is not on the public record is left out. */
+const entriesOf = (rows: readonly (Vote & { options: VoteOption[] })[], now: number): RecordEntry[] =>
+  rows.flatMap((row) => {
+    const state = recordStateOf(recordFactsOf(row), now);
+    return state === null
+      ? []
+      : [
+          {
+            id: row.id,
+            title: row.title,
+            town: row.municipality_id,
+            closedAt: row.end_date ?? null,
+            participants: row.participant_count ?? 0,
+            state,
+          },
+        ];
+  });
+
 /**
  * The latest closures of a scope, each labelled by its state on the record
  * (`recordStateOf`, docs/SITE_BENTO_LIVE.md §2) at the time of the read. A
@@ -27,31 +49,39 @@ export const latestClosures = cache(
   (scope: RecordScope, limit: number): ResultAsync<readonly RecordEntry[], AppError> =>
     ResultAsync.fromPromise(getLatestClosedVotes({ scope, limit }), (cause) =>
       dbError('latestClosures.read', cause)
-    ).map((rows) => {
-      const now = Date.now();
-      return rows.flatMap((row): RecordEntry[] => {
-        const state = recordStateOf(
-          {
-            status: row.status,
-            endsAt: row.end_date ?? null,
-            participants: row.participant_count ?? 0,
-            tallies: row.options.map((option) => option.votes ?? 0),
-            resolution: row.resolution_status ?? null,
-          },
-          now
-        );
-        return state === null
-          ? []
-          : [
-              {
-                id: row.id,
-                title: row.title,
-                town: row.municipality_id,
-                closedAt: row.end_date ?? null,
-                participants: row.participant_count ?? 0,
-                state,
-              },
-            ];
-      });
-    })
+    ).map((rows) => entriesOf(rows, Date.now()))
+);
+
+export interface RecordPage {
+  readonly entries: readonly RecordEntry[];
+  /** Every closed vote the filter matches. */
+  readonly total: number;
+}
+
+/** One page of the closed record, newest closure first, optionally one town's. */
+export const closedRecordPage = cache(
+  (town: string | null, offset: number, limit: number): ResultAsync<RecordPage, AppError> =>
+    ResultAsync.fromPromise(
+      getVotesPage({
+        municipality: town ?? undefined,
+        status: CLOSED_STATUSES,
+        order: 'closed',
+        offset,
+        limit,
+      }),
+      (cause) => dbError('closedRecordPage.read', cause)
+    ).map(({ rows, total }) => ({ entries: entriesOf(rows, Date.now()), total }))
+);
+
+/** Each town with a closed vote, and how many it has; the Knesset is not a town. */
+export const closedTowns = cache(
+  (): ResultAsync<ReadonlyMap<string, number>, AppError> =>
+    ResultAsync.fromPromise(
+      readAllPages((from, to) => getVoteTownsPage(from, to, { statuses: CLOSED_STATUSES })),
+      (cause) => dbError('closedTowns.read', cause)
+    ).map((towns) =>
+      towns
+        .filter((town) => town !== KNESSET_SCOPE)
+        .reduce((counts, town) => counts.set(town, (counts.get(town) ?? 0) + 1), new Map<string, number>())
+    )
 );

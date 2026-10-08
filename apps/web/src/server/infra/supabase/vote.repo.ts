@@ -28,7 +28,7 @@ export function listVotes(filter: {
   status?: PublicVoteStatus;
   offset: number;
   limit: number;
-}): ResultAsync<{ rows: Vote[]; total: number }, AppError> {
+}): ResultAsync<{ rows: (Vote & { options: VoteOption[] })[]; total: number }, AppError> {
   return ResultAsync.fromPromise(getVotesPage(filter), (cause) => dbError('votes.list', cause));
 }
 

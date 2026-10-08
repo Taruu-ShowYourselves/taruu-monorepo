@@ -7,7 +7,9 @@ import {
   listVotes as repoListVotes,
   listActiveVotesWithOptions,
 } from '@/server/infra/supabase/vote.repo';
+import { recordStateOf } from '@/lib/living-consensus/closed';
 import {
+  recordFactsOf,
   toVoteDto,
   toVoteOptionDto,
   toVoteSourceDto,
@@ -48,6 +50,7 @@ export function listVotes(
     return listActiveVotesWithOptions(query.municipality).map((rows) => ({
       votes: rows.map((row) => ({
         ...toVoteDto(row),
+        recordState: recordStateOf(recordFactsOf(row), Date.now()),
         options: row.options.map((option) => toVoteOptionDto(option)),
         // Source engagement rides along with the tallies: every surface that
         // ranks by heat (live map, desks) needs both in one round-trip.
@@ -60,5 +63,17 @@ export function listVotes(
     status: query.status,
     offset: query.offset ?? 0,
     limit: query.limit ?? VOTES_PAGE_SIZE,
-  }).map(({ rows, total }) => ({ votes: rows.map(toVoteDto), total }));
+  }).map(({ rows, total }) => {
+    // Every listed vote says where it stands on the record, so no reader has
+    // to infer an outcome from its status (docs/SITE_BENTO_LIVE.md §2).
+    const now = Date.now();
+    return {
+      votes: rows.map((row) => ({
+        ...toVoteDto(row),
+        options: row.options.map((option) => toVoteOptionDto(option)),
+        recordState: recordStateOf(recordFactsOf(row), now),
+      })),
+      total,
+    };
+  });
 }

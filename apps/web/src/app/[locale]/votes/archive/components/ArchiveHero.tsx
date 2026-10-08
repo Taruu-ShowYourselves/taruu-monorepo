@@ -1,4 +1,3 @@
-'use client';
 
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { CIVIC_VOTES_INDEX_COPY } from '@sync/civic/press/CivicVotesIndex.copy';
@@ -11,51 +10,25 @@ import { BigFigure, Cta, Display, Lede, Tag } from '@/components/press/bento/typ
 import { navHref, type Locale } from '@/lib/i18n';
 import styles from './ArchiveHero.module.css';
 
-interface ArchiveHeroCopy {
-  kicker: string;
-  headingLead: string;
-  headingEm: string;
-  deck: string;
-  statEnded: string;
-}
-
-const COPY: Record<Locale, ArchiveHeroCopy> = {
-  he: {
-    kicker: 'רשומות סגורות · כל הארץ',
-    headingLead: 'ארכיון',
-    headingEm: 'ההצבעות.',
-    deck: 'הצבעות שהסתיימו והתוצאות שנקבעו. כל רשומה נשארת כאן, מהשאלה ועד ההחלטה, ופתוחה לכולם.',
-    statEnded: 'הצבעות שהסתיימו',
-  },
-  en: {
-    kicker: 'Closed records · Nationwide',
-    headingLead: 'The vote',
-    headingEm: 'archive.',
-    deck: 'Concluded votes and the results they settled. Every record stays here, from question to decision, and is open to all.',
-    statEnded: 'Votes concluded',
-  },
-};
-
 interface ArchiveHeroProps {
   locale?: Locale;
-  /** Closed records the archive read returned; null while reading or when it failed. */
+  /** Every closed vote on the record; null when it could not be read. */
   concluded: number | null;
-  /** Authorities with at least one closed record; null alongside `concluded`. */
+  /** Authorities with at least one closed record; null when it could not be read. */
   authorities: number | null;
-  /** The label a figure prints while it is null: loading, or not loaded. */
-  withheld: string;
 }
 
 /**
  * The archive's opening (docs/SITE_BENTO.md §5): a `notch` whose slab is the
  * decision's plate with the page's name cut into its foot, beside a rail of
- * the archive's own counts (read from the list's one fetch, never a
+ * the record's own counts (read on the server, withheld when unread, never a
  * placeholder), the council's plate, and the way back to the open votes.
  */
-export function ArchiveHero({ locale = 'he', concluded, authorities, withheld }: ArchiveHeroProps) {
-  const t = COPY[locale];
+export function ArchiveHero({ locale = 'he', concluded, authorities }: ArchiveHeroProps) {
   const c = CIVIC_VOTES_INDEX_COPY[locale].archive;
+  const t = c;
   const bento = BENTO_COPY[locale];
+  const withheld = bento.withheld;
   const plate = bento.rail;
   const local = bento.plates.find((option) => option.src.includes('route-local')) ?? bento.slab;
 
@@ -73,7 +46,7 @@ export function ArchiveHero({ locale = 'he', concluded, authorities, withheld }:
 
       <Tile area="a" kind="spot" mark={3} labelledBy="archive-concluded">
         <Tag dot>
-          <span id="archive-concluded">{t.statEnded}</span>
+          <span id="archive-concluded">{c.closedLabel}</span>
         </Tag>
         <BigFigure>
           <Figure value={concluded} locale={locale} withheld={withheld} />

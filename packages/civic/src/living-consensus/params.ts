@@ -271,3 +271,8 @@ export const RECORD_DESK = {
   /** The latest closures it prints: two rows of the desk's three. */
   closures: 6,
 } as const;
+
+/** The closed record's pages (/votes/archive): eight rows of the record's three. */
+export const RECORD_ARCHIVE = {
+  pageSize: 24,
+} as const;
