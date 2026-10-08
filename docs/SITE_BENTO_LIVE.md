@@ -300,7 +300,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 22 | /explore and /feed read the open votes through the shared reading (`activeVotes`) and print a failed read as one, never as an empty edition | civic | done: db0c1ec |
 | 23 | Production cache: a tag cache in `open-next.config.ts` so a moderation hide can `revalidateTag` the shared readings, and a revalidation queue for production in place of `queue: 'direct'` (OpenNext's preview queue); research and propose in a doc, the deploy is the owner's | ops | done: docs/CACHE_PRODUCTION.md |
 | 24 | The takedown hook: after a moderation hide or unhide succeeds, revalidate the tags of every shared reading that can carry the vote, through one function beside `sharedRead` (docs/CACHE_PRODUCTION.md §4) | read | |
-| 25 | The home opening is the paper's reminder again (§4): its headline, standfirst and actions, the map of open topics with the mechanism's steps, the newest votes and the figures | home | |
+| 25 | The home opening is the paper's reminder again (§4): its headline, standfirst and actions, the map of open topics with the mechanism's steps, the newest votes and the figures | home | done: 0e83dca |
 
 ## 9. Open decisions
 
