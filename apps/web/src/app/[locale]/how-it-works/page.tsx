@@ -5,21 +5,30 @@ import { marksOfPins } from '@sync/civic/press/map-marks';
 import { STAGE_COPY } from '@sync/civic/press/BeatStages.copy';
 import { EXPLAIN_COPY, explainPlate } from '@sync/civic/press/Explain.copy';
 import { HOW_HERO_COPY } from '@sync/civic/press/HowItWorks.copy';
+import {
+  MECHANISM_STEPS,
+  MECHANISM_STORY_COPY,
+  type MechanismStep,
+} from '@sync/civic/press/MechanismStory.copy';
+import type { LedgerReadout } from '@sync/civic/living-consensus/ledger';
 import { MAP_COPY } from '@sync/civic/press/IsraelMap.copy';
 import { scoreCards } from '@sync/civic/press/score-cards';
 import { emphasisParts, OPENING_COPY, plainOf, THESIS_BEATS } from '@sync/civic/press/thesisBeats';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { MapField } from '@/components/press/bento/MapField';
 import { PlateTile } from '@/components/press/bento/PlateTile';
+import { ScrollStory } from '@/components/press/bento/ScrollStory';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Figure, Headline } from '@/components/press/bento/parts';
 import { BigFigure, Cta, Kicker, Lede, Tag, Title, TitleSm } from '@/components/press/bento/type';
 import { ChapterDoor } from '@/components/press/explain/ChapterDoor';
+import { LedgerFigure, LiveLedger } from '@/components/press/home/LiveLedger';
 import { formatScore } from '@/lib/civic/score';
 import { navHref, type Locale } from '@/lib/i18n';
 import { bentoFigures } from '@/server/read/bento-figures';
 import { governmentStats } from '@/server/read/government';
+import { ledger } from '@/server/read/ledger';
 import { civicMandate } from '@/server/read/mandate';
 import { mapReadings } from '@/server/read/map-readings';
 import { municipalityCivicStats } from '@/server/read/municipality-stats';
@@ -74,6 +83,14 @@ function stressed(text: string): ReactNode[] {
 
 const chapterId = (index: number) => `chapter-${index + 1}`;
 
+/** The live ledger's figure for each step the ledger counts; the mandate's step is read for the page. */
+const LEDGER_FIELD: Readonly<Partial<Record<MechanismStep, keyof LedgerReadout>>> = {
+  listen: 'sourcesWatched',
+  heard: 'heardAll',
+  vote: 'votesOpen',
+  decide: 'votesClosed',
+};
+
 /**
  * The mechanism, argued in full (docs/SITE_BENTO.md §5).
  *
@@ -84,17 +101,24 @@ const chapterId = (index: number) => `chapter-${index + 1}`;
  * mandate. Every figure is a read or withheld; a score the ledger has not
  * measured prints as unmeasured, never as a demonstration.
  *
- * Running order: `ribbon` (the claim) · `split` (listening, on the map) ·
- * `column` (the majority) · `mosaic` (the score) · `notch` (the mandate).
+ * Between the claim and the chapters, the mechanism's five steps run as a
+ * scroll story (docs/SITE_BENTO_LIVE.md §6), each with the record's figure
+ * for it: four from the live ledger, polled while the page is open, and the
+ * mandate's decisions read for the page.
+ *
+ * Running order: `ribbon` (the claim) · `solo` (the five steps) · `split`
+ * (listening, on the map) · `column` (the majority) · `mosaic` (the score) ·
+ * `notch` (the mandate).
  */
 export default async function HowItWorksPage({ params }: HowItWorksPageProps) {
   const { locale } = await params;
-  const [figures, map, gov, authorities, mandate] = await Promise.all([
+  const [figures, map, gov, authorities, mandate, reading] = await Promise.all([
     bentoFigures(),
     mapReadings(),
     governmentStats(),
     municipalityCivicStats(),
     civicMandate(),
+    ledger(),
   ]);
 
   const opening = OPENING_COPY[locale];
@@ -120,6 +144,19 @@ export default async function HowItWorksPage({ params }: HowItWorksPageProps) {
   );
   const clauses = mandate === null ? [] : [...mandate.national, ...mandate.municipal].slice(0, 4);
   const [listen, majority, score, court] = beats;
+  const story = MECHANISM_STORY_COPY[locale];
+  const steps = MECHANISM_STEPS.map((step) => {
+    const field = LEDGER_FIELD[step];
+    return {
+      key: step,
+      ...story.steps[step],
+      figure: field ? (
+        <LedgerFigure field={field} locale={locale} />
+      ) : (
+        <Figure value={mandate?.totals.decided ?? null} locale={locale} withheld={bento.withheld} />
+      ),
+    };
+  });
 
   return (
     <BentoMain page="how-it-works">
@@ -160,6 +197,12 @@ export default async function HowItWorksPage({ params }: HowItWorksPageProps) {
           </ol>
         </Tile>
       </Sheet>
+
+      <LiveLedger initial={reading.unwrapOr(null)}>
+        <Sheet composition="solo" label={story.label} id="mechanism">
+          <ScrollStory kicker={story.kicker} title={story.title} steps={steps} />
+        </Sheet>
+      </LiveLedger>
 
       {listen ? (
         <Sheet composition="split" label={chapter(0)} id={chapterId(0)}>
