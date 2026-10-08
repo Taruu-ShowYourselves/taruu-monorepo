@@ -206,7 +206,7 @@
   font-family: var(--np-font-mono);
   font-size: clamp(0.72rem, 1vw, var(--text-sm));
   font-weight: 800;
-  color: #fff;
+  color: var(--np-paper);
   text-decoration: none;
   white-space: nowrap;
   transition: background-color var(--np-dur-snap) var(--np-ease), color var(--np-dur-snap) var(--np-ease);
@@ -217,7 +217,7 @@
   block-size: 0.42rem;
   border-radius: 50%;
   background: currentColor;
-  box-shadow: 0 0 0 0 rgb(255 255 255 / 34%);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--np-paper) 34%, transparent);
   animation: live-dashboard-pulse 1.8s ease-out infinite;
 }
 

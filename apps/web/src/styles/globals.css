@@ -445,9 +445,9 @@
 .np-page {
   position: relative;
   background:
-    radial-gradient(circle at 50% 0%, rgb(224 48 30 / 4.5%), transparent 30rem),
-    linear-gradient(rgb(25 24 22 / 3.5%) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(25 24 22 / 3.5%) 1px, transparent 1px),
+    radial-gradient(circle at 50% 0%, rgb(from var(--np-red) r g b / 4.5%), transparent 30rem),
+    linear-gradient(rgb(from var(--np-ink) r g b / 3.5%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(from var(--np-ink) r g b / 3.5%) 1px, transparent 1px),
     var(--np-paper);
   background-size: auto, 3.5rem 3.5rem, 3.5rem 3.5rem, auto;
   color: var(--np-ink);

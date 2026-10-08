@@ -31,8 +31,8 @@
   pointer-events: none;
   opacity: 0.32;
   background-image:
-    linear-gradient(rgb(25 24 22 / 4%) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(25 24 22 / 4%) 1px, transparent 1px);
+    linear-gradient(rgb(from var(--np-ink) r g b / 4%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(from var(--np-ink) r g b / 4%) 1px, transparent 1px);
   background-size: clamp(3rem, 4.5vw, 4.5rem) clamp(3rem, 4.5vw, 4.5rem);
 }
 
@@ -349,7 +349,7 @@
 .skeleton {
   position: relative;
   overflow: hidden;
-  background: rgb(25 24 22 / 7%);
+  background: rgb(from var(--np-ink) r g b / 7%);
 }
 
 .skeletonValue {
@@ -411,7 +411,7 @@
     background: linear-gradient(
       90deg,
       transparent,
-      rgb(253 253 252 / 85%),
+      rgb(from var(--np-paper) r g b / 85%),
       transparent
     );
     animation: shimmer 1.4s linear infinite;

@@ -1275,7 +1275,7 @@ a.topicMuni:hover { background: var(--np-red); }
 /* ---- The three answers, in their own colours ---- */
 .topicCard[data-swipe-intent='for'] {
   --swipe-tint: var(--np-green);
-  --swipe-glow: 0 14px 38px -16px rgba(5, 150, 105, 0.5);
+  --swipe-glow: 0 14px 38px -16px rgb(from var(--np-green) r g b / 0.5);
 }
 
 /* נגד is the ink the page is printed in, and a tile mixed all the way to it
@@ -1284,12 +1284,12 @@ a.topicMuni:hover { background: var(--np-red); }
    arrives with the wash - by which point the wash carries the word itself. */
 .topicCard[data-swipe-intent='against'] {
   --swipe-tint: color-mix(in srgb, var(--np-ink) 55%, var(--np-paper));
-  --swipe-glow: 0 14px 38px -16px rgba(20, 17, 14, 0.5);
+  --swipe-glow: 0 14px 38px -16px rgb(from var(--np-ink) r g b / 0.5);
 }
 
 .topicCard[data-swipe-intent='aside'] {
   --swipe-tint: var(--np-blue);
-  --swipe-glow: 0 14px 38px -16px rgba(29, 78, 216, 0.45);
+  --swipe-glow: 0 14px 38px -16px rgb(from var(--np-blue) r g b / 0.45);
 }
 
 .topicCard[data-swipe][data-swipe-intent] {
@@ -2420,7 +2420,7 @@ a.topicMuni:hover { background: var(--np-red); }
   font-size: clamp(var(--text-xl), 4vw, var(--text-3xl));
   line-height: 1;
   color: var(--np-paper);
-  text-shadow: 0 1px 8px rgba(20, 17, 14, 0.35);
+  text-shadow: 0 1px 8px rgb(from var(--np-ink) r g b / 0.35);
   animation: np-hold-digit 240ms var(--np-ease) both;
 }
 

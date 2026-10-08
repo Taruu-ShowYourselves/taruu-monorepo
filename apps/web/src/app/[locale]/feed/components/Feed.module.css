@@ -711,7 +711,7 @@
 .frameInvert .advance:hover,
 .frameInvert .advance:focus-visible {
   border-color: var(--np-paper);
-  background: rgb(255 255 255 / 10%);
+  background: color-mix(in srgb, var(--np-paper) 10%, transparent);
 }
 
 .advanceLabel {
@@ -904,7 +904,7 @@
   padding: var(--space-4) clamp(var(--space-4), 4vw, var(--space-10));
   background: var(--np-paper);
   border-block-end: var(--np-rule) solid var(--np-ink);
-  box-shadow: 0 12px 24px rgb(0 0 0 / 8%);
+  box-shadow: 0 12px 24px color-mix(in srgb, var(--np-ink) 8%, transparent);
 }
 
 .searchField {

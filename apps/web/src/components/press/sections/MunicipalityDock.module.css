@@ -134,8 +134,8 @@
   mask-image: linear-gradient(
     to right,
     transparent,
-    #000 18%,
-    #000 82%,
+    var(--np-ink) 18%,
+    var(--np-ink) 82%,
     transparent
   );
 }
@@ -263,8 +263,8 @@
   mask-image: linear-gradient(
     to right,
     transparent,
-    #000 8%,
-    #000 92%,
+    var(--np-ink) 8%,
+    var(--np-ink) 92%,
     transparent
   );
 }

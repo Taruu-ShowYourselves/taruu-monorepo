@@ -199,7 +199,7 @@ export async function mintSingleNft(
   //
   // The claim is outside the try because the catch marks the row `failed`, and
   // `failed` is not re-claimable. A transient error from the claim itself means
-  // we do NOT own the row and nothing was attempted — writing `failed` there
+  // we do NOT own the row and nothing was attempted: writing `failed` there
   // would permanently strand a row that was never minted, or worse, overwrite
   // the state of the worker that did win it. Letting it throw leaves the row
   // `pending` for the next run, which is the correct outcome.
@@ -264,7 +264,7 @@ export async function mintSingleNft(
 
     return { success: true, nftId, mintAddress: assetId, txHash: signature };
   } catch (error) {
-    // A throw here does NOT prove the chain rejected the transaction — a
+    // A throw here does NOT prove the chain rejected the transaction: a
     // timeout looks identical to a broadcast that succeeded. `failed` is
     // therefore terminal by design: re-minting could produce a second asset
     // that no constraint on this single row can see. Recovering these rows
