@@ -245,7 +245,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 3a | Geography for every town (§3.1): the generator, the override table, the generated points with kinds and populations, `MUNICIPALITY_GEO` composed from them, councils out of position matching, unique-prefix text matching, the coverage test | data | done: d942327 |
 | 3b | Pilot registration stores a town from a position only once the reader confirms it (§3.1) | data | done: 622db3e |
 | 4 | Radius scale and shared tracks (§5) | kit | done: e1320b6 |
-| 5 | Motion gate `useMotionAllowed`, the readout's count-up (anime), the dispatch's presence (motion), the ledger poll | kit | done: COMMIT5 |
+| 5 | Motion gate `useMotionAllowed`, the readout's count-up (anime), the dispatch's presence (motion), the ledger poll | kit | done: dac35b7 |
 | 6 | Home record: latest closures, orbit measured zero, the desks' closed record | home | |
 | 7 | /votes and /votes/archive print the 2452 closed votes; the town Closed tab stamps "closed without an answer" | civic | |
 | 8 | Heard topics on /feed and each town's Topics tab | civic | |
