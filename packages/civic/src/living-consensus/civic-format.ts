@@ -101,6 +101,17 @@ export function formatCivicTime(iso: string, locale: Locale): string | null {
   );
 }
 
+/** The civic clock at `at` (epoch ms), to the second: "04:35:12". */
+export function formatCivicClock(at: number, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+    timeZone: CIVIC_TIME_ZONE,
+  }).format(at);
+}
+
 /** "3 days ago" / "לפני 3 ימים" - when a count was observed. */
 export function formatAgo(iso: string, now: number, locale: Locale): string | null {
   const at = Date.parse(iso);

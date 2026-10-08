@@ -13,6 +13,7 @@ import {
 } from '@/components/press/Masthead/navParts';
 import { localePath, localePrefix, localeSwitchPath, navHref, type Locale } from '@/lib/i18n';
 import { useAuth } from '@/providers/AuthProvider';
+import { LivePulse, LIVE_PULSE_HASH } from '@/components/press/home/LivePulse';
 import { PrintToggle } from './BentoStage';
 import { Arrow } from './parts';
 import styles from './Bento.module.css';
@@ -44,7 +45,8 @@ const ACCOUNT_CLASSES: AccountClasses = {
  * navigation (the primary entries as pills, the rest under one menu), search,
  * the print toggle, the other edition of this same page, and the reader's
  * account or the way in. Every entry is the masthead's own; nothing here is
- * a destination the site does not have.
+ * a destination the site does not have. The masthead's live pulse opens the
+ * events dashboard over whatever page is printed (`LivePulse`).
  */
 export function BentoBar({ locale }: { readonly locale: Locale }) {
   const t = BENTO_COPY[locale];
@@ -64,6 +66,10 @@ export function BentoBar({ locale }: { readonly locale: Locale }) {
       </Link>
 
       <nav className={styles.barNav} aria-label={m.mainNavAriaLabel}>
+        <a href={LIVE_PULSE_HASH} className={`${styles.navPill} ${styles.pulse}`}>
+          <span className={styles.pulseDot} aria-hidden />
+          {m.livePulse}
+        </a>
         <ul className={styles.barPills}>
           {m.nav.map((item) => (
             <li key={item.href}>
@@ -100,6 +106,7 @@ export function BentoBar({ locale }: { readonly locale: Locale }) {
           </Link>
         )}
       </div>
+      <LivePulse locale={locale} />
     </header>
   );
 }

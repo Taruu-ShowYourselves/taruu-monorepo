@@ -3,6 +3,7 @@ import {
   agree,
   countOf,
   formatCivicDate,
+  formatCivicClock,
   formatCivicDay,
   formatCivicTime,
   formatRelative,
@@ -41,6 +42,11 @@ describe('civic format', () => {
   it('says the hour a reading was taken on the civic clock, whatever the device zone', () => {
     expect(formatCivicTime('2026-10-07T21:39:00.000Z', 'he')).toBe('0:39');
     expect(formatCivicTime('never', 'he')).toBeNull();
+  });
+
+  it('runs the civic clock to the second, on a 24-hour face, whatever the device zone', () => {
+    expect(formatCivicClock(Date.parse('2026-10-07T21:39:05.000Z'), 'he')).toBe('00:39:05');
+    expect(formatCivicClock(Date.parse('2026-10-08T10:04:59.900Z'), 'en')).toBe('13:04:59');
   });
 
   it('reads time left in the largest honest unit, rounded up', () => {

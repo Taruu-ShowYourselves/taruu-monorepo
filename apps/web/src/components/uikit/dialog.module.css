@@ -1,0 +1,31 @@
+/*
+ * The press dialog (docs/SITE_BENTO_LIVE.md §7): a sheet laid over the
+ * stage, side to side within the stage's edge, with the sheet's corner.
+ * It mounts inside the stage, so it prints with the stage's tokens and in
+ * the wireframe when the stage does.
+ */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal-backdrop);
+  background: color-mix(in srgb, var(--np-ink) 55%, transparent);
+}
+
+.content {
+  position: fixed;
+  inset: var(--bento-edge);
+  z-index: var(--z-modal);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: var(--bento-radius);
+  background: var(--bento-sheet);
+  box-shadow: inset 0 0 0 var(--np-rule-hair) var(--bento-hair);
+  color: var(--np-ink);
+}
+
+.content:focus-visible {
+  outline: var(--np-rule) solid var(--np-red);
+  outline-offset: var(--space-1);
+}

@@ -38,8 +38,9 @@ const nextReadMs = (failures: number): number =>
  * (docs/SITE_BENTO_LIVE.md §3): the server's reading first, then
  * `/api/ledger` every `LEDGER.pollSeconds` while the tab is visible, read
  * again on return, and twice as long after each failure. A failed or
- * malformed read keeps the last reading; a reading the server could not take
- * at all (null) is replaced by the first one the poll returns.
+ * malformed read keeps the last reading; with no reading at all (the server
+ * could not take one, or a surface opened without one) the first read goes
+ * out at once.
  */
 export function LiveLedger({
   initial,
@@ -49,6 +50,8 @@ export function LiveLedger({
   readonly children: ReactNode;
 }) {
   const [ledger, setLedger] = useState(initial);
+  // Whether it opened with no reading: fixed at mount, like the reading it replaces.
+  const [startsEmpty] = useState(initial === null);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -75,14 +78,14 @@ export function LiveLedger({
       if (document.hidden) clearTimeout(timer);
       else schedule(0);
     };
-    schedule(nextReadMs(0));
+    schedule(startsEmpty ? 0 : nextReadMs(0));
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       live = false;
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [startsEmpty]);
 
   return <LedgerContext.Provider value={ledger}>{children}</LedgerContext.Provider>;
 }

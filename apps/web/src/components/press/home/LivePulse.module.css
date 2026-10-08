@@ -1,0 +1,122 @@
+/*
+ * The live pulse sheet (docs/SITE_BENTO_LIVE.md §7): a head with the title,
+ * the civic clock and the way out; under it the ledger in the home's three
+ * tracks, scrolled inside the sheet. The sheet itself is the uikit dialog's.
+ */
+
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: var(--space-3) var(--space-6);
+  padding: var(--bento-tile-pad);
+  border-block-end: var(--np-rule-hair) solid var(--bento-hair);
+}
+
+.titling {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.title {
+  margin: 0;
+}
+
+.em {
+  font-style: normal;
+  color: var(--np-red-text);
+}
+
+.description {
+  margin: 0;
+  max-inline-size: 60ch;
+}
+
+.timing {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-1);
+}
+
+.clock {
+  font-family: var(--np-font-display);
+  font-size: var(--text-3xl);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.caption {
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  color: var(--np-ink-soft);
+}
+
+.body {
+  display: grid;
+  grid-template-columns: var(--bento-col-lead) minmax(0, 1fr) var(--bento-col-side);
+  align-items: stretch;
+  gap: var(--bento-gap);
+  min-block-size: 0;
+  padding: var(--bento-pad);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.readout,
+.map,
+.dispatch {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding: var(--bento-tile-pad);
+  border-radius: var(--bento-radius-tile);
+  background: var(--np-paper-box);
+  box-shadow: inset 0 0 0 var(--np-rule-hair) var(--bento-hair);
+}
+
+.map {
+  grid-template-rows: auto minmax(var(--bento-media-min), 1fr) auto;
+  align-content: stretch;
+  background: var(--bento-media);
+}
+
+.mapHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.mapField {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-block-size: var(--bento-media-min);
+}
+
+.note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--np-ink-soft);
+}
+
+/* A narrow stage stacks the tracks, the head's clock under its title. */
+@media (max-width: 60rem) {
+  .head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .timing {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-items: start;
+  }
+
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
