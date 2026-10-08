@@ -92,3 +92,10 @@ the challenge code, settings saves and the admin consoles.
   visitors, so the public page withholds its ledger figures.
 - The treasury picker prints the municipalities as pills; a kit
   combobox would serve it better.
+- Images: the worker has no `IMAGES` binding, so OpenNext answers
+  `/_next/image` with the original file at every requested width; the
+  opening's engraving ships as its 2.8 MB PNG. Binding Cloudflare Images
+  on the account lets the worker resize and re-encode; committing the
+  plates pre-encoded at the widths the pages ask for is the alternative
+  that costs nothing per request. Either is the owner's call, and
+  neither touches the zone.
