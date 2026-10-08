@@ -4,7 +4,8 @@ import { HomeFilm } from '@/components/press/home/HomeFilm';
 import { HomeOpening } from '@/components/press/home/HomeOpening';
 import { HomeDesks } from '@/components/press/sections/HomeDesks';
 import type { Locale } from '@/lib/i18n';
-import { ledger } from '@/server/read/ledger';
+import { bentoFigures } from '@/server/read/bento-figures';
+import { mapReadings } from '@/server/read/map-readings';
 
 // The homepage carries live civic data on a one-minute incremental cache:
 // every visitor reads the same edition, rebuilt at most once a minute, so
@@ -31,18 +32,18 @@ export async function generateMetadata({ params }: HomePageProps): Promise<Metad
 }
 
 /**
- * The front page (docs/SITE_BENTO_LIVE.md §4): the live ledger as the
- * opening - the brand line, the readout, the country marked by what each
- * town holds, the newest topics heard - and then the running order the home
- * has always carried, evidence first: the film, the desks.
+ * The front page (docs/SITE_BENTO.md §4): the country as the opening - the
+ * live map, the paper's reminder, the ask, the newest votes - and then the
+ * running order the home has always carried, evidence first: the film, the
+ * desks.
  */
 export default async function HomePage({ params }: HomePageProps) {
   const { locale } = await params;
-  const reading = await ledger();
+  const [figures, map] = await Promise.all([bentoFigures(), mapReadings()]);
 
   return (
     <BentoMain page="home">
-      <HomeOpening locale={locale} ledger={reading.unwrapOr(null)} />
+      <HomeOpening locale={locale} figures={figures} map={map} />
       <HomeFilm locale={locale} />
       <HomeDesks locale={locale} />
     </BentoMain>

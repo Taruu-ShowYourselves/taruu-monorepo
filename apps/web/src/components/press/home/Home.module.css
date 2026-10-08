@@ -1,53 +1,10 @@
 /*
- * The home opening's insides (docs/SITE_BENTO_LIVE.md §4). The kit owns the
- * sheet, tiles, type, actions and the map's marks; this file only lays out
- * what sits inside the home's three columns: the lead's brand line, actions
- * and readout, the hero's stamp and legend, the side's dispatch.
+ * The live ledger's parts and the film band (docs/SITE_BENTO_LIVE.md §3):
+ * the readout's figures, the map's stamp and legend, the dispatch, the
+ * closed line. The home's opening has its own (HomeOpening.module.css).
  */
 
-.lead {
-  gap: var(--space-5);
-}
-
-.headBlock,
-.ledeBlock,
-.ctas,
-.readout {
-  position: relative;
-}
-
-.headline {
-  margin: 0;
-  font-family: var(--np-font-display);
-  font-size: clamp(var(--text-3xl), 3.4vw, var(--text-6xl));
-  font-weight: var(--font-weight-bold);
-  line-height: var(--bento-display-leading);
-  letter-spacing: var(--tracking-tight);
-  text-wrap: balance;
-}
-
-.ledeBlock {
-  padding-block-start: var(--space-4);
-  border-block-start: var(--np-rule-hair) solid var(--np-ink);
-}
-
-.ctas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-
-.ctas > a {
-  flex: 1 1 auto;
-}
-
-/* The readout: each figure over its label, two by two, at the column's foot. */
-.readout {
-  display: grid;
-  gap: var(--space-3);
-  margin-block-start: auto;
-}
-
+/* The readout: each figure over its label, two by two. */
 .readoutList {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -112,25 +69,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- the side column -------------------------------------------------- */
-
-.side {
-  gap: var(--space-4);
-}
-
-.dispatch {
-  position: relative;
-  display: grid;
-  align-content: start;
-  gap: var(--space-3);
-  flex: 1 1 auto;
-}
-
-.dispatchNote {
-  margin: 0;
-  font-size: var(--text-xs);
-  color: var(--np-ink-soft);
-}
+/* ---- the dispatch ------------------------------------------------------ */
 
 .dispatchList {
   display: grid;

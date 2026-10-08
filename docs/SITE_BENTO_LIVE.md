@@ -178,25 +178,20 @@ proof of residence.
 
 ## 4. The hero
 
-The opening is the ledger, live, as one `triptych`:
+The opening is the paper's reminder, as one `triptych` (owner, 2026-10-08):
 
-- **Lead.** The brand line, the standfirst, two actions ("Find your
-  town's table", "How a topic becomes a vote"), and the live readout as
-  figures with count-up.
-- **Hero.** The country printed in riso, every town the ledger names
-  marked by what it holds over the map's window
-  (`packages/civic/src/press/map-marks.ts`): an ink ring for the topics
-  heard there, its width the square root of its share of the most heard
-  town; an ink dot for its closed votes; a red pin over the print's red
-  spot for a vote open now. Each mark is keylined in paper so it reads over
-  the land's dots. The legend counts the towns that show each state, from
-  the same marks, and the notch carries the reading's hour on the civic
-  clock. Selecting a town (pointer, touch or keyboard) opens its card in a
-  `Popover`: its newest heard topic, its last closed vote, and a link to
-  its table.
-- **Side.** The dispatch: the newest heard topics streaming in, each
-  with town, category, its reactions and how long ago it was heard.
-  New items enter at the top as the poll returns them.
+- **Lead.** The reminder, "אנחנו כאן כדי להזכיר לרשויות שהן בשירות
+  הציבור" (`OPENING_COPY`), the standfirst that says how a majority becomes
+  a mandate, the two actions, and the way into the authority search.
+- **Hero.** The country printed in riso, every placeable town with an open
+  topic marked on it (`mapReadings`), the four steps of the mechanism
+  around it, and the count of registered residents with the way to join.
+- **Side.** The newest votes, participation by authority, and the orbit of
+  open votes, authorities and registered residents (`bentoFigures`).
+
+The live ledger (its readout, its map of heard, closed and open towns, its
+dispatch) prints where the record is the subject: /explore, /how-it-works
+and the chrome's ticker.
 
 ## 5. Radius and grid
 
@@ -305,6 +300,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 22 | /explore and /feed read the open votes through the shared reading (`activeVotes`) and print a failed read as one, never as an empty edition | civic | done: db0c1ec |
 | 23 | Production cache: a tag cache in `open-next.config.ts` so a moderation hide can `revalidateTag` the shared readings, and a revalidation queue for production in place of `queue: 'direct'` (OpenNext's preview queue); research and propose in a doc, the deploy is the owner's | ops | done: docs/CACHE_PRODUCTION.md |
 | 24 | The takedown hook: after a moderation hide or unhide succeeds, revalidate the tags of every shared reading that can carry the vote, through one function beside `sharedRead` (docs/CACHE_PRODUCTION.md §4) | read | |
+| 25 | The home opening is the paper's reminder again (§4): its headline, standfirst and actions, the map of open topics with the mechanism's steps, the newest votes and the figures | home | |
 
 ## 9. Open decisions
 

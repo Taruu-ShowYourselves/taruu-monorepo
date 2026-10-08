@@ -7,7 +7,7 @@ import { HomeDesks } from '@/components/press/sections/HomeDesks';
 import { BENTO_VARIANTS, isBentoVariant } from '@/lib/home-bento';
 import { localePath, type Locale } from '@/lib/i18n';
 import { bentoFigures } from '@/server/read/bento-figures';
-import { ledger } from '@/server/read/ledger';
+import { mapReadings } from '@/server/read/map-readings';
 
 export const revalidate = 60;
 
@@ -30,12 +30,12 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default async function BentoPreviewPage({ params }: BentoPreviewProps) {
   const { locale, variant } = await params;
   if (!isBentoVariant(variant)) notFound();
-  const [figures, reading] = await Promise.all([bentoFigures(), ledger()]);
+  const [figures, map] = await Promise.all([bentoFigures(), mapReadings()]);
 
   return (
     <BentoMain page={`bento-${variant}`}>
       {variant === 'triptych' ? (
-        <HomeOpening locale={locale} ledger={reading.unwrapOr(null)} />
+        <HomeOpening locale={locale} figures={figures} map={map} />
       ) : (
         <BentoNotch locale={locale} figures={figures} />
       )}
