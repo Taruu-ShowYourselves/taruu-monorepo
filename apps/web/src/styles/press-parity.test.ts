@@ -27,9 +27,13 @@ describe('the press tokens in tokens.css', () => {
     }
   });
 
+  // A face may lead with its self-hosted next/font variable (layout.tsx), whose
+  // fallback is the family itself: either way the press font is named first.
   it('name the press fonts first in each family', () => {
     for (const [role, family] of Object.entries(press.fonts)) {
-      expect(declared.get(`font-${role}`), `--np-font-${role}`).toMatch(new RegExp(`^'${family}'`));
+      expect(declared.get(`font-${role}`), `--np-font-${role}`).toMatch(
+        new RegExp(`^(?:var\\(--font-[a-z-]+, )?'${family}'`)
+      );
     }
   });
 
