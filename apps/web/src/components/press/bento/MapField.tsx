@@ -7,6 +7,7 @@ import { pinRadius } from '@sync/civic/press/map-pins';
 import { isMunicipality, municipalityHref } from '@/components/uikit/municipality-link';
 import type { Locale } from '@/lib/i18n';
 import { RisoField } from './RisoField';
+import { TownCards } from './TownCards';
 import styles from './Bento.module.css';
 
 const { minX, minY, width, height } = DESK_FRAME;
@@ -88,7 +89,8 @@ interface MapFieldProps {
  * every town the ledger names marked with what it holds - a ring for the
  * topics heard there, sized by how many; a dot for its closed votes; a red
  * pin for a vote open now. The marks are real links over the print, placed
- * by the same projection that drew it.
+ * by the same projection that drew it; selecting one opens the town's card
+ * (`TownCards`), and before the page hydrates it goes to the town's table.
  */
 export function MapField({
   locale,
@@ -106,39 +108,47 @@ export function MapField({
       {marks === null || marks.length === 0 ? (
         <p className={styles.mapEmpty}>{marks === null ? unreadableLabel : emptyLabel}</p>
       ) : (
-        <ul className={styles.mapPins}>
-          {marks.map((mark, index) => {
-            const label = labelOf(mark);
-            const body = (
-              <>
-                <MapGlyph states={statesOf(mark)} />
-                {index < named ? <span className={styles.mapPinName}>{mark.name}</span> : null}
-              </>
-            );
-            return (
-              <li
-                key={mark.name}
-                className={styles.mapPin}
-                style={placeOf(mark, heardScale(mark))}
-                data-named={index < named}
-                data-mark=""
-                data-heard={mark.heard > 0 || undefined}
-                data-closed={mark.closed > 0 || undefined}
-                data-open={mark.open > 0 || undefined}
-              >
-                {isMunicipality(mark.name) ? (
-                  <Link href={municipalityHref(mark.name, locale)} aria-label={label} title={label}>
-                    {body}
-                  </Link>
-                ) : (
-                  <span aria-label={label} title={label}>
-                    {body}
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <TownCards locale={locale}>
+          <ul className={styles.mapPins}>
+            {marks.map((mark, index) => {
+              const label = labelOf(mark);
+              const body = (
+                <>
+                  <MapGlyph states={statesOf(mark)} />
+                  {index < named ? <span className={styles.mapPinName}>{mark.name}</span> : null}
+                </>
+              );
+              return (
+                <li
+                  key={mark.name}
+                  className={styles.mapPin}
+                  style={placeOf(mark, heardScale(mark))}
+                  data-named={index < named}
+                  data-mark=""
+                  data-heard={mark.heard > 0 || undefined}
+                  data-closed={mark.closed > 0 || undefined}
+                  data-open={mark.open > 0 || undefined}
+                >
+                  {isMunicipality(mark.name) ? (
+                    <Link
+                      href={municipalityHref(mark.name, locale)}
+                      aria-label={label}
+                      title={label}
+                      aria-haspopup="dialog"
+                      data-town={mark.name}
+                    >
+                      {body}
+                    </Link>
+                  ) : (
+                    <span aria-label={label} title={label}>
+                      {body}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </TownCards>
       )}
     </div>
   );

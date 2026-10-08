@@ -8,6 +8,7 @@
  */
 
 import { isCivicCategory, type CivicCategory } from '@sync/shared';
+import { isInstant, isRecord } from './guards';
 
 export interface HeardTopic {
   readonly id: string;
@@ -59,6 +60,14 @@ const CONTACT = [
   /https?:\/\/|www\./iu,
   /(?:^|\s)@[\p{L}\d_.]{2,}/u,
 ];
+
+/** Whether a fetched body is a heard topic the site can print: its id, title, town and time. */
+export const isHeardTopic = (value: unknown): value is HeardTopic =>
+  isRecord(value) &&
+  typeof value.id === 'string' &&
+  typeof value.title === 'string' &&
+  typeof value.town === 'string' &&
+  isInstant(value.heardAt);
 
 /** True when a summary carries no contact detail. */
 export const isPrintableSummary = (text: string): boolean =>

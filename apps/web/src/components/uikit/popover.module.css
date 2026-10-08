@@ -1,0 +1,22 @@
+/*
+ * The press popover: a tile-cornered card beside what opened it, as wide as
+ * it reads and never wider than the room Radix measures for it.
+ */
+
+.content {
+  z-index: var(--z-popover);
+  inline-size: min(var(--container-sm), var(--radix-popover-content-available-width));
+  max-block-size: var(--radix-popover-content-available-height);
+  overflow-y: auto;
+  border-radius: var(--bento-radius-tile);
+  background: var(--bento-sheet);
+  box-shadow:
+    inset 0 0 0 var(--np-rule-hair) var(--bento-hair),
+    0 var(--space-2) var(--space-6) color-mix(in srgb, var(--np-ink) 18%, transparent);
+  color: var(--np-ink);
+}
+
+.content:focus-visible {
+  outline: var(--np-rule) solid var(--np-red);
+  outline-offset: var(--space-1);
+}

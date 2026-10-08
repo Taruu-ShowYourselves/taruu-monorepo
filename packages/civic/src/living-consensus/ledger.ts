@@ -5,7 +5,8 @@
  * count the reads returned, and a town is only ever one the site names.
  */
 
-import type { HeardTopic } from './heard';
+import { isHeardTopic, type HeardTopic } from './heard';
+import { isCount, isInstant, isRecord } from './guards';
 
 /** The readout's figures, each a count from a read. */
 export interface LedgerReadout {
@@ -89,12 +90,6 @@ export function composeLedger(reads: LedgerReads): Ledger {
   };
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const isCount = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0;
-
 const READOUT_FIELDS: readonly (keyof LedgerReadout)[] = [
   'heardWeek',
   'heardAll',
@@ -111,9 +106,7 @@ const READOUT_FIELDS: readonly (keyof LedgerReadout)[] = [
  * not is a failed read, never a partial update.
  */
 export function isLedger(value: unknown): value is Ledger {
-  if (!isRecord(value) || typeof value.at !== 'string' || Number.isNaN(Date.parse(value.at))) {
-    return false;
-  }
+  if (!isRecord(value) || !isInstant(value.at)) return false;
   const { readout, towns, dispatch } = value;
   return (
     isRecord(readout) &&
@@ -128,14 +121,7 @@ export function isLedger(value: unknown): value is Ledger {
         isCount(town.open)
     ) &&
     Array.isArray(dispatch) &&
-    dispatch.every(
-      (topic) =>
-        isRecord(topic) &&
-        typeof topic.id === 'string' &&
-        typeof topic.title === 'string' &&
-        typeof topic.town === 'string' &&
-        typeof topic.heardAt === 'string'
-    )
+    dispatch.every(isHeardTopic)
   );
 }
 

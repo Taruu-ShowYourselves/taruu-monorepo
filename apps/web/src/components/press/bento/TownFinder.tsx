@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { FINDER_COPY } from '@sync/civic/press/Finder.copy';
 import { LEDGER_COPY } from '@sync/civic/press/Ledger.copy';
@@ -26,6 +26,7 @@ import {
   DialogPortal,
   DialogTitle,
 } from '@/components/uikit/dialog';
+import { isPlainClick } from './clicks';
 import styles from './Bento.module.css';
 
 interface TownFinderProps {
@@ -42,10 +43,6 @@ const metaOf = (entry: FinderEntry, locale: Locale): string | null => {
   if (entry.kind === 'regional' || entry.kind === 'industrial') return t.kinds[entry.kind];
   return entry.population === null ? null : t.residents(countOf(entry.population, locale));
 };
-
-/** A plain click opens the finder; a click that asks for a new tab or window keeps the link's. */
-const plainClick = (event: MouseEvent): boolean =>
-  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 /**
  * The town finder (docs/SITE_BENTO_LIVE.md §7): the bar's search, opened
@@ -89,7 +86,7 @@ export function TownFinder({ locale, href, className, children }: TownFinderProp
         aria-haspopup="dialog"
         aria-keyshortcuts="Meta+K Control+K"
         onClick={(event) => {
-          if (!plainClick(event)) return;
+          if (!isPlainClick(event)) return;
           event.preventDefault();
           setOpen(true);
         }}
