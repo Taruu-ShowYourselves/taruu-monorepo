@@ -18,6 +18,8 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+// The vote page's own copy, so the shots find its panels by the names it prints.
+import { VOTE_DETAIL_COPY } from '../../../../packages/civic/src/press/ActVote.copy.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const requireFromWeb = createRequire(path.join(here, '../../package.json'));
@@ -229,7 +231,7 @@ const SHOTS = {
     if (!ctx.ballotRoute) throw new Error('ballot needs the roster shot first (it picks the bill)');
     await open(page, ctx.ballotRoute);
     const title = page.getByRole('heading', { level: 1 }).first();
-    const results = page.locator('section').filter({ has: page.locator('ul li') }).filter({ hasText: 'RESULTS' }).last();
+    const results = page.getByRole('region', { name: VOTE_DETAIL_COPY.he.resultsAria, exact: true });
     const options = results.locator('li');
     const count = await options.count();
     const optionBoxes = [];
