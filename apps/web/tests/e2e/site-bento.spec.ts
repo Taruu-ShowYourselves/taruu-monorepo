@@ -38,6 +38,13 @@ const EDITIONS = ['', '/en'] as const;
 const toggle = (page: Page) => page.locator('header button[aria-pressed]').first();
 
 /**
+ * Opens a route once its document is parsed. Every check reads the DOM and
+ * waits on what it reads; none waits on \`load\`, which a cold image
+ * optimizer can hold for longer than a test lasts.
+ */
+const open = (page: Page, path: string) => page.goto(path, { waitUntil: 'domcontentloaded' });
+
+/**
  * A reading of the page once it has held for a full second (three readings
  * half a second apart agree), or after twenty seconds. Client reads (the
  * archive, the authority index) and the faces land after load; a settled
@@ -76,17 +83,19 @@ test.describe('S1 status and S9 hydration', () => {
         page.on('console', (m) => {
           if (/hydrat/i.test(m.text())) warnings.push(m.text().slice(0, 200));
         });
-        const response = await page.goto(path);
+        const response = await open(page, path);
         expect(response?.status()).toBeLessThan(400);
         await expect(page.locator('[data-print] > header')).toBeVisible();
         await expect(page.locator('main[data-page]')).toHaveCount(1);
+        // Hydration has run once the page holds still; only then is silence meaningful.
+        await steady(page, () => page.locator('main[data-page]').evaluate((main) => main.innerHTML.length));
         expect(warnings).toEqual([]);
       });
     }
   }
 
   test('an unknown route is a genuine 404', async ({ page }) => {
-    const response = await page.goto('/no-such-page');
+    const response = await open(page, '/no-such-page');
     expect(response?.status()).toBe(404);
   });
 });
@@ -95,7 +104,7 @@ test.describe('S2 narrow screens', () => {
   for (const route of ROUTES) {
     test(`${route} has no horizontal overflow at 390 px`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto(route);
+      await open(page, route);
       // The root clips horizontal overflow, so the document's scrollWidth
       // cannot see it: measure the stage, and every bar, sheet and foot edge.
       const overflow = await page.evaluate(() => {
@@ -115,7 +124,7 @@ test.describe('S3 the wireframe print', () => {
   for (const route of ROUTES) {
     test(`${route}: the print toggle round-trips without moving a tile`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(route);
+      await open(page, route);
       const bounds = () =>
         page.locator('main[data-page] section[data-composition], main[data-page] [data-kind]').evaluateAll((nodes) =>
           nodes.map((node) => {
@@ -139,7 +148,7 @@ test.describe('S3 the wireframe print', () => {
 test.describe('S4 the other edition', () => {
   for (const route of ['/how-it-works', '/government', '/store'] as const) {
     test(`${route}: the locale switch lands on the same page`, async ({ page }) => {
-      await page.goto(route);
+      await open(page, route);
       const link = page.locator('header a[hreflang="en"]');
       await expect(link).toHaveAttribute('href', `/en${route}`);
     });
@@ -148,7 +157,7 @@ test.describe('S4 the other edition', () => {
 
 test.describe('S5 the bar and the foot resolve', () => {
   test('every bar and foot link answers below 400', async ({ page, request }) => {
-    await page.goto('/');
+    await open(page, '/');
     const hrefs = await page
       .locator('[data-print] > header a[href^="/"], footer a[href^="/"]')
       .evaluateAll((links) => [...new Set(links.map((a) => a.getAttribute('href') ?? ''))]);
@@ -163,7 +172,7 @@ test.describe('S5 the bar and the foot resolve', () => {
     const hrefs = new Set<string>();
     for (const edition of EDITIONS) {
       for (const route of ROUTES) {
-        await page.goto(`${edition}${route === '/' && edition ? '' : route}` || '/');
+        await open(page, `${edition}${route === '/' && edition ? '' : route}` || '/');
         const found = await steady(page, () =>
           page
             .locator('a[href^="/"]')
@@ -190,7 +199,7 @@ test.describe('S5 the bar and the foot resolve', () => {
 
 test.describe('S6 the hero map', () => {
   test('one mark per placed town, each named to a screen reader, and the legend counts them', async ({ page }) => {
-    await page.goto('/');
+    await open(page, '/');
     const home = page.locator('main[data-page="home"]');
     const marks = home.locator('li[data-mark]');
     if ((await marks.count()) === 0) {
@@ -230,7 +239,7 @@ test.describe('S7 reduced motion, with its control', () => {
       }
     });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/');
+    await open(page, '/');
     // Measured once every field in view has printed (its canvas has left the
     // default 300 x 150), not on an idle network: the film streams and
     // third-party pings never close.
@@ -259,7 +268,7 @@ test.describe('S7 reduced motion, with its control', () => {
 
 test.describe('S8 keyboard', () => {
   test('the bar is reachable in order, with a visible focus ring', async ({ page }) => {
-    await page.goto('/');
+    await open(page, '/');
     await page.keyboard.press('Tab');
     const focused = page.locator(':focus');
     await expect(focused).toBeVisible();
