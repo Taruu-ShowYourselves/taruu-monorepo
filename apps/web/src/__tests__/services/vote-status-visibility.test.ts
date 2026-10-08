@@ -80,6 +80,7 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 
 import {
+  getActiveVotesWithOptions,
   getVotesPage,
   getVoteWithOptions,
   getVoteById,
@@ -145,6 +146,19 @@ describe('getVotesPage', () => {
     queryResult = { data: null, error: { message: 'down' } };
 
     await expect(getVotesPage(page)).rejects.toBeTruthy();
+  });
+});
+
+describe('getActiveVotesWithOptions', () => {
+  it('leaves moderated votes off the open desks, nationwide and in one town', async () => {
+    await getActiveVotesWithOptions();
+    await getActiveVotesWithOptions('חיפה');
+
+    expect(eq).toHaveBeenCalledWith('status', 'active');
+    expect(isSpy.mock.calls).toEqual([
+      ['hidden_at', null],
+      ['hidden_at', null],
+    ]);
   });
 });
 

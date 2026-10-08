@@ -76,6 +76,30 @@ Existing reads carry the record; one read is new.
 | `server/read/heard-topics.ts` (new) | server-only, service role, projects the fields in §2, paged, newest first, by town |
 | `server/read/ledger.ts` (new, from the legacy CivicSignalMap reads) | one timestamped response that carries the readout (towns heard from, topics heard this week and in all, votes closed, Knesset items, sources watched), the map's classes and the newest dispatch page together, so figures, map and dispatch never disagree. Counts are `head` counts, never row scans. The server caches it for 30 s; the client polls `/api/ledger` every 30 s, pauses while the tab is hidden, and backs off on failure. One reading per page: the chrome holds it (`LiveLedger`, the only poller), a surface with a server reading adopts it and seeds it while it is empty, and a reading older than the one held never replaces it. The chrome's ticker, the foot's ballot-box flag, the page's figures and the events dialog all read it |
 
+**Shared readings.** A public read that is the same for every reader
+goes through `sharedRead` (`server/read/shared.ts`): Next's data cache,
+on Workers the OpenNext incremental cache, keeps one reading per name and
+arguments and refreshes it on its window from `RECORD_READ`. Open votes
+refresh on the ledger's poll; the closed record (latest and most discussed
+closures, the archive's pages, the closed towns, the mandate's decided
+ballots) on the record's window. A window is a refresh interval, not a
+bound on a reading's age: past it a request is served the reading while
+one refresh runs, and only the first reading waits on the database. Only
+raw rows are kept; a vote's state is derived from them at each render. A
+load that fails is never kept, and a failed refresh leaves the reading
+before it in place. A read shaped by its viewer (a ballot, a session,
+eligibility) never goes through it. A vote moderation hides leaves the
+shared reading at its next refresh; an immediate takedown needs a tag
+cache in the OpenNext config and `revalidateTag` on the hide (§8, 23).
+
+**A page's own read.** What a page does with the read it is about is one
+rule, `subjectOf` (`server/read/subject.ts`): not found is a 404; any
+other failure throws at runtime, so a regeneration keeps the last good
+print and a page with none answers through the locale's error boundary
+with the read-failed notice; `next build`, which has no last good print
+and may have no key (#39), prints that notice in the page. A panel of a
+page prints that it could not be read, in its place.
+
 ### 3.1 Geography
 
 One registry names every authority the site knows: its canonical name,
@@ -271,6 +295,8 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 19 | Server reads tell a failure from absence: `knessetRoster` and the other reads in `server/read/government.ts` that turn a failed RPC into an empty roster or `null` return the failure, so a member's page never answers 404 for a read that failed, the roster never prints empty for one, and a revalidation that fails keeps the last good page (gate R-27) | read | done: 1d9fe4f |
 | 20 | The record pages that render per request (/votes/archive, /mandate) read the closed record through a shared cache with its own window, so a latency spike of the database delays at most one render, never every reader's (gate Acceptance) | read | |
 | 21 | A member's plate prints an overall score beside "measured over N matched votes" even at N = 0 (seen: -100 over 0): read which axes the overall rests on, and label the plate by the evidence it actually rests on, or withhold the score where it rests on none | civic | |
+| 22 | /explore and /feed read the open votes through the shared reading (`activeVotes`) and print a failed read as one, never as an empty edition | civic | |
+| 23 | Production cache: a tag cache in `open-next.config.ts` so a moderation hide can `revalidateTag` the shared readings, and a revalidation queue for production in place of `queue: 'direct'` (OpenNext's preview queue); research and propose in a doc, the deploy is the owner's | ops | |
 
 ## 9. Open decisions
 
@@ -290,3 +316,5 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | codex (gpt-6-astra) | §3.1 geography: one registry, Wikidata source, matching, position matching | 2026-10-08 | incorporated |
 | codex (gpt-6-astra) | §3 `/api/votes` scope and phase, server paging of /votes | 2026-10-08 | incorporated |
 | codex (gpt-6-astra) | §3 one live reading per page: the chrome's ticker and nested `LiveLedger` providers | 2026-10-08 | incorporated |
+| codex (gpt-6-astra) | §3 a page's own read: Result reads, `subjectOf`, the error boundary | 2026-10-08 | incorporated |
+| codex (gpt-6-astra) | §3 shared readings: `sharedRead`, its windows, what never goes through it | 2026-10-08 | incorporated |

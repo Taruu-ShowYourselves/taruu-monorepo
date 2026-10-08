@@ -3,7 +3,9 @@ import { cache } from 'react';
 import { KNESSET_SCOPE } from '@sync/shared';
 import { getDecidedVotesWithOptionsPage } from '@/lib/supabase/db';
 import { readAllPages } from '@/lib/supabase/pages';
+import { RECORD_READ } from '@/lib/living-consensus/params';
 import { activeVotes } from './active-votes';
+import { sharedRead } from './shared';
 import {
   MANDATE_MIN_BALLOTS,
   mandateFrom,
@@ -20,9 +22,13 @@ export interface CivicMandateRead {
   totals: MandateTotals;
 }
 
-/** Every closed ballot that clears the mandate's floor, to the last page. */
-const decidedVotes = () =>
-  readAllPages((from, to) => getDecidedVotesWithOptionsPage(from, to, MANDATE_MIN_BALLOTS));
+/**
+ * Every closed ballot that clears the mandate's floor, to the last page: one
+ * reading every reader shares for the record's window (`sharedRead`).
+ */
+const decidedVotes = sharedRead('mandate-decided', RECORD_READ.closedSeconds, () =>
+  readAllPages((from, to) => getDecidedVotesWithOptionsPage(from, to, MANDATE_MIN_BALLOTS))
+);
 
 /**
  * The whole civic mandate, memoised for the life of one request.
@@ -41,8 +47,13 @@ export const civicMandate = cache(async (): Promise<CivicMandateRead | null> => 
   if (decided === null || ledger.isErr()) return null;
   const active = ledger.value;
 
+  // The two readings are shared on their own windows, so a vote that closed
+  // between them can be in both: the decided reading is the later word on it.
+  const decidedIds = new Set(decided.map((vote) => vote.id));
+  const stillOpen = active.filter((vote) => !decidedIds.has(vote.id));
+
   const decisions = mandateFrom(
-    [...decided, ...active].map((vote) => ({
+    [...decided, ...stillOpen].map((vote) => ({
       id: vote.id,
       title: vote.title,
       municipality: vote.municipality_id,

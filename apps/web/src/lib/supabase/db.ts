@@ -1374,6 +1374,8 @@ export async function getActiveVotesWithOptions(
       vote_sources (*)
     `)
     .eq('status', 'active')
+    // A vote moderation hid is off every public surface, open ones included.
+    .is('hidden_at', null)
     .order('created_at', { ascending: false });
 
   if (municipalityId) {

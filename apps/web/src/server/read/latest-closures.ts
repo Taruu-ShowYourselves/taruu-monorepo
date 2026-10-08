@@ -13,7 +13,9 @@ import { readAllPages } from '@/lib/supabase/pages';
 import type { Vote, VoteOption } from '@/lib/supabase/types';
 import { CLOSED_STATUSES, recordStateOf, type RecordState } from '@/lib/living-consensus/closed';
 import { recordFactsOf } from '@/server/domain/votes/vote';
+import { RECORD_READ } from '@/lib/living-consensus/params';
 import { dbError, type AppError } from '@/server/http/errors';
+import { sharedRead } from './shared';
 
 /** One vote as the record prints it. */
 export interface RecordEntry {
@@ -27,6 +29,22 @@ export interface RecordEntry {
   /** The comments its source discussion drew, when it came from one and the read carries it. */
   readonly discussion?: number;
 }
+
+/*
+ * The closed record's raw reads, each shared by every reader for the record's
+ * window (`sharedRead`). A vote's state depends on the time of the render, so
+ * the entries below are derived from the shared rows at each read, never kept.
+ */
+const latestClosedRows = sharedRead('latest-closed', RECORD_READ.closedSeconds, getLatestClosedVotes);
+const discussedClosedRows = sharedRead(
+  'discussed-closed',
+  RECORD_READ.closedSeconds,
+  getMostDiscussedClosedVotes
+);
+const closedRows = sharedRead('closed-page', RECORD_READ.closedSeconds, getVotesPage);
+const closedTownRows = sharedRead('closed-towns', RECORD_READ.closedSeconds, () =>
+  readAllPages((from, to) => getVoteTownsPage(from, to, { statuses: CLOSED_STATUSES }))
+);
 
 /** Rows as record entries at `now`; a row that is not on the public record is left out. */
 const entriesOf = (rows: readonly (Vote & { options: VoteOption[] })[], now: number): RecordEntry[] =>
@@ -53,7 +71,7 @@ const entriesOf = (rows: readonly (Vote & { options: VoteOption[] })[], now: num
  */
 export const latestClosures = cache(
   (scope: RecordScope, limit: number): ResultAsync<readonly RecordEntry[], AppError> =>
-    ResultAsync.fromPromise(getLatestClosedVotes({ scope, limit }), (cause) =>
+    ResultAsync.fromPromise(latestClosedRows({ scope, limit }), (cause) =>
       dbError('latestClosures.read', cause)
     ).map((rows) => entriesOf(rows, Date.now()))
 );
@@ -65,7 +83,7 @@ export const latestClosures = cache(
  */
 export const mostDiscussedClosures = cache(
   (scope: RecordScope, limit: number, read: number): ResultAsync<readonly RecordEntry[], AppError> =>
-    ResultAsync.fromPromise(getMostDiscussedClosedVotes({ scope, limit: read }), (cause) =>
+    ResultAsync.fromPromise(discussedClosedRows({ scope, limit: read }), (cause) =>
       dbError('mostDiscussedClosures.read', cause)
     ).map((rows) => {
       const seen = new Set<string>();
@@ -92,7 +110,7 @@ export interface RecordPage {
 export const closedRecordPage = cache(
   (town: string | null, offset: number, limit: number): ResultAsync<RecordPage, AppError> =>
     ResultAsync.fromPromise(
-      getVotesPage({
+      closedRows({
         municipality: town ?? undefined,
         status: CLOSED_STATUSES,
         order: 'closed',
@@ -106,12 +124,13 @@ export const closedRecordPage = cache(
 /** Each town with a closed vote, and how many it has; the Knesset is not a town. */
 export const closedTowns = cache(
   (): ResultAsync<ReadonlyMap<string, number>, AppError> =>
-    ResultAsync.fromPromise(
-      readAllPages((from, to) => getVoteTownsPage(from, to, { statuses: CLOSED_STATUSES })),
-      (cause) => dbError('closedTowns.read', cause)
-    ).map((towns) =>
-      towns
-        .filter((town) => town !== KNESSET_SCOPE)
-        .reduce((counts, town) => counts.set(town, (counts.get(town) ?? 0) + 1), new Map<string, number>())
+    ResultAsync.fromPromise(closedTownRows(), (cause) => dbError('closedTowns.read', cause)).map(
+      (towns) =>
+        towns
+          .filter((town) => town !== KNESSET_SCOPE)
+          .reduce(
+            (counts, town) => counts.set(town, (counts.get(town) ?? 0) + 1),
+            new Map<string, number>()
+          )
     )
 );

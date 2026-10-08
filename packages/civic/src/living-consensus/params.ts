@@ -286,6 +286,19 @@ export const RECORD_ARCHIVE = {
   pageSize: 24,
 } as const;
 
+/**
+ * How often the shared reading of the record is refreshed (`sharedRead`,
+ * docs/SITE_BENTO_LIVE.md §3); a refresh interval, not a bound on a
+ * reading's age. Open votes refresh on the ledger's poll, so the figures and
+ * the desks beside them move together; the closed record changes when the
+ * hourly resolve sweep closes votes, and refreshes on the pages'
+ * regeneration window.
+ */
+export const RECORD_READ = {
+  openSeconds: LEDGER.pollSeconds,
+  closedSeconds: 300,
+} as const;
+
 /** A desk of heard topics (docs/SITE_BENTO_LIVE.md §2): four rows of the record's three. */
 export const HEARD_DESK = {
   topics: 12,
