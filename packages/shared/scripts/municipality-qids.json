@@ -1,0 +1,91 @@
+{
+  "$comment": "Keys of MUNICIPALITIES that Wikidata spells, types or places differently, resolved by hand (docs/SITE_BENTO_LIVE.md §3.1). An entry is { qid }, { none, reason }, or { kind } alone to correct the kind of an item matched by name; `reason` records why a split or dissolved authority resolves as it does. Read by scripts/municipality-geo.mjs.",
+  "אבו בסמה": {
+    "none": true,
+    "reason": "Dissolved in 2012 into נווה מדבר and אל קסום, both listed under their own keys."
+  },
+  "אורנית": {
+    "qid": "Q2028267"
+  },
+  "אלפי מנשה": {
+    "qid": "Q1808579"
+  },
+  "באר יעקב": {
+    "qid": "Q2640170"
+  },
+  "בועיינה-נוגיידאת": {
+    "qid": "Q2655774"
+  },
+  "בוקעאתה": {
+    "qid": "Q2915523"
+  },
+  "ביתר עילית": {
+    "qid": "Q152578"
+  },
+  "גולן": {
+    "qid": "Q2391142",
+    "kind": "regional",
+    "reason": "Wikidata gives the regional council Syria as its only country, so it is no candidate by name."
+  },
+  "גוש חלב": {
+    "qid": "Q2912620"
+  },
+  "גן רוה": {
+    "qid": "Q1841919",
+    "kind": "regional"
+  },
+  "גני תקוה": {
+    "qid": "Q2920123"
+  },
+  "גת": {
+    "qid": "Q2911762"
+  },
+  "חריש-קציר": {
+    "qid": "Q2891177",
+    "reason": "Split in 2016; the city of Harish keeps the authority's seat and its topics."
+  },
+  "טובא-זנגריה": {
+    "qid": "Q1028203"
+  },
+  "מגאר": {
+    "qid": "Q930847"
+  },
+  "מגדל": {
+    "qid": "Q2916182",
+    "reason": "The moshava on the Sea of Galilee, not al-Majdal (Ashkelon), which shares the name."
+  },
+  "מגדל שמס": {
+    "qid": "Q670612"
+  },
+  "מגדל תפן": {
+    "qid": "Q4292724",
+    "kind": "industrial"
+  },
+  "מעיליא": {
+    "qid": "Q2917297"
+  },
+  "מעלה אפרים": {
+    "qid": "Q2918216"
+  },
+  "עגר": {
+    "qid": "Q1261045"
+  },
+  "עילבון": {
+    "qid": "Q377111"
+  },
+  "קצרין": {
+    "qid": "Q1736959"
+  },
+  "ראמה": {
+    "qid": "Q2915661"
+  },
+  "רמת חובב": {
+    "kind": "industrial"
+  },
+  "שהם": {
+    "qid": "Q304448"
+  },
+  "תל שבע": {
+    "qid": "Q2298534"
+  }
+}

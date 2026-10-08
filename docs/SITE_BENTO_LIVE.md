@@ -97,29 +97,45 @@ proof of residence.
   `packages/shared/scripts/municipality-geo.mjs`, reads the keys from
   `MUNICIPALITIES`, queries Wikidata, and writes
   `packages/shared/src/constants/municipality-geo.data.ts`: per key, the
-  point, the kind, the item's QID and its revision, sorted by key, with
-  the retrieval date in the header. It reruns when the seed changes.
+  point, the kind, the latest population (P1082, or its jurisdiction's),
+  the item's QID and its revision, sorted by key, with the retrieval date
+  in the header. It reruns when the seed changes, and retries the endpoint
+  on a server error or a rate limit.
 - **Matching.** An entry in the override table beside the generator
   (`municipality-qids.json`, name to QID or to an explicit "not placed"
   with its reason) wins. Otherwise a key must match exactly one item, by
-  Hebrew label or alias after normalisation, whose class is an Israeli
-  authority kind (city council, local council in Israel, regional council
-  of Israel, or a subclass), or, for a city, the city item itself. No
-  other class is accepted. No match, two matches or two coordinate
-  statements fail the run; the table is written whole or not at all. A
-  point outside the seed's geography (Israel with the Golan and the West
-  Bank) fails as implausible.
+  Hebrew label before alias, after normalisation (council prefixes,
+  parentheticals, niqqud, geresh, hyphens and maqaf, doubled vav and
+  yod), among items of a ranked class: the place itself (city, town,
+  development town, local council in Israel) or the regional council;
+  then an Israeli settlement, moshav, kibbutz or community settlement;
+  then a city council organisation; then a generic settlement or
+  village. A town is matched to the place before the organisation that
+  runs it. An item that is only a generic settlement and also a ruin
+  (archaeological site, ancient city, tell, depopulated or former
+  village) is no candidate. At the best rank an item in Israel wins over
+  a namesake that is not. No match or two matches fail the run, and the
+  table is written whole or not at all. A point outside the seed's
+  geography (Israel with the Golan and the West Bank) fails as
+  implausible.
+- **Several coordinates.** An item may state its place more than once,
+  at different precisions. The most precise statement is the point, and
+  the others must each lie nearer it than any other authority's point,
+  so a position there resolves to the same authority whichever a source
+  used; otherwise the run fails.
 - **Dissolved and split authorities.** A key whose authority was
   dissolved or split (`אבו בסמה`, `חריש-קציר`) is resolved in the
   override table on purpose, to one successor's item or to "not placed",
   never silently.
+- **Order.** The registry lists the largest first, by population, an
+  unstated count last: the order the locality desk offers towns at a tap.
 - **Position matching.** A regional or industrial council's point marks a
   seat, not where its residents live, and can sit beside a city it would
-  then capture. Those kinds carry `gpsEligible: false`: they stay on the
-  map and in text matching and never answer a position. Pilot
-  registration stores a town from a position only after the reader
-  confirms it. Matching a position against jurisdiction boundaries
-  (point in polygon) is the later step.
+  then capture (שער הנגב's seat is 0.7 km from שדרות). Only a town answers
+  a position (`answersPosition`); councils stay on the map and in text
+  matching. Pilot registration stores a town from a position only after
+  the reader confirms it. Matching a position against jurisdiction
+  boundaries (point in polygon) is the later step.
 - **Text matching.** A prefix resolves only when it is unique; the
   normaliser keeps a hyphen as a space.
 - **Aliases.** Hand-curated in `geo.ts`, keyed by name, apart from the
@@ -221,8 +237,8 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 1 | Read contracts: `recordStateOf` with a test per state; active-votes and map-readings return failures; `listVotes` honours status nationwide, paged; the decided read paged and hidden-filtered; SITE_BENTO.md S6 follows the record rule | read | done: bd9c38b, 6645a22, 986fd53, 16d1fd7 |
 | 2 | `heard-topics` and `ledger` reads (`/api/ledger`): summary contact check, head counts, 30 s cache, unit tests on the projection | read | done: 929c514 |
 | 3 | Hero, static: brand line, standfirst, actions, readout, the map of heard / closed / open, the dispatch rail (§4) | home | done: f4c8f7a |
-| 3a | Geography for every town (§3.1): the generator, the override table, the generated points with kinds, `MUNICIPALITY_GEO` composed from them, unique-prefix text matching, the coverage test. 49 of the ledger's 90 towns cannot be placed today | data | |
-| 3b | Position matching guard (§3.1): `gpsEligible` excludes council seats from `municipalityFromCoords`; pilot registration stores a position's town only once confirmed | data | |
+| 3a | Geography for every town (§3.1): the generator, the override table, the generated points with kinds and populations, `MUNICIPALITY_GEO` composed from them, councils out of position matching, unique-prefix text matching, the coverage test | data | done: COMMIT3A |
+| 3b | Pilot registration stores a town from a position only once the reader confirms it (§3.1) | data | |
 | 4 | Radius scale and shared tracks (§5) | kit | |
 | 5 | Motion gate `useMotionAllowed`, the readout's count-up (anime), the dispatch's presence (motion), the ledger poll | kit | |
 | 6 | Home record: latest closures, orbit measured zero, the desks' closed record | home | |
@@ -241,6 +257,10 @@ site acceptance at once; otherwise it runs every fifth iteration.
 
 ## 9. Open decisions
 
+- The map's land outline (`ISRAEL_MAP_PATH`) leaves out the West Bank, so
+  the authorities there (Ariel, Ma'ale Adumim, the Samaria and Binyamin
+  councils and others) are marked beyond the printed land. Whether the
+  outline includes the area is the owner's call.
 - A withdrawal flag for heard topics (a column or table in `discovery`,
   set by a moderator), so a topic can leave the site without leaving the
   pipeline.
