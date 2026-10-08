@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { ResultAsync } from 'neverthrow';
 import { KNESSET_SCOPE } from '@sync/shared';
+import type { RecordScope } from '@sync/shared/contracts';
 import { getLatestClosedVotes, getVotesPage, getVoteTownsPage } from '@/lib/supabase/db';
 import { readAllPages } from '@/lib/supabase/pages';
 import type { Vote, VoteOption } from '@/lib/supabase/types';
@@ -19,8 +20,6 @@ export interface RecordEntry {
   readonly participants: number;
   readonly state: RecordState;
 }
-
-export type RecordScope = 'municipal' | 'national';
 
 /** Rows as record entries at `now`; a row that is not on the public record is left out. */
 const entriesOf = (rows: readonly (Vote & { options: VoteOption[] })[], now: number): RecordEntry[] =>

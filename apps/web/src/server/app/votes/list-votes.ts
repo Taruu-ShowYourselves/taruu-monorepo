@@ -2,14 +2,17 @@
  * Use-case: list votes, optionally filtered by municipality/status.
  */
 
-import type { ResultAsync } from 'neverthrow';
+import { okAsync, type ResultAsync } from 'neverthrow';
+import type { RecordScope, VotePhase } from '@sync/shared/contracts';
 import {
   listVotes as repoListVotes,
   listActiveVotesWithOptions,
 } from '@/server/infra/supabase/vote.repo';
 import { recordStateOf } from '@/lib/living-consensus/closed';
 import {
+  inScope,
   recordFactsOf,
+  statusesOf,
   toVoteDto,
   toVoteOptionDto,
   toVoteSourceDto,
@@ -23,6 +26,10 @@ import type { AppError } from '@/server/http/errors';
 export interface ListVotesQuery {
   municipality?: string;
   status?: PublicVoteStatus;
+  /** A phase of the vote's life (`PHASE_STATUSES`); narrowed by `status` when both are given. */
+  phase?: VotePhase;
+  /** The municipal or the national record; omitted, both. */
+  scope?: RecordScope;
   /** Include option tallies - supported for active votes only. */
   includeOptions?: boolean;
   /** Page size and start (GetVotesQuerySchema); the listing is never unbounded. */
@@ -46,9 +53,13 @@ export function listVotes(
   },
   AppError
 > {
-  if (query.includeOptions && (query.status ?? 'active') === 'active') {
+  const statuses = statusesOf(query.phase, query.status);
+  // A phase and a status that share nothing read nothing, never more.
+  if (statuses !== undefined && statuses.length === 0) return okAsync({ votes: [], total: 0 });
+  const activeOnly = statuses === undefined || (statuses.length === 1 && statuses[0] === 'active');
+  if (query.includeOptions && activeOnly) {
     return listActiveVotesWithOptions(query.municipality).map((rows) => ({
-      votes: rows.map((row) => ({
+      votes: rows.filter((row) => inScope(row.municipality_id, query.scope)).map((row) => ({
         ...toVoteDto(row),
         recordState: recordStateOf(recordFactsOf(row), Date.now()),
         options: row.options.map((option) => toVoteOptionDto(option)),
@@ -60,7 +71,8 @@ export function listVotes(
   }
   return repoListVotes({
     municipality: query.municipality,
-    status: query.status,
+    status: statuses,
+    scope: query.scope,
     offset: query.offset ?? 0,
     limit: query.limit ?? VOTES_PAGE_SIZE,
   }).map(({ rows, total }) => {

@@ -8,7 +8,7 @@ import { queryInChunks } from './in-filter';
 import { KNESSET_SCOPE } from '@sync/shared';
 import type { CivicCategory, TreasuryTransactionType } from '@sync/shared';
 import { LOCAL_AUTHORITY_KINDS } from '@sync/shared/contracts';
-import type { LocalAuthorityKind, MunicipalityCivicStats } from '@sync/shared/contracts';
+import type { LocalAuthorityKind, MunicipalityCivicStats, RecordScope } from '@sync/shared/contracts';
 import type {
   Json,
   User,
@@ -916,6 +916,8 @@ export async function getVotesPage(filter: {
   municipality?: string;
   /** One status, or a set of them (the closed record's); none means the public allow-list. */
   status?: PublicVoteStatus | readonly PublicVoteStatus[];
+  /** The municipal or the national record (the split getLatestClosedVotes applies); none, both. */
+  scope?: RecordScope;
   /**
    * Newest first by creation, the listing's stable order, or by closure, the
    * record's.
@@ -932,15 +934,22 @@ export async function getVotesPage(filter: {
   if (filter.municipality) {
     query = query.eq('municipality_id', filter.municipality);
   }
+  if (filter.scope) {
+    query =
+      filter.scope === 'national'
+        ? query.eq('municipality_id', KNESSET_SCOPE)
+        : query.neq('municipality_id', KNESSET_SCOPE);
+  }
   // No explicit status means "everything a resident may see", not
   // "everything" - without the allow-list the listing would surface
   // review-state proposals the moment one can be written.
+  const statuses = typeof filter.status === 'string' ? [filter.status] : filter.status;
   query =
-    filter.status === undefined
+    statuses === undefined
       ? query.in('status', PUBLIC_VOTE_STATUSES)
-      : typeof filter.status === 'string'
-        ? query.eq('status', filter.status)
-        : query.in('status', filter.status);
+      : statuses.length === 1
+        ? query.eq('status', statuses[0])
+        : query.in('status', statuses);
 
   const ordered =
     filter.order === 'closed'
@@ -972,7 +981,7 @@ export async function getVotesPage(filter: {
  * Throws on failure; the read turns it into a Result.
  */
 export async function getLatestClosedVotes(filter: {
-  scope: 'municipal' | 'national';
+  scope: RecordScope;
   limit: number;
 }): Promise<(Vote & { options: VoteOption[] })[]> {
   const base = supabaseAdmin

@@ -19,13 +19,16 @@ import type {
   VoteSource,
   InsertTables,
 } from '@/lib/supabase/types';
+import type { RecordScope } from '@sync/shared/contracts';
 import type { PublicVoteStatus } from '@/server/domain/votes/vote';
 import { conflict, dbError, type AppError } from '@/server/http/errors';
 
 /** One page of public votes: a municipality or the whole country, a status or all public ones. */
 export function listVotes(filter: {
   municipality?: string;
-  status?: PublicVoteStatus;
+  /** The statuses to read; none means the public allow-list. */
+  status?: readonly PublicVoteStatus[];
+  scope?: RecordScope;
   offset: number;
   limit: number;
 }): ResultAsync<{ rows: (Vote & { options: VoteOption[] })[]; total: number }, AppError> {

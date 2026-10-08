@@ -73,6 +73,23 @@ export const RECORD_STATES = ['open', 'counting', 'decided', 'tied', 'tallied', 
 export const RecordStateSchema = z.enum(RECORD_STATES);
 export type RecordState = z.infer<typeof RecordStateSchema>;
 
+/**
+ * Which record a listing reads: the municipal one, every local authority's,
+ * or the national one, the Knesset agenda filed under `KNESSET_SCOPE`.
+ */
+export const RECORD_SCOPES = ['municipal', 'national'] as const;
+export const RecordScopeSchema = z.enum(RECORD_SCOPES);
+export type RecordScope = z.infer<typeof RecordScopeSchema>;
+
+/**
+ * Where a vote stands in its life, as a listing filters it: approved and not
+ * yet open, open, or closed. The vote domain maps each to its statuses, so a
+ * client never has to know them.
+ */
+export const VOTE_PHASES = ['scheduled', 'open', 'closed'] as const;
+export const VotePhaseSchema = z.enum(VOTE_PHASES);
+export type VotePhase = z.infer<typeof VotePhaseSchema>;
+
 // === Vote Results ===
 
 export const VoteResultsSchema = z.object({
@@ -167,6 +184,10 @@ export type CreateVoteResponse = z.infer<typeof CreateVoteResponseSchema>;
 export const GetVotesQuerySchema = z.object({
   municipality: z.string().optional(),
   status: VoteStatusSchema.optional(),
+  /** A phase of the vote's life; narrowed by `status` when both are given. */
+  phase: VotePhaseSchema.optional(),
+  /** The municipal or the national record; omitted, both. */
+  scope: RecordScopeSchema.optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
   offset: z.coerce.number().int().nonnegative().optional(),
 });

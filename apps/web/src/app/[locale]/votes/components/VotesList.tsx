@@ -1,12 +1,14 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
-import { KNESSET_SCOPE, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
+import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
+import type { VotePhase } from '@sync/shared/contracts';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { CIVIC_FEED_COPY } from '@sync/civic/press/CivicFeed.copy';
 import { CIVIC_VOTES_INDEX_COPY } from '@sync/civic/press/CivicVotesIndex.copy';
-import { CLOSED_STATUSES, type RecordState } from '@sync/civic/living-consensus/closed';
+import type { RecordState } from '@sync/civic/living-consensus/closed';
+import { RECORD_COPY } from '@sync/civic/press/Record.copy';
 import { fieldSrcOf } from '@/components/press/bento/field-src';
 import { Figure } from '@/components/press/bento/parts';
 import { RisoField } from '@/components/press/bento/RisoField';
@@ -22,7 +24,7 @@ import type { VoteFilter } from './types';
 import { localePrefix, navHref, type Locale } from '@/lib/i18n';
 import styles from './VotesList.module.css';
 
-// Number of votes revealed per "Load More" click
+// Votes read per page: the first page, and each "Load more" after it.
 const PAGE_SIZE = 6;
 
 interface ListCopy {
@@ -130,23 +132,46 @@ function getTimeRemaining(endDate: string | Date, t: ListCopy): string {
   return t.underHour;
 }
 
-function isVoteEnded(status: string): boolean {
-  return (CLOSED_STATUSES as readonly string[]).includes(status);
+/** Each filter as the phase the API reads (`VOTE_PHASES`); all reads every phase. */
+const PHASE_OF: Readonly<Record<VoteFilter, VotePhase | undefined>> = {
+  all: undefined,
+  active: 'open',
+  ended: 'closed',
+  pending: 'scheduled',
+};
+
+/** One page of the record as the API reads it. */
+interface VotesPage {
+  readonly votes: Vote[];
+  /** Every vote the edition and the filter match, across pages; null when the API sent none. */
+  readonly total: number | null;
 }
 
-function matchesFilter(status: string, filter: VoteFilter): boolean {
-  switch (filter) {
-    case 'active':
-      return status === 'active';
-    case 'ended':
-      return isVoteEnded(status);
-    case 'pending':
-      return status === 'pending';
-    case 'all':
-    default:
-      return true;
-  }
+/**
+ * One page's URL: the municipal record (Knesset-agenda topics belong on
+ * /knesset, never here), the edition's town when one is chosen, the filter's
+ * phase, and where the page starts.
+ */
+function pageUrl(municipality: string | null, filter: VoteFilter, offset: number): string {
+  const query = new URLSearchParams({ scope: 'municipal', limit: String(PAGE_SIZE), offset: String(offset) });
+  if (municipality) query.set('municipality', municipality);
+  const phase = PHASE_OF[filter];
+  if (phase) query.set('phase', phase);
+  return `/api/votes?${query}`;
 }
+
+async function fetchPage(url: string, signal: AbortSignal): Promise<VotesPage> {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error(`votes page: ${response.status}`);
+  const data: { votes?: Vote[]; total?: unknown } = await response.json();
+  return { votes: data.votes ?? [], total: typeof data.total === 'number' ? data.total : null };
+}
+
+/** `shown`, then whichever of `page` it does not already hold: a vote never prints twice. */
+const appendUnseen = (shown: readonly Vote[], page: readonly Vote[]): Vote[] => {
+  const seen = new Set(shown.map((vote) => vote.id));
+  return [...shown, ...page.filter((vote) => !seen.has(vote.id))];
+};
 
 /** Maps an API vote's options into the press VoteWidget option shape (with pct). */
 function toWidgetOptions(vote: Vote) {
@@ -198,9 +223,14 @@ interface VotesListProps {
 export function VotesList({ filter, municipality, locale = 'he' }: VotesListProps) {
   const t = COPY[locale];
   const [votes, setVotes] = useState<Vote[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [isAppending, setIsAppending] = useState(false);
+  const [appendFailed, setAppendFailed] = useState(false);
+  // The one page being appended; a new edition or filter aborts it, so a page
+  // read for another list never lands in this one.
+  const appending = useRef<AbortController | null>(null);
 
   // Live tallies: Supabase Realtime updates on vote_options merge over the
   // fetched snapshot so bars tick without polling.
@@ -218,56 +248,60 @@ export function VotesList({ filter, municipality, locale = 'he' }: VotesListProp
     [votes, liveTallies]
   );
 
-  const filteredVotes = useMemo(
-    () => liveVotes.filter((vote) => matchesFilter(vote.status, filter)),
-    [liveVotes, filter]
-  );
+  const hasMore = total !== null && votes.length < total;
 
-  const visibleVotes = filteredVotes.slice(0, visibleCount);
-  const hasMore = visibleCount < filteredVotes.length;
-
-  // Reset pagination when the filter changes or votes reload
-  useEffect(() => {
-    setVisibleCount(PAGE_SIZE);
-  }, [filter, votes]);
-
+  // The first page of the edition and filter; the count is the API's total
+  // across every page, never the length of the page in hand.
   useEffect(() => {
     const controller = new AbortController();
 
-    async function fetchVotes() {
+    async function fetchFirstPage() {
+      appending.current?.abort();
+      appending.current = null;
+      setIsAppending(false);
+      setAppendFailed(false);
+      setIsLoading(true);
+      setError(null);
       try {
-        setIsLoading(true);
-        setError(null);
-
-        const url = municipality
-          ? `/api/votes?municipality=${encodeURIComponent(municipality)}`
-          : '/api/votes';
-        const response = await fetch(url, { signal: controller.signal });
-
-        if (!response.ok) {
-          throw new Error('Failed to fetch votes');
-        }
-
-        const data = await response.json();
-        // This is the municipal section: Knesset-agenda topics carry the
-        // national pseudo-municipality and belong on /knesset, never here.
-        const municipalVotes: Vote[] = (data.votes ?? []).filter(
-          (vote: Vote) => vote.municipality !== KNESSET_SCOPE
-        );
-        setVotes(municipalVotes);
+        const page = await fetchPage(pageUrl(municipality, filter, 0), controller.signal);
+        setVotes(page.votes);
+        setTotal(page.total);
       } catch (err) {
         if (controller.signal.aborted) return;
         console.error('Error fetching votes:', err);
         setVotes([]);
+        setTotal(null);
         setError(COPY[locale].loadError);
       } finally {
         if (!controller.signal.aborted) setIsLoading(false);
       }
     }
 
-    fetchVotes();
+    fetchFirstPage();
     return () => controller.abort();
-  }, [municipality, locale]);
+  }, [municipality, filter, locale]);
+
+  async function loadMore() {
+    if (appending.current) return;
+    const controller = new AbortController();
+    appending.current = controller;
+    setIsAppending(true);
+    setAppendFailed(false);
+    try {
+      const page = await fetchPage(pageUrl(municipality, filter, votes.length), controller.signal);
+      setVotes((shown) => appendUnseen(shown, page.votes));
+      setTotal(page.total);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      console.error('Error fetching more votes:', err);
+      setAppendFailed(true);
+    } finally {
+      if (appending.current === controller) {
+        appending.current = null;
+        setIsAppending(false);
+      }
+    }
+  }
 
   const c = CIVIC_VOTES_INDEX_COPY[locale];
   const plate = BENTO_COPY[locale].plates.find((p) => p.src.includes('route-local')) ?? BENTO_COPY[locale].slab;
@@ -277,7 +311,13 @@ export function VotesList({ filter, municipality, locale = 'he' }: VotesListProp
     ended: c.hero.filterEnded,
     pending: c.hero.filterPending,
   }[filter];
-  const empty = !isLoading && !error && filteredVotes.length === 0;
+  const empty = !isLoading && !error && votes.length === 0;
+  const record = RECORD_COPY[locale].archive;
+  // The closed record, narrowed to the edition's town when one is chosen.
+  const archiveHref = navHref(
+    locale,
+    municipality ? `${record.href}?${new URLSearchParams({ town: municipality })}` : record.href
+  );
   // The slab's surface follows its state: the empty edition is an ask on ink,
   // an error a note on paper, the list itself bare cards on the sheet.
   const slabKind = empty ? 'ink' : error && !isLoading ? 'paper' : 'bare';
@@ -313,7 +353,7 @@ export function VotesList({ filter, municipality, locale = 'he' }: VotesListProp
           <EmptyState municipality={municipality} filter={filter} locale={locale} />
         ) : (
           <div className={styles.grid}>
-            {visibleVotes.map((vote) =>
+            {liveVotes.map((vote) =>
               vote.status === 'active' ? (
                 <div key={vote.id} className={styles.ballot}>
                   <VoteWidget
@@ -348,16 +388,31 @@ export function VotesList({ filter, municipality, locale = 'he' }: VotesListProp
           </div>
         )}
 
-        {hasMore && !isLoading ? (
+        {!isLoading && !error && (hasMore || (filter === 'ended' && votes.length > 0)) ? (
           <div className={styles.loadMore}>
-            <button
-              type="button"
-              className={ctaClass}
-              data-tone="secondary"
-              onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-            >
-              {t.loadMore}
-            </button>
+            {hasMore ? (
+              <button
+                type="button"
+                className={ctaClass}
+                data-tone="secondary"
+                aria-busy={isAppending}
+                disabled={isAppending}
+                onClick={loadMore}
+              >
+                {t.loadMore}
+              </button>
+            ) : null}
+            {/* The closed list is the record's newest page; the archive holds the rest of it. */}
+            {filter === 'ended' ? (
+              <Cta href={archiveHref} tone="secondary" onward>
+                {record.label}
+              </Cta>
+            ) : null}
+            {appendFailed ? (
+              <p className={styles.appendError} role="alert">
+                {t.loadError}
+              </p>
+            ) : null}
           </div>
         ) : null}
       </Tile>
@@ -370,7 +425,7 @@ export function VotesList({ filter, municipality, locale = 'he' }: VotesListProp
         </Tag>
         <BigFigure>
           <Figure
-            value={isLoading || error ? null : filteredVotes.length}
+            value={isLoading || error ? null : total}
             locale={locale}
             withheld={isLoading ? c.votes.loading : c.votes.notLoaded}
           />
@@ -386,7 +441,7 @@ export function VotesList({ filter, municipality, locale = 'he' }: VotesListProp
         <Kicker>{c.votes.trustKicker}</Kicker>
         <Lede>{t.trustNote}</Lede>
         <div className={styles.actions}>
-          <Cta href={navHref(locale, 'votes/archive')} tone="secondary" onward>
+          <Cta href={archiveHref} tone="secondary" onward>
             {c.votes.archiveCta}
           </Cta>
         </div>

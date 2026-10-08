@@ -4,7 +4,8 @@ import { RECORD_DESK } from '@/lib/living-consensus/params';
 import { navHref, type Locale } from '@/lib/i18n';
 import { RecordCard } from '@/components/press/bento/RecordCard';
 import { Cta, Kicker, Lede } from '@/components/press/bento/type';
-import { latestClosures, type RecordScope } from '@/server/read/latest-closures';
+import type { RecordScope } from '@sync/shared/contracts';
+import { latestClosures } from '@/server/read/latest-closures';
 import styles from '@/components/press/bento/Bento.module.css';
 
 /**

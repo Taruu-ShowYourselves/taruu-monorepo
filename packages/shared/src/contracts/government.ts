@@ -162,6 +162,11 @@ export const GovernmentCivicStatsSchema = z.object({
   factions: z.number().int().nonnegative(),
   /** National ballots open on Taruu right now. */
   openTopics: z.number().int().nonnegative(),
+  /**
+   * National ballots that have closed (`status = 'ended'`), answered or not: a
+   * closure count, printed as "closed", never as decisions. The name is the
+   * `government_civic_stats()` column's.
+   */
   decidedTopics: z.number().int().nonnegative(),
   ballotsCounted: z.number().int().nonnegative(),
   /** Citizens registered on the platform. */

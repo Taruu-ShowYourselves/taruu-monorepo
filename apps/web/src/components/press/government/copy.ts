@@ -37,8 +37,8 @@ export interface GovernmentCopy {
   railFactionsNote: string;
   railOpen: string;
   railOpenNote: string;
-  railDecided: string;
-  railDecidedNote: string;
+  railClosed: string;
+  railClosedNote: string;
   railBallots: string;
   railBallotsNote: string;
   railCitizens: string;
@@ -211,8 +211,8 @@ export const GOV_COPY: Record<Locale, GovernmentCopy> = {
     railFactionsNote: 'סיעות שיש להן נציג מכהן',
     railOpen: 'נושאים פתוחים',
     railOpenNote: 'הצבעות לאומיות שאפשר להשפיע עליהן עכשיו',
-    railDecided: 'הוכרעו',
-    railDecidedNote: 'הצבעות לאומיות שנסגרו',
+    railClosed: 'נסגרו',
+    railClosedNote: 'הצבעות לאומיות שנסגרו, עם תשובה או בלעדיה',
     railBallots: 'קולות שנספרו',
     railBallotsNote: 'סך הקולות בכל ההצבעות הלאומיות',
     railCitizens: 'אזרחים רשומים',
@@ -407,8 +407,8 @@ export const GOV_COPY: Record<Locale, GovernmentCopy> = {
     railFactionsNote: 'With a sitting member',
     railOpen: 'Open topics',
     railOpenNote: 'National votes you can still move',
-    railDecided: 'Decided',
-    railDecidedNote: 'National votes that have closed',
+    railClosed: 'Closed',
+    railClosedNote: 'National votes that have closed, answered or not',
     railBallots: 'Ballots counted',
     railBallotsNote: 'Across every national vote',
     railCitizens: 'Registered citizens',

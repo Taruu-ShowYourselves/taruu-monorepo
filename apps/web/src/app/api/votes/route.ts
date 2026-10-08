@@ -1,7 +1,12 @@
 import { NextRequest } from 'next/server';
 import { after } from 'next/server';
 import { z } from 'zod';
-import { CreateVoteRequestSchema, GetVotesQuerySchema } from '@sync/shared/contracts';
+import {
+  CreateVoteRequestSchema,
+  GetVotesQuerySchema,
+  RecordScopeSchema,
+  VotePhaseSchema,
+} from '@sync/shared/contracts';
 import { getSessionFromRequest } from '@/services/auth/session';
 import { parse, respond } from '@/server/http/respond';
 import { unauthorized } from '@/server/http/errors';
@@ -17,6 +22,9 @@ const ListQuerySchema = z.object({
   municipality: z.string().min(1).optional(),
   // No .nullable(): the call site already coalesces null to undefined.
   status: z.enum(PUBLIC_VOTE_STATUSES).optional(),
+  // The shared contract's vocabulary: a phase names a set of statuses, a scope a record.
+  phase: VotePhaseSchema.optional(),
+  scope: RecordScopeSchema.optional(),
   includeOptions: z.boolean().optional(),
   // Paging is the shared contract's, so the API and its clients agree on the bounds.
   limit: GetVotesQuerySchema.shape.limit,
@@ -25,8 +33,9 @@ const ListQuerySchema = z.object({
 
 /**
  * GET /api/votes
- * One page of public votes, optionally filtered by municipality and status,
- * nationwide or in one town, with the total across pages (`limit`, `offset`).
+ * One page of public votes, optionally filtered by municipality, phase
+ * (`scheduled`, `open`, `closed`), status and record (`scope`), nationwide or
+ * in one town, with the total across pages (`limit`, `offset`).
  * `include=options` adds option tallies (active votes only).
  */
 export async function GET(request: NextRequest) {
@@ -38,6 +47,8 @@ export async function GET(request: NextRequest) {
     // first would make ?status=in_review a 400 whose very existence confirms
     // the label is real, an existence oracle for the review vocabulary.
     status: normalizeStatusFilter(params.get('status')) ?? undefined,
+    phase: params.get('phase') ?? undefined,
+    scope: params.get('scope') ?? undefined,
     includeOptions: params.get('include') === 'options' || undefined,
     limit: params.get('limit') ?? undefined,
     offset: params.get('offset') ?? undefined,

@@ -5,9 +5,10 @@
  * previously hand-duplicated across route handlers.
  */
 
-import { hotnessOf, reactionsTotalOf } from '@sync/shared';
+import { hotnessOf, KNESSET_SCOPE, reactionsTotalOf } from '@sync/shared';
+import type { RecordScope, VotePhase } from '@sync/shared/contracts';
 import type { Vote, VoteOption, VoteSource } from '@/lib/supabase/types';
-import type { RecordFacts, RecordState } from '@/lib/living-consensus/closed';
+import { CLOSED_STATUSES, type RecordFacts, type RecordState } from '@/lib/living-consensus/closed';
 
 export interface VoteDto {
   id: string;
@@ -146,6 +147,32 @@ export const PUBLIC_VOTE_STATUSES = [
   'resolved',
 ] as const;
 export type PublicVoteStatus = (typeof PUBLIC_VOTE_STATUSES)[number];
+
+/** Each phase of a vote's life as its statuses; closed is the record's own set. */
+export const PHASE_STATUSES: Readonly<Record<VotePhase, readonly PublicVoteStatus[]>> = {
+  scheduled: ['pending'],
+  open: ['active'],
+  closed: CLOSED_STATUSES,
+};
+
+/**
+ * The statuses a listing reads: the phase's, narrowed to `status` when both
+ * are given, so an incompatible pair reads nothing and never more; the
+ * status alone; or undefined, every public status.
+ */
+export const statusesOf = (
+  phase: VotePhase | undefined,
+  status: PublicVoteStatus | undefined
+): readonly PublicVoteStatus[] | undefined =>
+  phase === undefined
+    ? status === undefined
+      ? undefined
+      : [status]
+    : PHASE_STATUSES[phase].filter((each) => status === undefined || each === status);
+
+/** Whether a vote filed under `municipality` is on `scope`'s record; no scope admits both. */
+export const inScope = (municipality: string, scope: RecordScope | undefined): boolean =>
+  scope === undefined || (municipality === KNESSET_SCOPE) === (scope === 'national');
 
 /**
  * The allow-list's complement, re-exported so consumers have one import site

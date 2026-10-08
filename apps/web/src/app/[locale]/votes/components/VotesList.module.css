@@ -132,7 +132,18 @@
 
 .loadMore {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
+  gap: var(--space-3);
+}
+
+.appendError {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--np-red-text);
 }
 
 /* ---- the empty edition: the slab's ink ask ----------------------------- */

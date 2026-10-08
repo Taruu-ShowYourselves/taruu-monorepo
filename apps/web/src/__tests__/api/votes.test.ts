@@ -88,7 +88,11 @@ describe('Votes API Routes', () => {
     ];
 
     /** The first page of a listing, as getVotesPage returns it. */
-    const pageOf = (rows: typeof mockVotes) => ({ rows, total: rows.length });
+    // getVotesPage returns each row with its options, as the select embeds them.
+    const pageOf = (rows: typeof mockVotes) => ({
+      rows: rows.map((row) => ({ ...row, options: [] })),
+      total: rows.length,
+    });
     const firstPage = { offset: 0, limit: 100 };
 
     it('lists every public vote nationwide when no filters are given, with the total', async () => {
@@ -123,7 +127,7 @@ describe('Votes API Routes', () => {
       expect(response.status).toBe(200);
       expect(getVotesPage).toHaveBeenCalledWith({
         municipality: undefined,
-        status: 'ended',
+        status: ['ended'],
         ...firstPage,
       });
     });
@@ -137,7 +141,7 @@ describe('Votes API Routes', () => {
       expect(response.status).toBe(200);
       expect(getVotesPage).toHaveBeenCalledWith({
         municipality: undefined,
-        status: 'ended',
+        status: ['ended'],
         offset: 100,
         limit: 50,
       });
@@ -171,7 +175,7 @@ describe('Votes API Routes', () => {
       expect(response.status).toBe(200);
       expect(getVotesPage).toHaveBeenCalledWith({
         municipality: 'tel-aviv',
-        status: 'active',
+        status: ['active'],
         ...firstPage,
       });
     });
@@ -185,9 +189,46 @@ describe('Votes API Routes', () => {
       expect(response.status).toBe(200);
       expect(getVotesPage).toHaveBeenCalledWith({
         municipality: 'tel-aviv',
-        status: 'ended',
+        status: ['ended'],
         ...firstPage,
       });
+    });
+
+    it('reads a phase as its statuses, on one record', async () => {
+      (getVotesPage as Mock).mockResolvedValue(pageOf([]));
+
+      const request = new NextRequest('http://localhost:3000/api/votes?phase=closed&scope=municipal');
+      const response = await GET(request);
+
+      expect(response.status).toBe(200);
+      expect(getVotesPage).toHaveBeenCalledWith({
+        municipality: undefined,
+        status: ['ended', 'resolving', 'resolved'],
+        scope: 'municipal',
+        ...firstPage,
+      });
+    });
+
+    it('narrows a phase by its status, and an incompatible pair reads nothing', async () => {
+      (getVotesPage as Mock).mockResolvedValue(pageOf([]));
+
+      const narrowed = await GET(new NextRequest('http://localhost:3000/api/votes?phase=closed&status=ended'));
+      expect(narrowed.status).toBe(200);
+      expect(getVotesPage).toHaveBeenCalledWith({ municipality: undefined, status: ['ended'], ...firstPage });
+
+      (getVotesPage as Mock).mockClear();
+      const disjoint = await GET(new NextRequest('http://localhost:3000/api/votes?phase=open&status=ended'));
+      expect(disjoint.status).toBe(200);
+      expect(await disjoint.json()).toMatchObject({ votes: [], total: 0 });
+      expect(getVotesPage).not.toHaveBeenCalled();
+    });
+
+    it('refuses a phase or a scope outside the contract', async () => {
+      const phase = await GET(new NextRequest('http://localhost:3000/api/votes?phase=forever'));
+      const scope = await GET(new NextRequest('http://localhost:3000/api/votes?scope=galactic'));
+      expect(phase.status).toBe(400);
+      expect(scope.status).toBe(400);
+      expect(getVotesPage).not.toHaveBeenCalled();
     });
 
     it('never selects a proposal awaiting review, even when asked for one by name', async () => {

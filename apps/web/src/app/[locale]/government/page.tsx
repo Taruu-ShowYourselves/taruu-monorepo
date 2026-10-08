@@ -203,7 +203,7 @@ export default async function GovernmentPage({ params }: PageProps) {
         </Tile>
         <FigureTile area="a" mark={2} label={t.railMembers} figure={figure(stats?.members)} note={t.railMembersNote} />
         <FigureTile area="b" mark={3} label={t.railFactions} figure={figure(stats?.factions)} note={t.railFactionsNote} />
-        <FigureTile area="c" mark={4} label={t.railDecided} figure={figure(stats?.decidedTopics)} note={t.railDecidedNote} />
+        <FigureTile area="c" mark={4} label={t.railClosed} figure={figure(stats?.decidedTopics)} note={t.railClosedNote} />
         <FigureTile area="d" mark={5} label={t.railBallots} figure={figure(stats?.ballotsCounted)} note={t.railBallotsNote} />
         <FigureTile
           area="e"
