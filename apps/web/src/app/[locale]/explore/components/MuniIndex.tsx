@@ -86,7 +86,8 @@ function Count({ value, label }: { value: number | null; label: string }) {
 }
 
 /** Whether an authority holds anything on the record: an open vote, a topic heard, a vote closed. */
-const onRecord = (row: MuniRow): boolean => row.open > 0 || (row.heard ?? 0) > 0 || (row.closed ?? 0) > 0;
+const onRecord = (row: MuniRow): boolean =>
+  (row.open ?? 0) > 0 || (row.heard ?? 0) > 0 || (row.closed ?? 0) > 0;
 
 /** One directory listing: name → profile, its open, heard and closed counts in mono. */
 function MuniIndexRow({ row, locale = 'he' }: { row: MuniRow; locale?: Locale }) {
@@ -100,7 +101,8 @@ function MuniIndexRow({ row, locale = 'he' }: { row: MuniRow; locale?: Locale })
       >
         <span className={styles.rowName}>{row.name}</span>
         <span className={styles.rowCounts}>
-          {row.open > 0 ? <Count value={row.open} label={t.openLabel} /> : null}
+          {/* Printed when it holds a vote, and withheld when the open votes could not be read. */}
+          {row.open === null || row.open > 0 ? <Count value={row.open} label={t.openLabel} /> : null}
           <Count value={row.heard} label={t.heardLabel} />
           <Count value={row.closed} label={t.closedLabel} />
         </span>

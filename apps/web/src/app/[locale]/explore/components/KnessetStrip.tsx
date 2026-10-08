@@ -52,8 +52,8 @@ const COPY: Record<Locale, KnessetStripCopy> = {
 
 interface KnessetStripProps {
   locale: Locale;
-  /** Top Knesset agenda topics (max 3). */
-  topics: NowTopic[];
+  /** Top Knesset agenda topics (max 3); null when the open votes could not be read. */
+  topics: NowTopic[] | null;
   /**
    * The national record's latest closures, printed down the rail when no
    * topic is open; null when the record could not be read.
@@ -78,13 +78,19 @@ export function KnessetStrip({ locale, topics, closures }: KnessetStripProps) {
   const house =
     BENTO_COPY[locale].plates.find((plate) => plate.src === KNESSET_PLATE) ??
     BENTO_COPY[locale].rail;
-  const shown = topics.slice(0, RAIL.length);
-  // Nothing open: the national record's latest closures take the rail's first slots.
+  const shown = (topics ?? []).slice(0, RAIL.length);
+  const unreadable = [
+    ['unreadable', 'paper', <Lede key="l">{BENTO_COPY[locale].unreadable}</Lede>],
+  ] as const;
+  // Nothing open: the national record's latest closures take the rail's first
+  // slots. Open votes that could not be read say so first, never that none is open.
   const record =
-    topics.length > 0
+    topics === null
+      ? unreadable
+      : topics.length > 0
       ? []
       : closures === null
-        ? ([['unreadable', 'paper', <Lede key="l">{BENTO_COPY[locale].unreadable}</Lede>]] as const)
+        ? unreadable
         : closures
             .slice(0, RAIL.length)
             .map((entry) => [entry.id, 'bare', <RecordCard key="r" entry={entry} locale={locale} />] as const);
@@ -121,7 +127,7 @@ export function KnessetStrip({ locale, topics, closures }: KnessetStripProps) {
             {t.headline} <span className={sheet.accent}>{t.headlineRed}</span>
           </Title>
           <Link href={`${localePrefix(locale)}/knesset`} className={sheet.pulseLink}>
-            {topics.length === 0 ? t.emptyLink : t.footerLink}
+            {topics?.length === 0 ? t.emptyLink : t.footerLink}
             <Arrow />
           </Link>
         </Notch>

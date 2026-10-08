@@ -16,7 +16,8 @@ import {
   LedgerStamp,
   LiveLedger,
 } from '@/components/press/home/LiveLedger';
-import { getActiveVotesWithOptions, countRegisteredUsers } from '@/lib/supabase/db';
+import { countRegisteredUsers } from '@/lib/supabase/db';
+import { activeVotes } from '@/server/read/active-votes';
 import { localePrefix, navHref, type Locale } from '@/lib/i18n';
 import { ledger } from '@/server/read/ledger';
 import { heardTowns } from '@/server/read/heard-topics';
@@ -98,14 +99,15 @@ function PulseTile({ area, kind, mark, label, figure, href }: PulseTileProps) {
  * the registered residents are read for the page. Public end to end; the only gated acts (vote / create / dashboard)
  * bounce through /sign-in?redirect=… on their own pages.
  *
- * One page, one votes query (S3/S4/S5 all derive from it); every server
- * fetch degrades to an honest empty edition (issue #39 pattern).
+ * One page, one reading of the open votes, the shared one (S3/S4/S5 all
+ * derive from it); a read that fails prints as one where its figures would
+ * be, never as an empty edition (docs/SITE_BENTO_LIVE.md §2).
  */
 export default async function ExplorePage({ params }: ExplorePageProps) {
   const { locale } = await params;
 
   const [votes, money, registered, reading, heard, closed, discussed, national] = await Promise.all([
-    getActiveVotesWithOptions().catch(() => []),
+    activeVotes(),
     getMoneyStats().catch(() => null),
     countRegisteredUsers().catch(() => null),
     ledger(),
@@ -116,7 +118,8 @@ export default async function ExplorePage({ params }: ExplorePageProps) {
     latestClosures('national', RECORD_DESK.closures).unwrapOr(null),
   ]);
 
-  const edition = buildExploreEdition(votes);
+  // No edition when the open votes could not be read: each surface says so.
+  const edition = votes.map(buildExploreEdition).unwrapOr(null);
   const t = CIVIC_EXPLORE_COPY[locale];
   const l = LEDGER_COPY[locale];
 
@@ -195,10 +198,10 @@ export default async function ExplorePage({ params }: ExplorePageProps) {
         </Sheet>
 
         {/* Inside the opening's reading: with nothing open, its side prints the live dispatch. */}
-        <NowDecidingDesk locale={locale} topics={edition.nowDeciding} discussed={discussed} />
+        <NowDecidingDesk locale={locale} topics={edition?.nowDeciding ?? null} discussed={discussed} />
       </LiveLedger>
-      <MuniIndex locale={locale} rows={muniRowsOf(edition.openByTown, heard, closed)} />
-      <KnessetStrip locale={locale} topics={edition.knessetTop} closures={national} />
+      <MuniIndex locale={locale} rows={muniRowsOf(edition?.openByTown ?? null, heard, closed)} />
+      <KnessetStrip locale={locale} topics={edition?.knessetTop ?? null} closures={national} />
       <MoneyDesk locale={locale} totalRaisedIls={money?.totalRaisedIls ?? null} />
       <MechanismTiles locale={locale} />
       <JoinDesk locale={locale} />

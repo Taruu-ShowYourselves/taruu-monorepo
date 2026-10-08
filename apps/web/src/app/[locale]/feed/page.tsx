@@ -11,13 +11,15 @@ import { Tile } from '@/components/press/bento/Tile';
 import { BigFigure, Cta, Kicker, Lede, Tag, TitleSm } from '@/components/press/bento/type';
 import { DeskHeard } from '@/components/press/sections/DeskHeard';
 import {
-  getActiveVotesWithOptions,
   getCardArtByVoteIds,
   getKnessetItemsByVoteIds,
   getKnessetRankingsByVoteIds,
 } from '@/lib/supabase/db';
 import type { KnessetRanking } from '@/lib/supabase/types';
 import { navHref, type Locale } from '@/lib/i18n';
+import { ReadFailedDesk } from '@/components/press/ReadFailedDesk';
+import { activeVotes } from '@/server/read/active-votes';
+import { subjectOf } from '@/server/read/subject';
 import { buildFeedItems, trimFeedRun } from './feedData';
 import { FeedReader } from './components/FeedReader';
 import styles from './page.module.css';
@@ -54,8 +56,9 @@ export async function generateMetadata({ params }: FeedPageProps): Promise<Metad
  *
  * Server component: pulls both desks once per revalidation window and hands
  * the flattened stream to the client reader, which orders it by the device's
- * stored locality. Degrades to the empty edition when the DB is unreachable
- * (CI prerender has no service-role key - #39); ISR refills at runtime.
+ * stored locality. The open votes are the page: they come from the shared
+ * reading (`activeVotes`), and a read that fails keeps the last good print
+ * (`subjectOf`), never an empty edition (docs/SITE_BENTO_LIVE.md §2).
  *
  * In the bento (docs/SITE_BENTO.md §5) the reader is the `notch` slab: its
  * deck scrolls inside the tile, and the rail beside it carries the run's
@@ -67,7 +70,8 @@ export default async function FeedPage({ params }: FeedPageProps) {
   const bento = BENTO_COPY[locale];
   const knessetLink = bento.values.find((value) => value.href === 'knesset');
 
-  const votes = await getActiveVotesWithOptions().catch(() => []);
+  const votes = subjectOf(await activeVotes());
+  if (votes === null) return <ReadFailedDesk />;
   const voteIds = votes.map((vote) => vote.id);
   const [knessetItems, rankings, art] = await Promise.all([
     getKnessetItemsByVoteIds(voteIds).catch(() => []),

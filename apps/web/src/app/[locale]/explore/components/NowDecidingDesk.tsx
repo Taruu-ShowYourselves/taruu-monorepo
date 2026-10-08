@@ -171,7 +171,8 @@ function CompactRow({ entry, index, locale }: { entry: NowTopic; index: number; 
 
 interface NowDecidingDeskProps {
   locale: Locale;
-  topics: NowTopic[];
+  /** The hottest open topics; null when the open votes could not be read. */
+  topics: NowTopic[] | null;
   /**
    * The most discussed closures, printed when nothing is open; null when
    * the record could not be read.
@@ -188,8 +189,11 @@ interface NowDecidingDeskProps {
  * largest discussion, each stamped with its state, and the side the topics
  * heard now, live from the page's ledger.
  */
-export function NowDecidingDesk({ locale, topics, discussed }: NowDecidingDeskProps) {
+export function NowDecidingDesk({ locale, topics: read, discussed }: NowDecidingDeskProps) {
   const t = COPY[locale];
+  // Unread open votes print the record beside them like an empty box, but the
+  // lead says the box could not be read, never that it is empty.
+  const topics = read ?? [];
   const leads = topics.slice(0, 4);
   const compacts = topics.slice(4, 8);
   const record = RECORD_COPY[locale];
@@ -202,7 +206,13 @@ export function NowDecidingDesk({ locale, topics, discussed }: NowDecidingDeskPr
         <Title id="now-deciding-headline">
           {t.headline} <span className={sheet.accent}>{t.headlineRed}</span>
         </Title>
-        {topics.length === 0 ? <Tag>{t.noticeStamp}</Tag> : null}
+        {read === null ? (
+          <p className={kit.recordDeskEmpty} role="alert">
+            {BENTO_COPY[locale].unreadable}
+          </p>
+        ) : topics.length === 0 ? (
+          <Tag>{t.noticeStamp}</Tag>
+        ) : null}
         <Cta href={`${localePrefix(locale)}/votes`} tone="secondary" onward>
           {t.footerLink}
         </Cta>

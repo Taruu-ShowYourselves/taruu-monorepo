@@ -1,9 +1,10 @@
 /**
  * /explore server data layer.
  *
- * The open votes come from one `getActiveVotesWithOptions()` payload,
- * assembled here for S3 (now deciding), S4 (the authorities' open counts)
- * and S5 (the Knesset strip). The record beside them (heard and closed
+ * The open votes come from the shared reading (`activeVotes`,
+ * docs/SITE_BENTO_LIVE.md §3), assembled here for S3 (now deciding), S4
+ * (the authorities' open counts) and S5 (the Knesset strip); when they
+ * could not be read there is no edition, and each of them says so. The record beside them (heard and closed
  * counts, the closures, the ledger) comes from the shared reads in
  * `server/read`; the fund total and the registration count degrade to null
  * so the page prints a withheld figure, never a fake zero.
@@ -29,7 +30,7 @@ export interface NowTopic {
  */
 export interface MuniRow {
   readonly name: string;
-  readonly open: number;
+  readonly open: number | null;
   readonly heard: number | null;
   readonly closed: number | null;
 }
@@ -78,13 +79,13 @@ export function buildExploreEdition(votes: VoteWithRelations[]): ExploreEdition 
 
 /** Every authority's row: its open votes, and the topics heard and votes closed there. */
 export function muniRowsOf(
-  openByTown: ReadonlyMap<string, number>,
+  openByTown: ReadonlyMap<string, number> | null,
   heard: ReadonlyMap<string, number> | null,
   closed: ReadonlyMap<string, number> | null
 ): MuniRow[] {
   return MUNICIPALITIES.map((name) => ({
     name,
-    open: openByTown.get(name) ?? 0,
+    open: openByTown === null ? null : (openByTown.get(name) ?? 0),
     heard: heard === null ? null : (heard.get(name) ?? 0),
     closed: closed === null ? null : (closed.get(name) ?? 0),
   }));
