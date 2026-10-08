@@ -3,6 +3,7 @@ import { fileURLToPath } from "url";
 import { FlatCompat } from "@eslint/eslintrc";
 import tseslint from "@typescript-eslint/eslint-plugin";
 import tsparser from "@typescript-eslint/parser";
+import confusingBrowserGlobals from "confusing-browser-globals";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -29,6 +30,10 @@ const eslintConfig = [
     rules: {
       // Allow the rule to be disabled in comments
       "@typescript-eslint/no-explicit-any": "off",
+      // The DOM lib types globals such as `open`, `name`, `close` and
+      // `status`, so a local that went missing still typechecks and fails only
+      // at runtime. Browser globals are named through `window`.
+      "no-restricted-globals": ["error", ...confusingBrowserGlobals],
     },
   },
   {

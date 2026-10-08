@@ -72,7 +72,7 @@ export function AnalyticsEvents() {
       const href = a.getAttribute('href') || '';
       const text = (a.textContent || '').trim().slice(0, 80);
       if (ga) {
-        track('cta_click', { cta_label: ga, location: location.pathname });
+        track('cta_click', { cta_label: ga, location: window.location.pathname });
         return;
       }
       if (href) {
@@ -80,11 +80,11 @@ export function AnalyticsEvents() {
           track('support_click', { platform: href.replace(/^https?:\/\//, '').split('/')[0] });
         if (/\.(pdf|zip|csv|tex|gif)$/i.test(href))
           track('file_download', { file_name: href.split('/').pop() });
-        const ext = /^https?:\/\//.test(href) && !href.includes(location.host);
+        const ext = /^https?:\/\//.test(href) && !href.includes(window.location.host);
         if (ext) track('outbound_click', { link_url: href, link_text: text });
         else if (a.tagName === 'A') track('nav_click', { nav_label: text || href });
       } else if (a.tagName === 'BUTTON') {
-        track('cta_click', { cta_label: text, location: location.pathname });
+        track('cta_click', { cta_label: text, location: window.location.pathname });
       }
     };
 

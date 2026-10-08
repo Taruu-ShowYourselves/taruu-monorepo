@@ -96,7 +96,7 @@ export function ExploreRail({
       behavior: prefersReducedMotion() ? 'auto' : 'smooth',
       block: 'start',
     });
-    history.replaceState(null, '', `#${id}`);
+    window.history.replaceState(null, '', `#${id}`);
   };
 
   const chips = (

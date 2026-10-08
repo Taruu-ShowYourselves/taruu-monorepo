@@ -430,6 +430,9 @@ importers:
       '@vladmandic/human-models':
         specifier: ^3.0.4
         version: 3.0.4(@typescript-eslint/parser@8.53.0(eslint@9.39.2(jiti@2.7.0))(typescript@5.9.3))
+      confusing-browser-globals:
+        specifier: 1.0.11
+        version: 1.0.11
       esbuild:
         specifier: 0.27.3
         version: 0.27.3
