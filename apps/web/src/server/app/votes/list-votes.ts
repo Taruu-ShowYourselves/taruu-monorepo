@@ -11,6 +11,7 @@ import {
 import { recordStateOf } from '@/lib/living-consensus/closed';
 import {
   inScope,
+  listingOrderOf,
   recordFactsOf,
   statusesOf,
   toVoteDto,
@@ -73,6 +74,7 @@ export function listVotes(
     municipality: query.municipality,
     status: statuses,
     scope: query.scope,
+    order: listingOrderOf(statuses),
     offset: query.offset ?? 0,
     limit: query.limit ?? VOTES_PAGE_SIZE,
   }).map(({ rows, total }) => {

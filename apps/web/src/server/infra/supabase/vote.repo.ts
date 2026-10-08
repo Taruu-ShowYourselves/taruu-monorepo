@@ -29,6 +29,8 @@ export function listVotes(filter: {
   /** The statuses to read; none means the public allow-list. */
   status?: readonly PublicVoteStatus[];
   scope?: RecordScope;
+  /** Newest created first, or newest closure first (the record's). */
+  order?: 'created' | 'closed';
   offset: number;
   limit: number;
 }): ResultAsync<{ rows: (Vote & { options: VoteOption[] })[]; total: number }, AppError> {

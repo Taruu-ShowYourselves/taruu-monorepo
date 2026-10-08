@@ -114,6 +114,7 @@ describe('Votes API Routes', () => {
       expect(getVotesPage).toHaveBeenCalledWith({
         municipality: undefined,
         status: undefined,
+        order: 'created',
         ...firstPage,
       });
     });
@@ -128,6 +129,7 @@ describe('Votes API Routes', () => {
       expect(getVotesPage).toHaveBeenCalledWith({
         municipality: undefined,
         status: ['ended'],
+        order: 'closed',
         ...firstPage,
       });
     });
@@ -142,6 +144,7 @@ describe('Votes API Routes', () => {
       expect(getVotesPage).toHaveBeenCalledWith({
         municipality: undefined,
         status: ['ended'],
+        order: 'closed',
         offset: 100,
         limit: 50,
       });
@@ -161,6 +164,7 @@ describe('Votes API Routes', () => {
       expect(getVotesPage).toHaveBeenCalledWith({
         municipality: 'tel-aviv',
         status: undefined,
+        order: 'created',
         ...firstPage,
       });
     });
@@ -176,6 +180,7 @@ describe('Votes API Routes', () => {
       expect(getVotesPage).toHaveBeenCalledWith({
         municipality: 'tel-aviv',
         status: ['active'],
+        order: 'created',
         ...firstPage,
       });
     });
@@ -190,6 +195,7 @@ describe('Votes API Routes', () => {
       expect(getVotesPage).toHaveBeenCalledWith({
         municipality: 'tel-aviv',
         status: ['ended'],
+        order: 'closed',
         ...firstPage,
       });
     });
@@ -205,6 +211,8 @@ describe('Votes API Routes', () => {
         municipality: undefined,
         status: ['ended', 'resolving', 'resolved'],
         scope: 'municipal',
+        // The closed record reads newest closure first.
+        order: 'closed',
         ...firstPage,
       });
     });
@@ -214,7 +222,12 @@ describe('Votes API Routes', () => {
 
       const narrowed = await GET(new NextRequest('http://localhost:3000/api/votes?phase=closed&status=ended'));
       expect(narrowed.status).toBe(200);
-      expect(getVotesPage).toHaveBeenCalledWith({ municipality: undefined, status: ['ended'], ...firstPage });
+      expect(getVotesPage).toHaveBeenCalledWith({
+        municipality: undefined,
+        status: ['ended'],
+        order: 'closed',
+        ...firstPage,
+      });
 
       (getVotesPage as Mock).mockClear();
       const disjoint = await GET(new NextRequest('http://localhost:3000/api/votes?phase=open&status=ended'));
@@ -248,6 +261,7 @@ describe('Votes API Routes', () => {
       expect(getVotesPage).toHaveBeenCalledWith({
         municipality: 'tel-aviv',
         status: undefined,
+        order: 'created',
         ...firstPage,
       });
     });

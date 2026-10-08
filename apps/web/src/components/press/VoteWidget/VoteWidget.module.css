@@ -259,13 +259,29 @@ a.muniCard:hover .muniMore { color: var(--np-ink); }
   to { background-position: -200% 0; }
 }
 
-/* --- Pre-launch dispatch --- */
+/* --- The dispatch: nothing open --- */
 .dispatchText {
   font-family: var(--np-font-body);
   font-size: var(--text-lg);
   line-height: 1.5;
   color: var(--np-ink-soft);
   max-width: 32rem;
+}
+
+/* The newest vote to close, on the record under the dispatch. */
+.closure {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+}
+
+.closureKicker {
+  margin: 0;
+  font-family: var(--np-font-mono);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--np-ink-soft);
 }
 
 @media (prefers-reduced-motion: reduce) {

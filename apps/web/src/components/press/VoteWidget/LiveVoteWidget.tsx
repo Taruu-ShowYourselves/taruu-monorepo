@@ -3,83 +3,21 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { KNESSET_SCOPE, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
+import { RecordStateSchema } from '@sync/shared/contracts';
+import { LIVE_VOTE_WIDGET_COPY as COPY } from '@sync/civic/press/LiveVoteWidget.copy';
 import {
   isMunicipality,
   municipalityHref,
 } from '@/components/uikit/municipality-link';
 import { localePrefix } from '@/lib/i18n/config';
-import { wordsAt, type LaunchWords } from '@/lib/launch';
+import { wordsAt } from '@/lib/launch';
 import type { Locale } from '@/lib/i18n';
 import { useReducedMotion } from '@/hooks';
 import { NewsButton } from '@/components/press/NewsButton';
+import { RecordCard, type RecordCardEntry } from '@/components/press/bento/RecordCard';
 import { VoteWidget } from './VoteWidget';
 import { easings } from '@sync/design-tokens/animations';
 import styles from './VoteWidget.module.css';
-
-interface LiveVoteWidgetCopy {
-  verifiedCountOf: (count: number) => string;
-  noVotesYet: string;
-  skeletonAria: string;
-  skeletonKicker: string;
-  dispatchAria: string;
-  dispatchKicker: string;
-  dispatchPlace: string;
-  issueSuffixOf: (issueNo: string) => string;
-  dispatchQuestion: string;
-  dispatchText: string;
-  dispatchCta: string;
-  arrow: string;
-  metaVerified: string;
-  metaOneBallot: string;
-  metaCounted: string;
-}
-
-const COPY: Record<Locale, LaunchWords<LiveVoteWidgetCopy>> = {
-  he: {
-    verifiedCountOf: (count) => `${count.toLocaleString('he-IL')} קולות מאומתים`,
-    noVotesYet: 'עדיין אין קולות - היו ראשונים',
-    skeletonAria: 'טוען הצבעה',
-    skeletonKicker: 'הצבעה חיה',
-    dispatchAria: 'ההצבעות נפתחות בקרוב',
-    dispatchKicker: 'נפתחים בקרוב',
-    dispatchPlace: 'ישראל',
-    issueSuffixOf: (issueNo) => ` · גיליון ${issueNo}`,
-    dispatchQuestion: 'ההצבעה הראשונה נפתחת ב-04.08.26.',
-    dispatchText:
-      'בכל הארץ בבת אחת. הצטרפו לקבוצת המייסדים כדי לקבל עדכון ברגע שהקלפי נפתחת.',
-    dispatchCta: 'קבוצת המייסדים',
-    live: {
-      dispatchQuestion: 'אין כרגע הצבעה פתוחה.',
-      dispatchText: 'הצטרפו לקבוצת המייסדים כדי לקבל עדכון כשהקלפי הבאה נפתחת.',
-    },
-    arrow: '←',
-    metaVerified: 'מאומת · זהות + GPS',
-    metaOneBallot: 'קול אחד לתושב',
-    metaCounted: 'נספר ברשות',
-  },
-  en: {
-    verifiedCountOf: (count) => `${count.toLocaleString('en-US')} verified votes`,
-    noVotesYet: 'No votes yet - be the first',
-    skeletonAria: 'Loading vote',
-    skeletonKicker: 'Live vote',
-    dispatchAria: 'Voting opens soon',
-    dispatchKicker: 'Opening soon',
-    dispatchPlace: 'Israel',
-    issueSuffixOf: (issueNo) => ` · Issue ${issueNo}`,
-    dispatchQuestion: 'The first vote opens on 04.08.26.',
-    dispatchText:
-      'Across the country, all at once. Join the founders group to be notified the moment the ballot box opens.',
-    dispatchCta: 'The founders group',
-    live: {
-      dispatchQuestion: 'No vote is open right now.',
-      dispatchText: 'Join the founders group to be notified when the next ballot box opens.',
-    },
-    arrow: '→',
-    metaVerified: 'Verified · identity + GPS',
-    metaOneBallot: 'One ballot per resident',
-    metaCounted: 'Counted in its authority',
-  },
-};
 
 interface ApiVoteOption {
   id: string;
@@ -93,7 +31,28 @@ interface ApiVote {
   municipality: string;
   status: string;
   participantCount: number;
+  endDate?: string | null;
+  /** Where the vote stands on the record, as the listing states it. */
+  recordState?: unknown;
   options: ApiVoteOption[];
+}
+
+type VotesBody = { votes?: ApiVote[] } | null;
+
+/** The newest closure as a record card, or null when the body holds none on the record. */
+function closureOf(body: VotesBody): RecordCardEntry | null {
+  const vote = body?.votes?.[0];
+  const state = RecordStateSchema.safeParse(vote?.recordState);
+  return vote && state.success
+    ? {
+        id: vote.id,
+        title: vote.title,
+        town: vote.municipality,
+        closedAt: vote.endDate ?? null,
+        participants: vote.participantCount,
+        state: state.data,
+      }
+    : null;
 }
 
 /** How long each vote holds the front page before rotating. */
@@ -150,7 +109,8 @@ interface LiveVoteWidgetProps {
  * rotates them endlessly: each ballot sweeps in from the right and slides out
  * to the left, vanishing behind the column rule. Tapping an option pauses the
  * rotation so the ballot is never yanked mid-interaction. While fetching it
- * shows a press skeleton; with no open votes it shows the pre-launch dispatch.
+ * shows a press skeleton; with no open votes it shows the dispatch over the
+ * newest vote to close, stamped with its state on the record.
  */
 export function LiveVoteWidget({ issueNo, locale = 'he' }: LiveVoteWidgetProps) {
   const t = COPY[locale];
@@ -159,26 +119,29 @@ export function LiveVoteWidget({ issueNo, locale = 'he' }: LiveVoteWidgetProps) 
   const [rotation, setRotation] = useState<ApiVote[]>([]);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [closure, setClosure] = useState<RecordCardEntry | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    fetch('/api/votes?status=active&include=options')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { votes?: ApiVote[] } | null) => {
-        if (cancelled) return;
+    const controller = new AbortController();
+    const read = (query: string): Promise<VotesBody> =>
+      fetch(`/api/votes?${query}`, { signal: controller.signal }).then((res) =>
+        res.ok ? res.json() : null
+      );
+    read('status=active&include=options')
+      .then(async (data) => {
         const eligible = (data?.votes ?? []).filter(
           (v) => v.status === 'active' && (v.options?.length ?? 0) >= 2
         );
+        // Nothing open: the newest vote to close stands in the booth, as what it is.
+        if (eligible.length === 0) setClosure(closureOf(await read('phase=closed&limit=1')));
         setRotation(pickRotation(eligible));
         setStatus('ready');
       })
       .catch(() => {
-        // network/DB unavailable - show the pre-launch dispatch, not fake data
-        if (!cancelled) setStatus('ready');
+        // network/DB unavailable - show the dispatch alone, not fake data
+        if (!controller.signal.aborted) setStatus('ready');
       });
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
@@ -196,7 +159,7 @@ export function LiveVoteWidget({ issueNo, locale = 'he' }: LiveVoteWidgetProps) 
     return status === 'loading' ? (
       <BallotSkeleton locale={locale} />
     ) : (
-      <PreLaunchDispatch issueNo={issueNo} locale={locale} />
+      <Dispatch issueNo={issueNo} locale={locale} closure={closure} />
     );
   }
 
@@ -260,8 +223,15 @@ function BallotSkeleton({ locale }: { locale: Locale }) {
   );
 }
 
-/** No open votes yet - the honest pre-launch dispatch with the founders CTA. */
-function PreLaunchDispatch({ issueNo, locale }: { issueNo?: string; locale: Locale }) {
+interface DispatchProps {
+  issueNo?: string;
+  locale: Locale;
+  /** The newest vote to close, when the read found one. */
+  closure: RecordCardEntry | null;
+}
+
+/** No open vote: the honest dispatch, the newest closure on the record, and the founders CTA. */
+function Dispatch({ issueNo, locale, closure }: DispatchProps) {
   const t = wordsAt(COPY[locale], Date.now());
   return (
     <section className={styles.widget} aria-label={t.dispatchAria}>
@@ -279,6 +249,13 @@ function PreLaunchDispatch({ issueNo, locale }: { issueNo?: string; locale: Loca
       <h3 className={styles.question}>{t.dispatchQuestion}</h3>
 
       <p className={styles.dispatchText}>{t.dispatchText}</p>
+
+      {closure ? (
+        <div className={styles.closure}>
+          <p className={styles.closureKicker}>{t.closureKicker}</p>
+          <RecordCard entry={closure} locale={locale} />
+        </div>
+      ) : null}
 
       <div className={styles.actions}>
         <NewsButton

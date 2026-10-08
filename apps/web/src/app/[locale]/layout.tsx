@@ -14,6 +14,7 @@ import { AnalyticsEvents } from '@/components/AnalyticsEvents';
 import { SiteDiffusion } from '@/components/site-diffusion/SiteDiffusion';
 import { siteDiffusionUrl } from '@/lib/features/site-diffusion';
 import { SITE_URL } from '@/lib/site';
+import { hasLaunched } from '@/lib/launch';
 
 const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA4_ID ?? 'G-GK4P43N66X';
 
@@ -267,9 +268,14 @@ function generateStructuredData(locale: Locale) {
         name: isHebrew ? 'באילו רשויות הפלטפורמה פעילה?' : 'In which municipalities is the platform active?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: isHebrew
-            ? 'הפלטפורמה נפתחת בכל הארץ, בכל הרשויות בבת אחת. ההצבעה הראשונה מתוכננת ל-04.08.26.'
-            : 'The platform opens nationwide, in all municipalities at once. The first vote is planned for 04.08.26.',
+          // The answer turns at launch with the pages' own words (`hasLaunched`).
+          text: hasLaunched(Date.now())
+            ? isHebrew
+              ? 'הפלטפורמה פתוחה בכל הארץ, בכל הרשויות בבת אחת, מאז 04.08.26.'
+              : 'The platform is open nationwide, in all municipalities at once, since 04.08.26.'
+            : isHebrew
+              ? 'הפלטפורמה נפתחת בכל הארץ, בכל הרשויות בבת אחת. ההצבעה הראשונה מתוכננת ל-04.08.26.'
+              : 'The platform opens nationwide, in all municipalities at once. The first vote is planned for 04.08.26.',
         },
       },
     ],

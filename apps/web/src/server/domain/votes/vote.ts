@@ -170,6 +170,19 @@ export const statusesOf = (
       : [status]
     : PHASE_STATUSES[phase].filter((each) => status === undefined || each === status);
 
+/**
+ * The order a listing of `statuses` reads in: a listing of closed votes
+ * only is the record, newest closure first; any other, newest created first.
+ */
+export const listingOrderOf = (
+  statuses: readonly PublicVoteStatus[] | undefined
+): 'created' | 'closed' =>
+  statuses !== undefined &&
+  statuses.length > 0 &&
+  statuses.every((status) => PHASE_STATUSES.closed.includes(status))
+    ? 'closed'
+    : 'created';
+
 /** Whether a vote filed under `municipality` is on `scope`'s record; no scope admits both. */
 export const inScope = (municipality: string, scope: RecordScope | undefined): boolean =>
   scope === undefined || (municipality === KNESSET_SCOPE) === (scope === 'national');
