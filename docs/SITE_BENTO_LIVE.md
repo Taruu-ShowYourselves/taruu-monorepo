@@ -262,7 +262,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 12b | LiveVoteWidget's newest closure, and the launch date the copy still prints as future (About, WhatIsTaruu, coin, FAQ) | civic | done: f9eacb1 |
 | 12c | /dashboard's town record: the town's latest closures beside its open ballots, and a failed read printed as one | civic | done: b525937 |
 | 13 | The mechanism's five steps as a scroll story on /how-it-works (GSAP + ScrollTrigger) | explain | done: 80dc293 |
-| 14 | The foot's socials; the ticker fed from the ledger; the bar's dateline and edition | chrome | |
+| 14 | The foot's socials; the ticker fed from the ledger; the bar's dateline and edition | chrome | done: 6608189 |
 | 15 | /pitchdeck: the question scene, the thesis line, the municipal and Knesset evidence panels | explain | |
 | 16 | Remaining parity: store descriptions, the sign-in list, scroll reveals | pages | |
 | 17 | Publishing: find the Cloudflare rule behind the ingest 403 (read-only) and propose the narrowest fix in docs/INGEST_PUBLISH.md | ops | |
