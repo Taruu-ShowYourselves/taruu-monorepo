@@ -6,7 +6,7 @@ import { CustomEase } from 'gsap/CustomEase';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { durations, easings } from '@sync/design-tokens/animations';
-import { useMotionAllowed } from './motion';
+import { useMotionAllowed, useMotionPreferred } from './motion';
 import { BigFigure, Kicker, Title } from './type';
 import styles from './Bento.module.css';
 
@@ -32,26 +32,29 @@ interface ScrollStoryProps {
 
 /**
  * A narrative told as the reader scrolls (docs/SITE_BENTO_LIVE.md §6, the
- * kit's GSAP + ScrollTrigger job). The story holds one viewport of scroll per
- * step; its frame stays in view while the reader passes through them, the
- * step they have reached opens with its line and its figure, and a rail
- * fills with their progress. When the motion gate is closed, on the server,
- * in print and for a reader who asked for less motion, it is a plain list
- * of the steps, every one open: the same words, nothing hidden.
+ * kit's GSAP + ScrollTrigger job). For a reader who has not asked for less
+ * motion the story holds one viewport of scroll per step: its frame stays in
+ * view while they pass through them, the step they have reached opens with
+ * its line and its figure, and a rail fills with their progress. That
+ * geometry is the stylesheet's, on the reader's preference alone, so the
+ * server and the wireframe print draw it too; the rail eases only in the
+ * design print. For a reader who asked for less motion it is a plain list of
+ * the steps, every one open: the same words, nothing hidden.
  */
 export function ScrollStory({ kicker, title, steps }: ScrollStoryProps) {
-  const live = useMotionAllowed();
+  const driven = useMotionPreferred();
+  const eased = useMotionAllowed();
   const root = useRef<HTMLDivElement | null>(null);
   const fill = useRef<HTMLElement | null>(null);
   const [reached, setReached] = useState(0);
 
   useGSAP(
     () => {
-      if (!live || !root.current || !fill.current) return;
-      const toFill = gsap.quickTo(fill.current, 'scaleY', {
-        duration: durations.normal / 1000,
-        ease: PRESS,
-      });
+      if (!driven || !root.current || !fill.current) return;
+      const target = fill.current;
+      const toFill = eased
+        ? gsap.quickTo(target, 'scaleY', { duration: durations.normal / 1000, ease: PRESS })
+        : (progress: number) => gsap.set(target, { scaleY: progress });
       ScrollTrigger.create({
         trigger: root.current,
         start: 'top top',
@@ -62,14 +65,14 @@ export function ScrollStory({ kicker, title, steps }: ScrollStoryProps) {
         },
       });
     },
-    { scope: root, dependencies: [live, steps.length], revertOnUpdate: true }
+    { scope: root, dependencies: [driven, eased, steps.length], revertOnUpdate: true }
   );
 
   return (
     <div
       ref={root}
       className={styles.story}
-      data-story={live ? 'live' : 'still'}
+      data-story={driven ? 'live' : 'still'}
       style={{ '--story-steps': steps.length } as CSSProperties}
     >
       <div className={styles.storyFrame}>
@@ -79,14 +82,14 @@ export function ScrollStory({ kicker, title, steps }: ScrollStoryProps) {
         </header>
         <ol className={styles.storySteps}>
           {steps.map((step, index) => {
-            const open = !live || index === reached;
+            const open = !driven || index === reached;
             return (
               <li
                 key={step.key}
                 className={styles.storyStep}
                 data-open={open}
-                data-passed={live && index < reached}
-                aria-current={live && open ? 'step' : undefined}
+                data-passed={driven && index < reached}
+                aria-current={driven && open ? 'step' : undefined}
               >
                 <span className={styles.storyNo} aria-hidden>
                   {String(index + 1).padStart(2, '0')}

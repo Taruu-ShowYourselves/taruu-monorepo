@@ -25,7 +25,17 @@ const serverReduced = (): boolean => true;
  * place, without remounting.
  */
 export function useMotionAllowed(): boolean {
-  const reduced = useSyncExternalStore(subscribe, prefersReduced, serverReduced);
+  const preferred = useMotionPreferred();
   const { print } = useBentoPrint();
-  return !reduced && print === 'design';
+  return preferred && print === 'design';
+}
+
+/**
+ * Whether the reader has not asked for less motion, read live, whatever the
+ * stage prints. A part whose geometry follows the preference (a scroll story's
+ * track) reads this, so the wireframe print draws the same geometry; its
+ * animation still answers to `useMotionAllowed`.
+ */
+export function useMotionPreferred(): boolean {
+  return !useSyncExternalStore(subscribe, prefersReduced, serverReduced);
 }

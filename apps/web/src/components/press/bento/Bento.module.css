@@ -1745,7 +1745,7 @@
 }
 
 /* ---- the scroll story (ScrollStory) -------------------------------------
-   Still, it is a list of its steps, every one open. Live, it holds one
+   Still, it is a list of its steps, every one open. Driven, it holds one
    viewport of scroll per step; the frame stays in view, the step reached
    opens and the others close to their names, and the rail fills. */
 
@@ -1855,15 +1855,28 @@
   display: none;
 }
 
-.story[data-story='live'] {
-  block-size: calc(var(--story-steps) * 100svh);
-}
+/* The track is geometry, so it follows the reader's preference alone: the
+   server and the wireframe print draw it the same as the design. */
+@media (prefers-reduced-motion: no-preference) {
+  .story {
+    block-size: calc(var(--story-steps) * 100svh);
+  }
 
-.story[data-story='live'] .storyFrame {
-  position: sticky;
-  inset-block-start: 0;
-  min-block-size: 100svh;
-  align-content: center;
+  .story .storyFrame {
+    position: sticky;
+    inset-block-start: 0;
+    min-block-size: 100svh;
+    align-content: center;
+  }
+
+  .story .storyRail {
+    position: absolute;
+    display: block;
+    inset-block: var(--bento-tile-pad);
+    inset-inline-end: var(--space-3);
+    inline-size: var(--np-rule);
+    background: var(--bento-hair);
+  }
 }
 
 .story[data-story='live'] .storyBody {
@@ -1885,15 +1898,6 @@
 
 .story[data-story='live'] .storyStep[data-passed='true'] .storyNo {
   color: var(--np-ink-soft);
-}
-
-.story[data-story='live'] .storyRail {
-  position: absolute;
-  display: block;
-  inset-block: var(--bento-tile-pad);
-  inset-inline-end: var(--space-3);
-  inline-size: var(--np-rule);
-  background: var(--bento-hair);
 }
 
 .storyRail > i {
