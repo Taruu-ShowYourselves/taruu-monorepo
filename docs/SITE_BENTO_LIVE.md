@@ -266,7 +266,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 14 | The foot's socials; the ticker fed from the ledger; the bar's dateline and edition | chrome | done: 6608189 |
 | 15 | /pitchdeck: the question scene, the thesis line, the municipal and Knesset evidence panels | explain | done: 0a4d635 |
 | 16 | Remaining parity: store descriptions, the sign-in list, scroll reveals | pages | done: ae7e243 |
-| 17 | Publishing: find the Cloudflare rule behind the ingest 403 (read-only) and propose the narrowest fix in docs/INGEST_PUBLISH.md | ops | |
+| 17 | Publishing: find the Cloudflare rule behind the ingest 403 (read-only) and propose the narrowest fix in docs/INGEST_PUBLISH.md | ops | done: ce27ff7 |
 | 18 | Refresh docs/SITE_BENTO_GATE.md, re-render the film, `next build` in an isolated checkout | docs | |
 
 ## 9. Open decisions
