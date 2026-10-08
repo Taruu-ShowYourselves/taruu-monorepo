@@ -303,7 +303,8 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 20 | The record pages that render per request (/votes/archive, /mandate) read the closed record through a shared cache with its own window, so a latency spike of the database delays at most one render, never every reader's (gate Acceptance) | read | done: 48f13cd |
 | 21 | A member's plate prints an overall score beside "measured over N matched votes" even at N = 0 (seen: -100 over 0): read which axes the overall rests on, and label the plate by the evidence it actually rests on, or withhold the score where it rests on none | civic | done: 2f6bbd7 |
 | 22 | /explore and /feed read the open votes through the shared reading (`activeVotes`) and print a failed read as one, never as an empty edition | civic | done: db0c1ec |
-| 23 | Production cache: a tag cache in `open-next.config.ts` so a moderation hide can `revalidateTag` the shared readings, and a revalidation queue for production in place of `queue: 'direct'` (OpenNext's preview queue); research and propose in a doc, the deploy is the owner's | ops | |
+| 23 | Production cache: a tag cache in `open-next.config.ts` so a moderation hide can `revalidateTag` the shared readings, and a revalidation queue for production in place of `queue: 'direct'` (OpenNext's preview queue); research and propose in a doc, the deploy is the owner's | ops | done: docs/CACHE_PRODUCTION.md |
+| 24 | The takedown hook: after a moderation hide or unhide succeeds, revalidate the tags of every shared reading that can carry the vote, through one function beside `sharedRead` (docs/CACHE_PRODUCTION.md §4) | read | |
 
 ## 9. Open decisions
 
