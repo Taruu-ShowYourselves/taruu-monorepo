@@ -195,7 +195,7 @@
 
 .itemIndex {
   font-family: var(--np-font-meta);
-  color: var(--np-ink-faint);
+  color: var(--np-red);
 }
 
 .itemButton {
