@@ -14,7 +14,10 @@
     "10": "search row: a field and its go",
     "11": "plans list: rows of pill, side value and arrow, the first expanded",
     "12": "chart: five bars",
-    "13": "orbit: a figure ring with labels on its arc"
+    "13": "orbit: a figure ring with labels on its arc",
+    "14": "rail: cards dragged sideways, the last cut at the edge; drag (large cards) or mid-drag (mid cards)",
+    "15": "live clock: the reading's time and how often it is read",
+    "16": "round action: one arrow button seated in a notch"
   },
   "sheets": [
     {
@@ -641,6 +644,7 @@
         {
           "area": "slab",
           "kind": "media",
+          "stage": true,
           "mark": 1,
           "primitive": 5,
           "content": "the country with each open topic pinned at its town; pan and zoom. Its two notches sit in the tile's flow, a row above and a row below the stage, so neither covers a pin",
@@ -745,6 +749,247 @@
             {
               "t": "lede",
               "lines": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "national-board",
+      "composition": "board",
+      "proposed": true,
+      "span": 1.5,
+      "label": "National status board (לוח מצב ארצי): the country's live reading, state-wide over municipal",
+      "grid": {
+        "columns": "var(--bento-col-lead) minmax(0, 1fr) var(--bento-col-side)",
+        "rows": "auto minmax(0, 1fr) auto minmax(0, 1.2fr) auto",
+        "areas": "'nhead nslab nslab' 'nfig nslab nslab' 'mslab mslab mhead' 'mslab mslab mfig' 'mrail mrail mrail'"
+      },
+      "regions": [
+        {
+          "area": "nhead",
+          "kind": "bare",
+          "mark": 1,
+          "primitive": 2,
+          "content": "state-wide: the board's kicker (national status, live); the headline states the country as the reading has it, N votes open now, or nothing open with the latest closure's state as the stressed chip; the standfirst names what is read and how often",
+          "parts": [
+            {
+              "t": "kicker"
+            },
+            {
+              "t": "headline",
+              "lines": 2,
+              "stress": true
+            },
+            {
+              "t": "lede",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "area": "nslab",
+          "kind": "media",
+          "stage": true,
+          "mark": 2,
+          "primitive": 5,
+          "content": "the Knesset plate as a riso field; a stage tile, its pockets in its flow, a row above the plate and a row below, so a pocket that wraps grows the slab",
+          "parts": [
+            {
+              "t": "plate",
+              "label": "Knesset plate"
+            }
+          ]
+        },
+        {
+          "area": "nslab",
+          "kind": "notch",
+          "mark": 3,
+          "primitive": 15,
+          "corner": "top-end",
+          "content": "the live clock: LIVE and the time of the ledger's reading (Israel time), read every 30 seconds; it vouches for the ledger's figures only, and prints the last reading's time when a poll fails",
+          "parts": [
+            {
+              "t": "live"
+            }
+          ]
+        },
+        {
+          "area": "nslab",
+          "kind": "notch",
+          "mark": 4,
+          "primitive": 14,
+          "corner": "bottom-start",
+          "fill": "hero",
+          "content": "mid-drag: the Knesset's record, its latest closures as mid cards (state pill, title, closed date, ballots), the consensus desk's own read of six; the kicker counts the house's closed votes. The pocket takes the hero track's column, so its edge sits on the track's line",
+          "parts": [
+            {
+              "t": "kicker"
+            },
+            {
+              "t": "rail",
+              "size": "mid",
+              "cards": 4
+            }
+          ]
+        },
+        {
+          "area": "nfig",
+          "kind": "spot",
+          "mark": 5,
+          "primitive": 8,
+          "content": "the state-wide readout, each a count from a read: Knesset votes open and closed (the national scope), Knesset items followed (the ledger), items matched to a vote and items agreed (the house's evidence)",
+          "parts": [
+            {
+              "t": "figures",
+              "labels": [
+                "open",
+                "closed",
+                "Knesset items",
+                "matched",
+                "agreed"
+              ]
+            }
+          ]
+        },
+        {
+          "area": "nfig",
+          "kind": "notch",
+          "mark": 6,
+          "primitive": 16,
+          "corner": "bottom-end",
+          "content": "the round action into the Knesset desk",
+          "parts": [
+            {
+              "t": "round",
+              "label": "the Knesset desk"
+            }
+          ]
+        },
+        {
+          "area": "mhead",
+          "kind": "bare",
+          "mark": 7,
+          "primitive": 2,
+          "content": "municipal: kicker (local authorities); the headline counts the towns heard from this week, the week's topics as the stressed chip; the standfirst",
+          "parts": [
+            {
+              "t": "kicker"
+            },
+            {
+              "t": "headline",
+              "lines": 2,
+              "stress": true
+            },
+            {
+              "t": "lede",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "area": "mslab",
+          "kind": "media",
+          "stage": true,
+          "mark": 8,
+          "primitive": 5,
+          "content": "the council plate as a riso field; a stage tile, as the Knesset's",
+          "parts": [
+            {
+              "t": "plate",
+              "label": "council plate"
+            }
+          ]
+        },
+        {
+          "area": "mslab",
+          "kind": "notch",
+          "mark": 9,
+          "primitive": 6,
+          "corner": "top-start",
+          "content": "the town rail's states as tabs, each counting the towns that hold it: heard and closed over the ledger's 30 days, open now; the chosen one orders the rail below",
+          "parts": [
+            {
+              "t": "tabs",
+              "labels": [
+                "heard  N",
+                "closed  N",
+                "open  N"
+              ]
+            }
+          ]
+        },
+        {
+          "area": "mslab",
+          "kind": "notch",
+          "mark": 10,
+          "primitive": 14,
+          "corner": "bottom-end",
+          "fill": "hero",
+          "content": "mid-drag: the dispatch, the newest heard topics as mid cards (town pill, title, category, when heard); the pocket takes the hero track's column",
+          "parts": [
+            {
+              "t": "kicker"
+            },
+            {
+              "t": "rail",
+              "size": "mid",
+              "cards": 4
+            }
+          ]
+        },
+        {
+          "area": "mfig",
+          "kind": "paper",
+          "mark": 11,
+          "primitive": 8,
+          "content": "the municipal readout, each a count from a read: council votes open and closed (the councils' scope), topics heard in all, towns heard this week, public groups watched; the way to every authority",
+          "parts": [
+            {
+              "t": "figures",
+              "labels": [
+                "open",
+                "closed",
+                "heard",
+                "towns this week",
+                "groups watched"
+              ]
+            },
+            {
+              "t": "link",
+              "label": "every authority"
+            }
+          ]
+        },
+        {
+          "area": "mrail",
+          "kind": "paper",
+          "mark": 12,
+          "primitive": 14,
+          "content": "drag: every town the ledger holds over its 30 days as a large card, in the chosen state's order: its name, heard and closed in the window and open now as dot meters, its score or unmeasured, the arrow to its board",
+          "parts": [
+            {
+              "t": "rail",
+              "size": "drag",
+              "cards": 6
+            }
+          ]
+        },
+        {
+          "area": "mrail",
+          "kind": "notch",
+          "mark": 13,
+          "primitive": 14,
+          "corner": "top-center",
+          "content": "the rail's keys and its count: previous, the towns it holds and their window, next",
+          "parts": [
+            {
+              "t": "pills",
+              "labels": [
+                "→",
+                "N towns · 30 days",
+                "←"
+              ]
             }
           ]
         }

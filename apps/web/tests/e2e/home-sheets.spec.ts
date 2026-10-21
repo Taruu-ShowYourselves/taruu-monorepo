@@ -20,6 +20,8 @@ interface SheetRow {
   readonly section: string;
   readonly composition: string;
   readonly unchanged?: boolean;
+  /** Drawn for review before the kit has it; the page does not print it yet. */
+  readonly proposed?: boolean;
   readonly regions: readonly Region[];
 }
 
@@ -28,6 +30,9 @@ const table = JSON.parse(
   readFileSync(path.join(repo, 'docs/home-bento/sheet-wires/sheets.json'), 'utf8')
 ) as { readonly sheets: readonly SheetRow[] };
 
+/** The sheets the home prints, in order: every row but the proposed ones. */
+const onPage = table.sheets.filter((sheet) => !sheet.proposed);
+
 /** The stamp a demonstration score carries, in both editions, from its copy module. */
 const demoStamps = [
   ...readFileSync(path.join(repo, 'packages/civic/src/press/BeatStages.copy.ts'), 'utf8').matchAll(
@@ -35,7 +40,7 @@ const demoStamps = [
   ),
 ].map((match) => match[1] as string);
 
-const recomposed = table.sheets
+const recomposed = onPage
   .map((sheet, index) => ({ sheet, index }))
   .filter(({ sheet }) => !sheet.unchanged);
 
@@ -103,7 +108,7 @@ test.describe('H1 the running order', () => {
         .evaluateAll((sections) =>
           sections.map((section) => section.getAttribute('data-composition'))
         );
-      expect(compositions).toEqual(table.sheets.map((sheet) => sheet.composition));
+      expect(compositions).toEqual(onPage.map((sheet) => sheet.composition));
     });
   }
 });
