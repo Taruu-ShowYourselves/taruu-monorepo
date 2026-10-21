@@ -115,7 +115,8 @@ is in `public/press/film/`.
 
 ### 4.4 Below
 
-The home's running order (`HomeDesks`) prints as bands. The tabbed desk
+The home's running order (`RUNNING_ORDERS.home`, docs/HOME_COMPOSER.md)
+prints as bands. The tabbed desk
 appears in a `ribbon`, the locality desk in a `split`, the ask in a `mosaic`,
 the score chapter in a `column`, and the live map in a `notch`.
 

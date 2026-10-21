@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { HOME_SECTIONS } from './home-sections';
+import {
+  appearancesOf,
+  catalogueOf,
+  COMPOSE_SOURCES,
+  composeChannel,
+  HOME_DESKS,
+  HOME_PIECES,
+  isComposePath,
+  orderLine,
+  parseMessage,
+  parseOrder,
+  previewWindowName,
+  RUNNING_ORDERS,
+  serializeOrder,
+  sessionOf,
+} from './home-running-order';
+
+describe("the home's running orders", () => {
+  it('names every desk by its census section', () => {
+    for (const desk of HOME_DESKS) expect(HOME_SECTIONS).toContain(desk);
+  });
+
+  it('prints only known pieces, each once per page', () => {
+    for (const order of Object.values(RUNNING_ORDERS)) {
+      for (const piece of order) expect(HOME_PIECES).toContain(piece);
+      expect(new Set(order).size).toBe(order.length);
+    }
+  });
+
+  it('finds where each page prints a piece, counted from 1', () => {
+    expect(appearancesOf('consensus-desk', COMPOSE_SOURCES)).toEqual([
+      { page: 'home', position: 3 },
+      { page: 'bento-notch', position: 2 },
+    ]);
+    expect(appearancesOf('film', COMPOSE_SOURCES)).toEqual([{ page: 'home', position: 2 }]);
+    expect(appearancesOf('opening-notch', ['home'])).toEqual([]);
+  });
+
+  it('catalogues each piece once, grouped by the pages that print it', () => {
+    expect(catalogueOf(COMPOSE_SOURCES)).toEqual([
+      { pages: ['home'], pieces: ['opening-triptych', 'film'] },
+      { pages: ['home', 'bento-notch'], pieces: [...HOME_DESKS] },
+      { pages: ['bento-notch'], pieces: ['opening-notch'] },
+    ]);
+  });
+
+  it('catalogues every piece of every page it is given', () => {
+    const pages = Object.keys(RUNNING_ORDERS) as (keyof typeof RUNNING_ORDERS)[];
+    const pieces = catalogueOf(pages).flatMap((group) => group.pieces);
+    expect(new Set(pieces)).toEqual(new Set(pages.flatMap((page) => RUNNING_ORDERS[page])));
+    expect(new Set(pieces).size).toBe(pieces.length);
+  });
+});
+
+describe("the composer's query", () => {
+  it('round-trips an order', () => {
+    const order = ['opening-notch', 'claim', 'join'] as const;
+    expect(parseOrder(serializeOrder(order))).toEqual(order);
+  });
+
+  it('drops unknown pieces and repeats, and reads a repeated parameter as one list', () => {
+    expect(parseOrder('film, nope,film,join')).toEqual(['film', 'join']);
+    expect(parseOrder(['claim', 'join,claim'])).toEqual(['claim', 'join']);
+    expect(parseOrder(undefined)).toEqual([]);
+    expect(parseOrder('')).toEqual([]);
+  });
+
+  it("prints an order as the table's line", () => {
+    expect(orderLine('home', ['opening-notch', 'join'])).toBe("'home': ['opening-notch', 'join'],");
+  });
+
+  it('accepts a session key only in its own alphabet', () => {
+    expect(sessionOf('a1b2-c3')).toBe('a1b2-c3');
+    expect(sessionOf(['x9', 'y8'])).toBe('x9');
+    expect(sessionOf('a b')).toBeNull();
+    expect(sessionOf(undefined)).toBeNull();
+  });
+
+  it('scopes the channel and the window by edition and session', () => {
+    expect(composeChannel('k1', 'he')).not.toBe(composeChannel('k1', 'en'));
+    expect(composeChannel('k1', 'he')).not.toBe(composeChannel('k2', 'he'));
+    expect(previewWindowName('k1', 'he')).not.toBe(previewWindowName('k2', 'he'));
+  });
+
+  it('reads only the two messages it knows', () => {
+    expect(parseMessage({ kind: 'ask' })).toEqual({ kind: 'ask' });
+    expect(parseMessage({ kind: 'order', order: 'film' })).toEqual({
+      kind: 'order',
+      order: 'film',
+    });
+    expect(parseMessage({ kind: 'order', order: 3 })).toBeNull();
+    expect(parseMessage('ask')).toBeNull();
+    expect(parseMessage(null)).toBeNull();
+  });
+
+  it("knows the composer's routes in either edition", () => {
+    expect(isComposePath('/compose')).toBe(true);
+    expect(isComposePath('/en/compose/preview')).toBe(true);
+    expect(isComposePath('/composer')).toBe(false);
+    expect(isComposePath('/')).toBe(false);
+  });
+});

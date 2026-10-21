@@ -1,0 +1,60 @@
+import 'server-only';
+import type { ReactNode } from 'react';
+import type { HomePiece as Piece } from '@sync/civic/press/home-running-order';
+import { BentoNotch } from '@/components/press/bento/BentoNotch';
+import { LocalityDesk } from '@/components/press/GeoGate/LocalityDesk';
+import { IsraelMapDesk } from '@/components/press/sections/IsraelMapDesk';
+import type { Locale } from '@/lib/i18n';
+import { bentoFigures } from '@/server/read/bento-figures';
+import { mapReadings } from '@/server/read/map-readings';
+import { ConsensusSheet } from './ConsensusSheet';
+import { HomeFilm } from './HomeFilm';
+import { HomeOpening } from './HomeOpening';
+import { JoinSheet } from './JoinSheet';
+import { ScoreSheet } from './ScoreSheet';
+
+interface PieceProps {
+  readonly locale: Locale;
+  /** The page the consensus desk's links return to; the locale home by default. */
+  readonly path?: string;
+}
+
+/**
+ * Each piece of the home's running order (docs/HOME_COMPOSER.md §2), by id.
+ * A piece makes its own reads; they are React-cached, so a page that prints
+ * several pieces pays for each read once.
+ */
+const PIECES: Readonly<Record<Piece, (props: PieceProps) => Promise<ReactNode> | ReactNode>> = {
+  'opening-triptych': async ({ locale }) => {
+    const [figures, map] = await Promise.all([bentoFigures(), mapReadings()]);
+    return <HomeOpening locale={locale} figures={figures} map={map} />;
+  },
+  'opening-notch': async ({ locale }) => (
+    <BentoNotch locale={locale} figures={await bentoFigures()} />
+  ),
+  film: ({ locale }) => <HomeFilm locale={locale} />,
+  'consensus-desk': ({ locale, path }) => <ConsensusSheet locale={locale} path={path} />,
+  'locality-desk': ({ locale }) => <LocalityDesk locale={locale} />,
+  join: ({ locale }) => <JoinSheet locale={locale} />,
+  claim: ({ locale }) => <ScoreSheet locale={locale} />,
+  'map-desk': ({ locale }) => <IsraelMapDesk locale={locale} />,
+};
+
+/** One piece, printed as its page prints it. */
+export async function HomePiece({ piece, ...props }: PieceProps & { readonly piece: Piece }) {
+  return PIECES[piece](props);
+}
+
+/** A running order: its pieces, in order (`RUNNING_ORDERS`, or a composer's selection). */
+export function RunningOrder({
+  pieces,
+  ...props
+}: PieceProps & { readonly pieces: readonly Piece[] }) {
+  return (
+    <>
+      {pieces.map((piece) => (
+        <HomePiece key={piece} piece={piece} {...props} />
+      ))}
+    </>
+  );
+}

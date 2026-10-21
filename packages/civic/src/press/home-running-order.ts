@@ -1,0 +1,165 @@
+/**
+ * The home's running orders as data (docs/HOME_COMPOSER.md §2): every piece
+ * a home page can print, each page's order of them, and what follows from
+ * the orders - where each page prints a piece, the catalogue the composer
+ * shows, and the composer's query and channel. The pages render through this
+ * table, so changing the home's order is one line here, and nothing about a
+ * piece's provenance is written down twice. Pure: no React, no DOM.
+ */
+
+import type { HomeSection } from './home-sections';
+
+/**
+ * The sheets every home page prints under its opening, by their census names
+ * (`HOME_SECTIONS`), in order. The evidence comes first: the tabbed desk of
+ * what is open and what closed. The locality desk asks the reader's town in
+ * the page's own flow, which also stands the site's GeoGate down. The ask
+ * sits right behind the evidence, since "how do I take part" is the next
+ * question rather than the page's goodbye. One claim stays on the front page,
+ * the score, because the desks cannot make it themselves: all of this adds up
+ * to a number the authority carries into the next election. The live map
+ * closes, every open municipal topic pinned to its town.
+ */
+export const HOME_DESKS = [
+  'consensus-desk',
+  'locality-desk',
+  'join',
+  'claim',
+  'map-desk',
+] as const satisfies readonly HomeSection[];
+
+/** Every piece a home page can print: the openings, the film and the desks. */
+export const HOME_PIECES = ['opening-triptych', 'opening-notch', 'film', ...HOME_DESKS] as const;
+export type HomePiece = (typeof HOME_PIECES)[number];
+
+export const isHomePiece = (name: string): name is HomePiece =>
+  (HOME_PIECES as readonly string[]).includes(name);
+
+/**
+ * Each page that prints the home, and its order. The home leads with the
+ * country (the triptych opening), then the film, then the desks; each bento
+ * study prints its own opening over the same desks.
+ */
+export const RUNNING_ORDERS = {
+  home: ['opening-triptych', 'film', ...HOME_DESKS],
+  'bento-triptych': ['opening-triptych', ...HOME_DESKS],
+  'bento-notch': ['opening-notch', ...HOME_DESKS],
+} as const satisfies Record<string, readonly HomePiece[]>;
+export type RunningOrderPage = keyof typeof RUNNING_ORDERS;
+
+/** Where each page lives, without its locale prefix. */
+export const PAGE_PATHS: Readonly<Record<RunningOrderPage, string>> = {
+  home: '/',
+  'bento-triptych': '/bento/triptych',
+  'bento-notch': '/bento/notch',
+};
+
+/** The pages the composer compares. */
+export const COMPOSE_SOURCES = [
+  'home',
+  'bento-notch',
+] as const satisfies readonly RunningOrderPage[];
+
+/** One page printing a piece, at a position counted from 1. */
+export interface Appearance {
+  readonly page: RunningOrderPage;
+  readonly position: number;
+}
+
+const orderOf = (page: RunningOrderPage): readonly HomePiece[] => RUNNING_ORDERS[page];
+
+/** Where each of `pages` prints `piece`. */
+export const appearancesOf = (
+  piece: HomePiece,
+  pages: readonly RunningOrderPage[]
+): readonly Appearance[] =>
+  pages.flatMap((page) => {
+    const index = orderOf(page).indexOf(piece);
+    return index < 0 ? [] : [{ page, position: index + 1 }];
+  });
+
+/** A run of the catalogue: the pieces printed by exactly the same pages. */
+export interface CatalogueGroup {
+  readonly pages: readonly RunningOrderPage[];
+  readonly pieces: readonly HomePiece[];
+}
+
+/**
+ * Every piece `pages` print, each once, grouped by the set of pages that
+ * print it; pieces and groups both keep the order they first appear in.
+ */
+export const catalogueOf = (pages: readonly RunningOrderPage[]): readonly CatalogueGroup[] => {
+  const pieces = [...new Set(pages.flatMap(orderOf))];
+  const printers = (piece: HomePiece) => pages.filter((page) => orderOf(page).includes(piece));
+  return pieces.reduce<readonly CatalogueGroup[]>((groups, piece) => {
+    const by = printers(piece);
+    const key = by.join(' ');
+    const at = groups.findIndex((group) => group.pages.join(' ') === key);
+    return at < 0
+      ? [...groups, { pages: by, pieces: [piece] }]
+      : groups.map((group, index) =>
+          index === at ? { ...group, pieces: [...group.pieces, piece] } : group
+        );
+  }, []);
+};
+
+/* ---- the composer's query and channel ---------------------------------- */
+
+/** The query parameter holding a selection in order, and the composer session's. */
+export const ORDER_PARAM = 's';
+export const SESSION_PARAM = 'k';
+
+/**
+ * A selection from its query value: known pieces only, each once, in order.
+ * A repeated parameter reads as one list; an absent one is an empty order.
+ */
+export const parseOrder = (raw: string | readonly string[] | undefined): readonly HomePiece[] => {
+  const text = typeof raw === 'string' ? raw : (raw ?? []).join(',');
+  return [
+    ...new Set(
+      text
+        .split(',')
+        .map((part) => part.trim())
+        .filter(isHomePiece)
+    ),
+  ];
+};
+
+export const serializeOrder = (pieces: readonly HomePiece[]): string => pieces.join(',');
+
+/** The order as the table's line for `page`, so a chosen order lands here in one paste. */
+export const orderLine = (page: RunningOrderPage, pieces: readonly HomePiece[]): string =>
+  `'${page}': [${pieces.map((piece) => `'${piece}'`).join(', ')}],`;
+
+const SESSION = /^[a-z0-9-]{1,36}$/i;
+
+/** A composer session's key from its query value, or null when it is not one. */
+export const sessionOf = (raw: string | readonly string[] | undefined): string | null => {
+  const value = typeof raw === 'string' ? raw : raw?.[0];
+  return value !== undefined && SESSION.test(value) ? value : null;
+};
+
+/** The channel a composer session and its preview share, per edition. */
+export const composeChannel = (session: string, locale: string): string =>
+  `taruu:compose:${locale}:${session}`;
+
+/** The name of the window a composer session opens and reuses for its preview. */
+export const previewWindowName = (session: string, locale: string): string =>
+  `taruu-compose-${locale}-${session}`;
+
+/** What the composer and its preview say to each other. */
+export type ComposeMessage =
+  | { readonly kind: 'order'; readonly order: string }
+  | { readonly kind: 'ask' };
+
+export const parseMessage = (data: unknown): ComposeMessage | null => {
+  if (typeof data !== 'object' || data === null) return null;
+  const { kind, order } = data as { kind?: unknown; order?: unknown };
+  if (kind === 'ask') return { kind };
+  if (kind === 'order' && typeof order === 'string') return { kind, order };
+  return null;
+};
+
+/** The composer's routes, in any edition: editorial, never readership. */
+const COMPOSE_PATH = /^\/(?:[a-z]{2}\/)?compose(?:\/|$)/;
+export const isComposePath = (pathname: string): boolean => COMPOSE_PATH.test(pathname);
