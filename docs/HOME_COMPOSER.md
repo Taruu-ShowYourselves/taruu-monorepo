@@ -29,7 +29,10 @@ One table, three readers.
    order as a list of ids (`home`, `bento-triptych`, `bento-notch`); and
    the derivations: `appearancesOf(piece)` (page and position),
    `catalogueOf(pages)` (each piece once, grouped by the set of pages
-   that print it, in first-appearance order), `parseOrder` and
+   that print it, in first-appearance order), `unplacedOf(pages)` (the
+   pieces none of them prints, in the table's order),
+   `composerCatalogue(pages)` (the catalogue, then the unplaced as one
+   group printed by no page), `parseOrder` and
    `serializeOrder` for the `?s=` query (unknown ids and repeats
    dropped). The desk ids are `HomeSection` names from
    `@sync/civic/press/home-sections`, so the analytics census and the
@@ -43,7 +46,10 @@ One table, three readers.
 3. **The composer** (`/[locale]/compose`, never indexed): every piece of
    the catalogue for `home` and `bento-notch`, printed once at full
    size inside a frame that names it, says where each page prints it
-   (`/ · 3`, `/bento/notch · 2`) and selects it. A strip docked under
+   (`/ · 3`, `/bento/notch · 2`) and selects it; last, under "not on a
+   page yet", every piece no page prints, a sheet built before its place
+   is chosen (the national status board, docs/HOME_SHEETS.md §3.6), so
+   it is placed from here. A strip docked under
    the catalogue holds the selection in order: drag to reorder
    (framer-motion `Reorder`), arrow buttons for the keyboard, remove,
    clear, copy the order, open the preview. A drag moves the strip as it
@@ -91,8 +97,9 @@ written to the database.
 
 `tests/e2e/home-composer.spec.ts`, on a production build:
 
-- C1: the composer prints one frame per catalogue piece, in catalogue
-  order; each desk frame holds its piece's `data-section`; the chips
+- C1: the composer prints one frame per piece of its catalogue
+  (`composerCatalogue`), in its order, the unplaced last; each desk
+  frame holds its piece's `data-section`; the chips
   match `appearancesOf`; no id repeats; no hydration warning. A preview
   that does not print the locality desk shows no GeoGate modal.
 - C2: selecting three pieces and opening the preview prints those three

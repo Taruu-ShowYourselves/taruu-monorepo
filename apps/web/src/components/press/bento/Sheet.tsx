@@ -13,8 +13,19 @@ import styles from './Bento.module.css';
  *   mosaic    head over a · b · c / d · e · f, beside a tall
  *   solo      one area, for a section that is itself a composed desk (the
  *             tabbed desk's own bento tiling, the live map desk)
+ *   board     the national status board: a head and a readout beside a
+ *             slab, the slab mirrored in the band below, a rail across the
+ *             foot (docs/HOME_SHEETS.md §3.6)
  */
-export type Composition = 'triptych' | 'notch' | 'ribbon' | 'split' | 'column' | 'mosaic' | 'solo';
+export type Composition =
+  | 'triptych'
+  | 'notch'
+  | 'ribbon'
+  | 'split'
+  | 'column'
+  | 'mosaic'
+  | 'solo'
+  | 'board';
 
 /** The areas each composition names, for the tiles a page places in it. */
 export const AREAS = {
@@ -25,6 +36,7 @@ export const AREAS = {
   column: ['head', 'strip', 'foot', 'tall'],
   mosaic: ['head', 'a', 'b', 'c', 'd', 'e', 'f', 'tall'],
   solo: ['main'],
+  board: ['nhead', 'nslab', 'nfig', 'mhead', 'mslab', 'mfig', 'mrail'],
 } as const satisfies Record<Composition, readonly string[]>;
 
 export type AreaOf<C extends Composition> = (typeof AREAS)[C][number];

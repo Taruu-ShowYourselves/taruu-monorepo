@@ -13,6 +13,12 @@ import type { MapPin } from './map-pins';
 export const MARK_STATES = ['heard', 'closed', 'open'] as const;
 export type MarkState = (typeof MARK_STATES)[number];
 
+/** The states in the order a town leads with them when it is named: open, heard, closed. */
+export const LEAD_STATES = ['open', 'heard', 'closed'] as const satisfies readonly MarkState[];
+
+/** What a town (or a count of towns) holds in each state. */
+export type StateCounts = Readonly<Record<MarkState, number>>;
+
 /** One town on the map: its place and its count in each state. */
 export interface MapMark {
   readonly name: string;
@@ -24,7 +30,7 @@ export interface MapMark {
 }
 
 /** How many placed towns show each state. */
-export type MarkLegend = Readonly<Record<MarkState, number>>;
+export type MarkLegend = StateCounts;
 
 /** The towns that have a place on the map, in the ledger's order; an unplaceable town stays off. */
 export function marksOfTowns(
@@ -41,16 +47,16 @@ export function marksOfTowns(
 export const marksOfPins = (pins: readonly MapPin[]): readonly MapMark[] =>
   pins.map(({ name, x, y, count }) => ({ name, x, y, heard: 0, closed: 0, open: count }));
 
-/** The legend: for each state, how many towns on the map show it. */
-export const legendOf = (marks: readonly MapMark[]): MarkLegend => ({
+/** The legend: for each state, how many of the towns show it. */
+export const legendOf = (marks: readonly StateCounts[]): MarkLegend => ({
   heard: marks.filter((mark) => mark.heard > 0).length,
   closed: marks.filter((mark) => mark.closed > 0).length,
   open: marks.filter((mark) => mark.open > 0).length,
 });
 
-/** The state a town leads with when it is named: open over heard over closed. */
-export const leadStateOf = (mark: MapMark): MarkState | null =>
-  mark.open > 0 ? 'open' : mark.heard > 0 ? 'heard' : mark.closed > 0 ? 'closed' : null;
+/** The state a town leads with when it is named: the first of `LEAD_STATES` it holds. */
+export const leadStateOf = (mark: StateCounts): MarkState | null =>
+  LEAD_STATES.find((state) => mark[state] > 0) ?? null;
 
 /**
  * How large a town's heard ring prints, 0 to 1: its share of the most heard

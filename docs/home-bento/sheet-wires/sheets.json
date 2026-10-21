@@ -22,6 +22,7 @@
   "sheets": [
     {
       "section": "opening",
+      "piece": "opening-triptych",
       "composition": "triptych",
       "unchanged": true,
       "label": "The paper's reminder (docs/SITE_BENTO_LIVE.md §4)",
@@ -757,14 +758,8 @@
     {
       "section": "national-board",
       "composition": "board",
-      "proposed": true,
-      "span": 1.5,
+      "cutsInFlow": true,
       "label": "National status board (לוח מצב ארצי): the country's live reading, state-wide over municipal",
-      "grid": {
-        "columns": "var(--bento-col-lead) minmax(0, 1fr) var(--bento-col-side)",
-        "rows": "auto minmax(0, 1fr) auto minmax(0, 1.2fr) auto",
-        "areas": "'nhead nslab nslab' 'nfig nslab nslab' 'mslab mslab mhead' 'mslab mslab mfig' 'mrail mrail mrail'"
-      },
       "regions": [
         {
           "area": "nhead",
@@ -838,7 +833,7 @@
           "kind": "spot",
           "mark": 5,
           "primitive": 8,
-          "content": "the state-wide readout, each a count from a read: Knesset votes open and closed (the national scope), Knesset items followed (the ledger), items matched to a vote and items agreed (the house's evidence)",
+          "content": "the state-wide readout, each a count from a read: Knesset votes open and closed (the national scope), Knesset items followed (the ledger, live), items matched to a vote and items agreed (the house's evidence); the figures not marked live carry the edition they were printed in",
           "parts": [
             {
               "t": "figures",
@@ -907,10 +902,10 @@
           "mark": 9,
           "primitive": 6,
           "corner": "top-start",
-          "content": "the town rail's states as tabs, each counting the towns that hold it: heard and closed over the ledger's 30 days, open now; the chosen one orders the rail below",
+          "content": "the town rail's order: its states as pressed pills, each counting the towns that hold it (heard and closed over the ledger's 30 days, open now); the chosen one orders the one rail below, so they are buttons, not tabs",
           "parts": [
             {
-              "t": "tabs",
+              "t": "pills",
               "labels": [
                 "heard  N",
                 "closed  N",
@@ -926,7 +921,7 @@
           "primitive": 14,
           "corner": "bottom-end",
           "fill": "hero",
-          "content": "mid-drag: the dispatch, the newest heard topics as mid cards (town pill, title, category, when heard); the pocket takes the hero track's column",
+          "content": "mid-drag: the dispatch, the newest heard topics as the record's heard cards (the day heard, town, category, title, summary, the discussion's comments and reactions); the pocket takes the hero track's column",
           "parts": [
             {
               "t": "kicker"
@@ -943,7 +938,7 @@
           "kind": "paper",
           "mark": 11,
           "primitive": 8,
-          "content": "the municipal readout, each a count from a read: council votes open and closed (the councils' scope), topics heard in all, towns heard this week, public groups watched; the way to every authority",
+          "content": "the municipal readout, each a count from a read: council votes open and closed (the councils' scope), and live from the ledger topics heard in all, towns heard this week, public groups watched; the edition of the rest; the way to every authority",
           "parts": [
             {
               "t": "figures",

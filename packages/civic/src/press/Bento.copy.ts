@@ -45,6 +45,8 @@ export interface BentoCopy {
   readonly mapEmpty: string;
   /** Printed where a read failed: the record could not be read, which is not the same as empty. */
   readonly unreadable: string;
+  /** Printed in a figure's place where its read failed; its tile says so (`unreadable`). */
+  readonly unread: string;
   /** The page printed in place of one whose record could not be read (`subjectOf`, the error boundary). */
   readonly readFailed: {
     readonly kicker: string;
@@ -129,6 +131,7 @@ export const BENTO_COPY: Record<Locale, BentoCopy> = {
     mapAlt: 'מפת ישראל בהדפס נקודות, ועליה כל רשות שיש בה נושא פתוח',
     mapEmpty: 'אין כרגע נושא פתוח על המפה.',
     unreadable: 'לא הצלחנו לקרוא את הרשומה כרגע.',
+    unread: 'לא נקרא',
     readFailed: {
       kicker: 'הרשומה לא נקראה',
       headline: 'את הרשומה של העמוד הזה לא הצלחנו לקרוא.',
@@ -214,6 +217,7 @@ export const BENTO_COPY: Record<Locale, BentoCopy> = {
     mapAlt: 'A dot-printed map of Israel, marking every authority with an open topic',
     mapEmpty: 'No topic is open on the map right now.',
     unreadable: 'The record could not be read right now.',
+    unread: 'Not read',
     readFailed: {
       kicker: 'Record unread',
       headline: "This page's record could not be read.",

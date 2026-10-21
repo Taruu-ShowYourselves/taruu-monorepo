@@ -19,6 +19,11 @@ export type NotchCorner = 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end
 
 interface NotchProps {
   readonly corner: NotchCorner;
+  /**
+   * A pocket: in a stage tile across the sheet's tracks (`stageTracksClass`)
+   * the cut fills the track at its corner, so its edge is that track's line.
+   */
+  readonly fill?: boolean;
   /** The notch's own region number in the wireframe print. */
   readonly mark?: number;
   readonly label?: string;
@@ -29,9 +34,15 @@ interface NotchProps {
  * Paper cut into a tile: the box takes the sheet's colour and two fillets
  * round the tile's corners where it turns around the box.
  */
-export function Notch({ corner, mark, label, children }: NotchProps) {
+export function Notch({ corner, fill = false, mark, label, children }: NotchProps) {
   return (
-    <div className={styles.cut} data-corner={corner} role={label ? 'group' : undefined} aria-label={label}>
+    <div
+      className={styles.cut}
+      data-corner={corner}
+      data-fill={fill ? '' : undefined}
+      role={label ? 'group' : undefined}
+      aria-label={label}
+    >
       {mark !== undefined ? <Mark n={mark} /> : null}
       {children}
     </div>

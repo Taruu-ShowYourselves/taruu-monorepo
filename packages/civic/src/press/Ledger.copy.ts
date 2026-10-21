@@ -30,6 +30,10 @@ export interface LedgerCopy {
   readonly towns: (count: Count) => string;
   /** When this reading was taken, given the hour on the civic clock. */
   readonly updated: (time: string) => string;
+  /** How often a page reads the record again. */
+  readonly pace: (seconds: Count) => string;
+  /** A reading kept after a poll failed: its hour, said as the last one. */
+  readonly lastReading: (time: string) => string;
   readonly dispatchKicker: string;
   /** What a heard topic is, said once above the dispatch. */
   readonly dispatchNote: string;
@@ -72,6 +76,12 @@ export const LEDGER_COPY: Record<Locale, LedgerCopy> = {
     states: { heard: 'נשמע', closed: 'נסגר', open: 'פתוח להצבעה' },
     towns: (count) => agree('he', count, { one: 'עיר אחת', other: `${count.text} ערים` }),
     updated: (time) => `עודכן ${time}`,
+    pace: (seconds) =>
+      agree('he', seconds, {
+        one: 'הרשומה נקראת כל שנייה',
+        other: `הרשומה נקראת כל ${seconds.text} שניות`,
+      }),
+    lastReading: (time) => `קריאה אחרונה ${time}`,
     dispatchKicker: 'נשמע עכשיו',
     dispatchNote: 'נושאים שתושבים העלו בקבוצות ציבוריות. עוד לא הצבעה.',
     dispatchEmpty: 'עוד לא נשמע נושא.',
@@ -107,6 +117,12 @@ export const LEDGER_COPY: Record<Locale, LedgerCopy> = {
     states: { heard: 'heard', closed: 'closed', open: 'open to vote' },
     towns: (count) => agree('en', count, { one: 'one town', other: `${count.text} towns` }),
     updated: (time) => `Updated ${time}`,
+    pace: (seconds) =>
+      agree('en', seconds, {
+        one: 'The record, read every second',
+        other: `The record, read every ${seconds.text} seconds`,
+      }),
+    lastReading: (time) => `Last reading ${time}`,
     dispatchKicker: 'Heard now',
     dispatchNote: 'Topics residents raised in public groups. Not a vote yet.',
     dispatchEmpty: 'No topic has been heard yet.',

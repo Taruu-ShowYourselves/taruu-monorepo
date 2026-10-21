@@ -24,13 +24,31 @@
  * every physical dial with detents behaves.
  */
 
-export interface SidewaysWheelOptions {
+/** How a gesture is read as detents: its travel, its cooldown, its quiet. */
+export interface WheelDetents {
   /** Sideways travel that makes one detent. */
-  stepPx: number;
+  readonly stepPx: number;
   /** How long the instrument ignores the wheel after a detent. */
-  cooldownMs: number;
+  readonly cooldownMs: number;
   /** Stillness that ends a gesture and clears its accumulated travel. */
-  quietMs: number;
+  readonly quietMs: number;
+}
+
+/**
+ * One sideways push, one card: the desk's river and every rail read the
+ * wheel at these detents. The cooldown outlasts the momentum a trackpad keeps
+ * sending after the fingers have left it, so a flick cannot spend itself as
+ * six cards; the quiet period is short enough that pushing again straight
+ * away still travels.
+ */
+export const CARD_DETENTS: WheelDetents = { stepPx: 55, cooldownMs: 420, quietMs: 160 };
+
+export interface SidewaysWheelOptions extends WheelDetents {
+  /**
+   * The way reading runs, which decides which push is forward. The site
+   * reads right to left; a left-to-right edition says so.
+   */
+  direction?: 'rtl' | 'ltr';
   /**
    * One detent. `forward` is a push that carries the content the way reading
    * runs - the next tile, the next station.
@@ -48,6 +66,7 @@ export function sidewaysWheel({
   stepPx,
   cooldownMs,
   quietMs,
+  direction = 'rtl',
   onStep,
 }: SidewaysWheelOptions): (event: WheelEvent) => void {
   let travel = 0;
@@ -84,7 +103,8 @@ export function sidewaysWheel({
     travel += sideways;
     if (Math.abs(travel) < stepPx) return;
 
-    const forward = travel < 0;
+    // Travel toward the line's end carries the content forward.
+    const forward = direction === 'rtl' ? travel < 0 : travel > 0;
     travel = 0;
     deafUntil = now + cooldownMs;
     onStep(forward);

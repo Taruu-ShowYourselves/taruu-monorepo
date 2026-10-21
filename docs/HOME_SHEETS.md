@@ -69,25 +69,31 @@ what it carries. Three things read it:
   (`Bento.module.css`). Its geometry approximates the kit's (a row the kit
   sizes by content is drawn at a floor); the areas, kinds, notches and
   numbers are exact, and those are what the oracle checks.
-- `apps/web/tests/e2e/home-sheets.spec.ts` holds the home to it (§6).
+- `apps/web/tests/e2e/home-sheets.spec.ts` holds the home to it, in the
+  home's running order, and a sheet no page prints on the composer's
+  preview of it alone (§6).
 - This document, which states what the table does not: the reads, the
   behaviour each desk keeps, and the rules.
 
 A row marked `proposed` is a sheet drawn for review before the kit has
-its composition. It carries its grid in the kit's own syntax (`grid`),
-which moves into `Bento.module.css` when the sheet is built; the oracle
-skips it, and the drawing also captures it on its own
-(`proposed-<section>-<width>.png`). A row with a `span` is that many of
-the opening's floor tall, the kit's own rule and tokens at the capture's
-1440 by 900 screen, drawn with the first screen's fold. A notch is drawn
-as the kit cuts it: the sheet's paper, the tile's edge along its inner
-sides, and a fillet where it meets each edge. A region marked `stage` is
-the kit's stage tile (`stageTileClass`): its notches sit in its flow, a
-row above its content and a row below, on the sheet's own columns
-(subgrid), and a notch with a `fill` takes the column of that track, so
-its edge is the track's line. The drawing collapses at the kit's own
-width, read from its stylesheet; below it a proposed sheet's notches all
-join their tiles' flow at their corners, with their fillets.
+its composition. It carries its block in the kit's own syntax (`grid`:
+columns, rows, areas and any floor), which moves into `Bento.module.css`
+when the sheet is built; the oracle skips it, and the drawing also
+captures it on its own (`proposed-<section>-<width>.png`). A composition
+whose block sets a floor (`min-block-size`) is drawn at that floor as
+the kit sets it, from the kit's tokens and the stage's and the block's
+own properties, at the capture's 1440 by 900 screen, with the first
+screen's fold. A notch is drawn as the kit cuts it: the sheet's paper,
+the tile's edge along its inner sides, and a fillet where it meets each
+edge. A region marked `stage` is the kit's stage tile
+(`stageTileClass`): its notches sit in its flow, a row above its content
+and a row below, on the sheet's own columns (subgrid), and a notch with a
+`fill` takes the column of that track, so its edge is the track's line.
+A row marked `cutsInFlow` takes its other tiles' notches into their flow
+at their corners at every width, as its block does in the kit. A row
+names its `piece` where the running order's id is not its census name
+(the opening's `opening-triptych`). The drawing collapses at the kit's
+own width, read from its stylesheet.
 
 A region's number is its place in reading order. Under 60rem a sheet
 releases its areas and its tiles stack in DOM order
@@ -114,7 +120,7 @@ The running order and its compositions; no two neighbours share one:
 | 5 | `join` | `mosaic` | recomposed |
 | 6 | `claim` | `column` | recomposed |
 | 7 | `map-desk` | `notch` | recomposed |
-| · | `national-board` | `board` | proposed (§3.6); its place in the order is chosen in the composer |
+| · | `national-board` | `board` | built (§3.6), on no page yet; its place in the order is chosen in the composer |
 
 ### 3.1 `consensus-desk`: `ribbon`
 
@@ -259,7 +265,7 @@ of their own, so its rows are printed (`PlanList` without `href`) and the
 town's desk is the one way on. The selections are pure
 (`home/map-sheet.ts`: `mapFigures`, `docketRows`).
 
-### 3.6 `national-board`: `board` (proposed)
+### 3.6 `national-board`: `board`
 
 The national status board (לוח מצב ארצי): the country's live reading as
 one sheet one and a half screens tall, the state-wide record over the
@@ -285,13 +291,13 @@ fold at one floor.
 | 2 | nslab | media | 5 | the Knesset plate as a riso field; a stage tile, its pockets in its flow |
 | 3 | nslab notch, top-end | notch | 15 | the live clock: the time of the ledger's reading (Israel time), read every 30 s; it vouches for the ledger's figures only, and prints the last reading's time as such when a poll fails |
 | 4 | nslab notch, bottom-start | notch | 14 | mid-drag: the Knesset's latest closures (state pill, title, closed date, ballots), the consensus desk's own read of six; its kicker counts the house's closed votes |
-| 5 | nfig | spot | 8 | Knesset votes open and closed, Knesset items followed, items matched to a vote and agreed |
+| 5 | nfig | spot | 8 | Knesset votes open and closed, Knesset items followed (live), items matched to a vote and agreed; the edition of the rest |
 | 6 | nfig notch, bottom-end | notch | 16 | the round action into the Knesset desk |
 | 7 | mhead | bare | 2 | municipal: the kicker; the headline counts the towns heard from this week, the week's topics as the stressed chip; the standfirst |
 | 8 | mslab | media | 5 | the council plate as a riso field; a stage tile, as the Knesset's |
-| 9 | mslab notch, top-start | notch | 6 | the town rail's states as tabs, each counting the towns that hold it: heard and closed over the ledger's 30 days, open now |
-| 10 | mslab notch, bottom-end | notch | 14 | mid-drag: the dispatch, the newest heard topics (town pill, title, category, when heard) |
-| 11 | mfig | paper | 8 | council votes open and closed, topics heard in all, towns heard this week, public groups watched; the way to every authority |
+| 9 | mslab notch, top-start | notch | 6 | the town rail's order: its states as pressed pills, each counting the towns that hold it (heard and closed over the ledger's 30 days, open now) |
+| 10 | mslab notch, bottom-end | notch | 14 | mid-drag: the dispatch, the newest heard topics as the record's heard cards (the day heard, town, category, title, summary, and the discussion's comments and reactions) |
+| 11 | mfig | paper | 8 | council votes open and closed; live, topics heard in all, towns heard this week, public groups watched; the edition of the rest; the way to every authority |
 | 12 | mrail | paper | 14 | drag: every town the ledger holds over its 30 days as a large card, in the chosen state's order: its name, heard and closed in the window and open now as dot meters, its score or unmeasured, the arrow to its board |
 | 13 | mrail notch, top-center | notch | 14 | the rail's keys and its count: previous, the towns it holds and their window, next |
 
@@ -314,11 +320,17 @@ board adds no query:
   agreed, and `municipalityCivicStatsRead()` for each town card's score.
 
 Two kinds of figure share the sheet, and each says which it is. The
-ledger's (the readout, the towns, the dispatch) are live: they change
-with each poll, and the clock prints the time of the reading they came
-from. The rest (each scope's counts, the Knesset rail, matched and
-agreed, the scores) are the page's print, read when it was served, and
-carry the print's time; the clock never vouches for a figure it did not
+ledger's (its figures in the readouts, the towns, the dispatch) are
+live: they change with each poll, each such figure in a readout carries
+the live dot and says "updates live" to a screen reader, and the clock
+prints the time of the reading they came from. The rest (each scope's
+counts, the Knesset rail, matched and agreed, the scores) are the page's
+edition: printed with the page from the record's shared readings, which
+refresh on their own windows (30 s for the open votes, 300 s for the
+closed record), so such a figure can be older than the page. Each
+readout says so under its figures with the edition's hour (מהדורת 17:29,
+"the 17:29 edition"), a fact about the page rather than a claim that its
+figures are current; the clock never vouches for a figure it did not
 read. A failed poll keeps the last reading and says so: the hold
 (`LiveLedger`) carries whether its last poll failed, and the clock then
 prints the last reading's time as the last reading, never as now.
@@ -333,46 +345,100 @@ state, the Knesset rail prints closures as closed without an answer,
 the dispatch prints topics as heard, and the town rail opens on the
 heard tab until a town has an open topic.
 
-Construction. Each slab is the kit's stage tile on a column subgrid: its
-pockets sit in its flow, a row above the plate and a row below, and a
-pocket that holds a rail takes the column of the hero track, so its edge
-is the track's own line, gap included, and a pocket whose content wraps
-grows its slab instead of clipping. The cut keeps its corner and its
-fillets; only the rail's own viewport clips, never the cut, which would
-clip its fillets away. The kit's `.board` block takes the grid above,
-and the stage tile gains its subgrid form.
+Construction. Each slab is the kit's stage tile on a column subgrid
+(`stageTileClass` with `stageTracksClass`): its pockets sit in its
+flow, a row above the plate and a row below, and a pocket that holds a
+rail (a `Notch` marked `fill`) takes the column of the hero track, so
+its edge is the track's own line, gap included, and a pocket whose
+content wraps grows its slab instead of clipping. A pocket is a column,
+its kicker over its rail, held a gap clear of the plate on its inner
+sides, and the plate prints under the whole slab, so the pockets read as
+cut into the print. A cut keeps its corner and its fillets, and is the
+sheet's paper, so what it holds is set in the sheet's ink whatever its
+tile's kind; only the rail's own viewport clips, never the cut, which
+would clip its fillets away. The board's other cuts (the readout's round
+action, the town rail's keys) join their tiles' flow at their corners at
+every width, so no cut covers the figures or the cards beside it. The
+kit's `.board` block takes the grid above.
 
 The rail. Both sizes are one new kit part, `Rail` (`drag`, `mid`), on
-the desk's Embla mechanics (`embla-carousel-react`, the sideways wheel,
-the drag lock) but not `DeskCarousel` itself, whose track is a multirow
-river at least 32rem wide: a rail is one row of its size's cards,
-bounded by its tile, and the last card cut at the tile's edge is the
-sign that there is more. Its keys and the arrow keys move one card and
-focus the card reached; a new reading or a reorder keeps focus on the
-card that held it, by its town or its topic. Under reduced motion a rail
+the desk's Embla mechanics (`embla-carousel-react` and the sideways
+wheel, read at the desk's own detents, which move from `DeskCarousel`
+into `sidewaysWheel.ts` so both read one table) but not `DeskCarousel`
+itself, whose track is a multirow river at least 32rem wide; no card on
+a rail takes the pointer, so it needs no drag lock. A rail is one row of
+its size's cards, bounded by its tile, and the last card cut at the
+tile's edge is the sign that there is more. Its keys move it one card
+and keep the focus, so a key can be pressed again (the APG carousel
+pattern), and a key that reaches its end hands the focus to the other;
+from a card, the arrow keys move the focus one card along and the rail
+with it, Home and End to its ends. A new reading or a reorder keeps the
+focus on the card that held it, by its town or its topic, and keeps that
+card in view wherever the order moved it. Under reduced motion a rail
 keeps no drift, its keys jump instead of scrolling, and a release
 settles on the nearest card with no throw. It keeps `touch-action: pan-y
 pinch-zoom`, a vertical wheel scrolls the page, and no rail holds
 another sideways scroller.
 
-The tabs order the town rail by the chosen state, most first; a state no
-town holds prints its zero and is not opened first. On each new reading
-the ledger's figures count to their new values (`CountUp`) and the clock
-moves. A rail whose read is empty says so in its pocket, and a failed
-read says it could not be read: never a placeholder card.
+The order control sorts the town rail by the chosen state, most first,
+then by the other states and the town's name; a state no town holds
+prints its zero and is not opened first. It orders one list rather than
+switch panels, so it is a group of pressed buttons, not a tablist. On
+each new reading the ledger's figures count to their new values
+(`CountUp`) and the clock moves. A rail whose read is empty says so in
+its pocket, and a failed read says it could not be read: never a
+placeholder card. A printed figure whose read failed prints "not read"
+in its place, and its tile says once that the record could not be read;
+when the scores cannot be read, the town rail's tile says so once and
+its cards print no score.
 
 Under 60rem the sheet releases its areas and the tiles stack in their
-numbers' order. Every cut joins its tile's flow at its corner, with its
-fillets, as the stage tile's do: a slab's pockets a row above and a row
-below the plate, which keeps the media tile's floor
-(`--bento-media-min`), and the readout's round action a row below its
-figures. Each rail swipes at the phone's width.
+numbers' order. A slab keeps its pockets a row above and a row below its
+plate, and the plate keeps the media tile's floor (`--bento-media-min`,
+the stage tile's rule for a plate); a pocket spans the one track less a
+fillet, so it still turns at its corner. Each rail swipes at the phone's
+width, its last card cut at the edge.
 
-When it is built the row loses `proposed`, the oracle reads it as it
-reads the others (H1 to H3), and H7 adds the checks a pocket needs.
-Once built, the board is a piece of the home composer's table
-(`national-board` in `HOME_PIECES`), and its place in the home's order
-is chosen there (docs/HOME_COMPOSER.md).
+The parts, by the layer that owns each:
+
+- The kit (`components/press/bento`): the `board` composition in
+  `Sheet`'s list and its areas, and its block in `Bento.module.css`
+  with its floor, `--bento-board-span` times the opening's floor
+  (`--bento-opening-floor`, the one token the opening's own floor reads
+  too); the stage tile's subgrid form (`stageTracksClass`), in which a
+  `Notch` marked `fill` takes the track at its corner, and its plate
+  and pocket rules; `Rail` and `RailKeys`, with the snap a release
+  settles on (`snaps.ts`) and the card detents both carousels read
+  (`CARD_DETENTS` in `sidewaysWheel.ts`); `Readout`, the readout the
+  opening and the board both print, a live figure marked; `TownTallyCard`
+  and its `DotMeter`; and `RoundAction`, the round action a cut holds.
+- The ledger (`home/LiveLedger.tsx`): the hold carries whether its last
+  poll failed (`useLedgerFailed`), and `LedgerClock` prints the
+  reading's time, or the last reading's as the last reading.
+- The pure parts (`@sync/civic/press/national-board.ts`, unit-tested):
+  each state's count of towns, the state the rail opens on, the towns in
+  a state's order, each state's most, and a meter's lit dots at
+  `NATIONAL_BOARD.meterDots`.
+- The copy (`@sync/civic/press/NationalBoard.copy.ts`, both editions;
+  the clock's words beside the ledger's, in `Ledger.copy.ts`).
+- The sheet: `home/NationalBoard.tsx` on the server makes the reads,
+  prints the edition's figures and the Knesset rail's cards, and lays
+  the ledger's reading into the chrome's hold; `home/NationalBoardSheet.tsx`
+  on the client holds the order control, the ledger's live parts and
+  the rails.
+- The table: `national-board` in `HOME_PIECES` and the renderer's
+  pieces, named in `Compose.copy.ts`. The composer catalogues a piece
+  no compared page prints as not on a page yet (`composerCatalogue`,
+  `unplacedOf`), so the owner places the board from there; it joins
+  `HOME_SECTIONS`, the census the canvas reads, and takes its
+  `data-section`, when it is placed on the home.
+- The wire table and the oracle: the row is marked `cutsInFlow` and
+  holds no grid, the kit's block holding it; the drawing reads a
+  composition's floor from its block, as the kit sets it. The oracle
+  checks the sheets the home prints in `RUNNING_ORDERS.home`'s order, a
+  row naming its piece where the piece's id is not its census name, and
+  a sheet no page prints on the composer's preview of it alone; H7 holds
+  the pockets, the rails' focus and wheel, and the collapse.
 
 ## 4. Rules
 
@@ -411,8 +477,8 @@ print, after the contract they answer to:
 3. `map-desk`: one client desk, one read. Done (ccb3002).
 4. `locality-desk`: one client desk, four faces. Done (56fb8b4).
 5. `consensus-desk`: two scopes, the open stream and its ballots. Done (c126d4f).
-6. `national-board`: the board of §3.6, once the owner approves its
-   wireframe.
+6. `national-board`: the board of §3.6, printed on the composer under
+   "not on a page yet" for the owner to place.
 
 The site's wire capture is rerun on the five sheets (docs/SITE_BENTO.md
 §7, at d529720). The film's captures, which show the desks, are retaken
@@ -424,13 +490,13 @@ next.
 
 | #  | Check |
 | -- | ----- |
-| H1 | The home's sheets follow the table's order and compositions |
-| H2 | Each recomposed sheet's tiles carry exactly the table's areas and kinds, and its notches the table's host, corner and number; in the wire print each shows its number |
+| H1 | The home's sheets follow its running order (`RUNNING_ORDERS.home`) and the table's compositions |
+| H2 | Each recomposed sheet's tiles carry exactly the table's areas and kinds, and its notches the table's host, corner and number; in the wire print each shows its number. A sheet no page prints is held on the composer's preview of it alone, here and in H3 |
 | H3 | At 390 px no sheet overflows, nothing is clipped inside a tile, and the tiles stack in the table's reading order |
 | H4 | No figure on the home is stamped as a demonstration |
 | H5 | The runtime hooks of §4 work: the sections analytics observes are found, `#knesset-desk` opens the national scope (its panel shown and not inert), the editions answer the tabs keyboard and the hidden one is inert, the locality desk stands the gate down |
 | H6 | What the live record cannot show today (open topics, a failed read, measured scores, each locality face) is held by unit tests of the pure parts and the desks' own states |
-| H7 | Once the board is built (§3.6): at 1440 each pocket inside its slab and on its track's line; a focused card's ring visible inside its pocket; a vertical wheel over a rail scrolls the page; the sheet whole just above the kit's collapse width and stacked just below it |
+| H7 | A sheet with pockets (§3.6): at 1440 each pocket inside its slab and on its track's line; a focused card's ring whole inside its pocket; a vertical wheel over a rail scrolls the page; the sheet whole just above the kit's collapse width and stacked just below it |
 
 ## 7. Open questions
 
@@ -464,3 +530,4 @@ next.
 | codex (gpt-6-astra) | §2 the table and its drawing, §3 each sheet's regions, scopes and behaviour, §5 order, §6 acceptance | 2026-10-08 | incorporated |
 | codex (gpt-6-astra) | §3.1 the consensus sheet: scopes, tablist and panels, per-edition tallies, the stream in a tile | 2026-10-08 | incorporated |
 | codex (gpt-6-astra) | §3.6 the national board: its composition and pockets, its reads and their windows, the rail's drag, keys and motion, and the wire renderer's proposed rows | 2026-10-21 | incorporated |
+| codex (gpt-6-astra) | §3.6 the board as built: the kit's parts, the live and edition figures and their failures, the rails' focus, the stage rules, the wire's floor and the oracle | 2026-10-21 | incorporated |

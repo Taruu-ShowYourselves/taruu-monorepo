@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useEmblaCarousel from 'embla-carousel-react';
 import { DeskDrift, type DeskDriftType } from './deskDrift';
-import { sidewaysWheel } from './sidewaysWheel';
+import { nearestSnap } from '@/components/press/bento/snaps';
+import { CARD_DETENTS, sidewaysWheel } from './sidewaysWheel';
 import { DeskDragLockContext, type DeskDragLock } from './deskDragLock';
 import { useDeskPanelActive } from './deskPanelActive';
 import type { Locale } from '@/lib/i18n';
@@ -56,16 +57,7 @@ const HOVER_SPEED = 0.08;
  */
 const TRAVEL_LINGER_MS = 7000;
 
-/**
- * One sideways push, one tile. See sidewaysWheel.ts for how a flick is read.
- *
- * The cooldown outlasts the momentum a trackpad keeps sending after the
- * fingers have left it, so a flick cannot spend itself as six tiles; the quiet
- * period is short enough that pushing again straight away still travels.
- */
-const WHEEL_STEP_PX = 55;
-const WHEEL_COOLDOWN_MS = 420;
-const WHEEL_QUIET_MS = 160;
+/** How long the drift holds off after a sideways push (see sidewaysWheel.ts). */
 const WHEEL_LINGER_MS = 2500;
 
 const EMBLA_OPTIONS = {
@@ -210,9 +202,7 @@ export function DeskCarousel({
     if (!emblaApi || !viewport || decorative) return;
 
     const onWheel = sidewaysWheel({
-      stepPx: WHEEL_STEP_PX,
-      cooldownMs: WHEEL_COOLDOWN_MS,
-      quietMs: WHEEL_QUIET_MS,
+      ...CARD_DETENTS,
       onStep: (forward) => {
         drift?.linger(WHEEL_LINGER_MS);
         /* One tile from where the desk IS, not from the slide it last
@@ -227,17 +217,7 @@ export function DeskCarousel({
            round the loop, since the track is a ring. */
         const snaps = emblaApi.scrollSnapList();
         if (!snaps.length) return;
-        const now = emblaApi.scrollProgress();
-        let nearest = 0;
-        let best = Number.POSITIVE_INFINITY;
-        snaps.forEach((snap, index) => {
-          const gap = Math.abs(snap - now);
-          const shortest = Math.min(gap, 1 - gap);
-          if (shortest < best) {
-            best = shortest;
-            nearest = index;
-          }
-        });
+        const nearest = nearestSnap(snaps, emblaApi.scrollProgress(), true);
 
         /* The bento stacks three tiles to a column, and Embla holds a snap per
            TILE - so three of them stand at the same place on the track. The

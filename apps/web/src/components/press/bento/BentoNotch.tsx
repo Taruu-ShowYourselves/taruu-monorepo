@@ -7,8 +7,8 @@ import { fieldSrcOf } from './field-src';
 import { RisoField } from './RisoField';
 import { Sheet } from './Sheet';
 import { Notch, Tile } from './Tile';
-import { DotDisc, Figure, Headline, OpenArrow } from './parts';
-import { BigFigure, Cta, Display, Lede, Tag } from './type';
+import { DotDisc, Figure, Headline } from './parts';
+import { BigFigure, Cta, Display, Lede, RoundAction, Tag } from './type';
 import styles from './Bento.module.css';
 
 interface BentoNotchProps {
@@ -50,13 +50,7 @@ export function BentoNotch({ locale, figures }: BentoNotchProps) {
           <DotDisc rings={3} />
         </span>
         <Notch corner="bottom-end">
-          <a
-            href={navHref(locale, t.primaryCta.href)}
-            className={styles.roundButton}
-            aria-label={t.primaryCta.label}
-          >
-            <OpenArrow className={styles.arrow} />
-          </a>
+          <RoundAction href={navHref(locale, t.primaryCta.href)} label={t.primaryCta.label} />
         </Notch>
       </Tile>
 

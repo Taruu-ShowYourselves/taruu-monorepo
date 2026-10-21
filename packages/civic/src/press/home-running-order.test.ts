@@ -5,6 +5,7 @@ import {
   catalogueOf,
   COMPOSE_SOURCES,
   composeChannel,
+  composerCatalogue,
   HOME_DESKS,
   HOME_PIECES,
   isComposePath,
@@ -15,6 +16,7 @@ import {
   RUNNING_ORDERS,
   serializeOrder,
   sessionOf,
+  unplacedOf,
 } from './home-running-order';
 
 describe("the home's running orders", () => {
@@ -44,6 +46,24 @@ describe("the home's running orders", () => {
       { pages: ['home', 'bento-notch'], pieces: [...HOME_DESKS] },
       { pages: ['bento-notch'], pieces: ['opening-notch'] },
     ]);
+  });
+
+  it('holds the pieces no compared page prints as unplaced, and only those', () => {
+    expect(unplacedOf(COMPOSE_SOURCES)).toEqual(['national-board']);
+    const pages = Object.keys(RUNNING_ORDERS) as (keyof typeof RUNNING_ORDERS)[];
+    const printed: ReadonlySet<string> = new Set(pages.flatMap((page) => RUNNING_ORDERS[page]));
+    expect(unplacedOf(pages)).toEqual(HOME_PIECES.filter((piece) => !printed.has(piece)));
+  });
+
+  it("ends the composer's catalogue with the unplaced, so it offers every piece once", () => {
+    expect(composerCatalogue(COMPOSE_SOURCES)).toEqual([
+      ...catalogueOf(COMPOSE_SOURCES),
+      { pages: [], pieces: ['national-board'] },
+    ]);
+    const offered = composerCatalogue(COMPOSE_SOURCES).flatMap((group) => group.pieces);
+    expect([...offered].sort()).toEqual([...HOME_PIECES].sort());
+    const pages = Object.keys(RUNNING_ORDERS) as (keyof typeof RUNNING_ORDERS)[];
+    expect(composerCatalogue(pages).at(-1)?.pages).toEqual([]);
   });
 
   it('catalogues every piece of every page it is given', () => {

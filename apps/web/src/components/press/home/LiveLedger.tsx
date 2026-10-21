@@ -26,7 +26,7 @@ import { LEDGER } from '@sync/civic/living-consensus/params';
 import { navHref, type Locale } from '@/lib/i18n';
 import { CountUp } from '@/components/press/bento/CountUp';
 import { MapField, MapGlyph } from '@/components/press/bento/MapField';
-import { Mark } from '@/components/press/bento/parts';
+import { Mark, pulseDotClass, Readout } from '@/components/press/bento/parts';
 import { MunicipalityLink } from '@/components/uikit/municipality-link';
 import { useMotionAllowed } from '@/components/press/bento/motion';
 import styles from './Home.module.css';
@@ -34,6 +34,8 @@ import styles from './Home.module.css';
 /** The page's one live reading, and the way a nested surface lays its server reading in. */
 interface LedgerHold {
   readonly ledger: Ledger | null;
+  /** The last poll failed: the reading held is the last one, not the latest. */
+  readonly failed: boolean;
   /** Lays a reading in while the hold has none; never over one it holds. */
   readonly seed: (reading: Ledger) => void;
 }
@@ -43,6 +45,9 @@ const LedgerContext = createContext<LedgerHold | undefined>(undefined);
 
 /** The page's one live reading; null while there is none. */
 export const useLedger = (): Ledger | null => useContext(LedgerContext)?.ledger ?? null;
+
+/** Whether the last poll failed, so a surface can say its reading is the last one. */
+export const useLedgerFailed = (): boolean => useContext(LedgerContext)?.failed ?? false;
 
 /** The wait before the next reading: the poll's length, doubled per failure up to its cap. */
 const nextReadMs = (failures: number): number =>
@@ -101,13 +106,17 @@ function AdoptedLedger({
   useEffect(() => {
     if (initial) seed(initial);
   }, [initial, seed]);
-  const hold = useMemo(() => ({ ledger: ledger ?? initial, seed }), [ledger, initial, seed]);
+  const hold = useMemo(
+    () => ({ ledger: ledger ?? initial, seed, failed: outer.failed }),
+    [ledger, initial, seed, outer.failed]
+  );
   return <LedgerContext.Provider value={hold}>{children}</LedgerContext.Provider>;
 }
 
 /** The page's reading: held here and polled from here alone. */
 function OwnedLedger({ initial, children }: { readonly initial: Ledger | null; readonly children: ReactNode }) {
   const [ledger, setLedger] = useState(initial);
+  const [failed, setFailed] = useState(false);
   // Whether it opened with no reading: fixed at mount, like the reading it replaces.
   const [startsEmpty] = useState(initial === null);
   // A surface's server reading laid in before the first read went out.
@@ -132,9 +141,13 @@ function OwnedLedger({ initial, children }: { readonly initial: Ledger | null; r
         const body: unknown = response.ok ? await response.json() : null;
         if (!isLedger(body)) throw new Error('not a ledger reading');
         failures = 0;
-        if (live) setLedger((held) => later(held, body));
+        if (live) {
+          setFailed(false);
+          setLedger((held) => later(held, body));
+        }
       } catch {
         failures += 1;
+        if (live) setFailed(true);
       }
       if (live) schedule(nextReadMs(failures));
     }
@@ -152,11 +165,11 @@ function OwnedLedger({ initial, children }: { readonly initial: Ledger | null; r
     };
   }, [startsEmpty]);
 
-  const hold = useMemo(() => ({ ledger, seed }), [ledger, seed]);
+  const hold = useMemo(() => ({ ledger, seed, failed }), [ledger, seed, failed]);
   return <LedgerContext.Provider value={hold}>{children}</LedgerContext.Provider>;
 }
 
-/** One figure of the reading, counting to the latest; withheld while there is no reading. */
+/** One figure of the reading, counting to the latest; said unread while there is no reading. */
 export function LedgerFigure({
   field,
   locale,
@@ -166,7 +179,7 @@ export function LedgerFigure({
 }) {
   const ledger = useLedger();
   return (
-    <CountUp value={ledger ? ledger.readout[field] : null} locale={locale} withheld={BENTO_COPY[locale].withheld} />
+    <CountUp value={ledger ? ledger.readout[field] : null} locale={locale} withheld={BENTO_COPY[locale].unread} />
   );
 }
 
@@ -177,16 +190,13 @@ export function LedgerReadout({ locale }: { readonly locale: Locale }) {
   const bento = BENTO_COPY[locale];
   if (!ledger) return <p className={styles.empty}>{bento.unreadable}</p>;
   return (
-    <dl className={styles.readoutList}>
-      {READOUT_KEYS.map((key) => (
-        <div key={key} className={styles.readoutItem}>
-          <dt className={styles.readoutLabel}>{t.readout[key]}</dt>
-          <dd className={styles.readoutFigure}>
-            <CountUp value={ledger.readout[key]} locale={locale} withheld={bento.withheld} />
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <Readout
+      rows={READOUT_KEYS.map((key) => ({
+        key,
+        label: t.readout[key],
+        figure: <CountUp value={ledger.readout[key]} locale={locale} withheld={bento.withheld} />,
+      }))}
+    />
   );
 }
 
@@ -214,6 +224,34 @@ export function LedgerMap({ locale }: { readonly locale: Locale }) {
       unreadableLabel={BENTO_COPY[locale].unreadable}
       named={1}
     />
+  );
+}
+
+/**
+ * The reading's clock (docs/HOME_SHEETS.md §3.6): the live flag and the hour
+ * the reading was taken, and how often it is read again; while polls fail,
+ * the last reading's hour, said as the last one. It vouches for the
+ * ledger's figures only: a figure the page printed carries its own time.
+ */
+export function LedgerClock({ locale }: { readonly locale: Locale }) {
+  const ledger = useLedger();
+  const failed = useLedgerFailed();
+  const t = LEDGER_COPY[locale];
+  const time = ledger ? formatCivicTime(ledger.at, locale) : null;
+  if (!ledger || !time) return <p className={styles.empty}>{BENTO_COPY[locale].unreadable}</p>;
+  return (
+    <p className={styles.clock} data-failed={failed ? '' : undefined}>
+      {failed ? null : (
+        <span className={styles.clockFlag}>
+          <i className={pulseDotClass} aria-hidden />
+          {t.ticker.flag}
+        </span>
+      )}
+      <time dateTime={ledger.at} className={styles.stamp}>
+        {failed ? t.lastReading(time) : time}
+      </time>
+      <span className={styles.clockPace}>{t.pace(countOf(LEDGER.pollSeconds, locale))}</span>
+    </p>
   );
 }
 

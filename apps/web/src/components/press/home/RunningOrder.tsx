@@ -11,6 +11,7 @@ import { ConsensusSheet } from './ConsensusSheet';
 import { HomeFilm } from './HomeFilm';
 import { HomeOpening } from './HomeOpening';
 import { JoinSheet } from './JoinSheet';
+import { NationalBoard } from './NationalBoard';
 import { ScoreSheet } from './ScoreSheet';
 
 interface PieceProps {
@@ -38,6 +39,7 @@ const PIECES: Readonly<Record<Piece, (props: PieceProps) => Promise<ReactNode> |
   join: ({ locale }) => <JoinSheet locale={locale} />,
   claim: ({ locale }) => <ScoreSheet locale={locale} />,
   'map-desk': ({ locale }) => <IsraelMapDesk locale={locale} />,
+  'national-board': ({ locale }) => <NationalBoard locale={locale} />,
 };
 
 /** One piece, printed as its page prints it. */

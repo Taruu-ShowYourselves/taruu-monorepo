@@ -281,6 +281,14 @@ export const RECORD_DESK = {
   discussedRead: 24,
 } as const;
 
+/**
+ * The national status board (docs/HOME_SHEETS.md §3.6): the dots in one of
+ * a town card's meters, the rail's most in that state lighting them all.
+ */
+export const NATIONAL_BOARD = {
+  meterDots: 10,
+} as const;
+
 /** The closed record's pages (/votes/archive): eight rows of the record's three. */
 export const RECORD_ARCHIVE = {
   pageSize: 24,

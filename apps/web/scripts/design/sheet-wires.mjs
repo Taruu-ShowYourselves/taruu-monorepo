@@ -16,15 +16,17 @@
  * skeleton), with each sheet's capture as it prints today beside its
  * wireframe, from `<dir>/sheet-<n>.jpg` in the table's order.
  *
- * A `proposed` row is a sheet drawn for review before the kit has its
- * composition: it carries its grid in the kit's own syntax (`grid`), which
- * moves into Bento.module.css when it is built, and the oracle skips it. A
- * row with a `span` is that many of the opening's floor tall (the kit's own
- * rule and tokens, at the capture's screen), drawn with the first screen's
- * fold. A `stage` region is the kit's stage tile: its notches sit in its
- * flow on the sheet's own columns (subgrid), and a notch with a `fill`
- * takes the column of that track. Under the kit's collapse width a proposed
- * sheet's notches all join their tiles' flow at their corners.
+ * A composition whose block sets a floor (`min-block-size`) is drawn at
+ * that floor as the kit sets it, on the capture's screen, from the kit's
+ * tokens and the stage's and the block's own custom properties, with the
+ * first screen's fold. A `stage` region is the kit's stage tile: its
+ * notches sit in its flow on the sheet's own columns (subgrid), and a notch
+ * with a `fill` takes the column of that track. A row with `cutsInFlow`
+ * takes its other tiles' notches into their flow at every width, as the
+ * kit's block does. A `proposed` row is a sheet drawn for review before the
+ * kit has its composition: it carries its block in the kit's own syntax
+ * (`grid`: columns, rows, areas and any floor), which moves into
+ * Bento.module.css when it is built, and is captured on its own.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -102,12 +104,14 @@ const rowsOf = (value) =>
 
 /** A composition's declarations: the kit's, or a proposed row's own until the kit has them. */
 const declsOf = (sheet) => {
-  if (sheet.grid) return sheet.grid;
+  if (sheet.proposed) return { floor: null, ...sheet.grid };
   const block = blockOf(sheet.composition);
   return {
     columns: declOf(block, 'grid-template-columns'),
     rows: declOf(block, 'grid-template-rows'),
     areas: declOf(block, 'grid-template-areas'),
+    floor: declOf(block, 'min-block-size'),
+    block,
   };
 };
 
@@ -160,15 +164,19 @@ const declared = (css) =>
   );
 const kitProps = new Map([...declared(tokensCss), ...declared(blockOf('stage'))]);
 
-/** The custom properties a value reads, and theirs in turn. */
-const readsOf = (value, seen = new Set()) => {
+/** The custom properties a value reads, and theirs in turn, from `props`. */
+const readsOf = (value, props = kitProps, seen = new Set()) => {
   for (const [, name] of value.matchAll(/var\((--[\w-]+)/g)) {
-    if (seen.has(name) || !kitProps.has(name)) continue;
+    if (seen.has(name) || !props.has(name)) continue;
     seen.add(name);
-    readsOf(kitProps.get(name), seen);
+    readsOf(props.get(name), props, seen);
   }
   return seen;
 };
+
+/** Each of `names` declared with its value in `props`. */
+const declarationsOf = (names, props = kitProps) =>
+  [...names].map((name) => `${name}:${props.get(name)};`).join(' ');
 
 /**
  * The opening's floor in the kit's own expression (the screen less the
@@ -181,9 +189,21 @@ const OPENING = (() => {
     .replace(/\s+/g, ' ')
     .trim();
   if (!floor) throw new Error("no .sheet[data-height='opening'] floor in Bento.module.css");
-  const props = [...readsOf(floor)].map((name) => `${name}:${kitProps.get(name)};`).join(' ');
-  return { floor, props };
+  return { floor, props: declarationsOf(readsOf(floor)) };
 })();
+
+/**
+ * A sheet's floor as its composition's block sets it, as the declarations
+ * the sheet carries: every property the floor reads (the kit's tokens, the
+ * stage's and the block's own) and the floor itself, as `--floor`. Null
+ * where the block sets none.
+ */
+const floorOf = (sheet) => {
+  const { floor, block } = declsOf(sheet);
+  if (!floor) return null;
+  const props = new Map([...kitProps, ...(block ? declared(block) : [])]);
+  return `${declarationsOf(readsOf(floor, props), props)} --floor:${floor};`;
+};
 
 /* ---- the parts --------------------------------------------------------- */
 
@@ -264,11 +284,14 @@ const regionOf = (sheet, region, notches) => {
       return `<div class="notch" data-corner="${notch.corner}"${columns}>${markOf(notch)}${partsOf(notch.parts)}</div>`;
     })
     .join('');
-  return `<div class="region" data-kind="${region.kind}"${region.stage ? ' data-stage' : ''} style="grid-area:${region.area};--order:${region.mark ?? 0}">${markOf(region)}${partsOf(region.parts)}${own}</div>`;
+  /* A stage whose stage is a plate keeps the media floor when stacked, as the kit's does. */
+  const plate = region.stage && region.parts.some((part) => part.t === 'plate');
+  return `<div class="region" data-kind="${region.kind}"${region.stage ? ' data-stage' : ''}${plate ? ' data-plate' : ''} style="grid-area:${region.area};--order:${region.mark ?? 0}">${markOf(region)}${partsOf(region.parts)}${own}</div>`;
 };
 
 const sheetOf = (sheet, index, withToday = false) => {
   const grid = gridOf(sheet);
+  const floor = floorOf(sheet);
   const tiles = sheet.regions.filter((region) => region.kind !== 'notch');
   const notches = sheet.regions.filter((region) => region.kind === 'notch');
   const legend = sheet.regions
@@ -278,9 +301,9 @@ const sheetOf = (sheet, index, withToday = false) => {
     )
     .join('');
   return `
-<section class="sheet-block${sheet.unchanged ? ' unchanged' : ''}${sheet.proposed ? ' proposed' : ''}" data-section="${esc(sheet.section)}">
-  <header class="sheet-head"><span>${String(index + 1).padStart(2, '0')} &middot; ${esc(sheet.section)} &middot; <code>${esc(sheet.composition)}</code>${sheet.unchanged ? ' &middot; unchanged' : ''}${sheet.proposed ? ' &middot; <b class="badge">proposed, for review</b>' : ''}${sheet.span ? ` &middot; ${sheet.span} screens tall` : ''}</span><span>${esc(sheet.label)}</span></header>
-  <div class="sheet" dir="rtl"${sheet.span ? ` data-span style="--span:${sheet.span};` : ' style="'}grid-template-columns:${grid.columns};grid-template-rows:${grid.rows};grid-template-areas:${grid.areas}">
+<section class="sheet-block${sheet.unchanged ? ' unchanged' : ''}${sheet.proposed ? ' proposed' : ''}${sheet.cutsInFlow ? ' cuts-in-flow' : ''}" data-section="${esc(sheet.section)}">
+  <header class="sheet-head"><span>${String(index + 1).padStart(2, '0')} &middot; ${esc(sheet.section)} &middot; <code>${esc(sheet.composition)}</code>${sheet.unchanged ? ' &middot; unchanged' : ''}${sheet.proposed ? ' &middot; <b class="badge">proposed, for review</b>' : ''}</span><span>${esc(sheet.label)}</span></header>
+  <div class="sheet" dir="rtl"${floor ? ' data-floor' : ''} style="${floor ?? ''}grid-template-columns:${grid.columns};grid-template-rows:${grid.rows};grid-template-areas:${grid.areas}">
     ${tiles
       .map((tile) =>
         regionOf(
@@ -289,7 +312,7 @@ const sheetOf = (sheet, index, withToday = false) => {
           notches.filter((notch) => notch.area === tile.area)
         )
       )
-      .join('')}${sheet.span ? '\n    <i class="fold"><em>1 screen</em></i>' : ''}
+      .join('')}${floor ? '\n    <i class="fold"><em>1 screen</em></i>' : ''}
   </div>
   <ol class="legend">${legend}</ol>${
     withToday && todayOf(index)
@@ -419,7 +442,17 @@ i { display:block; border-radius:6px; background:var(--bar); }
 .region[data-kind=spot] .round { background:var(--ink); }
 .badge { font-weight:600; color:var(--mark); }
 .sheet-block.proposed .sheet { border-color:var(--mark); box-shadow:0 0 0 4px rgba(47,91,216,.12); }
-.sheet[data-span] { ${OPENING.props} position:relative; min-height:calc(var(--span) * ${OPENING.floor}); }
+.sheet[data-floor] { ${OPENING.props} position:relative; min-height:var(--floor); }
+/* A sheet whose cuts join its tiles' flow at every width, as the kit's block
+   takes them: at their own corners, with their fillets, so no cut covers
+   what it sits beside. */
+.cuts-in-flow .region:not([data-stage]) > .notch { position:relative; inset:auto; transform:none; max-width:calc(100% + 2 * var(--pad) - var(--fillet)); }
+.cuts-in-flow .region:not([data-stage]) > .notch[data-corner^=top] { order:-1; margin-block-start:calc(-1 * (var(--pad) + var(--edge-w))); }
+.cuts-in-flow .region:not([data-stage]) > .notch[data-corner^=bottom] { order:1; margin-block:auto calc(-1 * (var(--pad) + var(--edge-w))); }
+.cuts-in-flow .region:not([data-stage]) > .notch[data-corner$=-start] { align-self:flex-start; margin-inline-start:calc(-1 * (var(--pad) + var(--edge-w))); }
+.cuts-in-flow .region:not([data-stage]) > .notch[data-corner$=-end] { align-self:flex-end; margin-inline-end:calc(-1 * (var(--pad) + var(--edge-w))); }
+.cuts-in-flow .region:not([data-stage]) > .notch[data-corner=top-center] { align-self:center; }
+.cuts-in-flow .region:not([data-kind=media]):has(> .notch[data-corner=top-center]) { padding-block-start:var(--pad); }
 .fold { position:absolute; inset-inline:0; inset-block-start:${OPENING.floor}; height:0; border-block-start:1.5px dashed var(--mark); background:none; border-radius:0; pointer-events:none; z-index:4; }
 .fold em { position:absolute; inset-inline-end:8px; inset-block-start:-20px; font-style:normal; font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--mark); background:var(--paper); padding:0 6px; }
 .legend { list-style:none; margin:12px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:8px 22px; font-size:11.5px; }
@@ -435,24 +468,14 @@ i { display:block; border-radius:6px; background:var(--bar); }
   .region[data-kind=media] { min-height:300px; }
   .notch { max-width:92%; }
   .legend { grid-template-columns:1fr; }
-  .sheet[data-span] { min-height:0; }
+  .sheet[data-floor] { min-height:0; }
   .fold { display:none; }
   /* One column: a pocket that fills a track takes its tile's width, less
      the room its fillet turns in. */
-  .sheet-block.proposed .region[data-stage] { grid-template-rows:auto minmax(var(--media-min), 1fr) auto; }
+  .region[data-stage][data-plate] { grid-template-rows:auto minmax(var(--media-min), 1fr) auto; }
   .region[data-stage] > .notch[data-fill] { grid-column:1 / -1; inline-size:calc(100% - var(--fillet) - var(--edge-w)); }
   .region[data-stage] > .notch[data-fill][data-corner$=-start] { justify-self:start; }
   .region[data-stage] > .notch[data-fill][data-corner$=-end] { justify-self:end; }
-  /* A proposed sheet's other cuts join their tiles' flow too, as a stage
-     tile's do: at their own corners, with their fillets, so on a phone no
-     cut covers what it sits beside. */
-  .sheet-block.proposed .region:not([data-stage]) > .notch { position:relative; inset:auto; transform:none; max-width:calc(100% + 2 * var(--pad) - var(--fillet)); }
-  .sheet-block.proposed .region:not([data-stage]) > .notch[data-corner^=top] { order:-1; margin-block-start:calc(-1 * (var(--pad) + var(--edge-w))); }
-  .sheet-block.proposed .region:not([data-stage]) > .notch[data-corner^=bottom] { order:1; margin-block-end:calc(-1 * (var(--pad) + var(--edge-w))); }
-  .sheet-block.proposed .region:not([data-stage]) > .notch[data-corner$=-start] { align-self:flex-start; margin-inline-start:calc(-1 * (var(--pad) + var(--edge-w))); }
-  .sheet-block.proposed .region:not([data-stage]) > .notch[data-corner$=-end] { align-self:flex-end; margin-inline-end:calc(-1 * (var(--pad) + var(--edge-w))); }
-  .sheet-block.proposed .region:not([data-stage]) > .notch[data-corner=top-center] { align-self:center; }
-  .sheet-block.proposed .region:not([data-kind=media]):has(> .notch[data-corner=top-center]) { padding-block-start:var(--pad); }
 }
 `;
 

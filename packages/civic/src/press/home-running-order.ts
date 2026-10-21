@@ -28,8 +28,18 @@ export const HOME_DESKS = [
   'map-desk',
 ] as const satisfies readonly HomeSection[];
 
-/** Every piece a home page can print: the openings, the film and the desks. */
-export const HOME_PIECES = ['opening-triptych', 'opening-notch', 'film', ...HOME_DESKS] as const;
+/**
+ * Every piece a home page can print: the openings, the film, the desks, and
+ * the national status board (docs/HOME_SHEETS.md §3.6), which no page
+ * prints until its place is chosen in the composer.
+ */
+export const HOME_PIECES = [
+  'opening-triptych',
+  'opening-notch',
+  'film',
+  ...HOME_DESKS,
+  'national-board',
+] as const;
 export type HomePiece = (typeof HOME_PIECES)[number];
 
 export const isHomePiece = (name: string): name is HomePiece =>
@@ -101,6 +111,28 @@ export const catalogueOf = (pages: readonly RunningOrderPage[]): readonly Catalo
           index === at ? { ...group, pieces: [...group.pieces, piece] } : group
         );
   }, []);
+};
+
+/**
+ * The pieces none of `pages` prints, in the table's order: a sheet built
+ * before its place on a page is chosen. The composer catalogues them last,
+ * so a new piece is placed from there.
+ */
+export const unplacedOf = (pages: readonly RunningOrderPage[]): readonly HomePiece[] =>
+  HOME_PIECES.filter((piece) => pages.every((page) => !orderOf(page).includes(piece)));
+
+/**
+ * The composer's catalogue: what `pages` print, grouped as `catalogueOf`
+ * groups it, then the pieces none of them prints as one group printed by
+ * no page, so every piece of the table can be chosen.
+ */
+export const composerCatalogue = (
+  pages: readonly RunningOrderPage[]
+): readonly CatalogueGroup[] => {
+  const unplaced = unplacedOf(pages);
+  return unplaced.length === 0
+    ? catalogueOf(pages)
+    : [...catalogueOf(pages), { pages: [], pieces: unplaced }];
 };
 
 /* ---- the composer's query and channel ---------------------------------- */

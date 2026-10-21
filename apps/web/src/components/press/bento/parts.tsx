@@ -14,6 +14,10 @@ export const srOnlyClass = styles.srOnly;
 export const mapTileClass = styles.mapTile;
 /** A media tile the reader works, its notches in its flow (see `.stageTile`). */
 export const stageTileClass = styles.stageTile;
+/** With `stageTileClass`: the stage tile takes the sheet's own tracks, for its pockets. */
+export const stageTracksClass = styles.stageTracks;
+/** The live dot: it breathes, and holds still under reduced motion and in the wire print. */
+export const pulseDotClass = styles.pulseDot;
 
 export function Mark({ n }: { readonly n: number }) {
   return (
@@ -42,6 +46,44 @@ export function Figure({
     <span className={`${className ?? ''} ${styles.withheld}`}>{withheld}</span>
   ) : (
     <span className={className}>{numberFormatOf(locale).format(value)}</span>
+  );
+}
+
+/** One figure of a readout. */
+export interface ReadoutRow {
+  readonly key: string;
+  readonly label: string;
+  readonly figure: ReactNode;
+  /** The figure moves with each reading of the ledger, rather than holding the page's print. */
+  readonly live?: boolean;
+}
+
+/**
+ * A readout (docs/SITE_BENTO_LIVE.md §3): each figure over its label, two by
+ * two, on a hairline. Where live and printed figures share one, a live
+ * figure carries the live dot and says so to a screen reader
+ * (`liveLabel`), and the tile says when the rest were printed.
+ */
+export function Readout({
+  rows,
+  liveLabel,
+}: {
+  readonly rows: readonly ReadoutRow[];
+  readonly liveLabel?: string;
+}) {
+  return (
+    <dl className={styles.readout}>
+      {rows.map((row) => (
+        <div key={row.key} className={styles.readoutRow}>
+          <dt className={styles.readoutLabel}>
+            {row.live ? <i className={styles.pulseDot} aria-hidden /> : null}
+            {row.label}
+            {row.live && liveLabel ? <span className={styles.srOnly}>{`, ${liveLabel}`}</span> : null}
+          </dt>
+          <dd className={styles.readoutFigure}>{row.figure}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -140,6 +182,28 @@ export function DotColumns({ leaders, label }: { readonly leaders: readonly Bent
           );
         });
       })}
+    </svg>
+  );
+}
+
+/** A count as a row of press dots, `lit` of `dots` inked from the line's start. */
+export function DotMeter({ lit, dots }: { readonly lit: number; readonly dots: number }) {
+  return (
+    <svg
+      className={styles.dotMeter}
+      viewBox={`0 0 ${dots} 1`}
+      preserveAspectRatio="xMinYMid meet"
+      aria-hidden
+    >
+      {Array.from({ length: dots }, (_, index) => (
+        <circle
+          key={index}
+          cx={index + 0.5}
+          cy={0.5}
+          r={index < lit ? 0.36 : 0.12}
+          className={index < lit ? styles.dotInk : styles.dotFaint}
+        />
+      ))}
     </svg>
   );
 }

@@ -8,13 +8,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   appearancesOf,
-  catalogueOf,
   COMPOSE_SOURCES,
+  composerCatalogue,
   HOME_DESKS,
   PAGE_PATHS,
 } from '@sync/civic/press/home-running-order';
 
-const catalogue = catalogueOf(COMPOSE_SOURCES).flatMap((group) => group.pieces);
+/* Every piece once: what the compared pages print, then what no page prints yet. */
+const catalogue = composerCatalogue(COMPOSE_SOURCES).flatMap((group) => group.pieces);
 const desks: readonly string[] = HOME_DESKS;
 
 /** The composer, once it answers: the strip is `aria-busy` until it hydrates. */

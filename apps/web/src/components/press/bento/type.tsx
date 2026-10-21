@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ButtonHTMLAttributes, ElementType, ReactNode } from 'react';
-import { Arrow } from './parts';
+import { Arrow, OpenArrow } from './parts';
 import styles from './Bento.module.css';
 
 /**
@@ -106,7 +106,15 @@ export function Action({
   );
 }
 
-/** The class an existing control takes to print as a kit action; pair it with `data-tone`. */
+/** A round action seated in a notch: one glyph that opens where it goes, its name read aloud. */
+export function RoundAction({ href, label }: { readonly href: string; readonly label: string }) {
+  return (
+    <Link href={href} className={styles.roundButton} aria-label={label}>
+      <OpenArrow className={styles.arrow} />
+    </Link>
+  );
+}
+
 /**
  * A row of actions (the PillarCap primary and secondary): each keeps its own
  * width inside a flex tile, and the row wraps when the tile is narrow.
@@ -115,7 +123,10 @@ export function Actions({ children }: { readonly children: ReactNode }) {
   return <div className={styles.actions}>{children}</div>;
 }
 
+/** The class an existing control takes to print as a kit action; pair it with `data-tone`. */
 export const ctaClass = styles.cta;
+/** A round control seated in a notch: one glyph, its name read aloud. */
+export const roundButtonClass = styles.roundButton;
 /** The title's type, for a headline set with stressed chips (`Headline as="h2"`). */
 export const titleClass = styles.title;
 /** A values card's row of choices, and one choice in it (a link or a button). */

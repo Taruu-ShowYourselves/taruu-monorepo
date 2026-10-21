@@ -8,19 +8,24 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { RUNNING_ORDERS } from '@sync/civic/press/home-running-order';
 
 interface Region {
   readonly area: string;
   readonly kind: string;
   readonly mark?: number;
   readonly corner?: string;
+  /** A pocket: the track of its host it fills. */
+  readonly fill?: string;
 }
 
 interface SheetRow {
   readonly section: string;
+  /** The running order's piece, where its id is not the census name. */
+  readonly piece?: string;
   readonly composition: string;
   readonly unchanged?: boolean;
-  /** Drawn for review before the kit has it; the page does not print it yet. */
+  /** Drawn for review before the kit has it; no page prints it yet. */
   readonly proposed?: boolean;
   readonly regions: readonly Region[];
 }
@@ -29,9 +34,37 @@ const repo = path.join(__dirname, '..', '..', '..', '..');
 const table = JSON.parse(
   readFileSync(path.join(repo, 'docs/home-bento/sheet-wires/sheets.json'), 'utf8')
 ) as { readonly sheets: readonly SheetRow[] };
+const kitCss = readFileSync(
+  path.join(repo, 'apps/web/src/components/press/bento/Bento.module.css'),
+  'utf8'
+);
 
-/** The sheets the home prints, in order: every row but the proposed ones. */
-const onPage = table.sheets.filter((sheet) => !sheet.proposed);
+const pieceOf = (row: SheetRow): string => row.piece ?? row.section;
+
+/** The one row that draws a piece; none, or two, is the table's fault and fails loudly. */
+const rowOf = (piece: string): SheetRow => {
+  const rows = table.sheets.filter((row) => pieceOf(row) === piece);
+  if (rows.length !== 1) throw new Error(`sheets.json: ${rows.length} rows draw ${piece}`);
+  return rows[0] as SheetRow;
+};
+
+/** The sheets the home prints, in its running order. */
+const onPage = RUNNING_ORDERS.home.map(rowOf);
+
+/** Where a sheet is checked: the home, or the composer's preview of it alone when no page prints it. */
+interface Placed {
+  readonly sheet: SheetRow;
+  readonly route: string;
+  readonly index: number;
+}
+
+const printedAnywhere: ReadonlySet<string> = new Set(Object.values(RUNNING_ORDERS).flat());
+const placed: readonly Placed[] = [
+  ...onPage.map((sheet, index) => ({ sheet, route: '/', index })),
+  ...table.sheets
+    .filter((sheet) => !sheet.proposed && !printedAnywhere.has(pieceOf(sheet)))
+    .map((sheet) => ({ sheet, route: `/compose/preview?s=${pieceOf(sheet)}`, index: 0 })),
+];
 
 /** The stamp a demonstration score carries, in both editions, from its copy module. */
 const demoStamps = [
@@ -40,9 +73,7 @@ const demoStamps = [
   ),
 ].map((match) => match[1] as string);
 
-const recomposed = onPage
-  .map((sheet, index) => ({ sheet, index }))
-  .filter(({ sheet }) => !sheet.unchanged);
+const recomposed = placed.filter(({ sheet }) => !sheet.unchanged);
 
 const sheetAt = (page: Page, index: number): Locator =>
   page.locator('main[data-page] > section').nth(index);
@@ -114,12 +145,12 @@ test.describe('H1 the running order', () => {
 });
 
 test.describe('H2 each sheet prints its table', () => {
-  for (const { sheet, index } of recomposed) {
+  for (const { sheet, route, index } of recomposed) {
     test(`${sheet.section}: ${sheet.composition}, its tiles and notches as wireframed`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await open(page, '/');
+      await open(page, route);
       const node = sheetAt(page, index);
       await node.scrollIntoViewIfNeeded();
       await expect(node).toHaveAttribute('data-composition', sheet.composition);
@@ -129,10 +160,10 @@ test.describe('H2 each sheet prints its table', () => {
 });
 
 test.describe('H3 the narrow screen', () => {
-  for (const { sheet, index } of recomposed) {
+  for (const { sheet, route, index } of recomposed) {
     test(`${sheet.section}: at 390 px nothing overflows or clips`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
-      await open(page, '/');
+      await open(page, route);
       const node = sheetAt(page, index);
       await node.scrollIntoViewIfNeeded();
       await page.waitForTimeout(800);
@@ -217,4 +248,269 @@ test.describe('H5 the runtime hooks', () => {
     await open(page, '/');
     await expect(page.locator('[data-locality-gate]').first()).toBeAttached();
   });
+});
+
+/* ---- H7 the board's pockets and rails (docs/HOME_SHEETS.md §3.6) -------- */
+
+/** The width, in rem, under which the kit's sheets release their areas. */
+const collapseRem = Number(
+  kitCss.match(/---- narrow screens[^\n]*\*\/\s*@media \(max-width: ([\d.]+)rem\)/)?.[1]
+);
+
+const boards = placed.filter(({ sheet }) => sheet.regions.some((region) => region.fill));
+
+test.describe('H7 the pockets and rails', () => {
+  for (const { sheet, route, index } of boards) {
+    const fills = sheet.regions
+      .filter((region) => region.fill)
+      .map(({ area, corner }) => ({ area, corner }));
+
+    test(`${sheet.section}: at 1440 each pocket sits inside its slab, on its track's line`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await open(page, route);
+      const node = sheetAt(page, index);
+      await node.scrollIntoViewIfNeeded();
+      const pockets = await node.evaluate((root) => {
+        const style = getComputedStyle(root);
+        const tracks = style.gridTemplateColumns.split(' ').map(parseFloat);
+        const gap = parseFloat(style.columnGap);
+        const box = root.getBoundingClientRect();
+        const rtl = style.direction === 'rtl';
+        const start = rtl
+          ? box.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth)
+          : box.left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
+        /* Each track's physical edges, from the sheet's own start. */
+        const lines = tracks.map((size, at) => {
+          const from = tracks.slice(0, at).reduce((sum, track) => sum + track + gap, 0);
+          return rtl ? [start - from - size, start - from] : [start + from, start + from + size];
+        });
+        const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
+        return [...root.querySelectorAll<HTMLElement>(':scope > [data-area] > [data-fill]')].map(
+          (cut) => {
+            const own = cut.getBoundingClientRect();
+            const slab = (cut.parentElement as HTMLElement).getBoundingClientRect();
+            return {
+              area: (cut.parentElement as HTMLElement).dataset.area,
+              corner: cut.dataset.corner,
+              inside:
+                own.left >= slab.left - 0.5 &&
+                own.right <= slab.right + 0.5 &&
+                own.top >= slab.top - 0.5 &&
+                own.bottom <= slab.bottom + 0.5,
+              onTrack: lines.some(
+                ([left, right]) => near(own.left, left) && near(own.right, right)
+              ),
+            };
+          }
+        );
+      });
+      expect(pockets.map(({ area, corner }) => ({ area, corner }))).toEqual(fills);
+      for (const pocket of pockets) {
+        expect(pocket).toMatchObject({ inside: true, onTrack: true });
+      }
+    });
+
+    test(`${sheet.section}: a focused card's ring shows whole inside its pocket`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await open(page, route);
+      const node = sheetAt(page, index);
+      const cuts = node.locator(':scope > [data-area] > [data-fill]');
+      let checked = 0;
+      for (let at = 0; at < (await cuts.count()); at += 1) {
+        /* A pocket whose read is empty prints its note, and holds no card to focus. */
+        const control = cuts.nth(at).locator('li a[href], li button').first();
+        if ((await control.count()) === 0) continue;
+        checked += 1;
+        await control.scrollIntoViewIfNeeded();
+        /* Reached by the keyboard, so the ring is the focus-visible one. */
+        await control.focus();
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Shift+Tab');
+        await expect(control).toBeFocused();
+        const ring = await control.evaluate((element) => {
+          const style = getComputedStyle(element);
+          const grow = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+          const own = element.getBoundingClientRect();
+          const outline = {
+            left: own.left - grow,
+            right: own.right + grow,
+            top: own.top - grow,
+            bottom: own.bottom + grow,
+          };
+          const pocket = element.closest('[data-fill]') as HTMLElement;
+          /* Every box between the control and its pocket that clips must hold the ring. */
+          const clips: DOMRect[] = [pocket.getBoundingClientRect()];
+          for (let up = element.parentElement; up && up !== pocket; up = up.parentElement) {
+            if (getComputedStyle(up).overflowX !== 'visible')
+              clips.push(up.getBoundingClientRect());
+          }
+          return {
+            drawn: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0,
+            whole: clips.every(
+              (clip) =>
+                outline.left >= clip.left - 0.5 &&
+                outline.right <= clip.right + 0.5 &&
+                outline.top >= clip.top - 0.5 &&
+                outline.bottom <= clip.bottom + 0.5
+            ),
+          };
+        });
+        expect(ring).toEqual({ drawn: true, whole: true });
+      }
+      expect(checked, 'a pocket held a card to focus').toBeGreaterThan(0);
+    });
+
+    test(`${sheet.section}: a vertical wheel over a rail scrolls the page`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await open(page, route);
+      const node = sheetAt(page, index);
+      const rail = node.locator('[role="region"]:has(ol)').last();
+      await rail.scrollIntoViewIfNeeded();
+      /* Hydrated: the rail's carousel has measured its cards. */
+      await expect(rail.locator('ol')).toHaveAttribute('style', /transform/, { timeout: 20_000 });
+      const box = await rail.boundingBox();
+      if (!box) throw new Error('the rail has no box');
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      const room = await page.evaluate(
+        () => document.documentElement.scrollHeight - window.innerHeight - window.scrollY
+      );
+      const delta = room > 200 ? 200 : -200;
+      const before = await page.evaluate(() => window.scrollY);
+      const track = await rail
+        .locator('ol')
+        .evaluate((element) => getComputedStyle(element).transform);
+      await page.mouse.wheel(0, delta);
+      await expect
+        .poll(async () => Math.sign((await page.evaluate(() => window.scrollY)) - before))
+        .toBe(Math.sign(delta));
+      expect(
+        await rail.locator('ol').evaluate((element) => getComputedStyle(element).transform)
+      ).toBe(track);
+    });
+
+    test(`${sheet.section}: whole just above the collapse width, stacked just below it`, async ({
+      page,
+    }) => {
+      await open(page, route);
+      /* A media query's rem is the initial font size, not the root's. */
+      const collapse = await page.evaluate((rem) => {
+        const probe = document.createElement('div');
+        probe.style.fontSize = 'initial';
+        document.body.append(probe);
+        const px = parseFloat(getComputedStyle(probe).fontSize) * rem;
+        probe.remove();
+        return px;
+      }, collapseRem);
+      for (const [width, stacked] of [
+        [Math.floor(collapse) + 1, false],
+        [Math.floor(collapse) - 1, true],
+      ] as const) {
+        await page.setViewportSize({ width, height: 900 });
+        const layout = await sheetAt(page, index).evaluate((root) => {
+          const tiles = [...root.querySelectorAll<HTMLElement>(':scope > [data-area]')];
+          const tops = tiles.map((tile) => {
+            const box = tile.getBoundingClientRect();
+            return { top: box.top, bottom: box.bottom };
+          });
+          /* Whole either way: the sheet on the screen, each pocket in its
+             slab, and nothing spilling out of a tile that is not a plate. */
+          const width = document.documentElement.clientWidth;
+          const sheetBox = root.getBoundingClientRect();
+          const within = (inner: DOMRect, outer: DOMRect) =>
+            inner.left >= outer.left - 0.5 &&
+            inner.right <= outer.right + 0.5 &&
+            inner.top >= outer.top - 0.5 &&
+            inner.bottom <= outer.bottom + 0.5;
+          const faults = [
+            ...(sheetBox.left < -0.5 || sheetBox.right > width + 0.5 ? ['sheet'] : []),
+            ...tiles.flatMap((tile) => [
+              ...[...tile.querySelectorAll(':scope > [data-fill]')]
+                .filter((cut) => !within(cut.getBoundingClientRect(), tile.getBoundingClientRect()))
+                .map(() => `${tile.dataset.area} pocket`),
+              ...(tile.dataset.kind !== 'media' &&
+              (tile.scrollWidth > tile.clientWidth + 1 || tile.scrollHeight > tile.clientHeight + 1)
+                ? [tile.dataset.area ?? '?']
+                : []),
+            ]),
+          ];
+          return {
+            areas: getComputedStyle(root).gridTemplateAreas,
+            inOrder: tops.every((tile, at) => at === 0 || tile.top >= (tops[at - 1]?.bottom ?? 0)),
+            faults,
+          };
+        });
+        expect(layout.areas === 'none', `${width}px stacked`).toBe(stacked);
+        expect(layout.inOrder, `${width}px one tile per row`).toBe(stacked);
+        expect(layout.faults, `${width}px whole`).toEqual([]);
+      }
+    });
+
+    test(`${sheet.section}: a rail's keys move it and keep the focus, passing it on at an end`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await open(page, route);
+      const node = sheetAt(page, index);
+      const keys = node.locator(':scope > [data-area] > [data-corner] button:not([aria-pressed])');
+      if ((await keys.count()) < 2) test.skip(true, 'no rail with keys holds cards');
+      const [back, on] = [keys.first(), keys.last()];
+      const rail = node.locator('[role="region"]:has(ol)').last();
+      await rail.scrollIntoViewIfNeeded();
+      await expect(on).toBeEnabled({ timeout: 20_000 });
+      await expect(back).toBeDisabled();
+      const transform = () => rail.locator('ol').evaluate((element) => element.style.transform);
+      const start = await transform();
+      await on.focus();
+      await page.keyboard.press('Enter');
+      await expect(on).toBeFocused();
+      await expect.poll(transform).not.toBe(start);
+      await expect(back).toBeEnabled();
+      /* One card back reaches the start: the back key ends, and the focus passes on. */
+      await back.focus();
+      await page.keyboard.press('Enter');
+      await expect(back).toBeDisabled();
+      await expect(on).toBeFocused();
+    });
+
+    test(`${sheet.section}: a reorder keeps the focused card focused and in view`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await open(page, route);
+      const node = sheetAt(page, index);
+      const order = node.locator('[role="group"] > button[aria-pressed]');
+      if ((await order.count()) === 0) test.skip(true, 'no order to change');
+      const rail = node.locator('[role="region"]:has(ol)').last();
+      await rail.scrollIntoViewIfNeeded();
+      await expect(rail.locator('ol')).toHaveAttribute('style', /transform/, { timeout: 20_000 });
+      const card = rail.locator('li[data-rail-key]').nth(1);
+      const key = await card.getAttribute('data-rail-key');
+      const link = card.locator('a[href]').first();
+      await link.focus();
+      /* Press another order without taking the focus from the card. */
+      const pressed = await order.evaluateAll((buttons) =>
+        buttons.map((button) => button.getAttribute('aria-pressed'))
+      );
+      const other = order.nth(pressed.indexOf('false'));
+      await other.evaluate((button) => (button as HTMLButtonElement).click());
+      await expect(other).toHaveAttribute('aria-pressed', 'true');
+      const held = rail.locator(`li[data-rail-key="${key}"] a[href]`).first();
+      await expect(held).toBeFocused();
+      await expect
+        .poll(() =>
+          held.evaluate((element) => {
+            const own = (element.closest('li') as HTMLElement).getBoundingClientRect();
+            const view = (
+              element.closest('[role="region"] > *') as HTMLElement
+            ).getBoundingClientRect();
+            return own.left >= view.left - 0.5 && own.right <= view.right + 0.5;
+          })
+        )
+        .toBe(true);
+    });
+  }
 });

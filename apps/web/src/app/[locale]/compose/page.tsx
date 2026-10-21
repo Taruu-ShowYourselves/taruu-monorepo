@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { COMPOSE_COPY } from '@sync/civic/press/Compose.copy';
 import {
   appearancesOf,
-  catalogueOf,
   COMPOSE_SOURCES,
+  composerCatalogue,
   ORDER_PARAM,
   PAGE_PATHS,
   parseOrder,
@@ -30,8 +30,8 @@ interface ComposePageProps {
 /**
  * /compose - the home composer (docs/HOME_COMPOSER.md): every piece the
  * compared pages print, each once and live, grouped by the pages that print
- * it; a selection in order, docked under them; and the preview window that
- * prints the selection as a page.
+ * it, then every piece no page prints yet; a selection in order, docked
+ * under them; and the preview window that prints the selection as a page.
  */
 export default async function ComposePage({ params, searchParams }: ComposePageProps) {
   const [{ locale }, query] = await Promise.all([params, searchParams]);
@@ -51,21 +51,27 @@ export default async function ComposePage({ params, searchParams }: ComposePageP
           <Lede>{t.lede}</Lede>
         </header>
 
-        {catalogueOf(COMPOSE_SOURCES).map((group) => (
+        {composerCatalogue(COMPOSE_SOURCES).map((group) => (
           <div
             key={group.pages.join(' ')}
             className={styles.group}
             data-pages={group.pages.join(' ')}
           >
             <div className={styles.groupHead}>
-              <Kicker>{t.printedBy}</Kicker>
-              <ul className={styles.chips}>
-                {group.pages.map((page) => (
-                  <li key={page} className={styles.chip}>
-                    <bdi>{PAGE_PATHS[page]}</bdi>
-                  </li>
-                ))}
-              </ul>
+              {group.pages.length === 0 ? (
+                <Kicker>{t.unplaced}</Kicker>
+              ) : (
+                <>
+                  <Kicker>{t.printedBy}</Kicker>
+                  <ul className={styles.chips}>
+                    {group.pages.map((page) => (
+                      <li key={page} className={styles.chip}>
+                        <bdi>{PAGE_PATHS[page]}</bdi>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </div>
             {group.pieces.map((piece) => (
               <ComposeFrame
