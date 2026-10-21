@@ -478,7 +478,7 @@ print, after the contract they answer to:
 4. `locality-desk`: one client desk, four faces. Done (56fb8b4).
 5. `consensus-desk`: two scopes, the open stream and its ballots. Done (c126d4f).
 6. `national-board`: the board of §3.6, printed on the composer under
-   "not on a page yet" for the owner to place.
+   "not on a page yet" for the owner to place. Done (fb4d319).
 
 The site's wire capture is rerun on the five sheets (docs/SITE_BENTO.md
 §7, at d529720). The film's captures, which show the desks, are retaken
