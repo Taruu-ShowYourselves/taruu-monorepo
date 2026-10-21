@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
+import { isComposePath } from '@sync/civic/press/home-running-order';
 
 /**
  * Cross-site GA4 auto-instrumentation (the base gtag tag is already in the
@@ -18,7 +19,7 @@ export function AnalyticsEvents() {
   // as (not set) in GA4.
   useEffect(() => {
     const g = (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag;
-    if (!g) return;
+    if (!g || isComposePath(pathname ?? '')) return;
     const id = requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         g('event', 'page_view', {
@@ -33,7 +34,10 @@ export function AnalyticsEvents() {
 
   useEffect(() => {
     const w = window as unknown as { gtag?: (...a: unknown[]) => void };
+    // The home composer is an editor's tool (docs/HOME_COMPOSER.md); what is
+    // done there is never recorded as readership.
     const track = (name: string, params?: Record<string, unknown>) => {
+      if (isComposePath(window.location.pathname)) return;
       try {
         w.gtag?.('event', name, params || {});
       } catch {

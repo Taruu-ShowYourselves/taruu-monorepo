@@ -7,6 +7,7 @@ import {
   municipalityFromCoords,
   municipalityFromText,
 } from '@sync/shared';
+import { isComposePath } from '@sync/civic/press/home-running-order';
 import { NewsButton } from '@/components/press/NewsButton';
 import { useAuth } from '@/providers/AuthProvider';
 import type { Locale } from '@/lib/i18n';
@@ -106,6 +107,10 @@ const AUTH_DESK_PATH = /^\/(?:[a-z]{2}\/)?(?:sign-in|sign-up|onboarding)(?:\/|$)
    LocalityDesk and stands the gate down through [data-locality-gate] below. */
 const VARIANT_DOOR_PATH = /^\/(?:[a-z]{2}\/)?[1-9]$/;
 
+/* The home composer and its preview (docs/HOME_COMPOSER.md) are an editor's
+   tool, and whether the preview prints the locality desk changes with every
+   pick; the gate stands down there rather than follow the selection. */
+
 /**
  * GeoGate - the geo-first entry prompt. The platform is municipal: without
  * knowing the reader's town we can't open the right board. Shown once per
@@ -123,7 +128,11 @@ export function GeoGate({ locale = 'he' }: { locale?: Locale }) {
 
   useEffect(() => {
     if (isLoading || isAuthenticated) return;
-    if (AUTH_DESK_PATH.test(pathname ?? '') || VARIANT_DOOR_PATH.test(pathname ?? '')) {
+    if (
+      AUTH_DESK_PATH.test(pathname ?? '') ||
+      VARIANT_DOOR_PATH.test(pathname ?? '') ||
+      isComposePath(pathname ?? '')
+    ) {
       // The component outlives client navigations; an already-open gate must
       // also stand down when a redirect lands the reader on an auth desk.
       setState('closed');
