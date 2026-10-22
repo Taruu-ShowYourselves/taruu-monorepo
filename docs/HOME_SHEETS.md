@@ -495,7 +495,7 @@ print, after the contract they answer to:
    owner to place. Done (fb4d319).
 7. The home's order: the owner's, from the composer (`opening-notch`,
    `national-board`, `claim`, `map-desk`), with each page's census
-   marked from its order (`sectionsOf`).
+   marked from its order (`sectionsOf`). Done (2b144d2).
 
 The site's wire capture is rerun on the five sheets (docs/SITE_BENTO.md
 §7, at d529720). The film's captures, which show the desks, are retaken
