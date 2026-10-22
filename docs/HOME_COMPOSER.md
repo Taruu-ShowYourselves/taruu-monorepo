@@ -14,8 +14,8 @@ Comparing them means switching tabs and holding the sections in
 memory, and trying a new order should not mean editing a page.
 
 The population is every *piece* a home page can print: the two
-openings, the film and the five desk sheets today, plus whatever
-opening or sheet a later study adds. A piece's provenance (which page
+openings, the film, the five desk sheets and the national status board
+today, plus whatever opening or sheet a later study adds. A piece's provenance (which page
 prints it, at which position) follows from the page orders and is never
 written down a second time.
 
@@ -35,8 +35,10 @@ One table, three readers.
    group printed by no page), `parseOrder` and
    `serializeOrder` for the `?s=` query (unknown ids and repeats
    dropped). The desk ids are `HomeSection` names from
-   `@sync/civic/press/home-sections`, so the analytics census and the
-   table cannot disagree.
+   `@sync/civic/press/home-sections`, and `SECTIONS_OF` names the census
+   sections each piece marks (an opening is `opening`, the tabbed desk its
+   block and its national panel, the film none), so a page's census is
+   its order's (`sectionsOf`) and a pasted order changes both at once.
 2. **The renderer** (`components/press/home/RunningOrder.tsx`, server):
    `HomePiece` maps an id to its component; each piece makes its own
    reads, which are React-cached, so a page pays for each read once.
@@ -46,10 +48,10 @@ One table, three readers.
 3. **The composer** (`/[locale]/compose`, never indexed): every piece of
    the catalogue for `home` and `bento-notch`, printed once at full
    size inside a frame that names it, says where each page prints it
-   (`/ · 3`, `/bento/notch · 2`) and selects it; last, under "not on a
-   page yet", every piece no page prints, a sheet built before its place
-   is chosen (the national status board, docs/HOME_SHEETS.md §3.6), so
-   it is placed from here. A strip docked under
+   (`/ · 3`, `/bento/notch · 2`) and selects it; last, under "printed
+   by neither", every piece neither compared page prints (the triptych
+   opening, which its own study prints, and the film), so any piece can
+   be placed from here. A strip docked under
    the catalogue holds the selection in order: drag to reorder
    (framer-motion `Reorder`), arrow buttons for the keyboard, remove,
    clear, copy the order, open the preview. A drag moves the strip as it
@@ -98,8 +100,8 @@ written to the database.
 `tests/e2e/home-composer.spec.ts`, on a production build:
 
 - C1: the composer prints one frame per piece of its catalogue
-  (`composerCatalogue`), in its order, the unplaced last; each desk
-  frame holds its piece's `data-section`; the chips
+  (`composerCatalogue`), in its order, the unplaced last; each frame
+  holds its piece's census sections (`SECTIONS_OF`); the chips
   match `appearancesOf`; no id repeats; no hydration warning. A preview
   that does not print the locality desk shows no GeoGate modal.
 - C2: selecting three pieces and opening the preview prints those three
@@ -120,3 +122,4 @@ query's round trip.
 | Reviewer | Scope | Date | Status |
 | -------- | ----- | ---- | ------ |
 | codex (gpt-6-astra) | §2 shape, §3 rules, §4 acceptance | 2026-10-21 | incorporated |
+| codex (gpt-6-astra) | §2 a running order's census (`SECTIONS_OF`, `sectionsOf`) beside the canvas's page, §4 the frames' census | 2026-10-22 | incorporated |

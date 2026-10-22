@@ -1,4 +1,5 @@
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { homeSectionAttr } from '@sync/civic/press/home-sections';
 import { MASTHEAD_COPY } from '@sync/civic/press/Masthead.copy';
 import { OPENING_COPY, plainOf } from '@sync/civic/press/thesisBeats';
 import type { BentoFigures } from '@/lib/home-bento';
@@ -27,7 +28,12 @@ export function BentoNotch({ locale, figures }: BentoNotchProps) {
   const opening = OPENING_COPY[locale];
 
   return (
-    <Sheet composition="notch" height="opening" label={plainOf(opening.headline)}>
+    <Sheet
+      composition="notch"
+      height="opening"
+      label={plainOf(opening.headline)}
+      data-section={homeSectionAttr('opening')}
+    >
       <Tile area="slab" kind="media" mark={1}>
         <RisoField src={fieldSrcOf(t.slab.src, t.slab.alt)} alt={t.slab.alt} />
         <Notch corner="bottom-start" mark={2}>

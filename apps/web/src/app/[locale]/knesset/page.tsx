@@ -5,6 +5,7 @@ import { KNESSET_SCOPE, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { CIVIC_KNESSET_COPY } from '@sync/civic/press/CivicKnesset.copy';
 import { KNESSET_AGENDA_COPY } from '@sync/civic/press/KnessetAgenda.copy';
+import { MUNICIPAL_ANCHOR } from '@sync/civic/press/national-board';
 import { countOf } from '@sync/civic/living-consensus/civic-format';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { fieldSrcOf } from '@/components/press/bento/field-src';
@@ -215,7 +216,7 @@ export default async function KnessetPage({ params }: KnessetPageProps) {
         ) : (
           <Tile area="c" kind="ink" mark={5} className={styles.sitting}>
             <Lede>{hasContent ? t.agendaLede : t.noticeNote}</Lede>
-            <Link href={navHref(locale, '#consensus-desk')} className={styles.inkLink}>
+            <Link href={navHref(locale, `#${MUNICIPAL_ANCHOR}`)} className={styles.inkLink}>
               {t.backLink}
               <Arrow />
             </Link>
@@ -236,7 +237,7 @@ export default async function KnessetPage({ params }: KnessetPageProps) {
           </Tile>
 
           <Tile area="foot" kind="paper" mark={3} className={styles.foot}>
-            <Cta href={navHref(locale, '#consensus-desk')} tone="secondary" onward>
+            <Cta href={navHref(locale, `#${MUNICIPAL_ANCHOR}`)} tone="secondary" onward>
               {t.backLink}
             </Cta>
             <Cta href={WHATSAPP_FOUNDERS_LINK} external onward>

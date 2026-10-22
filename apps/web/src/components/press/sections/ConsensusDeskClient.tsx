@@ -81,10 +81,10 @@ interface ConsensusDeskClientProps {
    *
    * The intro's legitimacy beat hangs the real carousel behind its copy, which
    * puts a second one in the document. The page's landmarks have to stay
-   * singular: `#consensus-desk` is what the Knesset page links back to, and
-   * `[data-nav-reveal]` is the element the masthead waits for before pinning
-   * its nav. A decorative copy that answered to either would take both, and it
-   * sits at the very top of the page.
+   * singular: `#consensus-desk` is the desk's anchor, and `[data-nav-reveal]`
+   * is the element the masthead waits for before pinning its nav. A decorative
+   * copy that answered to either would take both, and it sits at the very top
+   * of the page.
    */
   decorative?: boolean;
   /** Scenery that moves: keep the decorative river's drift running. */

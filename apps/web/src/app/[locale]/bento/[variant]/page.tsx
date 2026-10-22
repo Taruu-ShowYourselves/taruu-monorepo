@@ -16,13 +16,13 @@ export function generateStaticParams() {
   return BENTO_VARIANTS.map((variant) => ({ variant }));
 }
 
-// Previews of the home's opening screen in each composition; never indexed.
+// Previews of an opening screen in each composition, over the desks; never indexed.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 /**
- * /bento/{triptych|notch} - the home's opening in one composition
- * (docs/HOME_BENTO_STUDY.md, docs/SITE_BENTO.md §2), then the home's own
- * desks, so each can be judged as it would ship. Each variant's order is the
+ * /bento/{triptych|notch} - an opening in one composition
+ * (docs/HOME_BENTO_STUDY.md, docs/SITE_BENTO.md §2), then the desks, so
+ * each can be judged as it would ship. Each variant's order is the
  * table's (`RUNNING_ORDERS`, docs/HOME_COMPOSER.md).
  */
 export default async function BentoPreviewPage({ params }: BentoPreviewProps) {

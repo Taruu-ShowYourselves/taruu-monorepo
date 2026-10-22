@@ -1,11 +1,12 @@
 # The home's sheets under the opening
 
-The home opens with the paper's reminder (docs/SITE_BENTO_LIVE.md §4) and
-the film (docs/SITE_BENTO.md §4.3). Under them run five desks: the topics
-on the table, the reader's town, how to take part, the score, and the live
-map. This document sets each desk as a bento sheet in its own composition,
-after the PillarCap wireframe's primitives, and is the target the build
-answers to.
+The home prints its running order (`RUNNING_ORDERS.home`,
+docs/HOME_COMPOSER.md): under the notched opening, the national status
+board, the score and the live map. The bento studies print five desks
+under their openings: the topics on the table, the reader's town, how to
+take part, the score, and the live map. This document sets each desk, and
+the board, as a bento sheet in its own composition, after the PillarCap
+wireframe's primitives, and is the target the build answers to.
 
 ## 1. The problem
 
@@ -69,9 +70,10 @@ what it carries. Three things read it:
   (`Bento.module.css`). Its geometry approximates the kit's (a row the kit
   sizes by content is drawn at a floor); the areas, kinds, notches and
   numbers are exact, and those are what the oracle checks.
-- `apps/web/tests/e2e/home-sheets.spec.ts` holds the home to it, in the
-  home's running order, and a sheet no page prints on the composer's
-  preview of it alone (§6).
+- `apps/web/tests/e2e/home-sheets.spec.ts` holds each sheet to it where
+  it prints: the home's in the home's running order, a sheet the home
+  does not print on the first page that does, and a sheet no page prints
+  on the composer's preview of it alone (§6).
 - This document, which states what the table does not: the reads, the
   behaviour each desk keeps, and the rules.
 
@@ -92,7 +94,7 @@ and a row below, on the sheet's own columns (subgrid), and a notch with a
 A row marked `cutsInFlow` takes its other tiles' notches into their flow
 at their corners at every width, as its block does in the kit. A row
 names its `piece` where the running order's id is not its census name
-(the opening's `opening-triptych`). The drawing collapses at the kit's
+(the openings' `opening-triptych` and `opening-notch`). The drawing collapses at the kit's
 own width, read from its stylesheet.
 
 A region's number is its place in reading order. Under 60rem a sheet
@@ -109,18 +111,28 @@ its tiles without a provider.
 
 ## 3. The sheets
 
-The running order and its compositions; no two neighbours share one:
+The home's running order and its compositions; no two neighbours share
+one:
 
 | # | Section | Composition | Status |
 | - | ------- | ----------- | ------ |
-| 1 | `opening` | `triptych` | unchanged |
-| 2 | `film` | `notch` | unchanged |
-| 3 | `consensus-desk` | `ribbon` | recomposed |
-| 4 | `locality-desk` | `split` | recomposed |
-| 5 | `join` | `mosaic` | recomposed |
-| 6 | `claim` | `column` | recomposed |
-| 7 | `map-desk` | `notch` | recomposed |
-| · | `national-board` | `board` | built (§3.6), on no page yet; its place in the order is chosen in the composer |
+| 1 | `opening` (`opening-notch`) | `notch` | unchanged |
+| 2 | `national-board` | `board` | built (§3.6) |
+| 3 | `claim` | `column` | recomposed |
+| 4 | `map-desk` | `notch` | recomposed |
+
+The bento studies print the desks under their own openings, in this
+order; the film prints on no page, and the composer can place it:
+
+| # | Section | Composition | Status |
+| - | ------- | ----------- | ------ |
+| 1 | `opening` (`opening-triptych`, `opening-notch`) | `triptych`, `notch` | unchanged |
+| 2 | `consensus-desk` | `ribbon` | recomposed |
+| 3 | `locality-desk` | `split` | recomposed |
+| 4 | `join` | `mosaic` | recomposed |
+| 5 | `claim` | `column` | recomposed |
+| 6 | `map-desk` | `notch` | recomposed |
+| · | `film` | `notch` | unchanged, on no page |
 
 ### 3.1 `consensus-desk`: `ribbon`
 
@@ -418,7 +430,8 @@ The parts, by the layer that owns each:
 - The pure parts (`@sync/civic/press/national-board.ts`, unit-tested):
   each state's count of towns, the state the rail opens on, the towns in
   a state's order, each state's most, and a meter's lit dots at
-  `NATIONAL_BOARD.meterDots`.
+  `NATIONAL_BOARD.meterDots`; and the municipal half's anchor
+  (`MUNICIPAL_ANCHOR`), which the half's head carries (`Tile`'s `id`).
 - The copy (`@sync/civic/press/NationalBoard.copy.ts`, both editions;
   the clock's words beside the ledger's, in `Ledger.copy.ts`).
 - The sheet: `home/NationalBoard.tsx` on the server makes the reads,
@@ -427,18 +440,17 @@ The parts, by the layer that owns each:
   on the client holds the order control, the ledger's live parts and
   the rails.
 - The table: `national-board` in `HOME_PIECES` and the renderer's
-  pieces, named in `Compose.copy.ts`. The composer catalogues a piece
-  no compared page prints as not on a page yet (`composerCatalogue`,
-  `unplacedOf`), so the owner places the board from there; it joins
-  `HOME_SECTIONS`, the census the canvas reads, and takes its
-  `data-section`, when it is placed on the home.
+  pieces, named in `Compose.copy.ts`, second in `RUNNING_ORDERS.home`,
+  after the opening, where the owner placed it from the composer. Its
+  root marks its census section, `national-board` (`SECTIONS_OF`); the
+  canvas has no sheet for it yet, so A7 reports it missing there until
+  the canvas has one.
 - The wire table and the oracle: the row is marked `cutsInFlow` and
   holds no grid, the kit's block holding it; the drawing reads a
   composition's floor from its block, as the kit sets it. The oracle
-  checks the sheets the home prints in `RUNNING_ORDERS.home`'s order, a
-  row naming its piece where the piece's id is not its census name, and
-  a sheet no page prints on the composer's preview of it alone; H7 holds
-  the pockets, the rails' focus and wheel, and the collapse.
+  checks each sheet where it prints (§6), a row naming its piece where
+  the piece's id is not its census name; H7 holds the pockets, the
+  rails' focus and wheel, and the collapse.
 
 ## 4. Rules
 
@@ -464,7 +476,9 @@ The parts, by the layer that owns each:
 - The runtime hooks stay where they are read: `data-section`
   (analytics, the canvas census), `data-locality-gate` (the GeoGate),
   `data-nav-reveal` (the masthead), `data-thesis-metric` (the intro),
-  `#knesset-desk`.
+  `#knesset-desk`, and `#municipal-board` (`MUNICIPAL_ANCHOR`, the board's
+  municipal half, where the Knesset page's way to the municipal topics
+  lands).
 
 ## 5. Order of work
 
@@ -477,8 +491,11 @@ print, after the contract they answer to:
 3. `map-desk`: one client desk, one read. Done (ccb3002).
 4. `locality-desk`: one client desk, four faces. Done (56fb8b4).
 5. `consensus-desk`: two scopes, the open stream and its ballots. Done (c126d4f).
-6. `national-board`: the board of §3.6, printed on the composer under
-   "not on a page yet" for the owner to place. Done (fb4d319).
+6. `national-board`: the board of §3.6, offered on the composer for the
+   owner to place. Done (fb4d319).
+7. The home's order: the owner's, from the composer (`opening-notch`,
+   `national-board`, `claim`, `map-desk`), with each page's census
+   marked from its order (`sectionsOf`).
 
 The site's wire capture is rerun on the five sheets (docs/SITE_BENTO.md
 §7, at d529720). The film's captures, which show the desks, are retaken
@@ -491,22 +508,29 @@ next.
 | #  | Check |
 | -- | ----- |
 | H1 | The home's sheets follow its running order (`RUNNING_ORDERS.home`) and the table's compositions |
-| H2 | Each recomposed sheet's tiles carry exactly the table's areas and kinds, and its notches the table's host, corner and number; in the wire print each shows its number. A sheet no page prints is held on the composer's preview of it alone, here and in H3 |
+| H2 | Each recomposed sheet's tiles carry exactly the table's areas and kinds, and its notches the table's host, corner and number; in the wire print each shows its number. A sheet is held where it prints: on the home in its order, on the first page that prints it when the home does not, and on the composer's preview of it alone when no page does, here and in H3 |
 | H3 | At 390 px no sheet overflows, nothing is clipped inside a tile, and the tiles stack in the table's reading order |
 | H4 | No figure on the home is stamped as a demonstration |
-| H5 | The runtime hooks of §4 work: the sections analytics observes are found, `#knesset-desk` opens the national scope (its panel shown and not inert), the editions answer the tabs keyboard and the hidden one is inert, the locality desk stands the gate down |
+| H5 | The runtime hooks of §4 work: each page's `[data-section]` census is its running order's (`sectionsOf`), in order; where the tabbed desk prints, `#knesset-desk` opens the national scope (its panel shown and not inert) and the editions answer the tabs keyboard, the hidden one inert; where the locality desk prints, it stands the gate down |
 | H6 | What the live record cannot show today (open topics, a failed read, measured scores, each locality face) is held by unit tests of the pure parts and the desks' own states |
 | H7 | A sheet with pockets (§3.6): at 1440 each pocket inside its slab and on its track's line; a focused card's ring whole inside its pocket; a vertical wheel over a rail scrolls the page; the sheet whole just above the kit's collapse width and stacked just below it |
 
 ## 7. Open questions
 
 - Whether the Knesset's and the councils' plates are the right fields
-  for the board's slabs, and where the board runs in the home's order,
-  are the owner's calls; the order is set in the composer once the board
-  is built.
+  for the board's slabs is the owner's call.
+- The home does not print the locality desk, so a reader with no town is
+  asked by the site's GeoGate modal there, as on any page without the
+  desk. Whether the home asks in its own flow again (the desk, or the
+  board's town finder) is the owner's call.
+- The canvas composes its own page (`HOME_SECTIONS`): the desks the home
+  does not print, and no board. Whether it follows the home's running
+  order (its page then `sectionsOf(RUNNING_ORDERS.home)`, its board sheet
+  built) is decided on the canvas's branch; A7 reports the difference
+  until then.
 
-- The map desk draws the country a second time, after the opening's
-  hero. It stays as the index of towns with an open topic; whether the
+- On the triptych study the map desk draws the country a second time,
+  after the opening's hero. It stays as the index of towns with an open topic; whether the
   opening's map should take its docket instead is the owner's call.
 - The film is cut from captures of the desks as they print today; it is
   retaken once the sheets land (§5).
@@ -531,3 +555,4 @@ next.
 | codex (gpt-6-astra) | §3.1 the consensus sheet: scopes, tablist and panels, per-edition tallies, the stream in a tile | 2026-10-08 | incorporated |
 | codex (gpt-6-astra) | §3.6 the national board: its composition and pockets, its reads and their windows, the rail's drag, keys and motion, and the wire renderer's proposed rows | 2026-10-21 | incorporated |
 | codex (gpt-6-astra) | §3.6 the board as built: the kit's parts, the live and edition figures and their failures, the rails' focus, the stage rules, the wire's floor and the oracle | 2026-10-21 | incorporated |
+| codex (gpt-6-astra) | §3 and §6 the home's order: each piece's census sections, each page's census from its order, where each sheet is checked, the canvas's page | 2026-10-22 | incorporated |

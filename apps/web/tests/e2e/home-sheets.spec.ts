@@ -8,7 +8,15 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { RUNNING_ORDERS } from '@sync/civic/press/home-running-order';
+import {
+  isHomePiece,
+  PAGE_PATHS,
+  RUNNING_ORDERS,
+  sectionsOf,
+  type HomePiece,
+} from '@sync/civic/press/home-running-order';
+import { standGateDown } from './locality-gate';
+import { PAGES, printedAt } from './printed-at';
 
 interface Region {
   readonly area: string;
@@ -51,20 +59,26 @@ const rowOf = (piece: string): SheetRow => {
 /** The sheets the home prints, in its running order. */
 const onPage = RUNNING_ORDERS.home.map(rowOf);
 
-/** Where a sheet is checked: the home, or the composer's preview of it alone when no page prints it. */
+/** A row's piece as the running orders name it; a stranger is the table's fault and fails loudly. */
+const pieceIn = (row: SheetRow): HomePiece => {
+  const piece = pieceOf(row);
+  if (!isHomePiece(piece)) throw new Error(`sheets.json: no running order knows ${piece}`);
+  return piece;
+};
+
+/**
+ * Where a sheet is checked: the first page that prints it, the home first,
+ * at its place there; or the composer's preview of it alone when no page does.
+ */
 interface Placed {
   readonly sheet: SheetRow;
   readonly route: string;
   readonly index: number;
 }
 
-const printedAnywhere: ReadonlySet<string> = new Set(Object.values(RUNNING_ORDERS).flat());
-const placed: readonly Placed[] = [
-  ...onPage.map((sheet, index) => ({ sheet, route: '/', index })),
-  ...table.sheets
-    .filter((sheet) => !sheet.proposed && !printedAnywhere.has(pieceOf(sheet)))
-    .map((sheet) => ({ sheet, route: `/compose/preview?s=${pieceOf(sheet)}`, index: 0 })),
-];
+const placed: readonly Placed[] = table.sheets
+  .filter((sheet) => !sheet.proposed)
+  .map((sheet) => ({ sheet, ...printedAt(pieceIn(sheet)) }));
 
 /** The stamp a demonstration score carries, in both editions, from its copy module. */
 const demoStamps = [
@@ -79,6 +93,10 @@ const sheetAt = (page: Page, index: number): Locator =>
   page.locator('main[data-page] > section').nth(index);
 
 const open = (page: Page, route: string) => page.goto(route, { waitUntil: 'domcontentloaded' });
+
+test.beforeEach(async ({ page }) => {
+  await standGateDown(page);
+});
 
 /**
  * The consensus sheet, once its tabs answer: the tablist is `aria-busy`
@@ -200,22 +218,20 @@ test.describe('H4 no sample value', () => {
 });
 
 test.describe('H5 the runtime hooks', () => {
-  test('the sections analytics and the canvas census read are on the page', async ({ page }) => {
-    await open(page, '/');
-    for (const section of [
-      'consensus-desk',
-      'knesset-desk',
-      'locality-desk',
-      'join',
-      'claim',
-      'map-desk',
-    ]) {
-      await expect(page.locator(`[data-section="${section}"]`).first()).toBeAttached();
-    }
-  });
+  for (const name of PAGES) {
+    test(`${PAGE_PATHS[name]}: the census analytics and the canvas read is its running order's`, async ({
+      page,
+    }) => {
+      await open(page, PAGE_PATHS[name]);
+      const census = await page
+        .locator('main[data-page] [data-section]')
+        .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-section')));
+      expect(census).toEqual(sectionsOf(RUNNING_ORDERS[name]));
+    });
+  }
 
   test('#knesset-desk opens the national scope', async ({ page }) => {
-    await open(page, '/#knesset-desk');
+    await open(page, `${printedAt('consensus-desk').route}#knesset-desk`);
     const sheet = await consensusDesk(page);
     await expect(sheet.getByRole('tab', { selected: true })).toHaveAttribute('aria-controls', /.+/);
     const selected = sheet.getByRole('tab', { selected: true });
@@ -226,7 +242,7 @@ test.describe('H5 the runtime hooks', () => {
   });
 
   test('the editions answer the keyboard, and the hidden one holds no focus', async ({ page }) => {
-    await open(page, '/');
+    await open(page, printedAt('consensus-desk').route);
     const sheet = await consensusDesk(page);
     const first = sheet.getByRole('tab', { selected: true });
     const local = await first.getAttribute('aria-controls');
@@ -245,7 +261,7 @@ test.describe('H5 the runtime hooks', () => {
   });
 
   test('the locality desk stands the gate down', async ({ page }) => {
-    await open(page, '/');
+    await open(page, printedAt('locality-desk').route);
     await expect(page.locator('[data-locality-gate]').first()).toBeAttached();
   });
 });

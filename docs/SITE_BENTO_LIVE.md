@@ -185,7 +185,16 @@ proof of residence.
 
 ## 4. The hero
 
-The opening is the paper's reminder, as one `triptych` (owner, 2026-10-08):
+The home opens on the notched opening, in the order its owner chose in the
+composer (2026-10-22): the wordmark and "הפנקס הציבורי" cut into a riso plate
+of residents queueing at the square's voting board, the votes open now
+counted beside it with the way to them, and the reminder with the standfirst
+that says how a majority becomes a mandate. The national status board
+follows it (docs/HOME_SHEETS.md §3.6).
+
+The triptych opening sets the same reminder at a first screen's scale
+(owner, 2026-10-08); it prints on `/bento/triptych`, for the composer to
+place:
 
 - **Lead.** The reminder, "אנחנו כאן כדי להזכיר לרשויות שהן בשירות
   הציבור" (`OPENING_COPY`), the standfirst that says how a majority becomes
@@ -197,8 +206,8 @@ The opening is the paper's reminder, as one `triptych` (owner, 2026-10-08):
   open votes, authorities and registered residents (`bentoFigures`).
 
 The live ledger (its readout, its map of heard, closed and open towns, its
-dispatch) prints where the record is the subject: /explore, /how-it-works
-and the chrome's ticker.
+dispatch) prints where the record is the subject: the home's national status
+board, /explore, /how-it-works and the chrome's ticker.
 
 ## 5. Radius and grid
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOME_SECTIONS } from './home-sections';
+import { DESK_TABS, SECTION_NAMES } from './home-sections';
 import {
   appearancesOf,
   catalogueOf,
@@ -14,14 +14,43 @@ import {
   parseOrder,
   previewWindowName,
   RUNNING_ORDERS,
+  SECTIONS_OF,
+  sectionsOf,
   serializeOrder,
   sessionOf,
   unplacedOf,
 } from './home-running-order';
 
+const PAGES = Object.keys(RUNNING_ORDERS) as (keyof typeof RUNNING_ORDERS)[];
+
 describe("the home's running orders", () => {
-  it('names every desk by its census section', () => {
-    for (const desk of HOME_DESKS) expect(HOME_SECTIONS).toContain(desk);
+  it('names every desk by its census section, which the desk marks first', () => {
+    for (const desk of HOME_DESKS) {
+      expect(SECTION_NAMES).toContain(desk);
+      expect(SECTIONS_OF[desk][0]).toBe(desk);
+    }
+  });
+
+  it("marks each page's census in its running order, the tabbed desk with its national panel", () => {
+    expect(sectionsOf(RUNNING_ORDERS.home)).toEqual([
+      'opening',
+      'national-board',
+      'claim',
+      'map-desk',
+    ]);
+    expect(sectionsOf(RUNNING_ORDERS['bento-notch'])).toEqual([
+      'opening',
+      DESK_TABS.block,
+      DESK_TABS.panels.national,
+      'locality-desk',
+      'join',
+      'claim',
+      'map-desk',
+    ]);
+    for (const page of PAGES) {
+      const census = sectionsOf(RUNNING_ORDERS[page]);
+      expect(new Set(census).size).toBe(census.length);
+    }
   });
 
   it('prints only known pieces, each once per page', () => {
@@ -32,44 +61,43 @@ describe("the home's running orders", () => {
   });
 
   it('finds where each page prints a piece, counted from 1', () => {
-    expect(appearancesOf('consensus-desk', COMPOSE_SOURCES)).toEqual([
+    expect(appearancesOf('claim', COMPOSE_SOURCES)).toEqual([
       { page: 'home', position: 3 },
+      { page: 'bento-notch', position: 5 },
+    ]);
+    expect(appearancesOf('consensus-desk', COMPOSE_SOURCES)).toEqual([
       { page: 'bento-notch', position: 2 },
     ]);
-    expect(appearancesOf('film', COMPOSE_SOURCES)).toEqual([{ page: 'home', position: 2 }]);
-    expect(appearancesOf('opening-notch', ['home'])).toEqual([]);
+    expect(appearancesOf('film', COMPOSE_SOURCES)).toEqual([]);
   });
 
   it('catalogues each piece once, grouped by the pages that print it', () => {
     expect(catalogueOf(COMPOSE_SOURCES)).toEqual([
-      { pages: ['home'], pieces: ['opening-triptych', 'film'] },
-      { pages: ['home', 'bento-notch'], pieces: [...HOME_DESKS] },
-      { pages: ['bento-notch'], pieces: ['opening-notch'] },
+      { pages: ['home', 'bento-notch'], pieces: ['opening-notch', 'claim', 'map-desk'] },
+      { pages: ['home'], pieces: ['national-board'] },
+      { pages: ['bento-notch'], pieces: ['consensus-desk', 'locality-desk', 'join'] },
     ]);
   });
 
   it('holds the pieces no compared page prints as unplaced, and only those', () => {
-    expect(unplacedOf(COMPOSE_SOURCES)).toEqual(['national-board']);
-    const pages = Object.keys(RUNNING_ORDERS) as (keyof typeof RUNNING_ORDERS)[];
-    const printed: ReadonlySet<string> = new Set(pages.flatMap((page) => RUNNING_ORDERS[page]));
-    expect(unplacedOf(pages)).toEqual(HOME_PIECES.filter((piece) => !printed.has(piece)));
+    expect(unplacedOf(COMPOSE_SOURCES)).toEqual(['opening-triptych', 'film']);
+    const printed: ReadonlySet<string> = new Set(PAGES.flatMap((page) => RUNNING_ORDERS[page]));
+    expect(unplacedOf(PAGES)).toEqual(HOME_PIECES.filter((piece) => !printed.has(piece)));
   });
 
   it("ends the composer's catalogue with the unplaced, so it offers every piece once", () => {
     expect(composerCatalogue(COMPOSE_SOURCES)).toEqual([
       ...catalogueOf(COMPOSE_SOURCES),
-      { pages: [], pieces: ['national-board'] },
+      { pages: [], pieces: ['opening-triptych', 'film'] },
     ]);
     const offered = composerCatalogue(COMPOSE_SOURCES).flatMap((group) => group.pieces);
     expect([...offered].sort()).toEqual([...HOME_PIECES].sort());
-    const pages = Object.keys(RUNNING_ORDERS) as (keyof typeof RUNNING_ORDERS)[];
-    expect(composerCatalogue(pages).at(-1)?.pages).toEqual([]);
+    expect(composerCatalogue(PAGES).at(-1)?.pages).toEqual([]);
   });
 
   it('catalogues every piece of every page it is given', () => {
-    const pages = Object.keys(RUNNING_ORDERS) as (keyof typeof RUNNING_ORDERS)[];
-    const pieces = catalogueOf(pages).flatMap((group) => group.pieces);
-    expect(new Set(pieces)).toEqual(new Set(pages.flatMap((page) => RUNNING_ORDERS[page])));
+    const pieces = catalogueOf(PAGES).flatMap((group) => group.pieces);
+    expect(new Set(pieces)).toEqual(new Set(PAGES.flatMap((page) => RUNNING_ORDERS[page])));
     expect(new Set(pieces).size).toBe(pieces.length);
   });
 });

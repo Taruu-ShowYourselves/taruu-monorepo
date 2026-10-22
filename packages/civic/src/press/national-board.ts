@@ -22,6 +22,12 @@ export interface TownOrder {
   readonly opening: MarkState;
 }
 
+/**
+ * The anchor of the board's municipal half: where a link into the municipal
+ * topics lands, on the page that prints the board.
+ */
+export const MUNICIPAL_ANCHOR = 'municipal-board';
+
 export const townOrderOf = (towns: readonly LedgerTown[]): TownOrder => {
   const counts = legendOf(towns);
   return { counts, opening: leadStateOf(counts) ?? 'heard' };

@@ -9,8 +9,8 @@ import { FilmTile } from './FilmTile';
 import styles from './Home.module.css';
 
 /**
- * The home's second section (docs/SITE_BENTO.md §4.3): the product film, cut
- * from real captures of the running site, beside the three moves it shows.
+ * The product film (docs/SITE_BENTO.md §4.3), cut from real captures of the
+ * running site, beside the three moves it shows.
  * Each caption names what is on screen and opens the page it was taken from.
  */
 export function HomeFilm({ locale }: { readonly locale: Locale }) {

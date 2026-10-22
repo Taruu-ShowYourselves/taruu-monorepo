@@ -186,11 +186,13 @@ const COMPOSERS: Record<HomeSection, Composer>;
 const page = HOME_SECTIONS.flatMap((id) => COMPOSERS[id](ctx) ?? []);
 ```
 
-`HOME_SECTIONS` (`@sync/civic`) is the order on both faces (§13.7). The
-engine owns the page rules: sheets (100svh with the nav reserve), the desk
-sheet and its foot strip, the grid pass (§6), breakpoints, the slot's
-versions (§13.12), overlay roots (§10). A composer owns one section and reads
-the store through its bindings.
+`HOME_SECTIONS` (`@sync/civic`) is the canvas's page; the readable site
+prints each page's running order and marks its census (`sectionsOf`,
+docs/HOME_COMPOSER.md §2), and A7 holds the canvas's page to the readable
+home's (§13.7). The engine owns the page rules: sheets (100svh with the nav
+reserve), the desk sheet and its foot strip, the grid pass (§6),
+breakpoints, the slot's versions (§13.12), overlay roots (§10). A composer
+owns one section and reads the store through its bindings.
 
 **Stands:** the section list; the registry (`COMPOSERS` in `pages/home.ts`)
 with one file per section (`pages/sections/`) and the page rules they share

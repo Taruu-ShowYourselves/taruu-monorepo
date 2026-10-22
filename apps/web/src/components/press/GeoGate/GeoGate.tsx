@@ -103,8 +103,9 @@ const AUTH_DESK_PATH = /^\/(?:[a-z]{2}\/)?(?:sign-in|sign-up|onboarding)(?:\/|$)
 /* The homepage A/B arms (/1../4) for the same reason, and a sharper one: each
    arm exists to measure what a first-time reader does with the one ask it
    puts in front of them, and a modal that lands on top of that ask is
-   measured instead of it. The control at / is untouched - it mounts
-   LocalityDesk and stands the gate down through [data-locality-gate] below. */
+   measured instead of it. The control at / is not matched here: the gate
+   stands down there only where its running order prints LocalityDesk,
+   through [data-locality-gate] below. */
 const VARIANT_DOOR_PATH = /^\/(?:[a-z]{2}\/)?[1-9]$/;
 
 /* The home composer and its preview (docs/HOME_COMPOSER.md) are an editor's
@@ -141,8 +142,8 @@ export function GeoGate({ locale = 'he' }: { locale?: Locale }) {
     if (getStoredMunicipality() || isLocalityPromptDismissed()) return;
     /* A page that asks the question in its own flow asks it better: it can
        show what the answer changes, and it stays there to be changed again.
-       Where one is mounted (the homepage's LocalityDesk, between the desks)
-       this modal has nothing to add and would arrive on top of it. */
+       Where one is mounted (LocalityDesk, wherever a running order prints
+       it) this modal has nothing to add and would arrive on top of it. */
     if (document.querySelector('[data-locality-gate]')) return;
     setState((s) => (s === 'closed' ? 'open' : s));
   }, [isLoading, isAuthenticated, pathname]);

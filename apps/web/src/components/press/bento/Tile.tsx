@@ -55,6 +55,8 @@ interface TileProps {
   /** The tile's region number in the wireframe print. */
   readonly mark?: number;
   readonly as?: ElementType;
+  /** An anchor a link lands on, where the tile opens a part of its sheet. */
+  readonly id?: string;
   readonly label?: string;
   readonly labelledBy?: string;
   readonly className?: string;
@@ -67,6 +69,7 @@ export function Tile({
   kind = 'paper',
   mark,
   as: Element = 'div',
+  id,
   label,
   labelledBy,
   className,
@@ -74,6 +77,7 @@ export function Tile({
 }: TileProps) {
   return (
     <Element
+      id={id}
       className={`${styles.tile} ${className ?? ''}`}
       data-kind={kind}
       data-area={area}

@@ -29,11 +29,9 @@ export async function generateMetadata({ params }: HomePageProps): Promise<Metad
 }
 
 /**
- * The front page (docs/SITE_BENTO.md §4): the country as the opening - the
- * live map, the paper's reminder, the ask, the newest votes - and then the
- * running order the home has always carried, evidence first: the film, the
- * desks. The order is the table's (`RUNNING_ORDERS.home`,
- * docs/HOME_COMPOSER.md).
+ * The front page (docs/SITE_BENTO.md §4): the home's running order as the
+ * table sets it (`RUNNING_ORDERS.home`, docs/HOME_COMPOSER.md), where the
+ * reasons for the order are written.
  */
 export default async function HomePage({ params }: HomePageProps) {
   const { locale } = await params;

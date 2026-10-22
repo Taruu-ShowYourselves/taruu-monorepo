@@ -7,12 +7,12 @@
  * piece's provenance is written down twice. Pure: no React, no DOM.
  */
 
-import type { HomeSection } from './home-sections';
+import { DESK_TABS, type HomeSection } from './home-sections';
 
 /**
- * The sheets every home page prints under its opening, by their census names
- * (`HOME_SECTIONS`), in order. The evidence comes first: the tabbed desk of
- * what is open and what closed. The locality desk asks the reader's town in
+ * The desks the bento studies print under their openings, by their census
+ * names (`HomeSection`), in order. The evidence comes first: the tabbed
+ * desk of what is open and what closed. The locality desk asks the reader's town in
  * the page's own flow, which also stands the site's GeoGate down. The ask
  * sits right behind the evidence, since "how do I take part" is the next
  * question rather than the page's goodbye. One claim stays on the front page,
@@ -30,8 +30,8 @@ export const HOME_DESKS = [
 
 /**
  * Every piece a home page can print: the openings, the film, the desks, and
- * the national status board (docs/HOME_SHEETS.md §3.6), which no page
- * prints until its place is chosen in the composer.
+ * the national status board (docs/HOME_SHEETS.md §3.6). A piece no page
+ * prints stays here, so the composer still offers it.
  */
 export const HOME_PIECES = [
   'opening-triptych',
@@ -46,12 +46,37 @@ export const isHomePiece = (name: string): name is HomePiece =>
   (HOME_PIECES as readonly string[]).includes(name);
 
 /**
- * Each page that prints the home, and its order. The home leads with the
- * country (the triptych opening), then the film, then the desks; each bento
- * study prints its own opening over the same desks.
+ * The census sections each piece marks, in reading order: an opening is
+ * its page's `opening`; the tabbed desk is its block and, inside it, its
+ * national panel (`DESK_TABS`); the film is not a census section.
+ */
+export const SECTIONS_OF: Readonly<Record<HomePiece, readonly HomeSection[]>> = {
+  'opening-triptych': ['opening'],
+  'opening-notch': ['opening'],
+  film: [],
+  'consensus-desk': [DESK_TABS.block, DESK_TABS.panels.national],
+  'locality-desk': ['locality-desk'],
+  join: ['join'],
+  claim: ['claim'],
+  'map-desk': ['map-desk'],
+  'national-board': ['national-board'],
+};
+
+/** The census a running order marks: its pieces' sections, in reading order. */
+export const sectionsOf = (pieces: readonly HomePiece[]): readonly HomeSection[] =>
+  pieces.flatMap((piece) => SECTIONS_OF[piece]);
+
+/**
+ * Each page that prints the home, and its order. The home is the order its
+ * owner chose in the composer (docs/HOME_COMPOSER.md): the opening, then
+ * the national status board, the state's record over the towns' as it is
+ * read; then the claim that record adds up to, the score each authority
+ * carries into the next election; and the live map closes, every open
+ * municipal topic pinned to its town. Each bento study prints its own
+ * opening over the desks.
  */
 export const RUNNING_ORDERS = {
-  home: ['opening-triptych', 'film', ...HOME_DESKS],
+  home: ['opening-notch', 'national-board', 'claim', 'map-desk'],
   'bento-triptych': ['opening-triptych', ...HOME_DESKS],
   'bento-notch': ['opening-notch', ...HOME_DESKS],
 } as const satisfies Record<string, readonly HomePiece[]>;

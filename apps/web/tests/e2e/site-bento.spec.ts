@@ -4,6 +4,8 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
+import { standGateDown } from './locality-gate';
+import { printedAt } from './printed-at';
 
 /** Public routes that render without auth or ids; each is checked in both editions. */
 const ROUTES = [
@@ -63,15 +65,8 @@ async function steady<T>(page: Page, read: () => Promise<T>): Promise<T> {
   return last;
 }
 
-// The site's own locality modal is not a page's: stand it down for the checks.
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    try {
-      sessionStorage.setItem('taruu.muni.dismissed', '1');
-    } catch {
-      /* storage unavailable: the modal may show, the checks still read the page */
-    }
-  });
+  await standGateDown(page);
 });
 
 test.describe('S1 status and S9 hydration', () => {
@@ -106,11 +101,17 @@ test.describe('S2 narrow screens', () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await open(page, route);
       // The root clips horizontal overflow, so the document's scrollWidth
-      // cannot see it: measure the stage, and every bar, sheet and foot edge.
+      // cannot see it: measure the stage, and the chrome's bar and foot and
+      // every sheet's edge. A rail's cards run past its pocket by design,
+      // clipped there, so a card's own header or footer is not an edge.
       const overflow = await page.evaluate(() => {
         const width = document.documentElement.clientWidth;
         const stage = document.querySelector<HTMLElement>('[data-print]');
-        const edges = [...document.querySelectorAll('header, main[data-page] > section, footer')]
+        const edges = [
+          ...document.querySelectorAll(
+            '[data-print] > header, main[data-page] > section, [data-print] > footer'
+          ),
+        ]
           .map((el) => el.getBoundingClientRect())
           .map((r) => Math.max(r.right - width, -r.left));
         return Math.max(stage ? stage.scrollWidth - stage.clientWidth : 0, ...edges);
@@ -159,7 +160,7 @@ test.describe('S5 the bar and the foot resolve', () => {
   test('every bar and foot link answers below 400', async ({ page, request }) => {
     await open(page, '/');
     const hrefs = await page
-      .locator('[data-print] > header a[href^="/"], footer a[href^="/"]')
+      .locator('[data-print] > header a[href^="/"], [data-print] > footer a[href^="/"]')
       .evaluateAll((links) => [...new Set(links.map((a) => a.getAttribute('href') ?? ''))]);
     for (const href of hrefs) {
       const response = await request.get(href, { maxRedirects: 0 });
@@ -167,18 +168,26 @@ test.describe('S5 the bar and the foot resolve', () => {
     }
   });
 
-  test('every in-page link on every route answers below 400', async ({ page, request }) => {
-    test.setTimeout(10 * 60_000);
+  test('every in-page link on every route answers below 400 and lands on its anchor', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(15 * 60_000);
     const hrefs = new Set<string>();
+    const anchors = new Set<string>();
     for (const edition of EDITIONS) {
       for (const route of ROUTES) {
         await open(page, `${edition}${route === '/' && edition ? '' : route}` || '/');
         const found = await steady(page, () =>
           page
             .locator('a[href^="/"]')
-            .evaluateAll((links) => links.map((a) => (a.getAttribute('href') ?? '').split('#')[0]))
+            .evaluateAll((links) => links.map((a) => a.getAttribute('href') ?? ''))
         );
-        found.filter(Boolean).forEach((href) => hrefs.add(href));
+        for (const href of found) {
+          const [path, hash] = href.split('#');
+          if (path) hrefs.add(path);
+          if (hash) anchors.add(href);
+        }
       }
     }
     // An auth redirect is an answer; only a 4xx or 5xx is a dead link.
@@ -193,17 +202,43 @@ test.describe('S5 the bar and the foot resolve', () => {
       })
     );
     test.info().annotations.push({ type: 'links checked', description: String(hrefs.size) });
-    expect(dead, `${hrefs.size} links checked`).toEqual([]);
+    expect.soft(dead, `${hrefs.size} links checked`).toEqual([]);
+
+    /* A link into a part of a page lands on it: the page holds an element
+       with its id, or opens the dialog the hash is the door to. A page that
+       stops printing a section fails here, not in a reader's hands. */
+    const missed: string[] = [];
+    for (const href of anchors) {
+      await open(page, href);
+      const lands = await page
+        .waitForFunction(
+          (id) =>
+            document.getElementById(id) !== null ||
+            [...document.querySelectorAll('[role="dialog"], dialog[open]')].some(
+              (dialog) => dialog.getClientRects().length > 0
+            ),
+          href.split('#')[1] ?? '',
+          { timeout: 15_000 }
+        )
+        .then(
+          () => true,
+          () => false
+        );
+      if (!lands) missed.push(href);
+    }
+    expect(missed, `${anchors.size} anchors checked`).toEqual([]);
   });
 });
 
 test.describe('S6 the hero map', () => {
   test('one mark per placeable town with an open topic, each named, or the words say none', async ({ page }) => {
-    await page.goto('/');
-    const home = page.locator('main[data-page="home"]');
-    const marks = home.locator('li[data-mark]');
+    /* The hero is the triptych opening's, wherever a running order prints it. */
+    const { route, index } = printedAt('opening-triptych');
+    await page.goto(route);
+    const hero = page.locator('main[data-page] > section').nth(index);
+    const marks = hero.locator('li[data-mark]');
     if ((await marks.count()) === 0) {
-      await expect(home.locator('[data-field-hold] ~ p')).toBeVisible();
+      await expect(hero.locator('[data-field-hold] ~ p')).toBeVisible();
       return;
     }
     await expect(marks.first().locator('a, span').first()).toHaveAttribute('aria-label', /.+/);

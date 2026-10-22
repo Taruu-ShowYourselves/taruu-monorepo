@@ -1,12 +1,30 @@
 /**
- * The homepage's sections in flow, in reading order, by the names both faces
- * use (the pinned masthead is an overlay on both, not a section):
- * the readable site marks each section's root `[data-section]` from this
- * list, and the diffusion canvas composes its page from the same list and
- * keys its frames by it, so the two can be held to one census (parity, A7)
- * and cannot disagree about what the homepage is made of.
+ * Every section a home page marks, by the names both faces use (the pinned
+ * masthead is an overlay on both, not a section): the readable site marks
+ * each section's root `[data-section]` with its name, and the diffusion
+ * canvas keys its frames by it, so the two can be held to one census
+ * (parity, A7). Which sections a page prints, and in what order, is its
+ * running order's (`sectionsOf`, home-running-order.ts).
  */
+export const SECTION_NAMES = [
+  'opening',
+  'consensus-desk',
+  'locality-desk',
+  'knesset-desk',
+  'join',
+  'claim',
+  'map-desk',
+  'national-board',
+  'colophon',
+] as const;
+export type HomeSection = (typeof SECTION_NAMES)[number];
 
+/**
+ * The canvas's homepage (docs/RTD_ENGINES.md §4): the sections it composes,
+ * in reading order. The readable home prints its running order
+ * (`RUNNING_ORDERS.home`); A7 holds the canvas's page to the census the
+ * readable home marks, so where the two differ it says so.
+ */
 export const HOME_SECTIONS = [
   'opening',
   'consensus-desk',
@@ -16,14 +34,13 @@ export const HOME_SECTIONS = [
   'claim',
   'map-desk',
   'colophon',
-] as const;
-export type HomeSection = (typeof HOME_SECTIONS)[number];
+] as const satisfies readonly HomeSection[];
 
 /** The site's attribute value for a section's root. */
 export const homeSectionAttr = (section: HomeSection): HomeSection => section;
 
 export const isHomeSection = (name: string): name is HomeSection =>
-  (HOME_SECTIONS as readonly string[]).includes(name);
+  (SECTION_NAMES as readonly string[]).includes(name);
 
 /**
  * The desks' tab block (`DeskTabs`): the site prints the town's desk and the

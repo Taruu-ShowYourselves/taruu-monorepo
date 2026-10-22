@@ -10,13 +10,12 @@ import {
   appearancesOf,
   COMPOSE_SOURCES,
   composerCatalogue,
-  HOME_DESKS,
   PAGE_PATHS,
+  SECTIONS_OF,
 } from '@sync/civic/press/home-running-order';
 
-/* Every piece once: what the compared pages print, then what no page prints yet. */
+/* Every piece once: what the compared pages print, then what neither prints. */
 const catalogue = composerCatalogue(COMPOSE_SOURCES).flatMap((group) => group.pieces);
-const desks: readonly string[] = HOME_DESKS;
 
 /** The composer, once it answers: the strip is `aria-busy` until it hydrates. */
 const composer = async (page: Page, query = '') => {
@@ -68,9 +67,9 @@ test.describe('C1 the catalogue', () => {
           ({ page: source, position }) => `${PAGE_PATHS[source]}·${position}`
         )
       );
-      if (desks.includes(piece)) {
+      for (const section of SECTIONS_OF[piece]) {
         await expect(
-          frame(page, piece).locator(`[data-section="${piece}"]`).first()
+          frame(page, piece).locator(`[data-section="${section}"]`).first()
         ).toBeAttached();
       }
     }

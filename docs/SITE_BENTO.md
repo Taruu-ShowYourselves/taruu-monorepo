@@ -72,7 +72,14 @@ the hero and by the map desk.
 
 ## 4. Home
 
-### 4.1 Opening: `triptych`, with the map as the hero
+The home prints its running order (`RUNNING_ORDERS.home`,
+docs/HOME_COMPOSER.md), the order its owner chose in the composer: the
+notched opening, the national status board (docs/HOME_SHEETS.md §3.6), the
+score's claim in a `column`, and the live map in a `notch`. Every piece
+below is the composer's to place: the triptych opening prints on
+`/bento/triptych`, the desks on both bento studies, and the film on no page.
+
+### 4.1 The triptych opening, with the map as the hero
 
 The hero column is the country itself. `ISRAEL_MAP_PATH` is printed as a riso
 field, and each open municipal topic is a red pin at its town (`mapPins` over
@@ -93,7 +100,7 @@ A field prints either a plate (an image) or the map (an SVG drawn from
 `ISRAEL_MAP_PATH` and the pins, rasterised to the cell grid). Both go through
 the same separation (`@sync/print`) and the same motion table.
 
-### 4.3 Section two: the film
+### 4.3 The film
 
 Real captures of the running product are cut into a 29-second film with
 video-shotcraft's Ink Press template (Apache-2.0, Remotion, 1920 × 1080, no
@@ -113,12 +120,11 @@ what is on screen, with no claim the product does not make. The source,
 captures and render script live in `apps/web/scripts/film/`, and the render
 is in `public/press/film/`.
 
-### 4.4 Below
+### 4.4 The desks
 
-The home's running order (`RUNNING_ORDERS.home`, docs/HOME_COMPOSER.md)
-prints as bands. The tabbed desk
-appears in a `ribbon`, the locality desk in a `split`, the ask in a `mosaic`,
-the score chapter in a `column`, and the live map in a `notch`.
+Each desk prints as a band (docs/HOME_SHEETS.md §3): the tabbed desk in a
+`ribbon`, the locality desk in a `split`, the ask in a `mosaic`, the score
+chapter in a `column`, and the live map in a `notch`.
 
 ## 5. Pages
 
@@ -171,7 +177,7 @@ wireframes always matches the site.
 | S2 | No horizontal overflow at 390 px on any route, and nothing clipped off screen                            |
 | S3 | On every route the print toggle round-trips: the bounds of every sheet and tile match within one pixel, and typed input in a form survives it |
 | S4 | The bar's locale switch lands on the same page in the other locale, with `hrefLang`                     |
-| S5 | Every bar and foot link, and every internal link on every route in both editions, answers below 400     |
+| S5 | Every bar and foot link, and every internal link on every route in both editions, answers below 400; a link into a part of a page lands on it (an element with its id, or the dialog its hash opens) |
 | S6 | The hero's map follows the record rule (docs/SITE_BENTO_LIVE.md §2): one mark per placeable town for each state it has (open, closed, heard), national and unknown scopes excluded; with none, the words say so; a failed read says it could not be read |
 | S7 | Reduced motion: the fields request no frames once settled; a control run without it must count frames, or the check fails |
 | S8 | Keyboard: every control is reachable in reading order with a visible focus ring, and menus close on Escape |

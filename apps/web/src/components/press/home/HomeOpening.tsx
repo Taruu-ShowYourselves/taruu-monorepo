@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { BENTO_COPY, topicsLabelOf } from '@sync/civic/press/Bento.copy';
+import { homeSectionAttr } from '@sync/civic/press/home-sections';
 import { OPENING_COPY, plainOf } from '@sync/civic/press/thesisBeats';
 import type { MapReadings } from '@sync/civic/press/map-pins';
 import { marksOfPins } from '@sync/civic/press/map-marks';
@@ -20,7 +21,7 @@ interface HomeOpeningProps {
 }
 
 /**
- * The home's first screen (docs/SITE_BENTO.md §4.1): a triptych whose hero
+ * The triptych opening (docs/SITE_BENTO.md §4.1): a first screen whose hero
  * column is the country itself. Every open municipal topic's town is a pin
  * on the riso map, and the four steps of the mechanism read around it; the
  * lead column carries the paper's reminder and the ask, the side column the
@@ -33,7 +34,12 @@ export function HomeOpening({ locale, figures, map }: HomeOpeningProps) {
   const pins = map?.pins ?? null;
 
   return (
-    <Sheet composition="triptych" height="opening" label={plainOf(opening.headline)}>
+    <Sheet
+      composition="triptych"
+      height="opening"
+      label={plainOf(opening.headline)}
+      data-section={homeSectionAttr('opening')}
+    >
       <Tile area="lead" kind="bare" className={styles.lead}>
         <div className={styles.headBlock}>
           <Mark n={1} />

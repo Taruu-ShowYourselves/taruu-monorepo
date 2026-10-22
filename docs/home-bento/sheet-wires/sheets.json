@@ -105,6 +105,111 @@
       ]
     },
     {
+      "section": "opening",
+      "piece": "opening-notch",
+      "composition": "notch",
+      "unchanged": true,
+      "label": "The notched opening: the country's plate beside the open votes and the paper's reminder (docs/HOME_BENTO_STUDY.md §2.2)",
+      "regions": [
+        {
+          "area": "slab",
+          "kind": "media",
+          "mark": 1,
+          "primitive": 5,
+          "content": "the country as a riso field",
+          "parts": [
+            {
+              "t": "plate",
+              "label": "the country"
+            }
+          ]
+        },
+        {
+          "area": "slab",
+          "kind": "notch",
+          "mark": 2,
+          "primitive": 2,
+          "corner": "bottom-start",
+          "content": "the wordmark's tag and the display line",
+          "parts": [
+            {
+              "t": "kicker"
+            },
+            {
+              "t": "headline",
+              "lines": 2,
+              "stress": false
+            }
+          ]
+        },
+        {
+          "area": "a",
+          "kind": "spot",
+          "mark": 3,
+          "primitive": 8,
+          "content": "the votes open now, counted, over three dot discs",
+          "parts": [
+            {
+              "t": "kicker"
+            },
+            {
+              "t": "figure",
+              "label": "open votes"
+            }
+          ]
+        },
+        {
+          "area": "a",
+          "kind": "notch",
+          "primitive": 16,
+          "corner": "bottom-end",
+          "content": "the round action into the open votes",
+          "parts": [
+            {
+              "t": "round",
+              "label": "open votes"
+            }
+          ]
+        },
+        {
+          "area": "b",
+          "kind": "media",
+          "mark": 4,
+          "primitive": 5,
+          "content": "the rail's plate as a riso field",
+          "parts": [
+            {
+              "t": "plate",
+              "label": "rail plate"
+            }
+          ]
+        },
+        {
+          "area": "c",
+          "kind": "paper",
+          "mark": 5,
+          "primitive": 2,
+          "content": "the paper's reminder: its headline, standfirst and action",
+          "parts": [
+            {
+              "t": "headline",
+              "lines": 2,
+              "stress": true
+            },
+            {
+              "t": "lede",
+              "lines": 2
+            },
+            {
+              "t": "cta",
+              "tone": "primary",
+              "label": "open votes"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "section": "film",
       "composition": "notch",
       "unchanged": true,

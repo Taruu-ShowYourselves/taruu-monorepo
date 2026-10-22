@@ -8,7 +8,8 @@ import { MUNICIPALITIES, MUNICIPALITY_GEO, type MunicipalityGeo } from '@sync/sh
 
 const STORAGE_KEY = 'taruu.municipality';
 const COOKIE_KEY = 'taruu_muni';
-const DISMISS_KEY = 'taruu.muni.dismissed';
+/** The session's "not now" to the locality prompt. */
+export const LOCALITY_DISMISS_KEY = 'taruu.muni.dismissed';
 
 export const LOCALITY_EVENT = 'taruu:municipality';
 
@@ -80,7 +81,7 @@ export function clearStoredMunicipality(): void {
 /** "Not now" - stay quiet for this browser session. */
 export function dismissLocalityPrompt(): void {
   try {
-    window.sessionStorage.setItem(DISMISS_KEY, '1');
+    window.sessionStorage.setItem(LOCALITY_DISMISS_KEY, '1');
   } catch {
     /* ignore */
   }
@@ -88,7 +89,7 @@ export function dismissLocalityPrompt(): void {
 
 export function isLocalityPromptDismissed(): boolean {
   try {
-    return window.sessionStorage.getItem(DISMISS_KEY) === '1';
+    return window.sessionStorage.getItem(LOCALITY_DISMISS_KEY) === '1';
   } catch {
     return false;
   }

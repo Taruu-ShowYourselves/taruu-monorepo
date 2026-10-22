@@ -86,6 +86,9 @@ export const COMPOSERS: Record<HomeSection, Composer> = {
     claim(t, input.locale, input.desks.locality.town, frame, input.field.scores),
   'map-desk': ({ t, frame, input }) =>
     mapDesk(t, input.locale, frame, input.field.map, input.desks),
+  /* The national status board (docs/HOME_SHEETS.md §3.6) has no canvas
+     sheet yet; the canvas's page (`HOME_SECTIONS`) does not compose it. */
+  'national-board': () => null,
   colophon: ({ t, frame, input }) => colophon(t, input.locale, frame, input.desks.now),
 };
 

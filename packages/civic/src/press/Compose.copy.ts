@@ -15,7 +15,7 @@ export interface ComposeCopy {
   readonly pieces: Readonly<Record<HomePiece, string>>;
   /** The catalogue group's kicker, before the paths of the pages that print it. */
   readonly printedBy: string;
-  /** The last group's kicker: the pieces no compared page prints yet. */
+  /** The last group's kicker: the pieces neither compared page prints. */
   readonly unplaced: string;
   /** The frame's toggle; its pressed state and the badge say whether, and where. */
   readonly select: string;
@@ -42,7 +42,7 @@ export const COMPOSE_COPY: Record<Locale, ComposeCopy> = {
   he: {
     kicker: 'כלי עריכה',
     title: 'מרכיב עמוד הבית',
-    lede: 'כל מקטע ששני העמודים שבהשוואה מדפיסים, וכל מקטע שעוד לא שובץ בעמוד, כל אחד פעם אחת, חי. בחרו מקטעים בסדר שתרצו, וחלון התצוגה ידפיס את העמוד בסדר הזה.',
+    lede: 'כל מקטע ששני העמודים שבהשוואה מדפיסים, וכל מקטע שאף אחד מהם לא מדפיס, כל אחד פעם אחת, חי. בחרו מקטעים בסדר שתרצו, וחלון התצוגה ידפיס את העמוד בסדר הזה.',
     pieces: {
       'opening-triptych': 'פתיחה: טריפטיך',
       'opening-notch': 'פתיחה: חריץ',
@@ -55,7 +55,7 @@ export const COMPOSE_COPY: Record<Locale, ComposeCopy> = {
       'national-board': 'לוח מצב ארצי',
     },
     printedBy: 'מודפס ב',
-    unplaced: 'עוד לא בעמוד',
+    unplaced: 'לא מודפס באף אחד מהשניים',
     select: 'בחירה',
     stripLabel: 'סדר העמוד',
     empty: 'עוד לא נבחר דבר. בחרו מקטע כדי להתחיל את הסדר.',
@@ -75,7 +75,7 @@ export const COMPOSE_COPY: Record<Locale, ComposeCopy> = {
   en: {
     kicker: 'Editorial tool',
     title: 'The home composer',
-    lede: 'Every section the two compared pages print, and every section not yet on a page, each once, live. Pick sections in the order you want, and the preview window prints that page.',
+    lede: 'Every section the two compared pages print, and every section neither of them prints, each once, live. Pick sections in the order you want, and the preview window prints that page.',
     pieces: {
       'opening-triptych': 'Opening: triptych',
       'opening-notch': 'Opening: notch',
@@ -88,7 +88,7 @@ export const COMPOSE_COPY: Record<Locale, ComposeCopy> = {
       'national-board': 'National status board',
     },
     printedBy: 'Printed by',
-    unplaced: 'Not on a page yet',
+    unplaced: 'Printed by neither',
     select: 'Select',
     stripLabel: 'Running order',
     empty: 'Nothing selected yet. Pick a section to start the order.',

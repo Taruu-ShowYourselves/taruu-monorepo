@@ -4,10 +4,16 @@ import { useState, type ReactNode } from 'react';
 import { countOf } from '@sync/civic/living-consensus/civic-format';
 import { LEDGER } from '@sync/civic/living-consensus/params';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { homeSectionAttr } from '@sync/civic/press/home-sections';
 import { LEDGER_COPY } from '@sync/civic/press/Ledger.copy';
 import { MARK_STATES, type MarkState } from '@sync/civic/press/map-marks';
 import { NATIONAL_BOARD_COPY } from '@sync/civic/press/NationalBoard.copy';
-import { mostOf, townOrderOf, townsInOrder } from '@sync/civic/press/national-board';
+import {
+  MUNICIPAL_ANCHOR,
+  mostOf,
+  townOrderOf,
+  townsInOrder,
+} from '@sync/civic/press/national-board';
 import { HeardCard } from '@/components/press/bento/HeardCard';
 import {
   Rail,
@@ -141,7 +147,12 @@ export function NationalBoardSheet({
         }));
 
   return (
-    <Sheet composition="board" id="national-board" label={c.sectionLabel}>
+    <Sheet
+      composition="board"
+      id="national-board"
+      label={c.sectionLabel}
+      data-section={homeSectionAttr('national-board')}
+    >
       <Tile area="nhead" kind="bare" mark={1}>
         {nhead}
       </Tile>
@@ -164,7 +175,7 @@ export function NationalBoardSheet({
         </Notch>
       </Tile>
 
-      <Tile area="mhead" kind="bare" mark={7}>
+      <Tile area="mhead" kind="bare" mark={7} id={MUNICIPAL_ANCHOR}>
         <Kicker>{c.municipal.kicker}</Kicker>
         {ledger === null ? (
           <Lede>{b.unreadable}</Lede>
