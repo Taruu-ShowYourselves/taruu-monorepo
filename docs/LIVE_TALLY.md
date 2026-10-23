@@ -55,6 +55,11 @@ the print neutral stays:
   checks that only widths and figures change. The field (the canvas and the
   scene) stays ballot-blind.
 
+A live split carries one exposure, accepted with it: at low traffic, a
+reader who knows the moment a person answered can read that answer off the
+bar's movement. The breakdowns never move on one ballot (§4.3), so they add
+no such reading.
+
 ## 3. Motion: the bar moves only on a ballot
 
 - A boundary moves when, and only when, a counter changes. There is no idle
@@ -71,6 +76,13 @@ the print neutral stays:
   (`easings.press`), not a literal.
 - Ballots that land during a move retarget it from where the boundary is.
   The bar never queues a backlog of moves.
+- The segments move on one curve and one clock, so every frame of a move
+  sums to the whole: each in-between frame is a split that could exist, and
+  a move takes about a second, as animated charts are best read.
+- Every surface whose tallies update on their own offers a control to pause
+  them (WCAG 2.2.2, Pause, Stop, Hide). Paused, nothing on the surface moves
+  or recounts; resumed, it prints the current counts at once. Reduced motion
+  is not that control: it removes the travel, not the updates.
 - Liveness is the presence dot's breath (§3.2): a signal about the
   connection, never about the split.
 - Reduced motion: the boundary jumps to the share and the dot is still
@@ -113,8 +125,12 @@ open pages, not people, and the words say so: "N viewing now".
 - Only the vote's page tracks. Each tab tracks one random key, with no user
   id and no location, and only while the page is visible: it untracks when
   the tab is hidden and when it leaves, so background tabs do not count.
-- The opening's boxes listen to their votes' channels without tracking, so
-  a visitor on the opening is never counted as viewing a vote.
+- The opening's boxes do not listen to presence. Presence notifies every
+  subscriber of a channel on every join and leave, and the plan caps
+  presence messages (50 a second on Pro), so the opening's audience
+  listening to the votes' channels would multiply every vote page's joins.
+  Viewers return to the boxes when the count is kept on the server and
+  broadcast at a throttled rate (§9).
 - A presence count is a connection fact, not a claim about anyone's answer,
   so it prints from 1.
 
@@ -127,11 +143,21 @@ in print order, and its source. Words live in its copy module.
 
 | Dimension | Values | Source |
 |---|---|---|
-| gender | woman, man, other | declared |
+| gender | woman, man | declared |
 | community (לאום) | Jewish, Arab, Druze, other | declared |
-| political camp | right, centre-right, centre, centre-left, left | declared |
+| political camp | right, centre, left | declared, self-placed |
 | religiosity | haredi, religious, traditional, secular | declared |
 | age | 18 to 24, 25 to 34, 35 to 44, 45 to 54, 55 to 64, 65 and over | the verified identity document's date of birth, as a band |
+
+The values follow the Israel Democracy Institute's surveys (the Israeli
+Voice Index and the Democracy Index): gender, nationality, the self-placed
+camp on its three points and the age bands, so a vote's breakdown reads
+beside the country's published ones. Religiosity takes four points: the
+Central Bureau of Statistics' five for Jews merge their two traditional
+points, and the same four serve the scale IDI uses for Arab respondents
+(very religious, religious, traditional, not religious). Each dimension
+prints in its natural order: age ascending, religiosity from haredi to
+secular, camp from right to left.
 
 Every declared dimension also offers "prefer not to say", which is stored as
 no answer and never printed as a row.
@@ -153,6 +179,24 @@ collected only:
 The API validates answers against the dimension table, so the table is the
 one rule and a new dimension needs no migration.
 
+What Amendment 13 (in force since 14 August 2025) asks of it:
+
+- The notice (section 11) says that answering is voluntary and declining
+  changes nothing, the one purpose, the controller and how to reach it,
+  that nothing about one resident is passed to anyone (only aggregates of
+  at least the floor print), and the rights to see, correct and erase.
+- Consent is separate from the account's terms, active (no pre-ticked
+  box) and recorded, as the Privacy Protection Authority's guidance on
+  consent (25 February 2026) asks.
+- The table falls under the Data Security Regulations' medium level
+  (political opinion, faith). Above 100,000 residents with answers the
+  Authority is notified, and a privacy protection officer is appointed
+  when such data is processed at significant scale. These duties are the
+  owner's.
+- The ballot itself can read as political opinion. The ledger
+  (`user_votes`) already holds it under the same protections; the
+  breakdown adds no row per person.
+
 ### 4.3 Recording: counters, never ballot profiles
 
 A breakdown is stored as counters only:
@@ -168,23 +212,34 @@ order would link it back to the identified ledger.
 - `cast_vote` takes the cohort and, only when it records a new ballot,
   adds one to `pending` of each (dimension, value, chosen option) cell, in
   the same transaction and under the vote lock it already takes. A replayed
-  or refused cast moves nothing.
-- A cell releases when its `pending` reaches the release floor: `released`
-  takes the whole of `pending`, which returns to zero. Released counts are
-  therefore always zero or at least the floor, and every published change
-  of a cell carries at least the floor's worth of answers.
-- The floor is the database's (`breakdown_release_floor()`), stated once
-  with its reason. The read returns it with the counts, for the words that
-  print it.
+  or refused cast moves nothing. No cell releases inside a cast.
+- Releases run on the lifecycle's schedule (`sync_vote_lifecycle`, every
+  five minutes), never on a ballot. A cell releases when its `pending` has
+  reached the floor, and only in a vote with at least the floor's number of
+  new ballots since its last release; `released` takes the whole of
+  `pending`, which returns to zero. Released counts are therefore always
+  zero or at least the floor, every published change of a cell carries at
+  least the floor's worth of answers, and no release can be pinned on one
+  ballot by its time: it mixes at least the floor's number of answers cast
+  since the last one.
+- The floor is the database's (`breakdown_release_floor()`): 11, so no
+  published count runs from 1 to 10, the cell-size rule of the US federal
+  health data standard (CMS), stricter than the UK statistics office's
+  suppression below 10. It is stated once with its reason; the read returns
+  it with the counts, for the words that print it.
 - Erasing a profile stops future contributions. Counters already released
   are aggregates of at least the floor and stay.
 
 ### 4.4 What prints
 
 - One dimension at a time. Never a cross-tab.
-- A row (one value of a dimension) prints when at least two of its options
-  have released answers. A row of one released option would say how every
-  member answered, so it is withheld until a second option releases.
+- A row (one value of a dimension) prints its split when at least two of
+  its options have released answers. A row of one released option would say
+  how every member answered, so its split is withheld until a second option
+  releases.
+- Every value prints as a row in the dimension's order; a row whose split
+  is withheld says so ("too few answers yet") with no count, rather than
+  vanishing.
 - Shares from released counts, with the row's released count, in the
   dimension's print order.
 - Each dimension prints how many of the vote's answers are not yet in it
@@ -295,11 +350,12 @@ applies the migration.
 |---|---|
 | L1 | Unit: shares from option counts in authoring order; zero ballots is no split; a custom-option vote prints every option |
 | L2 | Unit: neutrality permutation. Flipping the leader changes only the bar's widths and figures |
-| L3 | Unit and SQL, adversarial: one ballot never moves a released cell; a cell's released count is zero or at least the floor; a row of one released option never prints; a replayed or refused cast moves no counter |
+| L3 | Unit and SQL, adversarial: no cast releases a cell; a release needs a cell's pending at the floor and the floor's number of new ballots in the vote since its last release; a cell's released count is zero or at least the floor; a row of one released option prints no split; a replayed or refused cast moves no counter |
 | L4 | SQL: reopening. Which rows (each status, with and without ballots, hidden, flagged, one choice, a certificate), the window, a second reopening's window, the ledger, idempotence, append-only |
 | L5 | Unit: reconciliation. A change that lands before the snapshot is kept; the larger count per option wins; an `INSERT` re-reads and moves no bar |
 | L6 | e2e: the opening prints its boxes, each with a bar, and nothing clips at 390 and 1440; the vote's page prints the bar for an open vote to a reader who has not answered |
 | L7 | e2e: no bar transitions on first paint; reduced motion moves no boundary with a transition |
+| L8 | e2e: every live surface offers a pause; paused, no bar moves while ballots land; resumed, it prints the current counts |
 
 ## 9. Sequencing
 
@@ -308,11 +364,16 @@ applies the migration.
 3. The transport, the tally model and the bar.
 4. The opening's vote boxes.
 5. The vote's page: the live bar for every reader, presence.
-6. The breakdown: schema, `cast_vote`, the read with suppression, the panel.
-7. The questions in settings with their consent. The owner reviews the
+6. The pause on every live surface (L8), and the opening's boxes stop
+   listening to presence.
+7. The breakdown: schema, `cast_vote`, the scheduled release, the read with
+   suppression, the panel.
+8. The questions in settings with their consent. The owner reviews the
    notice.
-8. The desks adopt the instrument.
-9. The transport moves to Broadcast from the database.
+9. The desks adopt the instrument.
+10. The transport moves to Broadcast from the database, and the viewers
+    count is kept on the server and broadcast throttled, when measured
+    concurrency nears the plan's quota.
 
 ## 10. Open decisions
 
@@ -320,9 +381,40 @@ applies the migration.
   ingested topic. A longer window is the owner's call.
 - **Notice.** The consent notice for the sensitive dimensions needs the
   owner's legal review before the questions ship.
+- **Gender's values.** The table follows the published surveys' two values,
+  with "prefer not to say". A third value would print, by the floor, as a
+  row that says "too few answers yet" for most votes; whether to offer it
+  anyway is the owner's call.
 
 ## 11. Second opinion
 
 | Reviewer | Scope | Date | Status |
 |---|---|---|---|
 | codex (gpt-6-astra, read-only) | The no-split reversal and neutrality, motion and the transport contract, presence, breakdown privacy and storage, the reopening's semantics, the rail's capacity | 2026-10-23 | incorporated |
+| Prior-art research (§12) | Israeli survey taxonomy, Amendment 13, small-cell disclosure control, motion honesty, Realtime limits, diverging bars | 2026-10-23 | incorporated |
+
+## 12. Sources
+
+- Israel Democracy Institute, The Israeli Democracy Index 2025, methodology
+  and appendix 3 (https://en.idi.org.il/media/30427/the-israeli-democracy-index-2025-full-english-version.pdf);
+  Israeli Voice Index, May 2026 (https://en.idi.org.il/media/31105/may-index-pdf.pdf).
+- Central Bureau of Statistics, Social Survey release, religiosity of Jews
+  (https://www.cbs.gov.il/he/mediarelease/DocLib/2025/304/11_25_304e.pdf).
+- Privacy Protection Law, Amendment 13 (DLA Piper,
+  https://www.dlapiperdataprotection.com/?c=IL); the Authority's guidance on
+  consent, 25 February 2026 (Gornitzky,
+  https://www.gornitzky.com/israeli-privacy-protection-authority-publishes-new-guidance-on-obtaining-consent/);
+  the Data Security Regulations (Meitar,
+  https://meitar.com/wp-content/uploads/2021/08/new_israel_privacy_protection_regulations.pdf).
+- Disclosure control: CMS cell-size suppression (https://resdac.org/node/1506);
+  ONS, post-tabular disclosure control and differencing over time
+  (https://www.ons.gov.uk/peoplepopulationandcommunity/populationandmigration/populationestimates/methodologies/comparisonofposttabularstatisticaldisclosurecontrolmethods);
+  Dwork et al., differential privacy under continual observation (2010).
+- Motion: Aisch on the 2016 needle (https://www.vis4.net/blog/jittery-gauges-election-forecast/);
+  Heer and Robertson, animated transitions in statistical graphics (2007);
+  WCAG 2.2, Pause, Stop, Hide (https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html).
+- Supabase Realtime limits, Presence and Broadcast
+  (https://supabase.com/docs/guides/realtime/limits,
+  https://supabase.com/docs/guides/realtime/presence).
+- Diverging and stacked bars: Heiberger and Robbins (JSS, 2014); Muth and
+  Aisch, Datawrapper (https://www.datawrapper.de/blog/divergingbars).
