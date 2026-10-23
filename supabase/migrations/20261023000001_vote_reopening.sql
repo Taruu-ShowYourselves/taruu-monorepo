@@ -141,13 +141,16 @@ BEGIN
     FROM public.votes AS v
    WHERE v.status IN ('ended', 'resolving', 'resolved', 'failed')
      AND v.end_date <= now()
-     AND EXISTS (SELECT 1 FROM public.user_votes AS uv WHERE uv.vote_id = v.id);
+     AND (v.participant_count > 0
+          OR EXISTS (SELECT 1 FROM public.user_votes AS uv WHERE uv.vote_id = v.id));
 
   -- Closed by the clock, not by a decision: a topic ended before its window
-  -- ran out was closed on purpose and stays closed. The ledger, not the
-  -- counter, says there is no answer: participant_count is a cache of it,
-  -- and a closed topic cannot take a ballot (cast_vote refuses it), so the
-  -- check cannot race a cast.
+  -- ran out was closed on purpose and stays closed. No answer means none in
+  -- the ledger and none ever counted: participant_count only rises, so it
+  -- still remembers a ballot whose voter erased their account, and the
+  -- ballot's row with it. A topic answered that way stays closed, with its
+  -- counts and its breakdown as they were. A closed topic cannot take a
+  -- ballot (cast_vote refuses it), so the check cannot race a cast.
   --
   -- Resolution: `ended` and `failed` reopen; `resolved` only when no
   -- certificate was issued for the topic; `resolving` never, because a
@@ -174,6 +177,7 @@ BEGIN
            )
        AND v.end_date <= now()
        AND v.end_date > coalesce(v.reopened_at, v.start_date)
+       AND v.participant_count = 0
        AND NOT EXISTS (SELECT 1 FROM public.user_votes AS uv WHERE uv.vote_id = v.id)
        AND public.vote_is_answerable(v.id)
     RETURNING v.id,

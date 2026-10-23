@@ -17,6 +17,7 @@ DECLARE
   v_user          UUID := gen_random_uuid();
   v_ended         UUID := gen_random_uuid();
   v_answered      UUID := gen_random_uuid();
+  v_erased        UUID := gen_random_uuid();
   v_hidden        UUID := gen_random_uuid();
   v_one_choice    UUID := gen_random_uuid();
   v_failed        UUID := gen_random_uuid();
@@ -49,6 +50,7 @@ BEGIN
               now() - interval '20 days', now() - interval '6 days', 0
          FROM (VALUES (v_ended,        'ended, unanswered',     'ended'),
                       (v_answered,     'ended, answered',       'ended'),
+                      (v_erased,       'ended, voter erased',   'ended'),
                       (v_hidden,       'ended, hidden',         'ended'),
                       (v_one_choice,   'ended, one choice',     'ended'),
                       (v_failed,       'failed, unanswered',    'failed'),
@@ -83,7 +85,7 @@ BEGIN
        SELECT id, label, 0
          FROM unnest(ARRAY[v_ended, v_hidden, v_failed, v_resolved, v_certified,
                            v_resolving, v_open, v_ended_early, v_stale_active,
-                           v_second, v_never_opened]) AS id,
+                           v_second, v_never_opened, v_erased]) AS id,
               unnest(ARRAY['בעד', 'נגד']) AS label;
   INSERT INTO public.vote_options (vote_id, text, votes)
        VALUES (v_one_choice, 'בעד', 0), (v_one_choice, ' בעד ', 0);
@@ -96,14 +98,19 @@ BEGIN
        VALUES (v_user, v_answered, v_answered_opt);
   UPDATE public.votes SET participant_count = 1 WHERE id = v_answered;
 
+  -- Answered once, by a voter who then erased their account: the ballot's row
+  -- went with it (user_votes cascades from users); the counts remember it.
+  UPDATE public.votes SET participant_count = 1 WHERE id = v_erased;
+  UPDATE public.vote_options SET votes = 1 WHERE vote_id = v_erased AND text = 'בעד';
+
   INSERT INTO public.vote_nfts (vote_id, user_id, type)
        VALUES (v_certified, v_user, 'verified_voter');
 
   -- ── the reopening ─────────────────────────────────────────────────────────
   SELECT * INTO r FROM public.reopen_closed_votes('test: unanswered topics reopen');
 
-  IF r.reopened IS DISTINCT FROM 6 OR r.kept_with_ballots IS DISTINCT FROM 1 THEN
-    RAISE EXCEPTION 'reopened % and kept %, expected 6 and 1', r.reopened, r.kept_with_ballots;
+  IF r.reopened IS DISTINCT FROM 6 OR r.kept_with_ballots IS DISTINCT FROM 2 THEN
+    RAISE EXCEPTION 'reopened % and kept %, expected 6 and 2', r.reopened, r.kept_with_ballots;
   END IF;
 
   -- Reopened: open, for the window they were given, counted from now.
@@ -124,14 +131,15 @@ BEGIN
     FROM public.votes
    WHERE reopened_at IS NULL
      AND ((id = v_answered      AND status = 'ended')
+       OR (id = v_erased        AND status = 'ended')
        OR (id = v_hidden        AND status = 'ended')
        OR (id = v_one_choice    AND status = 'ended')
        OR (id = v_certified     AND status = 'resolved')
        OR (id = v_resolving     AND status = 'resolving')
        OR (id = v_open          AND status = 'active' AND end_date = now() + interval '13 days')
        OR (id = v_ended_early   AND status = 'ended'));
-  IF n <> 7 THEN
-    RAISE EXCEPTION 'only % of 7 topics that must stay as they were did', n;
+  IF n <> 8 THEN
+    RAISE EXCEPTION 'only % of 8 topics that must stay as they were did', n;
   END IF;
 
   -- The first opening is kept; a topic that never opened is stamped now.

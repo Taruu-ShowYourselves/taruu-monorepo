@@ -363,8 +363,10 @@ Migration `20261023000001_vote_reopening.sql`:
 - `reopen_closed_votes(reason)`. It first runs `sync_vote_lifecycle()`, so
   an expired row still marked open or pending is closed before selection.
   It then reopens every vote that closed by its clock (`end_date` passed),
-  is answerable, has no ballot in the ledger (`user_votes`), and was given
-  a positive window:
+  is answerable, has no ballot in the ledger (`user_votes`) and none ever
+  counted (`participant_count` is 0: it only rises, so it remembers a ballot
+  whose voter erased their account with it), and was given a positive
+  window:
   - `ended` and `failed` reopen. `resolved` reopens only when no
     certificate (`vote_nfts`) was issued for the vote. `resolving` never
     does: a resolver is working on it.
