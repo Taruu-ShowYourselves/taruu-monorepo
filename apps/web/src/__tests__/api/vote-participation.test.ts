@@ -46,6 +46,13 @@ vi.mock('@/services/verification/eligibility', () => ({
   checkVoterEligibility: vi.fn(),
 }));
 
+// The ballot's cohort (docs/LIVE_TALLY.md §4.3). Read for real in
+// src/server/app/votes/ballot-cohort.test.ts; here, that the ballot carries it.
+const { COHORT } = vi.hoisted(() => ({ COHORT: { gender: 'woman', age: '35_44' } as const }));
+vi.mock('@/server/app/votes/ballot-cohort', () => ({
+  ballotCohort: vi.fn(() => Promise.resolve(COHORT)),
+}));
+
 // Mock Supabase admin
 vi.mock('@/lib/supabase/server', () => ({
   supabaseAdmin: {
@@ -99,6 +106,7 @@ import {
   CastVoteRejected,
 } from '@/lib/supabase/db';
 import { checkVoterEligibility } from '@/services/verification/eligibility';
+import { ballotCohort } from '@/server/app/votes/ballot-cohort';
 import { supabaseAdmin } from '@/lib/supabase/server';
 import { qubikService } from '@/services/qubik';
 import { emailService } from '@/services/email';
@@ -425,7 +433,10 @@ describe('Vote Participation API Routes', () => {
         userId: mockSession.userId,
         voteId: 'vote-123',
         optionId: OPTION_1,
+        cohort: COHORT,
       });
+      // The voter's cohort, read at the moment of the ballot.
+      expect(ballotCohort).toHaveBeenCalledWith(mockSession.userId, expect.any(Number));
       // The route no longer touches `votes` itself. Both counters move inside
       // cast_vote's transaction; a write from here is the lost update this
       // stage removed.

@@ -30,6 +30,31 @@ export function findDocumentByUserId(
   );
 }
 
+/**
+ * The date of birth (YYYY-MM-DD) on the resident's document once an operator
+ * has verified it; null without one. A document awaiting review is no date.
+ * `signal` ends a read its caller no longer waits for.
+ */
+export function findVerifiedDateOfBirth(
+  userId: string,
+  signal?: AbortSignal
+): ResultAsync<string | null, AppError> {
+  const select = supabaseAdmin
+    .from('identity_documents')
+    .select('date_of_birth')
+    .eq('user_id', userId)
+    .eq('status', 'verified');
+  const query = (signal ? select.abortSignal(signal) : select)
+    .maybeSingle()
+    .then(({ data, error }) => {
+      if (error) throw error;
+      return data?.date_of_birth ?? null;
+    });
+  return ResultAsync.fromPromise(query, (cause) =>
+    dbError('identity_documents.findVerifiedDateOfBirth', cause)
+  );
+}
+
 /** Another user already claimed this ID number? (dedup across accounts) */
 export function idHashClaimedByOther(
   idNumberHash: string,

@@ -18,6 +18,7 @@ import {
   updateWebhookEventStatus,
 } from '@/lib/supabase/db';
 import { webhookLogger as log } from '@/lib/logger';
+import { ballotCohort } from '@/server/app/votes/ballot-cohort';
 
 /**
  * POST /api/payments/webhook
@@ -136,12 +137,17 @@ export async function POST(request: NextRequest) {
         // `payments` + `webhook_events`, the same way a failed treasury accrual
         // does. Swallowing the error left the event marked `processed`, which is
         // the one state that guarantees nobody ever finds the missing ballot.
+        //
+        // The ballot carries the voter's cohort at this moment into the vote's
+        // breakdowns (docs/LIVE_TALLY.md §4.3); a cohort that cannot be read is
+        // no cohort, never a ballot lost.
         if (payment.type === 'vote_participation' && payment.vote_id && payment.option_id) {
           await castVote({
             userId: user.id,
             voteId: payment.vote_id,
             optionId: payment.option_id,
             paymentId: payment.id,
+            cohort: await ballotCohort(user.id, Date.now()),
           });
           log.info('Vote recorded', {
             voteId: payment.vote_id,

@@ -1556,6 +1556,30 @@ export interface Database {
         Update: Record<string, never>;
         Relationships: [];
       };
+      /** One row per consenting resident: the row is the consent (docs/LIVE_TALLY.md §4.2). */
+      voter_profiles: {
+        Row: {
+          user_id: string;
+          answers: Json;
+          consent_version: string;
+          consent_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          answers?: Json;
+          consent_version: string;
+          consent_at: string;
+          updated_at?: string;
+        };
+        Update: {
+          answers?: Json;
+          consent_version?: string;
+          consent_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       spaces: {
         Row: {
           id: string;
@@ -2493,6 +2517,8 @@ export interface Database {
           p_vote_id: string;
           p_option_id: string;
           p_payment_id?: string | null;
+          /** The voter's cohort (docs/LIVE_TALLY.md §4.3); null joins no breakdown. */
+          p_cohort?: Json | null;
         };
         Returns: {
           out_outcome: string;
@@ -2889,6 +2915,7 @@ export type MerchOrderRow = Tables<'merch_orders'>;
 export type VoteSource = Tables<'vote_sources'>;
 export type IdentityDocument = Tables<'identity_documents'>;
 export type IdentityDocumentEvent = Tables<'identity_document_events'>;
+export type VoterProfile = Tables<'voter_profiles'>;
 export type KnessetItem = Tables<'knesset_items'>;
 export type Space = Tables<'spaces'>;
 export type SpaceCapabilityGrant = Tables<'space_capability_grants'>;

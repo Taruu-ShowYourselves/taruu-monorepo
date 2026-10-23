@@ -41,6 +41,8 @@ import { REVIEW_VOTE_STATUSES } from '@/server/domain/space/review';
 import { UniqueViolationError } from './errors';
 import { HEARD_TOPIC_COLUMNS, type HeardTopicRow } from '@/lib/living-consensus/heard';
 import { CLOSED_STATUSES } from '@/lib/living-consensus/closed';
+import { logger } from '@/lib/logger';
+import type { Cohort } from '@sync/civic/living-consensus/breakdown';
 
 // ============================================
 // USER OPERATIONS
@@ -1746,6 +1748,12 @@ const CAST_VOTE_REJECTIONS: Readonly<Record<string, CastVoteRejection>> = {
   TV004: 'VOTE_NOT_OPEN',
 };
 
+/**
+ * `cast_vote` refuses a malformed cohort (TV005) before it touches the ballot.
+ * It is a fault in the breakdown, never the voter's, so it is no rejection.
+ */
+const COHORT_REFUSED = 'TV005';
+
 /** What `cast_vote` recorded. `cast` is a fresh ballot; `already_voted` is a replay. */
 export interface CastVoteResult {
   readonly outcome: 'cast' | 'already_voted';
@@ -1768,22 +1776,51 @@ export interface CastVoteResult {
  *
  * A replay returns `already_voted` with the ballot already cast, so callers do
  * not need to key anything off a prior existence check.
+ *
+ * A new ballot also counts its cohort into the vote's breakdowns
+ * (docs/LIVE_TALLY.md §4.3). A cohort the function refuses is cast again
+ * without it, so a fault in the breakdown never costs a resident their ballot.
  */
 export async function castVote(args: {
   userId: string;
   voteId: string;
   optionId: string;
   paymentId?: string | null;
+  /**
+   * The voter's cohort at the moment of the ballot (`ballotCohort`). Required,
+   * so no ballot path leaves it out by omission; `{}` is a ballot in no
+   * breakdown.
+   */
+  cohort: Cohort;
 }): Promise<CastVoteResult> {
-  const { data, error } = await supabaseAdmin
-    .rpc('cast_vote', {
-      p_user_id: args.userId,
-      p_vote_id: args.voteId,
-      p_option_id: args.optionId,
-      p_payment_id: args.paymentId ?? null,
-    })
-    .single();
+  // A ballot in no breakdown names no cohort at all, so the call is the one
+  // the function took before it had a cohort and a ballot never depends on
+  // the breakdown's migration having been applied.
+  const cast = (cohort: Cohort | null) =>
+    supabaseAdmin
+      .rpc('cast_vote', {
+        p_user_id: args.userId,
+        p_vote_id: args.voteId,
+        p_option_id: args.optionId,
+        p_payment_id: args.paymentId ?? null,
+        ...(cohort && { p_cohort: cohort }),
+      })
+      .single();
 
+  const sent = Object.keys(args.cohort).length > 0 ? args.cohort : null;
+  const first = await cast(sent);
+  const refused = sent !== null && first.error?.code === COHORT_REFUSED;
+  // Logged without the cohort: which vote, never whose values.
+  if (refused) {
+    logger.warn('cast_vote refused the cohort; the ballot is cast in no breakdown', {
+      voteId: args.voteId,
+    });
+  }
+  const { data, error } = refused ? await cast(null) : first;
+
+  // The message is safe to carry on: cast_vote's own messages name the vote
+  // and the option, and a refused row's values would sit in the details,
+  // which nothing here reads.
   if (error) {
     const rejection = CAST_VOTE_REJECTIONS[error.code ?? ''];
     if (rejection) throw new CastVoteRejected(rejection, error.message);

@@ -56,6 +56,13 @@ vi.mock('@/services/verification/eligibility', () => ({
   checkVoterEligibility: vi.fn(),
 }));
 
+// The ballot's cohort (docs/LIVE_TALLY.md §4.3). Read for real in
+// src/server/app/votes/ballot-cohort.test.ts; here, that the ballot carries it.
+const { COHORT } = vi.hoisted(() => ({ COHORT: { gender: 'woman', age: '35_44' } as const }));
+vi.mock('@/server/app/votes/ballot-cohort', () => ({
+  ballotCohort: vi.fn(() => Promise.resolve(COHORT)),
+}));
+
 // Mock Green Invoice payment service
 vi.mock('@/services/payments/greenInvoice', () => ({
   paymentService: {
@@ -115,6 +122,7 @@ import {
 } from '@/lib/supabase/db';
 import { listActiveCohortIds } from '@/server/infra/supabase/pilot.repo';
 import { checkVoterEligibility } from '@/services/verification/eligibility';
+import { ballotCohort } from '@/server/app/votes/ballot-cohort';
 import { ok } from 'neverthrow';
 import { paymentService } from '@/services/payments/greenInvoice';
 import { qubikService } from '@/services/qubik';
@@ -1178,7 +1186,9 @@ describe('Payments API Routes (Green Invoice)', () => {
         voteId: VOTE_ID,
         optionId: OPTION_ID,
         paymentId: 'payment-123',
+        cohort: COHORT,
       });
+      expect(ballotCohort).toHaveBeenCalledWith('user-123', expect.any(Number));
     });
 
     // The vote cast used to be wrapped in a try/catch that logged and moved on,

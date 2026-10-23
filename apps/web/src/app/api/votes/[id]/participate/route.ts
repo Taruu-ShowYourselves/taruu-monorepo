@@ -17,6 +17,7 @@ import { decideParticipationOpen } from '@/server/domain/votes/vote';
 import { decidePilotGate } from '@/server/domain/pilot/gate';
 import { listActiveCohortIds } from '@/server/infra/supabase/pilot.repo';
 import { markPilotParticipant } from '@/server/infra/supabase/pilot-registration.repo';
+import { ballotCohort } from '@/server/app/votes/ballot-cohort';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -153,12 +154,18 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     // they are no longer what protects the data. `cast_vote` re-checks that the
     // vote is open and that the option belongs to it, so a vote that closes
     // between the check and the write is refused rather than recorded.
+    //
+    // The ballot carries the voter's cohort at this moment into the vote's
+    // breakdowns (docs/LIVE_TALLY.md §4.3). It never refuses the ballot: a
+    // cohort that cannot be read is no cohort.
+    const cohort = await ballotCohort(session.userId, Date.now());
     let cast: CastVoteResult;
     try {
       cast = await castVote({
         userId: session.userId,
         voteId,
         optionId,
+        cohort,
       });
     } catch (castError) {
       if (castError instanceof CastVoteRejected) {

@@ -35,6 +35,7 @@ vi.mock('@/lib/supabase/db', async (importOriginal) => {
 });
 
 import { castVote, CastVoteRejected } from '@/lib/supabase/db';
+import { logger } from '@/lib/logger';
 import { getActiveVerificationRun } from '@/lib/supabase/db';
 import {
   hasVerifiedResidency,
@@ -72,6 +73,7 @@ describe('castVote', () => {
       userId: 'user-1',
       voteId: 'vote-1',
       optionId: 'option-1',
+      cohort: {},
     });
 
     expect(result).toEqual({
@@ -109,6 +111,7 @@ describe('castVote', () => {
       userId: 'user-1',
       voteId: 'vote-1',
       optionId: 'option-1',
+      cohort: {},
     });
 
     // The option that came back is the one already on the ballot, not the one
@@ -130,7 +133,7 @@ describe('castVote', () => {
     );
 
     await expect(
-      castVote({ userId: 'user-1', voteId: 'vote-1', optionId: 'option-1' })
+      castVote({ userId: 'user-1', voteId: 'vote-1', optionId: 'option-1', cohort: {} })
     ).rejects.toMatchObject({ name: 'CastVoteRejected', reason });
   });
 
@@ -139,7 +142,12 @@ describe('castVote', () => {
       rpcChain({ data: null, error: { code: '23503', message: 'foreign key violation' } })
     );
 
-    const failure = castVote({ userId: 'user-1', voteId: 'vote-1', optionId: 'option-1' });
+    const failure = castVote({
+      userId: 'user-1',
+      voteId: 'vote-1',
+      optionId: 'option-1',
+      cohort: {},
+    });
     await expect(failure).rejects.toThrow(/foreign key violation/);
     await expect(failure).rejects.not.toBeInstanceOf(CastVoteRejected);
   });
@@ -160,7 +168,7 @@ describe('castVote', () => {
     );
 
     await expect(
-      castVote({ userId: 'user-1', voteId: 'vote-1', optionId: 'option-1' })
+      castVote({ userId: 'user-1', voteId: 'vote-1', optionId: 'option-1', cohort: {} })
     ).rejects.toThrow(/unrecognised outcome/);
   });
 
@@ -168,7 +176,7 @@ describe('castVote', () => {
     mockRpc.mockReturnValueOnce(rpcChain({ data: null, error: null }));
 
     await expect(
-      castVote({ userId: 'user-1', voteId: 'vote-1', optionId: 'option-1' })
+      castVote({ userId: 'user-1', voteId: 'vote-1', optionId: 'option-1', cohort: {} })
     ).rejects.toThrow(/returned no row/);
   });
 
@@ -192,12 +200,90 @@ describe('castVote', () => {
       voteId: 'vote-1',
       optionId: 'option-1',
       paymentId: 'payment-9',
+      cohort: {},
     });
 
     expect(mockRpc).toHaveBeenCalledWith(
       'cast_vote',
       expect.objectContaining({ p_payment_id: 'payment-9' })
     );
+  });
+});
+
+// The breakdown's half of the wrapper (docs/LIVE_TALLY.md §4.3): the ballot
+// carries its cohort, and a cohort cast_vote refuses (TV005) is cast again
+// without it, so a fault in the breakdown never costs a resident their ballot.
+describe('castVote and the cohort', () => {
+  const COHORT = { gender: 'woman', age: '35_44' } as const;
+  const CAST_ROW = {
+    out_outcome: 'cast',
+    out_ballot_id: 'vote-row-1',
+    out_option_id: 'option-1',
+    out_option_votes: 1,
+    out_participant_count: 1,
+    out_created_at: '2026-10-23T10:00:00Z',
+  };
+  const ballot = { userId: 'user-1', voteId: 'vote-1', optionId: 'option-1' };
+  // A ballot in no breakdown names no cohort at all, so it is the call the
+  // function took before the breakdown's migration.
+  const cohortsSent = () =>
+    mockRpc.mock.calls.map(([, args]) =>
+      'p_cohort' in (args as object) ? (args as { p_cohort: unknown }).p_cohort : 'none named'
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
+  });
+
+  it('sends the cohort with the ballot, and names none for an empty one', async () => {
+    mockRpc.mockReturnValue(rpcChain({ data: CAST_ROW, error: null }));
+
+    await castVote({ ...ballot, cohort: COHORT });
+    await castVote({ ...ballot, cohort: {} });
+
+    expect(cohortsSent()).toEqual([COHORT, 'none named']);
+  });
+
+  it('casts again with no cohort when cast_vote refuses the cohort, and the ballot stands', async () => {
+    const warn = vi.spyOn(logger, 'warn');
+    mockRpc
+      .mockReturnValueOnce(
+        rpcChain({ data: null, error: { code: 'TV005', message: 'the cohort is malformed' } })
+      )
+      .mockReturnValueOnce(rpcChain({ data: CAST_ROW, error: null }));
+
+    const result = await castVote({ ...ballot, cohort: COHORT });
+
+    expect(result.outcome).toBe('cast');
+    expect(cohortsSent()).toEqual([COHORT, 'none named']);
+    // Logged by vote, never with whose values.
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/woman|35_44/);
+  });
+
+  it("casts once for a refusal that is not the cohort's", async () => {
+    mockRpc.mockReturnValueOnce(
+      rpcChain({ data: null, error: { code: 'TV002', message: 'the vote has ended' } })
+    );
+
+    await expect(castVote({ ...ballot, cohort: COHORT })).rejects.toMatchObject({
+      name: 'CastVoteRejected',
+      reason: 'VOTE_ENDED',
+    });
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('never turns a cohort refusal into a rejection the voter sees', async () => {
+    mockRpc.mockReturnValue(
+      rpcChain({ data: null, error: { code: 'TV005', message: 'the cohort is malformed' } })
+    );
+
+    const failure = castVote({ ...ballot, cohort: COHORT });
+    await expect(failure).rejects.toThrow(/Failed to cast vote/);
+    await expect(failure).rejects.not.toBeInstanceOf(CastVoteRejected);
+    // One retry, never a loop.
+    expect(mockRpc).toHaveBeenCalledTimes(2);
   });
 });
 

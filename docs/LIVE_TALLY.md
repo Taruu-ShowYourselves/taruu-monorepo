@@ -224,12 +224,20 @@ user id, would join every dimension of one answer into a profile, and its
 order would link it back to the identified ledger.
 
 - Both ballot paths (the participate route and the payment webhook)
-  compute the voter's cohort at the moment of the ballot (`cohortOf`): the
-  consented answers the table holds, and the age band from the verified
-  date of birth. Consent is read with the cohort: a withdrawal that commits
-  after that read does not reach a ballot already being cast. A failed read
-  casts the ballot with no cohort rather than refusing it. The cohort is
-  never logged.
+  compute the voter's cohort at the moment of the ballot (`ballotCohort`,
+  by `cohortOf`): the consented answers the table holds, and the age band
+  from the date of birth of an operator-verified document (one awaiting
+  review dates nothing). The profile row is the consent, so consent and
+  answers are one read: a withdrawal that commits after it does not reach a
+  ballot already being cast. Without the consent nothing more is read, the
+  date of birth included.
+- The read is optional and has a budget (`COHORT_READ_BUDGET_MS`): a read
+  that fails or outlasts it casts the ballot with no cohort rather than
+  holding it up or refusing it. A failed read logs which read failed and
+  whether its budget ran out, never its cause, which can echo what was
+  read. The cohort is never logged.
+- A ballot with no cohort names none in its call, so casting never depends
+  on the breakdown's migration having been applied.
 - `cast_vote` takes the cohort and, only when it records a new ballot,
   adds one to `pending` of each (dimension, value, chosen option) cell, in
   the same transaction and under the vote lock it already takes. A replayed
@@ -400,6 +408,7 @@ applies the migration.
 | L6 | e2e: the opening prints its boxes, each with a bar, and nothing clips at 390 and 1440; the vote's page prints the bar for an open vote to a reader who has not answered |
 | L7 | e2e: no bar transitions on first paint; reduced motion moves no boundary with a transition |
 | L8 | e2e: the bar's switch on every page; from the pause on, no bar recounts and none moves past a travel already under way, while ballots land, and the stage's running parts stop; a booth opened paused holds what it opened with; resumed, the latest prints at once |
+| L9 | Unit: the cohort at the ballot. Without the consent nothing more is read; a document awaiting review dates no ballot; another resident's row is never read; a read that fails or outlasts its budget casts in no breakdown and logs no value; a refused cohort is cast again once with none; a ballot with no cohort names none |
 
 ## 9. Sequencing
 
@@ -438,6 +447,7 @@ applies the migration.
 | Prior-art research (§12) | Israeli survey taxonomy, Amendment 13, small-cell disclosure control, motion honesty, Realtime limits, diverging bars | 2026-10-23 | incorporated |
 | codex (gpt-6-astra, read-only) | The pause: one switch or one per surface, where it holds (the producers, the printed frames), re-reads that land after it, mounting paused, membership after a reconnect | 2026-10-23 | incorporated |
 | codex (gpt-6-astra, read-only) | The breakdown's schema: the release's job, gate, batch and locks; a malformed cohort; the floor's constraint; disclosure paths (the response boundary, the unprinted count, residuals, grants, Realtime, logs); reopening, deletion and erasure; indexes; the L3 plan | 2026-10-23 | incorporated |
+| codex (gpt-6-astra, read-only) | The cohort at the ballot: what a failed read logs, a budget for the optional read, the verified-document boundary's coverage, the retry on a refused cohort | 2026-10-23 | incorporated |
 
 ## 12. Sources
 
