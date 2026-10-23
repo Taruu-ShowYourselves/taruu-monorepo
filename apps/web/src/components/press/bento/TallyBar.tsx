@@ -19,6 +19,10 @@ interface TallyBarProps {
   readonly counts?: boolean;
   /** The vote has closed: no answers is said as the record says it, not as "none yet". */
   readonly closed?: boolean;
+  /** Name each option in the legend; a table that keys its options once prints shares only. */
+  readonly labels?: boolean;
+  /** What a bar with no split says, where its surface has its own words for it. */
+  readonly emptyLabel?: string;
 }
 
 /**
@@ -44,17 +48,21 @@ export function TallyBar({
   size = 'box',
   counts = true,
   closed = false,
+  labels = true,
+  emptyLabel,
 }: TallyBarProps) {
   const t = LIVE_TALLY_COPY[locale];
   const moving = useMotionAllowed();
   const empty = tally.total === 0;
-  const none = closed ? RECORD_COPY[locale].states.unanswered : t.noVotes;
+  const none = emptyLabel ?? (closed ? RECORD_COPY[locale].states.unanswered : t.noVotes);
+  // Read aloud as printed: with its counts where the bar prints them.
+  const part = (segment: Tally['segments'][number]) =>
+    counts
+      ? t.partCounted(segment.label, segment.percent, countOf(segment.votes, locale))
+      : t.part(segment.label, segment.percent);
   const label = empty
     ? none
-    : t.barAria(
-        t.votes(countOf(tally.total, locale)),
-        tally.segments.map((segment) => t.part(segment.label, segment.percent)).join(', ')
-      );
+    : t.barAria(t.votes(countOf(tally.total, locale)), tally.segments.map(part).join(', '));
 
   return (
     <figure className={styles.tally} data-size={size} data-empty={empty || undefined}>
@@ -80,7 +88,7 @@ export function TallyBar({
             {tally.segments.map((segment) => (
               <li key={segment.id} className={styles.tallyKey}>
                 <span className={styles.tallySwatch} data-texture={segment.position} />
-                <span className={styles.tallyLabel}>{segment.label}</span>
+                {labels ? <span className={styles.tallyLabel}>{segment.label}</span> : null}
                 <b className={styles.tallyPercent}>{segment.percent}%</b>
                 {counts ? (
                   <span className={styles.tallyCount}>{formatCount(segment.votes, locale)}</span>
@@ -91,5 +99,25 @@ export function TallyBar({
         )}
       </figcaption>
     </figure>
+  );
+}
+
+/**
+ * The options of a set of bars, keyed once (a breakdown's rows print their
+ * shares only): each option's texture and name, in authoring order. For the
+ * eye; every bar names its own parts aloud.
+ */
+export function TallyKey({ tally }: { readonly tally: Tally }) {
+  return (
+    <div className={`${styles.tally} ${styles.tallyLegend}`} aria-hidden>
+      <ul className={styles.tallyKeys}>
+        {tally.segments.map((segment) => (
+          <li key={segment.id} className={styles.tallyKey}>
+            <span className={styles.tallySwatch} data-texture={segment.position} />
+            <span className={styles.tallyLabel}>{segment.label}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

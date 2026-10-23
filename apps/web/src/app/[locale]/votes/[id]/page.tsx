@@ -14,6 +14,7 @@ import { useReducedMotion } from '@/hooks';
 import { useHeld } from '@/hooks/useLivePause';
 import { useLiveTallies } from '@/hooks/useLiveTallies';
 import { useVotePresence } from '@/hooks/useVotePresence';
+import { useVoteBreakdown } from '@/hooks/useVoteBreakdown';
 import { NewsButton } from '@/components/press/NewsButton';
 import { CertificateCard, type Certificate } from '@/components/certificate/CertificateCard';
 import { MunicipalityLink } from '@/components/uikit/municipality-link';
@@ -25,6 +26,7 @@ import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Action, BigFigure, Cta, Kicker, Lede, Tag, Title } from '@/components/press/bento/type';
 import { FlowLoading } from '@/components/press/act/ActTiles';
 import { ParticipationFlow, type FlowOption } from './flow/ParticipationFlow';
+import { BreakdownSheet } from './breakdown/BreakdownSheet';
 import type { Locale } from '@/lib/i18n';
 import { localePrefix } from '@/lib/i18n';
 import act from '@/components/press/act/Act.module.css';
@@ -239,6 +241,10 @@ export default function VoteDetailPage() {
     voteId
   );
   const lt = LIVE_TALLY_COPY[locale];
+  // The breakdown (docs/LIVE_TALLY.md §4.4), over the options as the page
+  // read them; a new option set reads it again.
+  const breakdownOptions = useMemo(() => (vote?.options ?? []).map(tallyOptionOf), [vote?.options]);
+  const breakdown = useVoteBreakdown(voteId, breakdownOptions.map((option) => option.id).join(','));
 
   if (loading) {
     return <FlowLoading page="votes-id" label={t.loading} plate={BENTO_COPY[locale].slab} />;
@@ -500,6 +506,13 @@ export default function VoteDetailPage() {
           <Lede>{vote.knesset ? t.contextKnessetLead : t.contextLocalLead}</Lede>
         </Tile>
       </Sheet>
+
+      <BreakdownSheet
+        voteId={vote.id}
+        state={breakdown}
+        options={breakdownOptions}
+        locale={locale}
+      />
 
       <Sheet composition="column" label={t.proposalKicker}>
         <Tile area="head" kind="paper" mark={1} as="article" className={styles.story}>

@@ -886,6 +886,44 @@ export async function getVoteWithOptions(
   return { ...data, options: voteOptions };
 }
 
+/** An option as a breakdown prints it: its id, words, count and when it was written. */
+export type BreakdownOption = Pick<VoteOption, 'id' | 'text' | 'votes' | 'created_at'>;
+
+/**
+ * The vote a breakdown prints for (docs/LIVE_TALLY.md §4.4): a public vote
+ * moderation has not hidden, with its options; null for any other id. A
+ * failed read throws, so it is never taken for a vote with nothing to print.
+ */
+export async function getBreakdownVote(
+  voteId: string
+): Promise<{ options: BreakdownOption[] } | null> {
+  const { data, error } = await supabaseAdmin
+    .from('votes')
+    .select('id, vote_options (id, text, votes, created_at)')
+    .eq('id', voteId)
+    .in('status', PUBLIC_VOTE_STATUSES)
+    .is('hidden_at', null)
+    .maybeSingle();
+
+  if (error) throw new Error(`Failed to read the vote of a breakdown: ${error.message}`);
+  if (!data) return null;
+  return { options: (data.vote_options ?? []) as unknown as BreakdownOption[] };
+}
+
+/**
+ * A vote's released breakdown counters as `vote_breakdown_reading` returns
+ * them, unchecked; null for a vote the function does not know. Released
+ * counts only: the function never returns a pending one.
+ */
+export async function getVoteBreakdownReading(voteId: string): Promise<Json | null> {
+  const { data, error } = await supabaseAdmin.rpc('vote_breakdown_reading', {
+    p_vote_id: voteId,
+  });
+
+  if (error) throw new Error(`Failed to read a vote's breakdown: ${error.message}`);
+  return data ?? null;
+}
+
 export async function getActiveVotes(
   municipalityId?: string
 ): Promise<Vote[]> {

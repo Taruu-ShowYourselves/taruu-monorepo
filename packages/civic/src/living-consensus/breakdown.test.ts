@@ -18,7 +18,9 @@ import {
   cohortOf,
   isBreakdownReading,
   printsAny,
+  suppressedOf,
   type BreakdownCell,
+  type BreakdownReading,
   type BreakdownTable,
 } from './breakdown';
 import type { TallyOption } from './tally';
@@ -229,6 +231,124 @@ describe('breakdownOf', () => {
   });
 });
 
+/** A deterministic stream in [0, 1), so a failing reading is named by its seed. */
+const streamOf = (seed: number) => {
+  let state = seed >>> 0;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 2 ** 32;
+  };
+};
+
+/**
+ * A reading the database could release: every count at least the floor, one
+ * cell per key, over the table's values with a few the table and the vote do
+ * not hold mixed in.
+ */
+const readingOf = (seed: number): BreakdownReading => {
+  const next = streamOf(seed);
+  function pick<T>(items: readonly T[]): T {
+    return items[Math.floor(next() * items.length)];
+  }
+  const dimensions = [...DIMENSIONS.map((dimension) => dimension.id), 'mood'];
+  const drawn = Array.from({ length: Math.floor(next() * 30) }, (): BreakdownCell => {
+    const dimension = pick(dimensions);
+    const values: readonly string[] = DIMENSIONS.find((each) => each.id === dimension)?.values ?? [
+      'happy',
+    ];
+    return {
+      dimension,
+      value: next() < 0.9 ? pick(values) : 'retired',
+      optionId: next() < 0.9 ? pick(OPTIONS).id : 'elsewhere',
+      released: 11 + Math.floor(next() * 40),
+    };
+  });
+  const cells = [
+    ...new Map(
+      drawn.map((each) => [`${each.dimension}/${each.value}/${each.optionId}`, each] as const)
+    ).values(),
+  ];
+  const counted = cells.reduce((sum, each) => sum + each.released, 0);
+  return { floor: 11, ballots: counted + Math.floor(next() * 50), cells };
+};
+
+const SEEDS = Array.from({ length: 300 }, (_, index) => index + 1);
+
+describe('suppressedOf', () => {
+  it("sends no count of a row that is withheld, a row of one option's answers above all", () => {
+    const sent = suppressedOf(
+      {
+        floor: 11,
+        ballots: 60,
+        cells: [
+          cell('gender', 'woman', 0, 14),
+          cell('gender', 'man', 0, 12),
+          cell('gender', 'man', 1, 11),
+        ],
+      },
+      OPTIONS
+    );
+    expect(sent.cells).toEqual([cell('gender', 'man', 0, 12), cell('gender', 'man', 1, 11)]);
+    expect(sent).toMatchObject({ floor: 11, ballots: 60 });
+  });
+
+  it('prints from what it sends exactly what it prints from the whole reading', () => {
+    let printed = 0;
+    let withheldWithCounts = 0;
+    for (const seed of SEEDS) {
+      const reading = readingOf(seed);
+      const whole = breakdownOf(reading, OPTIONS);
+      expect(breakdownOf(suppressedOf(reading, OPTIONS), OPTIONS), `seed ${seed}`).toEqual(whole);
+      for (const table of whole) {
+        for (const row of table.rows) {
+          if (row.split) printed += 1;
+          else if (
+            reading.cells.some(
+              (each) => each.dimension === table.dimension && each.value === row.value
+            )
+          )
+            withheldWithCounts += 1;
+        }
+      }
+    }
+    // The readings reach both cases the rule decides between.
+    expect(printed).toBeGreaterThan(SEEDS.length / 4);
+    expect(withheldWithCounts).toBeGreaterThan(SEEDS.length / 4);
+  });
+
+  it('sends only cells of printed rows, of options the vote holds', () => {
+    for (const seed of SEEDS) {
+      const reading = readingOf(seed);
+      const printed = new Set(
+        breakdownOf(reading, OPTIONS).flatMap((table) =>
+          table.rows.filter((row) => row.split).map((row) => `${table.dimension}/${row.value}`)
+        )
+      );
+      for (const sent of suppressedOf(reading, OPTIONS).cells) {
+        expect(printed.has(`${sent.dimension}/${sent.value}`), `seed ${seed}`).toBe(true);
+        expect(
+          OPTIONS.map((option) => option.id),
+          `seed ${seed}`
+        ).toContain(sent.optionId);
+      }
+    }
+  });
+
+  it('lets a reader holding fewer of the options withhold more, never print a withheld row', () => {
+    const fewer = OPTIONS.slice(0, -1);
+    for (const seed of SEEDS) {
+      const reading = readingOf(seed);
+      const whole = breakdownOf(reading, OPTIONS);
+      const read = breakdownOf(suppressedOf(reading, OPTIONS), fewer);
+      for (const [at, table] of read.entries()) {
+        for (const [index, row] of table.rows.entries()) {
+          if (row.split) expect(whole[at].rows[index].split, `seed ${seed}`).not.toBeNull();
+        }
+      }
+    }
+  });
+});
+
 describe('isBreakdownReading', () => {
   it('takes a reading and refuses a body that is not one', () => {
     expect(
@@ -240,5 +360,14 @@ describe('isBreakdownReading', () => {
       false
     );
     expect(isBreakdownReading(null)).toBe(false);
+  });
+
+  it('refuses a reading with a count below its floor, so a fault upstream prints nothing', () => {
+    expect(
+      isBreakdownReading({ floor: 11, ballots: 30, cells: [cell('age', '18_24', 0, 10)] })
+    ).toBe(false);
+    expect(
+      isBreakdownReading({ floor: 11, ballots: 30, cells: [cell('age', '18_24', 0, 0)] })
+    ).toBe(false);
   });
 });

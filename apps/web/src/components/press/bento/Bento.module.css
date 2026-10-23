@@ -3156,6 +3156,63 @@ a.hotspot:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---- a vote's breakdown (docs/LIVE_TALLY.md §4.4) ----------------------
+   One dimension at a time: the options keyed once, then a row per value,
+   its name and total over its bar. A withheld row keeps its place with the
+   empty track and its words, and prints no count. */
+
+.breakdown {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.breakdownRows {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.breakdownRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'value total'
+    'bar bar';
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  min-inline-size: 0;
+}
+
+.breakdownRow > .tally {
+  grid-area: bar;
+}
+
+.breakdownValue {
+  grid-area: value;
+  min-inline-size: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.breakdownTotal {
+  grid-area: total;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  opacity: var(--bento-voice-soft);
+}
+
+.breakdownRow[data-withheld] .breakdownValue {
+  opacity: var(--bento-voice-soft);
+}
+
+.breakdownNote {
+  margin: 0;
+  font-size: var(--text-xs);
+  opacity: var(--bento-voice-soft);
+}
+
 /* ---- the opening's vote boxes (docs/LIVE_TALLY.md §5) ------------------ */
 
 .booth {

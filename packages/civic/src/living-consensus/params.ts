@@ -300,11 +300,15 @@ export const RECORD_ARCHIVE = {
  * reading's age. Open votes refresh on the ledger's poll, so the figures and
  * the desks beside them move together; the closed record changes when the
  * hourly resolve sweep closes votes, and refreshes on the pages'
- * regeneration window.
+ * regeneration window. A vote's breakdown moves only when its release job
+ * runs, every five minutes (pg_cron `vote-breakdown-release`,
+ * docs/LIVE_TALLY.md §4.3), and refreshes on that cadence, so a release
+ * prints within one more.
  */
 export const RECORD_READ = {
   openSeconds: LEDGER.pollSeconds,
   closedSeconds: 300,
+  breakdownSeconds: 300,
 } as const;
 
 /** A desk of heard topics (docs/SITE_BENTO_LIVE.md §2): four rows of the record's three. */

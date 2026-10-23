@@ -2529,6 +2529,11 @@ export interface Database {
           out_created_at: string;
         }[];
       };
+      /** A vote's released breakdown counters (docs/LIVE_TALLY.md §4.4); null for an unknown vote. */
+      vote_breakdown_reading: {
+        Args: { p_vote_id: string };
+        Returns: Json | null;
+      };
       claim_issue_coin_holding: {
         Args: {
           p_issue_coin_id: string;

@@ -190,6 +190,36 @@ export function breakdownOf(
   });
 }
 
+/** One row of one dimension, as a key no slug can collide with. */
+const rowKey = (dimension: string, value: string): string => `${dimension}/${value}`;
+
+/**
+ * The reading as it may leave the server (docs/LIVE_TALLY.md §4.4): only the
+ * cells of the rows that print. A withheld row's counts, and every cell of a
+ * dimension, value or option the table and the vote do not hold, stay
+ * behind. `breakdownOf` over what is sent prints exactly what it prints over
+ * the whole reading, and a reader holding fewer of the vote's options can
+ * only withhold more, never print a row the server withheld.
+ */
+export function suppressedOf(
+  reading: BreakdownReading,
+  options: readonly TallyOption[]
+): BreakdownReading {
+  const printed = new Set(
+    breakdownOf(reading, options).flatMap((table) =>
+      table.rows.flatMap((row) => (row.split === null ? [] : [rowKey(table.dimension, row.value)]))
+    )
+  );
+  const held = new Set(options.map((option) => option.id));
+  return {
+    floor: reading.floor,
+    ballots: reading.ballots,
+    cells: reading.cells.filter(
+      (cell) => printed.has(rowKey(cell.dimension, cell.value)) && held.has(cell.optionId)
+    ),
+  };
+}
+
 /** Whether any table prints a row: without one, the panel prints its empty state. */
 export const printsAny = (tables: readonly BreakdownTable[]): boolean =>
   tables.some((table) => table.rows.some((row) => row.split !== null));
@@ -201,11 +231,17 @@ const isCell = (value: unknown): value is BreakdownCell =>
   typeof value.optionId === 'string' &&
   isCount(value.released);
 
-/** A fetched body checked before it is printed. */
-export const isBreakdownReading = (value: unknown): value is BreakdownReading =>
-  isRecord(value) &&
-  isCount(value.floor) &&
-  value.floor > 0 &&
-  isCount(value.ballots) &&
-  Array.isArray(value.cells) &&
-  value.cells.every(isCell);
+/**
+ * A body checked before it is printed or sent: a reading whose every count is
+ * at least its floor. A count below the floor is no reading, whoever sent it,
+ * so a fault upstream fails closed rather than printing a small group.
+ */
+export function isBreakdownReading(value: unknown): value is BreakdownReading {
+  if (!isRecord(value) || !isCount(value.floor) || value.floor <= 0) return false;
+  const floor = value.floor;
+  return (
+    isCount(value.ballots) &&
+    Array.isArray(value.cells) &&
+    value.cells.every((cell) => isCell(cell) && cell.released >= floor)
+  );
+}

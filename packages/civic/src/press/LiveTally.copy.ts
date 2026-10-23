@@ -17,6 +17,8 @@ export interface LiveTallyCopy {
   /** The bar for a screen reader: the total, then each option and its share. */
   readonly barAria: (total: string, parts: string) => string;
   readonly part: (label: string, percent: number) => string;
+  /** A part with its count, where the bar prints counts. */
+  readonly partCounted: (label: string, percent: number, count: Count) => string;
   readonly closes: (left: string) => string;
   readonly closed: string;
   readonly reopenedOn: (date: string) => string;
@@ -37,6 +39,7 @@ export const LIVE_TALLY_COPY: Record<Locale, LiveTallyCopy> = {
     reconnecting: 'מתחבר מחדש',
     barAria: (total, parts) => `${total}: ${parts}`,
     part: (label, percent) => `${label} ${percent}%`,
+    partCounted: (label, percent, count) => `${label} ${percent}% (${count.text})`,
     closes: (left) => `נסגרת ${left}`,
     closed: 'נסגרה',
     reopenedOn: (date) => `נפתחה מחדש ב-${date}`,
@@ -53,6 +56,7 @@ export const LIVE_TALLY_COPY: Record<Locale, LiveTallyCopy> = {
     reconnecting: 'Reconnecting',
     barAria: (total, parts) => `${total}: ${parts}`,
     part: (label, percent) => `${label} ${percent}%`,
+    partCounted: (label, percent, count) => `${label} ${percent}% (${count.text})`,
     closes: (left) => `Closes ${left}`,
     closed: 'Closed',
     reopenedOn: (date) => `Reopened ${date}`,

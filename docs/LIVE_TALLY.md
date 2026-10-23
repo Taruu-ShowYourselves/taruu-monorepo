@@ -290,12 +290,30 @@ order would link it back to the identified ledger.
   option. It is the vote's total less the printed rows, a count of no
   group, so it may run below the floor.
 - The server applies all of this before anything leaves it
-  (`vote_breakdown_reading`, then `breakdownOf`): a withheld row is sent as
-  its value alone, with no count.
+  (`vote_breakdown_reading`, then `suppressedOf` over the vote's own
+  options): only the cells of the rows that print are sent, so a withheld
+  row leaves as its value alone, with no count. The page prints with
+  `breakdownOf` over the options it holds; printing over what was sent
+  prints what printing over the whole reading would, and a page holding
+  fewer options can only withhold more.
 - Nothing pending prints, and no count per option of undeclared answers
   prints.
 - A vote with no printable row prints the empty state with the floor it
   prints from.
+
+The read (`GET /api/votes/[id]/breakdown`) runs on every request and is
+never kept (`no-store`, no shared read): the tag cache records no
+invalidation in production, so a kept reading would outlive a takedown.
+The counters are read first and the vote's visibility after them, so a
+hide that commits before the vote is read takes the breakdown with it; a
+vote the public cannot see is not found and prints nothing. A body that is
+not a reading, a count below its floor among them, fails closed on the
+server and again on the page, and prints as a failed read with nothing of
+it. The page reads again on the release job's cadence
+(`RECORD_READ.breakdownSeconds`) while it is visible, at once when it
+comes back overdue, and when the vote's options are read again, one read
+at a time. Reads go on under the pause; the sheet holds its whole frame
+(key and tables), and a resume prints the latest.
 
 What this protects and what it does not. No published change of a cell
 carries fewer than the floor's answers, so a single answer cannot be read
@@ -349,7 +367,12 @@ The wire table row and the H series follow (docs/HOME_SHEETS.md).
   shares, each at its share on first paint and moving only on a ballot;
 - the pages open on the vote ("N viewing now"); the page tracks while it
   is visible (§3.2);
-- the breakdown, every dimension, once breakdowns print (§4);
+- the breakdown (§4.4): one dimension at a time under tabs that move in
+  the reading direction, the options keyed once above the rows and each
+  row's split spoken with its counts; beside it, how a group prints and
+  where the values come from. With no printable row, one tile says from
+  how many answers a group prints; a failed read says so; a vote with no
+  public breakdown prints none;
 - "reopened" with its date when the topic was reopened (§7).
 
 A closed vote prints its final bar, still; with no answers it says so as
@@ -409,6 +432,7 @@ applies the migration.
 | L7 | e2e: no bar transitions on first paint; reduced motion moves no boundary with a transition |
 | L8 | e2e: the bar's switch on every page; from the pause on, no bar recounts and none moves past a travel already under way, while ballots land, and the stage's running parts stop; a booth opened paused holds what it opened with; resumed, the latest prints at once |
 | L9 | Unit: the cohort at the ballot. Without the consent nothing more is read; a document awaiting review dates no ballot; another resident's row is never read; a read that fails or outlasts its budget casts in no breakdown and logs no value; a refused cohort is cast again once with none; a ballot with no cohort names none |
+| L10 | Unit and e2e: the breakdown on the vote's page. Printing over what the server sends prints what printing over the whole reading would, and fewer options never print a withheld row; only the cells of printed rows over the vote's own options leave the server, never kept on the way; the vote is read after its counters and a hidden vote is not found; a count below the floor fails closed and prints nothing of the reading; the page prints each value's split with its counts spoken and a withheld row with no count; the tabs move by the keyboard in the reading direction; the empty state names the floor; a failed read says so; a vote with no public breakdown prints none; under the pause the sheet holds its frame while reads go on, and resumed prints the latest; nothing clips at 390 |
 
 ## 9. Sequencing
 
@@ -448,6 +472,7 @@ applies the migration.
 | codex (gpt-6-astra, read-only) | The pause: one switch or one per surface, where it holds (the producers, the printed frames), re-reads that land after it, mounting paused, membership after a reconnect | 2026-10-23 | incorporated |
 | codex (gpt-6-astra, read-only) | The breakdown's schema: the release's job, gate, batch and locks; a malformed cohort; the floor's constraint; disclosure paths (the response boundary, the unprinted count, residuals, grants, Realtime, logs); reopening, deletion and erasure; indexes; the L3 plan | 2026-10-23 | incorporated |
 | codex (gpt-6-astra, read-only) | The cohort at the ballot: what a failed read logs, a budget for the optional read, the verified-document boundary's coverage, the retry on a refused cohort | 2026-10-23 | incorporated |
+| codex (gpt-6-astra, read-only) | The breakdown on the vote's page: keeping the read against a takedown, the order of the counters and visibility reads, the guard below the floor, the held frame under the pause, the tabs' direction and label, spoken counts, reading on after the pause | 2026-10-23 | incorporated |
 
 ## 12. Sources
 

@@ -35,6 +35,11 @@ export interface BreakdownCopy {
   readonly empty: (floor: Count) => string;
   /** Where the values come from. */
   readonly source: string;
+  /** The tiles beside the table: how a group prints, and where the values come from. */
+  readonly floorKicker: string;
+  readonly sourceKicker: string;
+  /** Printed where the breakdown could not be read: a failed read, never an empty breakdown. */
+  readonly unreadable: string;
 }
 
 export const BREAKDOWN_COPY: Record<Locale, BreakdownCopy> = {
@@ -73,6 +78,9 @@ export const BREAKDOWN_COPY: Record<Locale, BreakdownCopy> = {
     empty: (floor) =>
       `כל קבוצה מודפסת מ-${floor.text} תשובות ומעלה. אף קבוצה בהצבעה הזו עוד לא הגיעה לשם.`,
     source: 'מגדר, לאום, מחנה ודתיות כפי שהמצביעים הצהירו בהסכמה; גיל לפי תעודה מאומתת.',
+    floorKicker: 'איך קבוצה מודפסת',
+    sourceKicker: 'מאיפה הנתונים',
+    unreadable: 'לא הצלחנו לקרוא את הפילוח כרגע.',
   },
   en: {
     kicker: 'Breakdown',
@@ -110,6 +118,9 @@ export const BREAKDOWN_COPY: Record<Locale, BreakdownCopy> = {
       `Each group prints from ${floor.text} answers. No group in this vote has reached that yet.`,
     source:
       'Gender, community, camp and religiosity as voters declared them with consent; age from a verified ID.',
+    floorKicker: 'How a group prints',
+    sourceKicker: 'Where it comes from',
+    unreadable: 'The breakdown could not be read right now.',
   },
 };
 
