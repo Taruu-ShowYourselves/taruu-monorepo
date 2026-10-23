@@ -1,0 +1,171 @@
+/**
+ * The live tally's acceptance on the opening (docs/LIVE_TALLY.md §8, L6 and
+ * L7). The record's booth prints only while votes are open; the demo booth
+ * (`?demo=1`, demo-booth.ts) is the same booth on invented topics, fed by its
+ * own stream, so the booth's layout and motion are held at any time, and the
+ * record is held to whichever of its two prints the ledger calls for.
+ * Run against a production build, as the site acceptance is:
+ * PLAYWRIGHT_BASE_URL=http://localhost:3602.
+ */
+
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { DEMO_BOOTH, DEMO_BOOTH_PACE } from '@sync/civic/living-consensus/demo-booth';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { LIVE_TALLY_COPY } from '@sync/civic/press/LiveTally.copy';
+import { standGateDown } from './locality-gate';
+
+const t = LIVE_TALLY_COPY.he;
+const WIDE = { width: 1440, height: 900 } as const;
+const NARROW = { width: 390, height: 844 } as const;
+
+const boothOf = (page: Page): Locator => page.getByRole('list', { name: t.boothLabel });
+const sheetOf = (booth: Locator): Locator => booth.locator('xpath=ancestor::section[1]');
+
+/** The demo booth, once it has taken the record's place after hydration. */
+const openDemo = async (page: Page, screen: { width: number; height: number }) => {
+  await page.setViewportSize(screen);
+  await page.goto('/?demo=1', { waitUntil: 'domcontentloaded' });
+  const booth = boothOf(page);
+  await expect(booth).toBeVisible({ timeout: 20_000 });
+  return booth;
+};
+
+/** The booth's tile and sheet as the screen prints them. */
+const fitOf = (sheet: Locator) =>
+  sheet.evaluate((root) => {
+    const tile = root.querySelector<HTMLElement>(':scope > [data-area="a"]');
+    const box = root.getBoundingClientRect();
+    return {
+      bottom: box.bottom,
+      overflows: box.right > document.documentElement.clientWidth + 0.5 || box.left < -0.5,
+      clipped:
+        !tile ||
+        tile.scrollWidth > tile.clientWidth + 1 ||
+        tile.scrollHeight > tile.clientHeight + 1,
+    };
+  });
+
+/**
+ * How a box's first boundary moved while ballots landed: the widths its
+ * segment was written, and the tallies its bar was labelled with.
+ */
+const movesOf = (booth: Locator, waitMs: number) =>
+  booth.evaluate(async (list, wait) => {
+    const track = list.querySelector<HTMLElement>('[role="img"]');
+    const first = track?.firstElementChild;
+    if (!track || !(first instanceof HTMLElement)) return { writes: 0, ballots: 0 };
+    // Seeded with what printed before any ballot, so each set counts changes.
+    const widths = new Set<string>([first.style.width]);
+    const tallies = new Set<string>([track.getAttribute('aria-label') ?? '']);
+    const observer = new MutationObserver(() => {
+      widths.add(first.style.width);
+      tallies.add(track.getAttribute('aria-label') ?? '');
+    });
+    observer.observe(first, { attributes: true, attributeFilter: ['style'] });
+    observer.observe(track, { attributes: true, attributeFilter: ['aria-label'] });
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    observer.disconnect();
+    return { writes: widths.size, ballots: tallies.size };
+  }, waitMs);
+
+/** Long enough for each box to take several ballots. */
+const SEVERAL_BALLOTS_MS = DEMO_BOOTH_PACE.tickMs * DEMO_BOOTH.length * 4;
+
+test.beforeEach(async ({ page }) => {
+  await standGateDown(page);
+});
+
+test.describe('L6 the opening prints its boxes', () => {
+  test('1440: every box with its bar, stamped, in the first screen, nothing clipped', async ({
+    page,
+  }) => {
+    const booth = await openDemo(page, WIDE);
+    const boxes = booth.getByRole('listitem');
+    await expect(boxes).toHaveCount(DEMO_BOOTH.length);
+    for (const box of await boxes.all()) {
+      await expect(box.getByRole('img')).toHaveAttribute('aria-label', /\d+%/);
+    }
+    const sheet = sheetOf(booth);
+    await expect(sheet.getByText(t.demoStamp)).toBeVisible();
+    await expect(sheet.getByRole('link', { name: t.demoExit })).toHaveAttribute('href', '/');
+    // The rail's plate gives way while the booth prints boxes (§5).
+    await expect(sheet.locator(':scope > [data-area="b"]')).toBeHidden();
+    const fit = await fitOf(sheet);
+    expect(fit.clipped).toBe(false);
+    expect(fit.bottom).toBeLessThanOrEqual(WIDE.height);
+  });
+
+  test('390: the first box, nothing overflowing the screen or clipping its tile', async ({
+    page,
+  }) => {
+    const booth = await openDemo(page, NARROW);
+    await expect(booth.getByRole('listitem')).toHaveCount(1);
+    await expect(booth.getByRole('img')).toHaveAttribute('aria-label', /\d+%/);
+    const fit = await fitOf(sheetOf(booth));
+    expect(fit).toMatchObject({ overflows: false, clipped: false });
+  });
+
+  test('the record: its open votes as boxes linked to their pages, or the open count', async ({
+    page,
+  }) => {
+    await page.setViewportSize(WIDE);
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const tile = page.locator('[data-section="opening"] > [data-area="a"]');
+    await expect(tile).toBeVisible();
+    const booth = boothOf(page);
+    if ((await booth.count()) === 0) {
+      // No vote open, or none readable: the tile prints the open count (§5).
+      await expect(tile).toContainText(BENTO_COPY.he.orbitOpenVotes);
+      return;
+    }
+    for (const box of await booth.getByRole('listitem').all()) {
+      await expect(box.getByRole('link')).toHaveAttribute('href', /\/votes\/[^/]+$/);
+      await expect(box.getByRole('img')).toHaveAttribute('aria-label', /.+/);
+    }
+    expect((await fitOf(sheetOf(booth))).clipped).toBe(false);
+  });
+});
+
+test.describe('L7 the bar moves only on a ballot', () => {
+  test('first paint prints every bar at its share: no grow-in', async ({ page }) => {
+    // Each bar is read in the task that inserts it, before any frame could
+    // tween it: the parser's for the record's boxes, React's for the demo's.
+    await page.addInitScript((label: string) => {
+      const read = new WeakSet<Element>();
+      const drift: number[] = [];
+      new MutationObserver(() => {
+        for (const track of document.querySelectorAll(`ol[aria-label="${label}"] [role="img"]`)) {
+          const first = track.firstElementChild;
+          const percent = /(\d+)%/.exec(track.getAttribute('aria-label') ?? '')?.[1];
+          if (read.has(track) || !(first instanceof HTMLElement) || !percent) continue;
+          read.add(track);
+          const share = first.getBoundingClientRect().width / track.clientWidth;
+          drift.push(Math.abs(share * 100 - Number(percent)));
+        }
+        document.documentElement.dataset.firstPaintDrift = JSON.stringify(drift);
+      }).observe(document, { childList: true, subtree: true });
+    }, t.boothLabel);
+    await openDemo(page, WIDE);
+    const drift = JSON.parse(
+      (await page.locator('html').getAttribute('data-first-paint-drift')) ?? '[]'
+    ) as number[];
+    expect(drift.length).toBeGreaterThanOrEqual(DEMO_BOOTH.length);
+    // Whole percents against an exact share: within a point of rounding.
+    for (const off of drift) expect(off).toBeLessThan(1);
+  });
+
+  test('with motion allowed, a ballot eases its boundary to the new share', async ({ page }) => {
+    const booth = await openDemo(page, WIDE);
+    const { writes, ballots } = await movesOf(booth, SEVERAL_BALLOTS_MS);
+    expect(ballots).toBeGreaterThan(0);
+    expect(writes).toBeGreaterThan(ballots);
+  });
+
+  test('with reduced motion, a ballot moves its boundary in one step', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const booth = await openDemo(page, WIDE);
+    const { writes, ballots } = await movesOf(booth, SEVERAL_BALLOTS_MS);
+    expect(ballots).toBeGreaterThan(0);
+    expect(writes).toBeLessThanOrEqual(ballots);
+  });
+});

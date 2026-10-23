@@ -108,8 +108,7 @@
       "section": "opening",
       "piece": "opening-notch",
       "composition": "notch",
-      "unchanged": true,
-      "label": "The notched opening: the country's plate beside the open votes and the paper's reminder (docs/HOME_BENTO_STUDY.md §2.2)",
+      "label": "The notched opening: the country's plate beside the live booth and the paper's reminder (docs/LIVE_TALLY.md §5)",
       "regions": [
         {
           "area": "slab",
@@ -147,14 +146,14 @@
           "kind": "spot",
           "mark": 3,
           "primitive": 8,
-          "content": "the votes open now, counted, over three dot discs",
+          "content": "the booth: the open votes as boxes, each its place, question and split, the split moving as ballots land; with none open, the open count over three dot discs",
           "parts": [
             {
               "t": "kicker"
             },
             {
-              "t": "figure",
-              "label": "open votes"
+              "t": "ballots",
+              "rows": 3
             }
           ]
         },
@@ -176,7 +175,7 @@
           "kind": "media",
           "mark": 4,
           "primitive": 5,
-          "content": "the rail's plate as a riso field",
+          "content": "the rail's plate as a riso field; on a wide screen it gives way while the booth prints boxes",
           "parts": [
             {
               "t": "plate",

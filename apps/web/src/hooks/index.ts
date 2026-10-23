@@ -5,6 +5,6 @@ export { useLockPageScroll } from './useLockPageScroll';
 // @supabase/supabase-js (~61KB gz) into every consumer of this barrel - which
 // includes the homepage components. Import it directly from
 // '@/hooks/useLiveTallies' instead.
-export type { LiveTally } from './useLiveTallies';
+export type { LiveTallies, TallyStatus } from './useLiveTallies';
 export { useVotingGate } from './useVotingGate';
 export type { VoterGateStatus } from './useVotingGate';

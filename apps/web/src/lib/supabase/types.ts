@@ -737,6 +737,8 @@ export interface Database {
           flagged_by: string | null;
           /** First transition into 'active'; database-owned (trigger), so absent from Insert/Update. */
           opened_at: string | null;
+          /** The last reopening after a close; written only by reopen_closed_votes, so absent from Insert/Update. */
+          reopened_at: string | null;
           created_at: string;
           updated_at: string;
         };

@@ -1,64 +1,106 @@
 'use client';
 
 /**
- * Live vote tallies over Supabase Realtime.
+ * Live vote tallies over Supabase Realtime (docs/LIVE_TALLY.md §3.1).
  *
- * Subscribes to vote_options row changes (the tables are in the
- * supabase_realtime publication; RLS limits events to active votes) and
- * merges them over the server-rendered snapshot - so tallies tick live
- * without polling and without the Cloudflare worker holding sockets.
+ * One stream for the votes a surface prints (`openVoteOptionsStream`). Each
+ * time it goes live, the first time and after every reconnect, the counts are
+ * read back from `vote_options` (public for open votes under RLS) and
+ * reconciled with what the stream delivered meanwhile: a counter only rises
+ * while its vote is open, so the larger count per option is the true one in
+ * either order. A ballot that lands between the page's read and the
+ * subscription is never lost, and no polling runs.
+ *
+ * The stream and the Supabase client load after hydration, never with the
+ * page: their module pulls all of @supabase/supabase-js, which the opening
+ * must not carry in its first bundle (see `hooks/index.ts`).
  */
 
-import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase/client';
+import { useEffect, useRef, useState } from 'react';
+import { reconcileCounts, toTallyChange } from '@sync/civic/living-consensus/tally';
+import type { StreamStatus } from '@/lib/living-consensus/stream';
+import { queryInChunks } from '@/lib/supabase/in-filter';
 
-export interface LiveTally {
-  optionId: string;
-  votes: number;
+export type TallyStatus = 'off' | StreamStatus;
+
+export interface LiveTallies {
+  /** optionId → the latest count the stream or a read-back has seen. */
+  readonly counts: ReadonlyMap<string, number>;
+  readonly status: TallyStatus;
 }
 
-/** optionId → latest ballot count, starting from the given snapshot. */
-export function useLiveTallies(
-  voteIds: string[],
-  initial: LiveTally[] = []
-): Map<string, number> {
-  const [tallies, setTallies] = useState<Map<string, number>>(
-    () => new Map(initial.map((t) => [t.optionId, t.votes]))
-  );
+interface LiveTalliesOptions {
+  /** A vote's option set changed: the surface re-reads it. No bar moves for it. */
+  readonly onMembership?: (voteId: string) => void;
+}
 
-  // Stable key so the effect re-subscribes only when the vote set changes.
-  const votesKey = [...voteIds].sort().join(',');
+const NO_COUNTS: ReadonlyMap<string, number> = new Map();
+
+type Client = (typeof import('@/lib/supabase/client'))['supabase'];
+
+async function readCounts(supabase: Client, voteIds: readonly string[]) {
+  const { data, error } = await queryInChunks(voteIds, 'vote_id', (chunk) =>
+    supabase.from('vote_options').select('id, votes').in('vote_id', chunk)
+  );
+  if (error) return null;
+  return data.map((row) => [row.id, row.votes ?? 0] as const);
+}
+
+export function useLiveTallies(
+  voteIds: readonly string[],
+  { onMembership }: LiveTalliesOptions = {}
+): LiveTallies {
+  const [counts, setCounts] = useState<ReadonlyMap<string, number>>(NO_COUNTS);
+  const [status, setStatus] = useState<TallyStatus>('off');
+  const membershipRef = useRef(onMembership);
+  useEffect(() => {
+    membershipRef.current = onMembership;
+  }, [onMembership]);
+
+  // Re-subscribe only when the set of votes changes, not on every render.
+  const idsKey = [...voteIds].sort().join(',');
 
   useEffect(() => {
-    if (!votesKey) return;
-    const ids = votesKey.split(',');
+    if (!idsKey) {
+      setStatus('off');
+      return;
+    }
+    const ids = idsKey.split(',');
+    let disposed = false;
+    let close: (() => void) | null = null;
+    const merge = (incoming: Iterable<readonly [string, number]>) =>
+      setCounts((held) => reconcileCounts(held, incoming));
 
-    const channel = supabase
-      .channel(`tallies:${votesKey.slice(0, 60)}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'vote_options',
-          filter: `vote_id=in.(${ids.join(',')})`,
+    void Promise.all([
+      import('@/lib/living-consensus/stream'),
+      import('@/lib/supabase/client'),
+    ]).then(([{ openVoteOptionsStream }, { supabase }]) => {
+      if (disposed) return;
+      close = openVoteOptionsStream({
+        name: `tallies:${idsKey.length}:${idsKey.slice(0, 40)}`,
+        voteIds: ids,
+        onChange: (payload) => {
+          const change = toTallyChange(payload);
+          if (!change) return;
+          if (change.kind === 'membership') membershipRef.current?.(change.voteId);
+          else merge([[change.optionId, change.votes]]);
         },
-        (payload) => {
-          const row = payload.new as { id?: string; votes?: number };
-          if (!row.id || typeof row.votes !== 'number') return;
-          setTallies((prev) => {
-            const next = new Map(prev);
-            next.set(row.id as string, row.votes as number);
-            return next;
+        onStatus: setStatus,
+        onLive: () => {
+          void readCounts(supabase, ids).then((rows) => {
+            // A failed read-back keeps what the stream holds; the next one retries.
+            if (!disposed && rows) merge(rows);
           });
-        }
-      )
-      .subscribe();
+        },
+      });
+    });
 
     return () => {
-      void supabase.removeChannel(channel);
+      disposed = true;
+      close?.();
+      setCounts(NO_COUNTS);
     };
-  }, [votesKey]);
+  }, [idsKey]);
 
-  return tallies;
+  return { counts, status };
 }

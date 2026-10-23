@@ -242,6 +242,13 @@ const PARTS = {
           i === 0 && expanded ? `<div class="more"><i class="title"></i>${bars(1, 'ln')}</div>` : ''
         }</li>`
     ).join('')}</ol>`,
+  /* The booth's vote boxes: place, question, one stacked split in one ink, its facts. */
+  ballots: ({ rows = 3 }) =>
+    `<ol class="ballots">${Array.from(
+      { length: rows },
+      (_, i) =>
+        `<li><i class="kicker"></i><i class="title"></i><span class="split" style="--first:${[53, 46, 40][i % 3]}%;--second:${[41, 48, 53][i % 3]}%"><i></i><i></i><i></i></span><i class="ln"></i></li>`
+    ).join('')}</ol>`,
   bars: ({ labels }) =>
     `<div class="chart">${labels.map((l, i) => `<div class="col"><i style="--h:${[55, 70, 40, 85, 62][i % 5]}%"></i><span>${esc(l)}</span></div>`).join('')}</div>`,
   orbit: ({ labels }) =>
@@ -369,6 +376,15 @@ i { display:block; border-radius:6px; background:var(--bar); }
 .list li .ln { width:100%; } .list .side { height:8px; background:#e2e2e2; }
 .list .plus { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--ink); color:#fff; font-size:11px; }
 .list .more { grid-column:1 / -1; display:grid; gap:6px; padding:6px 0 2px; }
+.ballots { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+.ballots li { display:grid; gap:6px; padding-top:8px; border-top:1.5px solid #bdbdbd; }
+.ballots li:first-child { padding-top:0; border-top:0; }
+.ballots .ln { width:40%; }
+.split { display:flex; height:12px; border:1.5px solid var(--ink); border-radius:999px; overflow:hidden; }
+.split i { flex:none; border-radius:0; }
+.split i:nth-child(1) { width:var(--first); background:var(--ink); }
+.split i:nth-child(2) { width:var(--second); background:radial-gradient(circle,var(--ink) 0 40%,transparent 44%) 0 0/5px 5px; }
+.split i:nth-child(3) { flex:1; background:repeating-linear-gradient(135deg,var(--ink) 0 1.5px,transparent 1.5px 5px); }
 .chart { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; align-items:end; height:100%; min-height:120px; }
 .chart .col { display:grid; grid-template-rows:1fr auto; gap:4px; height:100%; justify-items:center; }
 .chart .col i { width:18px; height:var(--h); align-self:end; border:1.5px solid var(--ink); border-radius:999px; background:repeating-linear-gradient(135deg,#bbb 0 2px,transparent 2px 5px); }

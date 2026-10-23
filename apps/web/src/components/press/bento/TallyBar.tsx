@@ -1,0 +1,83 @@
+'use client';
+
+import { motion } from 'framer-motion';
+import { countOf, formatCount } from '@sync/civic/living-consensus/civic-format';
+import type { Tally } from '@sync/civic/living-consensus/tally';
+import { LIVE_TALLY_COPY } from '@sync/civic/press/LiveTally.copy';
+import { durations, easings } from '@sync/design-tokens/animations';
+import type { Locale } from '@/lib/i18n';
+import { useMotionAllowed } from './motion';
+import styles from './Bento.module.css';
+
+interface TallyBarProps {
+  readonly tally: Tally;
+  readonly locale: Locale;
+  /** `box` for the opening's vote boxes, `page` for the vote's own page. */
+  readonly size?: 'box' | 'page';
+  /** Print each option's count beside its share; the boxes print shares only. */
+  readonly counts?: boolean;
+}
+
+/**
+ * A boundary's travel when a ballot lands: the slowest duration token on the
+ * house curve, whose control points never leave [0, 1], so the bar never
+ * passes the share and prints a split that never existed.
+ */
+const TRAVEL = { duration: durations.slowest / 1000, ease: easings.press } as const;
+const STILL = { duration: 0 } as const;
+
+/**
+ * The live tally's bar (docs/LIVE_TALLY.md §2, §3): every option as one
+ * segment of one stacked bar, in authoring order, in the surface's one ink,
+ * told apart by texture and named in the legend beside it. It prints at its
+ * share on first paint; a boundary travels only when a count changes, and
+ * with reduced motion it jumps. Zero answers print no split.
+ */
+export function TallyBar({ tally, locale, size = 'box', counts = true }: TallyBarProps) {
+  const t = LIVE_TALLY_COPY[locale];
+  const moving = useMotionAllowed();
+  const empty = tally.total === 0;
+  const label = empty
+    ? t.noVotes
+    : t.barAria(
+        t.votes(countOf(tally.total, locale)),
+        tally.segments.map((segment) => t.part(segment.label, segment.percent)).join(', ')
+      );
+
+  return (
+    <figure className={styles.tally} data-size={size} data-empty={empty || undefined}>
+      <div className={styles.tallyTrack} role="img" aria-label={label}>
+        {empty
+          ? null
+          : tally.segments.map((segment) => (
+              <motion.span
+                key={segment.id}
+                className={styles.tallySegment}
+                data-texture={segment.position}
+                initial={false}
+                animate={{ width: `${segment.share * 100}%` }}
+                transition={moving ? TRAVEL : STILL}
+              />
+            ))}
+      </div>
+      <figcaption className={styles.tallyLegend} aria-hidden>
+        {empty ? (
+          <span className={styles.tallyEmpty}>{t.noVotes}</span>
+        ) : (
+          <ul className={styles.tallyKeys}>
+            {tally.segments.map((segment) => (
+              <li key={segment.id} className={styles.tallyKey}>
+                <span className={styles.tallySwatch} data-texture={segment.position} />
+                <span className={styles.tallyLabel}>{segment.label}</span>
+                <b className={styles.tallyPercent}>{segment.percent}%</b>
+                {counts ? (
+                  <span className={styles.tallyCount}>{formatCount(segment.votes, locale)}</span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </figcaption>
+    </figure>
+  );
+}

@@ -67,7 +67,8 @@ the print neutral stays:
 - A move eases to the new share on the kit's motion tokens
   (`@sync/design-tokens/animations`), an easing that never overshoots. A
   bounce past the share would print a split that never existed. "Slowly" is
-  the slow duration token, not a literal.
+  the slowest duration token (`durations.slowest`) on the press curve
+  (`easings.press`), not a literal.
 - Ballots that land during a move retarget it from where the boundary is.
   The bar never queues a backlog of moves.
 - Liveness is the presence dot's breath (§3.2): a signal about the
@@ -207,19 +208,32 @@ pin the guarantees that hold.
 - **a** (spot): the vote boxes. The open votes with the most pressure
   (`rankByPressure`, the house ranking), each identified by its vote id so
   a box never swaps its topic under a reader. Each box prints its place, a
-  title clamped to two lines, the live bar with its legend, the answer
-  count, the time left and the viewers, and links to the vote's page. The
-  read takes a fixed number of boxes (`BENTO_LIMITS`); the tile prints the
-  first one on a phone and all of them from the tablet breakpoint up,
-  through a container query, so nothing clips at any width.
-- **b** (paper): the breakdown of the first box, titled with that vote and
-  linked to its page, printing one dimension at a time (the first with a
-  printable row). Every dimension prints on the vote's page.
+  title clamped to two lines and linked to the vote's page, the live bar
+  with its legend, and the facts that carry no stance: the answer count,
+  the viewers and the time left. The read takes a fixed number of boxes
+  (`BENTO_LIMITS.booth`). Below the kit's narrow width, where the sheet's
+  tiles stack, the tile prints the first box; above it, every box, and the
+  tile takes the rail's flexible row.
+- **b** (media): the rail's plate. On a wide screen it gives way while the
+  booth prints boxes, since the boxes and a plate do not both fit one
+  opening. Once breakdowns print (§4), b becomes the breakdown of the
+  first box, titled with that vote and linked to its page, one dimension
+  at a time; every dimension prints on the vote's page.
 - **c**: unchanged.
 
-With no open vote, the boxes give way to the newest closed one (the
-existing dispatch). The wire table row and the H series follow
-(docs/HOME_SHEETS.md).
+One stream serves every box (§3.1): a ballot moves its own box's bar, an
+option set that changes re-reads the page, and a dropped connection is
+printed and re-read when it returns. With no open vote, or none readable,
+the tile prints the open count over its dot discs.
+
+`?demo=1` swaps in the demo booth (`demo-booth.ts`) on the house's demo
+terms (`demo-mandate.ts`): three invented topics fed by an invented,
+deterministic stream whose lean drifts slowly, stamped in the bars'
+eyeline with a link back to the record, never read from or written to the
+ledger. It shows the motion before residents answer; the record and the
+demo never mix on one screen.
+
+The wire table row and the H series follow (docs/HOME_SHEETS.md).
 
 ## 6. The vote's live page
 

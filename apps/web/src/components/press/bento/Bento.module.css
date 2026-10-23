@@ -93,6 +93,9 @@
   --bento-line: var(--np-ink);
   --bento-hair: var(--np-paper-edge);
   --bento-mark: var(--np-blue);
+  /* The lighter voice of a figure's unit or a secondary count, on any ground:
+     it dims the surface's own ink rather than naming a second colour. */
+  --bento-voice-soft: 0.72;
 
   /* One column that never grows past the screen: no child's min-content
      (the bar, a wide table) can widen the page. */
@@ -2585,7 +2588,7 @@
 .pillCount {
   font-weight: var(--font-weight-regular);
   font-variant-numeric: tabular-nums;
-  opacity: 0.72;
+  opacity: var(--bento-voice-soft);
 }
 
 /* ---- scopes: one tile, several editions stacked in one cell ------------
@@ -3009,4 +3012,244 @@ a.hotspot:focus-visible {
 
 .dotMeter:dir(rtl) {
   transform: scaleX(-1);
+}
+
+/* ---- the live tally (docs/LIVE_TALLY.md §2, §3) --------------------------
+   One stacked bar of every option in authoring order, in the surface's one
+   ink (currentColor): a spot tile prints it in paper, a paper tile in ink.
+   Options are told apart by texture by position, never by a stance colour.
+   The segments' widths move only when a count changes (TallyBar). */
+
+.tally {
+  --tally-thickness: var(--space-4);
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.tally[data-size='page'] {
+  --tally-thickness: var(--space-8);
+}
+
+.tallyTrack {
+  display: flex;
+  block-size: var(--tally-thickness);
+  overflow: hidden;
+  border: var(--np-rule-hair) solid currentColor;
+  border-radius: var(--np-radius-pill);
+}
+
+/* No answers: the track stands hatched and empty; no split, no even one. */
+.tally[data-empty] .tallyTrack {
+  border-style: dashed;
+  background: repeating-linear-gradient(
+    135deg,
+    currentColor 0 var(--np-rule-hair),
+    transparent var(--np-rule-hair) var(--bento-cell)
+  );
+  opacity: var(--bento-voice-soft);
+}
+
+.tallySegment {
+  flex: none;
+  block-size: 100%;
+}
+
+/* The texture table, by authoring position. */
+.tally [data-texture='0'] {
+  background: currentColor;
+}
+
+.tally [data-texture='1'] {
+  background-image: radial-gradient(circle, currentColor 0 42%, transparent 44%);
+  background-size: var(--bento-cell) var(--bento-cell);
+}
+
+.tally [data-texture='2'] {
+  background: repeating-linear-gradient(
+    135deg,
+    currentColor 0 var(--np-rule-hair),
+    transparent var(--np-rule-hair) var(--bento-cell)
+  );
+}
+
+.tally [data-texture='3'] {
+  background: repeating-linear-gradient(
+    90deg,
+    currentColor 0 var(--np-rule-hair),
+    transparent var(--np-rule-hair) var(--bento-cell)
+  );
+}
+
+.tally [data-texture='4'] {
+  background-image: radial-gradient(circle, currentColor 0 22%, transparent 24%);
+  background-size: var(--bento-cell) var(--bento-cell);
+}
+
+.tallyLegend {
+  min-inline-size: 0;
+  font-size: var(--text-xs);
+}
+
+.tallyEmpty,
+.tallyCount {
+  opacity: var(--bento-voice-soft);
+}
+
+.tallyKeys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tallyKey {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.tallySwatch {
+  flex: none;
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  border: var(--np-rule-hair) solid currentColor;
+  border-radius: var(--np-radius-pill);
+}
+
+.tallyLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tallyPercent,
+.tallyCount {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- the opening's vote boxes (docs/LIVE_TALLY.md §5) ------------------ */
+
+.booth {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.boothStatus {
+  margin: 0;
+  font-size: var(--text-xs);
+  opacity: var(--bento-voice-soft);
+}
+
+.boothBoxes {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.voteBox {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: var(--np-rule-hair) solid currentColor;
+}
+
+.voteBox:first-child {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.voteBoxPlace,
+.voteBoxFacts {
+  margin: 0;
+  font-size: var(--text-xs);
+  opacity: var(--bento-voice-soft);
+}
+
+.voteBoxTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-tight);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.voteBoxLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.voteBoxLink:hover {
+  text-decoration: underline;
+}
+
+.voteBoxLink:focus-visible {
+  outline: var(--np-rule-hair) solid currentColor;
+  outline-offset: var(--space-1);
+}
+
+.voteBoxFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The open count above the boxes, in the tile's figure voice. */
+.boothCount {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+/* A phone prints the first box; the rest are a tap away on /votes. */
+@media (max-width: 60rem) {
+  .voteBox:nth-child(n + 2) {
+    display: none;
+  }
+}
+
+/* The demo's stamp, above the bars it marks (demo-booth.ts). */
+.boothDemo {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+.boothDemo a {
+  color: inherit;
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Printing boxes, the booth takes the rail's flexible row and the plate
+   below it gives way: the boxes and a plate do not both fit one opening.
+   Stacked, every tile keeps its own height, so the plate stays. */
+@media (width > 60rem) {
+  .notch:has(.booth) {
+    grid-template-areas:
+      'slab a'
+      'slab a'
+      'slab c';
+  }
+
+  .notch:has(.booth) > .tile[data-area='b'] {
+    display: none;
+  }
 }

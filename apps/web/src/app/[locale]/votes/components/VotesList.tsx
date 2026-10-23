@@ -235,7 +235,7 @@ export function VotesList({ filter, municipality, locale = 'he' }: VotesListProp
   // Live tallies: Supabase Realtime updates on vote_options merge over the
   // fetched snapshot so bars tick without polling.
   const liveVoteIds = useMemo(() => votes.map((v) => v.id), [votes]);
-  const liveTallies = useLiveTallies(liveVoteIds);
+  const { counts: liveTallies } = useLiveTallies(liveVoteIds);
   const liveVotes = useMemo(
     () =>
       votes.map((vote) => ({

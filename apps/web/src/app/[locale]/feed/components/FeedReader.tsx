@@ -111,7 +111,7 @@ export function FeedReader({ items, locale, heard }: FeedReaderProps) {
   }, []);
 
   const voteIds = useMemo(() => items.map((item) => item.id), [items]);
-  const tallies = useLiveTallies(voteIds);
+  const { counts: tallies } = useLiveTallies(voteIds);
 
   const liveItems = useMemo(() => {
     let moved = false;

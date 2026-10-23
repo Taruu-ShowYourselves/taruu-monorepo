@@ -8,6 +8,7 @@
 import type { CivicCategory } from '@sync/shared';
 import type { RecordState } from '@sync/shared/contracts';
 import { CIVIC_VOTES } from './params';
+import { sharesOfCounts } from './tally';
 
 export interface ClosedResult {
   readonly id: string;
@@ -117,7 +118,5 @@ export function composeRecord(ballots: readonly ClosedBallot[]): ClosedRecord {
 }
 
 /** Each result's share of the counted answers, 0-1; all 0 when none were counted. */
-export function sharesOf(ballot: ClosedBallot): number[] {
-  const total = ballot.results.reduce((sum, result) => sum + result.votes, 0);
-  return ballot.results.map((result) => (total > 0 ? result.votes / total : 0));
-}
+export const sharesOf = (ballot: ClosedBallot): number[] =>
+  sharesOfCounts(ballot.results.map((result) => result.votes));

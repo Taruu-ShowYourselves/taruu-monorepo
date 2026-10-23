@@ -15,6 +15,7 @@ import {
   sectionsOf,
   type HomePiece,
 } from '@sync/civic/press/home-running-order';
+import { LIVE_TALLY_COPY } from '@sync/civic/press/LiveTally.copy';
 import { standGateDown } from './locality-gate';
 import { PAGES, printedAt } from './printed-at';
 
@@ -80,12 +81,19 @@ const placed: readonly Placed[] = table.sheets
   .filter((sheet) => !sheet.proposed)
   .map((sheet) => ({ sheet, ...printedAt(pieceIn(sheet)) }));
 
-/** The stamp a demonstration score carries, in both editions, from its copy module. */
+/**
+ * The stamps a demonstration carries, in both editions, from their copy
+ * modules: a demonstration score's, and the demo booth's (docs/LIVE_TALLY.md §5).
+ */
 const demoStamps = [
-  ...readFileSync(path.join(repo, 'packages/civic/src/press/BeatStages.copy.ts'), 'utf8').matchAll(
-    /demoStamp: '([^']+)'/g
-  ),
-].map((match) => match[1] as string);
+  ...[
+    ...readFileSync(
+      path.join(repo, 'packages/civic/src/press/BeatStages.copy.ts'),
+      'utf8'
+    ).matchAll(/demoStamp: '([^']+)'/g),
+  ].map((match) => match[1] as string),
+  ...Object.values(LIVE_TALLY_COPY).map((copy) => copy.demoStamp),
+];
 
 const recomposed = placed.filter(({ sheet }) => !sheet.unchanged);
 
@@ -134,15 +142,21 @@ const printed = (sheet: Locator) =>
     };
   });
 
-/** What the table says a sheet prints: its tiles in reading order, its notches by host. */
+/**
+ * What the table says a sheet prints: its tiles in reading order, its
+ * notches by host, as `printed` reads them: each host in its reading order,
+ * and its notches in theirs. A notch with no number of its own (a round
+ * action) sits with its host.
+ */
 const expected = (sheet: SheetRow) => {
-  const inOrder = [...sheet.regions].sort((a, b) => (a.mark ?? 0) - (b.mark ?? 0));
+  const byMark = (a: Region, b: Region) => (a.mark ?? 0) - (b.mark ?? 0);
+  const tiles = sheet.regions.filter((region) => region.kind !== 'notch').sort(byMark);
+  const hostAt = (notch: Region) => tiles.findIndex((tile) => tile.area === notch.area);
   return {
-    tiles: inOrder
-      .filter((region) => region.kind !== 'notch')
-      .map(({ area, kind, mark }) => ({ area, kind, mark })),
-    notches: inOrder
+    tiles: tiles.map(({ area, kind, mark }) => ({ area, kind, mark })),
+    notches: sheet.regions
       .filter((region) => region.kind === 'notch')
+      .sort((a, b) => hostAt(a) - hostAt(b) || byMark(a, b))
       .map(({ area, corner, mark }) => ({ area, corner, mark })),
   };
 };

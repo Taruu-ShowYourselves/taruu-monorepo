@@ -8,6 +8,9 @@
  */
 
 import { KNESSET_SCOPE } from '@sync/shared';
+import type { SceneVote } from '@sync/civic/living-consensus/domain';
+import { rankByPressure } from '@sync/civic/living-consensus/pressure';
+import type { TallyOption } from '@sync/civic/living-consensus/tally';
 import { MUNICIPALITY_MIN_COHORT } from './stats';
 
 export const BENTO_VARIANTS = ['triptych', 'notch'] as const;
@@ -16,8 +19,11 @@ export type BentoVariant = (typeof BENTO_VARIANTS)[number];
 export const isBentoVariant = (value: string): value is BentoVariant =>
   (BENTO_VARIANTS as readonly string[]).includes(value);
 
-/** How many rows each list region prints. */
-export const BENTO_LIMITS = { latest: 3, leaders: 5 } as const;
+/**
+ * How many rows each list region prints. The booth's boxes are the opening's
+ * vote boxes (docs/LIVE_TALLY.md §5): the open votes with the most pressure.
+ */
+export const BENTO_LIMITS = { latest: 3, leaders: 5, booth: 3 } as const;
 
 /** The slice of an active vote the bento reads. */
 export interface BentoVoteRow {
@@ -112,4 +118,51 @@ export function bentoFiguresOf(reads: BentoReads): BentoFigures {
       .sort(byVoters)
       .slice(0, BENTO_LIMITS.leaders),
   };
+}
+
+/** An open vote as the booth reads it: its scene (what the house ranking reads) and its ballot. */
+export interface BoothRow {
+  readonly scene: SceneVote;
+  readonly reopenedAt: string | null;
+  readonly options: readonly TallyOption[];
+}
+
+/** One vote box on the opening. */
+export interface BoothVote {
+  readonly id: string;
+  readonly title: string;
+  readonly place: string;
+  readonly endDate: string;
+  readonly reopenedAt: string | null;
+  readonly options: readonly TallyOption[];
+}
+
+/**
+ * The opening's vote boxes (docs/LIVE_TALLY.md §5): the open votes the house
+ * ranking puts first (`rankByPressure`, heat and urgency, never the split),
+ * as many as the booth holds. Each keeps its vote id as its identity, so a
+ * box never swaps its topic under a reader while it is open.
+ */
+export function boothOf(rows: readonly BoothRow[], now: number): BoothVote[] {
+  const byId = new Map(rows.map((row) => [row.scene.id, row]));
+  return rankByPressure(
+    rows.map((row) => row.scene),
+    now
+  )
+    .slice(0, BENTO_LIMITS.booth)
+    .flatMap(({ vote }) => {
+      const row = byId.get(vote.id);
+      return row
+        ? [
+            {
+              id: vote.id,
+              title: vote.title,
+              place: vote.municipality,
+              endDate: vote.endDate,
+              reopenedAt: row.reopenedAt,
+              options: row.options,
+            },
+          ]
+        : [];
+    });
 }

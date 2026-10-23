@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { pressureOf } from '@sync/civic/living-consensus/pressure';
 import { KNESSET_SCOPE } from '@sync/shared';
 import {
   BENTO_LIMITS,
   BENTO_VARIANTS,
   bentoFiguresOf,
+  boothOf,
   isBentoVariant,
   type BentoStatsRow,
   type BentoVoteRow,
+  type BoothRow,
 } from './home-bento';
 import { MUNICIPALITY_MIN_COHORT } from './stats';
 
@@ -125,5 +128,77 @@ describe('bentoFiguresOf', () => {
     });
     expect(figures.leaders.map((l) => l.place)).toEqual(['א', 'ב', 'ו', 'ג', 'ד']);
     expect(figures.leaders).toHaveLength(BENTO_LIMITS.leaders);
+  });
+});
+
+describe('boothOf', () => {
+  const NOW = Date.parse('2026-10-23T12:00:00.000Z');
+  const DAY_MS = 86_400_000;
+  const boothRow = (
+    id: string,
+    heat: number,
+    daysLeft: number,
+    counts: readonly number[] = [0, 0, 0],
+    reopenedAt: string | null = null
+  ): BoothRow => ({
+    scene: {
+      id,
+      title: `title ${id}`,
+      municipality: `place ${id}`,
+      category: null,
+      heat,
+      participants: 0,
+      endDate: new Date(NOW + daysLeft * DAY_MS).toISOString(),
+    },
+    reopenedAt,
+    options: counts.map((votes, index) => ({
+      id: `${id}-${index}`,
+      label: `option ${index}`,
+      votes,
+      createdAt: '2026-10-01T00:00:00.000Z',
+    })),
+  });
+
+  it('prints nothing for no open vote', () => {
+    expect(boothOf([], NOW)).toEqual([]);
+  });
+
+  it('takes the open votes the house ranking puts first, as many as the booth holds', () => {
+    const rows = [
+      boothRow('cold', 5, 40),
+      boothRow('hot', 95, 30),
+      boothRow('closing', 10, 0.2),
+      boothRow('warm', 50, 10),
+      boothRow('coldest', 0, 60),
+    ];
+    const expected = [...rows]
+      .sort((a, b) => pressureOf(b.scene, NOW) - pressureOf(a.scene, NOW))
+      .slice(0, BENTO_LIMITS.booth)
+      .map((row) => row.scene.id);
+    const booth = boothOf(rows, NOW);
+    expect(booth).toHaveLength(BENTO_LIMITS.booth);
+    expect(booth.map((box) => box.id)).toEqual(expected);
+  });
+
+  it('never orders by the split: the same votes with their answers swapped print in the same order', () => {
+    const one = [boothRow('a', 40, 7, [90, 1, 0]), boothRow('b', 40, 7, [1, 90, 0])];
+    const swapped = [boothRow('a', 40, 7, [1, 90, 0]), boothRow('b', 40, 7, [90, 1, 0])];
+    expect(boothOf(one, NOW).map((box) => box.id)).toEqual(
+      boothOf(swapped, NOW).map((box) => box.id)
+    );
+  });
+
+  it("carries each vote's place, close, reopening and ballot to its box", () => {
+    const row = boothRow('reopened', 60, 14, [3, 2, 1], '2026-10-23T09:00:00.000Z');
+    expect(boothOf([row], NOW)).toEqual([
+      {
+        id: 'reopened',
+        title: 'title reopened',
+        place: 'place reopened',
+        endDate: row.scene.endDate,
+        reopenedAt: '2026-10-23T09:00:00.000Z',
+        options: row.options,
+      },
+    ]);
   });
 });

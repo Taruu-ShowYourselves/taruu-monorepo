@@ -6,6 +6,7 @@ import { LocalityDesk } from '@/components/press/GeoGate/LocalityDesk';
 import { IsraelMapDesk } from '@/components/press/sections/IsraelMapDesk';
 import type { Locale } from '@/lib/i18n';
 import { bentoFigures } from '@/server/read/bento-figures';
+import { boothVotes } from '@/server/read/booth';
 import { mapReadings } from '@/server/read/map-readings';
 import { ConsensusSheet } from './ConsensusSheet';
 import { HomeFilm } from './HomeFilm';
@@ -30,9 +31,10 @@ const PIECES: Readonly<Record<Piece, (props: PieceProps) => Promise<ReactNode> |
     const [figures, map] = await Promise.all([bentoFigures(), mapReadings()]);
     return <HomeOpening locale={locale} figures={figures} map={map} />;
   },
-  'opening-notch': async ({ locale }) => (
-    <BentoNotch locale={locale} figures={await bentoFigures()} />
-  ),
+  'opening-notch': async ({ locale }) => {
+    const [figures, booth] = await Promise.all([bentoFigures(), boothVotes()]);
+    return <BentoNotch locale={locale} figures={figures} booth={booth.unwrapOr(null)} />;
+  },
   film: ({ locale }) => <HomeFilm locale={locale} />,
   'consensus-desk': ({ locale, path }) => <ConsensusSheet locale={locale} path={path} />,
   'locality-desk': ({ locale }) => <LocalityDesk locale={locale} />,

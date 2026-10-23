@@ -116,7 +116,7 @@ one:
 
 | # | Section | Composition | Status |
 | - | ------- | ----------- | ------ |
-| 1 | `opening` (`opening-notch`) | `notch` | unchanged |
+| 1 | `opening` (`opening-notch`) | `notch` | recomposed: the live booth (docs/LIVE_TALLY.md §5) |
 | 2 | `national-board` | `board` | built (§3.6) |
 | 3 | `claim` | `column` | recomposed |
 | 4 | `map-desk` | `notch` | recomposed |
@@ -126,7 +126,7 @@ order; the film prints on no page, and the composer can place it:
 
 | # | Section | Composition | Status |
 | - | ------- | ----------- | ------ |
-| 1 | `opening` (`opening-triptych`, `opening-notch`) | `triptych`, `notch` | unchanged |
+| 1 | `opening` (`opening-triptych`, `opening-notch`) | `triptych`, `notch` | triptych unchanged; notch recomposed (the live booth) |
 | 2 | `consensus-desk` | `ribbon` | recomposed |
 | 3 | `locality-desk` | `split` | recomposed |
 | 4 | `join` | `mosaic` | recomposed |
