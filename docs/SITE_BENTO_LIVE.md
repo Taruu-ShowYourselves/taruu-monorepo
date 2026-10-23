@@ -323,7 +323,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 29 | The live tally's transport, model and bar: one subscription per surface, snapshot reconciliation, motion only on a ballot (LIVE_TALLY §2, §3; L1, L2, L5, L7) | kit | done: 68a9056 |
 | 30 | The opening's vote boxes (LIVE_TALLY §5; L6) | home | done: 68a9056 |
 | 31 | The vote's page live: the bar for every reader, viewers, the reopening's label (LIVE_TALLY §6) | civic | done: e6d83a2 |
-| 31a | The pause on every live surface (WCAG 2.2.2), and the opening's boxes stop listening to presence (LIVE_TALLY §3, §3.2; L8) | kit | |
+| 31a | The pause on everything live (WCAG 2.2.2), and the opening's boxes stop listening to presence (LIVE_TALLY §3, §3.2; L8) | kit | done: c97b51f |
 | 32 | The breakdown: `voter_profiles`, `vote_breakdown_cells`, `cast_vote` takes the cohort, the read and its panel (LIVE_TALLY §4; L3) | db | |
 | 33 | The profile questions in settings with their consent (LIVE_TALLY §4.2); the owner reviews the notice | settings | |
 | 34 | The desks print the instrument | civic | |
