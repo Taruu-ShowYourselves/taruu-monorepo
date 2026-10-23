@@ -256,11 +256,11 @@ $test$;
 -- The function is service-role only, like every other mutator in this schema.
 DO $test$
 BEGIN
-  IF has_function_privilege('anon', 'public.cast_vote(uuid,uuid,uuid,uuid)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.cast_vote(uuid,uuid,uuid,uuid)', 'EXECUTE') THEN
+  IF has_function_privilege('anon', 'public.cast_vote(uuid,uuid,uuid,uuid,jsonb)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.cast_vote(uuid,uuid,uuid,uuid,jsonb)', 'EXECUTE') THEN
     RAISE EXCEPTION 'cast_vote is reachable by anon or authenticated';
   END IF;
-  IF NOT has_function_privilege('service_role', 'public.cast_vote(uuid,uuid,uuid,uuid)', 'EXECUTE') THEN
+  IF NOT has_function_privilege('service_role', 'public.cast_vote(uuid,uuid,uuid,uuid,jsonb)', 'EXECUTE') THEN
     RAISE EXCEPTION 'service_role cannot execute cast_vote, which the routes call';
   END IF;
 END;

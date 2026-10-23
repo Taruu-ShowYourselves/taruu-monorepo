@@ -157,7 +157,7 @@ in print order, and its source. Words live in its copy module.
 | community (לאום) | Jewish, Arab, Druze, other | declared |
 | political camp | right, centre, left | declared, self-placed |
 | religiosity | haredi, religious, traditional, secular | declared |
-| age | 18 to 24, 25 to 34, 35 to 44, 45 to 54, 55 to 64, 65 and over | the verified identity document's date of birth, as a band |
+| age | 18 to 24, 25 to 34, 35 to 44, 45 to 54, 55 to 64, 65 and over | the verified identity document's date of birth, as a band, under the breakdown's consent |
 
 The values follow the Israel Democracy Institute's surveys (the Israeli
 Voice Index and the Democracy Index): gender, nationality, the self-placed
@@ -172,6 +172,11 @@ secular, camp from right to left.
 Every declared dimension also offers "prefer not to say", which is stored as
 no answer and never printed as a row.
 
+The table (`DIMENSIONS`) also says how each value is read: a declared
+answer from the resident's stored answers, the age band from the verified
+date of birth on the day in Israel. Values are slugs, the shape the
+database accepts.
+
 ### 4.2 Consent and storage
 
 Political opinion, ethnic origin and religious belief are information of
@@ -181,7 +186,10 @@ collected only:
 - optionally, one dimension at a time, after a notice of the one purpose:
   printing aggregate breakdowns of answers;
 - with a versioned consent, recorded as the identity documents record theirs
-  (`consent_version`, `consent_at`);
+  (`consent_version`, `consent_at`). The same consent covers the age band:
+  reading the verified date of birth for a breakdown is a use the identity
+  document's own consent did not name, so without the breakdown's consent a
+  ballot joins no breakdown at all;
 - into `voter_profiles` (one row per resident, `answers jsonb`, own-row
   read under RLS, writes through the API with the service role), erasable on
   request (§14).
@@ -215,19 +223,31 @@ released)`. There is no row per ballot. A per-ballot row, even without a
 user id, would join every dimension of one answer into a profile, and its
 order would link it back to the identified ledger.
 
-- The participate route computes the voter's cohort at the moment of the
-  ballot: the consented, validated answers, and the age band from the
-  verified date of birth. The dimension table and the bands stay in one
-  place, the app's domain.
+- Both ballot paths (the participate route and the payment webhook)
+  compute the voter's cohort at the moment of the ballot (`cohortOf`): the
+  consented answers the table holds, and the age band from the verified
+  date of birth. Consent is read with the cohort: a withdrawal that commits
+  after that read does not reach a ballot already being cast. A failed read
+  casts the ballot with no cohort rather than refusing it. The cohort is
+  never logged.
 - `cast_vote` takes the cohort and, only when it records a new ballot,
   adds one to `pending` of each (dimension, value, chosen option) cell, in
   the same transaction and under the vote lock it already takes. A replayed
-  or refused cast moves nothing. No cell releases inside a cast.
-- Releases run on the lifecycle's schedule (`sync_vote_lifecycle`, every
-  five minutes), never on a ballot. A cell releases when its `pending` has
-  reached the floor, and only in a vote with at least the floor's number of
-  new ballots since its last release; `released` takes the whole of
-  `pending`, which returns to zero. Released counts are therefore always
+  or refused cast moves nothing. No cell releases inside a cast. A cohort
+  that is not a flat object of slugs is refused before the ballot is
+  touched (TV005), and the app casts again with no cohort, so a fault in
+  the breakdown never costs a resident their ballot.
+- Releases run on their own pg_cron job (`release_vote_breakdowns`) at the
+  lifecycle's five-minute cadence, never on a ballot, and apart from
+  `sync_vote_lifecycle`, so a failed release never rolls back the
+  lifecycle. A cell releases when its `pending` has reached the floor, and
+  only in a vote with at least the floor's number of new ballots since its
+  last release (`participant_count` against the private watermark in
+  `vote_breakdown_releases`, read again under the vote's lock, moved only
+  by a release); `released` takes the whole of `pending`, which returns to
+  zero. A run takes a bounded batch of due votes in a fixed order and skips
+  a vote a cast is holding, so no cast waits on a release past its
+  deadline. Released counts are therefore always
   zero or at least the floor, every published change of a cell carries at
   least the floor's worth of answers, and no release can be pinned on one
   ballot by its time: it mixes at least the floor's number of answers cast
@@ -237,8 +257,13 @@ order would link it back to the identified ledger.
   health data standard (CMS), stricter than the UK statistics office's
   suppression below 10. It is stated once with its reason; the read returns
   it with the counts, for the words that print it.
-- Erasing a profile stops future contributions. Counters already released
-  are aggregates of at least the floor and stay.
+- Erasing a profile stops future contributions. Counters stay, released
+  and pending alike: with no row per ballot there is nothing to subtract
+  one resident's answer from.
+- Cells, the watermark and the profiles are under row-level security with
+  every grant to `anon` and `authenticated` revoked (a resident reads only
+  their own profile), and none of them is in a Realtime publication: a
+  cell's key alone names a group.
 
 ### 4.4 What prints
 
@@ -252,8 +277,13 @@ order would link it back to the identified ledger.
   vanishing.
 - Shares from released counts, with the row's released count, in the
   dimension's print order.
-- Each dimension prints how many of the vote's answers are not yet in it
-  (undeclared or still pending), as one count with no option.
+- Each dimension prints how many of the vote's answers it does not print
+  (undeclared, still pending, or in a withheld row), as one count with no
+  option. It is the vote's total less the printed rows, a count of no
+  group, so it may run below the floor.
+- The server applies all of this before anything leaves it
+  (`vote_breakdown_reading`, then `breakdownOf`): a withheld row is sent as
+  its value alone, with no count.
 - Nothing pending prints, and no count per option of undeclared answers
   prints.
 - A vote with no printable row prints the empty state with the floor it
@@ -263,8 +293,9 @@ What this protects and what it does not. No published change of a cell
 carries fewer than the floor's answers, so a single answer cannot be read
 off a moving row, and no unanimous row prints. The counts are exact, not
 noised: a reader who already knows how every other member of a released
-batch answered can still infer the last one. The adversarial tests (L3)
-pin the guarantees that hold.
+batch answered can still infer the last one, and the vote's public totals
+less a printed row give the answers of everyone outside it, undeclared and
+pending mixed in. The adversarial tests (L3) pin the guarantees that hold.
 
 ## 5. The opening's vote boxes
 
@@ -361,7 +392,7 @@ applies the migration.
 |---|---|
 | L1 | Unit: shares from option counts in authoring order; zero ballots is no split; a custom-option vote prints every option |
 | L2 | Unit: neutrality permutation. Flipping the leader changes only the bar's widths and figures |
-| L3 | Unit and SQL, adversarial: no cast releases a cell; a release needs a cell's pending at the floor and the floor's number of new ballots in the vote since its last release; a cell's released count is zero or at least the floor; a row of one released option prints no split; a replayed or refused cast moves no counter |
+| L3 | Unit and SQL, adversarial: no cast releases a cell; a release needs a cell's pending at the floor and the floor's number of new ballots in the vote since its last release, takes the whole pending count, and leaves the watermark alone when nothing is due; a cell's released count is zero or at least the floor; a replayed, refused or malformed cast moves no counter and a malformed cohort costs no ballot; the read carries no pending count; no breakdown table is reachable by `anon` or `authenticated` or published; a row of one released option prints no split and is sent without a count |
 | L4 | SQL: reopening. Which rows (each status, with and without ballots, hidden, flagged, one choice, a certificate), the window, a second reopening's window, the ledger, idempotence, append-only |
 | L5 | Unit: reconciliation. A change that lands before the snapshot is kept; the larger count per option wins; an `INSERT` re-reads and moves no bar |
 | L6 | e2e: the opening prints its boxes, each with a bar, and nothing clips at 390 and 1440; the vote's page prints the bar for an open vote to a reader who has not answered |
@@ -404,6 +435,7 @@ applies the migration.
 | codex (gpt-6-astra, read-only) | The no-split reversal and neutrality, motion and the transport contract, presence, breakdown privacy and storage, the reopening's semantics, the rail's capacity | 2026-10-23 | incorporated |
 | Prior-art research (§12) | Israeli survey taxonomy, Amendment 13, small-cell disclosure control, motion honesty, Realtime limits, diverging bars | 2026-10-23 | incorporated |
 | codex (gpt-6-astra, read-only) | The pause: one switch or one per surface, where it holds (the producers, the printed frames), re-reads that land after it, mounting paused, membership after a reconnect | 2026-10-23 | incorporated |
+| codex (gpt-6-astra, read-only) | The breakdown's schema: the release's job, gate, batch and locks; a malformed cohort; the floor's constraint; disclosure paths (the response boundary, the unprinted count, residuals, grants, Realtime, logs); reopening, deletion and erasure; indexes; the L3 plan | 2026-10-23 | incorporated |
 
 ## 12. Sources
 
