@@ -318,6 +318,15 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 24 | The takedown hook: after a moderation hide or unhide succeeds, revalidate the tags of every shared reading that can carry the vote, through one function beside `sharedRead` (docs/CACHE_PRODUCTION.md §4) | read | done: 8cd858c |
 | 25 | The home opening is the paper's reminder again (§4): its headline, standfirst and actions, the map of open topics with the mechanism's steps, the newest votes and the figures | home | done: 0e83dca |
 | 26 | Every vote a page prints comes through a shared reading that carries votes, so a takedown reaches it: the Knesset page's open and closed reads (`getActiveVotesWithOptions(KNESSET_SCOPE)`, `getLatestClosedVotes`), `houseMatchedVotes` (/government, /knesset), `civic-scene`, `civic-ballots` and `listVotes` (/votes, /municipality); and a unit test that fails when a page or a read under `server/read` calls a vote read of `lib/supabase/db` outside `sharedRead` | read | |
+| 27 | The live tally (docs/LIVE_TALLY.md): the spec and its second opinion | docs | |
+| 28 | Reopening every topic that closed without an answer: migration 20261023000001 and its SQL test, L4 (LIVE_TALLY §7); the owner applies it | db | |
+| 29 | The live tally's transport, model and bar: one subscription per surface, snapshot reconciliation, motion only on a ballot (LIVE_TALLY §2, §3; L1, L2, L5, L7) | kit | |
+| 30 | The opening's vote boxes (LIVE_TALLY §5; L6) | home | |
+| 31 | The vote's page live: the bar for every reader, viewers, the reopening's label (LIVE_TALLY §6) | civic | |
+| 32 | The breakdown: `voter_profiles`, `vote_breakdown_cells`, `cast_vote` takes the cohort, the read and its panel (LIVE_TALLY §4; L3) | db | |
+| 33 | The profile questions in settings with their consent (LIVE_TALLY §4.2); the owner reviews the notice | settings | |
+| 34 | The desks print the instrument | civic | |
+| 35 | The transport moves to Broadcast from the database when measured concurrency nears the plan's quota | ops | |
 
 ## 9. Open decisions
 
