@@ -325,7 +325,7 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 31 | The vote's page live: the bar for every reader, viewers, the reopening's label (LIVE_TALLY §6) | civic | done: e6d83a2 |
 | 31a | The pause on everything live (WCAG 2.2.2), and the opening's boxes stop listening to presence (LIVE_TALLY §3, §3.2; L8) | kit | done: c97b51f |
 | 32a | The breakdown's data: the dimension table and its words (`breakdown.ts`), `voter_profiles`, `vote_breakdown_cells`, the scheduled release, `cast_vote` with the cohort (LIVE_TALLY §4.1, §4.3; L3); the owner applies migration 20261023000002 | db | built: 1e0ab61; awaits the owner's apply |
-| 32b | The cohort at the ballot: both ballot paths read it and pass it, and `castVote` casts again with no cohort on TV005 (LIVE_TALLY §4.3) | api | |
+| 32b | The cohort at the ballot: both ballot paths read it and pass it, and `castVote` casts again with no cohort on TV005 (LIVE_TALLY §4.3; L9) | api | done: d8b9e76 |
 | 32c | The breakdown on the vote's page: the read, suppression on the server, the API, the panel (LIVE_TALLY §4.4; L3) | civic | |
 | 33 | The profile questions in settings with their consent (LIVE_TALLY §4.2); the owner reviews the notice | settings | |
 | 34 | The desks print the instrument | civic | |
