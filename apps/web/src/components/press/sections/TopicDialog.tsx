@@ -364,10 +364,13 @@ function TopicDialogBody({
   const recorded = castOption ?? detail?.userVote ?? null;
   const showFlow = isActive && !recorded;
   const knesset = detail?.knesset ?? null;
+  // The desk's own shares, so the ballot and the results print one figure.
   const flowOptions: FlowOption[] = topic.options.map((o) => ({
     id: o.id,
     text: o.text,
     votes: o.votes,
+    share: o.pct / 100,
+    percent: o.pct,
   }));
 
   // Opened from an answer the resident pressed, the ballot comes first - in
@@ -497,7 +500,6 @@ function TopicDialogBody({
           voteId={topic.id}
           voteTitle={headline}
           options={flowOptions}
-          totalVotes={totalVotes}
           initialOptionId={intentOptionId}
           initialStage={intentOptionId ? 'confirm' : 'choice'}
           onComplete={onCast}

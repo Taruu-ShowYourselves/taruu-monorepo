@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { countOf, formatCount } from '@sync/civic/living-consensus/civic-format';
 import type { Tally } from '@sync/civic/living-consensus/tally';
 import { LIVE_TALLY_COPY } from '@sync/civic/press/LiveTally.copy';
+import { RECORD_COPY } from '@sync/civic/press/Record.copy';
 import { durations, easings } from '@sync/design-tokens/animations';
 import type { Locale } from '@/lib/i18n';
 import { useMotionAllowed } from './motion';
@@ -16,15 +17,19 @@ interface TallyBarProps {
   readonly size?: 'box' | 'page';
   /** Print each option's count beside its share; the boxes print shares only. */
   readonly counts?: boolean;
+  /** The vote has closed: no answers is said as the record says it, not as "none yet". */
+  readonly closed?: boolean;
 }
 
 /**
  * A boundary's travel when a ballot lands: the slowest duration token on the
  * house curve, whose control points never leave [0, 1], so the bar never
- * passes the share and prints a split that never existed.
+ * passes the share and prints a split that never existed. Every bar that
+ * prints a live share moves on it (docs/LIVE_TALLY.md §3).
  */
-const TRAVEL = { duration: durations.slowest / 1000, ease: easings.press } as const;
-const STILL = { duration: 0 } as const;
+export const TALLY_TRAVEL = { duration: durations.slowest / 1000, ease: easings.press } as const;
+/** Reduced motion: the boundary jumps to its share. */
+export const TALLY_STILL = { duration: 0 } as const;
 
 /**
  * The live tally's bar (docs/LIVE_TALLY.md §2, §3): every option as one
@@ -33,12 +38,19 @@ const STILL = { duration: 0 } as const;
  * share on first paint; a boundary travels only when a count changes, and
  * with reduced motion it jumps. Zero answers print no split.
  */
-export function TallyBar({ tally, locale, size = 'box', counts = true }: TallyBarProps) {
+export function TallyBar({
+  tally,
+  locale,
+  size = 'box',
+  counts = true,
+  closed = false,
+}: TallyBarProps) {
   const t = LIVE_TALLY_COPY[locale];
   const moving = useMotionAllowed();
   const empty = tally.total === 0;
+  const none = closed ? RECORD_COPY[locale].states.unanswered : t.noVotes;
   const label = empty
-    ? t.noVotes
+    ? none
     : t.barAria(
         t.votes(countOf(tally.total, locale)),
         tally.segments.map((segment) => t.part(segment.label, segment.percent)).join(', ')
@@ -56,13 +68,13 @@ export function TallyBar({ tally, locale, size = 'box', counts = true }: TallyBa
                 data-texture={segment.position}
                 initial={false}
                 animate={{ width: `${segment.share * 100}%` }}
-                transition={moving ? TRAVEL : STILL}
+                transition={moving ? TALLY_TRAVEL : TALLY_STILL}
               />
             ))}
       </div>
       <figcaption className={styles.tallyLegend} aria-hidden>
         {empty ? (
-          <span className={styles.tallyEmpty}>{t.noVotes}</span>
+          <span className={styles.tallyEmpty}>{none}</span>
         ) : (
           <ul className={styles.tallyKeys}>
             {tally.segments.map((segment) => (

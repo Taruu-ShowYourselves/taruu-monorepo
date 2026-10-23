@@ -247,6 +247,14 @@
   font-size: var(--text-sm);
 }
 
+/* The live tally's notes in the count tile: the pages open on the vote,
+   and a dropped connection while it is restored. */
+.liveNote {
+  margin: 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+}
+
 .stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

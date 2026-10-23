@@ -69,14 +69,19 @@ export async function GET(
       // Note: vote_options table doesn't have description field.
       // `text`/`votes` are the contract's aliases for label/voteCount -
       // the detail page consumes them directly.
+      // `createdAt` orders the options as they were written, never by count.
       options: voteData.options.map((opt) => ({
         id: opt.id,
         label: opt.text,
         text: opt.text,
         voteCount: opt.votes,
         votes: opt.votes,
+        createdAt: opt.created_at,
       })),
       createdAt: voteData.created_at,
+      // The last reopening after a close (docs/LIVE_TALLY.md §7). Absent until
+      // the reopening's migration is applied: a vote never reopened.
+      reopenedAt: voteData.reopened_at ?? null,
       updatedAt: voteData.updated_at,
       knesset,
       /** Duotone plate from the art job; null until the vote has been plated. */

@@ -12,6 +12,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { DEMO_BOOTH, DEMO_BOOTH_PACE } from '@sync/civic/living-consensus/demo-booth';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { LIVE_TALLY_COPY } from '@sync/civic/press/LiveTally.copy';
+import { RECORD_COPY } from '@sync/civic/press/Record.copy';
 import { standGateDown } from './locality-gate';
 
 const t = LIVE_TALLY_COPY.he;
@@ -123,6 +124,50 @@ test.describe('L6 the opening prints its boxes', () => {
       await expect(box.getByRole('img')).toHaveAttribute('aria-label', /.+/);
     }
     expect((await fitOf(sheetOf(booth))).clipped).toBe(false);
+  });
+});
+
+/** The first vote page a region links to, if it links to one. */
+const firstVoteIn = (region: Locator): Promise<string | null> =>
+  region.evaluate(
+    (root) =>
+      [...root.querySelectorAll('a[href*="/votes/"]')]
+        .map((link) => link.getAttribute('href') ?? '')
+        .find((href) => /\/votes\/[0-9a-f-]{36}$/.test(href)) ?? null
+  );
+
+/** A vote page's count tile: its bar, and the bar's words. */
+const countBarOf = (page: Page): Locator =>
+  page.locator('main section').first().locator('[data-area="a"] figure [role="img"]');
+
+test.describe("L6 the vote's page prints its bar", () => {
+  test('an open vote: the live bar beside the ballot, for a reader who has not answered', async ({
+    page,
+  }) => {
+    await page.setViewportSize(WIDE);
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    // The booth links only open votes, and prints only while some are open.
+    const booth = boothOf(page);
+    const href = (await booth.count()) > 0 ? await firstVoteIn(booth) : null;
+    test.skip(!href, 'no vote is open in this environment');
+    await page.goto(href ?? '/', { waitUntil: 'domcontentloaded' });
+    await expect(countBarOf(page)).toHaveAttribute('aria-label', /.+/, { timeout: 20_000 });
+    // The ballot is offered beside it: the reader has not answered.
+    await expect(page.locator('[data-ga="ballot-option"]')).toBeVisible();
+  });
+
+  test('a closed vote: its final bar, said as the record says it', async ({ page }) => {
+    await page.setViewportSize(WIDE);
+    await page.goto('/votes/archive', { waitUntil: 'domcontentloaded' });
+    const href = await firstVoteIn(page.locator('main').first());
+    test.skip(!href, 'no vote has closed in this environment');
+    await page.goto(href ?? '/', { waitUntil: 'domcontentloaded' });
+    const bar = countBarOf(page);
+    await expect(bar).toHaveAttribute('aria-label', /.+/, { timeout: 20_000 });
+    const words = (await bar.getAttribute('aria-label')) ?? '';
+    // Answers print their split; none print the record's words, never "none yet".
+    expect(words === RECORD_COPY.he.states.unanswered || /\d+%/.test(words)).toBe(true);
+    expect(words).not.toBe(t.noVotes);
   });
 });
 

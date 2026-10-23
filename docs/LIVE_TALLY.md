@@ -239,12 +239,17 @@ The wire table row and the H series follow (docs/HOME_SHEETS.md).
 
 `/votes/[id]` prints, for an open vote and for every reader:
 
-- the live bar over the participation flow;
-- readers present;
-- the breakdown, every dimension;
+- the live bar in the count tile beside the participation flow, under the
+  answer count; the flow's options and the results print the same live
+  shares, each at its share on first paint and moving only on a ballot;
+- the pages open on the vote ("N viewing now"); the page tracks while it
+  is visible (§3.2);
+- the breakdown, every dimension, once breakdowns print (§4);
 - "reopened" with its date when the topic was reopened (§7).
 
-A closed vote prints its final bar and breakdown, still.
+A closed vote prints its final bar, still; with no answers it says so as
+the record does ("closed without an answer"), never "no votes yet". A
+vote whose option set changes is read again.
 
 ## 7. Reopening
 

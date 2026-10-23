@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { NewsButton } from '@/components/press/NewsButton';
+import { TALLY_STILL, TALLY_TRAVEL } from '@/components/press/bento/TallyBar';
 import { Stepper, Receipt } from '@/components/press';
 import { useReducedMotion, useVotingGate } from '@/hooks';
 import { useAuthStore } from '@/stores/authStore';
@@ -27,13 +28,17 @@ export interface FlowOption {
   id: string;
   text: string;
   votes: number;
+  /** The option's share of the answers, 0-1; the bar's width. */
+  share: number;
+  /** Its whole percent, as the surface prints it beside every other bar. */
+  percent: number;
 }
 
 interface ParticipationFlowProps {
   voteId: string;
   voteTitle: string;
+  /** In the order the surface prints them, each with its share as the surface reads it. */
   options: FlowOption[];
-  totalVotes: number;
   /** Pre-selected option (e.g. restored from a deep-link). */
   initialOptionId?: string | null;
   /**
@@ -216,7 +221,6 @@ export function ParticipationFlow({
   voteId,
   voteTitle,
   options,
-  totalVotes,
   initialOptionId = null,
   initialStage = 'choice',
   onComplete,
@@ -452,7 +456,6 @@ export function ParticipationFlow({
             <ul className={styles.options} data-ga="ballot-option">
               {options.map((o) => {
                 const isSel = selectedOption === o.id;
-                const pct = totalVotes > 0 ? Math.round((o.votes / totalVotes) * 100) : 0;
                 return (
                   <li key={o.id}>
                     <button
@@ -466,14 +469,16 @@ export function ParticipationFlow({
                           {isSel ? '■' : '□'}
                         </span>
                         <span className={styles.optionLabel}>{o.text}</span>
-                        <span className={styles.pct}>{pct}%</span>
+                        <span className={styles.pct}>{o.percent}%</span>
                       </span>
                       <span className={styles.track} aria-hidden>
+                        {/* At its share on first paint; it moves only when a ballot lands
+                            (docs/LIVE_TALLY.md §3). */}
                         <motion.span
                           className={`${styles.fill} ${isSel ? styles.fillSel : ''}`}
-                          initial={reduced ? false : { width: 0 }}
-                          animate={{ width: `${pct}%` }}
-                          transition={{ duration: reduced ? 0 : 0.7, ease: easings.press }}
+                          initial={false}
+                          animate={{ width: `${o.share * 100}%` }}
+                          transition={reduced ? TALLY_STILL : TALLY_TRAVEL}
                         />
                       </span>
                       <span className={styles.optionCount}>

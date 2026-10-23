@@ -1,26 +1,31 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { CIVIC_TIME_ZONE } from '@sync/shared';
+import { countOf } from '@sync/civic/living-consensus/civic-format';
+import { tallyOf, type TallyOption } from '@sync/civic/living-consensus/tally';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { VOTE_DETAIL_COPY, type VoteDetailCopy } from '@sync/civic/press/ActVote.copy';
+import { LIVE_TALLY_COPY } from '@sync/civic/press/LiveTally.copy';
 import { useReducedMotion } from '@/hooks';
+import { useLiveTallies } from '@/hooks/useLiveTallies';
+import { useVotePresence } from '@/hooks/useVotePresence';
 import { NewsButton } from '@/components/press/NewsButton';
 import { CertificateCard, type Certificate } from '@/components/certificate/CertificateCard';
 import { MunicipalityLink } from '@/components/uikit/municipality-link';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
+import { TALLY_STILL, TALLY_TRAVEL, TallyBar } from '@/components/press/bento/TallyBar';
 import { Notch, Tile } from '@/components/press/bento/Tile';
 import { Action, BigFigure, Cta, Kicker, Lede, Tag, Title } from '@/components/press/bento/type';
 import { FlowLoading } from '@/components/press/act/ActTiles';
 import { ParticipationFlow, type FlowOption } from './flow/ParticipationFlow';
 import type { Locale } from '@/lib/i18n';
 import { localePrefix } from '@/lib/i18n';
-import { easings } from '@sync/design-tokens/animations';
 import act from '@/components/press/act/Act.module.css';
 import styles from './page.module.css';
 
@@ -28,6 +33,8 @@ interface VoteOption {
   id: string;
   text: string;
   votes: number;
+  /** When the option was written; the tally's authoring order reads it. */
+  createdAt: string;
 }
 
 interface KnessetContext {
@@ -62,7 +69,16 @@ interface Vote {
   knesset?: KnessetContext;
   /** Duotone plate from the art job; null until the vote has been plated. */
   artUrl?: string | null;
+  /** The last reopening after a close (docs/LIVE_TALLY.md §7); null when never reopened. */
+  reopenedAt: string | null;
 }
+
+const tallyOptionOf = (option: VoteOption): TallyOption => ({
+  id: option.id,
+  label: option.text,
+  votes: option.votes,
+  createdAt: option.createdAt,
+});
 
 /**
  * Headline length past which the masthead drops a display step.
@@ -126,13 +142,22 @@ export default function VoteDetailPage() {
         setVote({
           ...raw,
           options: (raw.options ?? []).map(
-            (o: { id: string; text?: string; label?: string; votes?: number; voteCount?: number }) => ({
+            (o: {
+              id: string;
+              text?: string;
+              label?: string;
+              votes?: number;
+              voteCount?: number;
+              createdAt?: string;
+            }) => ({
               id: o.id,
               text: o.text ?? o.label ?? '',
               votes: o.votes ?? o.voteCount ?? 0,
+              createdAt: o.createdAt ?? '',
             })
           ),
           creator: raw.creator ?? { name: '' },
+          reopenedAt: raw.reopenedAt ?? null,
         });
         // Check if user already voted (contract: userVote is the option id)
         const priorOption =
@@ -195,6 +220,20 @@ export default function VoteDetailPage() {
     };
   }, [vote]);
 
+  // The live tally (docs/LIVE_TALLY.md §6): while the vote is open its counts
+  // move as ballots land, for every reader, and the pages open on it are
+  // counted. A vote whose option set changes is read again.
+  const voteId = vote?.id ?? null;
+  const open = vote?.status === 'active';
+  const liveIds = useMemo(() => (voteId && open ? [voteId] : []), [voteId, open]);
+  const live = useLiveTallies(liveIds, { onMembership: fetchVote });
+  const viewing = useVotePresence(voteId, { track: true });
+  const tally = useMemo(
+    () => tallyOf((vote?.options ?? []).map(tallyOptionOf), live.counts),
+    [vote?.options, live.counts]
+  );
+  const lt = LIVE_TALLY_COPY[locale];
+
   if (loading) {
     return <FlowLoading page="votes-id" label={t.loading} plate={BENTO_COPY[locale].slab} />;
   }
@@ -229,13 +268,15 @@ export default function VoteDetailPage() {
     );
   }
 
-  const totalVotes = vote.options.reduce((sum, opt) => sum + opt.votes, 0);
+  const totalVotes = tally.total;
   const timeRemaining = getTimeRemaining(vote.endDate, t);
   const isActive = vote.status === 'active';
-  const flowOptions: FlowOption[] = vote.options.map((o) => ({
-    id: o.id,
-    text: o.text,
-    votes: o.votes,
+  const flowOptions: FlowOption[] = tally.segments.map((segment) => ({
+    id: segment.id,
+    text: segment.label,
+    votes: segment.votes,
+    share: segment.share,
+    percent: segment.percent,
   }));
   const showFlow = isActive && !hasVoted;
   const showResults = hasVoted || !isActive;
@@ -322,7 +363,6 @@ export default function VoteDetailPage() {
               voteId={String(params.id)}
               voteTitle={vote.title}
               options={flowOptions}
-              totalVotes={totalVotes}
               initialOptionId={selectedOption}
               onComplete={(optionId: string) => {
                 setSelectedOption(optionId);
@@ -341,35 +381,30 @@ export default function VoteDetailPage() {
               </header>
 
               <ul className={styles.options}>
-                {vote.options.map((option, index) => {
-                  const percentage =
-                    totalVotes > 0 ? Math.round((option.votes / totalVotes) * 100) : 0;
-                  const isMine = hasVoted && selectedOption === option.id;
+                {tally.segments.map((segment) => {
+                  const isMine = hasVoted && selectedOption === segment.id;
                   return (
-                    <li key={option.id}>
+                    <li key={segment.id}>
                       <div className={`${styles.option} ${isMine ? styles.optionMine : ''}`}>
                         <span className={styles.optionTop}>
                           <span className={styles.mark} aria-hidden>
                             {isMine ? '■' : '□'}
                           </span>
-                          <span className={styles.optionLabel}>{option.text}</span>
-                          <span className={styles.pct}>{percentage}%</span>
+                          <span className={styles.optionLabel}>{segment.label}</span>
+                          <span className={styles.pct}>{segment.percent}%</span>
                         </span>
                         <span className={styles.track} aria-hidden>
+                          {/* At its share on first paint; it moves only when a ballot
+                              lands (docs/LIVE_TALLY.md §3). */}
                           <motion.span
                             className={`${styles.fill} ${isMine ? styles.fillMine : ''}`}
-                            initial={reduced ? false : { width: 0 }}
-                            whileInView={{ width: `${percentage}%` }}
-                            viewport={{ once: true, margin: '-40px' }}
-                            transition={{
-                              duration: reduced ? 0 : 0.7,
-                              delay: reduced ? 0 : 0.05 * index,
-                              ease: easings.press,
-                            }}
+                            initial={false}
+                            animate={{ width: `${segment.share * 100}%` }}
+                            transition={reduced ? TALLY_STILL : TALLY_TRAVEL}
                           />
                         </span>
                         <span className={styles.optionCount}>
-                          {option.votes.toLocaleString('he-IL')} {t.votesUnit}
+                          {segment.votes.toLocaleString('he-IL')} {t.votesUnit}
                         </span>
                       </div>
                     </li>
@@ -406,6 +441,22 @@ export default function VoteDetailPage() {
             <BigFigure>{totalVotes.toLocaleString('he-IL')}</BigFigure>
             <span className={styles.figureUnit}>{t.votesStat}</span>
           </div>
+          {/* The split, live while the vote is open and final once it closes. */}
+          <TallyBar
+            tally={tally}
+            locale={locale}
+            size="page"
+            counts={false}
+            closed={!isActive && vote.status !== 'pending'}
+          />
+          {live.status === 'reconnecting' ? (
+            <p className={styles.liveNote} role="status">
+              {lt.reconnecting}
+            </p>
+          ) : null}
+          {viewing ? (
+            <p className={styles.liveNote}>{lt.viewing(countOf(viewing, locale))}</p>
+          ) : null}
           <dl className={styles.stats}>
             <div>
               <dt>{t.optionsStat}</dt>
@@ -486,6 +537,14 @@ export default function VoteDetailPage() {
               <span>
                 {t.openedOn} {formatDate(vote.startDate)}
               </span>
+              {vote.reopenedAt ? (
+                <>
+                  <span className={styles.sep} aria-hidden>
+                    ■
+                  </span>
+                  <span>{lt.reopenedOn(formatDate(vote.reopenedAt))}</span>
+                </>
+              ) : null}
               <span className={styles.sep} aria-hidden>■</span>
               <span>
                 {isActive
