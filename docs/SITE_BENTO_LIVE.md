@@ -327,9 +327,10 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 32a | The breakdown's data: the dimension table and its words (`breakdown.ts`), `voter_profiles`, `vote_breakdown_cells`, the scheduled release, `cast_vote` with the cohort (LIVE_TALLY §4.1, §4.3; L3); the owner applies migration 20261023000002 | db | built: 1e0ab61; awaits the owner's apply |
 | 32b | The cohort at the ballot: both ballot paths read it and pass it, and `castVote` casts again with no cohort on TV005 (LIVE_TALLY §4.3; L9) | api | done: d8b9e76 |
 | 32c | The breakdown on the vote's page: the read, suppression on the server, the API, the panel (LIVE_TALLY §4.4; L3, L10) | civic | done: 905c729 |
-| 33 | The profile questions in settings with their consent (LIVE_TALLY §4.2); the owner reviews the notice | settings | |
+| 33 | The profile questions in settings with their consent (LIVE_TALLY §4.2); the owner reviews the notice | settings | built: 213d558; the notice awaits the owner's review, and migration 20261023000003 the owner's apply |
 | 34 | The desks print the instrument | civic | |
 | 35 | The transport moves to Broadcast from the database when measured concurrency nears the plan's quota | ops | |
+| 36 | An `Origin` check on every unsafe `/api` method, in the session layer, for every route (LIVE_TALLY §4.2: today `SameSite=Lax` and JSON bodies refuse cross-site writes) | api | |
 
 ## 9. Open decisions
 
