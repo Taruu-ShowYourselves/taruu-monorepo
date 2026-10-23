@@ -1009,6 +1009,20 @@
   background: linear-gradient(270deg, currentColor 50%, transparent 50%);
 }
 
+/* The live pause: two bars while live, the way back (a play mark) while
+   held. A media mark, so it does not mirror in RTL. */
+.liveGlyph {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  border-inline: var(--np-rule) solid currentColor;
+}
+
+.roundButton[aria-pressed='true'] .liveGlyph {
+  border: 0;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
 .stage a:focus-visible,
 .stage button:focus-visible,
 .stage summary:focus-visible,
@@ -1117,6 +1131,11 @@
 
 .stage[data-print='wire'] .pulseDot {
   animation: none;
+}
+
+/* Held by the reader (useLivePause): the pulse stops where it was. */
+.stage[data-live='held'] .pulseDot {
+  animation-play-state: paused;
 }
 
 [data-kind='spot'] .pulseDot {
@@ -2004,6 +2023,11 @@
 
 .stage[data-print='wire'] .tickerTrack {
   animation: none;
+}
+
+/* Held by the reader: the lines stop where they are and run on from there. */
+.stage[data-live='held'] .tickerTrack {
+  animation-play-state: paused;
 }
 
 @keyframes ticker-run {

@@ -11,6 +11,7 @@ import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { VOTE_DETAIL_COPY, type VoteDetailCopy } from '@sync/civic/press/ActVote.copy';
 import { LIVE_TALLY_COPY } from '@sync/civic/press/LiveTally.copy';
 import { useReducedMotion } from '@/hooks';
+import { useHeld } from '@/hooks/useLivePause';
 import { useLiveTallies } from '@/hooks/useLiveTallies';
 import { useVotePresence } from '@/hooks/useVotePresence';
 import { NewsButton } from '@/components/press/NewsButton';
@@ -101,10 +102,8 @@ function formatDate(iso: string | null): string {
   }).format(date);
 }
 
-function getTimeRemaining(endDate: string, t: VoteDetailCopy): string {
-  const end = new Date(endDate);
-  const now = new Date();
-  const diff = end.getTime() - now.getTime();
+function getTimeRemaining(endDate: string, t: VoteDetailCopy, now: number): string {
+  const diff = new Date(endDate).getTime() - now;
 
   if (diff <= 0) return t.timeEnded;
 
@@ -227,10 +226,17 @@ export default function VoteDetailPage() {
   const open = vote?.status === 'active';
   const liveIds = useMemo(() => (voteId && open ? [voteId] : []), [voteId, open]);
   const live = useLiveTallies(liveIds, { onMembership: fetchVote });
-  const viewing = useVotePresence(voteId, { track: true });
+  const viewing = useVotePresence(voteId);
   const tally = useMemo(
     () => tallyOf((vote?.options ?? []).map(tallyOptionOf), live.counts),
     [vote?.options, live.counts]
+  );
+  // While the reader pauses what is live, the page prints one held frame: the
+  // tally, its viewers, the connection's word and the clock, so a re-read that
+  // lands after the pause moves nothing either (useLivePause).
+  const frame = useHeld(
+    { tally, viewing, reconnecting: live.status === 'reconnecting', now: Date.now() },
+    voteId
   );
   const lt = LIVE_TALLY_COPY[locale];
 
@@ -268,10 +274,10 @@ export default function VoteDetailPage() {
     );
   }
 
-  const totalVotes = tally.total;
-  const timeRemaining = getTimeRemaining(vote.endDate, t);
+  const totalVotes = frame.tally.total;
+  const timeRemaining = getTimeRemaining(vote.endDate, t, frame.now);
   const isActive = vote.status === 'active';
-  const flowOptions: FlowOption[] = tally.segments.map((segment) => ({
+  const flowOptions: FlowOption[] = frame.tally.segments.map((segment) => ({
     id: segment.id,
     text: segment.label,
     votes: segment.votes,
@@ -381,7 +387,7 @@ export default function VoteDetailPage() {
               </header>
 
               <ul className={styles.options}>
-                {tally.segments.map((segment) => {
+                {frame.tally.segments.map((segment) => {
                   const isMine = hasVoted && selectedOption === segment.id;
                   return (
                     <li key={segment.id}>
@@ -443,19 +449,19 @@ export default function VoteDetailPage() {
           </div>
           {/* The split, live while the vote is open and final once it closes. */}
           <TallyBar
-            tally={tally}
+            tally={frame.tally}
             locale={locale}
             size="page"
             counts={false}
             closed={!isActive && vote.status !== 'pending'}
           />
-          {live.status === 'reconnecting' ? (
+          {frame.reconnecting ? (
             <p className={styles.liveNote} role="status">
               {lt.reconnecting}
             </p>
           ) : null}
-          {viewing ? (
-            <p className={styles.liveNote}>{lt.viewing(countOf(viewing, locale))}</p>
+          {frame.viewing ? (
+            <p className={styles.liveNote}>{lt.viewing(countOf(frame.viewing, locale))}</p>
           ) : null}
           <dl className={styles.stats}>
             <div>

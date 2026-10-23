@@ -1,6 +1,6 @@
 /**
- * The live tally's acceptance on the opening (docs/LIVE_TALLY.md §8, L6 and
- * L7). The record's booth prints only while votes are open; the demo booth
+ * The live tally's acceptance on the opening (docs/LIVE_TALLY.md §8, L6 to
+ * L8). The record's booth prints only while votes are open; the demo booth
  * (`?demo=1`, demo-booth.ts) is the same booth on invented topics, fed by its
  * own stream, so the booth's layout and motion are held at any time, and the
  * record is held to whichever of its two prints the ledger calls for.
@@ -10,8 +10,10 @@
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { DEMO_BOOTH, DEMO_BOOTH_PACE } from '@sync/civic/living-consensus/demo-booth';
+import { durations } from '@sync/design-tokens/animations';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { LIVE_TALLY_COPY } from '@sync/civic/press/LiveTally.copy';
+import { MASTHEAD_COPY } from '@sync/civic/press/Masthead.copy';
 import { RECORD_COPY } from '@sync/civic/press/Record.copy';
 import { standGateDown } from './locality-gate';
 
@@ -212,5 +214,114 @@ test.describe('L7 the bar moves only on a ballot', () => {
     const { writes, ballots } = await movesOf(booth, SEVERAL_BALLOTS_MS);
     expect(ballots).toBeGreaterThan(0);
     expect(writes).toBeLessThanOrEqual(ballots);
+  });
+});
+
+/** The bar's switch that holds everything live (`useLivePause`). */
+const pauseOf = (page: Page): Locator =>
+  page.getByRole('button', { name: BENTO_COPY.he.liveToggle });
+
+/** How the stage's running parts play: the pulse dots and the ticker's lines. */
+const runningOf = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('[class*="pulseDot"], [class*="tickerTrack"]')].map(
+      (part) => getComputedStyle(part).animationPlayState
+    )
+  );
+
+/**
+ * What the first box printed from now on: how long after now its first
+ * segment was last written (0 if never), and how many tallies its bar was
+ * labelled with, counting the one it had.
+ */
+const printedFrom = (booth: Locator, waitMs: number) =>
+  booth.evaluate(async (list, wait) => {
+    const track = list.querySelector<HTMLElement>('[role="img"]');
+    const first = track?.firstElementChild;
+    if (!track || !(first instanceof HTMLElement)) return { lastWriteMs: -1, tallies: 0 };
+    const start = performance.now();
+    let lastWriteMs = 0;
+    const tallies = new Set<string>([track.getAttribute('aria-label') ?? '']);
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.target === first) lastWriteMs = performance.now() - start;
+        else tallies.add(track.getAttribute('aria-label') ?? '');
+      }
+    });
+    observer.observe(first, { attributes: true, attributeFilter: ['style'] });
+    observer.observe(track, { attributes: true, attributeFilter: ['aria-label'] });
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    observer.disconnect();
+    return { lastWriteMs, tallies: tallies.size };
+  }, waitMs);
+
+/** One travel, and a few frames for the click to reach the page. */
+const TRAVEL_ENDS_MS = durations.slowest + 250;
+
+test.describe('L8 the reader pauses what is live', () => {
+  test('paused, nothing new moves or recounts while ballots land; resumed, the latest prints', async ({
+    page,
+  }) => {
+    const booth = await openDemo(page, WIDE);
+    const pause = pauseOf(page);
+    await expect(pause).toHaveAttribute('aria-pressed', 'false');
+    expect(await runningOf(page)).toContain('running');
+
+    await pause.click();
+    // Read from the pause on: only a move already under way may end its travel.
+    const held = await printedFrom(booth, SEVERAL_BALLOTS_MS);
+    expect(held.tallies).toBe(1);
+    expect(held.lastWriteMs).toBeLessThanOrEqual(TRAVEL_ENDS_MS);
+    await expect(pause).toHaveAttribute('aria-pressed', 'true');
+    const still = await runningOf(page);
+    expect(still.length).toBeGreaterThan(0);
+    expect(still).not.toContain('running');
+
+    const bar = booth.getByRole('img').first();
+    const words = (await bar.getAttribute('aria-label')) ?? '';
+    await pause.click();
+    await expect(pause).toHaveAttribute('aria-pressed', 'false');
+    // The ballots that landed meanwhile print at once, the count among them.
+    await expect(bar).not.toHaveAttribute('aria-label', words);
+    expect(await runningOf(page)).not.toContain('paused');
+  });
+
+  test('the pause holds across pages; a booth opened paused holds what it opened with', async ({
+    page,
+  }) => {
+    await openDemo(page, WIDE);
+    const pause = pauseOf(page);
+    await pause.click();
+    await expect(pause).toHaveAttribute('aria-pressed', 'true');
+    // Away by the bar's own link and back: the booth mounts again, paused.
+    const away = MASTHEAD_COPY.he.nav[0];
+    await page
+      .locator('[data-print] > header')
+      .getByRole('link', { name: away?.label, exact: true })
+      .click();
+    await expect(page).not.toHaveURL(/demo=1/);
+    await expect(pause).toHaveAttribute('aria-pressed', 'true');
+    await page.goBack();
+    const booth = boothOf(page);
+    await expect(booth).toBeVisible();
+    await expect(pause).toHaveAttribute('aria-pressed', 'true');
+    expect(await printedFrom(booth, SEVERAL_BALLOTS_MS)).toEqual({ lastWriteMs: 0, tallies: 1 });
+
+    const bar = booth.getByRole('img').first();
+    const words = (await bar.getAttribute('aria-label')) ?? '';
+    await pause.click();
+    await expect(bar).not.toHaveAttribute('aria-label', words);
+  });
+
+  test('390: the switch prints in the bar, the bar inside the screen', async ({ page }) => {
+    await page.setViewportSize(NARROW);
+    await page.goto('/votes/archive', { waitUntil: 'domcontentloaded' });
+    await expect(pauseOf(page)).toBeVisible();
+    // The root clips overflow, so the bar's own edges are measured (S2 holds the page's).
+    const overflow = await page.locator('[data-print] > header').evaluate((bar) => {
+      const box = bar.getBoundingClientRect();
+      return Math.max(box.right - document.documentElement.clientWidth, -box.left);
+    });
+    expect(overflow).toBeLessThanOrEqual(0);
   });
 });

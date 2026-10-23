@@ -79,10 +79,20 @@ no such reading.
 - The segments move on one curve and one clock, so every frame of a move
   sums to the whole: each in-between frame is a split that could exist, and
   a move takes about a second, as animated charts are best read.
-- Every surface whose tallies update on their own offers a control to pause
-  them (WCAG 2.2.2, Pause, Stop, Hide). Paused, nothing on the surface moves
-  or recounts; resumed, it prints the current counts at once. Reduced motion
-  is not that control: it removes the travel, not the updates.
+- The reader can pause everything live (WCAG 2.2.2, Pause, Stop, Hide): one
+  switch in the bar on every page, kept by the stage for the visit
+  (`useLivePause`). It is honored where each live value is made, the
+  tallies' stream, the demo's, the viewers' count and the ledger's poll, so
+  a surface that prints them holds without wiring it; a surface whose own
+  reading also refreshes on its own (the booth, the vote's page) holds its
+  printed frame as one (tallies, viewers, the clock), so a re-read that
+  lands after the pause moves nothing either. Paused, nothing new moves or
+  recounts, the reader's own ballot included; a move already under way
+  ends its travel. The stage's running parts (the pulse, the ticker) stop
+  where they are. Resumed, the latest prints at once. A new surface (another
+  vote, leaving the demo) is the reader's own move: it opens with its
+  reading and holds it. Reduced motion is not that control: it removes the
+  travel, not the updates.
 - Liveness is the presence dot's breath (§3.2): a signal about the
   connection, never about the split.
 - Reduced motion: the boundary jumps to the share and the dot is still
@@ -264,8 +274,9 @@ pin the guarantees that hold.
   (`rankByPressure`, the house ranking), each identified by its vote id so
   a box never swaps its topic under a reader. Each box prints its place, a
   title clamped to two lines and linked to the vote's page, the live bar
-  with its legend, and the facts that carry no stance: the answer count,
-  the viewers and the time left. The read takes a fixed number of boxes
+  with its legend, and the facts that carry no stance: the answer count
+  and the time left (viewers print on the vote's page, §3.2). The read
+  takes a fixed number of boxes
   (`BENTO_LIMITS.booth`). Below the kit's narrow width, where the sheet's
   tiles stack, the tile prints the first box; above it, every box, and the
   tile takes the rail's flexible row.
@@ -355,7 +366,7 @@ applies the migration.
 | L5 | Unit: reconciliation. A change that lands before the snapshot is kept; the larger count per option wins; an `INSERT` re-reads and moves no bar |
 | L6 | e2e: the opening prints its boxes, each with a bar, and nothing clips at 390 and 1440; the vote's page prints the bar for an open vote to a reader who has not answered |
 | L7 | e2e: no bar transitions on first paint; reduced motion moves no boundary with a transition |
-| L8 | e2e: every live surface offers a pause; paused, no bar moves while ballots land; resumed, it prints the current counts |
+| L8 | e2e: the bar's switch on every page; from the pause on, no bar recounts and none moves past a travel already under way, while ballots land, and the stage's running parts stop; a booth opened paused holds what it opened with; resumed, the latest prints at once |
 
 ## 9. Sequencing
 
@@ -364,7 +375,7 @@ applies the migration.
 3. The transport, the tally model and the bar.
 4. The opening's vote boxes.
 5. The vote's page: the live bar for every reader, presence.
-6. The pause on every live surface (L8), and the opening's boxes stop
+6. The pause on everything live (L8), and the opening's boxes stop
    listening to presence.
 7. The breakdown: schema, `cast_vote`, the scheduled release, the read with
    suppression, the panel.
@@ -392,6 +403,7 @@ applies the migration.
 |---|---|---|---|
 | codex (gpt-6-astra, read-only) | The no-split reversal and neutrality, motion and the transport contract, presence, breakdown privacy and storage, the reopening's semantics, the rail's capacity | 2026-10-23 | incorporated |
 | Prior-art research (§12) | Israeli survey taxonomy, Amendment 13, small-cell disclosure control, motion honesty, Realtime limits, diverging bars | 2026-10-23 | incorporated |
+| codex (gpt-6-astra, read-only) | The pause: one switch or one per surface, where it holds (the producers, the printed frames), re-reads that land after it, mounting paused, membership after a reconnect | 2026-10-23 | incorporated |
 
 ## 12. Sources
 

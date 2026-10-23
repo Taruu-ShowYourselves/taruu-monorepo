@@ -4,6 +4,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { standGateDown } from './locality-gate';
 import { printedAt } from './printed-at';
 
@@ -37,7 +38,9 @@ const ROUTES = [
 
 const EDITIONS = ['', '/en'] as const;
 
-const toggle = (page: Page) => page.locator('header button[aria-pressed]').first();
+/** The design/wireframe switch, by its name in either edition: the bar has more than one toggle. */
+const PRINT_TOGGLE = new RegExp(`^(${Object.values(BENTO_COPY).map((copy) => copy.printToggle).join('|')})$`);
+const toggle = (page: Page) => page.locator('header').getByRole('button', { name: PRINT_TOGGLE });
 
 /**
  * Opens a route once its document is parsed. Every check reads the DOM and

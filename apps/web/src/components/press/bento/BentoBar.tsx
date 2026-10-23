@@ -14,7 +14,7 @@ import {
 import { localePath, localePrefix, localeSwitchPath, navHref, type Locale } from '@/lib/i18n';
 import { useAuth } from '@/providers/AuthProvider';
 import { LivePulse, LIVE_PULSE_HASH } from '@/components/press/home/LivePulse';
-import { PrintToggle } from './BentoStage';
+import { LiveToggle, PrintToggle } from './BentoStage';
 import { TownFinder } from './TownFinder';
 import { Arrow } from './parts';
 import styles from './Bento.module.css';
@@ -89,6 +89,7 @@ export function BentoBar({ locale }: { readonly locale: Locale }) {
           <span className={styles.searchText}>{t.search}</span>
           <Arrow className={styles.searchGo} />
         </TownFinder>
+        <LiveToggle label={t.liveToggle} className={styles.roundButton} />
         <PrintToggle label={t.printToggle} className={styles.roundButton} />
         <Link
           href={localeSwitchPath(pathname ?? localePath(locale), other)}

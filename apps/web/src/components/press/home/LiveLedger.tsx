@@ -24,6 +24,7 @@ import { isLedger, type Ledger, type LedgerReadout as LedgerReadoutFigures } fro
 import { reconnectDelayMs } from '@sync/civic/living-consensus/live';
 import { LEDGER } from '@sync/civic/living-consensus/params';
 import { navHref, type Locale } from '@/lib/i18n';
+import { useHeld } from '@/hooks/useLivePause';
 import { CountUp } from '@/components/press/bento/CountUp';
 import { MapField, MapGlyph } from '@/components/press/bento/MapField';
 import { Mark, pulseDotClass, Readout } from '@/components/press/bento/parts';
@@ -165,7 +166,13 @@ function OwnedLedger({ initial, children }: { readonly initial: Ledger | null; r
     };
   }, [startsEmpty]);
 
-  const hold = useMemo(() => ({ ledger, seed, failed }), [ledger, seed, failed]);
+  // The reader's pause holds the reading every surface prints, and whether
+  // it failed (`useLivePause`).
+  const shown = useHeld({ ledger, failed });
+  const hold = useMemo(
+    () => ({ ledger: shown.ledger, seed, failed: shown.failed }),
+    [shown.ledger, seed, shown.failed]
+  );
   return <LedgerContext.Provider value={hold}>{children}</LedgerContext.Provider>;
 }
 

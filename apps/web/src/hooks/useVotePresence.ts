@@ -4,25 +4,28 @@
  * How many pages have a vote open now (docs/LIVE_TALLY.md §3.2), over a
  * Realtime Presence channel per vote.
  *
- * It counts open pages, not people. Only the vote's own page tracks (`track`),
- * with one random key per tab, no user id and no location, and only while the
- * tab is visible: it untracks when hidden and on leaving, so a background tab
- * does not count. Every other surface listens without tracking, so a visitor
- * to the opening is never counted as viewing the votes it prints.
+ * It counts open pages, not people. Only the vote's own page joins, with one
+ * random key per tab, no user id and no location, and only while the tab is
+ * visible: it untracks when hidden and on leaving, so a background tab does
+ * not count. No other surface listens: Presence tells every subscriber of a
+ * channel of every join and leave, so an audience listening elsewhere would
+ * multiply each vote page's joins against the plan's presence quota.
  *
+ * The count holds while the reader pauses what is live (`useLivePause`).
  * The Supabase client loads after hydration, as the live tallies' does.
  */
 
 import { useEffect, useState } from 'react';
+import { useHeld } from '@/hooks/useLivePause';
 
 /** The presence channel of one vote. */
 export const presenceTopic = (voteId: string) => `vote:${voteId}`;
 
 /**
- * Open pages on `voteId` now; null until the channel has synced, or with no
- * vote. A page that tracks counts itself.
+ * Open pages on `voteId` now, this one among them; null until the channel
+ * has synced, or with no vote.
  */
-export function useVotePresence(voteId: string | null, { track }: { track: boolean }) {
+export function useVotePresence(voteId: string | null) {
   const [count, setCount] = useState<number | null>(null);
 
   useEffect(() => {
@@ -38,7 +41,6 @@ export function useVotePresence(voteId: string | null, { track }: { track: boole
       let tracked = false;
 
       const follow = () => {
-        if (!track) return;
         const visible = document.visibilityState === 'visible';
         if (visible && !tracked) {
           tracked = true;
@@ -68,7 +70,7 @@ export function useVotePresence(voteId: string | null, { track }: { track: boole
       leave?.();
       setCount(null);
     };
-  }, [voteId, track]);
+  }, [voteId]);
 
-  return count;
+  return useHeld(count, voteId);
 }

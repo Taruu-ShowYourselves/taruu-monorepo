@@ -9,7 +9,12 @@
  * reconciled with what the stream delivered meanwhile: a counter only rises
  * while its vote is open, so the larger count per option is the true one in
  * either order. A ballot that lands between the page's read and the
- * subscription is never lost, and no polling runs.
+ * subscription is never lost, and no polling runs. After a reconnect the
+ * surface is also told to re-read its votes (`onMembership`): an option
+ * written while the stream was down reaches no count.
+ *
+ * While the reader pauses what is live (`useLivePause`), the counts hold as
+ * they stood; the stream keeps arriving underneath.
  *
  * The stream and the Supabase client load after hydration, never with the
  * page: their module pulls all of @supabase/supabase-js, which the opening
@@ -18,6 +23,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { reconcileCounts, toTallyChange } from '@sync/civic/living-consensus/tally';
+import { useHeld } from '@/hooks/useLivePause';
 import type { StreamStatus } from '@/lib/living-consensus/stream';
 import { queryInChunks } from '@/lib/supabase/in-filter';
 
@@ -30,8 +36,11 @@ export interface LiveTallies {
 }
 
 interface LiveTalliesOptions {
-  /** A vote's option set changed: the surface re-reads it. No bar moves for it. */
-  readonly onMembership?: (voteId: string) => void;
+  /**
+   * These votes' option sets changed, or may have while the stream was down:
+   * the surface re-reads them. No bar moves for it.
+   */
+  readonly onMembership?: (voteIds: readonly string[]) => void;
 }
 
 const NO_COUNTS: ReadonlyMap<string, number> = new Map();
@@ -82,11 +91,12 @@ export function useLiveTallies(
         onChange: (payload) => {
           const change = toTallyChange(payload);
           if (!change) return;
-          if (change.kind === 'membership') membershipRef.current?.(change.voteId);
-          else merge([[change.optionId, change.votes]]);
+          if (change.kind === 'count') merge([[change.optionId, change.votes]]);
+          else membershipRef.current?.([change.voteId]);
         },
         onStatus: setStatus,
-        onLive: () => {
+        onLive: (resumed) => {
+          if (resumed) membershipRef.current?.(ids);
           void readCounts(supabase, ids).then((rows) => {
             // A failed read-back keeps what the stream holds; the next one retries.
             if (!disposed && rows) merge(rows);
@@ -102,5 +112,5 @@ export function useLiveTallies(
     };
   }, [idsKey]);
 
-  return { counts, status };
+  return { counts: useHeld(counts, idsKey), status };
 }

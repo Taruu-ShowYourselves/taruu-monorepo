@@ -4,11 +4,13 @@
  * The demo booth's invented stream (`demo-booth.ts`, docs/LIVE_TALLY.md §5):
  * one invented ballot per tick, into the boxes round, while the demo is
  * asked for. It feeds the same bar the live stream feeds, so the demo shows
- * the booth's own motion; it never touches the ledger.
+ * the booth's own motion; it never touches the ledger. A reader's pause holds
+ * it as it holds the record's (`useLivePause`).
  */
 
 import { useEffect, useState } from 'react';
 import { DEMO_BOOTH, DEMO_BOOTH_PACE, demoBallotAt } from '@sync/civic/living-consensus/demo-booth';
+import { useHeld } from '@/hooks/useLivePause';
 
 const NO_COUNTS: ReadonlyMap<string, number> = new Map();
 
@@ -38,5 +40,5 @@ export function useDemoTallies(enabled: boolean): ReadonlyMap<string, number> {
     };
   }, [enabled]);
 
-  return counts;
+  return useHeld(counts, enabled);
 }

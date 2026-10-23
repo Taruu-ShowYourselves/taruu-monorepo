@@ -24,6 +24,8 @@ export interface BentoPlate {
 export interface BentoCopy {
   /** The design/wireframe toggle's one name. */
   readonly printToggle: string;
+  /** The pause on everything live: its one name, what pressing it does. */
+  readonly liveToggle: string;
   readonly menu: string;
   readonly search: string;
   readonly searchHref: string;
@@ -84,6 +86,7 @@ export interface BentoCopy {
 export const BENTO_COPY: Record<Locale, BentoCopy> = {
   he: {
     printToggle: 'שלד העמוד',
+    liveToggle: 'השהיית העדכונים החיים',
     menu: 'תפריט',
     search: 'חפשו רשות',
     searchHref: 'explore',
@@ -170,6 +173,7 @@ export const BENTO_COPY: Record<Locale, BentoCopy> = {
   },
   en: {
     printToggle: 'Page wireframe',
+    liveToggle: 'Pause live updates',
     menu: 'Menu',
     search: 'Find an authority',
     searchHref: 'explore',
