@@ -5,6 +5,7 @@
 
 import { supabaseAdmin } from './server';
 import { queryInChunks } from './in-filter';
+import { readAllPages } from './pages';
 import { KNESSET_SCOPE } from '@sync/shared';
 import type { CivicCategory, TreasuryTransactionType } from '@sync/shared';
 import { LOCAL_AUTHORITY_KINDS } from '@sync/shared/contracts';
@@ -1366,30 +1367,46 @@ export async function getActiveVotesWithOptions(
   // the vote ids were known and so cost a second serial round-trip on every
   // render. A vote with no source row embeds as null, which is the same
   // "no metrics, never an empty desk" degradation the separate query gave.
-  let query = supabaseAdmin
-    .from('votes')
-    .select(`
-      *,
-      vote_options (*),
-      vote_sources (*)
-    `)
-    .eq('status', 'active')
-    // A vote moderation hid is off every public surface, open ones included.
-    .is('hidden_at', null)
-    .order('created_at', { ascending: false });
+  //
+  // Paged to the end: the open ledger outgrows PostgREST's row cap (the
+  // reopened topics alone are thousands), and a single request would stop at
+  // the cap without saying so, printing the cap as the count of open votes.
+  // The id breaks ties so pages never overlap or skip; a vote that moves
+  // between two page reads is kept once.
+  const rows = await readAllPages(async (from, to) => {
+    let query = supabaseAdmin
+      .from('votes')
+      .select(`
+        *,
+        vote_options (*),
+        vote_sources (*)
+      `)
+      .eq('status', 'active')
+      // A vote moderation hid is off every public surface, open ones included.
+      .is('hidden_at', null)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true });
 
-  if (municipalityId) {
-    query = query.eq('municipality_id', municipalityId);
-  }
+    if (municipalityId) {
+      query = query.eq('municipality_id', municipalityId);
+    }
 
-  const { data, error } = await query;
+    const { data, error } = await query.range(from, to);
 
-  if (error) {
-    console.error('Failed to get active votes with options:', error);
-    throw error;
-  }
+    if (error) {
+      console.error('Failed to get active votes with options:', error);
+      throw error;
+    }
+    return data ?? [];
+  });
+  const seen = new Set<string>();
+  const data = rows.filter((row: { id: string }) => {
+    if (seen.has(row.id)) return false;
+    seen.add(row.id);
+    return true;
+  });
 
-  return (data || []).map((row: any) => {
+  return data.map((row: any) => {
     // Destructured out of the spread on purpose: keeping them would ship the
     // option rows twice - once under the raw relation name and again under
     // `options` - through the RSC payload of every surface that renders a desk.
