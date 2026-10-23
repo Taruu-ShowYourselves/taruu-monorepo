@@ -30,6 +30,16 @@ interface RespondOptions {
   cacheControl?: string;
 }
 
+/**
+ * A response no cache may keep, whatever its status: for a route whose every
+ * answer is one resident's own (a refusal included), where `cacheControl`
+ * alone would leave the errors unmarked.
+ */
+export function noStore<R extends Response>(response: R): R {
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
+}
+
 /** Materialize a use-case Result into a JSON Response. */
 export async function respond<T>(
   result: ResultAsync<T, AppError> | Promise<Result<T, AppError>>,

@@ -55,6 +55,26 @@ export function findVerifiedDateOfBirth(
   );
 }
 
+/**
+ * Whether a verified document dates the resident, read without the date
+ * itself: what the breakdown's page says of its age box.
+ */
+export function hasVerifiedDateOfBirth(userId: string): ResultAsync<boolean, AppError> {
+  const query = supabaseAdmin
+    .from('identity_documents')
+    .select('user_id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .eq('status', 'verified')
+    .not('date_of_birth', 'is', null)
+    .then(({ count, error }) => {
+      if (error) throw error;
+      return (count ?? 0) > 0;
+    });
+  return ResultAsync.fromPromise(query, (cause) =>
+    dbError('identity_documents.hasVerifiedDateOfBirth', cause)
+  );
+}
+
 /** Another user already claimed this ID number? (dedup across accounts) */
 export function idHashClaimedByOther(
   idNumberHash: string,

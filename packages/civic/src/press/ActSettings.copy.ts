@@ -8,6 +8,7 @@
 
 import type { NotificationSettings } from '@sync/shared';
 import type { Locale } from '../i18n/config';
+import { questionsOpened } from '../living-consensus/consent';
 import type { BentoPlate } from './Bento.copy';
 
 /** The settings pages, in the shelf's reading order. */
@@ -15,11 +16,20 @@ export const SETTINGS_PAGES = [
   'profile',
   'municipality',
   'notifications',
+  'breakdown',
   'security',
   'social-connections',
 ] as const;
 
 export type SettingsPage = (typeof SETTINGS_PAGES)[number];
+
+/**
+ * The pages the shelf lists: every one, but the breakdown's questions only
+ * once a notice has been approved (docs/LIVE_TALLY.md §4.2), and from then
+ * on for good, so the way to withdraw stays listed.
+ */
+export const shelfPages = (opened: boolean = questionsOpened()): readonly SettingsPage[] =>
+  SETTINGS_PAGES.filter((page) => page !== 'breakdown' || opened);
 
 /** The rail's shelf: the sibling settings pages, one link each. */
 export interface SettingsShelfCopy {
@@ -37,6 +47,7 @@ export const SETTINGS_SHELF_COPY: Record<Locale, SettingsShelfCopy> = {
       profile: 'פרופיל אישי',
       municipality: 'רשות מקומית',
       notifications: 'התראות',
+      breakdown: 'השאלות לפילוח',
       security: 'אבטחת החשבון',
       'social-connections': 'רשתות חברתיות',
     },
@@ -48,6 +59,7 @@ export const SETTINGS_SHELF_COPY: Record<Locale, SettingsShelfCopy> = {
       profile: 'Personal profile',
       municipality: 'Municipality',
       notifications: 'Notifications',
+      breakdown: 'Breakdown questions',
       security: 'Account security',
       'social-connections': 'Social networks',
     },
@@ -127,6 +139,133 @@ export const PROFILE_COPY: Record<Locale, ProfileCopy> = {
     save: 'Save changes',
     backToDashboard: 'Back to the dashboard',
     backArrow: '→',
+  },
+};
+
+/**
+ * The breakdown questions' page (docs/LIVE_TALLY.md §4.2). The notice and its
+ * boxes are the notice's own words (BreakdownNotice.copy.ts), approved with
+ * it; the questions' and the choices' names are the breakdown's
+ * (Breakdown.copy.ts). These are the page's: its head, its buttons, its
+ * states and its rail.
+ */
+export interface BreakdownSettingsCopy {
+  readonly loading: string;
+  readonly kicker: string;
+  readonly title: string;
+  readonly standfirst: string;
+  readonly dismissLabel: string;
+  readonly loadError: string;
+  /** While no notice is approved: the notice prints, the questions stay closed. */
+  readonly draft: string;
+  /** No notice to print: the questions stay closed, a kept row can still be withdrawn. */
+  readonly noNotice: string;
+  /** The questions' group, for a screen reader. */
+  readonly questionsLabel: string;
+  readonly preferNot: string;
+  /** The age box without a verified document: closed, and why. */
+  readonly noDocument: string;
+  readonly verifyDocument: string;
+  readonly save: string;
+  readonly saving: string;
+  readonly saved: string;
+  readonly saveError: string;
+  /** A save another page or a withdrawal overtook. */
+  readonly stale: string;
+  readonly withdraw: string;
+  readonly withdrawQuestion: string;
+  readonly withdrawConfirm: string;
+  readonly withdrawKeep: string;
+  readonly withdrawn: string;
+  readonly withdrawError: string;
+  readonly statusKicker: string;
+  /** The answers the row keeps, listed for the resident to inspect. */
+  readonly keptLabel: string;
+  /** How a kept age choice reads: counted from the verified document. */
+  readonly fromDocument: string;
+  /** A kept answer the table no longer takes, in its stored words. */
+  readonly retired: (dimension: string, value: string) => string;
+  readonly counted: (since: string) => string;
+  readonly notCounted: string;
+  /** A consent under a notice that no longer counts. */
+  readonly lapsed: string;
+  /** Beside a lapsed consent, while the questions are open. */
+  readonly consentAgain: string;
+  readonly withdrawNote: string;
+}
+
+export const BREAKDOWN_SETTINGS_COPY: Record<Locale, BreakdownSettingsCopy> = {
+  he: {
+    loading: 'טוענים את השאלות לפילוח',
+    kicker: 'הפילוח שלכם',
+    title: 'השאלות לפילוח',
+    standfirst: 'לצד כל תוצאה מודפס איך ענו קבוצות של תושבים. כאן בוחרים אם להיספר, ובאילו קבוצות.',
+    dismissLabel: 'סגירת ההודעה',
+    loadError: 'לא הצלחנו לקרוא את השאלות כרגע.',
+    draft: 'ההודעה ממתינה לאישור. השאלות ייפתחו כשהיא תאושר.',
+    noNotice: 'אין כרגע הודעה פתוחה, ולכן השאלות סגורות.',
+    questionsLabel: 'השאלות',
+    preferNot: 'מעדיפים לא לומר',
+    noDocument: 'אין בחשבון תעודה מזהה מאומתת, ולכן הגיל אינו נספר.',
+    verifyDocument: 'לאמת תעודה מזהה',
+    save: 'לשמור את התשובות',
+    saving: 'שומרים',
+    saved: 'התשובות נשמרו.',
+    saveError: 'השמירה לא הצליחה. נסו שוב.',
+    stale: 'התשובות השתנו מאז שהעמוד נטען. טענו אותו מחדש ונסו שוב.',
+    withdraw: 'לבטל את ההסכמה ולמחוק את התשובות',
+    withdrawQuestion: 'למחוק את התשובות ואת ההסכמה? הצבעות מעכשיו לא ייכנסו לשום פילוח.',
+    withdrawConfirm: 'למחוק עכשיו',
+    withdrawKeep: 'לא, להשאיר',
+    withdrawn: 'התשובות וההסכמה נמחקו.',
+    withdrawError: 'המחיקה לא הצליחה. נסו שוב.',
+    statusKicker: 'מה נשמר עכשיו',
+    keptLabel: 'התשובות השמורות',
+    fromDocument: 'מתוך התעודה המזהה',
+    retired: (dimension, value) =>
+      `${dimension}: ${value}. התשובה הזו כבר אינה נשאלת, והשמירה הבאה תמחק אותה.`,
+    counted: (since) => `נספרים בפילוח מאז ${since}.`,
+    notCounted: 'לא נספרים בשום פילוח.',
+    lapsed: 'ההסכמה ניתנה להודעה שאינה בתוקף, ולכן אינה נספרת.',
+    consentAgain: 'אפשר להסכים מחדש.',
+    withdrawNote: 'ביטול מוחק את התשובות מיד. ספירות שכבר נצברו נשארות, בלי שמות.',
+  },
+  en: {
+    loading: 'Loading the breakdown questions',
+    kicker: 'Your breakdown',
+    title: 'The breakdown questions',
+    standfirst:
+      'Beside each result prints how groups of residents answered. Here you choose whether to be counted, and in which groups.',
+    dismissLabel: 'Dismiss the message',
+    loadError: 'The questions could not be read right now.',
+    draft: 'The notice awaits approval. The questions open once it is approved.',
+    noNotice: 'No notice is open right now, so the questions are closed.',
+    questionsLabel: 'The questions',
+    preferNot: 'Prefer not to say',
+    noDocument: 'Your account holds no verified identity document, so your age is not counted.',
+    verifyDocument: 'Verify an identity document',
+    save: 'Save the answers',
+    saving: 'Saving',
+    saved: 'The answers were saved.',
+    saveError: 'The answers could not be saved. Try again.',
+    stale: 'The answers changed since this page loaded. Reload it and try again.',
+    withdraw: 'Withdraw consent and delete the answers',
+    withdrawQuestion: 'Delete the answers and the consent? Ballots from now on join no breakdown.',
+    withdrawConfirm: 'Delete now',
+    withdrawKeep: 'No, keep them',
+    withdrawn: 'The answers and the consent were deleted.',
+    withdrawError: 'The answers could not be deleted. Try again.',
+    statusKicker: 'What is kept now',
+    keptLabel: 'The answers kept',
+    fromDocument: 'From the identity document',
+    retired: (dimension, value) =>
+      `${dimension}: ${value}. This answer is no longer asked, and the next save deletes it.`,
+    counted: (since) => `Counted in breakdowns since ${since}.`,
+    notCounted: 'Counted in no breakdown.',
+    lapsed: 'Your consent was given under a notice no longer in force, so it counts nothing.',
+    consentAgain: 'You can consent again.',
+    withdrawNote:
+      'Withdrawing deletes the answers at once. Counts already made stay, with no names.',
   },
 };
 

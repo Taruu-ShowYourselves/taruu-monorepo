@@ -1580,6 +1580,20 @@ export interface Database {
         };
         Relationships: [];
       };
+      voter_profile_revisions: {
+        Row: {
+          user_id: string;
+          revision: number;
+        };
+        Insert: {
+          user_id: string;
+          revision: number;
+        };
+        Update: {
+          revision?: number;
+        };
+        Relationships: [];
+      };
       spaces: {
         Row: {
           id: string;
@@ -2533,6 +2547,23 @@ export interface Database {
       vote_breakdown_reading: {
         Args: { p_vote_id: string };
         Returns: Json | null;
+      };
+      breakdown_release_floor: {
+        Args: Record<string, never>;
+        Returns: number;
+      };
+      save_voter_profile: {
+        Args: {
+          p_user_id: string;
+          p_answers: Json;
+          p_consent_version: string;
+          p_revision: number;
+        };
+        Returns: { saved_revision: number; saved_at: string }[];
+      };
+      withdraw_voter_profile: {
+        Args: { p_user_id: string };
+        Returns: number;
       };
       claim_issue_coin_holding: {
         Args: {

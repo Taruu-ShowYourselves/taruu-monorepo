@@ -2,7 +2,8 @@
  * The breakdown's rule (docs/LIVE_TALLY.md §4; L3 for the print).
  *
  * What breaks if this fails: a ballot joins a breakdown its voter never
- * consented to, or carries a value the table does not hold; an age is read
+ * consented to, or carries a value the table does not hold; something other
+ * than a declared answer is stored beside the answers; an age is read
  * off the wrong day; a row prints the split of one option, which says how
  * every member answered; or the panel's counts stop adding up to the vote.
  */
@@ -11,13 +12,20 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_BALLOT_OPTIONS } from '@sync/shared';
 import {
   AGE_BANDS,
+  DECLARED_DIMENSIONS,
   DIMENSIONS,
+  DOCUMENT_DIMENSIONS,
+  FROM_DOCUMENT,
   ageBandOf,
   ageOn,
+  answersOf,
   breakdownOf,
+  heldAnswersOf,
   cohortOf,
   isBreakdownReading,
+  readsDocument,
   printsAny,
+  storedAnswersOf,
   suppressedOf,
   type BreakdownCell,
   type BreakdownReading,
@@ -75,6 +83,67 @@ describe('the dimension table', () => {
   });
 });
 
+const ALL = DIMENSIONS.map((dimension) => dimension.id);
+
+describe('answersOf', () => {
+  it('asks the declared dimensions and offers a box for each read off the document', () => {
+    expect([...DECLARED_DIMENSIONS, ...DOCUMENT_DIMENSIONS].map((each) => each.id).sort()).toEqual(
+      [...ALL].sort()
+    );
+    expect(DOCUMENT_DIMENSIONS.map((dimension) => dimension.id)).toEqual(['age']);
+  });
+
+  it('keeps each answer and the choice to be counted by the document', () => {
+    expect(answersOf({ gender: 'woman', camp: 'centre', age: FROM_DOCUMENT }, ALL)).toEqual({
+      gender: 'woman',
+      camp: 'centre',
+      age: FROM_DOCUMENT,
+    });
+    expect(answersOf({}, ALL)).toEqual({});
+  });
+
+  it('accepts every value of every declared dimension', () => {
+    for (const dimension of DECLARED_DIMENSIONS) {
+      for (const value of dimension.values) {
+        expect(answersOf({ [dimension.id]: value }, ALL)).toEqual({ [dimension.id]: value });
+      }
+    }
+  });
+
+  it.each([
+    ['the value the document reads, never stored', { age: '25_34' }],
+    ['a dimension the consent does not cover', { gender: 'woman', religiosity: 'secular' }],
+    ['a key of no dimension', { gender: 'woman', favourite: 'tea' }],
+    ['a value its dimension does not hold', { camp: 'centre-left' }],
+    ["another dimension's value", { gender: 'secular' }],
+    ['the document choice on a declared dimension', { gender: FROM_DOCUMENT }],
+    ['a null where no key is meant', { gender: null }],
+    ['a number', { camp: 2 }],
+    ['a prototype key', JSON.parse('{"__proto__": "woman"}')],
+  ])('refuses the whole body for %s', (_, body) => {
+    expect(answersOf(body, ['gender', 'camp', 'age'])).toBeNull();
+  });
+
+  it.each([null, undefined, 'woman', 7, ['woman'], true])(
+    'refuses %j, which is no object',
+    (body) => {
+      expect(answersOf(body, ALL)).toBeNull();
+    }
+  );
+
+  it('refuses every answer under a consent that covers nothing', () => {
+    expect(answersOf({ gender: 'woman' }, [])).toBeNull();
+    expect(answersOf({}, [])).toEqual({});
+  });
+
+  it('returns a fresh object, never the one it was given', () => {
+    const body = { gender: 'man' };
+    const answers = answersOf(body, ALL);
+    expect(answers).toEqual(body);
+    expect(answers).not.toBe(body);
+  });
+});
+
 describe('age', () => {
   it('turns a year older on the birthday itself, by the day in Israel', () => {
     // 22:30 UTC on 1 Jan is already 2 Jan in Israel.
@@ -103,17 +172,26 @@ describe('age', () => {
 describe('cohortOf', () => {
   const on = at('2026-06-15T12:00:00Z');
 
-  it('joins no breakdown without the consent, age included', () => {
+  it('joins no breakdown without a consent under an approved notice, age included', () => {
     expect(
-      cohortOf({ consented: false, answers: { gender: 'woman' }, dateOfBirth: '1990-01-01' }, on)
+      cohortOf(
+        { covers: [], answers: { gender: 'woman', age: FROM_DOCUMENT }, dateOfBirth: '1990-01-01' },
+        on
+      )
     ).toEqual({});
   });
 
-  it('carries every value the table holds, and only those', () => {
+  it('carries every covered value the table holds, and only those', () => {
     const cohort = cohortOf(
       {
-        consented: true,
-        answers: { gender: 'woman', camp: 'centre-left', religiosity: 7, favourite: 'tea' },
+        covers: ALL,
+        answers: {
+          gender: 'woman',
+          camp: 'centre-left',
+          religiosity: 7,
+          favourite: 'tea',
+          age: FROM_DOCUMENT,
+        },
         dateOfBirth: '1990-01-01',
       },
       on
@@ -121,10 +199,54 @@ describe('cohortOf', () => {
     expect(cohort).toEqual({ gender: 'woman', age: '35_44' });
   });
 
-  it('reads the age alone when no answers are stored', () => {
-    expect(cohortOf({ consented: true, answers: null, dateOfBirth: '2000-01-01' }, on)).toEqual({
-      age: '25_34',
-    });
+  it('counts only the dimensions the notice covers', () => {
+    expect(
+      cohortOf(
+        {
+          covers: ['camp'],
+          answers: { gender: 'woman', camp: 'left', age: FROM_DOCUMENT },
+          dateOfBirth: '1990-01-01',
+        },
+        on
+      )
+    ).toEqual({ camp: 'left' });
+  });
+
+  it('reads the age band only where the resident chose it', () => {
+    const source = { covers: ALL, dateOfBirth: '2000-01-01' } as const;
+    expect(cohortOf({ ...source, answers: { age: FROM_DOCUMENT } }, on)).toEqual({ age: '25_34' });
+    expect(cohortOf({ ...source, answers: {} }, on)).toEqual({});
+    expect(cohortOf({ ...source, answers: { age: '25_34' } }, on)).toEqual({});
+    expect(cohortOf({ ...source, answers: null }, on)).toEqual({});
+  });
+});
+
+describe('storedAnswersOf', () => {
+  it('keeps every answer in its stored words, taken by the table or not, and nothing else', () => {
+    expect(
+      storedAnswersOf({ gender: 'woman', camp: 'centre-left', favourite: 'tea', age: 3, x: {} })
+    ).toEqual({ gender: 'woman', camp: 'centre-left', favourite: 'tea' });
+    expect(storedAnswersOf(null)).toEqual({});
+    expect(storedAnswersOf(['woman'])).toEqual({});
+  });
+});
+
+describe('heldAnswersOf', () => {
+  it('shows what the table still takes, and drops the rest', () => {
+    expect(
+      heldAnswersOf({ gender: 'woman', camp: 'centre-left', age: FROM_DOCUMENT, favourite: 'tea' })
+    ).toEqual({ gender: 'woman', age: FROM_DOCUMENT });
+    expect(heldAnswersOf(null)).toEqual({});
+    expect(heldAnswersOf(['woman'])).toEqual({});
+  });
+});
+
+describe('readsDocument', () => {
+  it('reads the document only for a covered document dimension the resident chose', () => {
+    expect(readsDocument({ covers: ALL, answers: { age: FROM_DOCUMENT } })).toBe(true);
+    expect(readsDocument({ covers: ['gender'], answers: { age: FROM_DOCUMENT } })).toBe(false);
+    expect(readsDocument({ covers: ALL, answers: { gender: 'man' } })).toBe(false);
+    expect(readsDocument({ covers: [], answers: { age: FROM_DOCUMENT } })).toBe(false);
   });
 });
 

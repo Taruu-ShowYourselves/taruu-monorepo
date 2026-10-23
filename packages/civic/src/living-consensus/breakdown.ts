@@ -29,41 +29,74 @@ export type AgeBand = (typeof AGE_BANDS)[number];
 
 /** What a resident's values are read from, at the moment of the ballot. */
 export interface CohortSource {
-  /** The breakdown's consent. Without it the ballot joins no breakdown, age included. */
-  readonly consented: boolean;
-  /** The answers the resident declared, as stored. */
+  /**
+   * The dimensions the resident's consent counts: those its approved notice
+   * covers (consent.ts). Empty without a consent under an approved notice,
+   * and then the ballot joins no breakdown, age included.
+   */
+  readonly covers: readonly DimensionId[];
+  /** The resident's choices, as stored: a declared value, or `document`, per dimension. */
   readonly answers: unknown;
-  /** The verified identity document's date of birth (YYYY-MM-DD), if there is one. */
+  /** The verified document's date of birth (YYYY-MM-DD); read only where a choice asks for it. */
   readonly dateOfBirth: string | null;
 }
 
 /** How a dimension reads a resident's value at the moment `at`. */
 type Read = (source: CohortSource, at: number) => unknown;
 
+/** The resident's stored choice for one dimension. */
+const choiceOf = (source: Pick<CohortSource, 'answers'>, id: string): unknown =>
+  isRecord(source.answers) ? source.answers[id] : undefined;
+
+/**
+ * The choice a resident stores for a dimension read off the verified
+ * document: count me in it. Never the value it reads.
+ */
+export const FROM_DOCUMENT = 'document';
+
 /** A declared answer, as stored under the dimension's id. */
 const declared =
   (id: string): Read =>
   (source) =>
-    isRecord(source.answers) ? source.answers[id] : undefined;
+    choiceOf(source, id);
+
+/** A value read off the verified document, where the resident chose to be counted by it. */
+const offDocument =
+  (id: string, read: Read): Read =>
+  (source, at) =>
+    choiceOf(source, id) === FROM_DOCUMENT ? read(source, at) : undefined;
 
 /** The age band of the verified date of birth. */
 const ageAtBallot: Read = (source, at) => ageBandOf(source.dateOfBirth, at);
 
 /**
  * Every dimension, its values in natural print order (age ascending,
- * religiosity from haredi to secular, camp from right to left), and how a
- * resident's value is read. Values are slugs, as the database stores them.
+ * religiosity from haredi to secular, camp from right to left), where a
+ * resident's value comes from (declared by them, or read off the verified
+ * document where they chose it) and how it is read. Values are slugs, as
+ * the database stores them.
  */
 export const DIMENSIONS = [
-  { id: 'gender', values: ['woman', 'man'], read: declared('gender') },
-  { id: 'community', values: ['jewish', 'arab', 'druze', 'other'], read: declared('community') },
-  { id: 'camp', values: ['right', 'centre', 'left'], read: declared('camp') },
+  { id: 'gender', values: ['woman', 'man'], source: 'declared', read: declared('gender') },
+  {
+    id: 'community',
+    values: ['jewish', 'arab', 'druze', 'other'],
+    source: 'declared',
+    read: declared('community'),
+  },
+  { id: 'camp', values: ['right', 'centre', 'left'], source: 'declared', read: declared('camp') },
   {
     id: 'religiosity',
     values: ['haredi', 'religious', 'traditional', 'secular'],
+    source: 'declared',
     read: declared('religiosity'),
   },
-  { id: 'age', values: AGE_BANDS.map((band) => band.value), read: ageAtBallot },
+  {
+    id: 'age',
+    values: AGE_BANDS.map((band) => band.value),
+    source: 'document',
+    read: offDocument('age', ageAtBallot),
+  },
 ] as const;
 
 export type Dimension = (typeof DIMENSIONS)[number];
@@ -73,11 +106,97 @@ export type DimensionValue<D extends DimensionId = DimensionId> = Extract<
   { id: D }
 >['values'][number];
 
+/** A dimension the resident answers themselves. */
+export type DeclaredDimension = Extract<Dimension, { source: 'declared' }>;
+/** A dimension read off the verified document, counted only where the resident chose it. */
+export type DocumentDimension = Extract<Dimension, { source: 'document' }>;
+
+/** The dimensions a resident is asked, in the table's order. */
+export const DECLARED_DIMENSIONS: readonly DeclaredDimension[] = DIMENSIONS.filter(
+  (dimension): dimension is DeclaredDimension => dimension.source === 'declared'
+);
+
+/** The dimensions read off the document: a box each, which the resident may tick. */
+export const DOCUMENT_DIMENSIONS: readonly DocumentDimension[] = DIMENSIONS.filter(
+  (dimension): dimension is DocumentDimension => dimension.source === 'document'
+);
+
+/**
+ * A resident's choices: a declared dimension's own value, `document` for a
+ * dimension read off the document, or no key for "prefer not to say".
+ */
+export type Answers = Readonly<Partial<Record<DimensionId, string>>>;
+
 /** One resident's values at the moment of a ballot: the dimensions they are in. */
 export type Cohort = Readonly<Partial<Record<DimensionId, string>>>;
 
 const isValueOf = (dimension: Dimension, value: unknown): value is string =>
   typeof value === 'string' && (dimension.values as readonly string[]).includes(value);
+
+/** A choice a dimension takes: its own value, or `document` for one read off the document. */
+const isChoiceOf = (dimension: Dimension, value: unknown): value is string =>
+  dimension.source === 'document' ? value === FROM_DOCUMENT : isValueOf(dimension, value);
+
+/**
+ * A resident's choices as they may be stored (docs/LIVE_TALLY.md §4.2), for
+ * a consent that counts `covers`. Every key is a covered dimension and every
+ * value a choice it takes. Anything else (a dimension the consent does not
+ * cover, a key of no dimension, a value the dimension does not take, the
+ * value a document dimension reads, a body that is not a plain object)
+ * refuses the whole body, so nothing unchecked is stored beside it. "Prefer
+ * not to say" is no key. The result is a fresh object of what was checked.
+ */
+export function answersOf(input: unknown, covers: readonly DimensionId[]): Answers | null {
+  if (!isRecord(input)) return null;
+  const checked = Object.entries(input).map(([key, value]) => {
+    const dimension = DIMENSIONS.find((each) => each.id === key && covers.includes(each.id));
+    return dimension && isChoiceOf(dimension, value) ? ([dimension.id, value] as const) : null;
+  });
+  return checked.every((entry) => entry !== null) ? Object.fromEntries(checked) : null;
+}
+
+/** Every answer a stored row keeps, in its stored words, the table's or not. */
+export type StoredAnswers = Readonly<Record<string, string>>;
+
+/**
+ * Every answer a stored row keeps, for the resident to see what is held: each
+ * key with a string value, whether the table still takes it or not. A save
+ * replaces them all.
+ */
+export function storedAnswersOf(stored: unknown): StoredAnswers {
+  if (!isRecord(stored)) return {};
+  return Object.fromEntries(
+    Object.entries(stored).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string'
+    )
+  );
+}
+
+/**
+ * The choices a stored row holds that the table still takes, for the
+ * resident's form: a retired value, or anything else, asks as no answer and
+ * is dropped by the next save.
+ */
+export function heldAnswersOf(stored: unknown): Answers {
+  if (!isRecord(stored)) return {};
+  return Object.fromEntries(
+    Object.entries(stored).filter(([key, value]) => {
+      const dimension = DIMENSIONS.find((each) => each.id === key);
+      return dimension !== undefined && isChoiceOf(dimension, value);
+    })
+  );
+}
+
+/**
+ * Whether a ballot's cohort reads the document: a dimension the consent
+ * covers is read off it, and the resident chose it. Otherwise the date of
+ * birth is never read.
+ */
+export const readsDocument = (source: Pick<CohortSource, 'covers' | 'answers'>): boolean =>
+  DOCUMENT_DIMENSIONS.some(
+    (dimension) =>
+      source.covers.includes(dimension.id) && choiceOf(source, dimension.id) === FROM_DOCUMENT
+  );
 
 /** The calendar day in Israel at `at`, as year, month and day. */
 const civicDayOf = (at: number): readonly [number, number, number] => {
@@ -114,17 +233,20 @@ export function ageBandOf(dateOfBirth: string | null, at: number): AgeBand['valu
 }
 
 /**
- * The cohort a ballot carries: every dimension the resident is in at `at`,
- * read by the table. Nothing without the breakdown's consent. A value the
- * table does not hold (an answer withdrawn, "prefer not to say", a retired
- * value) is no value: the resident is simply not in that dimension.
+ * The cohort a ballot carries: every dimension the resident's consent counts
+ * and they are in at `at`, read by the table. Nothing without a consent
+ * under an approved notice (`covers` empty). A value the dimension does not
+ * hold (an answer withdrawn, "prefer not to say", a retired value, a
+ * document dimension not chosen) is no value: the resident is simply not in
+ * that dimension.
  */
 export function cohortOf(source: CohortSource, at: number): Cohort {
-  if (!source.consented) return {};
-  const entries = DIMENSIONS.flatMap((dimension) => {
-    const value = dimension.read(source, at);
-    return isValueOf(dimension, value) ? [[dimension.id, value] as const] : [];
-  });
+  const entries = DIMENSIONS.filter((dimension) => source.covers.includes(dimension.id)).flatMap(
+    (dimension) => {
+      const value = dimension.read(source, at);
+      return isValueOf(dimension, value) ? [[dimension.id, value] as const] : [];
+    }
+  );
   return Object.fromEntries(entries);
 }
 

@@ -2,8 +2,8 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { BentoPlate } from '@sync/civic/press/Bento.copy';
 import {
-  SETTINGS_PAGES,
   SETTINGS_SHELF_COPY,
+  shelfPages,
   type SettingsPage,
 } from '@sync/civic/press/ActSettings.copy';
 import { PlateTile } from '@/components/press/bento/PlateTile';
@@ -56,7 +56,7 @@ export function SettingsDesk({ page, locale, label, plate, context, children }: 
   );
 }
 
-/** The rail's shelf: the five settings pages, the current one marked. */
+/** The rail's shelf: the settings pages it lists (`shelfPages`), the current one marked. */
 export function SettingsShelf({
   page,
   locale,
@@ -71,7 +71,7 @@ export function SettingsShelf({
     <Tile area="c" kind="ink" mark={mark} as="nav" label={t.label} className={styles.shelf}>
       <Kicker>{t.kicker}</Kicker>
       <ul className={`${act.rows} ${styles.shelfRows}`}>
-        {SETTINGS_PAGES.map((entry) => (
+        {shelfPages().map((entry) => (
           <li key={entry}>
             <Link
               href={navHref(locale, `settings/${entry}`)}

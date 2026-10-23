@@ -280,6 +280,24 @@ export const identityDocumentLimiter = createRateLimiter('identity-document', {
 });
 
 /**
+ * Rate limiter for saves of a resident's breakdown questions.
+ * 10 per minute per user: a page saves on a click, never on a timer.
+ */
+export const voterProfileSaveLimiter = createRateLimiter('voter-profile-save', {
+  windowMs: 60 * 1000, // 1 minute
+  maxRequests: 10,
+});
+
+/**
+ * Rate limiter for withdrawals of that consent. Its own counter, so saves
+ * never use up the way to withdraw.
+ */
+export const voterProfileWithdrawLimiter = createRateLimiter('voter-profile-withdraw', {
+  windowMs: 60 * 1000, // 1 minute
+  maxRequests: 10,
+});
+
+/**
  * Rate limiter for newsletter subscription endpoint.
  * 3 requests per minute per IP.
  * Prevents spam signups.

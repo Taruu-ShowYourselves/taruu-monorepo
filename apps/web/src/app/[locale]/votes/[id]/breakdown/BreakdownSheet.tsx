@@ -9,11 +9,13 @@ import {
   type DimensionId,
 } from '@sync/civic/living-consensus/breakdown';
 import { countOf } from '@sync/civic/living-consensus/civic-format';
+import { consentNotice } from '@sync/civic/living-consensus/consent';
 import { tallyOf, type Tally, type TallyOption } from '@sync/civic/living-consensus/tally';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { BREAKDOWN_COPY } from '@sync/civic/press/Breakdown.copy';
 import { useHeld } from '@/hooks/useLivePause';
 import type { BreakdownState } from '@/hooks/useVoteBreakdown';
+import { NewsButton } from '@/components/press/NewsButton';
 import { BreakdownTable } from '@/components/press/bento/BreakdownTable';
 import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
@@ -26,7 +28,7 @@ import {
   pillClass,
   pillsClass,
 } from '@/components/press/bento/type';
-import type { Locale } from '@/lib/i18n';
+import { navHref, type Locale } from '@/lib/i18n';
 import act from '@/components/press/act/Act.module.css';
 import styles from '../page.module.css';
 
@@ -151,6 +153,11 @@ export function BreakdownSheet({ voteId, state, options, locale }: BreakdownShee
       <Tile area="text" kind="paper" mark={3}>
         <Kicker>{t.sourceKicker}</Kicker>
         <p className={act.note}>{t.source}</p>
+        {consentNotice() ? (
+          <NewsButton variant="outline" size="md" href={navHref(locale, 'settings/breakdown')}>
+            {t.answerCta}
+          </NewsButton>
+        ) : null}
       </Tile>
 
       <PlateTile area="b" plate={plate.plates[1] ?? plate.rail} mark={4} className={act.plate} />

@@ -9,12 +9,13 @@ import type { Locale } from '../i18n/config';
 import {
   AGE_BANDS,
   type AgeBand,
+  type DeclaredDimension,
   type DimensionId,
   type DimensionValue,
 } from '../living-consensus/breakdown';
 import { agree, type Count } from '../living-consensus/civic-format';
 
-type DeclaredId = Exclude<DimensionId, 'age'>;
+type DeclaredId = DeclaredDimension['id'];
 
 export interface BreakdownCopy {
   readonly kicker: string;
@@ -38,6 +39,8 @@ export interface BreakdownCopy {
   /** The tiles beside the table: how a group prints, and where the values come from. */
   readonly floorKicker: string;
   readonly sourceKicker: string;
+  /** The way to the questions, printed once consent can be given. */
+  readonly answerCta: string;
   /** Printed where the breakdown could not be read: a failed read, never an empty breakdown. */
   readonly unreadable: string;
 }
@@ -80,6 +83,7 @@ export const BREAKDOWN_COPY: Record<Locale, BreakdownCopy> = {
     source: 'מגדר, לאום, מחנה ודתיות כפי שהמצביעים הצהירו בהסכמה; גיל לפי תעודה מאומתת.',
     floorKicker: 'איך קבוצה מודפסת',
     sourceKicker: 'מאיפה הנתונים',
+    answerCta: 'לענות על השאלות לפילוח',
     unreadable: 'לא הצלחנו לקרוא את הפילוח כרגע.',
   },
   en: {
@@ -120,6 +124,7 @@ export const BREAKDOWN_COPY: Record<Locale, BreakdownCopy> = {
       'Gender, community, camp and religiosity as voters declared them with consent; age from a verified ID.',
     floorKicker: 'How a group prints',
     sourceKicker: 'Where it comes from',
+    answerCta: 'Answer the breakdown questions',
     unreadable: 'The breakdown could not be read right now.',
   },
 };

@@ -10,6 +10,7 @@
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { countOf } from '@sync/civic/living-consensus/civic-format';
+import { consentNotice } from '@sync/civic/living-consensus/consent';
 import { RECORD_READ } from '@sync/civic/living-consensus/params';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { BREAKDOWN_COPY, valueLabel } from '@sync/civic/press/Breakdown.copy';
@@ -99,6 +100,10 @@ test.describe('L10 the breakdown on the vote page', () => {
 
     await expect(sheet.getByRole('tabpanel')).toContainText(t.unprinted(countOf(70, 'he')));
     await expect(sheet).toContainText(t.source);
+    // The way to the questions prints only once consent can be given.
+    await expect(sheet.getByRole('link', { name: t.answerCta })).toHaveCount(
+      consentNotice() ? 1 : 0
+    );
   });
 
   test('switches dimension by the keyboard, in the reading direction', async ({ page }) => {

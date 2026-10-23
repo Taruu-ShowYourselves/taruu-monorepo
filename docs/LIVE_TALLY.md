@@ -186,16 +186,19 @@ collected only:
 - optionally, one dimension at a time, after a notice of the one purpose:
   printing aggregate breakdowns of answers;
 - with a versioned consent, recorded as the identity documents record theirs
-  (`consent_version`, `consent_at`). The same consent covers the age band:
-  reading the verified date of birth for a breakdown is a use the identity
-  document's own consent did not name, so without the breakdown's consent a
-  ballot joins no breakdown at all;
+  (`consent_version`, `consent_at`). The age band takes its own box under
+  the same consent: reading the verified date of birth for a breakdown is a
+  use the identity document's own consent did not name, so without the
+  breakdown's consent a ballot joins no breakdown at all, and without the
+  age box the date of birth is never read for one;
 - into `voter_profiles` (one row per resident, `answers jsonb`, own-row
   read under RLS, writes through the API with the service role), erasable on
   request (§14).
 
 The API validates answers against the dimension table, so the table is the
-one rule and a new dimension needs no migration.
+one rule and a new dimension needs no migration. A dimension read off the
+document stores the resident's choice to be counted in it (`document`),
+never the value it reads.
 
 What Amendment 13 (in force since 14 August 2025) asks of it:
 
@@ -214,6 +217,107 @@ What Amendment 13 (in force since 14 August 2025) asks of it:
 - The ballot itself can read as political opinion. The ledger
   (`user_votes`) already holds it under the same protections; the
   breakdown adds no row per person.
+
+#### The questions in settings
+
+`/settings/breakdown` holds the questions, one more page on the settings
+shelf. It prints from `GET /api/user/voter-profile`: the notice it asks
+under, the floor (`breakdown_release_floor()`), the resident's answers and
+consent if they gave one, and whether a verified document dates them
+(never the date, never the band).
+
+**The notices.** One registry in `@sync/civic` (`consent.ts`) holds every
+notice by version: its status (draft, approved, withdrawn) and the
+dimensions it asks consent to count. Its text lives in its copy module by
+version. New consent is given under the latest approved notice; with none
+approved the page prints the latest draft with the questions closed, and
+neither the shelf nor the vote's breakdown links to the page until a
+notice has been approved. Approving is one change in the registry beside
+the text it approves: the status, the day, and the hash of the text. A
+unit test hashes every approved text, so an approved text cannot change
+under its version; a changed text is a new version, approved again.
+
+**What a consent counts.** A ballot counts a resident only under an
+approved notice, and only in the dimensions that notice covers and the
+resident answered. A row under a draft, withdrawn or unknown version
+counts nothing, and its date of birth is never read. An older approved
+consent keeps counting what it covered; a newer notice prints on the page
+and asks again. Withdrawing a notice stops every consent given under it at
+once, and the owner decides whether those rows are erased.
+
+**The page.**
+
+- The notice prints first and in full, every time, with the floor read
+  from the database, never written into the copy.
+- One box gives the consent; without it nothing is sent. It is unticked
+  unless a consent under this very notice stands, which it shows. Ticked,
+  each declared dimension the notice covers asks its question as one group
+  of choices. A question a resident answered before shows that answer; one
+  never answered, or answered with a value the table no longer takes,
+  starts at "prefer not to say".
+- Age is not asked. A second box counts the age band read off the verified
+  document, ticked only if the resident chose it before. Without a
+  verified document it is closed and says why, unless it was chosen
+  before, so it can still be unticked. The date of birth is read at a
+  ballot only when this box was ticked.
+- While a save is on its way, the boxes and the questions hold, so its
+  answer never overwrites a choice made after it was sent.
+- Beside the form, every answer the row keeps is listed, covered by the
+  notice or not, so the resident sees what is held; a value the table no
+  longer takes is listed in its stored words, marked as no longer asked. A
+  save under a notice sends only what that notice covers, so it replaces
+  any other answer with none.
+- Withdrawing asks again inline (no browser dialog), then erases the row.
+  It prints whenever a row is kept, whatever the notices say, with no
+  notice to print among them.
+
+**The API.**
+
+- `PUT /api/user/voter-profile` sends every choice at once: the answers
+  (each declared dimension's own value; `document` for a dimension read
+  off the document; no key for "prefer not to say"), the notice's version
+  and the revision the page read. The server validates the choices against
+  the dimension table (`answersOf`), for the dimensions the notice covers
+  and no other, and stores what it validated, replacing the row's answers,
+  never merging. It takes only the latest approved version. Each save is a
+  consent, dated when it lands. It answers with the new revision and the
+  consent's date, never the answers.
+- The revision is a counter beside the row, in `voter_profile_revisions`
+  (migration 20261023000003): it holds no answer, survives a withdrawal
+  and goes with the account. Every save and every withdrawal moves it on.
+  A save lands only while the revision it names is still the resident's,
+  so a save from a stale tab, one sent before a withdrawal that lands after
+  it, and one from a page that read before a withdrawal all change nothing,
+  and the page is asked to read again. `GET` reads the revision before the
+  row, so a write that lands between the two leaves the page an older
+  revision, and its save is refused rather than undoing that write.
+- Both writes are database functions, `save_voter_profile` and
+  `withdraw_voter_profile`, callable by the service role alone. Each takes
+  one transaction-scoped advisory lock per resident, so a save and a
+  withdrawal of the same resident never interleave, with a row or before
+  the first. A ballot reads the row without the lock and sees it before a
+  write or after it, never between.
+- `DELETE` erases the row, unconditionally and always open, even while no
+  notice is approved, and answers the new revision for the page's next
+  save. Saving and withdrawing are rate-limited per resident on separate
+  counters, so saves never block a withdrawal.
+- `GET` is always open to the signed-in resident.
+- Every response, an error among them, carries `Cache-Control: no-store`.
+  The table's errors carry their code only, so no row's values reach a
+  log; nothing logs an answer.
+- Cross-site writes are refused by the session cookie (`SameSite=Lax`
+  sends none on a cross-site `PUT` or `DELETE`) and by the JSON body. An
+  `Origin` check on every unsafe method belongs to the session layer for
+  every route, not to this one.
+
+**What withdrawing does, and what the notice says of it.** Withdrawing
+erases the answers and the consent at once; ballots cast from then on join
+no breakdown. A ballot cast before has already added to its group's
+counters, pending or released. Those counts carry no name and cannot be
+taken apart, so they stay, and a pending count can still be published as
+part of a group of at least the floor. The notice says so before anyone
+consents. The answers and the ballots are separate records of the same
+account; the published counts carry neither.
 
 ### 4.3 Recording: counters, never ballot profiles
 
@@ -433,6 +537,7 @@ applies the migration.
 | L8 | e2e: the bar's switch on every page; from the pause on, no bar recounts and none moves past a travel already under way, while ballots land, and the stage's running parts stop; a booth opened paused holds what it opened with; resumed, the latest prints at once |
 | L9 | Unit: the cohort at the ballot. Without the consent nothing more is read; a document awaiting review dates no ballot; another resident's row is never read; a read that fails or outlasts its budget casts in no breakdown and logs no value; a refused cohort is cast again once with none; a ballot with no cohort names none |
 | L10 | Unit and e2e: the breakdown on the vote's page. Printing over what the server sends prints what printing over the whole reading would, and fewer options never print a withheld row; only the cells of printed rows over the vote's own options leave the server, never kept on the way; the vote is read after its counters and a hidden vote is not found; a count below the floor fails closed and prints nothing of the reading; the page prints each value's split with its counts spoken and a withheld row with no count; the tabs move by the keyboard in the reading direction; the empty state names the floor; a failed read says so; a vote with no public breakdown prints none; under the pause the sheet holds its frame while reads go on, and resumed prints the latest; nothing clips at 390 |
+| L11 | Unit, API and e2e: the questions. Choices validate against the table and nothing else is stored; a draft, withdrawn or unknown notice counts nothing and reads no date of birth, and the age band is read only when its box was ticked; an approved text cannot change under its version; a stale save, or one after a withdrawal, changes nothing, in the database and through the route, and the page's revision is read before its row; a save replaces the answers and sends only what the notice covers, and the form holds while it is on its way; every kept answer is listed, a retired value among them; withdrawing is always open, never blocked by saves, and offered whenever a row is kept; every response is `no-store` and no answer reaches a log or a response to a save; the page prints the notice first, sends nothing without the box, keeps a prior answer and starts a new question at "prefer not to say", confirms a withdrawal inline and fits 390; while no notice is approved nothing links to the page; the e2e answers every request it did not mean to make with a failure |
 
 ## 9. Sequencing
 
@@ -456,8 +561,13 @@ applies the migration.
 
 - **Window.** A reopened topic gets the window it was given, 14 days for an
   ingested topic. A longer window is the owner's call.
-- **Notice.** The consent notice for the sensitive dimensions needs the
-  owner's legal review before the questions ship.
+- **Notice.** The consent notice for the sensitive dimensions waits as a
+  draft for the owner's legal review: its controller's name and contact,
+  the providers that process the answers, how long backups keep them, and
+  the privacy policy's line for the declared answers. Approving it in the
+  registry opens the questions (§4.2). The questions' table and writes
+  (migrations 20261023000002 and 20261023000003) are applied to production
+  before the approval; until then nothing calls them.
 - **Gender's values.** The table follows the published surveys' two values,
   with "prefer not to say". A third value would print, by the floor, as a
   row that says "too few answers yet" for most votes; whether to offer it
@@ -473,6 +583,8 @@ applies the migration.
 | codex (gpt-6-astra, read-only) | The breakdown's schema: the release's job, gate, batch and locks; a malformed cohort; the floor's constraint; disclosure paths (the response boundary, the unprinted count, residuals, grants, Realtime, logs); reopening, deletion and erasure; indexes; the L3 plan | 2026-10-23 | incorporated |
 | codex (gpt-6-astra, read-only) | The cohort at the ballot: what a failed read logs, a budget for the optional read, the verified-document boundary's coverage, the retry on a refused cohort | 2026-10-23 | incorporated |
 | codex (gpt-6-astra, read-only) | The breakdown on the vote's page: keeping the read against a takedown, the order of the counters and visibility reads, the guard below the floor, the held frame under the pause, the tabs' direction and label, spoken counts, reading on after the pause | 2026-10-23 | incorporated |
+| codex (gpt-6-astra, read-only) | The questions in settings: one consent with optional answers or a consent per dimension, the age band's own box, the draft gate, what a consent under an older or withdrawn notice counts, the API's boundaries (logs, caches, races between saves and a withdrawal, limits, cross-site writes) and the notice's parts | 2026-10-23 | incorporated |
+| codex (gpt-6-astra, read-only) | The questions' implementation: the writes' serialization and revision, the read's order, withdrawal with no notice to print, the questions against the notice's covers, the page's handling of a stale save | 2026-10-23 | incorporated |
 
 ## 12. Sources
 
