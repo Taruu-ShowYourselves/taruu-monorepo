@@ -535,8 +535,9 @@ Migration `20261023000001_vote_reopening.sql`:
 
 `opened_at` keeps the first opening. The ledger holds the prior status, end
 date and resolution, so a reopening can be undone, but only for a vote that
-has still taken no ballot. The session cannot reach production, so the owner
-applies the migration.
+has still taken no ballot. The owner applied it to production on
+2026-10-24: 1583 topics reopened under their latest row, and 869 earlier
+rows stay closed as copies.
 
 ## 8. Acceptance
 
@@ -581,8 +582,8 @@ applies the migration.
   the providers that process the answers, how long backups keep them, and
   the privacy policy's line for the declared answers. Approving it in the
   registry opens the questions (§4.2). The questions' table and writes
-  (migrations 20261023000002 and 20261023000003) are applied to production
-  before the approval; until then nothing calls them.
+  (migrations 20261023000002 and 20261023000003) are in production; until
+  the approval nothing calls them.
 - **Gender's values.** The table follows the published surveys' two values,
   with "prefer not to say". A third value would print, by the floor, as a
   row that says "too few answers yet" for most votes; whether to offer it

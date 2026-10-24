@@ -319,15 +319,15 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 25 | The home opening is the paper's reminder again (§4): its headline, standfirst and actions, the map of open topics with the mechanism's steps, the newest votes and the figures | home | done: 0e83dca |
 | 26 | Every vote a page prints comes through a shared reading that carries votes, so a takedown reaches it: the Knesset page's open and closed reads (`getActiveVotesWithOptions(KNESSET_SCOPE)`, `getLatestClosedVotes`), `houseMatchedVotes` (/government, /knesset), `civic-scene`, `civic-ballots` and `listVotes` (/votes, /municipality); and a unit test that fails when a page or a read under `server/read` calls a vote read of `lib/supabase/db` outside `sharedRead` | read | |
 | 27 | The live tally (docs/LIVE_TALLY.md): the spec and its second opinion | docs | done: 8f94b62 |
-| 28 | Reopening every topic that closed without an answer: migration 20261023000001 and its SQL test, L4 (LIVE_TALLY §7); the owner applies it | db | built: 71d1a47, ef3ea14 (the open ledger read past the row cap); awaits the owner's apply |
+| 28 | Reopening every topic that closed without an answer: migration 20261023000001 and its SQL test, L4 (LIVE_TALLY §7); the owner applies it | db | done: 71d1a47, ef3ea14 (the open ledger read past the row cap), 3caf633 (one reopening per topic); applied 2026-10-24, 1583 topics reopened |
 | 29 | The live tally's transport, model and bar: one subscription per surface, snapshot reconciliation, motion only on a ballot (LIVE_TALLY §2, §3; L1, L2, L5, L7) | kit | done: 68a9056 |
 | 30 | The opening's vote boxes (LIVE_TALLY §5; L6) | home | done: 68a9056 |
 | 31 | The vote's page live: the bar for every reader, viewers, the reopening's label (LIVE_TALLY §6) | civic | done: e6d83a2 |
 | 31a | The pause on everything live (WCAG 2.2.2), and the opening's boxes stop listening to presence (LIVE_TALLY §3, §3.2; L8) | kit | done: c97b51f |
-| 32a | The breakdown's data: the dimension table and its words (`breakdown.ts`), `voter_profiles`, `vote_breakdown_cells`, the scheduled release, `cast_vote` with the cohort (LIVE_TALLY §4.1, §4.3; L3); the owner applies migration 20261023000002 | db | built: 1e0ab61; awaits the owner's apply |
+| 32a | The breakdown's data: the dimension table and its words (`breakdown.ts`), `voter_profiles`, `vote_breakdown_cells`, the scheduled release, `cast_vote` with the cohort (LIVE_TALLY §4.1, §4.3; L3); the owner applies migration 20261023000002 | db | done: 1e0ab61; applied 2026-10-24 |
 | 32b | The cohort at the ballot: both ballot paths read it and pass it, and `castVote` casts again with no cohort on TV005 (LIVE_TALLY §4.3; L9) | api | done: d8b9e76 |
 | 32c | The breakdown on the vote's page: the read, suppression on the server, the API, the panel (LIVE_TALLY §4.4; L3, L10) | civic | done: 905c729 |
-| 33 | The profile questions in settings with their consent (LIVE_TALLY §4.2); the owner reviews the notice | settings | built: 213d558; the notice awaits the owner's review, and migration 20261023000003 the owner's apply |
+| 33 | The profile questions in settings with their consent (LIVE_TALLY §4.2); the owner reviews the notice | settings | built: 213d558; migration applied 2026-10-24; the notice awaits the owner's review |
 | 34 | The desks print the instrument | civic | |
 | 35 | The transport moves to Broadcast from the database when measured concurrency nears the plan's quota | ops | |
 | 36 | An `Origin` check on every unsafe `/api` method, in the session layer, for every route (LIVE_TALLY §4.2: today `SameSite=Lax` and JSON bodies refuse cross-site writes) | api | |
