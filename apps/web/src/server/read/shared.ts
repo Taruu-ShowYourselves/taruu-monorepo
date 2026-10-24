@@ -1,6 +1,7 @@
 import 'server-only';
 import { revalidateTag, unstable_cache } from 'next/cache';
 import { Result } from 'neverthrow';
+import { logger } from '@/lib/logger';
 import { internal, type AppError } from '@/server/http/errors';
 
 /** What a shared reading's rows are, so a change to one can refresh every reading that holds it. */
@@ -12,6 +13,27 @@ export interface SharedReading {
   readonly windowSeconds: number;
   /** What its rows are. */
   readonly carries: RecordSubject;
+}
+
+/**
+ * The longest entry Next's data cache keeps when no custom cache handler is
+ * set (`IncrementalCache.set`, next/dist/server/lib/incremental-cache): `next
+ * dev` and `next start` refuse a longer one. OpenNext's handler on Workers
+ * has no such limit.
+ */
+export const DATA_CACHE_ENTRY_LIMIT = 2 * 1024 * 1024;
+
+/**
+ * The length Next measures for a reading it is asked to keep: the reading
+ * serialized inside `unstable_cache`'s FETCH entry, and that entry serialized
+ * again.
+ */
+export function cacheEntryLength(value: unknown, revalidate: number): number {
+  return JSON.stringify({
+    kind: 'FETCH',
+    data: { headers: {}, body: JSON.stringify(value), status: 200, url: '' },
+    revalidate,
+  }).length;
 }
 
 const readingTag = (name: string): string => `read:${name}`;
@@ -42,13 +64,31 @@ const subjectTag = (subject: RecordSubject): string => `carries:${subject}`;
  * (rows, never a `Map` or a `Date`), and anything that depends on the time
  * of the render (a vote's state, `recordStateOf`) is derived after it. A
  * read shaped by its viewer never goes through it.
+ *
+ * What a load returns is measured as Next will measure it. A reading over
+ * the data cache's entry limit is logged with its name and length: where
+ * the limit holds, the reading is refused, and a refused refresh leaves the
+ * reading before it in place, so the size is said rather than served stale
+ * in silence (docs/SITE_BENTO_LIVE.md §3, the open record).
  */
 export function sharedRead<Args extends unknown[], T>(
   name: string,
   reading: SharedReading,
   load: (...args: Args) => Promise<T>
 ): (...args: Args) => Promise<T> {
-  return unstable_cache(load, ['shared-read', name], {
+  const measured = async (...args: Args): Promise<T> => {
+    const value = await load(...args);
+    const length = cacheEntryLength(value, reading.windowSeconds);
+    if (length > DATA_CACHE_ENTRY_LIMIT) {
+      logger.error('A shared reading is longer than a data-cache entry may be', {
+        reading: name,
+        length,
+        limit: DATA_CACHE_ENTRY_LIMIT,
+      });
+    }
+    return value;
+  };
+  return unstable_cache(measured, ['shared-read', name], {
     revalidate: reading.windowSeconds,
     tags: [readingTag(name), subjectTag(reading.carries)],
   });

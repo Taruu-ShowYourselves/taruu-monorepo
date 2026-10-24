@@ -1461,6 +1461,83 @@ export async function getActiveVotesWithOptions(
   });
 }
 
+/** A to-one relation as PostgREST may embed it: an object, an array of one, or nothing. */
+type Embedded<T> = T | T[] | null;
+
+/**
+ * One row of the open index (docs/SITE_BENTO_LIVE.md §3, the open record):
+ * only what a count, a per-town aggregate or a ranking reads.
+ */
+export type OpenIndexDbRow = Pick<
+  Vote,
+  'id' | 'title' | 'municipality_id' | 'category' | 'participant_count' | 'end_date' | 'created_at'
+> & {
+  vote_options: Pick<VoteOption, 'votes'>[] | null;
+  vote_sources: Embedded<Pick<VoteSource, 'comments_count' | 'reactions'>>;
+  knesset_rankings: Embedded<Pick<KnessetRanking, 'hotness'>>;
+};
+
+/**
+ * One page of the open index: every open, unhidden vote in both scopes.
+ * Ordered by id so `range()` pages are disjoint and complete. Throws on
+ * failure: an empty page means the index has no more rows, never that the
+ * read went wrong.
+ */
+export async function getOpenIndexPage(from: number, to: number): Promise<OpenIndexDbRow[]> {
+  const { data, error } = await supabaseAdmin
+    .from('votes')
+    .select(
+      'id, title, municipality_id, category, participant_count, end_date, created_at, vote_options (votes), vote_sources (comments_count, reactions), knesset_rankings (hotness)'
+    )
+    .eq('status', 'active')
+    .is('hidden_at', null)
+    .order('id', { ascending: true })
+    .range(from, to);
+
+  if (error) throw new Error(`open index read failed: ${error.message}`);
+  return (data ?? []) as unknown as OpenIndexDbRow[];
+}
+
+/** The open details: what a surface prints of a vote, beyond the index. */
+export type OpenDetailDbRow = Pick<
+  Vote,
+  | 'id'
+  | 'title'
+  | 'description'
+  | 'municipality_id'
+  | 'category'
+  | 'participant_count'
+  | 'end_date'
+  | 'created_at'
+  | 'reopened_at'
+> & {
+  vote_options: Pick<VoteOption, 'id' | 'text' | 'votes' | 'created_at'>[] | null;
+  vote_sources: Embedded<
+    Pick<VoteSource, 'post_count' | 'comments_count' | 'reactions' | 'source_url' | 'fetched_at'>
+  >;
+};
+
+/**
+ * The details of the given votes, if they are still open and unhidden: a vote
+ * closed or hidden since its id was chosen is not returned. Chunked to the
+ * REST line budget. Throws on failure.
+ */
+export async function getOpenDetailsByIds(ids: readonly string[]): Promise<OpenDetailDbRow[]> {
+  const { data, error } = await queryInChunks(ids, 'id', (chunk) =>
+    supabaseAdmin
+      .from('votes')
+      .select(
+        'id, title, description, municipality_id, category, participant_count, end_date, created_at, reopened_at, vote_options (id, text, votes, created_at), vote_sources (post_count, comments_count, reactions, source_url, fetched_at)'
+      )
+      .in('id', chunk)
+      .eq('status', 'active')
+      .is('hidden_at', null)
+  );
+
+  if (error) throw new Error(`open details read failed: ${error.message}`);
+  return data as unknown as OpenDetailDbRow[];
+}
+
 /**
  * Find a live-or-under-review vote by municipality + exact title (ingest dedup).
  *
