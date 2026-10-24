@@ -146,7 +146,7 @@ function VoteBox({ vote, tally, now, locale, invented }: VoteBoxProps) {
         {invented ? (
           vote.title
         ) : (
-          <Link href={navHref(locale, `/votes/${vote.id}`)} className={styles.voteBoxLink}>
+          <Link href={navHref(locale, `votes/${vote.id}`)} className={styles.voteBoxLink}>
             {vote.title}
           </Link>
         )}

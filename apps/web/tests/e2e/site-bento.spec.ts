@@ -178,15 +178,22 @@ test.describe('S5 the bar and the foot resolve', () => {
     test.setTimeout(15 * 60_000);
     const hrefs = new Set<string>();
     const anchors = new Set<string>();
+    const hostless = new Set<string>();
     for (const edition of EDITIONS) {
       for (const route of ROUTES) {
-        await open(page, `${edition}${route === '/' && edition ? '' : route}` || '/');
+        const at = `${edition}${route === '/' && edition ? '' : route}` || '/';
+        await open(page, at);
         const found = await steady(page, () =>
           page
             .locator('a[href^="/"]')
             .evaluateAll((links) => links.map((a) => a.getAttribute('href') ?? ''))
         );
         for (const href of found) {
+          // '//votes/x' is protocol-relative: it names a host, not a page here.
+          if (href.startsWith('//')) {
+            hostless.add(`${at}: ${href}`);
+            continue;
+          }
           const [path, hash] = href.split('#');
           if (path) hrefs.add(path);
           if (hash) anchors.add(href);
@@ -205,6 +212,7 @@ test.describe('S5 the bar and the foot resolve', () => {
       })
     );
     test.info().annotations.push({ type: 'links checked', description: String(hrefs.size) });
+    expect.soft([...hostless], 'links that name a host instead of a page').toEqual([]);
     expect.soft(dead, `${hrefs.size} links checked`).toEqual([]);
 
     /* A link into a part of a page lands on it: the page holds an element

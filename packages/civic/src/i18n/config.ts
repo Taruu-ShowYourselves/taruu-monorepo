@@ -31,10 +31,14 @@ export function localePath(locale: string, path = '/'): string {
  * Href for a navigation entry as the copy modules write it: a route segment
  * ('votes', 'government/x') or a homepage anchor ('#live-dashboard'). Hash
  * anchors stay rooted on the locale's homepage ('/#x', '/en#x'), never
- * relative to whatever page the reader is on.
+ * relative to whatever page the reader is on. A segment written rooted
+ * ('/votes') is the same route: its slashes are dropped, so the href is never
+ * protocol-relative ('//votes' names a host called "votes").
  */
 export function navHref(locale: string, href: string): string {
-  return href.startsWith('#') ? `${localePath(locale)}${href}` : `${localePrefix(locale)}/${href}`;
+  return href.startsWith('#')
+    ? `${localePath(locale)}${href}`
+    : `${localePrefix(locale)}/${href.replace(/^\/+/, '')}`;
 }
 
 /**
