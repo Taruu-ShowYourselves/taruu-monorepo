@@ -114,17 +114,33 @@ GRANT SELECT, INSERT ON public.vote_reopenings TO service_role;
 -- ---------------------------------------------------------------------------
 -- Reopening
 -- ---------------------------------------------------------------------------
+--
+-- A topic is its municipality and its title. ux_votes_live_topic
+-- (20260806000003) holds a topic to one live row, and the ingest raises it
+-- again once that row has closed, so one topic can stand closed under several
+-- rows. The latest of them speaks for the topic: the topic reopens under it,
+-- once, and stays closed under every row when that one was answered, taken
+-- down or closed on purpose. The earlier rows stay closed, as its record.
 
-CREATE OR REPLACE FUNCTION public.reopen_closed_votes(p_reason TEXT)
-RETURNS TABLE (reopened INTEGER, kept_with_ballots INTEGER)
+-- Dropped first: CREATE OR REPLACE cannot change a function's result, and
+-- this file applies over any earlier definition of it.
+DROP FUNCTION IF EXISTS public.reopen_closed_votes(TEXT);
+
+CREATE FUNCTION public.reopen_closed_votes(p_reason TEXT)
+RETURNS TABLE (reopened INTEGER, kept_with_ballots INTEGER, kept_as_copies INTEGER)
 LANGUAGE plpgsql
 VOLATILE
 SECURITY INVOKER
 SET search_path = public, pg_temp
 AS $function$
 DECLARE
+  -- The statuses outside ux_votes_live_topic's window. A row in any other
+  -- status holds its topic live.
+  closed     CONSTANT public.vote_status[] :=
+               ARRAY['ended', 'resolving', 'resolved', 'failed']::public.vote_status[];
   n_reopened INTEGER := 0;
   n_kept     INTEGER := 0;
+  n_copies   INTEGER := 0;
 BEGIN
   IF p_reason IS NULL OR btrim(p_reason) = '' THEN
     RAISE EXCEPTION 'a reopening records its reason';
@@ -139,18 +155,23 @@ BEGIN
   SELECT count(*)
     INTO n_kept
     FROM public.votes AS v
-   WHERE v.status IN ('ended', 'resolving', 'resolved', 'failed')
+   WHERE v.status = ANY (closed)
      AND v.end_date <= now()
      AND (v.participant_count > 0
           OR EXISTS (SELECT 1 FROM public.user_votes AS uv WHERE uv.vote_id = v.id));
 
-  -- Closed by the clock, not by a decision: a topic ended before its window
-  -- ran out was closed on purpose and stays closed. No answer means none in
-  -- the ledger and none ever counted: participant_count only rises, so it
-  -- still remembers a ballot whose voter erased their account, and the
-  -- ballot's row with it. A topic answered that way stays closed, with its
-  -- counts and its breakdown as they were. A closed topic cannot take a
-  -- ballot (cast_vote refuses it), so the check cannot race a cast.
+  -- Closed by the clock, not by a decision. The clock is the only writer of
+  -- `ended` (sync_vote_lifecycle), so a closed topic whose deadline is still
+  -- ahead was ended by hand, and stays closed. Once that deadline passes,
+  -- nothing tells a hand closure from the clock's, so a way to end a topic
+  -- early records that it did, and this reads the record.
+  --
+  -- No answer means none in the ledger and none ever counted:
+  -- participant_count only rises, so it still remembers a ballot whose voter
+  -- erased their account, and the ballot's row with it. A topic answered that
+  -- way stays closed, with its counts and its breakdown as they were. A
+  -- closed topic cannot take a ballot (cast_vote refuses it), so the check
+  -- cannot race a cast.
   --
   -- Resolution: `ended` and `failed` reopen; `resolved` only when no
   -- certificate was issued for the topic; `resolving` never, because a
@@ -161,15 +182,26 @@ BEGIN
   -- from the last reopening if there was one, else from the schedule. A
   -- second reopening gets the same window, not one grown by the time the
   -- topic stood closed.
-  WITH reopened_rows AS (
+  --
+  -- One row per topic: its latest by when it was raised, and only while every
+  -- other row of the topic is closed. A topic live under another row, or
+  -- raised again since, is not reopened; ux_votes_live_topic would refuse the
+  -- row, and the whole reopening with it.
+  WITH latest AS (
+    SELECT DISTINCT ON (v.municipality_id, v.title) v.id
+      FROM public.votes AS v
+     ORDER BY v.municipality_id, v.title, v.created_at DESC NULLS LAST, v.id DESC
+  ),
+  reopened_rows AS (
     UPDATE public.votes AS v
        SET status            = 'active',
            end_date          = now() + (v.end_date - coalesce(v.reopened_at, v.start_date)),
            reopened_at       = now(),
            resolution_status = NULL,
            resolved_at       = NULL
-      FROM public.votes AS prior
+      FROM public.votes AS prior, latest
      WHERE prior.id = v.id
+       AND latest.id = v.id
        AND (
              v.status IN ('ended', 'failed')
           OR (v.status = 'resolved'
@@ -180,6 +212,13 @@ BEGIN
        AND v.participant_count = 0
        AND NOT EXISTS (SELECT 1 FROM public.user_votes AS uv WHERE uv.vote_id = v.id)
        AND public.vote_is_answerable(v.id)
+       AND NOT EXISTS (
+             SELECT 1
+               FROM public.votes AS other
+              WHERE other.municipality_id = v.municipality_id
+                AND other.title           = v.title
+                AND other.id             <> v.id
+                AND other.status         <> ALL (closed))
     RETURNING v.id,
               prior.status            AS prior_status,
               prior.end_date          AS prior_end_date,
@@ -198,12 +237,27 @@ BEGIN
   )
   SELECT count(*) INTO n_reopened FROM logged;
 
-  RETURN QUERY SELECT n_reopened, n_kept;
+  -- Read after the reopening: the rows with no ballot that stay closed beside
+  -- a live row of their own topic, the reopened one or another.
+  SELECT count(*)
+    INTO n_copies
+    FROM public.votes AS v
+   WHERE v.status = ANY (closed)
+     AND v.participant_count = 0
+     AND NOT EXISTS (SELECT 1 FROM public.user_votes AS uv WHERE uv.vote_id = v.id)
+     AND EXISTS (
+           SELECT 1
+             FROM public.votes AS other
+            WHERE other.municipality_id = v.municipality_id
+              AND other.title           = v.title
+              AND other.status         <> ALL (closed));
+
+  RETURN QUERY SELECT n_reopened, n_kept, n_copies;
 END;
 $function$;
 
 COMMENT ON FUNCTION public.reopen_closed_votes(TEXT) IS
-  'Closes what the clock has closed (sync_vote_lifecycle), then reopens every topic that closed by its clock with no ballot, is answerable (vote_is_answerable) and was given a positive window, for that window again from now: ended and failed topics, resolved ones with no certificate, never one being resolved. Records each in vote_reopenings. Returns how many reopened and how many closed topics with ballots were left alone. An open topic is never touched. Service-role only.';
+  'Closes what the clock has closed (sync_vote_lifecycle), then reopens each topic (municipality and title) once, under its latest row, when that row closed by its clock with no ballot, is answerable (vote_is_answerable) and was given a positive window, and every other row of the topic is closed: for that window again from now, an ended or failed row, a resolved one with no certificate, never one being resolved. Records each in vote_reopenings. Returns how many reopened, how many closed rows with ballots were left alone, and how many closed rows with no ballot stay closed beside a live row of their topic. An open topic is never touched. Service-role only.';
 
 REVOKE ALL ON FUNCTION public.reopen_closed_votes(TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reopen_closed_votes(TEXT) TO service_role;

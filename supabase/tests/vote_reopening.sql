@@ -3,7 +3,8 @@
 --
 -- Every closed state is a fixture beside its reason to stay closed, so a
 -- predicate that widens fails here rather than reopening a decided record in
--- production. The window case needs a past reopening, and `now()` is fixed
+-- production. A topic is its municipality and title, so the record holds
+-- topics under two rows, one fixture for each rule a topic reopens by. The window case needs a past reopening, and `now()` is fixed
 -- inside one transaction, so that fixture carries its `reopened_at` in the
 -- past instead of waiting for the clock.
 --
@@ -30,9 +31,22 @@ DECLARE
   v_second        UUID := gen_random_uuid();
   v_never_opened  UUID := gen_random_uuid();
   v_answered_opt  UUID := gen_random_uuid();
+  v_copy_old      UUID := gen_random_uuid();
+  v_copy_new      UUID := gen_random_uuid();
+  v_since_old     UUID := gen_random_uuid();
+  v_since_new     UUID := gen_random_uuid();
+  v_since_opt     UUID := gen_random_uuid();
+  v_down_old      UUID := gen_random_uuid();
+  v_down_new      UUID := gen_random_uuid();
+  v_review_old    UUID := gen_random_uuid();
+  v_review_new    UUID := gen_random_uuid();
+  v_live_old      UUID := gen_random_uuid();
+  v_live_new      UUID := gen_random_uuid();
   r               RECORD;
   n               INTEGER;
   first_opening   TIMESTAMPTZ := now() - interval '20 days';
+  raised_first    TIMESTAMPTZ := now() - interval '30 days';
+  raised_again    TIMESTAMPTZ := now() - interval '20 days';
   sqlstate_seen   TEXT;
 BEGIN
   -- ── fixtures ──────────────────────────────────────────────────────────────
@@ -77,7 +91,38 @@ BEGIN
 
   UPDATE public.votes SET opened_at = first_opening WHERE id <> v_never_opened;
   UPDATE public.votes SET opened_at = NULL WHERE id = v_never_opened;
-  UPDATE public.votes SET hidden_at = now() WHERE id = v_hidden;
+
+  -- One topic under two rows, raised 30 and 20 days ago, so the second is
+  -- its latest. ux_votes_live_topic lets them stand together while at most
+  -- one of them is live.
+  INSERT INTO public.votes (id, creator_id, title, description, municipality_id,
+                            status, start_date, end_date, participant_count, created_at)
+       SELECT id, v_user, title, 'd', 'test-muni', status::public.vote_status,
+              start_date, end_date, 0, created_at
+         FROM (VALUES
+                 (v_copy_old,   'raised twice',         'ended',
+                  now() - interval '20 days', now() - interval '6 days', raised_first),
+                 (v_copy_new,   'raised twice',         'ended',
+                  now() - interval '20 days', now() - interval '6 days', raised_again),
+                 (v_since_old,  'answered since',       'ended',
+                  now() - interval '20 days', now() - interval '6 days', raised_first),
+                 (v_since_new,  'answered since',       'ended',
+                  now() - interval '20 days', now() - interval '6 days', raised_again),
+                 (v_down_old,   'taken down since',     'ended',
+                  now() - interval '20 days', now() - interval '6 days', raised_first),
+                 (v_down_new,   'taken down since',     'ended',
+                  now() - interval '20 days', now() - interval '6 days', raised_again),
+                 (v_review_old, 'raised again',         'ended',
+                  now() - interval '20 days', now() - interval '6 days', raised_first),
+                 (v_review_new, 'raised again',         'in_review',
+                  now() + interval '1 day',   now() + interval '15 days', raised_again),
+                 (v_live_old,   'live under an older',  'active',
+                  now() - interval '1 day',   now() + interval '13 days', raised_first),
+                 (v_live_new,   'live under an older',  'ended',
+                  now() - interval '20 days', now() - interval '6 days', raised_again))
+              AS f(id, title, status, start_date, end_date, created_at);
+
+  UPDATE public.votes SET hidden_at = now() WHERE id IN (v_hidden, v_down_new);
   UPDATE public.votes SET resolution_status = 'resolved', resolved_at = now() - interval '5 days'
    WHERE id IN (v_resolved, v_certified);
 
@@ -85,7 +130,9 @@ BEGIN
        SELECT id, label, 0
          FROM unnest(ARRAY[v_ended, v_hidden, v_failed, v_resolved, v_certified,
                            v_resolving, v_open, v_ended_early, v_stale_active,
-                           v_second, v_never_opened, v_erased]) AS id,
+                           v_second, v_never_opened, v_erased, v_copy_old, v_copy_new,
+                           v_since_old, v_down_old, v_down_new, v_review_old,
+                           v_review_new, v_live_old, v_live_new]) AS id,
               unnest(ARRAY['בעד', 'נגד']) AS label;
   INSERT INTO public.vote_options (vote_id, text, votes)
        VALUES (v_one_choice, 'בעד', 0), (v_one_choice, ' בעד ', 0);
@@ -94,9 +141,15 @@ BEGIN
   INSERT INTO public.vote_options (vote_id, text, votes)
        VALUES (v_answered, 'נגד', 0);
 
+  INSERT INTO public.vote_options (id, vote_id, text, votes)
+       VALUES (v_since_opt, v_since_new, 'בעד', 1);
+  INSERT INTO public.vote_options (vote_id, text, votes)
+       VALUES (v_since_new, 'נגד', 0);
+
   INSERT INTO public.user_votes (user_id, vote_id, option_id)
-       VALUES (v_user, v_answered, v_answered_opt);
-  UPDATE public.votes SET participant_count = 1 WHERE id = v_answered;
+       VALUES (v_user, v_answered, v_answered_opt),
+              (v_user, v_since_new, v_since_opt);
+  UPDATE public.votes SET participant_count = 1 WHERE id IN (v_answered, v_since_new);
 
   -- Answered once, by a voter who then erased their account: the ballot's row
   -- went with it (user_votes cascades from users); the counts remember it.
@@ -109,24 +162,32 @@ BEGIN
   -- ── the reopening ─────────────────────────────────────────────────────────
   SELECT * INTO r FROM public.reopen_closed_votes('test: unanswered topics reopen');
 
-  IF r.reopened IS DISTINCT FROM 6 OR r.kept_with_ballots IS DISTINCT FROM 2 THEN
-    RAISE EXCEPTION 'reopened % and kept %, expected 6 and 2', r.reopened, r.kept_with_ballots;
+  IF r.reopened IS DISTINCT FROM 7
+     OR r.kept_with_ballots IS DISTINCT FROM 3
+     OR r.kept_as_copies IS DISTINCT FROM 3 THEN
+    RAISE EXCEPTION 'reopened %, kept % with ballots and % as copies, expected 7, 3 and 3',
+      r.reopened, r.kept_with_ballots, r.kept_as_copies;
   END IF;
 
-  -- Reopened: open, for the window they were given, counted from now.
+  -- Reopened: open, for the window they were given, counted from now. A topic
+  -- under two rows reopens under its latest.
   SELECT count(*) INTO n
     FROM public.votes
-   WHERE id IN (v_ended, v_failed, v_resolved, v_stale_active, v_second, v_never_opened)
+   WHERE id IN (v_ended, v_failed, v_resolved, v_stale_active, v_second, v_never_opened,
+                v_copy_new)
      AND status = 'active'
      AND end_date = now() + interval '14 days'
      AND reopened_at = now()
      AND resolution_status IS NULL
      AND resolved_at IS NULL;
-  IF n <> 6 THEN
-    RAISE EXCEPTION '% of 6 reopened topics are open for their 14-day window from now', n;
+  IF n <> 7 THEN
+    RAISE EXCEPTION '% of 7 reopened topics are open for their 14-day window from now', n;
   END IF;
 
-  -- Left alone: each keeps the status it had.
+  -- Left alone: each keeps the status it had. Of a topic under two rows: the
+  -- earlier row of one that reopened; both rows of one whose latest was
+  -- answered or taken down; the closed row of one raised again since, or live
+  -- under an older row.
   SELECT count(*) INTO n
     FROM public.votes
    WHERE reopened_at IS NULL
@@ -137,9 +198,18 @@ BEGIN
        OR (id = v_certified     AND status = 'resolved')
        OR (id = v_resolving     AND status = 'resolving')
        OR (id = v_open          AND status = 'active' AND end_date = now() + interval '13 days')
-       OR (id = v_ended_early   AND status = 'ended'));
-  IF n <> 8 THEN
-    RAISE EXCEPTION 'only % of 8 topics that must stay as they were did', n;
+       OR (id = v_ended_early   AND status = 'ended')
+       OR (id = v_copy_old      AND status = 'ended')
+       OR (id = v_since_old     AND status = 'ended')
+       OR (id = v_since_new     AND status = 'ended')
+       OR (id = v_down_old      AND status = 'ended')
+       OR (id = v_down_new      AND status = 'ended')
+       OR (id = v_review_old    AND status = 'ended')
+       OR (id = v_review_new    AND status = 'in_review')
+       OR (id = v_live_old      AND status = 'active' AND end_date = now() + interval '13 days')
+       OR (id = v_live_new      AND status = 'ended'));
+  IF n <> 17 THEN
+    RAISE EXCEPTION 'only % of 17 rows that must stay as they were did', n;
   END IF;
 
   -- The first opening is kept; a topic that never opened is stamped now.
@@ -155,8 +225,8 @@ BEGIN
     FROM public.vote_reopenings
    WHERE reason = 'test: unanswered topics reopen'
      AND end_date = now() + interval '14 days';
-  IF n <> 6 THEN
-    RAISE EXCEPTION 'the ledger holds % of 6 reopenings', n;
+  IF n <> 7 THEN
+    RAISE EXCEPTION 'the ledger holds % of 7 reopenings', n;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.vote_reopenings
                   WHERE vote_id = v_resolved
@@ -173,8 +243,9 @@ BEGIN
 
   -- ── a second call reopens nothing ─────────────────────────────────────────
   SELECT * INTO r FROM public.reopen_closed_votes('test: second call');
-  IF r.reopened IS DISTINCT FROM 0 THEN
-    RAISE EXCEPTION 'a second call reopened % topics', r.reopened;
+  IF r.reopened IS DISTINCT FROM 0 OR r.kept_as_copies IS DISTINCT FROM 3 THEN
+    RAISE EXCEPTION 'a second call reopened % topics and kept % as copies, expected 0 and 3',
+      r.reopened, r.kept_as_copies;
   END IF;
 
   -- ── a reason is required ──────────────────────────────────────────────────

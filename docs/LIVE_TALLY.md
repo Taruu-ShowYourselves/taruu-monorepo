@@ -502,6 +502,11 @@ Migration `20261023000001_vote_reopening.sql`:
   counted (`participant_count` is 0: it only rises, so it remembers a ballot
   whose voter erased their account with it), and was given a positive
   window:
+  - Only the clock closes a vote: `sync_vote_lifecycle` is the one writer
+    of `ended`. A closed vote whose deadline is still ahead was ended by
+    hand and stays closed. Once its deadline passes nothing tells a hand
+    closure from the clock's, so a way to end a vote early records that it
+    did, and the reopening reads that record.
   - `ended` and `failed` reopen. `resolved` reopens only when no
     certificate (`vote_nfts`) was issued for the vote. `resolving` never
     does: a resolver is working on it.
@@ -509,10 +514,20 @@ Migration `20261023000001_vote_reopening.sql`:
     `end_date - coalesce(reopened_at, start_date)`, counted from now. A
     second reopening gets the same window, not one grown by the time it
     stood closed.
+  - A topic is its municipality and title. `ux_votes_live_topic` holds a
+    topic to one live row, and the ingest raises it again once that row has
+    closed, so one topic can stand closed under several rows. It reopens
+    once, under its latest row by `created_at`, and only while every other
+    row of it is closed. When that latest row was answered, taken down or
+    closed on purpose, the topic stays closed under every row. The earlier
+    rows stay closed, as its record.
   - The row turns `active` with its new deadline and `reopened_at`, its
     resolution is cleared so the resolver settles the new window, and the
     ledger row is written, in one statement.
   - A closed vote with ballots keeps its record and is counted as kept.
+  - It returns how many topics reopened, how many closed votes with
+    ballots were kept, and how many closed rows with no ballot stay closed
+    beside a live row of their topic (`kept_as_copies`).
   - A closed vote cannot take a ballot (`cast_vote` refuses it), so the
     no-ballot check cannot race a cast.
 - The owner's call, run once by the migration: every topic that closed
@@ -530,7 +545,7 @@ applies the migration.
 | L1 | Unit: shares from option counts in authoring order; zero ballots is no split; a custom-option vote prints every option |
 | L2 | Unit: neutrality permutation. Flipping the leader changes only the bar's widths and figures |
 | L3 | Unit and SQL, adversarial: no cast releases a cell; a release needs a cell's pending at the floor and the floor's number of new ballots in the vote since its last release, takes the whole pending count, and leaves the watermark alone when nothing is due; a cell's released count is zero or at least the floor; a replayed, refused or malformed cast moves no counter and a malformed cohort costs no ballot; the read carries no pending count; no breakdown table is reachable by `anon` or `authenticated` or published; a row of one released option prints no split and is sent without a count |
-| L4 | SQL: reopening. Which rows (each status, with and without ballots, hidden, flagged, one choice, a certificate), the window, a second reopening's window, the ledger, idempotence, append-only |
+| L4 | SQL: reopening. Which rows (each status, with and without ballots, hidden, flagged, one choice, a certificate), the window, a second reopening's window, the ledger, idempotence, append-only; a topic under several rows reopens once, under its latest, and not when its latest was answered or taken down, it was raised again since, or another row of it is live |
 | L5 | Unit: reconciliation. A change that lands before the snapshot is kept; the larger count per option wins; an `INSERT` re-reads and moves no bar |
 | L6 | e2e: the opening prints its boxes, each with a bar, and nothing clips at 390 and 1440; the vote's page prints the bar for an open vote to a reader who has not answered |
 | L7 | e2e: no bar transitions on first paint; reduced motion moves no boundary with a transition |
@@ -585,6 +600,7 @@ applies the migration.
 | codex (gpt-6-astra, read-only) | The breakdown on the vote's page: keeping the read against a takedown, the order of the counters and visibility reads, the guard below the floor, the held frame under the pause, the tabs' direction and label, spoken counts, reading on after the pause | 2026-10-23 | incorporated |
 | codex (gpt-6-astra, read-only) | The questions in settings: one consent with optional answers or a consent per dimension, the age band's own box, the draft gate, what a consent under an older or withdrawn notice counts, the API's boundaries (logs, caches, races between saves and a withdrawal, limits, cross-site writes) and the notice's parts | 2026-10-23 | incorporated |
 | codex (gpt-6-astra, read-only) | The questions' implementation: the writes' serialization and revision, the read's order, withdrawal with no notice to print, the questions against the notice's covers, the page's handling of a stale save | 2026-10-23 | incorporated |
+| codex (gpt-6-astra, read-only) | The reopening's unit, a topic under several rows: the latest row's rule, the live guard, a race with the ingest, a closure by hand, applying over an earlier run, the later migrations on the production record | 2026-10-24 | incorporated |
 
 ## 12. Sources
 
