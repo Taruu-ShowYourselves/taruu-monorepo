@@ -80,6 +80,7 @@ Existing reads carry the record; one read is new.
 | `getDecidedVotesWithOptionsPage` | paged to the end, filters `hidden_at`, applies the mandate's ballot floor in SQL, throws on failure |
 | `closedBallots` / `/api/civic-record` | unchanged; valid on production since `votes.category` and `votes.opened_at` were migrated. It is a scope's 30-day record, not the archive; the archive reads `listVotes` |
 | Knesset (`getKnessetItemsByVoteIds`, `houseMatchedVotes`, `memberMatchedVotes`) | unchanged |
+| `server/read/open-record.ts` (new) | the open index and the open details (below), which every surface that prints open votes reads in place of the whole open record |
 | `server/read/heard-topics.ts` (new) | server-only, service role, projects the fields in §2, paged, newest first, by town |
 | `server/read/ledger.ts` (new, from the legacy CivicSignalMap reads) | one timestamped response that carries the readout (towns heard from, topics heard this week and in all, votes closed, Knesset items, sources watched), the map's classes and the newest dispatch page together, so figures, map and dispatch never disagree. Counts are `head` counts, never row scans. The server keeps it as a shared reading (below) for 30 s; the client polls `/api/ledger` every 30 s, pauses while the tab is hidden, and backs off on failure. One reading per page: the chrome holds it (`LiveLedger`, the only poller), a surface with a server reading adopts it and seeds it while it is empty, and a reading older than the one held never replaces it. The chrome's ticker, the foot's ballot-box flag, the page's figures and the events dialog all read it |
 
@@ -105,6 +106,63 @@ refresh takes effect at the next request once production runs a tag
 cache (docs/CACHE_PRODUCTION.md); until then the readings keep their
 windows. A page that prints votes through a read of its own is outside
 the tag and keeps its print to its own window (§8, 26).
+
+**The open record.** What a reading holds is set by what the surfaces
+print, never by how many votes are open. The open votes are read as two
+shared readings in `server/read/open-record.ts`:
+
+- **The open index** (`openIndex`): one row per open, unhidden vote,
+  holding only what a count, a per-town aggregate or a ranking reads: its
+  id, title, town and category; when it was raised and when it closes;
+  its participants (`participant_count`) and its ballots (the sum of its
+  options' tallies), kept apart; its source's comments and reactions,
+  kept apart, or no source at all; and for a Knesset item its editorial
+  hotness (`knesset_rankings.hotness`), or none. Every count and split,
+  every per-town aggregate and every ranking reads the index through the
+  rule it already has (`rankByPressure`, `compareVotes`, `hotnessOf`, the
+  Knesset print run's editorial order), so a vote is chosen against every
+  open vote before any detail is read. The index is never cut short: a
+  cut would corrupt the counts and the rankings.
+- **The open details** (`openDetails(ids)`): the description, options
+  and source of the votes a surface prints, read for those ids alone. The
+  ids are sorted and deduplicated before the cached read, so the same
+  votes in another order are one entry, and the surface restores its own
+  order. The read is chunked to the REST line budget and keeps only open,
+  unhidden votes itself.
+
+What a surface reads beside its printed votes (card art, Knesset items,
+a Knesset ranking's evidence) it reads for those ids alone, and what it
+sends to the browser it sends for those votes alone: a rank, a docket or
+a count map never covers a vote the surface does not print. The bounds
+are the surfaces' own: the booth's three; a desk's print run (the
+consensus desk keeps every town's lead, so its run is the larger of its
+cap and the number of towns with an open vote); a docket for each pin
+the map draws; the mandate's standing votes, which grow with the votes
+that clear its floor. A surface whose bound grows with the record pages
+or loads on demand.
+
+Both readings refresh on the ledger's poll (`RECORD_READ.openSeconds`)
+and carry votes. They are eventually consistent: read at different
+moments, the index can choose a vote the details no longer hold, closed
+or hidden since, and it prints as one vote fewer, never as a vote that
+could not be read; a vote's state is derived at the render from its row.
+A takedown reaches both through one tag, at once only where a tag cache
+runs (docs/CACHE_PRODUCTION.md). A change in a printed vote's option set
+is read fresh, outside the cache: a page refresh would reread the cached
+details, so the surface reads its printed votes' options directly.
+
+The index row is a few numbers and short strings, so the index grows by a
+small fixed amount per open vote and the details by the print counts.
+Windows bound the open record only nominally (a reopening, a burst of
+intake or a stalled lifecycle can grow it), so the index's serialized
+size, pages and read time are measured, and the counts move to SQL
+aggregates, or the index to a partition, before it nears the cache's
+limit. Next's data cache refuses an entry over 2 MB of JSON when no custom
+cache handler is set (`next dev`, `next start`; OpenNext's handler on
+Workers has no such limit), and a refused refresh leaves the reading
+before it in place. `sharedRead` measures what it is about to keep, in
+the envelope Next serializes, and logs a reading over that limit with its
+name and size.
 
 **A page's own read.** What a page does with the read it is about is one
 rule, `subjectOf` (`server/read/subject.ts`): not found is a 404; any
@@ -317,6 +375,12 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | 23 | Production cache: a tag cache in `open-next.config.ts` so a moderation hide can `revalidateTag` the shared readings, and a revalidation queue for production in place of `queue: 'direct'` (OpenNext's preview queue); research and propose in a doc, the deploy is the owner's | ops | done: docs/CACHE_PRODUCTION.md |
 | 24 | The takedown hook: after a moderation hide or unhide succeeds, revalidate the tags of every shared reading that can carry the vote, through one function beside `sharedRead` (docs/CACHE_PRODUCTION.md §4) | read | done: 8cd858c |
 | 25 | The home opening is the paper's reminder again (§4): its headline, standfirst and actions, the map of open topics with the mechanism's steps, the newest votes and the figures | home | done: 0e83dca |
+| 37a | The open record as two readings (§3): `openIndex` and `openDetails(ids)` in `server/read/open-record.ts`, the slim paged read (participants and ballots apart, comments and reactions apart, the source's presence, editorial hotness) and the canonical, chunked detail read; `sharedRead` measuring and logging a reading over the cache's limit; unit tests for the index row, the canonical keys and the measure | read | |
+| 37b | The home's figures, booth and national board, and the sheet's tabs, from the index; the booth's three from the details, and a change in their option sets read fresh | home | |
+| 37c | The map from the index: pins and classes from its rows, each drawn pin's docket from the details | home | |
+| 37d | The desks, /explore and the feed rank on the index (the Knesset run by its editorial hotness) and read details, card art, Knesset items and ranking evidence for their print run alone; `heatRanks` only for printed topics | civic | |
+| 37e | The mandate's open standings from the index's ballot floor and the details of the standing votes, paged once they outgrow the board; the whole-record reading (`activeVotes`) retires | civic | |
+| 37f | The whole-record clients of `/api/votes?include=options`: the canvas reads the index's counts, towns and pins from a response of its own; EventDashboard and LiveVoteWidget read bounded listings; `listVotes` keeps its limit, offset and exact total on every path; /knesset's agenda pages | api | |
 | 26 | Every vote a page prints comes through a shared reading that carries votes, so a takedown reaches it: the Knesset page's open and closed reads (`getActiveVotesWithOptions(KNESSET_SCOPE)`, `getLatestClosedVotes`), `houseMatchedVotes` (/government, /knesset), `civic-scene`, `civic-ballots` and `listVotes` (/votes, /municipality); and a unit test that fails when a page or a read under `server/read` calls a vote read of `lib/supabase/db` outside `sharedRead` | read | |
 | 27 | The live tally (docs/LIVE_TALLY.md): the spec and its second opinion | docs | done: 8f94b62 |
 | 28 | Reopening every topic that closed without an answer: migration 20261023000001 and its SQL test, L4 (LIVE_TALLY §7); the owner applies it | db | done: 71d1a47, ef3ea14 (the open ledger read past the row cap), 3caf633 (one reopening per topic); applied 2026-10-24, 1583 topics reopened |
@@ -360,3 +424,4 @@ site acceptance at once; otherwise it runs every fifth iteration.
 | codex (gpt-6-astra) | §3 a page's own read: Result reads, `subjectOf`, the error boundary | 2026-10-08 | incorporated |
 | codex (gpt-6-astra) | §3 shared readings: `sharedRead`, its windows, what never goes through it | 2026-10-08 | incorporated |
 | codex (gpt-6-astra) | §3 the takedown hook: one `carries:vote` tag, its place before the audit row, the readings and pages it reaches | 2026-10-08 | incorporated |
+| codex (gpt-6-astra) | §3 the open record: the index's ranking inputs, the details' keys, consistency and takedown, a change in an option set, the surfaces' real bounds, the whole-record clients, the size measure | 2026-10-24 | incorporated |
