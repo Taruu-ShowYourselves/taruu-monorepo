@@ -18,9 +18,18 @@ vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react')>()),
   cache: <T>(fn: T) => fn,
 }));
-// The data cache itself is Next's; here it passes the load through.
+/** The shared readings each read went through, by name. */
+const shared = vi.hoisted(() => [] as string[]);
+// The data cache itself is Next's; here it passes the load through and says
+// which reading was asked.
 vi.mock('next/cache', () => ({
-  unstable_cache: vi.fn((load: unknown) => load),
+  unstable_cache: vi.fn(
+    (load: (...args: unknown[]) => unknown, [, name]: readonly string[]) =>
+      (...args: unknown[]) => {
+        shared.push(String(name));
+        return load(...args);
+      }
+  ),
   revalidateTag: vi.fn(),
 }));
 
@@ -79,6 +88,7 @@ import {
   inOrderOf,
   indexRowOf,
   openDetails,
+  openDetailsNow,
   openIndex,
   sceneVoteOf,
 } from '@/server/read/open-record';
@@ -86,6 +96,7 @@ import {
 const said = vi.spyOn(logger, 'info').mockImplementation(() => undefined);
 
 beforeEach(() => {
+  shared.length = 0;
   calls.length = 0;
   table = [];
   refusal = null;
@@ -326,6 +337,7 @@ describe('openDetails', () => {
 
     expect(calls.map((call) => stepsOf(call, 'in'))).toEqual([[['id', ['a', 'c']]]]);
     expect(details.map((detail) => detail.id)).toEqual(['c', 'a']);
+    expect(shared).toEqual(['open-details']);
   });
 
   it('keeps only open, unhidden votes in the read itself', async () => {
@@ -361,6 +373,33 @@ describe('openDetails', () => {
     expect((await openDetails(['a']))._unsafeUnwrapErr()).toMatchObject({
       kind: 'DB',
       op: 'openDetails.read',
+    });
+  });
+});
+
+describe('openDetailsNow', () => {
+  it("reads the printed votes now, outside the shared reading, in the surface's order", async () => {
+    table = [detailed('a'), detailed('c')];
+
+    const details = (await openDetailsNow(['c', 'a']))._unsafeUnwrap();
+
+    expect(shared).toEqual([]);
+    expect(calls.map((call) => stepsOf(call, 'in'))).toEqual([[['id', ['a', 'c']]]]);
+    expect(stepsOf(calls[0], 'eq')).toEqual([['status', 'active']]);
+    expect(stepsOf(calls[0], 'is')).toEqual([['hidden_at', null]]);
+    expect(details.map((detail) => detail.id)).toEqual(['c', 'a']);
+  });
+
+  it('reads nothing for no votes', async () => {
+    expect((await openDetailsNow([]))._unsafeUnwrap()).toEqual([]);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('is a failure of its own name when the details cannot be read now', async () => {
+    refusal = { message: 'statement timeout' };
+    expect((await openDetailsNow(['a']))._unsafeUnwrapErr()).toMatchObject({
+      kind: 'DB',
+      op: 'openDetailsNow.read',
     });
   });
 });

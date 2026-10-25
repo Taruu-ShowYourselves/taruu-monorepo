@@ -25,13 +25,15 @@ export const isBentoVariant = (value: string): value is BentoVariant =>
  */
 export const BENTO_LIMITS = { latest: 3, leaders: 5, booth: 3 } as const;
 
-/** The slice of an active vote the bento reads. */
+/** The slice of an open vote the bento reads: its row in the open index (`openIndex`). */
 export interface BentoVoteRow {
   readonly id: string;
   readonly title: string;
-  readonly municipality_id: string;
-  readonly participant_count: number;
-  readonly created_at: string;
+  readonly town: string;
+  /** When the topic was raised. */
+  readonly raisedAt: string;
+  /** The sum of its options' tallies. */
+  readonly ballots: number;
 }
 
 /** The slice of an authority's civic stats the bento reads. */
@@ -71,14 +73,14 @@ export interface BentoFigures {
 }
 
 export interface BentoReads {
-  /** The open ledger; null when it could not be read. */
+  /** Every open vote, as the open index keeps it; null when it could not be read. */
   readonly votes: readonly BentoVoteRow[] | null;
   readonly stats: readonly BentoStatsRow[];
   readonly registered: number | null;
 }
 
 const byNewest = (a: BentoVoteRow, b: BentoVoteRow): number =>
-  b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id);
+  b.raisedAt.localeCompare(a.raisedAt) || a.id.localeCompare(b.id);
 
 const byVoters = (a: BentoLeader, b: BentoLeader): number =>
   b.voters - a.voters || a.place.localeCompare(b.place);
@@ -92,10 +94,10 @@ const byVoters = (a: BentoLeader, b: BentoLeader): number =>
  */
 export function bentoFiguresOf(reads: BentoReads): BentoFigures {
   const { votes, stats, registered } = reads;
-  const municipal = votes?.filter((vote) => vote.municipality_id !== KNESSET_SCOPE) ?? null;
+  const municipal = votes?.filter((vote) => vote.town !== KNESSET_SCOPE) ?? null;
   return {
     openVotes: votes?.length ?? null,
-    authorities: municipal === null ? null : new Set(municipal.map((v) => v.municipality_id)).size,
+    authorities: municipal === null ? null : new Set(municipal.map((v) => v.town)).size,
     registered,
     latest:
       votes === null
@@ -106,8 +108,8 @@ export function bentoFiguresOf(reads: BentoReads): BentoFigures {
             .map((vote) => ({
               id: vote.id,
               title: vote.title,
-              place: vote.municipality_id,
-              ballots: vote.participant_count,
+              place: vote.town,
+              ballots: vote.ballots,
             })),
     leaders: stats
       .filter(
@@ -118,13 +120,6 @@ export function bentoFiguresOf(reads: BentoReads): BentoFigures {
       .sort(byVoters)
       .slice(0, BENTO_LIMITS.leaders),
   };
-}
-
-/** An open vote as the booth reads it: its scene (what the house ranking reads) and its ballot. */
-export interface BoothRow {
-  readonly scene: SceneVote;
-  readonly reopenedAt: string | null;
-  readonly options: readonly TallyOption[];
 }
 
 /** One vote box on the opening. */
@@ -138,31 +133,47 @@ export interface BoothVote {
 }
 
 /**
- * The opening's vote boxes (docs/LIVE_TALLY.md §5): the open votes the house
+ * The opening's votes (docs/LIVE_TALLY.md §5): the open votes the house
  * ranking puts first (`rankByPressure`, heat and urgency, never the split),
- * as many as the booth holds. Each keeps its vote id as its identity, so a
- * box never swaps its topic under a reader while it is open.
+ * chosen against every open vote, as many as the booth holds.
  */
-export function boothOf(rows: readonly BoothRow[], now: number): BoothVote[] {
-  const byId = new Map(rows.map((row) => [row.scene.id, row]));
-  return rankByPressure(
-    rows.map((row) => row.scene),
-    now
-  )
+export function boothChoiceOf(open: readonly SceneVote[], now: number): string[] {
+  return rankByPressure(open, now)
     .slice(0, BENTO_LIMITS.booth)
-    .flatMap(({ vote }) => {
-      const row = byId.get(vote.id);
-      return row
-        ? [
-            {
-              id: vote.id,
-              title: vote.title,
-              place: vote.municipality,
-              endDate: vote.endDate,
-              reopenedAt: row.reopenedAt,
-              options: row.options,
-            },
-          ]
-        : [];
-    });
+    .map(({ vote }) => vote.id);
+}
+
+/** The slice of a vote's details a box prints, in the record's own field names (`openDetails`). */
+export interface BoothDetail {
+  readonly id: string;
+  readonly title: string;
+  readonly municipality_id: string;
+  readonly end_date: string;
+  readonly reopened_at: string | null;
+  readonly options: readonly {
+    readonly id: string;
+    readonly text: string;
+    readonly votes: number | null;
+    readonly created_at: string;
+  }[];
+}
+
+/**
+ * One box, from its vote's details. It keeps the vote id as its identity, so
+ * a box never swaps its topic under a reader while it is open.
+ */
+export function boothVoteOf(detail: BoothDetail): BoothVote {
+  return {
+    id: detail.id,
+    title: detail.title,
+    place: detail.municipality_id,
+    endDate: detail.end_date,
+    reopenedAt: detail.reopened_at,
+    options: detail.options.map((option) => ({
+      id: option.id,
+      label: option.text,
+      votes: option.votes ?? 0,
+      createdAt: option.created_at,
+    })),
+  };
 }

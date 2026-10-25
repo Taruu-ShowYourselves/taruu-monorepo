@@ -18,11 +18,11 @@ import { GOV_COPY } from '@/components/press/government/copy';
 import { plateOf, type PlateName } from '@/components/press/government/plates';
 import { RECORD_DESK } from '@/lib/living-consensus/params';
 import { navHref, type Locale } from '@/lib/i18n';
-import { activeVotes } from '@/server/read/active-votes';
 import { governmentStats } from '@/server/read/government';
 import { closedRecordPage, closedTowns, latestClosures } from '@/server/read/latest-closures';
 import { ledger } from '@/server/read/ledger';
 import { municipalityCivicStatsRead } from '@/server/read/municipality-stats';
+import { openIndex } from '@/server/read/open-record';
 import { closedOfTowns, openByScope, RECORD_SCOPE_OF, scopeHeadline } from './desk-sheet';
 import { LedgerFigure, LiveLedger } from './LiveLedger';
 import { NationalBoardSheet, type BoardPocket } from './NationalBoardSheet';
@@ -66,7 +66,7 @@ export async function NationalBoard({ locale }: { readonly locale: Locale }) {
   const [reading, votes, knessetClosed, townsClosed, latest, house, authorities] =
     await Promise.all([
       ledger(),
-      activeVotes(),
+      openIndex(),
       closedRecordPage(KNESSET_SCOPE, 0, 1),
       closedTowns(),
       latestClosures(RECORD_SCOPE_OF.national, RECORD_DESK.closures),

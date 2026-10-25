@@ -17,8 +17,8 @@ import { localPanelFor, localPanelLeadsWithRecord } from '@/components/press/sec
 import { municipalityHref } from '@/components/uikit/municipality-link';
 import { RECORD_DESK } from '@/lib/living-consensus/params';
 import { navHref, type Locale } from '@/lib/i18n';
-import { activeVotes } from '@/server/read/active-votes';
 import { closedRecordPage, closedTowns, latestClosures } from '@/server/read/latest-closures';
+import { openIndex } from '@/server/read/open-record';
 import {
   closedOfTowns,
   HOTSPOT_CORNERS,
@@ -57,7 +57,7 @@ export async function ConsensusSheet({
   const k = KNESSET_DESK_COPY[locale];
 
   const [ledger, latestLocal, latestNational, townsClosed, nationalClosed] = await Promise.all([
-    activeVotes(),
+    openIndex(),
     latestClosures(RECORD_SCOPE_OF.local, RECORD_DESK.closures),
     latestClosures(RECORD_SCOPE_OF.national, RECORD_DESK.closures),
     closedTowns(),
@@ -78,9 +78,7 @@ export async function ConsensusSheet({
   /* The newest open topics' towns while any are open, else the latest closures'. */
   const newestOpen = ledger
     .map((votes) =>
-      [...votes]
-        .sort((x, y) => y.created_at.localeCompare(x.created_at))
-        .map((v) => v.municipality_id)
+      [...votes].sort((x, y) => y.raisedAt.localeCompare(x.raisedAt)).map((v) => v.town)
     )
     .unwrapOr([]);
 

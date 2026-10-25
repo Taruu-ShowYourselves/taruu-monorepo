@@ -25,10 +25,8 @@ export interface ScopeTally {
 }
 
 /** The open votes of each edition: the Knesset's are national, every other authority's local. */
-export function openByScope(
-  votes: readonly { readonly municipality_id: string }[]
-): Record<DeskTab, number> {
-  const national = votes.filter((vote) => vote.municipality_id === KNESSET_SCOPE).length;
+export function openByScope(votes: readonly { readonly town: string }[]): Record<DeskTab, number> {
+  const national = votes.filter((vote) => vote.town === KNESSET_SCOPE).length;
   return { local: votes.length - national, national };
 }
 

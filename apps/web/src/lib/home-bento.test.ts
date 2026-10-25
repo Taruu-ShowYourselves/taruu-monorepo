@@ -1,24 +1,26 @@
 import { describe, expect, it } from 'vitest';
+import type { SceneVote } from '@sync/civic/living-consensus/domain';
 import { pressureOf } from '@sync/civic/living-consensus/pressure';
 import { KNESSET_SCOPE } from '@sync/shared';
 import {
   BENTO_LIMITS,
   BENTO_VARIANTS,
   bentoFiguresOf,
-  boothOf,
+  boothChoiceOf,
+  boothVoteOf,
   isBentoVariant,
   type BentoStatsRow,
   type BentoVoteRow,
-  type BoothRow,
+  type BoothDetail,
 } from './home-bento';
 import { MUNICIPALITY_MIN_COHORT } from './stats';
 
-const vote = (id: string, place: string, createdAt: string, ballots = 0): BentoVoteRow => ({
+const vote = (id: string, town: string, raisedAt: string, ballots = 0): BentoVoteRow => ({
   id,
   title: `title ${id}`,
-  municipality_id: place,
-  participant_count: ballots,
-  created_at: createdAt,
+  town,
+  raisedAt,
+  ballots,
 });
 
 const stat = (municipality: string, activeParticipants: number): BentoStatsRow => ({
@@ -131,74 +133,82 @@ describe('bentoFiguresOf', () => {
   });
 });
 
-describe('boothOf', () => {
+describe('boothChoiceOf', () => {
   const NOW = Date.parse('2026-10-23T12:00:00.000Z');
   const DAY_MS = 86_400_000;
-  const boothRow = (
-    id: string,
-    heat: number,
-    daysLeft: number,
-    counts: readonly number[] = [0, 0, 0],
-    reopenedAt: string | null = null
-  ): BoothRow => ({
-    scene: {
-      id,
-      title: `title ${id}`,
-      municipality: `place ${id}`,
-      category: null,
-      heat,
-      participants: 0,
-      endDate: new Date(NOW + daysLeft * DAY_MS).toISOString(),
-    },
-    reopenedAt,
-    options: counts.map((votes, index) => ({
-      id: `${id}-${index}`,
-      label: `option ${index}`,
-      votes,
-      createdAt: '2026-10-01T00:00:00.000Z',
-    })),
+  const scene = (id: string, heat: number, daysLeft: number): SceneVote => ({
+    id,
+    title: `title ${id}`,
+    municipality: `place ${id}`,
+    category: null,
+    heat,
+    participants: 0,
+    endDate: new Date(NOW + daysLeft * DAY_MS).toISOString(),
   });
 
-  it('prints nothing for no open vote', () => {
-    expect(boothOf([], NOW)).toEqual([]);
+  it('chooses nothing with no open vote', () => {
+    expect(boothChoiceOf([], NOW)).toEqual([]);
   });
 
   it('takes the open votes the house ranking puts first, as many as the booth holds', () => {
-    const rows = [
-      boothRow('cold', 5, 40),
-      boothRow('hot', 95, 30),
-      boothRow('closing', 10, 0.2),
-      boothRow('warm', 50, 10),
-      boothRow('coldest', 0, 60),
+    const open = [
+      scene('cold', 5, 40),
+      scene('hot', 95, 30),
+      scene('closing', 10, 0.2),
+      scene('warm', 50, 10),
+      scene('coldest', 0, 60),
     ];
-    const expected = [...rows]
-      .sort((a, b) => pressureOf(b.scene, NOW) - pressureOf(a.scene, NOW))
+    const expected = [...open]
+      .sort((a, b) => pressureOf(b, NOW) - pressureOf(a, NOW))
       .slice(0, BENTO_LIMITS.booth)
-      .map((row) => row.scene.id);
-    const booth = boothOf(rows, NOW);
-    expect(booth).toHaveLength(BENTO_LIMITS.booth);
-    expect(booth.map((box) => box.id)).toEqual(expected);
+      .map((vote) => vote.id);
+    const chosen = boothChoiceOf(open, NOW);
+    expect(chosen).toHaveLength(BENTO_LIMITS.booth);
+    expect(chosen).toEqual(expected);
   });
 
-  it('never orders by the split: the same votes with their answers swapped print in the same order', () => {
-    const one = [boothRow('a', 40, 7, [90, 1, 0]), boothRow('b', 40, 7, [1, 90, 0])];
-    const swapped = [boothRow('a', 40, 7, [1, 90, 0]), boothRow('b', 40, 7, [90, 1, 0])];
-    expect(boothOf(one, NOW).map((box) => box.id)).toEqual(
-      boothOf(swapped, NOW).map((box) => box.id)
+  it('chooses the same votes in any order they are read in', () => {
+    const open = [scene('a', 40, 7), scene('b', 70, 3), scene('c', 10, 20), scene('d', 90, 9)];
+    expect(boothChoiceOf([...open].reverse(), NOW)).toEqual(boothChoiceOf(open, NOW));
+  });
+});
+
+describe('boothVoteOf', () => {
+  const detail = (overrides: Partial<BoothDetail> = {}): BoothDetail => ({
+    id: 'reopened',
+    title: 'title reopened',
+    municipality_id: 'place reopened',
+    end_date: '2026-11-06T12:00:00.000Z',
+    reopened_at: '2026-10-23T09:00:00.000Z',
+    options: [
+      { id: 'o-1', text: 'בעד', votes: 3, created_at: '2026-10-01T00:00:00.000Z' },
+      { id: 'o-2', text: 'נגד', votes: 2, created_at: '2026-10-01T00:00:01.000Z' },
+    ],
+    ...overrides,
+  });
+
+  it("carries the vote's place, close, reopening and ballot to its box", () => {
+    expect(boothVoteOf(detail())).toEqual({
+      id: 'reopened',
+      title: 'title reopened',
+      place: 'place reopened',
+      endDate: '2026-11-06T12:00:00.000Z',
+      reopenedAt: '2026-10-23T09:00:00.000Z',
+      options: [
+        { id: 'o-1', label: 'בעד', votes: 3, createdAt: '2026-10-01T00:00:00.000Z' },
+        { id: 'o-2', label: 'נגד', votes: 2, createdAt: '2026-10-01T00:00:01.000Z' },
+      ],
+    });
+  });
+
+  it('reads an option with no tally as none answered, and a vote never reopened as such', () => {
+    const box = boothVoteOf(
+      detail({
+        reopened_at: null,
+        options: [{ id: 'o-1', text: 'בעד', votes: null, created_at: '2026-10-01T00:00:00.000Z' }],
+      })
     );
-  });
-
-  it("carries each vote's place, close, reopening and ballot to its box", () => {
-    const row = boothRow('reopened', 60, 14, [3, 2, 1], '2026-10-23T09:00:00.000Z');
-    expect(boothOf([row], NOW)).toEqual([
-      {
-        id: 'reopened',
-        title: 'title reopened',
-        place: 'place reopened',
-        endDate: row.scene.endDate,
-        reopenedAt: '2026-10-23T09:00:00.000Z',
-        options: row.options,
-      },
-    ]);
+    expect(box.reopenedAt).toBeNull();
+    expect(box.options.map((option) => option.votes)).toEqual([0]);
   });
 });

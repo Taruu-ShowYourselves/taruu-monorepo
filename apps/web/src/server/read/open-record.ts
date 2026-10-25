@@ -184,21 +184,45 @@ export const openIndex = cache(
     ResultAsync.fromPromise(indexReading(), (cause) => dbError('openIndex.read', cause))
 );
 
+type DetailsRead = (key: string) => ResultAsync<readonly OpenDetail[], AppError>;
+
 /** One details reading per set of votes, memoised for one request by its canonical key. */
-const detailsOf = cache(
-  (key: string): ResultAsync<readonly OpenDetail[], AppError> =>
-    ResultAsync.fromPromise(detailsReading(key.split(',')), (cause) =>
-      dbError('openDetails.read', cause)
-    )
+const sharedDetailsOf: DetailsRead = cache((key: string) =>
+  ResultAsync.fromPromise(detailsReading(key.split(',')), (cause) =>
+    dbError('openDetails.read', cause)
+  )
+);
+
+/** The same read made now, outside the shared reading, once per request per set of votes. */
+const currentDetailsOf: DetailsRead = cache((key: string) =>
+  ResultAsync.fromPromise(
+    getOpenDetailsByIds(key.split(',')).then((rows) => rows.map(detailOf)),
+    (cause) => dbError('openDetailsNow.read', cause)
+  )
 );
 
 /**
- * The details of the votes a surface prints, in the order it names them. A
- * vote the details no longer hold, closed or hidden since the index chose it,
- * is left out: it prints as one vote fewer, never as one that could not be read.
+ * The details of `ids` from `read`, asked by their canonical set and given
+ * back in the order the ids name them. A vote the details no longer hold,
+ * closed or hidden since the index chose it, is left out: it prints as one
+ * vote fewer, never as one that could not be read.
  */
-export function openDetails(ids: readonly string[]): ResultAsync<OpenDetail[], AppError> {
-  const key = canonicalIds(ids);
-  if (key.length === 0) return okAsync([]);
-  return detailsOf(key.join(',')).map((details) => inOrderOf(ids, details));
-}
+const detailsIn =
+  (read: DetailsRead) =>
+  (ids: readonly string[]): ResultAsync<OpenDetail[], AppError> => {
+    const key = canonicalIds(ids);
+    return key.length === 0
+      ? okAsync([])
+      : read(key.join(',')).map((details) => inOrderOf(ids, details));
+  };
+
+/** The details of the votes a surface prints, from the reading every reader shares. */
+export const openDetails = detailsIn(sharedDetailsOf);
+
+/**
+ * The details of the votes a surface prints, read now (docs/SITE_BENTO_LIVE.md
+ * §3): for a surface whose option sets must be current when it is printed
+ * again. A box whose option set changed re-reads its page, and the shared
+ * reading would hand it the old set until its next refresh.
+ */
+export const openDetailsNow = detailsIn(currentDetailsOf);

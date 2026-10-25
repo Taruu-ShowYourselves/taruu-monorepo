@@ -36,13 +36,10 @@ const entry = (over: Partial<RecordEntry>): RecordEntry => ({
 
 describe('openByScope and closedOfTowns', () => {
   it('counts the Knesset as national and every other authority as local', () => {
-    expect(
-      openByScope([
-        { municipality_id: 'Haifa' },
-        { municipality_id: KNESSET_SCOPE },
-        { municipality_id: 'Eilat' },
-      ])
-    ).toEqual({ local: 2, national: 1 });
+    expect(openByScope([{ town: 'Haifa' }, { town: KNESSET_SCOPE }, { town: 'Eilat' }])).toEqual({
+      local: 2,
+      national: 1,
+    });
   });
 
   it('sums the councils’ closed votes from the closed towns, nothing when none closed', () => {
