@@ -534,7 +534,7 @@
     padding: 0;
     border: 0;
     box-shadow: none;
-    --np-shadow-soft: 0 0 0 0 transparent;
+    --np-shadow-soft: var(--shadow-none);
   }
 }
 

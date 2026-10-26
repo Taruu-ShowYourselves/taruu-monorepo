@@ -1842,14 +1842,17 @@
 
 /* ---- the wireframe print (docs/SITE_BENTO.md §3) ----------------------- */
 
+/* Shadows are zeroed, never `none`: they sit in composed lists (a glass
+   tile's ring, an input's focus ring), and a `none` there voids the whole
+   declaration, ring included (the rule in globals.css @media print). */
 .stage[data-print='wire'] {
   --np-red: var(--color-neutral-400);
   --np-red-text: var(--color-neutral-700);
   --np-paper-2: var(--color-neutral-100);
   --np-desk: var(--color-neutral-200);
   --np-glass-fill: var(--np-paper-box);
-  --np-glass-shadow: none;
-  --np-shadow-soft: none;
+  --np-glass-shadow: var(--shadow-none);
+  --np-shadow-soft: var(--shadow-none);
   --bento-media: var(--color-neutral-100);
   --bento-mark: var(--color-primary);
 }
@@ -3255,10 +3258,13 @@ a.hotspot:focus-visible {
   opacity: var(--bento-voice-soft);
 }
 
+/* The kit's title face: a bare h3 would take the global Secular One, which
+   has no bold, and the browser would smear one on. */
 .voteBoxTitle {
   display: -webkit-box;
   overflow: hidden;
   margin: 0;
+  font-family: var(--np-font-display);
   font-size: var(--text-base);
   font-weight: var(--font-weight-bold);
   line-height: var(--leading-tight);
