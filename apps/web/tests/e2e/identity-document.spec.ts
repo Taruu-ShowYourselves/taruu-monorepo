@@ -14,6 +14,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
+import { LOCALITY_DISMISS_KEY } from '@sync/civic/locality';
 
 // Fake camera for the whole file - launchOptions must be top-level.
 test.use({
@@ -257,8 +258,8 @@ test.describe('authenticated UI walk', () => {
     // the zustand auth store - the SPA authenticates with a Bearer token from
     // localStorage ('sync-auth-storage'), not with the cookies alone.
     await page.addInitScript(
-      ([token, refresh, userId, email]) => {
-        window.sessionStorage.setItem('taruu.muni.dismissed', '1');
+      ([token, refresh, userId, email, gateKey]) => {
+        window.sessionStorage.setItem(gateKey, '1');
         window.localStorage.setItem(
           'sync-auth-storage',
           JSON.stringify({
@@ -273,7 +274,7 @@ test.describe('authenticated UI walk', () => {
           })
         );
       },
-      [user.cookie, user.refreshCookie, user.id, user.email]
+      [user.cookie, user.refreshCookie, user.id, user.email, LOCALITY_DISMISS_KEY]
     );
 
     await page.goto('/he/verification');

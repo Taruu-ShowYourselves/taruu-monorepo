@@ -5,11 +5,12 @@
  */
 
 import { MUNICIPALITIES, MUNICIPALITY_GEO, type MunicipalityGeo } from '@sync/shared';
+import { LOCALITY_DISMISS_KEY } from './locality-keys';
+
+export { LOCALITY_DISMISS_KEY };
 
 const STORAGE_KEY = 'taruu.municipality';
 const COOKIE_KEY = 'taruu_muni';
-/** The session's "not now" to the locality prompt. */
-export const LOCALITY_DISMISS_KEY = 'taruu.muni.dismissed';
 
 export const LOCALITY_EVENT = 'taruu:municipality';
 

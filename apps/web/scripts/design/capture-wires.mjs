@@ -10,6 +10,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import sharp from 'sharp';
+import { setPrint, visit } from './visit.mjs';
 
 const require = createRequire(new URL('../../package.json', import.meta.url));
 const { chromium } = require('@playwright/test');
@@ -33,20 +34,8 @@ await mkdir(OUT, { recursive: true });
 const browser = await chromium.launch();
 const rows = [];
 for (const route of ROUTES) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  await page.addInitScript(() => {
-    try {
-      sessionStorage.setItem('taruu.muni.dismissed', '1');
-    } catch {
-      /* the modal may show; the wire print is still the page's */
-    }
-  });
-  const response = await page.goto(BASE + route, { waitUntil: 'networkidle' }).catch(() => null);
-  const status = response?.status() ?? 0;
-  const toggle = page.locator('header button[aria-pressed]').first();
-  if (status < 400 && (await toggle.count())) {
-    await toggle.click();
-    await page.waitForTimeout(300);
+  const { page, status } = await visit(browser, BASE + route, { width: 1440, height: 900 });
+  if (status >= 200 && status < 400 && (await setPrint(page, 'wire'))) {
     // The wire print is greyscale and one blue: a small palette loses
     // nothing visible and keeps each capture a fraction of its RGB size.
     const shot = await page.screenshot({ fullPage: true });

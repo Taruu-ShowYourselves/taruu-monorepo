@@ -20,6 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 // The vote page's own copy, so the shots find its panels by the names it prints.
 import { VOTE_DETAIL_COPY } from '../../../../packages/civic/src/press/ActVote.copy.ts';
+import { LOCALITY_DISMISS_KEY } from '../../../../packages/civic/src/locality-keys.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const requireFromWeb = createRequire(path.join(here, '../../package.json'));
@@ -274,7 +275,7 @@ const main = async () => {
     browser.newContext({ viewport: CONFIG.viewport, deviceScaleFactor: scale, locale: 'he-IL', reducedMotion: 'reduce' })
       .then(async (c) => {
         // The locality prompt is dismissed the way its own control does it (packages/civic/src/locality.ts).
-        await c.addInitScript(() => { try { sessionStorage.setItem('taruu.muni.dismissed', '1'); } catch { /* storage blocked */ } });
+        await c.addInitScript((key) => { try { sessionStorage.setItem(key, '1'); } catch { /* storage blocked */ } }, LOCALITY_DISMISS_KEY);
         return c;
       });
   const page = await (await context(CONFIG.scale)).newPage();
