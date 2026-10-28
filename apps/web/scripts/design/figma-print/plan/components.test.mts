@@ -76,6 +76,23 @@ describe('shape', () => {
   });
 });
 
+describe('containers', () => {
+  it('hold the length an occurrence hugs, as the main only fills its slot', () => {
+    const column = { mode: 'VERTICAL', padding: [{ value: 8 }, { value: 8 }, { value: 8 }, { value: 8 }], gap: { value: 0 }, primary: 'MIN', counter: 'MIN', strokesIncluded: false, reverseZ: false } as const;
+    const tile = (key: string, x: number, lines: number): FrameSpec =>
+      frame(key, [x, 0, 200, 16 + lines * 24], [text(`${key}/body`, [x + 8, 8, 184, lines * 24], 'שורה')], { layout: column, sizing: { h: 'FILL', v: 'HUG' } });
+    const { routes, elements } = routeOf([tile('r/a', 0, 1), tile('r/b', 300, 3)], { 'r/a': 'Kit.tile', 'r/b': 'Kit.tile' });
+    const kit = census(routes, elements, new Map(), [entry('Tile', 'Kit.tile', { container: true })]);
+    assert.deepEqual(
+      instances(kit.routes[0]!.frame).map((one) => [one.key, one.sizing.h, one.sizing.v, one.box[3]]),
+      [
+        ['r/a', 'FILL', 'FIXED', 40],
+        ['r/b', 'FILL', 'FIXED', 88],
+      ]
+    );
+  });
+});
+
 describe('derived variants', () => {
   it('split a group whose shapes one part tells apart, named after the part', () => {
     const pill = (key: string, x: number, live: boolean): FrameSpec =>

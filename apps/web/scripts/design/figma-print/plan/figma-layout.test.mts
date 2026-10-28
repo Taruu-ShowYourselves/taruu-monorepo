@@ -78,6 +78,15 @@ describe('auto layout', () => {
     const conflicts = layOut(frame('page', [0, 0, 100, 20], auto('HORIZONTAL'), [wrapper]), shownIn('design', [], []), 0.5).conflicts;
     assert.deepEqual(conflicts.map((one) => [one.key, one.what]), [['wrapper', 'hug without content']]);
   });
+
+  it('reports an instance that hugs a main whose one child fills it, as a container main does', () => {
+    const slot = leaf('main/content', [8, 8, 84, 24], { h: 'FILL', v: 'FILL' });
+    const main = frame('main', [0, 0, 100, 40], auto('VERTICAL', { padding: [b(8), b(8), b(8), b(8)] }), [slot]);
+    const instance = (key: string, sizing: { h: Sizing; v: Sizing }): NodeSpec => ({ type: 'INSTANCE', key, name: key, box: [0, 0, 100, 40], abs: [0, 0, 100, 40], sizing, component: 'main', overrides: [] });
+    const page = frame('page', [0, 0, 100, 80], auto('VERTICAL'), [instance('hugs', { h: 'FIXED', v: 'HUG' }), instance('holds', FIXED)]);
+    const conflicts = layOut(page, shownIn('design', [], []), 0.5, (variant) => (variant === 'main' ? main : undefined)).conflicts;
+    assert.deepEqual(conflicts.map((one) => [one.key, one.what]), [['hugs', 'hug without content']]);
+  });
 });
 
 describe('grids', () => {

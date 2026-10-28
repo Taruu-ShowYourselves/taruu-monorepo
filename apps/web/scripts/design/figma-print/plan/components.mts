@@ -468,6 +468,13 @@ function propertyName(text: TextSpec, rootLocal: string | null, taken: Set<strin
   return unique;
 }
 
+/**
+ * A container instance's sizing. Its main fills its slot, so along an axis
+ * the occurrence hugs the instance has nothing to hug: it holds the length it
+ * was measured at. Fixed and filling axes stay as they are.
+ */
+const heldOf = (sizing: FrameSpec['sizing']): FrameSpec['sizing'] => ({ h: sizing.h === 'HUG' ? 'FIXED' : sizing.h, v: sizing.v === 'HUG' ? 'FIXED' : sizing.v });
+
 /** The main component of a container variant: its surface and padding around one slot. */
 function containerMain(occurrence: FrameSpec, facts: FrameFacts | undefined, variantKey: string): FrameSpec {
   const content: Box = facts ? rel(facts.content, occurrence.abs) : [0, 0, occurrence.box[2], occurrence.box[3]];
@@ -632,7 +639,7 @@ export function census(routes: readonly PlannedRoute[], elements: ReadonlyMap<st
           name: spec.name,
           box: spec.box,
           abs: spec.abs,
-          sizing: spec.type === 'FRAME' ? spec.sizing : { h: 'FIXED', v: 'FIXED' },
+          sizing: spec.type !== 'FRAME' ? { h: 'FIXED', v: 'FIXED' } : entry.container ? heldOf(spec.sizing) : spec.sizing,
           ...(spec.absolute ? { absolute: spec.absolute } : {}),
           ...(spec.grid ? { grid: spec.grid } : {}),
           ...(spec.visible !== undefined ? { visible: spec.visible } : {}),
@@ -645,7 +652,7 @@ export function census(routes: readonly PlannedRoute[], elements: ReadonlyMap<st
         replacements.set(spec.key, instance);
         instances[variantKey] = (instances[variantKey] ?? 0) + 1;
       }
-      // One variant's text properties; a name two variants share is one property of the set.
+      // One variant's text properties. A name variants share is one property of the set where they give it one value; the plugin binds a variant that differs to its own.
       const taken = new Set<string>();
       const texts = [...walk(root)].flatMap((node) => (node.type === 'TEXT' && varying.has(node.key) ? [{ part: node.key, property: propertyName(node, rootLocal, taken), value: node.characters }] : []));
       variants.push({ ...variant, texts });

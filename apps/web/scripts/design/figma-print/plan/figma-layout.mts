@@ -7,7 +7,9 @@
  *
  * Sizes not laid out here are the plan's own: a text, a drawing and an
  * instance are as large as their measured box unless their parent fills them,
- * and a node's size along an axis it neither hugs nor fills is its box.
+ * and a node's size along an axis it neither hugs nor fills is its box. An
+ * instance hugs by its main's layout, so its hug is checked there: a main
+ * without auto layout, or whose children only fill, gives it nothing to hug.
  */
 import type { Box, CollectionSpec, FrameSpec, LayoutSpec, NodeSpec, PrintName, PrintSwitch, VariableValue } from './schema.mts';
 
@@ -64,8 +66,11 @@ function insetsOf(frame: FrameSpec, layout: Auto | Grid): Insets {
 
 const isAuto = (layout: LayoutSpec): layout is Auto => layout.mode === 'HORIZONTAL' || layout.mode === 'VERTICAL';
 
+/** A main component's root by its variant key. */
+export type MainOf = (variant: string) => NodeSpec | undefined;
+
 /** Lays out a root at its own size, and every frame under it, in one print. */
-export function layOut(root: FrameSpec, shown: Shown, tolerance: number): Layout {
+export function layOut(root: FrameSpec, shown: Shown, tolerance: number, mainOf: MainOf = () => undefined): Layout {
   const drift: Drift[] = [];
   const conflicts: Conflict[] = [];
   const sizes = new WeakMap<NodeSpec, Size>();
@@ -109,6 +114,18 @@ export function layOut(root: FrameSpec, shown: Shown, tolerance: number): Layout
     return ends + extents.reduce((sum, size) => sum + size, 0) + layout.gap.value * Math.max(0, kids.length - 1);
   };
 
+  /** Whether an instance's main lets it hug what it hugs. Its size stays its box: the overrides that change it are not modelled. */
+  const checkHug = (instance: Extract<NodeSpec, { type: 'INSTANCE' }>): void => {
+    const main = mainOf(instance.component);
+    const axes = [true, false].filter((horizontal) => (horizontal ? instance.sizing.h : instance.sizing.v) === 'HUG');
+    if (main?.type !== 'FRAME' || axes.length === 0) return;
+    if (main.layout.mode === 'NONE') conflicts.push({ key: instance.key, name: instance.name, what: 'hug without auto layout' });
+    else if (main.layout.mode !== 'GRID') {
+      const kids = inFlow(main);
+      if (kids.length > 0 && axes.some((horizontal) => kids.every((kid) => fills(kid, horizontal)))) conflicts.push({ key: instance.key, name: instance.name, what: 'hug without content' });
+    }
+  };
+
   /** A node's size where its parent does not fill it: hugged, or its box. */
   function sizeOf(node: NodeSpec): Size {
     const known = sizes.get(node);
@@ -117,7 +134,7 @@ export function layOut(root: FrameSpec, shown: Shown, tolerance: number): Layout
     if (node.type === 'FRAME') {
       if (node.layout.mode === 'NONE' && (node.sizing.h === 'HUG' || node.sizing.v === 'HUG')) conflicts.push({ key: node.key, name: node.name, what: 'hug without auto layout' });
       else size = [node.sizing.h === 'HUG' ? hugOf(node, true) : size[0], node.sizing.v === 'HUG' ? hugOf(node, false) : size[1]];
-    }
+    } else if (node.type === 'INSTANCE') checkHug(node);
     sizes.set(node, size);
     return size;
   }

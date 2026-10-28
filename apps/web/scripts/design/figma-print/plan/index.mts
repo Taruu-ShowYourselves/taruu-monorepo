@@ -98,13 +98,14 @@ const routeSpecs: RouteSpec[] = kit.routes.map((route, at) => ({
 }));
 // The finished plan laid out as Figma lays it out, in each print: every node should land on its measured box.
 const roots: FrameSpec[] = [...routeSpecs.map((route) => route.frame), ...kit.components.flatMap((component) => component.variants.flatMap((variant) => (variant.root.type === 'FRAME' ? [variant.root] : [])))];
+const mains = new Map(kit.components.flatMap((component) => component.variants.map((variant) => [variant.key, variant.root] as const)));
 const drift: Record<string, number> = {};
 const conflicts: Record<string, number> = {};
 let drifted = 0;
 for (const print of CONFIG.prints as PrintName[]) {
   const shown = shownIn(print, library.collections, library.prints);
   for (const root of roots) {
-    const laid = layOut(root, shown, CONFIG.figma.tolerance);
+    const laid = layOut(root, shown, CONFIG.figma.tolerance, (variant) => mains.get(variant));
     drifted += laid.drift.length;
     for (const one of laid.drift) drift[`${print} · ${one.by} > ${one.name}`] = (drift[`${print} · ${one.by} > ${one.name}`] ?? 0) + 1;
     for (const one of laid.conflicts) conflicts[`${print} · ${one.what} · ${one.name}`] = (conflicts[`${print} · ${one.what} · ${one.name}`] ?? 0) + 1;
