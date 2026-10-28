@@ -1791,7 +1791,8 @@ function pseudoOf(context: PageContext, element: RawElement, key: string): { rea
     };
     const pseudoKey = `${key}::${kind}`;
     const paints = paintsOf(context, facts, any.box, pseudoKey, `${localOf(partOf(element.cls)) ?? element.tag}-${kind}`);
-    const content = /^"(.*)"$/.exec(any.style['content'] ?? '')?.[1] ?? '';
+    // The text Chrome laid out, not the computed `content`: that keeps alt text (`"+" / ""`) and leaves a counter or an attribute unresolved.
+    const content = any.text ?? '';
     const children: NodeSpec[] = [];
     if (content.trim() !== '') {
       children.push({

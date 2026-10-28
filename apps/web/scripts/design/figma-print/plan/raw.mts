@@ -1,7 +1,8 @@
 /**
  * What `measure.mjs` writes (docs/FIGMA_PRINT.md §3.1): one raw tree per
  * route and viewport, the structure both prints share plus each print's
- * computed styles, authored tokens and pseudo-elements.
+ * computed styles, authored tokens and pseudo-elements, and the record of how
+ * the page was read, which the plan checks (`faultsOf`) before it trusts one.
  */
 import type { Box, PrintName, ViewportName } from './schema.mts';
 
@@ -63,6 +64,8 @@ export interface RawPseudo {
   readonly bind: Readonly<Record<string, RawBinding>>;
   /** As on an element: the declared keywords its computed style resolves away. */
   readonly keywords?: Readonly<Record<string, string>>;
+  /** The text its content generated as Chrome laid it out (a string, a counter, an attribute, a quote), when it is not blank. */
+  readonly text?: string;
 }
 
 export interface RawPrint {
@@ -79,7 +82,40 @@ export interface RawFace {
   readonly style: string;
 }
 
-export interface RawPage {
+/** One box the wire read put elsewhere than the design read. */
+export interface RawMove {
+  readonly id: string;
+  readonly tag: string;
+  readonly cls: readonly string[];
+  readonly design: Box;
+  readonly wire: Box;
+}
+
+/** What the wire read did to the design read's boxes: how many it moved, by at most how far in px, and the first few. */
+export interface RawGeometry {
+  readonly moved: number;
+  readonly maxDelta: number;
+  readonly samples: readonly RawMove[];
+}
+
+/** One print's DevTools reads: those that found no element of the walk, those that failed, and the first few of either. */
+export interface RawReads {
+  readonly misses: number;
+  readonly errors: number;
+  readonly samples: readonly string[];
+}
+
+/** How a page was read, which a tree must show was whole before the plan trusts it. */
+export interface RawRead {
+  /** Per print, whether the page held still (layout quiet, nothing busy, no data read in flight) before the read. */
+  readonly settled: Readonly<Record<PrintName, boolean>>;
+  /** Per print, the most scrollers found off their start before any of its reads. */
+  readonly restless: Readonly<Record<PrintName, number>>;
+  readonly geometry: RawGeometry;
+  readonly reads: Readonly<Record<PrintName, RawReads>>;
+}
+
+export interface RawPage extends RawRead {
   readonly route: string;
   readonly viewport: ViewportName;
   readonly size: readonly [number, number];
@@ -90,6 +126,10 @@ export interface RawPage {
     /** Content digests of the site source and the measure's own code as the working tree held them (`inputs.mjs`); the planner refuses a tree without them. */
     readonly inputs?: { readonly site: string; readonly measure: string };
     readonly base: string;
+    /** The commit and site digest the served build was built from (`serve-build.mjs`), or null where it serves none; the planner refuses a tree whose build is not of its site source. */
+    readonly build?: { readonly commit: string; readonly site: string } | null;
+    /** The Chromium version that read the page; the planner refuses trees read by more than one. */
+    readonly browser?: string;
     readonly buildId: string | null;
     readonly measuredAt: string;
   };
@@ -99,4 +139,64 @@ export interface RawPage {
   readonly fonts: readonly RawFace[];
   readonly tree: RawElement;
   readonly prints: Readonly<Record<PrintName, RawPrint>>;
+}
+
+/** One reason a tree was not read whole, with what shows it. */
+export interface RawFault {
+  readonly why: string;
+  readonly detail: string;
+}
+
+/** A box as the faults show it. */
+const boxText = (box: Box): string => `[${box.join(', ')}]`;
+
+/**
+ * Why a page was not read whole: a box the wire read moved, a print that did
+ * not settle, a scroller left off its start, a DevTools read that missed or
+ * failed, or no record of the read at all. Empty while the read was whole.
+ */
+export function faultsOf(read: Partial<RawRead>): readonly RawFault[] {
+  const { settled, restless, geometry, reads } = read;
+  if (!settled || !restless || !geometry || !reads) {
+    const missing = Object.entries({ settled, restless, geometry, reads }).flatMap(([name, value]) => (value === undefined ? [name] : []));
+    return [{ why: 'no record of how it was read', detail: `no ${missing.join(', ')}` }];
+  }
+  const faults: RawFault[] = [];
+  if (geometry.moved > 0) {
+    const first = geometry.samples[0];
+    faults.push({ why: 'boxes moved between the prints', detail: `${geometry.moved}, up to ${geometry.maxDelta}px${first ? `; first ${first.id} ${[first.tag, ...first.cls].join('.')} ${boxText(first.design)} -> ${boxText(first.wire)}` : ''}` });
+  }
+  const unsettled = Object.entries(settled).flatMap(([print, still]) => (still ? [] : [print]));
+  if (unsettled.length > 0) faults.push({ why: 'the page did not settle', detail: unsettled.join(', ') });
+  const off = Object.entries(restless).filter(([, count]) => count > 0);
+  if (off.length > 0) faults.push({ why: 'scrollers off their start', detail: off.map(([print, count]) => `${print} ${count}`).join(', ') });
+  const failed = Object.entries(reads).filter(([, one]) => one.misses + one.errors > 0);
+  if (failed.length > 0) {
+    const first = failed.flatMap(([, one]) => one.samples)[0];
+    faults.push({ why: 'DevTools reads missed or failed', detail: `${failed.map(([print, one]) => `${print} ${one.misses} missed ${one.errors} failed`).join(', ')}${first ? `; first ${first}` : ''}` });
+  }
+  return faults;
+}
+
+/** How many trees carry each value of `of`, a value missing counted under `none`. */
+const tally = (stamps: readonly RawPage['stamp'][], of: (stamp: RawPage['stamp']) => string | null | undefined, none: string): ReadonlyMap<string, number> => {
+  const counts = new Map<string, number>();
+  for (const stamp of stamps) {
+    const value = of(stamp) ?? none;
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return counts;
+};
+
+/**
+ * Why a set of trees cannot be planned together, by their stamps: more than
+ * one build, or more than one browser, read them. Empty while one of each did.
+ */
+export function mixesOf(stamps: readonly RawPage['stamp'][]): readonly string[] {
+  const builds = tally(stamps, (stamp) => stamp.buildId, 'no build id');
+  const browsers = tally(stamps, (stamp) => stamp.browser, 'no browser stamped');
+  return [
+    ...(builds.size > 1 ? [`the trees come from ${builds.size} builds; measure them against one`] : []),
+    ...(browsers.size > 1 ? [`the trees were read by ${browsers.size} browsers (${[...browsers].map(([version, n]) => `${version}: ${n}`).join(', ')}); measure them with one`] : []),
+  ];
 }

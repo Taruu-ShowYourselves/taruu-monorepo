@@ -5,8 +5,9 @@
  *   node apps/web/scripts/design/figma-print/plan/index.mts [--routes=/,/about] [--allow-stale] [--allow-drift]
  *
  * It refuses trees whose stamped inputs (`inputs.mjs`) differ from the working
- * tree's, trees measured with uncommitted source, and trees from more than one
- * build, unless `--allow-stale` says the caller knows. It writes the plan and
+ * tree's, trees measured with uncommitted source or against a build of other
+ * source, trees not read whole (`faultsOf`), and trees from more than one build
+ * or browser, unless `--allow-stale` says the caller knows. It writes the plan and
  * exits non-zero when Figma's layout, as modelled, puts a node off its
  * measured box or cannot hold a sizing (F9), unless `--allow-drift`.
  */
@@ -19,7 +20,7 @@ import { ROUTE_GROUPS, stemOf } from '../../routes.mjs';
 import { unboundOf } from './audit.mts';
 import { census, digest, type PlannedRoute } from './components.mts';
 import { type FrameFacts, type Notes, planPage } from './nodes.mts';
-import type { RawElement, RawPage } from './raw.mts';
+import { faultsOf, mixesOf, type RawElement, type RawPage } from './raw.mts';
 import { PROTOCOL, type FrameSpec, type NodeSpec, type PlanBundle, type PrintName, type RouteSpec, type ViewportName } from './schema.mts';
 import { Variables } from './tokens.mts';
 import { EffectStyles } from './effects.mts';
@@ -60,12 +61,22 @@ if (pages.length === 0) fail('no measured routes; run measure.mjs first');
 
 if (!allowStale) {
   // A tree stands while what it was read from does, whatever the commit: a commit to the planner or the plugin alone keeps every tree.
+  // And only as a whole read: no box moved between the prints, both settled with their scrollers at rest, and every DevTools read answered.
   const inputs = inputsOf();
-  const staleBy = new Map<string, string[]>();
-  for (const page of pages) for (const why of whyStale(page.stamp, inputs)) staleBy.set(why, [...(staleBy.get(why) ?? []), `${page.route} ${page.viewport}`]);
-  if (staleBy.size > 0) fail(`${new Set([...staleBy.values()].flat()).size} of ${pages.length} trees do not match the working tree; measure them again or pass --allow-stale\n  ${[...staleBy].map(([why, trees]) => `${why}: ${trees.join(', ')}`).join('\n  ')}`);
-  const builds = new Set(pages.map((page) => page.stamp.buildId));
-  if (builds.size > 1) fail(`the trees come from ${builds.size} builds; measure them against one`);
+  const refusedBy = new Map<string, string[]>();
+  const refusedTrees = new Set<string>();
+  const refuse = (why: string, tree: string, detail?: string): void => {
+    refusedBy.set(why, [...(refusedBy.get(why) ?? []), detail ? `${tree} (${detail})` : tree]);
+    refusedTrees.add(tree);
+  };
+  for (const page of pages) {
+    const tree = `${page.route} ${page.viewport}`;
+    for (const why of whyStale(page.stamp, inputs)) refuse(why, tree);
+    for (const fault of faultsOf(page)) refuse(fault.why, tree, fault.detail);
+  }
+  if (refusedBy.size > 0) fail(`${refusedTrees.size} of ${pages.length} trees cannot stand; measure them again or pass --allow-stale\n  ${[...refusedBy].map(([why, trees]) => `${why}: ${trees.join(', ')}`).join('\n  ')}`);
+  const mixed = mixesOf(pages.map((page) => page.stamp));
+  if (mixed.length > 0) fail(mixed.join('\n  '));
 }
 
 // Plan every page against one library, so a token or text style is one variable or style everywhere.

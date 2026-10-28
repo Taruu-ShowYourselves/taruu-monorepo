@@ -23,6 +23,8 @@ interface Element {
   readonly kids?: readonly (Element | Text)[];
   readonly keywords?: Readonly<Record<string, string>>;
   readonly bind?: Readonly<Record<string, RawBinding>>;
+  /** Its painting `::before` and `::after` boxes, as the measure reads them in both prints. */
+  readonly pseudo?: readonly RawPseudo[];
 }
 
 interface Text {
@@ -96,6 +98,7 @@ function pageOf(root: Element): RawPage {
     const id = String(next++);
     styles.push({ ...BASE, ...element.style });
     nodes[id] = { s: styles.length - 1, ...(element.keywords ? { keywords: element.keywords } : {}), ...(element.bind ? { bind: element.bind } : {}) };
+    if (element.pseudo) pseudo[id] = element.pseudo;
     let elements = 0;
     const kids: RawKid[] = (element.kids ?? []).map((kid, kidAt) => ('text' in kid ? { text: kid.text, at: kidAt, lines: kid.lines } : build(kid, id, elements++, kidAt)));
     return { id, parent, index, at, tag: element.tag ?? 'div', cls: element.cls ?? [], data: {}, attrs: {}, box: element.box, ...(kids.length > 0 ? { kids } : {}) };
@@ -110,6 +113,10 @@ function pageOf(root: Element): RawPage {
     lang: 'he',
     dir: 'rtl',
     page: [1440, 900],
+    settled: { design: true, wire: true },
+    restless: { design: 0, wire: 0 },
+    geometry: { moved: 0, maxDelta: 0, samples: [] },
+    reads: { design: { misses: 0, errors: 0, samples: [] }, wire: { misses: 0, errors: 0, samples: [] } },
     fonts: [{ family: 'Assistant', weight: '400', style: 'normal' }],
     tree,
     prints: { design: print, wire: print },
@@ -478,5 +485,16 @@ describe('stacking order', () => {
       frame.children.map((child) => child.name),
       ['second', 'first']
     );
+  });
+});
+
+describe('pseudo-elements', () => {
+  it('print the text Chrome laid out, not the computed content with its alt text', () => {
+    // CivicVotes.module.css: `content: '+' / ''`, which Chrome computes as `"+" / ""`.
+    const plus: RawPseudo = { kind: 'before', box: [0, 0, 10, 24], style: { ...BASE, position: 'absolute', content: '"+" / ""' }, bind: {}, text: '+' };
+    const { frame } = plan({ box: [0, 0, 100, 24], style: { position: 'relative' }, pseudo: [plus] });
+    const text = named(frame, '+')[0];
+    assert.ok(text && text.type === 'TEXT', 'the pseudo-element prints a text layer named for its text');
+    assert.equal(text.characters, '+');
   });
 });

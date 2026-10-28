@@ -53,7 +53,7 @@ and checks the file against the site it prints.
 | Stage   | Code | Reads | Writes |
 | ------- | ---- | ----- | ------ |
 | kit     | `kit.mts`, a table | the kit's exports and `Bento.module.css`, which `checkKit` proves every row against | which measured elements are components, and the axes their variants differ on |
-| measure | `measure.mjs` and `walker.mjs`: Playwright and the DevTools protocol | the HEAD production build | one raw tree per route and viewport, both prints, stamped |
+| measure | `measure.mjs`, `walker.mjs`, `protocol.mjs`, `hold.mjs` and `structure.mjs`: Playwright and the DevTools protocol | the HEAD production build `serve-build.mjs` serves (§10) | one raw tree per route and viewport, both prints, stamped |
 | plan    | `plan/index.mts`, pure | the raw trees and the kit table | one bundle: the library, the components and a frame per route and viewport |
 | print   | `plugin/`, run in Figma desktop | the bundle it carries | the file, reconciled by key; a report of every keyed box |
 | check   | `check.mts`, pure | the bundle and the plugin's report | the result of each line of §9 |
@@ -78,15 +78,54 @@ them (`reports.mts`).
   count per print (`restless`), and the route's summary line shows it when it
   is not zero. A scroller prints what it holds at rest; a snap or a script
   moves it only at runtime.
-- Both prints are read in one load. Boxes are read in the design print; the
-  wire read asserts that no box moved. Paints and visibility are read per
-  print.
+- **Data held still.** A live page polls its ledger, re-reads its record from
+  Supabase, refreshes its server components and takes Realtime pushes, and an
+  answer landing between the two prints' reads would move boxes the print
+  never moved. The hold (`hold.mjs`) goes on the page before it loads and
+  counts the data reads in flight: `GET` and `HEAD` requests to the site's
+  `/api/`, to its server components (`?_rsc=` or an `RSC: 1` header) and to
+  Supabase REST (`/rest/v1/`). It freezes before the first settle: from then
+  on each new data read stays pending and is never continued, and the
+  Realtime socket, routed with `page.routeWebSocket`, passes only its
+  heartbeats and the frames the channel joins sent before the freeze still
+  await: the reply, then for a channel on Postgres Changes the `system`
+  frame that says the server subscribed it, and for one with Presence its
+  first `presence_state`, since a channel goes live only on those. A join
+  counts as in flight until the last of its frames lands or a refused reply
+  ends it; one the page leaves, or whose socket closes, before the freeze
+  counts no longer, and one whose socket the server drops after it stays
+  counted. A page has settled once its layout holds still, nothing is busy
+  and no counted read or join is in flight; the raw tree keeps per print
+  whether it did (`settled`). Writes are never held, so no hold sits on one or lets one
+  through later, and the measure opens pages with `GET` only.
+- Both prints are read in one load. Boxes are read in the design print, and
+  the wire walk is merged into that structure: an element only the wire print
+  renders goes in after its nearest preceding wire sibling element that the
+  design parent holds, or first, and then past as many texts as the wire
+  parent puts between that sibling and it, since a child's DOM index differs
+  between the two DOMs. The raw tree counts the boxes the wire read moved, by how far, with
+  the first few (`geometry`). Paints and visibility are read per print.
 - For each element it records its identity (tag, classes, `data-*`), its box,
   its computed layout, its paints with the token each was authored through
   (the DevTools matched styles give the `var()` behind each value), its text
   runs with the face Chrome used and their glyph rects, inline SVG markup with
   every computed paint written onto its shapes, and the `::before` and
   `::after` boxes that paint.
+- **Pseudo-elements.** One paints when its own box paints (a background, a
+  shadow, a border) or its content generates visible text (a string, a
+  counter, an attribute, a quote) or an image. The layout snapshot
+  (`DOMSnapshot.captureSnapshot`) says which pseudo-elements render and gives
+  the text their content laid out, which the raw tree keeps (`text`) and the
+  plan prints: the computed `content` keeps alt text (`"+" / ""`) and
+  leaves a counter or an attribute unresolved, so it is never read. DevTools
+  gives their boxes relative to the viewport; the measure moves them into
+  document space by the document's scroll offset, where the walker reads every
+  element's.
+- **DevTools reads** (`protocol.mjs`). Every element the walk named is looked
+  up in the document and every read is counted: one that finds no element
+  (the page replaced it after the walk) is a miss, and one that fails is an
+  error. The raw tree keeps both per print with the first few (`reads`), and
+  the route's summary line shows them when they are not zero.
 - **Line boxes.** Chrome reports text as glyph rects, and a line box sits off
   their centre by however the face's metrics round. After the walk, one hidden
   probe line per distinct face, size and line height measures where its line
@@ -120,16 +159,25 @@ them (`reports.mts`).
   all. A box that is not positioned records no insets, as they apply to
   nothing else.
 - Every raw tree carries the commit, the source paths that differ from it, the
-  build's `BUILD_ID`, the viewport, the time, and its inputs (`inputs.mjs`):
+  build's `BUILD_ID`, the build stamp the build serves (§10), the Chromium
+  version that read it, the viewport, the time, and its inputs (`inputs.mjs`):
   content digests, as the working tree holds them, of the site source the
-  build is built from (`src` and the workspace packages) and of the measure's
-  own code (`walker.mjs`, `measure.mjs`, `cascade.mjs`, `config.mjs`,
-  `routes.mjs`, `visit.mjs`). `plan` recomputes the inputs and refuses a tree
-  whose inputs differ from them or are missing, a tree measured with
-  uncommitted source (the HEAD build cannot contain it), and trees from more
-  than one build, naming the input that differs and the routes, unless
+  build is built from (`src`, the workspace packages, `next.config.ts`,
+  `postcss.config.mjs`, `tsconfig.json`, `package.json`, `public` but for the
+  build stamp, and `pnpm-lock.yaml`) and of the measure's own code
+  (`walker.mjs`, `measure.mjs`, `protocol.mjs`, `hold.mjs`, `structure.mjs`,
+  `cascade.mjs`, `config.mjs`, `routes.mjs`, `visit.mjs`). `plan` recomputes
+  the inputs and refuses a tree whose inputs differ from them or are missing,
+  a tree measured with uncommitted source (the HEAD build cannot contain it),
+  a tree whose build stamp is missing or names other site source than the
+  tree's, a tree not read whole (a box the wire read moved, a print that did
+  not settle, a scroller off its start, a DevTools read that missed or failed:
+  `faultsOf` in `plan/raw.mts`), and trees from more than one build or
+  browser, naming each reason with the routes and the first example, unless
   `--allow-stale` says the caller knows. The commit is shown, not compared, so
-  a commit that touches only the planner or the plugin keeps every tree.
+  a commit that touches only the planner or the plugin keeps every tree. The
+  measure says before its first route when the plan will refuse its trees for
+  their source or their build.
 
 ### 3.2 Plan
 
@@ -455,6 +503,21 @@ The tolerance is 1 px.
 Once, in Figma desktop: Plugins, Development, Import plugin from manifest,
 `apps/web/scripts/design/figma-print/plugin/manifest.json`. Then run it from
 Plugins, Development. It prints the plans it carries and reports.
+
+The production build the measure reads on :3602 is built from HEAD in a
+checkout of its own, so that it carries its source:
+`node apps/web/scripts/design/figma-print/serve-build.mjs <dir>` (or
+`FIGMA_PRINT_BUILD_DIR=<dir>`) checks HEAD out, detached, in the new
+directory `<dir>`, copies `apps/web/.dev.vars` into it without reading it,
+runs `pnpm install --frozen-lockfile --prefer-offline`, writes
+`public/figma-print-build.json` (the checkout's commit and site digest,
+§3.1) before it builds, runs `next build` with
+`NODE_OPTIONS=--max-old-space-size=8192`, and serves the build with
+`next start` on loopback at the port of the default base until it is
+stopped. Node reads `.dev.vars` for the build and the server (`--env-file`);
+the script never does. It will not start while something answers on that
+port, and however it ends it removes the copied `.dev.vars` first and then
+the checkout. The stamp is of HEAD, so commit the source before measuring.
 
 `node apps/web/scripts/design/figma-print/build.mjs [base-url]` measures the
 HEAD production build (default `http://localhost:3602`), plans, and rebuilds
