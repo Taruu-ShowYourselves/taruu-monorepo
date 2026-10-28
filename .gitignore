@@ -96,3 +96,7 @@ __pycache__/
 
 # Local orchestrator state
 .claude-octopus/
+
+# Figma print output, and the plugin manifest its build writes (plugin/dist/ falls under dist)
+apps/web/.figma-print/
+apps/web/scripts/design/figma-print/plugin/manifest.json
