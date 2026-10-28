@@ -10,6 +10,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import sharp from 'sharp';
+import { ROUTES, stemOf } from './routes.mjs';
 import { setPrint, visit } from './visit.mjs';
 
 const require = createRequire(new URL('../../package.json', import.meta.url));
@@ -21,14 +22,7 @@ const OUT = path.resolve('docs/home-bento/site-wires');
 /** Palette size of a wire capture: paper, ink and the mark blue, with their antialiased steps. */
 const WIRE_COLOURS = 32;
 
-/** Every public page, by group (docs/SITE_BENTO.md §5); dynamic routes are captured from their lists. */
-const ROUTES = [
-  '/', '/how-it-works', '/what-is-taruu', '/about', '/faq', '/pricing', '/support', '/download',
-  '/economics', '/explore', '/feed', '/knesset', '/government', '/mandate', '/votes', '/votes/archive',
-  '/treasury', '/coin', '/store', '/store/cart', '/privacy', '/terms', '/refund', '/sign-in', '/sign-up',
-];
-
-const fileOf = (route) => (route === '/' ? 'home' : route.slice(1).replaceAll('/', '_')) + '.png';
+const fileOf = (route) => `${stemOf(route)}.png`;
 
 await mkdir(OUT, { recursive: true });
 const browser = await chromium.launch();
