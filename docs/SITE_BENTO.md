@@ -169,6 +169,10 @@ visits every route at 1440 × 900 in the wire print and writes
 `docs/home-bento/site-wires/<route>.png` plus an index, so the set of
 wireframes always matches the site.
 
+The same routes print into the Figma file "Taruu wireframes" as editable
+layers: variables from the tokens, components and instances from the kit, and
+every frame right to left at its measured place (docs/FIGMA_PRINT.md).
+
 ## 8. Acceptance
 
 | #  | Check                                                                                                    |
