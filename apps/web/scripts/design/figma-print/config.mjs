@@ -118,17 +118,29 @@ export const BOUND_PROPS = {
 /**
  * The properties whose declared keyword the plan needs where the computed
  * value resolves it away, with the declarations that can set each, as in
- * BOUND_PROPS: an `auto` margin takes a flex line's free space.
+ * BOUND_PROPS: an `auto` margin takes a flex line's free space, and an
+ * `auto` inset leaves its side of a positioned box unanchored, though Chrome
+ * reports every inset of a positioned box in px.
  */
 export const KEYWORD_PROPS = {
   'margin-block-start': ['margin-block-start', 'margin-block', 'margin'],
   'margin-block-end': ['margin-block-end', 'margin-block', 'margin'],
   'margin-inline-start': ['margin-inline-start', 'margin-inline', 'margin'],
   'margin-inline-end': ['margin-inline-end', 'margin-inline', 'margin'],
+  'inset-block-start': ['inset-block-start', 'inset-block', 'inset'],
+  'inset-block-end': ['inset-block-end', 'inset-block', 'inset'],
+  'inset-inline-start': ['inset-inline-start', 'inset-inline', 'inset'],
+  'inset-inline-end': ['inset-inline-end', 'inset-inline', 'inset'],
 };
 
 /** The keywords KEYWORD_PROPS records; any other declared value is the computed one. */
 export const KEYWORDS = ['auto'];
+
+/** The initial values of KEYWORD_PROPS that are keywords, by physical property: what an undeclared one is. Every inset starts `auto` (CSS Position 3 §3.1). */
+export const INITIAL_KEYWORDS = { top: 'auto', right: 'auto', bottom: 'auto', left: 'auto' };
+
+/** The physical insets, which apply to positioned boxes only (CSS Position 3 §3.1). */
+export const INSETS = ['top', 'right', 'bottom', 'left'];
 
 /** Properties that inherit (CSS Cascade 5 §7.2): one left undeclared, or declared `unset`, takes its parent's declaration. */
 export const INHERITED = new Set(['color', 'font-size', 'font-family', 'line-height', 'letter-spacing']);

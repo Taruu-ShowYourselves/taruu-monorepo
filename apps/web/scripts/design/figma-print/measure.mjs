@@ -16,7 +16,7 @@ import path from 'node:path';
 import { ROUTES, stemOf } from '../routes.mjs';
 import { setPrint, visit } from '../visit.mjs';
 import { bindingsOf, keywordsOf } from './cascade.mjs';
-import { APP, CONFIG, PLACEHOLDER_PROPS, STYLE_PROPS } from './config.mjs';
+import { APP, CONFIG, INSETS, PLACEHOLDER_PROPS, STYLE_PROPS } from './config.mjs';
 import { INPUTS, inputsOf } from './inputs.mjs';
 import { LAYOUT_UNIT, walk } from './walker.mjs';
 
@@ -96,6 +96,9 @@ const paintsPseudo = (style) =>
     ['top', 'right', 'bottom', 'left'].some((side) => style[`border-${side}-width`] !== '0px' && style[`border-${side}-style`] !== 'none') ||
     /^"[^"]*\S[^"]*"$/.test(style.content));
 
+/** A box's keywords without its insets unless it is positioned: an inset applies to nothing else. */
+const positionedKeywords = (keywords, position) => (position && position !== 'static' ? keywords : Object.fromEntries(Object.entries(keywords).filter(([name]) => !INSETS.includes(name))));
+
 /** The DevTools reads of one print: authored tokens, faces used, and painting pseudo-elements. */
 async function readProtocol(cdp, walked) {
   const { root: documentNode } = await cdp.send('DOM.getDocument', { depth: -1, pierce: false });
@@ -104,9 +107,11 @@ async function readProtocol(cdp, walked) {
   const withText = new Set();
   // Each element's computed direction maps its logical sides; a pseudo-element reads its host's.
   const directionOf = new Map();
+  const positionOf = new Map();
   const visitTree = (node) => {
     if (!node.none) rendered.push(node.id);
     directionOf.set(node.id, walked.styles[node.style]?.direction);
+    positionOf.set(node.id, walked.styles[node.style]?.position);
     for (const kid of node.kids ?? []) {
       if (kid.text !== undefined) withText.add(node.id);
       else visitTree(kid);
@@ -143,8 +148,9 @@ async function readProtocol(cdp, walked) {
     const ys = [quad[1], quad[3], quad[5], quad[7]];
     const round = (value) => Math.round(value / LAYOUT_UNIT) * LAYOUT_UNIT;
     const box = [round(Math.min(...xs)), round(Math.min(...ys)), round(Math.max(...xs) - Math.min(...xs)), round(Math.max(...ys) - Math.min(...ys))];
-    const bind = bindingsOf(await cdp.send('CSS.getMatchedStylesForNode', { nodeId: pseudo.nodeId }).catch(() => ({})), directionOf.get(fp));
-    return { fp, kind: pseudo.pseudoType, box, style, bind };
+    const match = await cdp.send('CSS.getMatchedStylesForNode', { nodeId: pseudo.nodeId }).catch(() => ({}));
+    const keywords = positionedKeywords(keywordsOf(match, directionOf.get(fp)), style.position);
+    return { fp, kind: pseudo.pseudoType, box, style, bind: bindingsOf(match, directionOf.get(fp)), ...(Object.keys(keywords).length > 0 ? { keywords } : {}) };
   });
 
   const perNode = {};
@@ -152,7 +158,8 @@ async function readProtocol(cdp, walked) {
     const read = bindings[index];
     if (!read || read.error) return;
     if (Object.keys(read.bind).length > 0) (perNode[fp] ??= {}).bind = read.bind;
-    if (Object.keys(read.keywords).length > 0) (perNode[fp] ??= {}).keywords = read.keywords;
+    const keywords = positionedKeywords(read.keywords, positionOf.get(fp));
+    if (Object.keys(keywords).length > 0) (perNode[fp] ??= {}).keywords = keywords;
   });
   [...withText].forEach((fp, index) => {
     if (typeof faces[index] === 'string') (perNode[fp] ??= {}).face = faces[index];

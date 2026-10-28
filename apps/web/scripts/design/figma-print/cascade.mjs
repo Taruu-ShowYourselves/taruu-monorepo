@@ -4,7 +4,7 @@
  * value and the declared keywords the computed style resolves away. Pure, so
  * the rules are tested without a browser.
  */
-import { BOUND_PROPS, INHERITED, KEYWORD_PROPS, KEYWORDS } from './config.mjs';
+import { BOUND_PROPS, INHERITED, INITIAL_KEYWORDS, KEYWORD_PROPS, KEYWORDS } from './config.mjs';
 
 /**
  * Each axis's start and end sides by direction, in the horizontal writing
@@ -20,9 +20,10 @@ const AXES = {
 /** The physical side of one logical edge (`inline`, `start`) in a box of `direction`. */
 const sideOf = (axis, edge, direction) => AXES[direction][axis][edge === 'start' ? 0 : 1];
 
-/** The physical property a logical one maps to: from right to left, `padding-inline-start` is `padding-right` and `border-start-end-radius` is `border-top-left-radius`. */
+/** The physical property a logical one maps to: from right to left, `padding-inline-start` is `padding-right`, `inset-inline-start` is `right` and `border-start-end-radius` is `border-top-left-radius`. */
 const physicalOf = (name, direction) =>
   name
+    .replace(/^inset-(block|inline)-(start|end)$/, (_, axis, edge) => sideOf(axis, edge, direction))
     .replace(/^border-(start|end)-(start|end)-radius$/, (_, block, inline) => `border-${sideOf('block', block, direction)}-${sideOf('inline', inline, direction)}-radius`)
     .replace(/-(block|inline)-(start|end)(?=-|$)/, (_, axis, edge) => `-${sideOf(axis, edge, direction)}`);
 
@@ -124,17 +125,17 @@ function partsOf(value, separator = ' ') {
 }
 
 /** The shorthands that set the four physical sides, top, right, bottom and left in turn. */
-const FOUR_SIDES = new Set(['padding', 'margin', 'border-color', 'border-width']);
+const FOUR_SIDES = new Set(['padding', 'margin', 'inset', 'border-color', 'border-width']);
 
 /** The logical shorthands that set one axis, its start then its end (CSS Logical 1 §4.2 to §4.5.3), capturing the axis. */
-const PAIR = /^(?:padding|margin)-(block|inline)$|^border-(block|inline)-(?:color|width)$/;
+const PAIR = /^(?:padding|margin|inset)-(block|inline)$|^border-(block|inline)-(?:color|width)$/;
 
 /** The component of a box shorthand (`padding`, `padding-inline`, `border-radius`, `gap`…) that sets one physical property in a box of `direction`. */
 function componentOf(declName, value, physical, direction) {
   const parts = partsOf(declName === 'border-radius' ? (partsOf(value, '/')[0] ?? value) : value);
   const pick = (index) => parts[Math.min(index, parts.length - 1)] ?? value;
   const box4 = (index) => pick([[0, 0, 0, 0], [0, 1, 0, 1], [0, 1, 2, 1], [0, 1, 2, 3]][Math.max(0, Math.min(parts.length, 4) - 1)][index]);
-  const side = /-(top|right|bottom|left)(-|$)/.exec(physical)?.[1];
+  const side = /(?:^|-)(top|right|bottom|left)(?:-|$)/.exec(physical)?.[1];
   const pair = PAIR.exec(declName);
   if (FOUR_SIDES.has(declName)) return box4(['top', 'right', 'bottom', 'left'].indexOf(side));
   if (pair) return pick(AXES[direction][pair[1] ?? pair[2]].indexOf(side));
@@ -186,12 +187,17 @@ export function bindingsOf(match, direction = 'rtl') {
   return bind;
 }
 
-/** The declared keywords of one element that its computed style resolves away, by physical property, its logical sides mapped by its `direction`. */
+/**
+ * The declared keywords of one element that its computed style resolves away,
+ * by physical property, its logical sides mapped by its `direction`. A
+ * property nothing declares, or one reset to its initial value, has that
+ * value, so an undeclared inset is `auto`.
+ */
 export function keywordsOf(match, direction = 'rtl') {
   const contexts = contextsOf(match);
   const keywords = {};
   for (const [physical, candidates] of Object.entries(TABLES[direction].keywords)) {
-    const value = declaredOf(contexts, physical, candidates, direction)?.value;
+    const value = declaredOf(contexts, physical, candidates, direction)?.value ?? INITIAL_KEYWORDS[physical];
     if (KEYWORDS.includes(value)) keywords[physical] = value;
   }
   return keywords;

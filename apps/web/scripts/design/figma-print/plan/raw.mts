@@ -50,7 +50,7 @@ export interface RawPrintNode {
   readonly svg?: string;
   readonly placeholder?: Readonly<Record<string, string>>;
   readonly bind?: Readonly<Record<string, RawBinding>>;
-  /** Declared keywords the computed style resolves away (an `auto` margin), by physical property. */
+  /** Declared keywords the computed style resolves away (an `auto` margin, a positioned box's `auto` inset), by physical property. */
   readonly keywords?: Readonly<Record<string, string>>;
   /** The platform face Chrome drew the element's text with. */
   readonly face?: string;
@@ -61,6 +61,8 @@ export interface RawPseudo {
   readonly box: Box;
   readonly style: Readonly<Record<string, string>>;
   readonly bind: Readonly<Record<string, RawBinding>>;
+  /** As on an element: the declared keywords its computed style resolves away. */
+  readonly keywords?: Readonly<Record<string, string>>;
 }
 
 export interface RawPrint {

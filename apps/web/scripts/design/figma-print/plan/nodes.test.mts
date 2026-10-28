@@ -435,3 +435,23 @@ describe('bindings', () => {
     assert.equal(literal.effects?.length, 1);
   });
 });
+
+describe('positioned children', () => {
+  // Chrome reports every inset of a positioned box in px; the measure records the ones declared auto.
+  const marked = (keywords?: Readonly<Record<string, string>>): FrameSpec =>
+    plan({
+      box: [0, 0, 200, 100],
+      style: { position: 'relative' },
+      kids: [item('mark', [180, 0, 20, 20], { position: 'absolute', top: '0px', right: '0px', bottom: '80px', left: '180px' }, keywords ? { keywords } : {})],
+    }).frame;
+
+  it('anchor to the sides their insets are declared on', () => {
+    assert.deepEqual(named(marked({ bottom: 'auto', left: 'auto' }), 'mark')[0]?.absolute, { h: 'MAX', v: 'MIN' });
+    assert.deepEqual(named(marked({ top: 'auto', right: 'auto' }), 'mark')[0]?.absolute, { h: 'MIN', v: 'MAX' });
+  });
+
+  it('stretch between two declared sides, and hold their start with none', () => {
+    assert.deepEqual(named(marked(), 'mark')[0]?.absolute, { h: 'STRETCH', v: 'STRETCH' });
+    assert.deepEqual(named(marked({ top: 'auto', right: 'auto', bottom: 'auto', left: 'auto' }), 'mark')[0]?.absolute, { h: 'MAX', v: 'MIN' });
+  });
+});

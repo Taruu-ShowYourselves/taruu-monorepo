@@ -98,9 +98,12 @@ them (`reports.mts`).
   declaration; any other property naming `currentcolor` (a hairline border, a
   tinted background) takes the element's own colour chains.
 - **Declared keywords.** A computed style resolves `auto` margins to the space
-  they took. The measure reads the winning declaration of each margin side
-  (logical sides resolved for a right-to-left box) and records the ones
-  declared `auto`.
+  they took, and Chrome reports every inset of a positioned box in px. The
+  measure reads the winning declaration of each margin and inset side
+  (logical sides resolved by the box's direction) and records the ones that
+  are `auto`: a margin declared so, and an inset declared so, reset to its
+  initial value or not declared at all. A box that is not positioned records
+  no insets, as they apply to nothing else.
 - Every raw tree carries the commit, the source paths that differ from it, the
   build's `BUILD_ID`, the viewport, the time, and its inputs (`inputs.mjs`):
   content digests, as the working tree holds them, of the site source the
@@ -182,7 +185,7 @@ each line of §9 with its evidence, next to the report it judged.
 | A grid | GRID with manual placement and its tracks left to right. A declared column line counts from the right, so a child's column from the left is columns − start − span (0-based); an auto or named placement is read from the measured box |
 | `justify-self` start · end | the cell's horizontal alignment MAX · MIN |
 | `text-align: start` | `textAlignHorizontal` RIGHT; a paragraph whose first strong character is not Hebrew starts with U+200F, so Figma's bidi reads it right to left |
-| An absolute child (a wire mark, an inset card) | `layoutPositioning` ABSOLUTE at its measured offset, constrained to the right when it is anchored at the inline start or at neither side |
+| An absolute child (a wire mark, an inset card) | `layoutPositioning` ABSOLUTE at its measured offset, constrained to each side its inset is declared on (§3.1), stretched between two, and to the right when it declares neither horizontal side |
 | `dir="ltr"` islands, `row-reverse` | DOM order, left to right |
 
 ## 5. Layout derivation

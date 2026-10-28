@@ -120,13 +120,28 @@ describe('bound boxes', () => {
 });
 
 describe('declared keywords', () => {
+  // Every inset starts `auto`, so an element that declares none has four.
+  const FREE = { top: 'auto', right: 'auto', bottom: 'auto', left: 'auto' };
+  const insets = (keywords) => Object.fromEntries(Object.entries(keywords).filter(([name]) => name in FREE));
+
   it('record auto margins by physical side', () => {
-    assert.deepEqual(keywordsOf(match([{ 'margin-block-start': 'auto' }])), { 'margin-top': 'auto' });
-    assert.deepEqual(keywordsOf(match([{ margin: '0 auto' }])), { 'margin-right': 'auto', 'margin-left': 'auto' });
+    assert.deepEqual(keywordsOf(match([{ 'margin-block-start': 'auto' }])), { ...FREE, 'margin-top': 'auto' });
+    assert.deepEqual(keywordsOf(match([{ margin: '0 auto' }])), { ...FREE, 'margin-right': 'auto', 'margin-left': 'auto' });
   });
 
   it('record an auto margin on the side the element direction gives it', () => {
-    assert.deepEqual(keywordsOf(match([{ 'margin-inline-end': 'auto' }]), 'ltr'), { 'margin-right': 'auto' });
-    assert.deepEqual(keywordsOf(match([{ 'margin-inline-end': 'auto' }])), { 'margin-left': 'auto' });
+    assert.deepEqual(keywordsOf(match([{ 'margin-inline-end': 'auto' }]), 'ltr'), { ...FREE, 'margin-right': 'auto' });
+    assert.deepEqual(keywordsOf(match([{ 'margin-inline-end': 'auto' }])), { ...FREE, 'margin-left': 'auto' });
+  });
+
+  it('record the insets a box leaves auto, declared or not', () => {
+    assert.deepEqual(insets(keywordsOf(match([{ inset: '0' }]))), {});
+    assert.deepEqual(insets(keywordsOf(match([{ top: '0', 'inset-inline-start': '1rem' }]))), { bottom: 'auto', left: 'auto' });
+    assert.deepEqual(insets(keywordsOf(match([{ 'inset-inline-start': '1rem' }]), 'ltr')), { top: 'auto', right: 'auto', bottom: 'auto' });
+    assert.deepEqual(insets(keywordsOf(match([{ 'inset-block': '0 auto', 'inset-inline': 'auto 0' }]))), { bottom: 'auto', right: 'auto' });
+  });
+
+  it('read an inset reset to its initial value as auto', () => {
+    assert.deepEqual(insets(keywordsOf(match([{ inset: '0' }, { top: 'initial', left: 'unset' }]))), { top: 'auto', left: 'auto' });
   });
 });

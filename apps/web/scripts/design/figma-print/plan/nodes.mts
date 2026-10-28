@@ -654,6 +654,8 @@ interface Placed {
   readonly margins?: readonly [number, number, number, number];
   /** Its grid placement holds for the grid laying it out: it is the grid's own child. */
   readonly placed?: true;
+  /** The sides a positioned item's inset is declared on; none for an item that is not positioned. */
+  readonly anchors?: readonly Side[];
   /** CSS paint layer: -1 negative z, 0 behind in-flow content, 1 in flow, 2 positioned, 3 positive z. */
   readonly layer: number;
   readonly z: number;
@@ -693,6 +695,12 @@ function autoMarginsOf(context: PageContext, element: RawElement): Side[] {
   return SIDES.filter((side) => node?.keywords?.[`margin-${side}`] === 'auto');
 }
 
+/** The sides an element's inset is declared on, in the print that lays it out. */
+function anchorsOf(context: PageContext, element: RawElement, style: Style): Side[] {
+  const facts = factsOf(context, element.id);
+  return anchorsIn(style, (shownIn(facts, 'design') ? facts.design : facts.wire)?.keywords);
+}
+
 /** Notes why the children did not fit an auto layout, and gives that layout up. */
 const miss = (context: PageContext, reason: string, hint: string): null => {
   const key = `${reason} · ${hint}`;
@@ -700,8 +708,13 @@ const miss = (context: PageContext, reason: string, hint: string): null => {
   return null;
 };
 
-function constraintsOf(style: Style, rtl: boolean): { readonly h: Constraint; readonly v: Constraint } {
-  const set = (side: string): boolean => (style[side] ?? 'auto') !== 'auto';
+/**
+ * A positioned item's constraints (CSS Position 3 §3.1): anchored to each side
+ * its inset is declared on, stretched between two, and with neither, held at
+ * its static position's start, the right in right-to-left.
+ */
+function constraintsOf(anchors: readonly Side[], rtl: boolean): { readonly h: Constraint; readonly v: Constraint } {
+  const set = (side: Side): boolean => anchors.includes(side);
   const h: Constraint = set('left') && set('right') ? 'STRETCH' : set('right') ? 'MAX' : set('left') ? 'MIN' : rtl ? 'MAX' : 'MIN';
   const v: Constraint = set('top') && set('bottom') ? 'STRETCH' : set('bottom') ? 'MAX' : 'MIN';
   return { h, v };
@@ -719,7 +732,15 @@ function withBox(spec: NodeSpec, box: Box, extra?: Partial<Pick<NodeSpec, 'sizin
   return placed;
 }
 
-const absoluteOf = (item: Placed, origin: Box, rtl: boolean): NodeSpec => withBox(item.spec, rel(item.spec.abs, origin), { absolute: constraintsOf(item.style, rtl) });
+const absoluteOf = (item: Placed, origin: Box, rtl: boolean): NodeSpec => withBox(item.spec, rel(item.spec.abs, origin), { absolute: constraintsOf(item.anchors ?? [], rtl) });
+
+/**
+ * The sides a positioned box's inset is declared on. Chrome resolves every
+ * inset of a positioned box to px, so the measure records the `auto` ones; a
+ * tree without that record anchors every side, as its px insets say.
+ */
+const anchorsIn = (style: Style, keywords: Readonly<Record<string, string>> | undefined): Side[] =>
+  (style['position'] ?? 'static') === 'static' ? [] : SIDES.filter((side) => keywords?.[side] !== 'auto');
 
 /** Where layout put an item's margin box, before a relative offset or a translation moved the item. */
 function marginBoxOf(item: Placed): Box {
@@ -768,7 +789,9 @@ function inMarginBox(
     // the item in it.
     const fixed = (sizing: Sizing): Sizing => (sizing === 'HUG' ? 'FIXED' : sizing);
     const own = { h: inner.h === 'FILL' ? 'FIXED' : inner.h, v: inner.v === 'FILL' ? 'FIXED' : inner.v } as const;
-    const held = withBox(item.spec, rel(item.spec.abs, margin), { sizing: own, absolute: constraintsOf(item.style, rtl) });
+    // The place resizes only along an axis the item fills, and the item resizes with it there.
+    const along = (sizing: Sizing, start: Constraint): Constraint => (sizing === 'FILL' ? 'STRETCH' : start);
+    const held = withBox(item.spec, rel(item.spec.abs, margin), { sizing: own, absolute: { h: along(inner.h, rtl ? 'MAX' : 'MIN'), v: along(inner.v, 'MIN') } });
     return frame('place', 'margin box', { h: fixed(outer.h), v: fixed(outer.v) }, { mode: 'NONE' }, [held]);
   }
   if (mt > 0 || mr > 0 || mb > 0 || ml > 0) {
@@ -799,7 +822,7 @@ function stackOrder(flow: readonly NodeSpec[], others: readonly Placed[], origin
 function free(placed: readonly Placed[], box: Box, rtl: boolean): Laid {
   return {
     layout: { mode: 'NONE' },
-    children: [...placed].sort(byPaint).map((item) => withBox(item.spec, rel(item.spec.abs, box), item.flow ? {} : { absolute: constraintsOf(item.style, rtl) })),
+    children: [...placed].sort(byPaint).map((item) => withBox(item.spec, rel(item.spec.abs, box), item.flow ? {} : { absolute: constraintsOf(item.anchors ?? [], rtl) })),
     sizing: { h: 'FIXED', v: 'FIXED' },
   };
 }
@@ -1711,7 +1734,7 @@ function svgColors(context: PageContext, facts: Facts, design: string, wire: str
 }
 
 /** Painting `::before` and `::after` boxes, as layers out of flow. */
-function pseudoOf(context: PageContext, element: RawElement, key: string): { readonly spec: NodeSpec; readonly style: Style; readonly before: boolean }[] {
+function pseudoOf(context: PageContext, element: RawElement, key: string): { readonly spec: NodeSpec; readonly style: Style; readonly before: boolean; readonly anchors: readonly Side[] }[] {
   const designList = context.page.prints.design.pseudo[element.id] ?? [];
   const wireList = context.page.prints.wire.pseudo[element.id] ?? [];
   const kinds = [...new Set([...designList, ...wireList].map((pseudo) => pseudo.kind))];
@@ -1748,7 +1771,7 @@ function pseudoOf(context: PageContext, element: RawElement, key: string): { rea
     }
     if (!paintsSomething(paints) && children.length === 0) return [];
     const spec: FrameSpec = { type: 'FRAME', key: pseudoKey, name: `::${kind}`, box: any.box, abs: any.box, sizing: { h: 'FIXED', v: 'FIXED' }, layout: { mode: 'NONE' }, ...paints, clips: false, children, ...presenceOf(context, facts, false) };
-    return [{ spec, style: any.style, before: kind === 'before' }];
+    return [{ spec, style: any.style, before: kind === 'before', anchors: anchorsIn(any.style, any.keywords) }];
   });
 }
 
@@ -1850,6 +1873,7 @@ export function planElement(context: PageContext, element: RawElement, key: stri
         spec: item.spec,
         style: item.style,
         margins: marginsIn(item.style, []),
+        anchors: item.anchors,
         flow: flowItem || (isStatic && !inline && flexOrGrid),
         ...(isStatic ? { layer: item.before ? 0 : 1, z: 0 } : layerOf(item.style, false, flexOrGrid)),
         order: item.before ? -1 - (pseudo.length - at) : offset + at,
@@ -1912,7 +1936,7 @@ export function planElement(context: PageContext, element: RawElement, key: stri
     const planned = planElement(context, kid, `${key}/${segment}${ordinal > 0 ? `#${ordinal}` : ''}`, childMirror, lines ?? undefined);
     if (!planned) continue;
     const autos = autoMarginsOf(context, kid);
-    placed.push({ spec: planned.spec, style: planned.style, flow: planned.flow, autos, margins: marginsIn(planned.style, autos), ...(kid.parent === element.id ? { placed: true as const } : {}), ...layerOf(planned.style, planned.flow, flexOrGrid), order: order++ });
+    placed.push({ spec: planned.spec, style: planned.style, flow: planned.flow, autos, margins: marginsIn(planned.style, autos), anchors: anchorsOf(context, kid, planned.style), ...(kid.parent === element.id ? { placed: true as const } : {}), ...layerOf(planned.style, planned.flow, flexOrGrid), order: order++ });
   }
   closeRun();
   placed.push(...pseudoPlaced(order, false));
