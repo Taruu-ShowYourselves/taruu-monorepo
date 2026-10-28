@@ -332,6 +332,8 @@ export interface PlanReport {
   readonly instances: Readonly<Record<string, number>>;
   /** Occurrences printed as frames because their shape differs from their variant's main component. */
   readonly frames: readonly { readonly component: string; readonly key: string; readonly reason: string }[];
+  /** The variant property the census derived from shape, by component: one for the kit to name (docs/FIGMA_PRINT.md §7). */
+  readonly derived: Readonly<Record<string, string>>;
   /** Colours printed as measured values, with no token behind them. */
   readonly unbound: number;
   readonly approximated: readonly { readonly key: string; readonly what: string }[];

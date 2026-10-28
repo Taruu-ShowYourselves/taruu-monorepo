@@ -97,6 +97,7 @@ const component = (key: string, variants: readonly { readonly key: string; reado
 const censusOf = (instances: Readonly<Record<string, number>> = {}, frames: PlanBundle['report']['frames'] = []): PlanBundle['report'] => ({
   instances,
   frames,
+  derived: {},
   unbound: 0,
   approximated: [],
   layouts: {},

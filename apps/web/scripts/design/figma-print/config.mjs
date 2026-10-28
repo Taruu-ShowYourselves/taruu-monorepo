@@ -49,6 +49,13 @@ export const CONFIG = {
      * wherever two layers' ink could meet (docs/FIGMA_PRINT.md §5).
      */
     textOverhang: 0.2,
+    /**
+     * Bounds on the variants the component census derives from shape
+     * (docs/FIGMA_PRINT.md §7): the shapes one group of variant values may
+     * split into, and the variants a component may gain so. A measured size in
+     * a shape could otherwise make a variant of every occurrence.
+     */
+    census: { shapesPerGroup: 4, derivedPerComponent: 16 },
     /** Main-thread work per slice before the plugin yields to the editor. */
     sliceMs: 40,
   },

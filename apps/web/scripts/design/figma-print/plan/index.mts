@@ -125,7 +125,7 @@ const body: Omit<PlanBundle, 'revision'> = {
   components: kit.components,
   routes: routeSpecs,
   fonts: styles.fonts,
-  report: { instances: kit.instances, frames: kit.frames, unbound: unboundOf(routeSpecs, kit.components), approximated: notes.approximated, layouts: notes.layouts, misses: notes.misses, drift, conflicts },
+  report: { instances: kit.instances, frames: kit.frames, derived: kit.derived, unbound: unboundOf(routeSpecs, kit.components), approximated: notes.approximated, layouts: notes.layouts, misses: notes.misses, drift, conflicts },
 };
 const bundle: PlanBundle = { ...body, revision: digest(body) };
 
@@ -155,6 +155,7 @@ console.log(
     `  routes ${routeSpecs.length}: ${routeSpecs.map((route) => `${route.route} ${route.viewport} ${count(route.frame)} nodes`).join(', ')}`,
     `  variables ${variables} (${library.prints.length} switch by print), text styles ${styles.styles.length}, fonts ${styles.fonts.map((font) => `${font.family} ${font.weight}`).join(', ')}`,
     `  components ${kit.components.length}, variants ${kit.components.reduce((sum, component) => sum + component.variants.length, 0)}, instances ${instanceCount}, kept as frames ${kit.frames.length}`,
+    `  variant properties derived from shape: ${Object.entries(kit.derived).map(([component, property]) => `${component}.${property}`).join(', ') || 'none'}`,
     `  layouts ${Object.entries(notes.layouts).map(([mode, n]) => `${mode} ${n}`).join(', ')}; unbound colours ${bundle.report.unbound}; approximated ${notes.approximated.length}`,
     `  drift under Figma's layout: ${drifted} nodes${drifted > 0 ? `: ${top(drift)}` : ''}; sizing conflicts ${Object.values(conflicts).reduce((sum, n) => sum + n, 0)}${Object.keys(conflicts).length > 0 ? `: ${top(conflicts)}` : ''}`,
     `  free for want of a fit: ${

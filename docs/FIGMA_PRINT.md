@@ -347,16 +347,35 @@ order so a main may hold instances of the rows before it.
   one variant differently.
 - **The main component** of a variant is the shape most of its occurrences
   share. A shape is what an instance cannot override: structure, layout,
-  sizing modes, every fixed size inside the root, and every position auto
-  layout does not derive. It leaves out the root's own size and position, text
-  characters, paint colours, a stroke with its weights and dashes, and which
-  variant a nested instance shows. An occurrence of another shape prints as a
-  frame named for its part and is listed in the report.
+  stacking, sizing modes, every fixed size inside the root, and every position
+  auto layout does not derive. It leaves out the root's own size and position,
+  text characters, paint colours, a stroke with its weights and dashes,
+  effects, and which variant a nested instance shows (Figma, "Apply overrides
+  to instances": effects are added, edited and removed per instance; stacking
+  order and positions are not).
+- **Variants derived from shape.** Where one set of axis values prints more
+  than one shape, each shape is a variant of its own, under a property the
+  census derives for the whole component: the part whose presence tells the
+  two shapes of every such set apart (`NavPill` with or without its pulse
+  dot), or else `form`, valued by a shape's signature so a variant keeps its
+  name while other shapes come and go. A set keeps its most printed shapes and
+  a component its derived variants within `CONFIG.figma.census`, as a measured
+  size inside a shape could otherwise make a variant of every occurrence; an
+  occurrence past those bounds prints as a frame named for its part. The
+  report lists each derived property and each such frame, so the kit can name
+  the axis the shapes stand for.
 - **Instances** carry what differs from their main as overrides: characters,
   fills, strokes and their weights, alignment and dashes, effects, visibility,
   opacity, an imported drawing's colours, and a swap of a nested instance's
-  variant, with nested layers addressed by the path of main keys. A text whose
-  characters vary is a TEXT property. None is detached.
+  variant, with nested layers addressed by the path of main keys. Where a
+  nested instance is the same variant in the main and the occurrence, each
+  layer carries the occurrence's overrides over a reset of the main's; a swap
+  the two do not share is set or undone, and below it only the occurrence's
+  own overrides follow, as a swap clears what was set under it. A text whose
+  characters vary is a TEXT property. A property has one default for its
+  set, and every main shows it, so a name the variants share holds the value
+  most of them show; a variant that shows another binds a property of its
+  own, named for its values. None is detached.
 - **Containers** (`Tile`, `Notch`) hold their surface and padding around a
   slot; each instance's slot holds a frame with that occurrence's own content
   and layout, padded by whatever the main's padding leaves. Sheets are grids,
@@ -409,3 +428,4 @@ collects the reports and PNGs; `check.mts` judges the newest.
 | -------- | ----- | ---- | ------- |
 | codex (gpt-6-astra, read-only) | The pipeline's architecture: the kit table, the plan contract, the plugin as the write path, the prints and viewports under one mode, the first-run preflight | 2026-10-28 | incorporated |
 | codex (gpt-6-astra, read-only) | Layout derivation and token binding (§3.1, §5, §6): margin boxes, auto margins, grids, block flow, anonymous boxes, cascade keywords, tints, effect styles, scrollers at rest | 2026-10-28 | incorporated |
+| codex (gpt-6-astra, read-only) | The component census (§4, §7): effects as overrides, stacking only where ink meets, variants derived from shape and their bounds, nested swap and reset | 2026-10-28 | incorporated |

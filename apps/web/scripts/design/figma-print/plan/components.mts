@@ -15,6 +15,7 @@
  * already holds instances of the atoms inside it.
  */
 import { createHash } from 'node:crypto';
+import { CONFIG } from '../config.mjs';
 import type { KitEntry } from '../kit.mts';
 import { hexOf } from './css.mts';
 import { localOf, partsOf, rel, type FrameFacts } from './nodes.mts';
@@ -33,6 +34,8 @@ export interface Census {
   /** Instances per variant key. */
   readonly instances: Record<string, number>;
   readonly frames: { component: string; key: string; reason: string }[];
+  /** The variant property the census derived from shape, by component. */
+  readonly derived: Record<string, string>;
 }
 
 interface Occurrence {
@@ -150,13 +153,9 @@ function valuesOf(entry: KitEntry, spec: FrameSpec | SvgSpec, elements: Readonly
 
 // ---------------------------------------------------------------- shape
 
-// A stroke, its weights, alignment and dashes are overrides, so a rule between list rows is no shape.
-const paintShape = (spec: FrameSpec): unknown => [
-  spec.fills.map((paint) => paint.type),
-  spec.radii?.map((radius) => round(radius.value)),
-  spec.effects?.map((effect) => [effect.type, effect.offset, effect.radius, effect.spread]),
-  spec.clips,
-];
+// A stroke, its weights, alignment and dashes are overrides, so a rule between list rows is no shape; so are effects,
+// which an instance adds, edits or removes (Figma: "Apply overrides to instances").
+const paintShape = (spec: FrameSpec): unknown => [spec.fills.map((paint) => paint.type), spec.radii?.map((radius) => round(radius.value)), spec.clips];
 
 const layoutShape = (spec: FrameSpec): unknown => {
   const layout = spec.layout;
@@ -258,19 +257,7 @@ function overridesOf(main: NodeSpec, occurrence: NodeSpec, part: string, mains: 
       // Another variant: swap to it, then its own overrides, relative to its own main, under this path.
       out.push({ part, swap: occurrence.component });
       for (const mine of occurrence.overrides) out.push({ ...mine, part: mine.part === '' ? part : `${part} > ${mine.part}` });
-    } else {
-      // The same variant: what the occurrence changes from the main's own overrides of it.
-      const inner = mains.get(main.component);
-      const parts = new Set([...main.overrides, ...occurrence.overrides].map((one) => one.part));
-      for (const innerPart of parts) {
-        const mine = occurrence.overrides.find((one) => one.part === innerPart);
-        const theirs = main.overrides.find((one) => one.part === innerPart);
-        if (same(mine, theirs)) continue;
-        const path = innerPart === '' ? part : `${part} > ${innerPart}`;
-        if (mine) out.push({ ...mine, part: path });
-        else if (inner) out.push(resetOf(inner, innerPart, theirs!, path));
-      }
-    }
+    } else out.push(...changesOf(main, occurrence, part, mains));
   }
   if (Object.keys(override).length > 0) out.push({ part, ...override } as OverrideSpec);
   if (main.type === 'FRAME' && occurrence.type === 'FRAME') {
@@ -281,9 +268,80 @@ function overridesOf(main: NodeSpec, occurrence: NodeSpec, part: string, mains: 
   }
 }
 
+/** One override per layer: a list's entries for a part merged in order, a swap starting the layer afresh. */
+function byPart(list: readonly OverrideSpec[]): Map<string, OverrideSpec> {
+  const merged = new Map<string, OverrideSpec>();
+  for (const one of list) merged.set(one.part, one.swap === undefined ? { ...merged.get(one.part), ...one } : one);
+  return merged;
+}
+
+const depthOf = (part: string): number => (part === '' ? 0 : part.split(' > ').length);
+const isBelow = (part: string, layer: string): boolean => layer === '' || part.startsWith(`${layer} > `);
+
+/**
+ * The layer a part path names under a variant's main, and for an instance
+ * the variant it shows: each ' > ' step enters the nested instance there, on
+ * the variant a swap of the path puts there, or else one its own main sets.
+ */
+function layerAt(variant: VariantSpec, part: string, mains: ReadonlyMap<string, VariantSpec>, swaps: ReadonlyMap<string, string>): { readonly node: NodeSpec; readonly shows?: string } | undefined {
+  if (part === '') return { node: variant.root };
+  const known = new Map(swaps);
+  let current: VariantSpec | undefined = variant;
+  let path = '';
+  for (const step of part.split(' > ')) {
+    const node: NodeSpec | undefined = current && [...walk(current.root)].find((one) => one.key === step);
+    if (!node) return undefined;
+    path = path === '' ? step : `${path} > ${step}`;
+    if (node.type !== 'INSTANCE') return path === part ? { node } : undefined;
+    for (const own of node.overrides) {
+      const below = own.part === '' ? path : `${path} > ${own.part}`;
+      if (own.swap !== undefined && !known.has(below)) known.set(below, own.swap);
+    }
+    const shows = known.get(path) ?? node.component;
+    if (path === part) return { node, shows };
+    current = mains.get(shows);
+  }
+  return undefined;
+}
+
+/**
+ * What an occurrence's nested instance changes from the main's instance of
+ * the same variant, layer by layer, outer layers first: the occurrence's
+ * overrides over a reset of the main's, a swap the two do not share set or
+ * undone, and below a layer swapped either way only the occurrence's own, as
+ * a swap clears what was set below it.
+ */
+function changesOf(main: InstanceSpec, occurrence: InstanceSpec, part: string, mains: ReadonlyMap<string, VariantSpec>): OverrideSpec[] {
+  const inner = mains.get(main.component);
+  const mine = byPart(occurrence.overrides);
+  const theirs = byPart(main.overrides);
+  const swaps = new Map([...mine].flatMap(([layer, one]) => (one.swap === undefined ? [] : [[layer, one.swap] as const])));
+  const layers = [...new Set([...mine.keys(), ...theirs.keys()])].sort((a, b) => depthOf(a) - depthOf(b));
+  const swapped: string[] = [];
+  const out: OverrideSpec[] = [];
+  for (const layer of layers) {
+    const path = layer === '' ? part : `${part} > ${layer}`;
+    const own = mine.get(layer);
+    const applied = theirs.get(layer);
+    if (swapped.some((above) => isBelow(layer, above))) {
+      if (own) out.push({ ...own, part: path });
+      continue;
+    }
+    if (same(own, applied)) continue;
+    const found = inner && layerAt(inner, layer, mains, swaps);
+    if (own?.swap !== applied?.swap) {
+      swapped.push(layer);
+      const swap = own?.swap ?? found?.shows;
+      out.push({ ...own, part: path, ...(swap === undefined ? {} : { swap }) });
+      continue;
+    }
+    out.push({ ...(applied ? resetOf(found?.node, applied, path) : {}), ...own, part: path });
+  }
+  return out;
+}
+
 /** The override that puts a nested layer back to its own main's values. */
-function resetOf(variant: VariantSpec, part: string, applied: OverrideSpec, path: string): OverrideSpec {
-  const node = part === '' ? variant.root : [...walk(variant.root)].find((one) => one.key === part);
+function resetOf(node: NodeSpec | undefined, applied: OverrideSpec, path: string): OverrideSpec {
   const reset: { -readonly [K in keyof OverrideSpec]?: OverrideSpec[K] } = { part: path };
   if (!node) return reset as OverrideSpec;
   if (applied.characters !== undefined && node.type === 'TEXT') reset.characters = node.characters;
@@ -326,6 +384,76 @@ function dependencyOrder(routes: readonly PlannedRoute[], elements: ReadonlyMap<
   };
   for (const entry of kit) place(entry, new Set());
   return ordered;
+}
+
+interface Group {
+  readonly values: Record<string, string>;
+  readonly list: Occurrence[];
+}
+
+/** An occurrence's signatures by how often they print, most first, a tie broken by the signature. */
+function shapesOf(list: readonly Occurrence[]): string[] {
+  const counts = new Map<string, number>();
+  for (const occurrence of list) counts.set(occurrence.signature, (counts.get(occurrence.signature) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([signature]) => signature);
+}
+
+/** The parts under an occurrence's root, as a variant's `has` axis reads them. */
+const partsUnder = (occurrence: Occurrence, elements: ReadonlyMap<string, RawElement>): Set<string> =>
+  new Set([...walk(occurrence.spec)].slice(1).flatMap((node) => partsOf(elements.get(node.key)?.cls ?? [])));
+
+/**
+ * Splits each group of variant values whose occurrences print more than one
+ * shape into a variant per shape (docs/FIGMA_PRINT.md §7), so an occurrence
+ * of another shape is an instance of its own variant, not a frame. The split
+ * is a variant property of the whole component: the part whose presence tells
+ * the two shapes of every split group apart, or else `form`, a shape's
+ * signature. A group keeps its most printed shapes and the component its
+ * derived variants within CONFIG.figma.census; what they leave stays a frame.
+ */
+function splitByShape(entry: KitEntry, groups: readonly Group[], elements: ReadonlyMap<string, RawElement>): { readonly groups: Group[]; readonly property: string | null } {
+  const { shapesPerGroup, derivedPerComponent } = CONFIG.figma.census;
+  let budget = derivedPerComponent;
+  const kept = new Map<Group, string[]>();
+  for (const group of [...groups].sort((a, b) => b.list.length - a.list.length)) {
+    const shapes = shapesOf(group.list).slice(0, Math.min(shapesPerGroup, 1 + budget));
+    budget -= shapes.length - 1;
+    kept.set(group, shapes);
+  }
+  const split = groups.filter((group) => kept.get(group)!.length > 1);
+  if (split.length === 0) return { groups: [...groups], property: null };
+
+  // A part tells two shapes apart when every occurrence of one holds it and no occurrence of the other does.
+  const holding = new Map<Occurrence, Set<string>>(groups.flatMap((group) => group.list.map((occurrence) => [occurrence, partsUnder(occurrence, elements)] as const)));
+  const byShape = (group: Group, signature: string): Occurrence[] => group.list.filter((occurrence) => occurrence.signature === signature);
+  const presence = (list: readonly Occurrence[], part: string): boolean | null => {
+    const held = list.map((occurrence) => holding.get(occurrence)!.has(part));
+    return held.every(Boolean) ? true : held.some(Boolean) ? null : false;
+  };
+  const tells = (part: string): boolean =>
+    split.every((group) => {
+      const shapes = kept.get(group)!;
+      if (shapes.length !== 2) return false;
+      const [a, b] = shapes.map((signature) => presence(byShape(group, signature), part));
+      return a !== null && b !== null && a !== b;
+    });
+  const taken = new Set(entry.axes.map((axis) => axis.name));
+  const candidates = [...new Set(split.flatMap((group) => group.list.flatMap((occurrence) => [...holding.get(occurrence)!])))].sort();
+  const part = candidates.find((one) => tells(one) && !taken.has(localOf(one) ?? one));
+  const property = part ? (localOf(part) ?? part) : taken.has('form') ? 'derived form' : 'form';
+  // A form is named by its signature, so a variant keeps its name while other shapes come and go.
+  const valueOf = (group: Group, signature: string): string => (part ? String(presence(byShape(group, signature), part) ?? false) : signature.slice(0, 6));
+
+  const next: Group[] = [];
+  for (const group of groups) {
+    const shapes = kept.get(group)!;
+    for (const [at, signature] of shapes.entries()) {
+      // What a group leaves of its shapes goes with its most printed one, and is kept as a frame there.
+      const list = group.list.filter((occurrence) => occurrence.signature === signature || (at === 0 && !shapes.includes(occurrence.signature)));
+      next.push({ values: { ...group.values, [property]: valueOf(group, signature) }, list });
+    }
+  }
+  return { groups: next, property };
 }
 
 /** The text property a main's text layer is exposed as. */
@@ -403,6 +531,7 @@ export function census(routes: readonly PlannedRoute[], elements: ReadonlyMap<st
   const components: ComponentSpec[] = [];
   const instances: Record<string, number> = {};
   const reported: Census['frames'] = [];
+  const derived: Census['derived'] = {};
   const mains = new Map<string, VariantSpec>();
 
   for (const entry of dependencyOrder(routes, elements, kit)) {
@@ -436,11 +565,7 @@ export function census(routes: readonly PlannedRoute[], elements: ReadonlyMap<st
     }
 
     // Variants: the axis values, split by viewport only where the viewports draw one variant differently.
-    const modal = (list: readonly Occurrence[]): string => {
-      const counts = new Map<string, number>();
-      for (const occurrence of list) counts.set(occurrence.signature, (counts.get(occurrence.signature) ?? 0) + 1);
-      return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0];
-    };
+    const modal = (list: readonly Occurrence[]): string => shapesOf(list)[0]!;
     const byValues = new Map<string, Occurrence[]>();
     for (const occurrence of found) {
       const id = JSON.stringify(occurrence.values);
@@ -451,21 +576,23 @@ export function census(routes: readonly PlannedRoute[], elements: ReadonlyMap<st
       const narrow = list.filter((one) => one.viewport === 'narrow');
       return wide.length > 0 && narrow.length > 0 && modal(wide) !== modal(narrow);
     });
-    const groups = new Map<string, { values: Record<string, string>; list: Occurrence[] }>();
+    const byGroup = new Map<string, Group>();
     for (const occurrence of found) {
       const values = splitsByViewport ? { ...occurrence.values, viewport: occurrence.viewport } : occurrence.values;
       const id = JSON.stringify(values);
-      const group = groups.get(id) ?? { values, list: [] };
+      const group = byGroup.get(id) ?? { values, list: [] };
       group.list.push(occurrence);
-      groups.set(id, group);
+      byGroup.set(id, group);
     }
+    const { groups, property } = splitByShape(entry, [...byGroup.values()], elements);
+    if (property) derived[entry.name] = property;
 
     const componentKey = `kit:${entry.name}`;
     const variants: VariantSpec[] = [];
     const replacements = new Map<string, NodeSpec>();
     const rootLocal = localOf(entry.root);
-    const single = groups.size === 1;
-    for (const { values, list } of groups.values()) {
+    const single = groups.length === 1;
+    for (const { values, list } of groups) {
       const shape = modal(list);
       const representative = list.find((occurrence) => occurrence.signature === shape)!;
       const variantKey = `${componentKey}:${digest(values)}`;
@@ -484,7 +611,8 @@ export function census(routes: readonly PlannedRoute[], elements: ReadonlyMap<st
       const varying = new Set<string>();
       for (const occurrence of list) {
         if (occurrence.signature !== shape) {
-          reported.push({ component: entry.name, key: occurrence.spec.key, reason: `its shape differs from the ${entry.name} main component` });
+          // Every shape a group keeps has its own variant, so this one is past the census bounds.
+          reported.push({ component: entry.name, key: occurrence.spec.key, reason: `its shape is past the shapes CONFIG.figma.census keeps for a ${entry.name} variant` });
           continue;
         }
         const overrides: OverrideSpec[] = [];
@@ -535,7 +663,7 @@ export function census(routes: readonly PlannedRoute[], elements: ReadonlyMap<st
     };
     components.push({ ...spec, hash: digest(spec) });
   }
-  return { components, routes: routes.map((route, at) => ({ ...route, frame: trees[at]! })), instances, frames: reported };
+  return { components, routes: routes.map((route, at) => ({ ...route, frame: trees[at]! })), instances, frames: reported, derived };
 }
 
 const shiftFacts = (facts: FrameFacts | undefined, [x, y]: readonly [number, number]): FrameFacts | undefined =>
