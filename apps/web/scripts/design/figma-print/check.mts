@@ -1,6 +1,6 @@
 /**
  * The check (docs/FIGMA_PRINT.md §3.4, §9): reads the plan bundle and one
- * print report, writes the verdict of F1 to F8 with its evidence to
+ * print report, writes the verdict of F1 to F9 with its evidence to
  * `<reports>/<revision>/check.md`, and prints a summary.
  *
  * It exits 0 when no line fails, 1 when one does, and 2 when the report and

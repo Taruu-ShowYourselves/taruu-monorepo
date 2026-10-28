@@ -2,11 +2,13 @@
  * The planner (docs/FIGMA_PRINT.md §3.2): the measured raw trees in, the
  * print plan out, as `.figma-print/plans/bundle.json`.
  *
- *   node apps/web/scripts/design/figma-print/plan/index.mts [--routes=/,/about] [--allow-stale]
+ *   node apps/web/scripts/design/figma-print/plan/index.mts [--routes=/,/about] [--allow-stale] [--allow-drift]
  *
  * It refuses trees whose stamped inputs (`inputs.mjs`) differ from the working
  * tree's, trees measured with uncommitted source, and trees from more than one
- * build, unless `--allow-stale` says the caller knows.
+ * build, unless `--allow-stale` says the caller knows. It writes the plan and
+ * exits non-zero when Figma's layout, as modelled, puts a node off its
+ * measured box or cannot hold a sizing (F9), unless `--allow-drift`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,6 +29,7 @@ import { facesOf, TextStyles } from './type.mts';
 const args = process.argv.slice(2);
 const flag = (name: string): string | undefined => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 const allowStale = args.includes('--allow-stale');
+const allowDrift = args.includes('--allow-drift');
 const wanted = flag('routes')?.split(',').filter(Boolean) ?? null;
 
 const fail = (message: string): never => {
@@ -167,3 +170,10 @@ console.log(
     }`,
   ].join('\n')
 );
+
+// F9 (docs/FIGMA_PRINT.md §9): a plan Figma would lay out away from the measurement is not one to print.
+const conflicted = Object.values(conflicts).reduce((sum, n) => sum + n, 0);
+if ((drifted > 0 || conflicted > 0) && !allowDrift) {
+  console.error(`plan: F9 fails, ${drifted} nodes drift and ${conflicted} sizings conflict under Figma's layout; fix the derivation, or pass --allow-drift to print it anyway`);
+  process.exitCode = 1;
+}

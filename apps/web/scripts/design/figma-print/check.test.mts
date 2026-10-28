@@ -15,6 +15,7 @@ import {
   counted,
   instancesLine,
   keysLine,
+  layoutLine,
   orderLine,
   paintsLine,
   repeatLine,
@@ -505,6 +506,25 @@ describe('F8, the print switch round-trips', () => {
 
   it('cannot prove the restore from a report taken on wire', () => {
     assert.equal(run(switchLine, bundle, reportOf([], { units: switched, print: 'wire' })).status, 'UNPROVEN');
+  });
+});
+
+describe('F9, Figma’s layout as modelled holds the measurement', () => {
+  const route = frame(ROUTE, [0, 0, 10, 10]);
+  const planned = (report: Partial<PlanBundle['report']>): PlanBundle => {
+    const bundle = bundleOf(route);
+    return { ...bundle, report: { ...bundle.report, ...report } };
+  };
+
+  it('passes a plan with no drift and no sizing conflict', () => {
+    assert.equal(run(layoutLine, planned({}), reportOf([])).status, 'PASS');
+  });
+
+  it('fails a plan whose layout model drifts or conflicts, naming the nodes', () => {
+    const drifting = run(layoutLine, planned({ drift: { 'design · roster GRID > member': 69 } }), reportOf([]));
+    assert.equal(drifting.status, 'FAIL');
+    assert.ok(JSON.stringify(drifting.evidence).includes('roster GRID > member'));
+    assert.equal(run(layoutLine, planned({ conflicts: { 'wire · hug without content · wrapper': 1 } }), reportOf([])).status, 'FAIL');
   });
 });
 

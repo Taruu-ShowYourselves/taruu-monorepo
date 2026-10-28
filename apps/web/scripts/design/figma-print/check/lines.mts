@@ -8,7 +8,7 @@ import type { Box, ColorRef, FrameSpec, GridTrack, LayoutSpec, NodeSpec, PaintSp
 import { heldOnRoutes } from './census.mts';
 import { indexPlan, isFrameEntry, isInstanceEntry, isTextEntry, subtreeOf, type PlanEntry, type PlanIndex } from './plan-index.mts';
 
-export type LineId = 'F1' | 'F2' | 'F3' | 'F4' | 'F5' | 'F6' | 'F7' | 'F8';
+export type LineId = 'F1' | 'F2' | 'F3' | 'F4' | 'F5' | 'F6' | 'F7' | 'F8' | 'F9';
 export type Status = 'PASS' | 'FAIL' | 'UNPROVEN';
 export type ReportNode = PrintReport['nodes'][number];
 export type ReportUnit = PrintReport['units'][number];
@@ -46,6 +46,7 @@ export const TITLES: Readonly<Record<LineId, string>> = {
   F6: 'Every row reads left to right in plan order, and every grid child sits in its cell',
   F7: 'Printing unchanged plans changes nothing',
   F8: 'The print switch round-trips, wire then design',
+  F9: 'Before printing, the Figma layout model finds no drift and no sizing conflict in either print',
 };
 
 /** The kit parts F2 holds to their measured boxes, beside every instance. */
@@ -512,8 +513,27 @@ export function switchLine({ bundle, report }: Context): Line {
   ]);
 }
 
+// ---------------------------------------------------------------- F9
+
+/** A tally of the plan report as offenders, the largest first. */
+const countsOf = (counts: Readonly<Record<string, number>>): Offender[] =>
+  Object.entries(counts)
+    .sort(([, a], [, b]) => b - a)
+    .map(([key, n]) => ({ key, detail: counted(n, 'node') }));
+
+export function layoutLine({ bundle }: Context): Line {
+  const sum = (counts: Readonly<Record<string, number>>): number => Object.values(counts).reduce((total, n) => total + n, 0);
+  const drift = sum(bundle.report.drift);
+  const conflicts = sum(bundle.report.conflicts);
+  return line('F9', verdict(drift + conflicts > 0, false), [
+    { text: `the plan's layout model puts ${counted(drift, 'node')} off its measured box and finds ${counted(conflicts, 'sizing', 'sizings')} Figma cannot hold` },
+    ...listed('drift, by print, parent layout and node', countsOf(bundle.report.drift)),
+    ...listed('sizing conflicts, by print, conflict and node', countsOf(bundle.report.conflicts)),
+  ]);
+}
+
 // ---------------------------------------------------------------- all
 
-export const LINES: readonly ((context: Context) => Line)[] = [keysLine, boxesLine, textLine, paintsLine, instancesLine, orderLine, repeatLine, switchLine];
+export const LINES: readonly ((context: Context) => Line)[] = [keysLine, boxesLine, textLine, paintsLine, instancesLine, orderLine, repeatLine, switchLine, layoutLine];
 
 export const evaluate = (context: Context): readonly Line[] => LINES.map((check) => check(context));

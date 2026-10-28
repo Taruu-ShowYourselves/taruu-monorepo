@@ -135,7 +135,10 @@ them (`reports.mts`).
   (images and riso fields as placeholders, transforms kept only as boxes), the
   layouts by mode, the frames left without auto layout by reason and part,
   and the drift and sizing conflicts the Figma layout model finds (§5), by
-  print, parent layout and node. The command prints the same summary.
+  print, parent layout and node. The command prints the same summary, and
+  exits non-zero when that model finds any drift or conflict (F9), so the
+  build stops before the plugin carries the plan; `--allow-drift` prints it
+  anyway.
 
 ### 3.3 Print
 
