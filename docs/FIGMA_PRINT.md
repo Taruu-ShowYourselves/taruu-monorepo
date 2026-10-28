@@ -93,17 +93,32 @@ them (`reports.mts`).
   box starts above its glyphs; each text run carries that `lead`, and the
   planner places a text on its line box, not on its glyphs.
 - **Authored tokens.** The matched styles give the declaration behind each
-  bound value. An inherited property declared `inherit` (a reset's
-  `color: inherit`), and a colour declared `currentcolor`, take the parent's
-  declaration; any other property naming `currentcolor` (a hairline border, a
-  tinted background) takes the element's own colour chains.
+  bound value, ranked as the cascade ranks it. The user agent's rules count:
+  one of its declarations (a link's colour, a form control's font) ends
+  inheritance, and any author rule beats it. An important declaration in an
+  earlier layer beats one in a later layer and every unlayered one, and the
+  element's style attribute beats every rule. Only source declarations count,
+  read without the `!important` Chrome keeps in a value, as Chrome lists
+  every longhand it parsed after them, a `var()` shorthand's empty; a
+  shorthand without `var()` gives each side Chrome's own longhand of it, and
+  one with `var()` its own component, as Chrome parses the longhands of a
+  `var()` shorthand from a leading literal alone. An inherited property
+  declared `inherit` (a reset's `color: inherit`) takes the parent's
+  declaration, and one declared `revert` the user agent's, or the parent's
+  where that has none. A colour declared `currentcolor` alone is `inherit`;
+  one mixing `currentcolor` takes the parent's colour chains. Any other
+  property naming `currentcolor` (a hairline border, a tinted background),
+  and a border colour left at its initial `currentcolor`, takes the element's
+  own; one set to `currentcolor` alone takes the colour's binding whole, so
+  the plan reads a mixed colour's share from it.
 - **Declared keywords.** A computed style resolves `auto` margins to the space
   they took, and Chrome reports every inset of a positioned box in px. The
   measure reads the winning declaration of each margin and inset side
   (logical sides resolved by the box's direction) and records the ones that
-  are `auto`: a margin declared so, and an inset declared so, reset to its
-  initial value or not declared at all. A box that is not positioned records
-  no insets, as they apply to nothing else.
+  are `auto`: a margin declared so, the user agent's included (a `dialog`'s),
+  and an inset declared so, reset to its initial value or not declared at
+  all. A box that is not positioned records no insets, as they apply to
+  nothing else.
 - Every raw tree carries the commit, the source paths that differ from it, the
   build's `BUILD_ID`, the viewport, the time, and its inputs (`inputs.mjs`):
   content digests, as the working tree holds them, of the site source the

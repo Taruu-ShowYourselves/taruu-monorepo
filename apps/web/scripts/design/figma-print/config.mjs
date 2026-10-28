@@ -149,11 +149,16 @@ export const KEYWORD_PROPS = {
 /** The keywords KEYWORD_PROPS records; any other declared value is the computed one. */
 export const KEYWORDS = ['auto'];
 
-/** The initial values of KEYWORD_PROPS that are keywords, by physical property: what an undeclared one is. Every inset starts `auto` (CSS Position 3 §3.1). */
-export const INITIAL_KEYWORDS = { top: 'auto', right: 'auto', bottom: 'auto', left: 'auto' };
-
 /** The physical insets, which apply to positioned boxes only (CSS Position 3 §3.1). */
 export const INSETS = ['top', 'right', 'bottom', 'left'];
 
-/** Properties that inherit (CSS Cascade 5 §7.2): one left undeclared, or declared `unset`, takes its parent's declaration. */
+/**
+ * The initial values the cascade reads need, by physical property: what one
+ * declared `initial`, or reset to it, or not declared at all, is. Every inset
+ * starts `auto` (CSS Position 3 §3.1) and every border colour `currentcolor`
+ * (CSS Backgrounds 3 §3.1), which reads the element's own colour.
+ */
+export const INITIAL_VALUES = Object.fromEntries(INSETS.flatMap((side) => [[side, 'auto'], [`border-${side}-color`, 'currentcolor']]));
+
+/** Properties that inherit (CSS Cascade 5 §7.2), besides every custom property: one left undeclared, or declared `unset`, takes its parent's declaration. */
 export const INHERITED = new Set(['color', 'font-size', 'font-family', 'line-height', 'letter-spacing']);
