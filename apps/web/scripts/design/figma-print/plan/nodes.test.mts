@@ -455,3 +455,28 @@ describe('positioned children', () => {
     assert.deepEqual(named(marked({ top: 'auto', right: 'auto', bottom: 'auto', left: 'auto' }), 'mark')[0]?.absolute, { h: 'MAX', v: 'MIN' });
   });
 });
+
+describe('stacking order', () => {
+  const row = (shadow: string): FrameSpec =>
+    plan({
+      box: [0, 0, 150, 20],
+      style: { display: 'flex', 'column-gap': '10px', 'justify-content': 'flex-start' },
+      kids: [item('first', [100, 0, 50, 20], { 'box-shadow': shadow }), item('second', [40, 0, 50, 20])],
+    }).frame;
+
+  it('keeps Figma’s default stacking where no two items’ ink meets', () => {
+    const frame = row('none');
+    assert.ok(frame.layout.mode === 'HORIZONTAL');
+    assert.equal(frame.layout.reverseZ, false);
+  });
+
+  it('paints the earlier item on top where its shadow reaches the next', () => {
+    const frame = row('rgba(0, 0, 0, 0.5) 0px 0px 20px 0px');
+    assert.ok(frame.layout.mode === 'HORIZONTAL');
+    assert.equal(frame.layout.reverseZ, true);
+    assert.deepEqual(
+      frame.children.map((child) => child.name),
+      ['second', 'first']
+    );
+  });
+});

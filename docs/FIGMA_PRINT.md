@@ -178,7 +178,7 @@ each line of §9 with its evidence, next to the report it judged.
 
 | CSS, in a right-to-left box | Figma |
 | --------------------------- | ----- |
-| A flex row | HORIZONTAL auto layout, its in-flow children in physical order, left to right; `itemReverseZIndex` on when that order reverses the DOM, so the DOM-last child still paints on top |
+| A flex row | HORIZONTAL auto layout, its in-flow children in physical order, left to right; `itemReverseZIndex` on when that order reverses the DOM and two children's ink can meet, so the DOM-last child still paints on top. Ink is a layer's box and its descendants', grown by drop shadows, strokes outside the box and a fifth of a text's line (`CONFIG.figma.textOverhang`); a clipping frame or an inline drawing holds its own. Where no two children's ink meets, stacking shows nothing and the row keeps Figma's default |
 | `justify-content` start · end · center · space-between | `primaryAxisAlignItems` MAX · MIN · CENTER · SPACE_BETWEEN |
 | A flex column | VERTICAL auto layout; `align-items` start becomes `counterAxisAlignItems` MAX, and stretch makes the children FILL |
 | A wrapping row | One HORIZONTAL frame per measured line, in a VERTICAL stack: Figma's wrap fills from the left |

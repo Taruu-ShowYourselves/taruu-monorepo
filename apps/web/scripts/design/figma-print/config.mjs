@@ -43,6 +43,12 @@ export const CONFIG = {
     ],
     /** Box tolerance in px (docs/FIGMA_PRINT.md §9). */
     tolerance: 1,
+    /**
+     * How far a text's glyphs may ink past its line box, as a share of its line
+     * height: side bearings and overhanging marks. Stacking order is printed
+     * wherever two layers' ink could meet (docs/FIGMA_PRINT.md §5).
+     */
+    textOverhang: 0.2,
     /** Main-thread work per slice before the plugin yields to the editor. */
     sliceMs: 40,
   },

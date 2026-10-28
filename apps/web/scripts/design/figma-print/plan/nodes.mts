@@ -8,6 +8,7 @@
  * measured geometry is the authority, so a right-to-left page cannot come out
  * mirrored.
  */
+import { CONFIG } from '../config.mjs';
 import { color, colorAt, gradients, hexOf, isClear, isFlat, matrixOf, meanOf, px, shadows, type Gradient } from './css.mts';
 import { isText, type RawBinding, type RawElement, type RawKid, type RawPage, type RawPrintNode, type RawText } from './raw.mts';
 import type { Align, Bound, Box, ColorRef, Constraint, EffectSpec, FrameSpec, GridTrack, LayoutSpec, NodeSpec, PaintSpec, PrintName, Rgba, Sizing, SvgSpec, TextRun, TextSpec, VariableScope, ViewportName } from './schema.mts';
@@ -807,6 +808,44 @@ function overflowSafe(value: string): readonly [string, boolean] {
   return match ? [match[2]!, match[1] === 'safe'] : [value, false];
 }
 
+/** What paints past a layer's own box, top, right, bottom, left: a drop shadow, a stroke outside it, a glyph past its line. */
+function outsetOf(spec: NodeSpec): readonly [number, number, number, number] {
+  if (spec.type === 'TEXT') {
+    const reach = (spec.box[3] / Math.max(1, spec.lines)) * CONFIG.figma.textOverhang;
+    return [reach, reach, reach, reach];
+  }
+  if (spec.type !== 'FRAME') return [0, 0, 0, 0];
+  const share = spec.strokes.length === 0 ? 0 : spec.strokeAlign === 'OUTSIDE' ? 1 : spec.strokeAlign === 'CENTER' ? 0.5 : 0;
+  const stroke = (spec.strokeWeights ?? []).map((weight) => weight.value * share);
+  const shadows = (spec.effects ?? []).filter((effect) => effect.type === 'DROP_SHADOW');
+  const cast = (side: number, toward: (effect: EffectSpec) => number): number => Math.max(stroke[side] ?? 0, ...shadows.map((effect) => Math.max(0, effect.radius + effect.spread + toward(effect))));
+  return [cast(0, (effect) => -effect.offset[1]), cast(1, (effect) => effect.offset[0]), cast(2, (effect) => effect.offset[1]), cast(3, (effect) => -effect.offset[0])];
+}
+
+/**
+ * Where a layer can paint, as far as the plan knows: its box and its
+ * descendants', each grown by what paints past it. A clipping frame holds its
+ * descendants to its box, and an inline drawing clips to its own.
+ */
+function inkOf(spec: NodeSpec): Box {
+  const [top, right, bottom, left] = outsetOf(spec);
+  let x0 = spec.abs[0] - left;
+  let y0 = spec.abs[1] - top;
+  let x1 = spec.abs[0] + spec.abs[2] + right;
+  let y1 = spec.abs[1] + spec.abs[3] + bottom;
+  if (spec.type === 'FRAME' && !spec.clips) {
+    for (const child of spec.children) {
+      const [x, y, w, h] = inkOf(child);
+      [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x + w), Math.max(y1, y + h)];
+    }
+  }
+  return [x0, y0, x1 - x0, y1 - y0];
+}
+
+/** Whether any two of a set of boxes overlap by more than the layout tolerance. */
+const anyMeet = (boxes: readonly Box[]): boolean =>
+  boxes.some((a, at) => boxes.slice(at + 1).some((b) => a[0] < b[0] + b[2] - FIT && b[0] < a[0] + a[2] - FIT && a[1] < b[1] + b[3] - FIT && b[1] < a[1] + a[3] - FIT));
+
 /**
  * The child list of an auto layout frame: in-flow children in their physical
  * order, the rest placed by paint order around them. With `reverseZ` the
@@ -1004,7 +1043,8 @@ function solveLine(
     children.push(node);
   }
   const domOrder = [...items].sort((a, b) => a.order - b.order);
-  const reversed = ordered.length > 1 && ordered.every((item, at) => item === domOrder[domOrder.length - 1 - at]);
+  // Paint order shows only where two items' ink meets; elsewhere the line keeps Figma's default stacking.
+  const reversed = ordered.length > 1 && ordered.every((item, at) => item === domOrder[domOrder.length - 1 - at]) && anyMeet(children.map(inkOf));
   return {
     layout: { mode: row ? 'HORIZONTAL' : 'VERTICAL', padding, gap, primary: autos > 0 ? startAlign : primary, counter, strokesIncluded, reverseZ: reversed },
     children,
