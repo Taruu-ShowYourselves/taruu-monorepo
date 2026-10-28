@@ -88,7 +88,7 @@ export async function printTextStyles(specs: readonly TextStyleSpec[], run: Run)
     run.library.textStyles.set(spec.key, style);
     run.library.styleKeys.set(style.id, spec.key);
   }
-  prune(found, new Set(specs.map((spec) => spec.key)), tally);
+  if (run.bundle.complete) prune(found, new Set(specs.map((spec) => spec.key)), tally);
   return tally.edits > 0 ? 'built' : 'unchanged';
 }
 
@@ -114,6 +114,6 @@ export async function printEffectStyles(specs: readonly EffectStyleSpec[], run: 
     );
     run.library.effectStyles.set(spec.key, style);
   }
-  prune(found, new Set(specs.map((spec) => spec.key)), tally);
+  if (run.bundle.complete) prune(found, new Set(specs.map((spec) => spec.key)), tally);
   return tally.edits > 0 ? 'built' : 'unchanged';
 }

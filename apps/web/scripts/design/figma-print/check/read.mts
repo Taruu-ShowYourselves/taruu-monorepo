@@ -25,6 +25,7 @@ function bundleProblem(value: unknown): string | null {
   if (!isFields(value)) return 'the bundle is not a JSON object';
   if (value['protocol'] !== PROTOCOL) return `the bundle speaks protocol ${JSON.stringify(value['protocol'])}, not ${PROTOCOL}`;
   if (typeof value['revision'] !== 'string') return 'the bundle names no revision';
+  if (typeof value['complete'] !== 'boolean') return 'the bundle does not say whether it is complete';
   const file = value['file'];
   if (!isFields(file) || typeof file['fileKey'] !== 'string' || typeof file['tolerance'] !== 'number') return 'the bundle has no file settings';
   const lists = ['collections', 'prints', 'textStyles', 'components', 'routes'].filter((name) => !isList(value[name]));
@@ -39,6 +40,7 @@ function printProblem(value: unknown): string | null {
   if (envelope !== null) return envelope;
   if (!isFields(value)) return 'the report is not a JSON object';
   if (value['print'] !== 'design' && value['print'] !== 'wire') return 'the report names no print';
+  if (typeof value['printer'] !== 'string') return 'the report names no printer';
   const { units, nodes, errors } = value;
   if (!isList(units) || !isList(nodes) || !isList(errors)) return 'the report lacks its units, nodes or errors';
   const text = (item: Fields, ...names: readonly string[]): boolean => names.every((name) => typeof item[name] === 'string');

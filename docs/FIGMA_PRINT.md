@@ -161,8 +161,10 @@ the network. Hot reload restarts the plugin whenever the bundle is rebuilt.
    waits on the page a person is looking at; a route frame whose hash changed
    takes the old one's place once it printed, and a print that stops leaves
    its half-built nodes only in the draft, which the next print removes.
-   Keyed nodes no plan names are pruned. A node without a key belongs to a
-   person and is never touched. Each unit root and main carries its own node
+   Keyed nodes no plan names are pruned, when the plan is complete: a
+   partial plan (a `--routes` subset, or a route not measured) carries the
+   library of its routes only, so a print of it prunes nothing. A node
+   without a key belongs to a person and is never touched. Each unit root and main carries its own node
    id; Figma copies the entries with a node, so a copy a person makes carries
    another node's id, and the print releases it to them (every entry
    cleared) instead of removing it. The document records the print the file
@@ -186,8 +188,8 @@ the network. Hot reload restarts the plugin whenever the bundle is rebuilt.
    component keeps its sizing modes and layout, which every instance
    inherits: what still misses there is an error, so the component prints
    again. Each fallback is reported with its key.
-5. **Report.** The report (keys, boxes, fallbacks, missing fonts, throws)
-   shows in the plugin's panel, and goes to the receiver with a PNG of each
+5. **Report.** The report (the printer's stamp, keys, boxes, fallbacks,
+   missing fonts, throws) shows in the plugin's panel, and goes to the receiver with a PNG of each
    route frame when the receiver is reachable. A receiver that is not
    reachable never fails a print.
 
@@ -429,7 +431,7 @@ The tolerance is 1 px.
 | F4 | No fill, stroke or text colour is a raw value unless the plan marks it as measured-only, and every text node carries a text style |
 | F5 | The instances per component equal the census less the reported frames, and none is detached |
 | F6 | Every row's children read right to left in DOM order, and every grid child sits in the column its box gives |
-| F7 | Printing unchanged plans changes nothing |
+| F7 | Printing unchanged plans with an unchanged printer changes nothing, against the newest earlier print of the revision by that printer |
 | F8 | The print switch round-trips: wire, then design, restores every alias |
 | F9 | Before printing, the Figma layout model (§5) finds no drift and no sizing conflict in either print |
 

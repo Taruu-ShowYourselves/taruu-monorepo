@@ -27,6 +27,7 @@ function problemOf(value: unknown, fileKey: string | undefined): string | null {
   if (!isFields(value)) return 'the plan is not a JSON object';
   if (value.protocol !== PROTOCOL) return `the plan speaks protocol ${JSON.stringify(value.protocol)}, and this plugin ${String(PROTOCOL)}`;
   if (typeof value.revision !== 'string' || value.revision === '') return 'the plan names no revision';
+  if (typeof value.complete !== 'boolean') return 'the plan does not say whether it is complete';
   const file = fileProblem(value.file);
   if (file !== null) return file;
   const missing = LISTS.filter((name) => !Array.isArray(value[name]));

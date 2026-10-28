@@ -9,7 +9,7 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { pngPath, previousName, reportNames, reportProblem, reportStamp, safeName, segmentOf, stampOf, writeAtomic } from './reports.mts';
+import { earlierNames, pngPath, reportNames, reportProblem, reportStamp, safeName, segmentOf, stampOf, writeAtomic } from './reports.mts';
 
 describe('safe names', () => {
   it('keeps [A-Za-z0-9_-], replaces the rest, and adds a hash of the key', () => {
@@ -48,11 +48,11 @@ describe('stamps', () => {
     assert.equal(reportStamp(undefined, arrived), '20261028T160000.000Z');
   });
 
-  it('finds the newest report filed before a print started', () => {
+  it('lists the reports filed before a print started, newest first', () => {
     const names = ['20261028T150000.000Z.json', 'check.md', 'png', '20261028T140000.000Z.json', '20261028T160000.000Z.json', 'latest.json', '20261028T155959.999Z.json.0a.partial'];
     assert.deepEqual(reportNames(names), ['20261028T140000.000Z.json', '20261028T150000.000Z.json', '20261028T160000.000Z.json']);
-    assert.equal(previousName(names, '20261028T160000.000Z'), '20261028T150000.000Z.json');
-    assert.equal(previousName(names, '20261028T140000.000Z'), null);
+    assert.deepEqual(earlierNames(names, '20261028T160000.000Z'), ['20261028T150000.000Z.json', '20261028T140000.000Z.json']);
+    assert.deepEqual(earlierNames(names, '20261028T140000.000Z'), []);
   });
 });
 

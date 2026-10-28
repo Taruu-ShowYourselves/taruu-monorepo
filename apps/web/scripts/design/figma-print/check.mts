@@ -18,7 +18,7 @@ import { bundleOf, printOf, type Read } from './check/read.mts';
 import { markdownOf, summaryOf, tallyOf } from './check/render.mts';
 import { CONFIG } from './config.mjs';
 import type { PrintReport } from './plan/schema.mts';
-import { checkPath, latestPath, previousName, revisionDir, stampOf, writeAtomic } from './reports.mts';
+import { checkPath, earlierNames, latestPath, revisionDir, stampOf, writeAtomic } from './reports.mts';
 
 const USAGE = 'usage: node apps/web/scripts/design/figma-print/check.mts [report.json]';
 
@@ -58,17 +58,21 @@ function targetOf(argv: readonly string[]): Read<string> {
   }
 }
 
-/** The report of the print before this one at the same revision, and where it was filed, or null. */
+/**
+ * The report of the newest print before this one at the same revision by the
+ * same printer, and where it was filed, or null. Another printer prints every
+ * unit again by design, so only a print by this one proves F7.
+ */
 async function previousOf(report: PrintReport): Promise<{ readonly report: PrintReport; readonly file: string } | null> {
   const stamp = stampOf(report.startedAt);
   if (stamp === null) return null;
   const directory = revisionDir(CONFIG.paths.reports, report.revision);
-  const name = previousName(await readdir(directory).catch(() => []), stamp);
-  if (name === null) return null;
-  const file = path.join(directory, name);
-  const earlier = await readAs(file, printOf);
-  if (earlier.ok) return { report: earlier.value, file };
-  console.warn(`check: F7 compares with no earlier print, since ${earlier.error}`);
+  for (const name of earlierNames(await readdir(directory).catch(() => []), stamp)) {
+    const file = path.join(directory, name);
+    const earlier = await readAs(file, printOf);
+    if (!earlier.ok) console.warn(`check: F7 passes over ${name}, since ${earlier.error}`);
+    else if (earlier.value.printer === report.printer) return { report: earlier.value, file };
+  }
   return null;
 }
 

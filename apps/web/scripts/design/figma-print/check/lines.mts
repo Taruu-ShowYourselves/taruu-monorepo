@@ -44,7 +44,7 @@ export const TITLES: Readonly<Record<LineId, string>> = {
   F4: 'No paint is raw unless the plan measured its colour, and every text node carries its text style',
   F5: 'The instances per variant equal the census less the reported frames, and none is detached',
   F6: 'Every row reads left to right in plan order, and every grid child sits in its cell',
-  F7: 'Printing unchanged plans changes nothing',
+  F7: 'Printing unchanged plans with an unchanged printer changes nothing',
   F8: 'The print switch round-trips, wire then design',
   F9: 'Before printing, the Figma layout model finds no drift and no sizing conflict in either print',
 };
@@ -64,7 +64,7 @@ const EPSILON = 1e-6;
 export interface Context {
   readonly bundle: PlanBundle;
   readonly report: PrintReport;
-  /** The report of the print before this one at the same revision, when there was one. */
+  /** The report of the print before this one at the same revision by the same printer, when there was one. */
   readonly previous: PrintReport | null;
   readonly plan: PlanIndex;
   /** The first report node of each key. */
@@ -478,7 +478,7 @@ export function orderLine({ plan, printed, tolerance }: Context): Line {
 const unitOf = (unit: ReportUnit): string => `${unit.kind} ${unit.key}`;
 
 export function repeatLine({ report, previous }: Context): Line {
-  if (!previous) return line('F7', 'UNPROVEN', [{ text: 'no earlier print of this revision to compare with; printing the same plans again proves it' }]);
+  if (!previous) return line('F7', 'UNPROVEN', [{ text: 'no earlier print of this revision by this printer to compare with; printing the same plans again proves it' }]);
   const before = new Map(previous.units.map((unit) => [unitOf(unit), unit.status] as const));
   const content = report.units.filter((unit) => !RUN_UNITS.has(unit.kind));
   const changed: Offender[] = [];

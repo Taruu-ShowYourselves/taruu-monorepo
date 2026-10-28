@@ -110,6 +110,7 @@ const censusOf = (instances: Readonly<Record<string, number>> = {}, frames: Plan
 const bundleOf = (route: FrameSpec, extra: Partial<PlanBundle> = {}): PlanBundle => ({
   protocol: 1,
   revision: 'r1',
+  complete: true,
   stamp: { commit: 'c0ffee', buildId: null, measuredAt: '2026-10-28T09:00:00.000Z', base: 'http://localhost:3602' },
   file: { fileKey: 'F', pages: [], tolerance: 1, sliceMs: 40, receiver: 'http://localhost:4719' },
   collections: [],
@@ -140,6 +141,7 @@ const all = (...specs: readonly NodeSpec[]): Printed[] => specs.map((spec) => at
 const reportOf = (nodes: readonly Printed[], extra: Partial<PrintReport> = {}): PrintReport => ({
   protocol: 1,
   revision: 'r1',
+  printer: 'p1',
   fileKey: 'F',
   print: 'design',
   startedAt: '2026-10-28T10:00:00.000Z',

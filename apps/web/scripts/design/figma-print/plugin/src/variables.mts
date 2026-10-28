@@ -49,6 +49,8 @@ export interface VariablesContext {
   readonly switched: ReadonlySet<string>;
   readonly library: Library;
   readonly journal: Journal;
+  /** Whether the plan is complete: a partial one removes no variable. */
+  readonly complete: boolean;
 }
 
 /** Counts the edits a unit makes, so an unchanged unit reports so. */
@@ -185,7 +187,7 @@ export function printCollection(spec: CollectionSpec, scope: VariablesContext): 
   }
   const named = new Set(spec.variables.map((variable) => variable.key));
   for (const variable of scope.file.allVariables) {
-    if (variable.variableCollectionId !== collection.id || !isKeyed(variable) || named.has(keyOf(variable))) continue;
+    if (!scope.complete || variable.variableCollectionId !== collection.id || !isKeyed(variable) || named.has(keyOf(variable))) continue;
     if (scope.file.variables.get(keyOf(variable)) === variable) scope.file.variables.delete(keyOf(variable));
     variable.remove();
     tally.edits += 1;

@@ -114,6 +114,7 @@ for (const print of CONFIG.prints as PrintName[]) {
 
 const body: Omit<PlanBundle, 'revision'> = {
   protocol: PROTOCOL,
+  complete: wanted === null && pages.length === routes.length * viewports.length,
   stamp: { commit: pages[0]!.stamp.commit, buildId: pages[0]!.stamp.buildId, measuredAt: latest, base: pages[0]!.stamp.base },
   file: {
     fileKey: CONFIG.figma.fileKey,
@@ -155,7 +156,7 @@ const variables = library.collections.reduce((sum, collection) => sum + collecti
 const instanceCount = Object.values(kit.instances).reduce((sum, value) => sum + value, 0);
 console.log(
   [
-    `plan ${bundle.revision} -> ${path.relative(APP, out)} (${(fs.statSync(out).size / 1e6).toFixed(1)} MB)`,
+    `plan ${bundle.revision} -> ${path.relative(APP, out)} (${(fs.statSync(out).size / 1e6).toFixed(1)} MB)${bundle.complete ? '' : ', partial: a print of it prunes nothing'}`,
     `  routes ${routeSpecs.length}: ${routeSpecs.map((route) => `${route.route} ${route.viewport} ${count(route.frame)} nodes`).join(', ')}`,
     `  variables ${variables} (${library.prints.length} switch by print), text styles ${styles.styles.length}, fonts ${styles.fonts.map((font) => `${font.family} ${font.weight}`).join(', ')}`,
     `  components ${kit.components.length}, variants ${kit.components.reduce((sum, component) => sum + component.variants.length, 0)}, instances ${instanceCount}, kept as frames ${kit.frames.length}`,

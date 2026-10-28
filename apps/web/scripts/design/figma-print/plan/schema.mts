@@ -349,6 +349,12 @@ export interface PlanReport {
 export interface PlanBundle {
   readonly protocol: number;
   readonly revision: string;
+  /**
+   * Whether the plan names every route at every viewport. A partial plan (a
+   * `--routes` subset, or a route not measured) carries the library of the
+   * routes it names only, so a print of it prunes nothing.
+   */
+  readonly complete: boolean;
   readonly stamp: { readonly commit: string; readonly buildId: string | null; readonly measuredAt: string; readonly base: string };
   readonly file: FileSpec;
   readonly collections: readonly CollectionSpec[];
@@ -367,6 +373,8 @@ export interface PrintReport {
   readonly protocol: number;
   /** The plan revision printed. */
   readonly revision: string;
+  /** The printer's stamp: a digest of the plugin's main thread and settings as built. A unit prints again when it changes. */
+  readonly printer: string;
   readonly fileKey: string | null;
   /** The print the file shows when the report was taken. */
   readonly print: PrintName;

@@ -186,8 +186,8 @@ function setOf(spec: ComponentSpec, mains: readonly ComponentNode[], existing: R
   const page = pageOf(run.pages, ROLE);
   const set = existing?.type === 'COMPONENT_SET' ? existing : figma.combineAsVariants(mains, sectionFor(page, ROLE, spec.group));
   for (const main of mains) if (main.parent !== set) set.appendChild(main);
-  // A keyed variant no main is now is one the plan dropped; a person's copy was released before.
-  for (const child of [...set.children]) if (child.type === 'COMPONENT' && !mains.includes(child) && keyOf(child) !== '' && !isCopy(child)) child.remove();
+  // A keyed variant no main is now is one the plan dropped, unless the plan is partial; a person's copy was released before.
+  if (run.bundle.complete) for (const child of [...set.children]) if (child.type === 'COMPONENT' && !mains.includes(child) && keyOf(child) !== '' && !isCopy(child)) child.remove();
   set.name = spec.name;
   layoutVariants(set, mains, run, spec.key);
   return set;
@@ -260,8 +260,9 @@ async function printComponent(spec: ComponentSpec, stage: Stage): Promise<UnitSt
   return 'built';
 }
 
-/** Keyed roots and mains no planned component prints: each removed as a unit of its own. */
+/** Keyed roots and mains no planned component prints: each removed as a unit of its own, when the plan is complete. */
 async function pruneComponents(page: PageNode, stage: Stage, units: Units): Promise<void> {
+  if (!stage.run.bundle.complete) return;
   const planned = new Set(stage.run.bundle.components.map((spec) => spec.key));
   const variants = new Set(stage.run.bundle.components.flatMap((spec) => spec.variants.map((variant) => variant.key)));
   for (const node of carrying(page, ENTRY.kind)) {

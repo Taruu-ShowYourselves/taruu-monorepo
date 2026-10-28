@@ -85,9 +85,10 @@ async function printStages(run: Run, units: Units, trip: readonly PrintName[]): 
     switched: switchedOf(bundle),
     library: run.library,
     journal,
+    complete: bundle.complete,
   };
   for (const collection of bundle.collections) await units.run('variables', collection.key, () => printCollection(collection, context));
-  for (const stray of strayCollections(bundle.collections, context)) await units.run('variables', keyOf(stray), () => pruneCollection(stray, context));
+  if (bundle.complete) for (const stray of strayCollections(bundle.collections, context)) await units.run('variables', keyOf(stray), () => pruneCollection(stray, context));
 
   let ended: UnitStatus = 'failed';
   for (const step of trip) {

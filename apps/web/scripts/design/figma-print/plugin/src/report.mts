@@ -11,6 +11,7 @@ import type { Journal, NodeRecord } from './journal.mts';
 import { ENTRY, keyOf, printedBy, read } from './keys.mts';
 import { isRaw } from './paint.mts';
 import { absoluteBox, relativeTo } from './selfcheck.mts';
+import { SETTINGS } from './settings.mts';
 
 /** The raw paints of a node's own fills and strokes; a text's by its styled segments. */
 function ownRaw(node: SceneNode): number {
@@ -94,6 +95,7 @@ export interface Reported {
 export const reportOf = ({ bundle, print, journal }: Reported, startedAt: string, nodes: readonly NodeRecord[]): PrintReport => ({
   protocol: PROTOCOL,
   revision: bundle.revision,
+  printer: SETTINGS.printer,
   fileKey: figma.fileKey ?? null,
   print,
   startedAt,

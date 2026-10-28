@@ -64,11 +64,11 @@ export const reportStamp = (startedAt: unknown, arrived: Date): string => (typeo
 export const reportNames = (names: readonly string[]): readonly string[] =>
   names.filter((name) => name.endsWith(REPORT) && STAMP.test(name.slice(0, -REPORT.length))).toSorted();
 
-/** The newest report filed before `stamp`: the print before the one that started then. */
-export const previousName = (names: readonly string[], stamp: string): string | null =>
+/** The reports filed before `stamp`, newest first: the prints before the one that started then. */
+export const earlierNames = (names: readonly string[], stamp: string): readonly string[] =>
   reportNames(names)
     .filter((name) => name.slice(0, -REPORT.length) < stamp)
-    .at(-1) ?? null;
+    .toReversed();
 
 type Fields = Readonly<Record<string, unknown>>;
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);

@@ -108,9 +108,10 @@ export async function printRoutes(run: Run, roots: ReadonlyMap<string, Root>, un
   } finally {
     if (!draft.removed) draft.remove();
   }
+  // A partial plan leaves the routes it does not name as they are.
   const planned = new Set(run.bundle.routes.map((route) => route.key));
   for (const [key, frame] of [...stage.frames]) {
-    if (planned.has(key)) continue;
+    if (planned.has(key) || !run.bundle.complete) continue;
     await units.run('route', key, () => {
       frame.remove();
       stage.frames.delete(key);
