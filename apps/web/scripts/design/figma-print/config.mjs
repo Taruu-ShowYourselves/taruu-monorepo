@@ -1,0 +1,134 @@
+/**
+ * The one table the Figma print's stages read (docs/FIGMA_PRINT.md §3): the
+ * measure script, the planner, the receiver and the plugin bundle all take
+ * their settings from here, so no stage carries its own copy.
+ */
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+/** apps/web */
+export const APP = path.resolve(HERE, '../../..');
+/**
+ * Build output of every stage (gitignored). `FIGMA_PRINT_OUT` moves the whole
+ * tree, so a test or a second pipeline runs every stage against its own.
+ */
+export const OUT = process.env.FIGMA_PRINT_OUT?.trim() ? path.resolve(process.env.FIGMA_PRINT_OUT) : path.join(APP, '.figma-print');
+const PLANS = path.join(OUT, 'plans');
+
+export const CONFIG = {
+  /** The HEAD production build the measure stage reads (docs/FIGMA_PRINT.md §10). */
+  base: 'http://localhost:3602',
+  /** Both sides of the one breakpoint (60rem). */
+  viewports: [
+    { name: 'wide', width: 1440, height: 900 },
+    { name: 'narrow', width: 390, height: 844 },
+  ],
+  prints: ['design', 'wire'],
+  /** The stage every bento page prints inside. */
+  root: '[data-print]',
+  /** How long a page's layout must hold still before it is read, and the most the script waits for that. */
+  settle: { quietMs: 1500, maxMs: 20_000, pollMs: 250 },
+  /** CDP requests in flight at once. */
+  cdpBatch: 64,
+  /** The receiver, on loopback only; it reads a request body up to `bodyLimit` bytes, which a PNG of the tallest route frame fits. */
+  receiver: { host: 'localhost', port: 4719, holdMs: 25_000, bodyLimit: 64 * 1024 * 1024 },
+  /** The Figma file the plugin may print into, and its pages by role (docs/FIGMA_PRINT.md §8). */
+  figma: {
+    fileKey: 'OAjf2lk86lCosGpu1QYrBs',
+    namespace: 'taruu',
+    pages: [
+      { role: 'design-system', name: 'Design system', adopt: '0:1' },
+      { role: 'site', name: 'Site', adopt: '5:3' },
+    ],
+    /** Box tolerance in px (docs/FIGMA_PRINT.md §9). */
+    tolerance: 1,
+    /** Main-thread work per slice before the plugin yields to the editor. */
+    sliceMs: 40,
+  },
+  paths: {
+    raw: path.join(OUT, 'raw'),
+    plans: PLANS,
+    /** The plan bundle: the planner writes it, the plugin carries it, the receiver and the check read it. */
+    bundle: path.join(PLANS, 'bundle.json'),
+    reports: path.join(OUT, 'reports'),
+    kit: path.join(OUT, 'kit.json'),
+    plugin: path.join(HERE, 'plugin'),
+  },
+};
+
+/** The computed properties the walker reads for every element. */
+export const STYLE_PROPS = [
+  'display', 'position', 'top', 'right', 'bottom', 'left', 'z-index', 'float', 'box-sizing',
+  'flex-direction', 'flex-wrap', 'justify-content', 'align-items', 'align-content', 'align-self', 'justify-items', 'justify-self',
+  'flex-grow', 'flex-shrink', 'flex-basis', 'order', 'row-gap', 'column-gap',
+  'grid-template-columns', 'grid-template-rows', 'grid-column-start', 'grid-column-end', 'grid-row-start', 'grid-row-end', 'grid-auto-flow',
+  'width', 'height', 'min-width', 'max-width',
+  'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+  'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+  'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
+  'border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style',
+  'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
+  'border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius',
+  'overflow-x', 'overflow-y', 'clip-path',
+  'background-color', 'background-image', 'background-size', 'background-position', 'background-repeat',
+  'box-shadow', 'opacity', 'visibility', 'mix-blend-mode', 'filter', 'backdrop-filter', 'transform', 'object-fit',
+  'color', 'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing',
+  'text-align', 'text-transform', 'text-decoration-line', 'white-space', 'direction', 'unicode-bidi',
+  'font-variant-numeric', '-webkit-line-clamp', 'text-overflow', 'text-wrap-style', 'vertical-align',
+];
+
+/** The computed properties read for an input's placeholder. */
+export const PLACEHOLDER_PROPS = ['color', 'font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'opacity'];
+
+/**
+ * The properties whose authored token the measure stage resolves, each with
+ * the declarations that can set it, most specific first. A box side or corner
+ * is written once, by its logical name: cascade.mjs maps it onto the physical
+ * side each element's own direction gives it, so a left-to-right island (a
+ * phone number, an e-mail field) resolves its own sides. `color` comes first,
+ * since a `currentcolor` in any later property reads its chains.
+ */
+export const BOUND_PROPS = {
+  color: ['color'],
+  'background-color': ['background-color', 'background'],
+  'background-image': ['background-image', 'background'],
+  'box-shadow': ['box-shadow'],
+  'font-size': ['font-size', 'font'],
+  'font-family': ['font-family', 'font'],
+  'line-height': ['line-height', 'font'],
+  'letter-spacing': ['letter-spacing'],
+  'row-gap': ['row-gap', 'gap', 'grid-row-gap', 'grid-gap'],
+  'column-gap': ['column-gap', 'gap', 'grid-column-gap', 'grid-gap'],
+  'padding-block-start': ['padding-block-start', 'padding-block', 'padding'],
+  'padding-block-end': ['padding-block-end', 'padding-block', 'padding'],
+  'padding-inline-start': ['padding-inline-start', 'padding-inline', 'padding'],
+  'padding-inline-end': ['padding-inline-end', 'padding-inline', 'padding'],
+  'border-block-start-color': ['border-block-start-color', 'border-block-color', 'border-block-start', 'border-block', 'border-color', 'border'],
+  'border-block-end-color': ['border-block-end-color', 'border-block-color', 'border-block-end', 'border-block', 'border-color', 'border'],
+  'border-inline-start-color': ['border-inline-start-color', 'border-inline-color', 'border-inline-start', 'border-inline', 'border-color', 'border'],
+  'border-inline-end-color': ['border-inline-end-color', 'border-inline-color', 'border-inline-end', 'border-inline', 'border-color', 'border'],
+  'border-block-start-width': ['border-block-start-width', 'border-block-width', 'border-block-start', 'border-block', 'border-width', 'border'],
+  'border-start-start-radius': ['border-start-start-radius', 'border-radius'],
+  'border-start-end-radius': ['border-start-end-radius', 'border-radius'],
+  'border-end-start-radius': ['border-end-start-radius', 'border-radius'],
+  'border-end-end-radius': ['border-end-end-radius', 'border-radius'],
+};
+
+/**
+ * The properties whose declared keyword the plan needs where the computed
+ * value resolves it away, with the declarations that can set each, as in
+ * BOUND_PROPS: an `auto` margin takes a flex line's free space.
+ */
+export const KEYWORD_PROPS = {
+  'margin-block-start': ['margin-block-start', 'margin-block', 'margin'],
+  'margin-block-end': ['margin-block-end', 'margin-block', 'margin'],
+  'margin-inline-start': ['margin-inline-start', 'margin-inline', 'margin'],
+  'margin-inline-end': ['margin-inline-end', 'margin-inline', 'margin'],
+};
+
+/** The keywords KEYWORD_PROPS records; any other declared value is the computed one. */
+export const KEYWORDS = ['auto'];
+
+/** Properties that inherit (CSS Cascade 5 §7.2): one left undeclared, or declared `unset`, takes its parent's declaration. */
+export const INHERITED = new Set(['color', 'font-size', 'font-family', 'line-height', 'letter-spacing']);
