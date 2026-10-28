@@ -6,7 +6,7 @@
  */
 import { err, ok, type Result } from 'neverthrow';
 import type { FileSpec } from '../../plan/schema.mts';
-import { attemptSync } from './failure.mts';
+import { attempt, attemptSync } from './failure.mts';
 import { ENTRY, read, write } from './keys.mts';
 
 export type PageSpec = FileSpec['pages'][number];
@@ -35,8 +35,7 @@ async function pageFor(spec: PageSpec): Promise<Result<PageNode, string>> {
   });
 }
 
-/** Every page the plan writes, loaded; the first page that cannot be had stops the print. */
-export async function preparePages(file: FileSpec): Promise<Result<Pages, string>> {
+async function pagesFor(file: FileSpec): Promise<Result<Pages, string>> {
   const pages = new Map<Role, PageNode>();
   for (const spec of file.pages) {
     const page = await pageFor(spec);
@@ -45,6 +44,13 @@ export async function preparePages(file: FileSpec): Promise<Result<Pages, string
     pages.set(spec.role, page.value);
   }
   return ok(pages);
+}
+
+/** Every page the plan writes, loaded; the first page that cannot be had stops the print, a page Figma refuses to find or load among them. */
+export async function preparePages(file: FileSpec): Promise<Result<Pages, string>> {
+  return attempt(() => pagesFor(file))
+    .mapErr((message) => `the pages the plan writes could not be had: ${message}`)
+    .andThen((pages) => pages);
 }
 
 /** A role's page; preflight proved every role the plan names has one. */

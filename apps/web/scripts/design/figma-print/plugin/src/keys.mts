@@ -16,7 +16,7 @@ export const ENTRY = {
   kind: 'kind',
   /** The kit part a node prints. */
   part: 'part',
-  /** A unit root's plan hash, written once the unit printed clean. */
+  /** A unit root's plan hash under the printer that printed it, written once the unit printed clean. */
   hash: 'hash',
   /** A unit root's stamp of the components it instantiates, as printed. */
   deps: 'deps',
@@ -26,6 +26,8 @@ export const ENTRY = {
   print: 'print',
   /** A component's kit export and source file. */
   source: 'source',
+  /** A unit root's or a main's own node id: a copy a person makes carries the entries, and so another node's id. */
+  id: 'id',
 } as const;
 
 export type Entry = (typeof ENTRY)[keyof typeof ENTRY];
@@ -38,6 +40,8 @@ export const KIND = {
   /** A variant inside a component set. */
   variant: 'variant',
   section: 'section',
+  /** Where a print builds on its page (canvas.mts): left only by a print that never finished. */
+  draft: 'draft',
 } as const;
 
 export type Kind = (typeof KIND)[keyof typeof KIND];
@@ -79,4 +83,57 @@ export const carrying = (root: ChildrenMixin, entry: Entry): SceneNode[] =>
 export function printedBy(root: SceneNode & ChildrenMixin, unit: string): readonly SceneNode[] {
   const own = read(root, ENTRY.unit) === unit ? [root] : [];
   return [...own, ...carrying(root, ENTRY.unit).filter((node) => read(node, ENTRY.unit) === unit)];
+}
+
+/** Records a unit root's or a main's own id on it. */
+export const stampId = (node: SceneNode): void => {
+  write(node, ENTRY.id, node.id);
+};
+
+const carriesOwnId = (node: SceneNode): boolean => read(node, ENTRY.id) === node.id;
+
+/** Whether a node is a person's copy of one the plugin printed: Figma copies its entries with it, the id among them, which is then another node's. */
+export const isCopy = (node: SceneNode): boolean => read(node, ENTRY.id) !== '' && !carriesOwnId(node);
+
+/** The node that prints each key, and the copies of it a person made. */
+export interface Printed<Node extends SceneNode> {
+  readonly printed: Map<string, Node>;
+  readonly copies: readonly Node[];
+}
+
+/**
+ * Sorts the nodes that carry a key into the one that prints it and copies: a
+ * node that carries its own id prints its key, and on a page printed before
+ * ids were, the first one does. Each other node is a copy.
+ */
+export function printedOnes<Node extends SceneNode>(nodes: readonly Node[], keyOfNode: (node: Node) => string): Printed<Node> {
+  const printed = new Map<string, Node>();
+  const copies: Node[] = [];
+  for (const node of nodes) {
+    const key = keyOfNode(node);
+    const held = printed.get(key);
+    if (isCopy(node) || (held && (carriesOwnId(held) || !carriesOwnId(node)))) copies.push(node);
+    else {
+      if (held) copies.push(held);
+      printed.set(key, node);
+    }
+  }
+  return { printed, copies };
+}
+
+/** Hands a copy to the person who made it: every entry cleared, on it and on every main inside it, so no print finds it again; nothing of it is removed. */
+export function release(node: SceneNode): void {
+  const mains = 'findAllWithCriteria' in node ? node.findAllWithCriteria({ types: ['COMPONENT'] }) : [];
+  for (const one of [node, ...mains]) for (const entry of Object.values(ENTRY)) write(one, entry, '');
+}
+
+/** The node that prints each key, claimed: it carries its own id from now on, and each copy is told to `released`, then released. */
+export function claim<Node extends SceneNode>(nodes: readonly Node[], keyOfNode: (node: Node) => string, released: (copy: Node) => void): Map<string, Node> {
+  const { printed, copies } = printedOnes(nodes, keyOfNode);
+  for (const copy of copies) {
+    released(copy);
+    release(copy);
+  }
+  for (const node of printed.values()) stampId(node);
+  return printed;
 }

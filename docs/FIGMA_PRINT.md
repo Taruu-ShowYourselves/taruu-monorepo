@@ -153,20 +153,39 @@ the network. Hot reload restarts the plugin whenever the bundle is rebuilt.
    time-sliced so the editor stays responsive, and is one undo step.
 2. **Reconcile.** Each node's key is in its shared plugin data (`taruu`
    namespace). A rebuild updates variables, styles and components in place, so
-   instances keep their links; a component or route whose stored hash equals
-   its plan's is skipped. A route frame whose hash changed is built beside the
-   old one and then takes its place, so no half-built frame is ever left. Keyed
-   nodes no plan names are pruned. A node without a key belongs to a person
-   and is never touched.
+   instances keep their links. A unit root stores its plan's hash under the
+   printer, a digest of the plugin's main thread and settings as built, so a
+   component or route is skipped while neither its plan nor the printer
+   changed. Every node is built in its page's draft, a keyed frame out past
+   the page's content, and leaves it for its parent once built, so nothing
+   waits on the page a person is looking at; a route frame whose hash changed
+   takes the old one's place once it printed, and a print that stops leaves
+   its half-built nodes only in the draft, which the next print removes.
+   Keyed nodes no plan names are pruned. A node without a key belongs to a
+   person and is never touched. Each unit root and main carries its own node
+   id; Figma copies the entries with a node, so a copy a person makes carries
+   another node's id, and the print releases it to them (every entry
+   cleared) instead of removing it. The document records the print the file
+   shows once the print switch's round trip ends on it.
 3. **Overrides** apply in list order by main-component key. A swap puts a
    nested instance on another variant and clears that layer's overrides; the
    overrides after it are relative to the variant it now shows.
 4. **Self-check.** After a unit is printed, the plugin compares every keyed
    node's `absoluteBoundingBox` with its measured box. A node that misses by
-   more than the tolerance (§9) is fixed in the order the plan allows: a
-   hugging size becomes its measured fixed size, then an auto layout parent
-   that still misses becomes a frame with its children at their measured
-   offsets. Each fallback is reported with its key.
+   more than the tolerance (§9) is fixed in the order the plan allows. First
+   its own lengths, where they miss: a fixed length is set again, a hugging
+   one becomes its measured fixed length, deepest node first and pass after
+   pass, each fix holding the node's other axis as it was, and a length the
+   parent fills is the parent's. An auto width text is
+   never set narrower than its line, which would wrap it; one Figma sets wider
+   keeps its line, the edge that holds its box on the measured one: an
+   absolute box's constraint, its auto layout parent's alignment, or, where
+   nothing places it, its own alignment. Then an auto layout
+   parent whose children still miss becomes a frame with its children at
+   their measured offsets, in the paint order its layout gave them. A main
+   component keeps its sizing modes and layout, which every instance
+   inherits: what still misses there is an error, so the component prints
+   again. Each fallback is reported with its key.
 5. **Report.** The report (keys, boxes, fallbacks, missing fonts, throws)
    shows in the plugin's panel, and goes to the receiver with a PNG of each
    route frame when the receiver is reachable. A receiver that is not

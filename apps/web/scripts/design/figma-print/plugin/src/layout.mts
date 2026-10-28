@@ -5,7 +5,7 @@
  * fixed axes and the size, then the children, then the hugging a frame does
  * around them; a child's FILL and position are its parent's.
  */
-import type { FrameSpec, GridTrack, LayoutSpec, NodeSpec } from '../../plan/schema.mts';
+import type { Box, FrameSpec, GridTrack, LayoutSpec, NodeSpec } from '../../plan/schema.mts';
 import { setNumber } from './bind.mts';
 import { guard, type Run } from './context.mts';
 import { samePx } from './numbers.mts';
@@ -18,6 +18,69 @@ export type Container = FrameNode | ComponentNode | SlotNode;
 
 /** A node the plugin builds from a spec. */
 export type Built = FrameNode | ComponentNode | SlotNode | TextNode | InstanceNode;
+
+/** A text as wide as its line (§5, text boxes): its width is Figma's, never the measured one. */
+export const isAutoWidth = (node: Built): node is TextNode => node.type === 'TEXT' && node.textAutoResize === 'WIDTH_AND_HEIGHT';
+
+/** The share of a length change that lies left of a box, by the edge that holds it: none at the left edge, half at the centre, all at the right. */
+const EDGE_SHARE = { MIN: 0, CENTER: 0.5, MAX: 1 } as const;
+
+/** A text's own alignment, where nothing else holds its box. */
+const TEXT_SHARE: Readonly<Record<TextNode['textAlignHorizontal'], number>> = { LEFT: 0, JUSTIFIED: 0, CENTER: 0.5, RIGHT: 1 };
+
+/** An auto layout's alignment along the width: a baseline row starts at the left, and so does a grid cell's auto alignment. */
+const ALIGN_SHARE: Readonly<Record<FrameNode['counterAxisAlignItems'] | TextNode['gridChildHorizontalAlign'], number>> = { ...EDGE_SHARE, BASELINE: 0, AUTO: 0 };
+
+type Distributed = Exclude<FrameNode['primaryAxisAlignItems'], keyof typeof EDGE_SHARE>;
+
+/** Where a row that spaces its children out gives way to one child's change of width: by its place among the children in flow, as the gaps take it up. */
+const DISTRIBUTED_SHARE: Readonly<Record<Distributed, (at: number, count: number) => number>> = {
+  SPACE_BETWEEN: (at, count) => (count > 1 ? at / (count - 1) : 0),
+  SPACE_EVENLY: (at, count) => (at + 1) / (count + 1),
+  SPACE_AROUND: (at, count) => (at + 0.5) / count,
+};
+
+const isEdge = (align: FrameNode['primaryAxisAlignItems']): align is keyof typeof EDGE_SHARE => align in EDGE_SHARE;
+
+/** A row child's share, by the row's alignment along it. */
+function rowShare(node: SceneNode, row: ChildrenMixin, align: FrameNode['primaryAxisAlignItems']): number {
+  if (isEdge(align)) return EDGE_SHARE[align];
+  const flowing = row.children.filter((child) => child.visible && !('layoutPositioning' in child && child.layoutPositioning === 'ABSOLUTE'));
+  const at = flowing.indexOf(node);
+  return at < 0 ? 0 : DISTRIBUTED_SHARE[align](at, flowing.length);
+}
+
+/**
+ * How much of the width an auto width text spares its box, or takes past it,
+ * lies left of the box, by what places the box: an absolute box by its
+ * constraint, an auto layout's child by the layout's alignment, and only a
+ * box nothing places by its text's alignment. The box is the line, so the
+ * text's own alignment moves no glyph inside it. Any other node's box is its
+ * own: none.
+ */
+export function shareOf(node: Built, spec: NodeSpec): number {
+  if (!isAutoWidth(node)) return 0;
+  const own = TEXT_SHARE[node.textAlignHorizontal];
+  if (spec.absolute) {
+    const { h } = spec.absolute;
+    return h === 'STRETCH' || h === 'SCALE' ? own : EDGE_SHARE[h];
+  }
+  const { parent } = node;
+  if (!parent || !('layoutMode' in parent)) return own;
+  switch (parent.layoutMode) {
+    case 'NONE':
+      return own;
+    case 'VERTICAL':
+      return ALIGN_SHARE[parent.counterAxisAlignItems];
+    case 'GRID':
+      return ALIGN_SHARE[node.gridChildHorizontalAlign];
+    case 'HORIZONTAL':
+      return rowShare(node, parent, parent.primaryAxisAlignItems);
+  }
+}
+
+/** A node's x where it is placed by hand: its box's left edge, less the share of the width its box spares or takes that lies left of it. */
+export const xIn = (node: Built, box: Box, share: number): number => box[0] + (box[2] - node.width) * share;
 
 type Grid = Extract<LayoutSpec, { readonly mode: 'GRID' }>;
 
@@ -59,11 +122,11 @@ function setTracks(read: () => GridTrackSize[], write: (sizes: GridTrackSize[]) 
   if (!held) write(tracks.map((track): GridTrackSize => (track.type === 'HUG' ? { type: 'HUG' } : { type: track.type, value: track.value })));
 }
 
-function applyGrid(frame: Container, layout: Grid, run: Run, key: string): void {
-  if ('gridAutoTracks' in frame) guard(run, key, 'gridAutoTracks', () => (frame.gridAutoTracks = 'NONE'));
-  if ('gridItemsPositioning' in frame) guard(run, key, 'gridItemsPositioning', () => (frame.gridItemsPositioning = 'MANUAL'));
-  frame.gridColumnCount = Math.max(1, layout.cols.length);
-  frame.gridRowCount = Math.max(1, layout.rows.length);
+/** A grid's track counts and tracks as the plan gives them; a count Figma refuses is in the journal. */
+function applyTracks(frame: Container, layout: Grid, run: Run, key: string): void {
+  const [columns, rows] = [Math.max(1, layout.cols.length), Math.max(1, layout.rows.length)];
+  if (frame.gridColumnCount !== columns) guard(run, key, `grid column count ${String(columns)}`, () => (frame.gridColumnCount = columns));
+  if (frame.gridRowCount !== rows) guard(run, key, `grid row count ${String(rows)}`, () => (frame.gridRowCount = rows));
   guard(run, key, 'grid columns', () => {
     setTracks(
       () => frame.gridColumnSizes,
@@ -78,6 +141,12 @@ function applyGrid(frame: Container, layout: Grid, run: Run, key: string): void 
       layout.rows,
     );
   });
+}
+
+function applyGrid(frame: Container, layout: Grid, run: Run, key: string): void {
+  if ('gridAutoTracks' in frame) guard(run, key, 'gridAutoTracks', () => (frame.gridAutoTracks = 'NONE'));
+  if ('gridItemsPositioning' in frame) guard(run, key, 'gridItemsPositioning', () => (frame.gridItemsPositioning = 'MANUAL'));
+  applyTracks(frame, layout, run, key);
   setNumber(frame, 'gridColumnGap', layout.colGap, run, key);
   setNumber(frame, 'gridRowGap', layout.rowGap, run, key);
 }
@@ -120,6 +189,15 @@ const flexAxes = (spec: NodeSpec): Axes =>
     ? { h: spec.layout.cols.some((track) => track.type === 'FLEX'), v: spec.layout.rows.some((track) => track.type === 'FLEX') }
     : { h: false, v: false };
 
+/**
+ * A grid's tracks again once its children are in: an absolute child goes in
+ * through a free cell before it leaves the flow, and a full grid takes a FLEX
+ * row for it, which would stop the grid hugging. Before the hugging.
+ */
+export function settleGrid(frame: Container, spec: FrameSpec, run: Run): void {
+  if (spec.layout.mode === 'GRID' && frame.layoutMode === 'GRID') applyTracks(frame, spec.layout, run, spec.key);
+}
+
 /** The hugging a node does around its children, once they are in. A text hugs by its resize mode instead. */
 export function hug(node: Built, spec: NodeSpec, run: Run): void {
   if (!canHug(node)) return;
@@ -140,7 +218,7 @@ export function placeIn(parent: Container, child: Built, spec: NodeSpec, run: Ru
   const { absolute, grid, key } = spec;
   if (flowing && absolute) guard(run, key, 'absolute position', () => (child.layoutPositioning = 'ABSOLUTE'));
   if (!flowing || absolute) {
-    child.x = spec.box[0];
+    child.x = xIn(child, spec.box, shareOf(child, spec));
     child.y = spec.box[1];
     if (absolute) guard(run, key, 'constraints', () => (child.constraints = { horizontal: absolute.h, vertical: absolute.v }));
     return;
@@ -159,10 +237,13 @@ export function placeIn(parent: Container, child: Built, spec: NodeSpec, run: Ru
   if (spec.sizing.v === 'FILL') guard(run, key, 'fill height', () => (child.layoutSizingVertical = 'FILL'));
 }
 
-/** A child at its box in a parent without auto layout: the self-check's fallback. */
-export function placeAt(child: Built, spec: NodeSpec): void {
-  child.x = spec.box[0];
+/**
+ * A child at its box in a parent without auto layout: the self-check's
+ * fallback. An auto width text keeps its width, its box held by the share the
+ * layout it leaves held it by (shareOf, read before the layout went).
+ */
+export function placeAt(child: Built, spec: NodeSpec, share: number): void {
+  if (!isAutoWidth(child)) resizeTo(child, spec.box[2], spec.box[3]);
+  child.x = xIn(child, spec.box, share);
   child.y = spec.box[1];
-  if (child.type === 'TEXT' && child.textAutoResize === 'WIDTH_AND_HEIGHT') return;
-  resizeTo(child, spec.box[2], spec.box[3]);
 }

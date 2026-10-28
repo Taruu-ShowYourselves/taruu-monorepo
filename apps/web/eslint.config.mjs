@@ -66,7 +66,7 @@ const eslintConfig = [
     ignores: [
       "node_modules/**",
       ".next/**",
-      "dist/**",
+      "**/dist/**",
       "build/**",
       ".wrangler/**",
       ".open-next/**",

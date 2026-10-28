@@ -19,6 +19,12 @@ export interface Settings {
   readonly spacing: number;
   /** The panel. */
   readonly panel: { readonly title: string; readonly width: number; readonly height: number };
+  /**
+   * The printer's stamp: a digest of the main thread as built with every
+   * other setting. A unit's stored hash is its plan's under it, so a change
+   * to how the plugin prints reprints every unit, as a change to the plan does.
+   */
+  readonly printer: string;
 }
 
 declare global {

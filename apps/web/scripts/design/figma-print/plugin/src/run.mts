@@ -12,13 +12,13 @@ import { printComponents, rootsOn, type Root } from './components.mts';
 import { createLibrary, type Run } from './context.mts';
 import { attempt, attemptSync } from './failure.mts';
 import { loadFonts, type FontBook } from './fonts.mts';
-import { createJournal, type Journal, type NodeRecord } from './journal.mts';
-import { keyOf } from './keys.mts';
+import { createJournal, type Journal, type NodeRecord, type UnitStatus } from './journal.mts';
+import { ENTRY, keyOf, write } from './keys.mts';
 import { createMains } from './mains.mts';
 import { pageOf, preparePages, type Pages } from './pages.mts';
 import { applyPrint, roundTripOf, verifyPrint } from './prints.mts';
 import { collectNodes, reportOf } from './report.mts';
-import { printRoutes } from './routes.mts';
+import { printRoutes, routeFramesOn } from './routes.mts';
 import { PRINTS } from './settings.mts';
 import { createSlicer } from './slice.mts';
 import { switchedOf, variableSpecsOf } from './specs.mts';
@@ -52,7 +52,8 @@ interface Preflown {
 async function preflight(bundle: PlanBundle, journal: Journal): Promise<Result<Preflown, string>> {
   const pages = await preparePages(bundle.file);
   if (pages.isErr()) return err(pages.error);
-  await figma.setCurrentPageAsync(pageOf(pages.value, 'design-system'));
+  const opened = await attempt(() => figma.setCurrentPageAsync(pageOf(pages.value, 'design-system')));
+  if (opened.isErr()) return err(`the design system page does not open: ${opened.error}`);
   const fonts = await attempt(() => loadFonts(needsOf(bundle)));
   if (fonts.isErr()) return err(`the fonts do not load: ${fonts.error}`);
   for (const need of fonts.value.missing) journal.missingFont(need);
@@ -70,7 +71,10 @@ interface Printing {
 }
 
 /** The roots on the design system page, when a stage could not say: what the routes instantiate and the report reads. */
-const rootsFound = (run: Run): ReadonlyMap<string, Root> => attemptSync(() => rootsOn(pageOf(run.pages, 'design-system'), run)).unwrapOr(new Map());
+const rootsFound = (run: Run): ReadonlyMap<string, Root> => attemptSync(() => rootsOn(pageOf(run.pages, 'design-system'))).unwrapOr(new Map());
+
+/** The route frames on the site page, when a stage could not say: what the report reads and the receiver gets a PNG of. */
+const framesFound = (run: Run): ReadonlyMap<string, FrameNode> => attemptSync(() => routeFramesOn(pageOf(run.pages, 'site'))).unwrapOr(new Map());
 
 /** Variables, the switch's round trip, styles, components and routes: each stage's throw is the journal's, and the stages after it still run. */
 async function printStages(run: Run, units: Units, trip: readonly PrintName[]): Promise<Printing> {
@@ -85,12 +89,15 @@ async function printStages(run: Run, units: Units, trip: readonly PrintName[]): 
   for (const collection of bundle.collections) await units.run('variables', collection.key, () => printCollection(collection, context));
   for (const stray of strayCollections(bundle.collections, context)) await units.run('variables', keyOf(stray), () => pruneCollection(stray, context));
 
+  let ended: UnitStatus = 'failed';
   for (const step of trip) {
-    await units.run('switch', step, () => {
+    ended = await units.run('switch', step, () => {
       const status = applyPrint(step, run, context);
       return step === print && verifyPrint(step, run, context) > 0 ? 'failed' : status;
     });
   }
+  // The document records the print the trip ended on only once it holds it; otherwise it keeps the print it recorded, which the next launch prints.
+  if (ended !== 'failed') write(figma.root, ENTRY.print, print);
 
   await units.run('styles', 'text', () => printTextStyles(bundle.textStyles, run));
   await units.run('styles', 'effect', () => printEffectStyles(bundle.effectStyles, run));
@@ -106,7 +113,7 @@ async function printStages(run: Run, units: Units, trip: readonly PrintName[]): 
     (found): ReadonlyMap<string, FrameNode> => found,
     (message) => {
       journal.error('routes', message);
-      return new Map();
+      return framesFound(run);
     },
   );
   return { roots, frames };
@@ -151,7 +158,7 @@ export async function printPlan(bundle: PlanBundle, print: PrintName, progress: 
     (printing) => printing,
     (message): Printing => {
       journal.error(bundle.file.fileKey, message);
-      return { roots: rootsFound(run), frames: new Map() };
+      return { roots: rootsFound(run), frames: framesFound(run) };
     },
   );
 

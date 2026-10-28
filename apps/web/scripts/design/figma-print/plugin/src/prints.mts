@@ -7,7 +7,6 @@
 import type { PrintName, PrintSwitch } from '../../plan/schema.mts';
 import type { Run } from './context.mts';
 import type { UnitStatus } from './journal.mts';
-import { ENTRY, write } from './keys.mts';
 import { sameValue, setValue, wantedValue, type VariablesContext } from './variables.mts';
 
 /** A print's round trip: every other print first, ending on the one asked for. */
@@ -36,7 +35,7 @@ function switchedIn(run: Run, context: VariablesContext): readonly Switched[] {
   });
 }
 
-/** Puts the file on one print: every switch variable, the mode name of their collections, and the print the document records. */
+/** Puts the file on one print: every switch variable and the mode name of their collections. The document records the print once the round trip ends on it (run.mts). */
 export function applyPrint(print: PrintName, run: Run, context: VariablesContext): UnitStatus {
   const switched = switchedIn(run, context);
   let failed = run.bundle.prints.length - switched.length;
@@ -49,7 +48,6 @@ export function applyPrint(print: PrintName, run: Run, context: VariablesContext
     const mode = collection.modes.find((one) => one.modeId === collection.defaultModeId);
     if (mode && mode.name !== print) collection.renameMode(collection.defaultModeId, print);
   }
-  write(figma.root, ENTRY.print, print);
   return failed > 0 ? 'failed' : 'built';
 }
 

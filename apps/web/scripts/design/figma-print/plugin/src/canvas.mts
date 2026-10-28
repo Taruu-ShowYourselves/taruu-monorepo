@@ -5,7 +5,7 @@
  * of unchanged plans moves nothing.
  */
 import type { Box } from '../../plan/schema.mts';
-import { isKeyed, keyOf, KIND, mark } from './keys.mts';
+import { carrying, ENTRY, isKeyed, keyOf, KIND, mark, read } from './keys.mts';
 import { MIN_LENGTH } from './layout.mts';
 import { samePx } from './numbers.mts';
 import type { Role } from './pages.mts';
@@ -29,6 +29,42 @@ export function sectionFor(page: PageNode, role: Role, group: string): SectionNo
   section.name = group;
   mark(section, { key, kind: KIND.section, role });
   return section;
+}
+
+/** The x past everything on a page: where a print builds, out of the way. */
+export function clearX(page: PageNode): number {
+  const rights = page.children.map((node) => {
+    const [x, , width] = absoluteBox(node);
+    return x + width;
+  });
+  return rights.length === 0 ? 0 : Math.max(...rights) + SETTINGS.gutter;
+}
+
+/** Removes the drafts on a page, and all they hold: one is left only by a print that stopped while it built. */
+export function removeDrafts(page: PageNode): void {
+  for (const node of carrying(page, ENTRY.kind)) if (!node.removed && read(node, ENTRY.kind) === KIND.draft) node.remove();
+}
+
+/**
+ * Where a print builds on a page: a keyed frame without layout, out past the
+ * page's content, that holds every node from its making until its parent
+ * takes it. Figma makes a node on the page a person is looking at, which a
+ * person can change while a print yields, so no node waits there; and a
+ * print that stops leaves its half built nodes only here, for the next print
+ * to remove with the draft.
+ */
+export function draftOn(page: PageNode, role: Role): FrameNode {
+  removeDrafts(page);
+  const x = clearX(page);
+  const draft = figma.createFrame();
+  page.appendChild(draft);
+  mark(draft, { key: `draft:${role}`, kind: KIND.draft });
+  draft.name = KIND.draft;
+  draft.fills = [];
+  draft.clipsContent = false;
+  draft.x = x;
+  draft.y = 0;
+  return draft;
 }
 
 /** A section and the rows of nodes it holds, top to bottom, each row left to right. */

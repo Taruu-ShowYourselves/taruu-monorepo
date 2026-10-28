@@ -6,7 +6,7 @@
  * main the layer before it shows, a swapped one included.
  */
 import { err, ok, type Result } from 'neverthrow';
-import { ENTRY, carrying, keyOf, read } from './keys.mts';
+import { ENTRY, carrying, keyOf, printedOnes, read } from './keys.mts';
 
 export interface Mains {
   /** The main component of a variant. */
@@ -30,14 +30,11 @@ function layersOf(main: ComponentNode, variantKey: string): ReadonlyMap<string, 
   return layers;
 }
 
-/** The mains a page holds, by the variant key each carries. */
+/** The mains a page holds, by the variant key each carries: the one that prints each key, never a person's copy of it (keys.mts). */
 export function createMains(page: PageNode): Mains {
-  const mains = new Map<string, ComponentNode>();
+  const keyed = page.findAllWithCriteria({ types: ['COMPONENT'] }).filter((node) => keyOf(node) !== '' && read(node, ENTRY.unit) !== '');
+  const mains = printedOnes(keyed, keyOf).printed;
   const layers = new Map<string, ReadonlyMap<string, string>>();
-  for (const node of page.findAllWithCriteria({ types: ['COMPONENT'] })) {
-    const key = keyOf(node);
-    if (key !== '' && read(node, ENTRY.unit) !== '' && !mains.has(key)) mains.set(key, node);
-  }
   const live = (variantKey: string): ComponentNode | null => {
     const node = mains.get(variantKey);
     return node && !node.removed ? node : null;

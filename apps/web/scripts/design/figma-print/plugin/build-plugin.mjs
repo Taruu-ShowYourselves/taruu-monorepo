@@ -10,6 +10,7 @@
  * The manifest is written to the out dir's parent, so Figma desktop imports
  * plugin/manifest.json and finds the scripts in plugin/dist.
  */
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -50,7 +51,7 @@ const ESBUILD = { bundle: true, format: 'iife', target: 'es2020', platform: 'bro
 /** The receiver's origin, the one the plan and the manifest both name. */
 const receiverOrigin = () => `http://${CONFIG.receiver.host}:${CONFIG.receiver.port}`;
 
-/** What the plugin reads as TARUU_SETTINGS (src/settings.mts). */
+/** What the plugin reads as TARUU_SETTINGS (src/settings.mts), but its printer stamp. */
 const settingsOf = () => ({
   namespace: CONFIG.figma.namespace,
   prints: CONFIG.prints,
@@ -67,11 +68,24 @@ const escapeHtml = (text) => text.replace(/[&<>"']/g, (character) => ENTITIES[ch
 /** A script inlined in an element: a `</script` or `<!--` inside it would end or bend the element, so each is escaped. */
 const inlineScript = (code) => code.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 
-async function scriptOf(entry, define) {
-  const result = await build({ ...ESBUILD, entryPoints: [path.join(SRC, entry)], define });
+async function scriptOf(entry, define, options = {}) {
+  const result = await build({ ...ESBUILD, ...options, entryPoints: [path.join(SRC, entry)], define });
   const [output] = result.outputFiles;
   if (!output) throw new Error(`esbuild wrote nothing for ${entry}`);
   return output.text;
+}
+
+/**
+ * The settings with the printer's stamp: the sha256 of the main thread as
+ * built with every other setting and an empty stamp, its whitespace and
+ * comments left out. The bytes are the same wherever the build runs, so the
+ * stamp changes when what the plugin does, or the settings it does it with,
+ * change, and a comment alone reprints nothing.
+ */
+async function stampedSettings() {
+  const settings = settingsOf();
+  const unstamped = await scriptOf('code.mts', { TARUU_SETTINGS: JSON.stringify({ ...settings, printer: '' }) }, { minifyWhitespace: true });
+  return { ...settings, printer: createHash('sha256').update(unstamped).digest('hex') };
 }
 
 /** Puts a value in a template's slot, which must be there; a function replacement keeps `$` in the value literal. */
@@ -109,7 +123,7 @@ export async function buildPlugin({ bundlePath = CONFIG.paths.bundle, outDir = p
   const plan = JSON.parse(text);
   const origin = receiverOrigin();
   if (plan?.file?.receiver !== origin) throw new Error(`the plan sends reports to ${plan?.file?.receiver}, and the manifest allows ${origin}; plan again`);
-  const define = { TARUU_SETTINGS: JSON.stringify(settingsOf()) };
+  const define = { TARUU_SETTINGS: JSON.stringify(await stampedSettings()) };
   const [code, ui, template] = await Promise.all([scriptOf('code.mts', define), scriptOf('ui.mts', define), readFile(path.join(SRC, 'ui.html'), 'utf8')]);
   const packed = gzipSync(Buffer.from(text, 'utf8')).toString('base64');
   const html = [

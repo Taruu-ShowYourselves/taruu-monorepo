@@ -1,18 +1,19 @@
 /**
  * Components on the design system page (docs/FIGMA_PRINT.md §7): one unit
  * each, in the plan's dependency order. A component is rebuilt in place,
- * its main components kept so every instance keeps its link, when its hash
- * or a component it instantiates printed anew; otherwise it is left alone.
- * One variant with no values is a component; more are a component set.
+ * its main components kept so every instance keeps its link, when its hash,
+ * the printer or a component it instantiates printed anew; otherwise it is
+ * left alone. One variant with no values is a component; more are a
+ * component set. A copy a person makes of a root or a main is theirs.
  */
 import type { ComponentSpec, VariantSpec } from '../../plan/schema.mts';
 import { buildMain } from './build.mts';
-import { arrange, pruneSections, sectionFor, shelve } from './canvas.mts';
+import { arrange, draftOn, pruneSections, sectionFor, shelve } from './canvas.mts';
 import { guard, type Run } from './context.mts';
 import { digestOf } from './digest.mts';
 import { attemptSync } from './failure.mts';
 import type { UnitStatus } from './journal.mts';
-import { carrying, ENTRY, KIND, keyOf, mark, read, write } from './keys.mts';
+import { carrying, claim, ENTRY, isCopy, KIND, keyOf, mark, printedOnes, read, release, stampId, write } from './keys.mts';
 import { pageOf, type Role } from './pages.mts';
 import { selfCheck } from './selfcheck.mts';
 import { SETTINGS } from './settings.mts';
@@ -24,7 +25,10 @@ const ROLE: Role = 'design-system';
 /** What prints a component: a component set, or the one component of a single variant. */
 export type Root = ComponentNode | ComponentSetNode;
 
-/** A printed unit's stamp: its plan hash and the stamps it printed against, so whatever instantiates it rebuilds when it does. */
+/** What a unit root's hash entry holds: its plan hash under the printer, so a new printer (settings.mts) prints every unit again. */
+export const printedHash = (planHash: string): string => digestOf(`${planHash}\n${SETTINGS.printer}`);
+
+/** A printed unit's stamp: its hash and the stamps it printed against, so whatever instantiates it rebuilds when it does. */
 export const stampOf = (root: BaseNode): string => digestOf(`${read(root, ENTRY.hash)}\n${read(root, ENTRY.deps)}`);
 
 /** The stamp of the components a unit instantiates, as they printed. */
@@ -38,16 +42,30 @@ export const depsOf = (components: readonly string[], roots: ReadonlyMap<string,
 
 const isRoot = (node: SceneNode): node is Root => node.type === 'COMPONENT' || node.type === 'COMPONENT_SET';
 
-/** The roots on the page by component key; a key printed twice keeps the first and loses the others. */
-export function rootsOn(page: PageNode, run: Run): Map<string, Root> {
-  const roots = new Map<string, Root>();
-  for (const node of carrying(page, ENTRY.kind)) {
-    if (read(node, ENTRY.kind) !== KIND.component || !isRoot(node) || node.removed) continue;
-    const key = read(node, ENTRY.unit);
-    if (!roots.has(key)) roots.set(key, node);
+const unitOf = (node: SceneNode): string => read(node, ENTRY.unit);
+
+const rootNodes = (page: PageNode): Root[] => carrying(page, ENTRY.kind).filter((node): node is Root => isRoot(node) && !node.removed && read(node, ENTRY.kind) === KIND.component);
+
+/** The roots a page holds by component key, only read: the one that prints each key, never a person's copy of it. */
+export const rootsOn = (page: PageNode): ReadonlyMap<string, Root> => printedOnes(rootNodes(page), unitOf).printed;
+
+/**
+ * The roots by component key, claimed (keys.mts), and the mains with them: a
+ * main the print does not hold (mains.mts) is a person's copy, in a set or
+ * on its own. Each copy is released to the person who made it, never
+ * removed, so the instances they made of it keep their link.
+ */
+function claimRoots(page: PageNode, run: Run): Map<string, Root> {
+  const released = (copy: SceneNode): void => {
+    run.journal.error(keyOf(copy), 'a copy of this component carried its entries; the copy is released to whoever made it, and no print touches it');
+  };
+  const roots = claim(rootNodes(page), unitOf, released);
+  const mains = page.findAllWithCriteria({ types: ['COMPONENT'] }).filter((node) => keyOf(node) !== '' && unitOf(node) !== '');
+  for (const main of mains) {
+    if (run.mains.component(keyOf(main)) === main) stampId(main);
     else {
-      run.journal.error(key, 'the page printed this component twice; the copy is removed');
-      node.remove();
+      released(main);
+      release(main);
     }
   }
   return roots;
@@ -65,10 +83,33 @@ const plainName = (name: string): string => (name.includes('#') ? name.slice(0, 
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === 'object' && value !== null;
 
-/** The TEXT properties of a component, one per name the plan's variants give, bound to each variant's text layer. */
+type VariantText = VariantSpec['texts'][number];
+
+/**
+ * The TEXT property a variant's text binds to. A property has one default for
+ * the whole set, and every main shows it, so a name the plan's variants share
+ * holds the value most of them give it (the first seen on a tie); a variant
+ * that gives it another value binds a property of its own, named for the
+ * variant's values, and so shows its own text in its main and its instances.
+ */
+function propertyNamer(variants: readonly VariantSpec[]): (variant: VariantSpec, text: VariantText) => string {
+  const counts = new Map<string, Map<string, number>>();
+  for (const text of variants.flatMap((variant) => variant.texts)) {
+    const values = counts.get(text.property) ?? new Map<string, number>();
+    values.set(text.value, (values.get(text.value) ?? 0) + 1);
+    counts.set(text.property, values);
+  }
+  const shared = new Map([...counts].map(([property, values]) => [property, [...values].reduce((best, entry) => (entry[1] > best[1] ? entry : best))[0]] as const));
+  return (variant, text) => (shared.get(text.property) === text.value ? text.property : `${text.property} (${Object.values(variant.values).join(' / ')})`);
+}
+
+/** The TEXT properties of a component, bound to each variant's text layer, each property's default the value its variants show. */
 function bindTexts(owner: Root, built: readonly { readonly variant: VariantSpec; readonly main: ComponentNode }[], run: Run, key: string): void {
   const names = new Map<string, string>();
   for (const [full, definition] of Object.entries(owner.componentPropertyDefinitions)) if (definition.type === 'TEXT') names.set(plainName(full), full);
+  const nameOf = propertyNamer(built.map(({ variant }) => variant));
+  const defaults = new Map<string, string>();
+  const shown: { readonly node: TextNode; readonly text: VariantText }[] = [];
   for (const { variant, main } of built) {
     const texts = new Map(main.findAll((node) => node.type === 'TEXT').map((node) => [keyOf(node), node] as const));
     for (const text of variant.texts) {
@@ -77,23 +118,26 @@ function bindTexts(owner: Root, built: readonly { readonly variant: VariantSpec;
         run.journal.error(text.part, `the TEXT property ${text.property} names it, and it is not a text of ${variant.key}`);
         continue;
       }
-      const full = names.get(text.property) ?? attemptSync(() => owner.addComponentProperty(text.property, 'TEXT', text.value)).unwrapOr(null);
+      const property = nameOf(variant, text);
+      const full = names.get(property) ?? attemptSync(() => owner.addComponentProperty(property, 'TEXT', text.value)).unwrapOr(null);
       if (full === null) {
-        run.journal.error(key, `the TEXT property ${text.property} could not be added`);
+        run.journal.error(key, `the TEXT property ${property} could not be added`);
         continue;
       }
-      names.set(text.property, full);
-      guard(run, text.part, `TEXT property ${text.property}`, () => {
+      names.set(property, full);
+      defaults.set(full, text.value);
+      const bound = guard(run, text.part, `TEXT property ${property}`, () => {
         node.componentPropertyReferences = { ...(node.componentPropertyReferences ?? {}), characters: full };
       });
+      if (bound) shown.push({ node, text });
     }
   }
-  const first = new Map(built.flatMap(({ variant }) => variant.texts).map((text) => [text.property, text.value] as const));
-  for (const [property, value] of first) {
-    const full = names.get(property);
-    const definition = full === undefined ? undefined : owner.componentPropertyDefinitions[full];
-    if (full !== undefined && definition && definition.defaultValue !== value) guard(run, key, `default of ${property}`, () => owner.editComponentProperty(full, { defaultValue: value }));
+  for (const [full, value] of defaults) {
+    const definition = owner.componentPropertyDefinitions[full];
+    if (definition && definition.defaultValue !== value) guard(run, key, `default of ${plainName(full)}`, () => owner.editComponentProperty(full, { defaultValue: value }));
   }
+  // A bound text shows its property's default: a main that shows another text than its plan's is an error.
+  for (const { node, text } of shown) if (node.characters !== text.value) run.journal.error(text.part, `its main shows another text than its plan's, through the TEXT property ${text.property}`);
 }
 
 /**
@@ -142,7 +186,8 @@ function setOf(spec: ComponentSpec, mains: readonly ComponentNode[], existing: R
   const page = pageOf(run.pages, ROLE);
   const set = existing?.type === 'COMPONENT_SET' ? existing : figma.combineAsVariants(mains, sectionFor(page, ROLE, spec.group));
   for (const main of mains) if (main.parent !== set) set.appendChild(main);
-  for (const child of [...set.children]) if (child.type === 'COMPONENT' && !mains.includes(child) && keyOf(child) !== '') child.remove();
+  // A keyed variant no main is now is one the plan dropped; a person's copy was released before.
+  for (const child of [...set.children]) if (child.type === 'COMPONENT' && !mains.includes(child) && keyOf(child) !== '' && !isCopy(child)) child.remove();
   set.name = spec.name;
   layoutVariants(set, mains, run, spec.key);
   return set;
@@ -150,12 +195,20 @@ function setOf(spec: ComponentSpec, mains: readonly ComponentNode[], existing: R
 
 interface Stage {
   readonly run: Run;
+  readonly draft: FrameNode;
   readonly roots: Map<string, Root>;
   readonly owners: ReturnType<typeof ownersOf>;
 }
 
+/** A new main, in its group's section from its making, never on the page a person is looking at. */
+function newMain(spec: ComponentSpec, run: Run): ComponentNode {
+  const main = figma.createComponent();
+  sectionFor(pageOf(run.pages, ROLE), ROLE, spec.group).appendChild(main);
+  return main;
+}
+
 async function printComponent(spec: ComponentSpec, stage: Stage): Promise<UnitStatus> {
-  const { run, roots, owners } = stage;
+  const { run, draft, roots, owners } = stage;
   const deps = depsOf(
     dependenciesOf(
       spec.variants.map((variant) => variant.root),
@@ -164,19 +217,21 @@ async function printComponent(spec: ComponentSpec, stage: Stage): Promise<UnitSt
     ),
     roots,
   );
+  const hash = printedHash(spec.hash);
   const existing = roots.get(spec.key);
   const whole = spec.variants.every((variant) => run.mains.component(variant.key) !== null);
-  if (existing && whole && read(existing, ENTRY.hash) === spec.hash && read(existing, ENTRY.deps) === deps) return 'unchanged';
+  if (existing && whole && read(existing, ENTRY.hash) === hash && read(existing, ENTRY.deps) === deps) return 'unchanged';
   if (existing) write(existing, ENTRY.hash, '');
   const before = run.journal.errors.length;
   const single = isSingle(spec);
   const built: { readonly variant: VariantSpec; readonly main: ComponentNode }[] = [];
   for (const variant of spec.variants) {
-    const main = run.mains.component(variant.key) ?? figma.createComponent();
+    const main = run.mains.component(variant.key) ?? newMain(spec, run);
     run.mains.forget(variant.key);
     for (const child of [...main.children]) child.remove();
-    await buildMain(main, variant.root, { run, unit: spec.key, host: main });
+    await buildMain(main, variant.root, { run, unit: spec.key, host: main, draft });
     mark(main, { key: variant.key, unit: spec.key, kind: single ? KIND.component : KIND.variant });
+    stampId(main);
     main.name = single ? spec.name : variantName(variant);
     run.mains.register(variant.key, main);
     built.push({ variant, main });
@@ -187,7 +242,10 @@ async function printComponent(spec: ComponentSpec, stage: Stage): Promise<UnitSt
   // A single component sits in its group's section, never in the set an earlier plan gave it.
   if (single && only && only.parent?.type === 'COMPONENT_SET') sectionFor(pageOf(run.pages, ROLE), ROLE, spec.group).appendChild(only);
   const root: Root = single && only ? only : setOf(spec, mains, existing, run);
-  if (!single) mark(root, { key: spec.key, unit: spec.key, kind: KIND.component });
+  if (!single) {
+    mark(root, { key: spec.key, unit: spec.key, kind: KIND.component });
+    stampId(root);
+  }
   bindTexts(root, built, run, spec.key);
   pruneProperties(root, mains, run, spec.key);
   if (root.description !== spec.description) root.description = spec.description;
@@ -198,7 +256,7 @@ async function printComponent(spec: ComponentSpec, stage: Stage): Promise<UnitSt
   const reused = existing?.type === 'COMPONENT' && mains.includes(existing);
   if (existing && existing !== root && !reused && !existing.removed) existing.remove();
   write(root, ENTRY.deps, deps);
-  write(root, ENTRY.hash, run.journal.errors.length === before ? spec.hash : '');
+  write(root, ENTRY.hash, run.journal.errors.length === before ? hash : '');
   return 'built';
 }
 
@@ -214,7 +272,9 @@ async function pruneComponents(page: PageNode, stage: Stage, units: Units): Prom
     const stray = (kind === KIND.component && (!planned.has(unit) || stage.roots.get(unit) !== node)) || (kind === KIND.variant && node.type === 'COMPONENT' && !variants.has(keyOf(node)));
     if (!stray) continue;
     await units.run('component', unit, () => {
-      node.remove();
+      // A copy is a person's: released, as claimRoots does, never removed.
+      if (isCopy(node)) release(node);
+      else node.remove();
       return 'built';
     });
   }
@@ -224,8 +284,13 @@ async function pruneComponents(page: PageNode, stage: Stage, units: Units): Prom
 export async function printComponents(run: Run, units: Units): Promise<ReadonlyMap<string, Root>> {
   const page = pageOf(run.pages, ROLE);
   await figma.setCurrentPageAsync(page);
-  const stage: Stage = { run, roots: rootsOn(page, run), owners: ownersOf(run.bundle.components) };
-  for (const spec of run.bundle.components) await units.run('component', spec.key, () => printComponent(spec, stage));
+  const draft = draftOn(page, ROLE);
+  const stage: Stage = { run, draft, roots: claimRoots(page, run), owners: ownersOf(run.bundle.components) };
+  try {
+    for (const spec of run.bundle.components) await units.run('component', spec.key, () => printComponent(spec, stage));
+  } finally {
+    if (!draft.removed) draft.remove();
+  }
   await pruneComponents(page, stage, units);
   const groups = [...new Set(run.bundle.components.map((spec) => spec.group))];
   const shelves = groups.map((group) => {
