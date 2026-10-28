@@ -1,0 +1,168 @@
+/**
+ * The planner (docs/FIGMA_PRINT.md §3.2): the measured raw trees in, the
+ * print plan out, as `.figma-print/plans/bundle.json`.
+ *
+ *   node apps/web/scripts/design/figma-print/plan/index.mts [--routes=/,/about] [--allow-stale]
+ *
+ * It refuses trees whose stamped inputs (`inputs.mjs`) differ from the working
+ * tree's, trees measured with uncommitted source, and trees from more than one
+ * build, unless `--allow-stale` says the caller knows.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { APP, CONFIG } from '../config.mjs';
+import { inputsOf, whyStale } from '../inputs.mjs';
+import { checkKit, KIT } from '../kit.mts';
+import { ROUTE_GROUPS, stemOf } from '../../routes.mjs';
+import { unboundOf } from './audit.mts';
+import { census, digest, type PlannedRoute } from './components.mts';
+import { type FrameFacts, type Notes, planPage } from './nodes.mts';
+import type { RawElement, RawPage } from './raw.mts';
+import { PROTOCOL, type FrameSpec, type NodeSpec, type PlanBundle, type PrintName, type RouteSpec, type ViewportName } from './schema.mts';
+import { Variables } from './tokens.mts';
+import { EffectStyles } from './effects.mts';
+import { layOut, shownIn } from './figma-layout.mts';
+import { facesOf, TextStyles } from './type.mts';
+
+const args = process.argv.slice(2);
+const flag = (name: string): string | undefined => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+const allowStale = args.includes('--allow-stale');
+const wanted = flag('routes')?.split(',').filter(Boolean) ?? null;
+
+const fail = (message: string): never => {
+  console.error(`plan: ${message}`);
+  process.exit(1);
+};
+
+const problems = checkKit(APP);
+if (problems.length > 0) fail(`the kit table does not match the kit:\n  ${problems.join('\n  ')}`);
+
+const groupOf = new Map<string, string>(ROUTE_GROUPS.flatMap((entry) => entry.routes.map((route): [string, string] => [route, entry.group])));
+const routes: readonly string[] = wanted ?? ROUTE_GROUPS.flatMap((entry) => entry.routes);
+for (const route of routes) if (!groupOf.has(route)) fail(`${route} is not a route of scripts/design/routes.mjs`);
+
+const viewports = CONFIG.viewports.map((viewport) => viewport.name as ViewportName);
+const pages: RawPage[] = [];
+for (const route of routes) {
+  for (const viewport of viewports) {
+    const file = path.join(CONFIG.paths.raw, `${stemOf(route)}.${viewport}.json`);
+    if (!fs.existsSync(file)) {
+      if (wanted) fail(`${route} has no ${viewport} measure (${path.relative(APP, file)}); run measure.mjs first`);
+      continue;
+    }
+    pages.push(JSON.parse(fs.readFileSync(file, 'utf8')) as RawPage);
+  }
+}
+if (pages.length === 0) fail('no measured routes; run measure.mjs first');
+
+if (!allowStale) {
+  // A tree stands while what it was read from does, whatever the commit: a commit to the planner or the plugin alone keeps every tree.
+  const inputs = inputsOf();
+  const staleBy = new Map<string, string[]>();
+  for (const page of pages) for (const why of whyStale(page.stamp, inputs)) staleBy.set(why, [...(staleBy.get(why) ?? []), `${page.route} ${page.viewport}`]);
+  if (staleBy.size > 0) fail(`${new Set([...staleBy.values()].flat()).size} of ${pages.length} trees do not match the working tree; measure them again or pass --allow-stale\n  ${[...staleBy].map(([why, trees]) => `${why}: ${trees.join(', ')}`).join('\n  ')}`);
+  const builds = new Set(pages.map((page) => page.stamp.buildId));
+  if (builds.size > 1) fail(`the trees come from ${builds.size} builds; measure them against one`);
+}
+
+// Plan every page against one library, so a token or text style is one variable or style everywhere.
+const vars = new Variables(pages);
+const type = new TextStyles();
+const effects = new EffectStyles(pages);
+const notes: Notes = { approximated: [], layouts: {}, misses: {} };
+const elements = new Map<string, RawElement>();
+const frames = new Map<string, FrameFacts>();
+const planned: (PlannedRoute & { readonly route: string })[] = pages.map((page) => {
+  const key = `${page.route}|${page.viewport}`;
+  const context = { page, viewport: page.viewport, vars, type, effects, faces: facesOf(page.fonts), notes, elements: new Map<string, RawElement>(), frames: new Map<string, FrameFacts>() };
+  const frame = planPage(context, key);
+  for (const [nodeKey, element] of context.elements) elements.set(nodeKey, element);
+  for (const [nodeKey, facts] of context.frames) frames.set(nodeKey, facts);
+  return { key, route: page.route, viewport: page.viewport, frame };
+});
+
+const kit = census(planned, elements, frames, KIT);
+const library = vars.build();
+const styles = type.build();
+const latest = pages.map((page) => page.stamp.measuredAt).sort().at(-1) ?? '';
+const routeSpecs: RouteSpec[] = kit.routes.map((route, at) => ({
+  key: route.key,
+  route: planned[at]!.route,
+  group: groupOf.get(planned[at]!.route) ?? 'Other',
+  viewport: route.viewport,
+  hash: digest(route.frame),
+  frame: route.frame,
+}));
+// The finished plan laid out as Figma lays it out, in each print: every node should land on its measured box.
+const roots: FrameSpec[] = [...routeSpecs.map((route) => route.frame), ...kit.components.flatMap((component) => component.variants.flatMap((variant) => (variant.root.type === 'FRAME' ? [variant.root] : [])))];
+const drift: Record<string, number> = {};
+const conflicts: Record<string, number> = {};
+let drifted = 0;
+for (const print of CONFIG.prints as PrintName[]) {
+  const shown = shownIn(print, library.collections, library.prints);
+  for (const root of roots) {
+    const laid = layOut(root, shown, CONFIG.figma.tolerance);
+    drifted += laid.drift.length;
+    for (const one of laid.drift) drift[`${print} · ${one.by} > ${one.name}`] = (drift[`${print} · ${one.by} > ${one.name}`] ?? 0) + 1;
+    for (const one of laid.conflicts) conflicts[`${print} · ${one.what} · ${one.name}`] = (conflicts[`${print} · ${one.what} · ${one.name}`] ?? 0) + 1;
+  }
+}
+
+const body: Omit<PlanBundle, 'revision'> = {
+  protocol: PROTOCOL,
+  stamp: { commit: pages[0]!.stamp.commit, buildId: pages[0]!.stamp.buildId, measuredAt: latest, base: pages[0]!.stamp.base },
+  file: {
+    fileKey: CONFIG.figma.fileKey,
+    pages: CONFIG.figma.pages as PlanBundle['file']['pages'],
+    tolerance: CONFIG.figma.tolerance,
+    sliceMs: CONFIG.figma.sliceMs,
+    receiver: `http://${CONFIG.receiver.host}:${CONFIG.receiver.port}`,
+  },
+  collections: library.collections,
+  prints: library.prints,
+  textStyles: styles.styles,
+  effectStyles: effects.build(),
+  components: kit.components,
+  routes: routeSpecs,
+  fonts: styles.fonts,
+  report: { instances: kit.instances, frames: kit.frames, unbound: unboundOf(routeSpecs, kit.components), approximated: notes.approximated, layouts: notes.layouts, misses: notes.misses, drift, conflicts },
+};
+const bundle: PlanBundle = { ...body, revision: digest(body) };
+
+fs.mkdirSync(CONFIG.paths.plans, { recursive: true });
+const out = path.join(CONFIG.paths.plans, 'bundle.json');
+fs.writeFileSync(out, JSON.stringify(bundle));
+
+/** The largest counts of a tally, for the summary. */
+const top = (tally: Readonly<Record<string, number>>): string =>
+  Object.entries(tally)
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, 8)
+    .map(([why, n]) => `${why} ${n}`)
+    .join(', ');
+
+/** A route's own nodes: its frames, texts and drawings, its instances, and what their slots hold. */
+const count = (spec: NodeSpec): number => {
+  if (spec.type === 'FRAME') return 1 + spec.children.reduce((sum, child) => sum + count(child), 0);
+  if (spec.type === 'INSTANCE') return 1 + Object.values(spec.slots ?? {}).flat().reduce((sum, child) => sum + count(child), 0);
+  return 1;
+};
+const variables = library.collections.reduce((sum, collection) => sum + collection.variables.length, 0);
+const instanceCount = Object.values(kit.instances).reduce((sum, value) => sum + value, 0);
+console.log(
+  [
+    `plan ${bundle.revision} -> ${path.relative(APP, out)} (${(fs.statSync(out).size / 1e6).toFixed(1)} MB)`,
+    `  routes ${routeSpecs.length}: ${routeSpecs.map((route) => `${route.route} ${route.viewport} ${count(route.frame)} nodes`).join(', ')}`,
+    `  variables ${variables} (${library.prints.length} switch by print), text styles ${styles.styles.length}, fonts ${styles.fonts.map((font) => `${font.family} ${font.weight}`).join(', ')}`,
+    `  components ${kit.components.length}, variants ${kit.components.reduce((sum, component) => sum + component.variants.length, 0)}, instances ${instanceCount}, kept as frames ${kit.frames.length}`,
+    `  layouts ${Object.entries(notes.layouts).map(([mode, n]) => `${mode} ${n}`).join(', ')}; unbound colours ${bundle.report.unbound}; approximated ${notes.approximated.length}`,
+    `  drift under Figma's layout: ${drifted} nodes${drifted > 0 ? `: ${top(drift)}` : ''}; sizing conflicts ${Object.values(conflicts).reduce((sum, n) => sum + n, 0)}${Object.keys(conflicts).length > 0 ? `: ${top(conflicts)}` : ''}`,
+    `  free for want of a fit: ${
+      Object.entries(notes.misses)
+        .sort(([, a], [, b]) => b - a)
+        .slice(0, 8)
+        .map(([why, n]) => `${why} ${n}`)
+        .join(', ') || 'none'
+    }`,
+  ].join('\n')
+);
