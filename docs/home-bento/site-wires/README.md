@@ -20,12 +20,12 @@ Each page's own wire print, captured at 1440 × 900 by `apps/web/scripts/design/
 | `/mandate` | ![/mandate](./mandate.png) |
 | `/votes` | ![/votes](./votes.png) |
 | `/votes/archive` | ![/votes/archive](./votes_archive.png) |
-| `/treasury` | ![/treasury](./treasury.png) |
+| `/sign-in` | ![/sign-in](./sign-in.png) |
+| `/sign-up` | ![/sign-up](./sign-up.png) |
 | `/coin` | ![/coin](./coin.png) |
+| `/treasury` | ![/treasury](./treasury.png) |
 | `/store` | ![/store](./store.png) |
 | `/store/cart` | ![/store/cart](./store_cart.png) |
 | `/privacy` | ![/privacy](./privacy.png) |
 | `/terms` | ![/terms](./terms.png) |
 | `/refund` | ![/refund](./refund.png) |
-| `/sign-in` | ![/sign-in](./sign-in.png) |
-| `/sign-up` | ![/sign-up](./sign-up.png) |
