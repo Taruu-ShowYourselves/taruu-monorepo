@@ -7,15 +7,20 @@
  *
  * It refuses trees whose stamped inputs (`inputs.mjs`) differ from the working
  * tree's, trees measured with uncommitted source or against a build of other
- * source, trees not read whole (`faultsOf`), and trees from more than one build
- * or browser, unless `--allow-stale` says the caller knows. It writes the plan and
+ * source, fixture or harness, and trees not read whole (`faultsOf`), unless
+ * `--allow-stale` says the caller knows. A tree not read from the fixture
+ * build (`whyNoFixture`), and trees from more than one build, fixture run or
+ * browser (`mixesOf`), it refuses whatever the caller allows
+ * (docs/FIGMA_PRINT.md §3.5): every tree of a bundle reads one build of one
+ * fixture with one browser. Member
+ * routes plan into a route group of their own (`routes.mjs`). It writes the plan and
  * exits non-zero when Figma's layout, as modelled, puts a node off its
  * measured box or cannot hold a sizing (F9), unless `--allow-drift`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { APP, CONFIG } from '../config.mjs';
-import { inputsOf, whyStale } from '../inputs.mjs';
+import { inputsOf, whyNoFixture, whyStale } from '../inputs.mjs';
 import { checkKit, KIT } from '../kit.mts';
 import { ROUTE_GROUPS, stemOf } from '../../routes.mjs';
 import { unboundOf } from './audit.mts';
@@ -62,24 +67,40 @@ for (const route of routes) {
 }
 if (pages.length === 0) fail('no measured routes; run measure.mjs first');
 
+/** Each reason some trees cannot stand, with the trees it holds against, and every tree refused. */
+const refusals = (): { readonly refuse: (why: string, tree: string, detail?: string) => void; readonly fail: (from: number, advice: string) => void } => {
+  const refusedBy = new Map<string, string[]>();
+  const refusedTrees = new Set<string>();
+  return {
+    refuse: (why, tree, detail) => {
+      refusedBy.set(why, [...(refusedBy.get(why) ?? []), detail ? `${tree} (${detail})` : tree]);
+      refusedTrees.add(tree);
+    },
+    fail: (from, advice) => {
+      if (refusedBy.size > 0) fail(`${refusedTrees.size} of ${from} trees cannot stand; ${advice}\n  ${[...refusedBy].map(([why, trees]) => `${why}: ${trees.join(', ')}`).join('\n  ')}`);
+    },
+  };
+};
+
+// What data a tree printed is said by its fixture build alone: a tree of any other build is refused, stale allowed or not.
+const unfixtured = refusals();
+for (const page of pages) for (const why of whyNoFixture(page.stamp)) unfixtured.refuse(why, `${page.route} ${page.viewport}`);
+unfixtured.fail(pages.length, 'measure them against the fixture build serve-build.mjs serves, which --allow-stale does not excuse');
+// One build of one fixture run, read by one browser, serves every tree of a bundle, stale allowed or not.
+const mixed = mixesOf(pages.map((page) => page.stamp));
+if (mixed.length > 0) fail(`${mixed.join('\n  ')}; --allow-stale does not excuse it`);
+
 if (!allowStale) {
   // A tree stands while what it was read from does, whatever the commit: a commit to the planner or the plugin alone keeps every tree.
   // And only as a whole read: no box moved between the prints, both settled with their scrollers at rest, and every DevTools read answered.
   const inputs = inputsOf();
-  const refusedBy = new Map<string, string[]>();
-  const refusedTrees = new Set<string>();
-  const refuse = (why: string, tree: string, detail?: string): void => {
-    refusedBy.set(why, [...(refusedBy.get(why) ?? []), detail ? `${tree} (${detail})` : tree]);
-    refusedTrees.add(tree);
-  };
+  const stale = refusals();
   for (const page of pages) {
     const tree = `${page.route} ${page.viewport}`;
-    for (const why of whyStale(page.stamp, inputs)) refuse(why, tree);
-    for (const fault of faultsOf(page)) refuse(fault.why, tree, fault.detail);
+    for (const why of whyStale(page.stamp, inputs)) stale.refuse(why, tree);
+    for (const fault of faultsOf(page)) stale.refuse(fault.why, tree, fault.detail);
   }
-  if (refusedBy.size > 0) fail(`${refusedTrees.size} of ${pages.length} trees cannot stand; measure them again or pass --allow-stale\n  ${[...refusedBy].map(([why, trees]) => `${why}: ${trees.join(', ')}`).join('\n  ')}`);
-  const mixed = mixesOf(pages.map((page) => page.stamp));
-  if (mixed.length > 0) fail(mixed.join('\n  '));
+  stale.fail(pages.length, 'measure them again or pass --allow-stale');
 }
 
 // Plan every page in each print against one library, so a token or text style is one variable or style everywhere,

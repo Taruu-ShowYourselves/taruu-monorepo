@@ -123,11 +123,26 @@ export interface RawPage extends RawRead {
     readonly commit: string;
     /** The site source paths that differ from the commit, which the HEAD build cannot contain. */
     readonly dirty: readonly string[];
-    /** Content digests of the site source and the measure's own code as the working tree held them (`inputs.mjs`); the planner refuses a tree without them. */
-    readonly inputs?: { readonly site: string; readonly measure: string };
+    /** Content digests of the site source, the fixture, the build harness and the measure's own code as the working tree held them (`inputs.mjs`); the planner refuses a tree without them. */
+    readonly inputs?: { readonly site: string; readonly fixture?: string; readonly harness?: string; readonly measure: string };
     readonly base: string;
-    /** The commit and site digest the served build was built from (`serve-build.mjs`), or null where it serves none; the planner refuses a tree whose build is not of its site source. */
-    readonly build?: { readonly commit: string; readonly site: string } | null;
+    /**
+     * What the served build was built from and against (`serve-build.mjs`), or
+     * null where it serves none: its commit and the digests of its site source,
+     * fixture and harness, which the planner holds against the tree's, and for
+     * the fixture build its run, its backend's origin on loopback and its
+     * backend's identity, without which the planner refuses the tree whatever
+     * the caller allows.
+     */
+    readonly build?: {
+      readonly commit: string;
+      readonly site: string;
+      readonly fixture?: string;
+      readonly harness?: string;
+      readonly run?: string;
+      readonly api?: string;
+      readonly backend?: { readonly fixture: string; readonly cli: string; readonly project: string };
+    } | null;
     /** The Chromium version that read the page; the planner refuses trees read by more than one. */
     readonly browser?: string;
     readonly buildId: string | null;
@@ -204,13 +219,16 @@ const tally = (stamps: readonly RawPage['stamp'][], of: (stamp: RawPage['stamp']
 
 /**
  * Why a set of trees cannot be planned together, by their stamps: more than
- * one build, or more than one browser, read them. Empty while one of each did.
+ * one build, more than one fixture run, or more than one browser, read them.
+ * Empty while one of each did.
  */
 export function mixesOf(stamps: readonly RawPage['stamp'][]): readonly string[] {
   const builds = tally(stamps, (stamp) => stamp.buildId, 'no build id');
+  const runs = tally(stamps, (stamp) => stamp.build?.run, 'no run stamped');
   const browsers = tally(stamps, (stamp) => stamp.browser, 'no browser stamped');
   return [
     ...(builds.size > 1 ? [`the trees come from ${builds.size} builds; measure them against one`] : []),
+    ...(runs.size > 1 ? [`the trees come from ${runs.size} fixture runs; measure them against one`] : []),
     ...(browsers.size > 1 ? [`the trees were read by ${browsers.size} browsers (${[...browsers].map(([version, n]) => `${version}: ${n}`).join(', ')}); measure them with one`] : []),
   ];
 }

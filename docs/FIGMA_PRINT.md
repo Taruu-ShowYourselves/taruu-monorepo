@@ -53,7 +53,7 @@ and checks the file against the site it prints.
 | Stage   | Code | Reads | Writes |
 | ------- | ---- | ----- | ------ |
 | kit     | `kit.mts`, a table | the kit's exports and `Bento.module.css`, which `checkKit` proves every row against | which measured elements are components, and the axes their variants differ on |
-| measure | `measure.mjs`, `walker.mjs`, `protocol.mjs`, `hold.mjs` and `structure.mjs`: Playwright and the DevTools protocol | the HEAD production build `serve-build.mjs` serves (§10) | one raw tree per route and viewport, both prints, stamped |
+| measure | `measure.mjs`, `walker.mjs`, `protocol.mjs`, `hold.mjs` and `structure.mjs`: Playwright and the DevTools protocol | the fixture build of HEAD `serve-build.mjs` serves (§3.5, §10) | one raw tree per route and viewport, both prints, stamped |
 | plan    | `plan/index.mts`, pure | the raw trees and the kit table | one bundle: the library, the components and a frame per route and viewport |
 | print   | `plugin/`, run in Figma desktop | the bundle it carries | the file, reconciled by key; a report of every keyed box |
 | check   | `check.mts`, pure | the bundle and the plugin's report | the result of each line of §9 |
@@ -164,20 +164,28 @@ them (`reports.mts`).
   content digests, as the working tree holds them, of the site source the
   build is built from (`src`, the workspace packages, `next.config.ts`,
   `postcss.config.mjs`, `tsconfig.json`, `package.json`, `public` but for the
-  build stamp, and `pnpm-lock.yaml`) and of the measure's own code
-  (`walker.mjs`, `measure.mjs`, `protocol.mjs`, `hold.mjs`, `structure.mjs`,
-  `cascade.mjs`, `config.mjs`, `routes.mjs`, `visit.mjs`). `plan` recomputes
+  build stamp, and `pnpm-lock.yaml`), of the fixture its backend is built
+  from (`figma-print/fixture`, `supabase/migrations`, `supabase/seed.sql`,
+  `supabase/config.toml`), of the harness that makes the build and its
+  backend out of them (`serve-build.mjs`, `backend.mjs`, `clock.mjs`,
+  `held-clock.mjs`), and of the measure's own code (`walker.mjs`,
+  `measure.mjs`, `protocol.mjs`, `hold.mjs`, `structure.mjs`, `cascade.mjs`,
+  `session.mjs`, `config.mjs`, `routes.mjs`, `visit.mjs`). `plan` recomputes
   the inputs and refuses a tree whose inputs differ from them or are missing,
-  a tree measured with uncommitted source (the HEAD build cannot contain it),
-  a tree whose build stamp is missing or names other site source than the
-  tree's, a tree not read whole (a box the wire read moved, a print that did
-  not settle, a scroller off its start, a DevTools read that missed or failed:
-  `faultsOf` in `plan/raw.mts`), and trees from more than one build or
-  browser, naming each reason with the routes and the first example, unless
-  `--allow-stale` says the caller knows. The commit is shown, not compared, so
-  a commit that touches only the planner or the plugin keeps every tree. The
-  measure says before its first route when the plan will refuse its trees for
-  their source or their build.
+  a tree measured with uncommitted source, fixture or harness (the HEAD build
+  cannot contain it), a tree whose build stamp is missing or names other site
+  source, fixture or harness than the tree's, and a tree not read whole (a
+  box the wire read moved, a print that did not settle, a scroller off its
+  start, a DevTools read that missed or failed: `faultsOf` in
+  `plan/raw.mts`), naming each reason with the routes and the first example,
+  unless `--allow-stale` says the caller knows. Two refusals hold whatever
+  the caller allows (§3.5): a tree whose build names no fixture backend, run
+  or backend on loopback, and trees from more than one build, fixture run or
+  browser (`mixesOf`). The commit is shown, not compared, so a commit that
+  touches only the planner or the plugin keeps every tree. The measure says
+  before its first route when the plan will refuse its trees for their
+  source or their build, and reads no route of a build that is not the
+  fixture build (§3.5).
 
 ### 3.2 Plan
 
@@ -287,36 +295,95 @@ one build serves every tree.
   a browser session against the one build, not a build of its own.
 - **The print backend.** A disposable local Supabase stack of its own, never
   another stack on the machine: its own project id, and every port the CLI
-  opens allocated from a block in `config.mjs`. It starts from a generated
+  opens allocated from a block in `config.mjs`. The run first writes the
+  installed CLI's own template into its workdir (`supabase init`) and refuses
+  a CLI whose template names a port key, commented or not, that the block
+  does not draw. It starts from a generated
   workdir, with the repository's `supabase/config.toml` under that id and
   those ports, the repository's migrations and seed, and the print fixture
   (`figma-print/fixture/*.sql`): one member with their town, votes,
   certificates and the town's ballots, and public content enough for every
-  visitor route, with fixed order and fixed dates. It holds no row of the
-  production database. One `--workdir` serves start, status and stop; the
-  run stops only its own project, with `--no-backup`, and refuses a stack
-  whose volumes it did not create. `status -o env` is read as data for the
-  fields the build needs, and never echoed.
+  visitor route, with fixed order and fixed dates. The member's id and
+  address are `CONFIG.backend.member`, which the seed sets beside the epoch,
+  so the fixture never spells them out. It holds no row of the
+  production database. A schema another service owns that the migrations or
+  the site meet (`discovery`) gets a stand-in, `fixture/boundary/<schema>.sql`,
+  applied as a migration ahead of the repository's, and the API exposes it.
+  The stack runs auth and Realtime whatever the repository's config says, as
+  hosted Supabase does: the CLI reports the keys only while auth runs, and
+  the site's live surfaces subscribe over Realtime, which the measure's hold
+  then holds (§3.1). It leaves out the services the print never reads
+  (`CONFIG.backend.exclude`). The fixture's dates are fixed
+  offsets from one instant, `CONFIG.backend.epoch`, which the seed sets ahead
+  of the fixture, and the database's scheduled jobs are held
+  (`fixture/10-clock.sql`). Before it starts, nothing on the machine may carry
+  the project id, and the run then takes the project: it creates the
+  project's network itself, which docker creates once, so of two runs racing
+  for the project one gets it and the other refuses having created nothing.
+  The network binds every port the stack publishes to 127.0.0.1, where the
+  CLI alone would bind every interface, and it stands for the stack's whole
+  life, so a network a run left behind is refused, never taken over. One
+  `--workdir` serves init, start, status and stop; the run stops only its own
+  project, with `--no-backup`, removes the network it created, and refuses a
+  stack holding anything its marker does not name. A run with no marker
+  started nothing and stops nothing, and a stop is planned from the run
+  directory alone, whatever the sources hold. The backend digests the fixture
+  as it reads it, before it copies it, and refuses a start through which the
+  fixture changed. `status -o env` is read as data for the fields the build
+  needs, and never echoed.
+- **The clock.** The fixture is written against one instant, so everything
+  that reads it reads its time from there, in one zone
+  (`CONFIG.backend.timeZone`), wherever and whenever the run is. Every
+  reader's browser has its clock fixed at the epoch (`setFixedTime`; the
+  page's timers still run) and its zone set. The build, its server and the
+  mint read the run's clock (`clock.mjs`): it stands at the epoch when the
+  run begins and runs on at the wall clock's pace, the same in each of them,
+  so a session minted in one lives its hour in another and a rate window
+  still passes. Each preloads `held-clock.mjs`, which the site's environment
+  names, and runs in the same zone. A date the server prints is the epoch's,
+  and a time of day it prints (an edition's minute) is the run's clock, as
+  many minutes past the epoch as the run took to reach it. The database keeps the wall clock: its
+  scheduled jobs are held, and of the reads the site makes only
+  `public_council_metrics` compares a row with `now()`, through council role
+  windows, of which the fixture holds none.
 - **The build.** `serve-build.mjs` builds HEAD against the fixture with an
-  environment it writes from an allowlist: the stack's URL and keys and an
-  `AUTH_MASTER_KEY` drawn for the run. Nothing comes from `.dev.vars` or the
-  ambient environment, `NEXT_PUBLIC_*` is frozen at build time from that
-  list, and the output directory starts empty. It serves on loopback; the
-  measure lets the page reach only the build's own origin and the stack's,
-  sockets and redirects included, so no read leaves the machine.
+  environment it writes from an allowlist: the stack's URL and keys, an
+  `AUTH_MASTER_KEY` drawn for the run, and the run's clock. Nothing comes
+  from `.dev.vars` or the ambient environment, `NEXT_PUBLIC_*` is frozen at
+  build time from that list, and the output directory starts empty. git and
+  pnpm, and the install scripts pnpm runs, get an allowlist of their own:
+  where the user's tools and their settings live, and nothing of the site's.
+  It serves on loopback. The measure asks a base off loopback for nothing,
+  and reads no route of a build that names no fixture backend, run, or
+  backend on loopback; a backend origin off loopback in a served stamp is
+  dropped, so what a server says never opens a reader to another host. It
+  lets the page reach only the build's own origin and the stack's, sockets
+  and redirects included, so no read leaves the machine: routes abort a
+  request or socket off those origins, the data hold (§3.1) takes only what
+  is on them, so it never answers for one off them first, and every
+  context's proxy is a loopback sink that answers nothing, bypassed for those
+  two origins alone, since a redirect hop reaches no route.
 - **The member's session.** The run that drew the key mints the member's
   session through the site's own mint (`createSessionToken`), bundled from
   the same checkout as the build, in a short-lived process given the key
-  privately, for the member's actual `session_version`. Only the token
-  reaches the measure, which sets it on a fresh browser context for the
-  build's exact origin, after it has matched the served stamp to the run,
-  and which checks it landed on the member route signed in. A key that must
+  privately, for the member's actual `session_version`. The site's client
+  signs in from its persisted auth store, not from the cookie, so the mint
+  hands back what the site's own sign-in writes: the cookies
+  (`setSessionCookies`) and the store's entry (`setTokens`). Only those reach
+  the measure, which sets them on a fresh browser context for the build's
+  exact origin, after it has matched the served stamp to the run, and which
+  checks it landed on the member route signed in: the page is on the route
+  and the site's session check answers the member. The run mints the session
+  again at half its life while the build serves. A key that must
   touch disk sits in a run directory of mode 0700, in a file of mode 0600,
   removed on the way out.
 - **Stamps.** The build stamp names the backend, the digest of the fixture,
-  migrations and seed, the CLI version and the run. Every tree of a bundle
-  comes from one fixture build and one browser, and a tree without the
-  fixture's identity is refused even under `--allow-stale`.
+  migrations and seed as the backend read them, the harness that ran, the
+  CLI version and the run; the run refuses to stamp a fixture that changed
+  since its backend read it. Every tree of a bundle comes from one fixture
+  build and one browser: trees of more than one build, run or browser, and a
+  tree without the fixture's identity, are refused even under
+  `--allow-stale`.
 - **The file.** Member routes print in a route group of their own in both
   blocks of the Site page (§8).
 
@@ -577,24 +644,37 @@ Once, in Figma desktop: Plugins, Development, Import plugin from manifest,
 `apps/web/scripts/design/figma-print/plugin/manifest.json`. Then run it from
 Plugins, Development. It prints the plans it carries and reports.
 
-The production build the measure reads on :3602 is built from HEAD in a
-checkout of its own, so that it carries its source:
-`node apps/web/scripts/design/figma-print/serve-build.mjs <dir>` (or
-`FIGMA_PRINT_BUILD_DIR=<dir>`) checks HEAD out, detached, in the new
-directory `<dir>`, copies `apps/web/.dev.vars` into it without reading it,
-runs `pnpm install --frozen-lockfile --prefer-offline`, writes
-`public/figma-print-build.json` (the checkout's commit and site digest,
-§3.1) before it builds, runs `next build` with
-`NODE_OPTIONS=--max-old-space-size=8192`, and serves the build with
-`next start` on loopback at the port of the default base until it is
-stopped. Node reads `.dev.vars` for the build and the server (`--env-file`);
-the script never does. It will not start while something answers on that
-port, and however it ends it removes the copied `.dev.vars` first and then
-the checkout. The stamp is of HEAD, so commit the source before measuring.
+The fixture build the measure reads is built from HEAD in a checkout of its
+own, so that it carries its source, against a print backend of its own
+(§3.5): `node apps/web/scripts/design/figma-print/serve-build.mjs <dir>
+[--worktree-fixture]` (or `FIGMA_PRINT_BUILD_DIR=<dir>`) opens a run
+directory of mode 0700 (`.figma-print/runs/<run>`), checks HEAD out,
+detached, in the new directory `<dir>`, refuses a checkout holding `.next`,
+`.dev.vars` or an `.env*` file Next.js loads, runs `pnpm install
+--frozen-lockfile --prefer-offline` in the tools' allowlisted environment,
+starts the print backend (`backend.mjs`)
+from the checkout's schema, seed and fixture, draws the run's
+`AUTH_MASTER_KEY`, writes `public/figma-print-build.json` (the checkout's
+commit, site, fixture and harness digests, the run, the backend's origin and
+identity, §3.1) before it builds, mints the member's session into the run
+directory,
+runs `next build` with `NODE_OPTIONS=--max-old-space-size=8192`, and serves
+the build with `next start` on loopback at `CONFIG.backend.base` until it is
+stopped. The build, its server and the mint run in the environment
+`siteEnvOf` writes, the run's clock with it, nothing else. It will not start while something answers on that port, and
+however it ends it removes the session first, stops the backend, and removes
+the checkout and then the run directory, which it keeps while a backend it
+could not stop is recorded there. The stamp is of HEAD, so commit the source
+and the fixture before measuring. `--worktree-fixture` starts the backend from
+the working tree's schema, seed and fixture instead, for a fixture not yet
+committed: the stamp names what the backend read, and the plan takes those
+trees only under `--allow-stale`.
 
 `node apps/web/scripts/design/figma-print/build.mjs [base-url]` measures the
-HEAD production build (default `http://localhost:3602`), plans, and rebuilds
-the plugin with the new bundle. `node apps/web/scripts/design/figma-print/receiver.mjs`
+fixture build (default `CONFIG.backend.base`), plans, and rebuilds the plugin
+with the new bundle. `FIGMA_PRINT_OUT` moves every stage's output, and
+`FIGMA_PRINT_RAW` the measured trees alone, so one set of trees plans into
+another output. `node apps/web/scripts/design/figma-print/receiver.mjs`
 collects the reports and PNGs; `check.mts` judges the newest.
 
 ## 11. Second opinion

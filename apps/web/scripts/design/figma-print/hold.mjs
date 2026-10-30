@@ -13,7 +13,12 @@
  * flight lands, counted, and the measure's settle waits for none.
  * Only reads are held: a write is left to the page, so no hold sits on one or
  * lets one through later, and the measure itself opens pages with GET only.
+ * The hold takes only what is on the origins the reader may reach: a read or
+ * socket off them falls through to the reader's context, which aborts it
+ * (`readerContext`, session.mjs), as a page's route would otherwise answer
+ * it before the context's could.
  */
+import { allowsOf } from './session.mjs';
 
 /** The methods a hold may hold. */
 const READS = new Set(['GET', 'HEAD']);
@@ -115,18 +120,19 @@ export function socketHold() {
 const requestOf = (request) => ({ url: new URL(request.url()), method: request.method(), headers: request.headers() });
 
 /**
- * A page's data hold against the site at `site`: `attach` it to the page
- * before the page loads, `freeze` it before the first read, and `inFlight`
- * counts the data reads still to land and the Realtime joins still awaiting
- * a frame.
+ * A page's data hold against the site at `site`, for a reader who may reach
+ * `origins` (the site's among them): `attach` it to the page before the page
+ * loads, `freeze` it before the first read, and `inFlight` counts the data
+ * reads still to land and the Realtime joins still awaiting a frame.
  */
-export function dataHold(site) {
+export function dataHold(site, origins = [site]) {
+  const allows = allowsOf(origins);
   const inFlight = new Set();
   const held = new Set();
   const sockets = new Set();
   let frozen = false;
   let page = null;
-  const isData = (request) => holdOf(requestOf(request), site) !== null;
+  const isData = (request) => allows(request.url()) && holdOf(requestOf(request), site) !== null;
   const landed = (request) => inFlight.delete(request);
   return {
     async attach(target) {
@@ -136,7 +142,7 @@ export function dataHold(site) {
       });
       page.on('requestfinished', landed);
       page.on('requestfailed', landed);
-      await page.routeWebSocket(isHeldSocket, (socket) => {
+      await page.routeWebSocket((url) => isHeldSocket(url) && allows(url.href), (socket) => {
         const hold = socketHold();
         sockets.add(hold);
         const server = socket.connectToServer();
@@ -158,7 +164,7 @@ export function dataHold(site) {
     async freeze() {
       frozen = true;
       await page.route(
-        (url) => mayHold(url, site),
+        (url) => mayHold(url, site) && allows(url.href),
         (route) => {
           const request = route.request();
           if (!isData(request)) return route.fallback();

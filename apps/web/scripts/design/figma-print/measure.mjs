@@ -1,7 +1,7 @@
 /**
  * Measure (docs/FIGMA_PRINT.md §3.1): reads every route at both viewports and
- * both prints from the HEAD production build, and writes one raw tree per
- * route and viewport to `.figma-print/raw/`.
+ * both prints from the fixture build of HEAD, and writes one raw tree per
+ * route and viewport to `.figma-print/raw/` (`CONFIG.paths.raw`).
  *
  * The page is read twice in one load, design then wire, with its data held
  * still between them (`hold.mjs`). Structure and boxes come from the design
@@ -9,18 +9,29 @@
  * Paints, visibility and the authored token behind each value are kept per
  * print (`protocol.mjs`).
  *
+ * It reads the fixture build (`serve-build.mjs`, docs/FIGMA_PRINT.md §3.5)
+ * and nothing else: before it asks the base for anything, the base must be on
+ * this machine's loopback, and before it opens a page, the build must name
+ * its fixture backend, its run and a backend on loopback, or it reads no
+ * route. Every route is read in a fresh browser context that reaches only the
+ * build's origin and its backend's (`session.mjs`), as the route's reader
+ * (`routes.mjs`). A member's context holds the member's session the build's
+ * run minted, once the served stamp names that run, and a member's read
+ * stands only where it landed on its route, signed in.
+ *
  * usage: node apps/web/scripts/design/figma-print/measure.mjs [base-url] [--routes=/,/about]
  */
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { ROUTES, stemOf } from '../routes.mjs';
+import { readerOf, ROUTES, stemOf } from '../routes.mjs';
 import { setPrint, visit } from '../visit.mjs';
 import { APP, CONFIG, PLACEHOLDER_PROPS, STYLE_PROPS } from './config.mjs';
 import { dataHold } from './hold.mjs';
-import { BUILD_STAMP, buildStampFrom, INPUTS, inputsOf, whyStale } from './inputs.mjs';
+import { BUILD_STAMP, BUILT_PATHSPECS, buildStampFrom, inputsOf, whyNoFixture, whyStale } from './inputs.mjs';
 import { readProtocol, readsLine } from './protocol.mjs';
+import { egressSink, hostsLine, isLoopback, landedOf, offBuildOf, originsOfBuild, readerContext, readSession, SESSION_CHECK, storageStateOf } from './session.mjs';
 import { mergeStructure, structureOf } from './structure.mjs';
 import { LAYOUT_UNIT, walk } from './walker.mjs';
 
@@ -28,7 +39,7 @@ const require = createRequire(path.join(APP, 'package.json'));
 const { chromium } = require('@playwright/test');
 
 const args = process.argv.slice(2);
-const base = args.find((arg) => !arg.startsWith('--')) ?? CONFIG.base;
+const base = args.find((arg) => !arg.startsWith('--')) ?? CONFIG.backend.base;
 const only = args.find((arg) => arg.startsWith('--routes='))?.slice('--routes='.length).split(',');
 const routes = only ?? ROUTES;
 
@@ -97,18 +108,45 @@ async function servedBuild() {
   return response?.ok ? buildStampFrom(await response.json().catch(() => null)) : null;
 }
 
-/** `browser` as visit opens a page in it: with `attach` run on the page before the page loads. */
-const attaching = (browser, attach) => ({
+/**
+ * `browser` as visit opens a page in it: each page in a fresh context of its
+ * reader's (`readerContext`), with `attach` run on the page before it loads.
+ */
+const opening = (browser, reader, attach) => ({
   newPage: async (options) => {
-    const page = await browser.newPage(options);
+    const context = await readerContext(browser, { ...reader, options });
+    const page = await context.newPage();
     await attach(page);
     return page;
   },
 });
 
-async function measureOne(browser, route, viewport, stamp) {
-  const hold = dataHold(new URL(base).origin);
-  const { page, status } = await visit(attaching(browser, hold.attach), base + route, { width: viewport.width, height: viewport.height });
+/** The site's session check, asked by the page with the cookies it holds: its status and answer. */
+const askSession = ({ path, method }) =>
+  fetch(path, { method, credentials: 'same-origin' }).then(
+    async (response) => ({ status: response.status, body: await response.json().catch(() => null) }),
+    () => null
+  );
+
+/**
+ * The reader of `route` as its context needs it: the origins its page may
+ * reach, and for a member, the member's session of the run the served build
+ * names, read anew for each route, as the run renews it. Or why the route
+ * has no reader to read it.
+ */
+function readerFor(route, { stamp, origins, sink, stopped }) {
+  const reading = { origins, sink, stopped };
+  if (readerOf(route) !== 'member') return { ok: true, reader: reading, member: null };
+  const read = readSession({ run: stamp.build?.run, origin: new URL(base).origin });
+  if (!read.ok) return { ok: false, error: `no member session: ${read.error}` };
+  return { ok: true, reader: { ...reading, storageState: storageStateOf(read.session) }, member: read.session.member };
+}
+
+async function measureOne(browser, route, viewport, stamp, reading) {
+  const reader = readerFor(route, { stamp, ...reading });
+  if (!reader.ok) return { route, viewport: viewport.name, status: 0, error: reader.error };
+  const hold = dataHold(new URL(base).origin, reading.origins);
+  const { page, status } = await visit(opening(browser, reader.reader, hold.attach), base + route, { width: viewport.width, height: viewport.height });
   try {
     if (status < 200 || status >= 400) return { route, viewport: viewport.name, status, error: 'not loaded' };
     await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; scroll-snap-type: none !important; scroll-behavior: auto !important; }' });
@@ -124,6 +162,11 @@ async function measureOne(browser, route, viewport, stamp) {
       settled[print] = await settle(page, hold.inFlight);
       restless[print] = await atRest(page);
       walks[print] = await page.evaluate(walk, { root: CONFIG.root, styleProps: STYLE_PROPS, placeholderProps: PLACEHOLDER_PROPS, layoutUnit: LAYOUT_UNIT });
+    }
+    if (reader.member) {
+      // The member route sends a reader without a session to /sign-in: a read stands only on the route, signed in as the member.
+      const landed = landedOf({ route, pathname: await page.evaluate(() => window.location.pathname), answer: await page.evaluate(askSession, SESSION_CHECK), member: reader.member });
+      if (landed) return { route, viewport: viewport.name, status, error: landed };
     }
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('DOM.enable');
@@ -161,39 +204,61 @@ async function measureOne(browser, route, viewport, stamp) {
       prints,
     };
   } finally {
-    await page.close();
+    await page.context().close();
   }
 }
 
+// The base is asked for nothing, not even its stamp, unless it is on this machine.
+if (!isLoopback(base)) {
+  console.error(`measure: ${base} is not on this machine's loopback; it reads only the fixture build serve-build.mjs serves there`);
+  process.exit(2);
+}
+const build = await servedBuild();
+// A build of no fixture is read not at all: the plan would refuse its trees whatever it is told, and its data is not the fixture's.
+const unfixtured = whyNoFixture({ build });
+const origins = originsOfBuild({ base, build });
+if (unfixtured.length > 0 || !origins.ok) {
+  console.error(`measure: ${base} serves no fixture build (${(unfixtured.length > 0 ? unfixtured : [origins.error]).join(', ')}); serve one with serve-build.mjs; no route was read`);
+  process.exit(2);
+}
 await mkdir(CONFIG.paths.raw, { recursive: true });
+// A page reaches the build and its backend, and the sink refuses the rest, whichever way it was asked for.
+const sink = await egressSink();
 const browser = await chromium.launch();
 const stamp = {
   commit: git('rev-parse', 'HEAD'),
-  dirty: git('status', '--porcelain', '--', ...INPUTS.site.pathspecs).split('\n').filter(Boolean),
+  dirty: git('status', '--porcelain', '--', ...BUILT_PATHSPECS).split('\n').filter(Boolean),
   inputs: inputsOf(),
   base,
-  build: await servedBuild(),
+  build,
   browser: browser.version(),
 };
 // What the plan will hold against every tree of this run, said before the run rather than after it.
 const refused = whyStale(stamp, stamp.inputs);
 if (refused.length > 0) console.warn(`measure: the plan will refuse these trees (${refused.join(', ')}); commit the source and serve its build with serve-build.mjs`);
+const reading = { origins: origins.origins, sink };
 const summary = [];
 try {
   for (const route of routes) {
     for (const viewport of CONFIG.viewports) {
       const started = Date.now();
-      const raw = await measureOne(browser, route, viewport, stamp);
+      // What the page tried off the build and the sink refused, for this route alone.
+      const stopped = [];
+      sink.take();
+      const raw = await measureOne(browser, route, viewport, stamp, { ...reading, stopped });
+      const off = offBuildOf(stopped, sink.take());
+      const offLine = `${off.count > 0 ? `, ${off.count} off the build stopped (${hostsLine(off.hosts)})` : ''}${off.refused > 0 ? `, the sink refused ${off.refused} (${hostsLine(off.refusedHosts)})` : ''}`;
       const file = path.join(CONFIG.paths.raw, `${stemOf(route)}.${viewport.name}.json`);
       if (!raw.error) await writeFile(file, JSON.stringify(raw));
       const line = raw.error
-        ? `${route} ${viewport.name}: ${raw.error} (status ${raw.status})`
-        : `${route} ${viewport.name}: ${raw.page.join('×')}, moved ${raw.geometry.moved} (max ${raw.geometry.maxDelta}px), settled ${JSON.stringify(raw.settled)}${Object.values(raw.restless).some((count) => count > 0) ? `, restless ${JSON.stringify(raw.restless)}` : ''}${readsLine(raw.reads)}, ${Math.round((Date.now() - started) / 1000)}s`;
+        ? `${route} ${viewport.name}: ${raw.error} (status ${raw.status})${offLine}`
+        : `${route} ${viewport.name}${readerOf(route) === 'visitor' ? '' : ` as ${readerOf(route)}`}: ${raw.page.join('×')}, moved ${raw.geometry.moved} (max ${raw.geometry.maxDelta}px), settled ${JSON.stringify(raw.settled)}${Object.values(raw.restless).some((count) => count > 0) ? `, restless ${JSON.stringify(raw.restless)}` : ''}${readsLine(raw.reads)}${offLine}, ${Math.round((Date.now() - started) / 1000)}s`;
       summary.push(line);
       console.log(line);
     }
   }
 } finally {
   await browser.close();
+  await sink.close();
 }
 await writeFile(path.join(CONFIG.paths.raw, 'summary.txt'), `${summary.join('\n')}\n`);

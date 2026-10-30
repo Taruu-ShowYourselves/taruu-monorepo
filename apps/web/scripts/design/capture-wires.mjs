@@ -1,7 +1,10 @@
 /**
  * The site's wireframes are its own wire print (docs/SITE_BENTO.md §7): this
- * visits every route at 1440 × 900, flips the bar's print toggle, and writes
- * the full page as docs/home-bento/site-wires/<route>.png plus an index.
+ * visits every route a visitor reads at 1440 × 900, flips the bar's print
+ * toggle, and writes the full page as docs/home-bento/site-wires/<route>.png
+ * plus an index. A member's route it leaves to the Figma print, which reads
+ * it signed in (docs/FIGMA_PRINT.md §3.5): read here, with no session, it
+ * would be the page that route sends a visitor to.
  *
  * usage: node apps/web/scripts/design/capture-wires.mjs [base-url]
  *        (default http://localhost:3601; run from the repository root)
@@ -10,7 +13,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import sharp from 'sharp';
-import { ROUTES, stemOf } from './routes.mjs';
+import { readerOf, ROUTES, stemOf } from './routes.mjs';
 import { setPrint, visit } from './visit.mjs';
 
 const require = createRequire(new URL('../../package.json', import.meta.url));
@@ -23,11 +26,13 @@ const OUT = path.resolve('docs/home-bento/site-wires');
 const WIRE_COLOURS = 32;
 
 const fileOf = (route) => `${stemOf(route)}.png`;
+/** The routes a capture with no session reads as themselves. */
+const VISITOR_ROUTES = ROUTES.filter((route) => readerOf(route) === 'visitor');
 
 await mkdir(OUT, { recursive: true });
 const browser = await chromium.launch();
 const rows = [];
-for (const route of ROUTES) {
+for (const route of VISITOR_ROUTES) {
   const { page, status } = await visit(browser, BASE + route, { width: 1440, height: 900 });
   if (status >= 200 && status < 400 && (await setPrint(page, 'wire'))) {
     // The wire print is greyscale and one blue: a small palette loses

@@ -9,15 +9,19 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** apps/web */
 export const APP = path.resolve(HERE, '../../..');
+/** The directory an environment variable names, resolved, or null where it names none. */
+const dirFromEnv = (name) => (process.env[name]?.trim() ? path.resolve(process.env[name]) : null);
 /**
  * Build output of every stage (gitignored). `FIGMA_PRINT_OUT` moves the whole
  * tree, so a test or a second pipeline runs every stage against its own.
+ * `FIGMA_PRINT_RAW` moves the measured trees alone, which the measure writes
+ * and the plan reads, so one set of trees plans into more than one output.
  */
-export const OUT = process.env.FIGMA_PRINT_OUT?.trim() ? path.resolve(process.env.FIGMA_PRINT_OUT) : path.join(APP, '.figma-print');
+export const OUT = dirFromEnv('FIGMA_PRINT_OUT') ?? path.join(APP, '.figma-print');
 const PLANS = path.join(OUT, 'plans');
 
 export const CONFIG = {
-  /** The HEAD production build the measure stage reads (docs/FIGMA_PRINT.md §10). */
+  /** The isolated production build the site acceptance serves, which the print's own ports stay clear of; the measure reads the fixture build at `backend.base`. */
   base: 'http://localhost:3602',
   /** Both sides of the one breakpoint (60rem). */
   viewports: [
@@ -33,6 +37,36 @@ export const CONFIG = {
   cdpBatch: 64,
   /** The receiver, on loopback only; it reads a request body up to `bodyLimit` bytes, which a PNG of the tallest route frame fits. */
   receiver: { host: 'localhost', port: 4719, holdMs: 25_000, bodyLimit: 64 * 1024 * 1024 },
+  /**
+   * The print backend (docs/FIGMA_PRINT.md §3.5), a disposable local Supabase
+   * stack the fixture build reads (`backend.mjs`). `projectId` names its
+   * containers, volumes and network, so it is never another stack on the
+   * machine. Every port the CLI opens is drawn, in order, from the block
+   * `ports` (both ends included), which no other stack here uses. `base` is
+   * the loopback origin the fixture build serves at, apart from the build
+   * of `base` above. `exclude` names the services the print never
+   * reads, which the stack does not start. `epoch` is the instant the
+   * fixture's dates are written against: its open ballots are open and its
+   * closed ones closed at that instant. Every reader's browser reads with its
+   * clock fixed there (`session.mjs`); the build, its server and the mint
+   * read a clock that stood at the epoch when the run began and runs on from
+   * it (`clock.mjs`), so a session's life and a rate window still pass; the
+   * database's own scheduled jobs are held (fixture/10-clock.sql). `timeZone`
+   * is the zone the site's processes and every reader's browser read in, so
+   * a date prints the same wherever the run is. `member` is the one member
+   * the fixture holds, whom the seed hands the fixture as a setting beside
+   * the epoch. `startMs` bounds one `supabase start`.
+   */
+  backend: {
+    projectId: 'taruu-figma-print',
+    ports: { first: 55460, last: 55479 },
+    base: 'http://localhost:3610',
+    exclude: ['studio', 'postgres-meta', 'mailpit', 'imgproxy', 'logflare', 'vector', 'supavisor', 'edge-runtime'],
+    epoch: '2026-10-26T07:00:00.000Z',
+    timeZone: 'Asia/Jerusalem',
+    member: { id: 'f19a0000-0000-4000-8000-000000000001', email: 'reader@figma-print.test' },
+    startMs: 15 * 60_000,
+  },
   /** The Figma file the plugin may print into, and its pages by role (docs/FIGMA_PRINT.md §8). */
   figma: {
     fileKey: 'OAjf2lk86lCosGpu1QYrBs',
@@ -60,7 +94,9 @@ export const CONFIG = {
     sliceMs: 40,
   },
   paths: {
-    raw: path.join(OUT, 'raw'),
+    raw: dirFromEnv('FIGMA_PRINT_RAW') ?? path.join(OUT, 'raw'),
+    /** One directory per fixture run (`serve-build.mjs`), of mode 0700, holding what the run must not leave behind; the run removes its own. */
+    runs: path.join(OUT, 'runs'),
     plans: PLANS,
     /** The plan bundle: the planner writes it, the plugin carries it, the receiver and the check read it. */
     bundle: path.join(PLANS, 'bundle.json'),

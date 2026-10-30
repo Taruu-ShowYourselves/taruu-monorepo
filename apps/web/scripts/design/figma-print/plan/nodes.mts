@@ -874,6 +874,9 @@ function solveLine(
   const growing = ordered.filter((item) => Number(item.style['flex-grow'] ?? 0) > 0);
   const growSizes = growing.map((item) => mainOf(item.spec.abs));
   const fillMain = growing.length > 0 && growSizes.every((size) => near(size, growSizes[0]!));
+  // An item that grows takes the free space space-between would share, so the line is spaced by its gap from the
+  // start, as Figma spaces a line with a filling child: under SPACE_BETWEEN its spacing is auto, the gap dropped.
+  if (fillMain && primary === 'SPACE_BETWEEN') primary = startAlign;
 
   // Auto margins share the free space a growing item leaves, equally. An item with one is a frame that fills its
   // share of the line and holds the item at the side away from the margin, with or without free space, so every

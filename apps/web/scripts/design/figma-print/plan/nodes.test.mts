@@ -344,6 +344,20 @@ describe('flex lines', () => {
     assert.deepEqual(Object.keys(misses), ['auto margins · div']);
   });
 
+  it('space a line from its start by its gap where an item grows, as space-between then has no free space to share', () => {
+    const { frame, misses, drift } = plan({
+      box: [0, 0, 100, 300],
+      style: { display: 'flex', 'flex-direction': 'column', 'justify-content': 'space-between', 'row-gap': '32px' },
+      kids: [item('stack', [0, 0, 100, 60]), item('figures', [0, 92, 100, 208], { 'flex-grow': '1' })],
+    });
+    assert.deepEqual(misses, {});
+    assert.deepEqual(drift, []);
+    assert.ok(frame.layout.mode === 'VERTICAL');
+    assert.equal(frame.layout.primary, 'MIN');
+    assert.equal(frame.layout.gap.value, 32);
+    assert.equal(frameOf(named(frame, 'figures')[0]).sizing.v, 'FILL');
+  });
+
   it('start a safe alignment that would overflow', () => {
     const { frame, misses, drift } = plan({
       box: [0, 0, 100, 20],

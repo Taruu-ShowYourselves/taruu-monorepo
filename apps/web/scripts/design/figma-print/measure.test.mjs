@@ -11,6 +11,7 @@ import { describe, it } from 'node:test';
 import { keywordsOf } from './cascade.mjs';
 import { dataHold, frameOf, holdOf, isHeldSocket, mayHold, socketHold } from './hold.mjs';
 import { boxOfQuad, generatedOf, inBatches, paintsPseudo, readProtocol, readsLine } from './protocol.mjs';
+import { SESSION_CHECK } from './session.mjs';
 import { mergeStructure, spliceAfter, structureOf } from './structure.mjs';
 
 /** A walked element: its id, parent, DOM index, box and kids. */
@@ -265,6 +266,10 @@ describe('the data reads a frozen page holds', () => {
     assert.equal(isHeldSocket(new URL('wss://abc.supabase.co/realtime/v1/websocket?vsn=1.0.0')), true);
     assert.equal(isHeldSocket(new URL('wss://abc.convex.cloud/api/1.0/sync')), false);
   });
+
+  it('never holds the site’s session check, which a member’s read asks once the page is frozen', () => {
+    assert.equal(holdOf(read(`${site}${SESSION_CHECK.path}`, SESSION_CHECK.method), site), null);
+  });
 });
 
 describe('a Realtime frame', () => {
@@ -373,6 +378,23 @@ function fakeSocket() {
 }
 
 describe('a page data hold', () => {
+  it('holds only what is on the reader’s origins, and leaves a read or socket off them to the context, which aborts it', async () => {
+    const api = 'http://127.0.0.1:55460';
+    const page = fakePage();
+    const hold = dataHold(site, [site, api]);
+    await hold.attach(page);
+    const [{ match: socketOf }] = page.sockets;
+    assert.equal(socketOf(new URL('ws://127.0.0.1:55460/realtime/v1/websocket?vsn=1.0.0')), true);
+    assert.equal(socketOf(new URL('ws://127.0.0.1:55999/realtime/v1/websocket?vsn=1.0.0')), false);
+    assert.equal(socketOf(new URL('wss://abc.supabase.co/realtime/v1/websocket?vsn=1.0.0')), false);
+    page.emit('request', request('https://abc.supabase.co/rest/v1/votes'));
+    assert.equal(hold.inFlight(), 0);
+    await hold.freeze();
+    const [{ match: readOf }] = page.routes;
+    assert.equal(readOf(new URL(`${api}/rest/v1/votes`)), true);
+    assert.equal(readOf(new URL('https://abc.supabase.co/rest/v1/votes')), false);
+  });
+
   it('counts the data reads in flight from the first one, and not the ones it holds', async () => {
     const page = fakePage();
     const hold = dataHold(site);

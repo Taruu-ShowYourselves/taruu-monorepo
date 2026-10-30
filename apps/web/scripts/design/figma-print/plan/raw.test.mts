@@ -62,6 +62,12 @@ describe('trees planned together', () => {
     assert.deepEqual(mixesOf([stamp('b1', '143.0.7499.4'), stamp('b1', '143.0.7499.4'), stamp('b1', '144.0.7559.2')]), ['the trees were read by 2 browsers (143.0.7499.4: 2, 144.0.7559.2: 1); measure them with one']);
   });
 
+  it('are refused from two fixture runs, though each named its build alike', () => {
+    const of = (run: string): RawPage['stamp'] => ({ ...stamp('b1', '143.0.7499.4'), build: { commit: 'c0ffee', site: 's', run } });
+    assert.deepEqual(mixesOf([of('0b6e4b4e-5d7f-4c42-9a51-2f0d5c1a7e33'), of('0b6e4b4e-5d7f-4c42-9a51-2f0d5c1a7e33')]), []);
+    assert.deepEqual(mixesOf([of('0b6e4b4e-5d7f-4c42-9a51-2f0d5c1a7e33'), of('7c1d2e3f-4a5b-4c6d-8e7f-901234567890')]), ['the trees come from 2 fixture runs; measure them against one']);
+  });
+
   it('count a tree with no browser stamped as read by another', () => {
     assert.deepEqual(mixesOf([stamp('b1', '143.0.7499.4'), stamp('b1')]), ['the trees were read by 2 browsers (143.0.7499.4: 1, no browser stamped: 1); measure them with one']);
   });

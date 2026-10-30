@@ -1,6 +1,6 @@
 /**
  * The print's offline stages in one call (docs/FIGMA_PRINT.md §10): measure
- * the HEAD production build, plan, and rebuild the plugin bundle that carries
+ * the fixture build of HEAD (`serve-build.mjs`), plan, and rebuild the plugin bundle that carries
  * the plans. Each stage reads what the one before it wrote, so the run stops
  * at the first stage that fails, with that stage's exit code.
  *
