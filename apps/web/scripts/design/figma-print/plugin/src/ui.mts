@@ -85,6 +85,10 @@ function showCaptures(captures: readonly Capture[]): void {
 
 function show(message: ToUi): void {
   switch (message.type) {
+    case 'turn':
+      // The editor has had its turn once this message ran; the main thread goes on when it hears back.
+      post({ type: 'resume', turn: message.turn });
+      return;
     case 'state':
       running = message.running;
       view.plan.textContent = message.plan ? `plan ${message.plan.revision} · ${message.plan.commit.slice(0, 7)} · measured ${message.plan.measuredAt}` : 'no plan yet';

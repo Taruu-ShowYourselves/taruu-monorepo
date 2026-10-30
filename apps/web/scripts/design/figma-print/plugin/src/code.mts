@@ -12,9 +12,10 @@ import { messageOf } from './failure.mts';
 import { ENTRY, read } from './keys.mts';
 import { isToMain, type ToUi } from './messages.mts';
 import { preparePages, type Pages } from './pages.mts';
-import { sendPngs, sendReport } from './receiver.mts';
+import { progressSender, sendPngs, sendReport } from './receiver.mts';
 import { printPlan } from './run.mts';
 import { isPrintName, PRINTS, SETTINGS } from './settings.mts';
+import { createTurns } from './slice.mts';
 
 interface Session {
   bundle: PlanBundle | null;
@@ -29,6 +30,11 @@ const session: Session = { bundle: null, pages: null, print: null, running: fals
 const tell = (message: ToUi): void => {
   figma.ui.postMessage(message);
 };
+
+/** The editor's turns between slices, handed over through the panel (slice.mts). */
+const turns = createTurns((turn) => {
+  tell({ type: 'turn', turn });
+});
 
 const showState = (): void => {
   tell({
@@ -61,9 +67,16 @@ async function deliver(bundle: PlanBundle, printed: Awaited<ReturnType<typeof pr
 async function printOnce(bundle: PlanBundle, print: PrintName): Promise<void> {
   session.print = print;
   showState();
-  const printed = await printPlan(bundle, print, (done, total, label) => {
-    tell({ type: 'progress', done, total, label });
-  });
+  const step = progressSender(bundle.file.receiver, bundle.revision);
+  const printed = await printPlan(
+    bundle,
+    print,
+    (done, total, label) => {
+      tell({ type: 'progress', done, total, label });
+      step(done, total, label);
+    },
+    turns.next,
+  );
   session.pages = printed.pages ?? session.pages;
   tell({ type: 'report', report: printed.report });
   if (session.pages) tell({ type: 'captures', captures: capturesOn(session.pages) });
@@ -136,6 +149,9 @@ async function handle(message: unknown): Promise<void> {
       return isPrintName(message.print) ? request(message.print) : undefined;
     case 'remove-captures':
       return remove(message.ids);
+    case 'resume':
+      turns.resume(message.turn);
+      return;
   }
 }
 

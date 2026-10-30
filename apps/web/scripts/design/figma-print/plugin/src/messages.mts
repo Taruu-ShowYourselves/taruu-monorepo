@@ -24,9 +24,11 @@ export type ToMain =
   | { readonly type: 'plan'; readonly bundle: unknown }
   | { readonly type: 'decode-failed'; readonly message: string }
   | { readonly type: 'print'; readonly print: PrintName }
-  | { readonly type: 'remove-captures'; readonly ids: readonly string[] };
+  | { readonly type: 'remove-captures'; readonly ids: readonly string[] }
+  | { readonly type: 'resume'; readonly turn: number };
 
 export type ToUi =
+  | { readonly type: 'turn'; readonly turn: number }
   | { readonly type: 'state'; readonly prints: readonly PrintName[]; readonly print: PrintName | null; readonly plan: PlanFacts | null; readonly running: boolean }
   | { readonly type: 'progress'; readonly done: number; readonly total: number; readonly label: string }
   | { readonly type: 'fatal'; readonly message: string }
@@ -39,8 +41,8 @@ type Fields = Readonly<Record<string, unknown>>;
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** The message types each side reads, so a guard checks the discriminant against the union. */
-const TO_MAIN = { plan: true, 'decode-failed': true, print: true, 'remove-captures': true } as const satisfies Record<ToMain['type'], true>;
-const TO_UI = { state: true, progress: true, fatal: true, report: true, receiver: true, captures: true, removed: true } as const satisfies Record<ToUi['type'], true>;
+const TO_MAIN = { plan: true, 'decode-failed': true, print: true, 'remove-captures': true, resume: true } as const satisfies Record<ToMain['type'], true>;
+const TO_UI = { turn: true, state: true, progress: true, fatal: true, report: true, receiver: true, captures: true, removed: true } as const satisfies Record<ToUi['type'], true>;
 
 const typed = (table: Fields, value: unknown): value is Fields & { readonly type: string } =>
   isFields(value) && typeof value.type === 'string' && Object.prototype.hasOwnProperty.call(table, value.type);
@@ -58,6 +60,8 @@ export function isToMain(value: unknown): value is ToMain {
       return Array.isArray(value.ids) && value.ids.every((id) => typeof id === 'string');
     case 'decode-failed':
       return typeof value.message === 'string';
+    case 'resume':
+      return typeof value.turn === 'number';
     default:
       return true;
   }

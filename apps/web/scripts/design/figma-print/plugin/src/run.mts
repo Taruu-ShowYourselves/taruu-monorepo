@@ -20,7 +20,7 @@ import { applyPrint, roundTripOf, verifyPrint } from './prints.mts';
 import { collectNodes, reportOf } from './report.mts';
 import { printRoutes, routeFramesOn } from './routes.mts';
 import { PRINTS } from './settings.mts';
-import { createSlicer } from './slice.mts';
+import { createSlicer, type YieldToEditor } from './slice.mts';
 import { switchedOf, variableSpecsOf } from './specs.mts';
 import { printEffectStyles, printTextStyles } from './styles.mts';
 import { createUnits, type Units } from './units.mts';
@@ -120,7 +120,7 @@ async function printStages(run: Run, units: Units, trip: readonly PrintName[]): 
   return { roots, frames };
 }
 
-export async function printPlan(bundle: PlanBundle, print: PrintName, progress: Progress): Promise<Printed> {
+export async function printPlan(bundle: PlanBundle, print: PrintName, progress: Progress, yieldToEditor: YieldToEditor): Promise<Printed> {
   const startedAt = new Date().toISOString();
   const journal = createJournal();
   const trip = roundTripOf(PRINTS.includes(print) ? PRINTS : [print], print);
@@ -146,7 +146,7 @@ export async function printPlan(bundle: PlanBundle, print: PrintName, progress: 
     bundle,
     print,
     journal,
-    slicer: createSlicer(bundle.file.sliceMs),
+    slicer: createSlicer(bundle.file.sliceMs, yieldToEditor),
     pages,
     fonts,
     library: createLibrary(),

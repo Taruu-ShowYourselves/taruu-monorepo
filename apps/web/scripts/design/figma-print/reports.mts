@@ -17,6 +17,7 @@ import path from 'node:path';
 import { PROTOCOL } from './plan/schema.mts';
 
 const LATEST = 'latest.json';
+const PROGRESS = 'progress.json';
 const CHECK = 'check.md';
 const PNG = 'png';
 const REPORT = '.json';
@@ -41,6 +42,8 @@ export const safeName = (key: string): string => `${key.replace(UNSAFE, '_').sli
 /** A revision as a directory name: itself when it is one plain segment that fits, its safe name otherwise. */
 export const segmentOf = (revision: string): string => (SEGMENT.test(revision) && revision.length <= READABLE ? revision : safeName(revision));
 
+/** Where the receiver keeps the running print's last step, overwritten each step. */
+export const progressPath = (root: string): string => path.join(root, PROGRESS);
 export const latestPath = (root: string): string => path.join(root, LATEST);
 export const revisionDir = (root: string, revision: string): string => path.join(root, segmentOf(revision));
 export const reportPath = (root: string, revision: string, stamp: string): string => path.join(revisionDir(root, revision), `${stamp}${REPORT}`);

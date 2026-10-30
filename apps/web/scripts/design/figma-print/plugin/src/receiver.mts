@@ -27,6 +27,22 @@ async function post(url: string, contentType: string, body: string | Uint8Array<
   return err(`${url}: the receiver answered ${String(response.status)} ${answer}`.trim());
 }
 
+/**
+ * The print's progress, one step at a time, so the print is followed from
+ * the receiver: a step goes only when the one before it has an answer, so a
+ * receiver that never answers holds back no more than one post.
+ */
+export function progressSender(origin: string, revision: string): (done: number, total: number, label: string) => void {
+  let sending = false;
+  return (done, total, label) => {
+    if (sending) return;
+    sending = true;
+    void post(`${origin}/progress`, 'application/json; charset=utf-8', JSON.stringify({ revision, done, total, label })).finally(() => {
+      sending = false;
+    });
+  };
+}
+
 export const sendReport = (origin: string, report: PrintReport): Promise<Result<number, string>> =>
   post(`${origin}/report`, 'application/json; charset=utf-8', JSON.stringify(report));
 

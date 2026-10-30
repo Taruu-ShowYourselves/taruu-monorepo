@@ -13,13 +13,16 @@
  *   POST /report                           a PrintReport, as JSON
  *   POST /png?key=<key>[&revision=<rev>]   PNG bytes, filed under that revision,
  *                                          or else the current bundle's
+ *   POST /progress                         {revision, done, total, label}: the
+ *                                          running print's last step, kept as
+ *                                          progress.json with when it came
  *
  * usage: node apps/web/scripts/design/figma-print/receiver.mjs
  */
 import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { CONFIG } from './config.mjs';
-import { latestPath, pngPath, reportPath, reportProblem, reportStamp, writeAtomic } from './reports.mts';
+import { latestPath, pngPath, progressPath, reportPath, reportProblem, reportStamp, writeAtomic } from './reports.mts';
 
 const { host, port, bodyLimit } = CONFIG.receiver;
 const ROOT = CONFIG.paths.reports;
@@ -133,10 +136,23 @@ async function takePng(request, url) {
   return answer(200, { ok: true, path: file }, file);
 }
 
+/** Keeps the running print's last step, so a print is followed without a look at the editor. */
+async function takeProgress(request) {
+  const body = await bodyOf(request);
+  if (body === null) return tooLarge();
+  const parsed = jsonOf(body);
+  if (!parsed.ok) return refuse(400, parsed.error);
+  const { revision, done, total, label } = parsed.value ?? {};
+  if (typeof revision !== 'string' || !Number.isInteger(done) || !Number.isInteger(total) || typeof label !== 'string') return refuse(400, 'a step names its revision, done, total and label');
+  await writeAtomic(progressPath(ROOT), `${JSON.stringify({ revision, done, total, label, at: new Date().toISOString() })}\n`);
+  return answer(200, { ok: true }, `${done}/${total} ${label}`);
+}
+
 const ROUTES = new Map([
   ['GET /health', health],
   ['POST /report', takeReport],
   ['POST /png', takePng],
+  ['POST /progress', takeProgress],
 ]);
 
 async function outcomeOf(request) {

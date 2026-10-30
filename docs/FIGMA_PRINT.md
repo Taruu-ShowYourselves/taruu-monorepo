@@ -213,7 +213,11 @@ the network. Hot reload restarts the plugin whenever the bundle is rebuilt.
 
 1. **Order.** Preflight (fonts, pages, the file key), variables and the print
    switch, text styles, components, then route frames. Each unit is
-   time-sliced so the editor stays responsive, and is one undo step.
+   time-sliced so the editor stays responsive, and is one undo step. A
+   slice hands the editor its turn through the panel, a message round trip,
+   not a timer: a window nobody is looking at has its timers throttled to one
+   a second and then one a minute. A file tab hidden for minutes is frozen
+   outright, so a print runs only while some of the editor's window shows.
 2. **Reconcile.** Each node's key is in its shared plugin data (`taruu`
    namespace). A rebuild updates variables, styles and components in place, so
    instances keep their links. A unit root stores its plan's hash under the
@@ -253,8 +257,10 @@ the network. Hot reload restarts the plugin whenever the bundle is rebuilt.
    again. Each fallback is reported with its key.
 5. **Report.** The report (the printer's stamp, keys, boxes, fallbacks,
    missing fonts, throws) shows in the plugin's panel, and goes to the receiver with a PNG of each
-   route frame when the receiver is reachable. A receiver that is not
-   reachable never fails a print.
+   route frame when the receiver is reachable. Each step also goes to the
+   receiver as it starts (`progress.json`: revision, step, total, label), one
+   post at a time, so a print is followed without a look at the editor. A
+   receiver that is not reachable never fails a print.
 
 ### 3.4 Check
 
