@@ -3,12 +3,12 @@
  * each, in the plan's dependency order. A component is rebuilt in place,
  * its main components kept so every instance keeps its link, when its hash,
  * the printer or a component it instantiates printed anew; otherwise it is
- * left alone. One variant with no values is a component; more are a
- * component set. A copy a person makes of a root or a main is theirs.
+ * left alone. Every component is a component set, as the print is an axis of
+ * every component. A copy a person makes of a root or a main is theirs.
  */
 import type { ComponentSpec, VariantSpec } from '../../plan/schema.mts';
 import { buildMain } from './build.mts';
-import { arrange, draftOn, pruneSections, sectionFor, shelve } from './canvas.mts';
+import { arrange, draftOn, sectionFor, shelve } from './canvas.mts';
 import { guard, type Run } from './context.mts';
 import { digestOf } from './digest.mts';
 import { attemptSync } from './failure.mts';
@@ -22,7 +22,10 @@ import type { Units } from './units.mts';
 
 const ROLE: Role = 'design-system';
 
-/** What prints a component: a component set, or the one component of a single variant. */
+/** A component group's section on the design system page. */
+const groupSection = (run: Run, group: string): SectionNode => sectionFor(pageOf(run.pages, ROLE), ROLE, [group], group);
+
+/** What prints a component: a component set, or in a file printed under protocol 1 a lone component, which a print replaces. */
 export type Root = ComponentNode | ComponentSetNode;
 
 /** What a unit root's hash entry holds: its plan hash under the printer, so a new printer (settings.mts) prints every unit again. */
@@ -75,8 +78,6 @@ const variantName = (variant: VariantSpec): string =>
   Object.entries(variant.values)
     .map(([axis, value]) => `${axis}=${value}`)
     .join(', ');
-
-const isSingle = (spec: ComponentSpec): boolean => spec.variants.length === 1 && Object.keys(spec.variants[0]?.values ?? {}).length === 0;
 
 /** A property name without the `#id` Figma suffixes to TEXT, BOOLEAN and INSTANCE_SWAP properties. */
 const plainName = (name: string): string => (name.includes('#') ? name.slice(0, name.lastIndexOf('#')) : name);
@@ -183,8 +184,7 @@ function layoutVariants(set: ComponentSetNode, mains: readonly ComponentNode[], 
 
 /** The set a component's variants print in: the one it had, or a new one in its group's section. */
 function setOf(spec: ComponentSpec, mains: readonly ComponentNode[], existing: Root | undefined, run: Run): ComponentSetNode {
-  const page = pageOf(run.pages, ROLE);
-  const set = existing?.type === 'COMPONENT_SET' ? existing : figma.combineAsVariants(mains, sectionFor(page, ROLE, spec.group));
+  const set = existing?.type === 'COMPONENT_SET' ? existing : figma.combineAsVariants(mains, groupSection(run, spec.group));
   for (const main of mains) if (main.parent !== set) set.appendChild(main);
   // A keyed variant no main is now is one the plan dropped, unless the plan is partial; a person's copy was released before.
   if (run.bundle.complete) for (const child of [...set.children]) if (child.type === 'COMPONENT' && !mains.includes(child) && keyOf(child) !== '' && !isCopy(child)) child.remove();
@@ -203,7 +203,7 @@ interface Stage {
 /** A new main, in its group's section from its making, never on the page a person is looking at. */
 function newMain(spec: ComponentSpec, run: Run): ComponentNode {
   const main = figma.createComponent();
-  sectionFor(pageOf(run.pages, ROLE), ROLE, spec.group).appendChild(main);
+  groupSection(run, spec.group).appendChild(main);
   return main;
 }
 
@@ -223,36 +223,30 @@ async function printComponent(spec: ComponentSpec, stage: Stage): Promise<UnitSt
   if (existing && whole && read(existing, ENTRY.hash) === hash && read(existing, ENTRY.deps) === deps) return 'unchanged';
   if (existing) write(existing, ENTRY.hash, '');
   const before = run.journal.errors.length;
-  const single = isSingle(spec);
   const built: { readonly variant: VariantSpec; readonly main: ComponentNode }[] = [];
   for (const variant of spec.variants) {
     const main = run.mains.component(variant.key) ?? newMain(spec, run);
     run.mains.forget(variant.key);
     for (const child of [...main.children]) child.remove();
     await buildMain(main, variant.root, { run, unit: spec.key, host: main, draft });
-    mark(main, { key: variant.key, unit: spec.key, kind: single ? KIND.component : KIND.variant });
+    mark(main, { key: variant.key, unit: spec.key, kind: KIND.variant });
     stampId(main);
-    main.name = single ? spec.name : variantName(variant);
+    main.name = variantName(variant);
     run.mains.register(variant.key, main);
     built.push({ variant, main });
     await run.slicer.tick();
   }
   const mains = built.map((one) => one.main);
-  const [only] = mains;
-  // A single component sits in its group's section, never in the set an earlier plan gave it.
-  if (single && only && only.parent?.type === 'COMPONENT_SET') sectionFor(pageOf(run.pages, ROLE), ROLE, spec.group).appendChild(only);
-  const root: Root = single && only ? only : setOf(spec, mains, existing, run);
-  if (!single) {
-    mark(root, { key: spec.key, unit: spec.key, kind: KIND.component });
-    stampId(root);
-  }
+  const root = setOf(spec, mains, existing, run);
+  mark(root, { key: spec.key, unit: spec.key, kind: KIND.component });
+  stampId(root);
   bindTexts(root, built, run, spec.key);
   pruneProperties(root, mains, run, spec.key);
   if (root.description !== spec.description) root.description = spec.description;
   write(root, ENTRY.source, JSON.stringify(spec.source));
   for (const { variant, main } of built) await selfCheck(main, variant.root, spec.key, run);
   roots.set(spec.key, root);
-  // The old root goes unless it is one of the mains printed now (a single component that became a variant).
+  // The old root goes unless it is one of the mains printed now (a lone component of protocol 1 that became a variant).
   const reused = existing?.type === 'COMPONENT' && mains.includes(existing);
   if (existing && existing !== root && !reused && !existing.removed) existing.remove();
   write(root, ENTRY.deps, deps);
@@ -260,19 +254,33 @@ async function printComponent(spec: ComponentSpec, stage: Stage): Promise<UnitSt
   return 'built';
 }
 
-/** Keyed roots and mains no planned component prints: each removed as a unit of its own, when the plan is complete. */
+/** Whether a node sits inside one of a set of nodes. */
+function isInside(node: BaseNode, among: ReadonlySet<BaseNode>): boolean {
+  for (let up = node.parent; up; up = up.parent) if (among.has(up)) return true;
+  return false;
+}
+
+/**
+ * Keyed roots and mains no planned component prints, when the plan is
+ * complete: each removed as a unit of its own, counted before any runs. One
+ * inside another goes with it.
+ */
 async function pruneComponents(page: PageNode, stage: Stage, units: Units): Promise<void> {
   if (!stage.run.bundle.complete) return;
   const planned = new Set(stage.run.bundle.components.map((spec) => spec.key));
   const variants = new Set(stage.run.bundle.components.flatMap((spec) => spec.variants.map((variant) => variant.key)));
-  for (const node of carrying(page, ENTRY.kind)) {
-    // Only roots and mains are units; an instance that shows its main's entries is neither.
-    if (node.removed || !isRoot(node)) continue;
+  // Only roots and mains are units; an instance that shows its main's entries is neither.
+  const strays = carrying(page, ENTRY.kind).filter((node): node is Root => {
+    if (node.removed || !isRoot(node)) return false;
     const kind = read(node, ENTRY.kind);
     const unit = read(node, ENTRY.unit);
-    const stray = (kind === KIND.component && (!planned.has(unit) || stage.roots.get(unit) !== node)) || (kind === KIND.variant && node.type === 'COMPONENT' && !variants.has(keyOf(node)));
-    if (!stray) continue;
-    await units.run('component', unit, () => {
+    return (kind === KIND.component && (!planned.has(unit) || stage.roots.get(unit) !== node)) || (kind === KIND.variant && node.type === 'COMPONENT' && !variants.has(keyOf(node)));
+  });
+  const among = new Set<BaseNode>(strays);
+  const outermost = strays.filter((node) => !isInside(node, among));
+  units.expect(outermost.length);
+  for (const node of outermost) {
+    await units.run('component', read(node, ENTRY.unit), () => {
       // A copy is a person's: released, as claimRoots does, never removed.
       if (isCopy(node)) release(node);
       else node.remove();
@@ -299,10 +307,9 @@ export async function printComponents(run: Run, units: Units): Promise<ReadonlyM
       const root = spec.group === group ? stage.roots.get(spec.key) : undefined;
       return root && !root.removed ? [root] : [];
     });
-    return { section: sectionFor(page, ROLE, group), rows: shelve(nodes, SETTINGS.gutter) };
+    return { section: groupSection(run, group), rows: shelve(nodes, SETTINGS.gutter) };
   });
-  arrange(page, shelves);
-  pruneSections(page, new Set(shelves.map((shelf) => shelf.section)));
+  arrange(page, [shelves]);
   figma.commitUndo();
   return stage.roots;
 }

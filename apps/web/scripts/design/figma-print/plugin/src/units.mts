@@ -5,15 +5,23 @@
 import { attempt } from './failure.mts';
 import type { Journal, UnitKind, UnitStatus } from './journal.mts';
 
-/** Told after every unit, for the panel's progress. */
-export type Progress = (label: string) => void;
+/** The panel's progress: told after every unit, and told of units the plan does not count before they run. */
+export interface Progress {
+  step(label: string): void;
+  expect(count: number): void;
+}
 
 export interface Units {
   run(kind: UnitKind, key: string, work: () => UnitStatus | Promise<UnitStatus>): Promise<UnitStatus>;
+  /** Announces `count` units no plan count holds (each prune the file calls for), before they run. */
+  expect(count: number): void;
 }
 
 export function createUnits(journal: Journal, progress: Progress): Units {
   return {
+    expect: (count) => {
+      progress.expect(count);
+    },
     async run(kind, key, work) {
       const started = Date.now();
       const status = await attempt(work).match(
@@ -25,7 +33,7 @@ export function createUnits(journal: Journal, progress: Progress): Units {
       );
       journal.unit({ kind, key, status, ms: Date.now() - started });
       figma.commitUndo();
-      progress(`${kind} ${key}`);
+      progress.step(`${kind} ${key}`);
       return status;
     },
   };

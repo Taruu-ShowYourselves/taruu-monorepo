@@ -9,6 +9,8 @@ export type UnitRecord = PrintReport['units'][number];
 export type UnitKind = UnitRecord['kind'];
 export type UnitStatus = UnitRecord['status'];
 export type NodeRecord = PrintReport['nodes'][number];
+export type Impurity = PrintReport['impure'][number];
+export type Stray = PrintReport['strays'][number];
 export type Fallback = PrintReport['fallbacks'][number];
 export type Problem = PrintReport['errors'][number];
 

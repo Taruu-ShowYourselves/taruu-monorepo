@@ -4,5 +4,5 @@
     "lib": ["ES2020"]
   },
   "include": ["src/**/*.mts", "../plan/schema.mts"],
-  "exclude": ["src/ui.mts"]
+  "exclude": ["src/ui.mts", "src/**/*.test.mts"]
 }

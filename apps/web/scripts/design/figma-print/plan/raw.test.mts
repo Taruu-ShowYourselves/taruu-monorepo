@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { faultsOf, mixesOf, type RawPage, type RawRead } from './raw.mts';
+import { faultsOf, mixesOf, projectionOf, type RawPage, type RawPrint, type RawRead } from './raw.mts';
 
 const whole: RawRead = {
   settled: { design: true, wire: true },
@@ -64,5 +64,15 @@ describe('trees planned together', () => {
 
   it('count a tree with no browser stamped as read by another', () => {
     assert.deepEqual(mixesOf([stamp('b1', '143.0.7499.4'), stamp('b1')]), ['the trees were read by 2 browsers (143.0.7499.4: 1, no browser stamped: 1); measure them with one']);
+  });
+});
+
+describe('a print of a tree', () => {
+  it('holds that print’s styles, tokens, nodes and pseudo-elements alone, with what both share', () => {
+    const printOf = (ink: string): RawPrint => ({ styles: [{ color: ink }], tokens: { '--np-ink': ink }, nodes: { '0': { s: 0 } }, pseudo: {} });
+    const page = { ...whole, route: '/', viewport: 'wide', prints: { design: printOf('#191816'), wire: printOf('#737373') } } as unknown as RawPage;
+    const wire = projectionOf(page, 'wire');
+    assert.deepEqual([wire.print, wire.route, wire.tokens, wire.styles], ['wire', '/', { '--np-ink': '#737373' }, [{ color: '#737373' }]]);
+    assert.equal('prints' in wire, false);
   });
 });

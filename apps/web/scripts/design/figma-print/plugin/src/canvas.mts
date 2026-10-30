@@ -1,8 +1,10 @@
 /**
- * Where printed units sit on their page: one keyed section per group, left
- * to right in plan order, below whatever on the page belongs to a person.
- * Placement is a pure function of the plan and the sizes printed, so a print
- * of unchanged plans moves nothing.
+ * Where printed units sit on their page: keyed sections in rows, below
+ * whatever else the page holds (a person's nodes, a stale section that keeps
+ * one of theirs), each sized to what it holds, which may be sections of its
+ * own (a print's block of the site page holds a section per route group).
+ * Placement is a pure function of the plan, the sizes printed and what else
+ * the page holds, so a print of unchanged plans moves nothing.
  */
 import type { Box } from '../../plan/schema.mts';
 import { carrying, ENTRY, isKeyed, keyOf, KIND, mark, read } from './keys.mts';
@@ -12,21 +14,22 @@ import type { Role } from './pages.mts';
 import { absoluteBox } from './selfcheck.mts';
 import { SETTINGS } from './settings.mts';
 
-export const sectionKey = (role: Role, group: string): string => `section:${role}:${group}`;
+/** A section's key: its role's, then the path to it (a component group; a print's block, then a route group in it). */
+export const sectionKey = (role: Role, path: readonly string[]): string => ['section', role, ...path].join(':');
 
 const isSection = (node: SceneNode): node is SectionNode => node.type === 'SECTION';
 
-/** A group's keyed section on a page, made there when the page has none. */
-export function sectionFor(page: PageNode, role: Role, group: string): SectionNode {
-  const key = sectionKey(role, group);
-  const found = page.children.filter(isSection).find((section) => keyOf(section) === key);
+/** A keyed section among a parent's children, the page's or a block's, made there when the parent has none. */
+export function sectionFor(parent: PageNode | SectionNode, role: Role, path: readonly string[], name: string): SectionNode {
+  const key = sectionKey(role, path);
+  const found = parent.children.filter(isSection).find((section) => keyOf(section) === key);
   if (found) {
-    if (found.name !== group) found.name = group;
+    if (found.name !== name) found.name = name;
     return found;
   }
   const section = figma.createSection();
-  page.appendChild(section);
-  section.name = group;
+  parent.appendChild(section);
+  section.name = name;
   mark(section, { key, kind: KIND.section, role });
   return section;
 }
@@ -67,11 +70,17 @@ export function draftOn(page: PageNode, role: Role): FrameNode {
   return draft;
 }
 
-/** A section and the rows of nodes it holds, top to bottom, each row left to right. */
+/** What a shelf holds: a printed node, or a section with its own shelf. */
+export type Shelved = SceneNode | Shelf;
+
+/** A section and what it holds, in rows top to bottom, each row left to right. */
 export interface Shelf {
   readonly section: SectionNode;
-  readonly rows: readonly (readonly SceneNode[])[];
+  readonly rows: readonly (readonly Shelved[])[];
 }
+
+/** Every node has a type; a shelf has none. */
+const isShelf = (item: Shelved): item is Shelf => !('type' in item);
 
 /** Moves a node so its top left lands on a page point, whatever coordinates its parent gives it. */
 export function moveTo(node: SceneNode, x: number, y: number): void {
@@ -80,9 +89,9 @@ export function moveTo(node: SceneNode, x: number, y: number): void {
   if (!samePx(top, y)) node.y += y - top;
 }
 
-/** The box around a page's unkeyed top-level nodes, or null when it has none. */
-function unkeyedBounds(page: PageNode): Box | null {
-  const boxes = page.children.filter((node) => !isKeyed(node)).map(absoluteBox);
+/** The box around nodes, or null when there are none. */
+function boundsOf(nodes: readonly SceneNode[]): Box | null {
+  const boxes = nodes.map(absoluteBox);
   if (boxes.length === 0) return null;
   const left = Math.min(...boxes.map((box) => box[0]));
   const top = Math.min(...boxes.map((box) => box[1]));
@@ -112,37 +121,76 @@ export function shelve(nodes: readonly SceneNode[], gutter: number): SceneNode[]
   return rows;
 }
 
-/** Lays the shelves out on their page: each section sized to its rows, the sections in a row below a person's nodes. */
-export function arrange(page: PageNode, shelves: readonly Shelf[]): void {
-  const { gutter } = SETTINGS;
-  const people = unkeyedBounds(page);
-  const top = people ? people[1] + people[3] + gutter : 0;
-  let left = people ? people[0] : 0;
-  for (const { section, rows } of shelves) {
-    for (const node of rows.flat()) if (node.parent !== section) section.appendChild(node);
-    const widths = rows.map((row) => sum(row.map((node) => node.width)) + gutter * Math.max(0, row.length - 1));
-    const heights = rows.map((row) => Math.max(0, ...row.map((node) => node.height)));
-    const width = Math.max(0, ...widths) + 2 * gutter;
-    const height = sum(heights) + gutter * (rows.length + 1);
-    moveTo(section, left, top);
-    if (!samePx(section.width, width) || !samePx(section.height, height)) section.resizeWithoutConstraints(Math.max(width, MIN_LENGTH), Math.max(height, MIN_LENGTH));
-    let y = top + gutter;
-    rows.forEach((row, at) => {
-      let x = left + gutter;
-      for (const node of row) {
-        moveTo(node, x, y);
-        x += node.width + gutter;
-      }
-      y += (heights[at] ?? 0) + gutter;
-    });
-    left += width + gutter;
+type Size = readonly [number, number];
+
+/** Items in a row, a gutter between them: as wide as all of them, as tall as the tallest. */
+const rowSize = (sizes: readonly Size[]): Size => [sum(sizes.map(([width]) => width)) + SETTINGS.gutter * Math.max(0, sizes.length - 1), Math.max(0, ...sizes.map(([, height]) => height))];
+
+/** Rows stacked, a gutter between them: as wide as the widest, as tall as all of them. */
+const stackSize = (rows: readonly Size[]): Size => [Math.max(0, ...rows.map(([width]) => width)), sum(rows.map(([, height]) => height)) + SETTINGS.gutter * Math.max(0, rows.length - 1)];
+
+/** A node's size, or a section's: its rows with a gutter around them. */
+function sizeOf(item: Shelved): Size {
+  if (!isShelf(item)) return [item.width, item.height];
+  const [width, height] = stackSize(item.rows.map((row) => rowSize(row.map(sizeOf))));
+  return [width + 2 * SETTINGS.gutter, height + 2 * SETTINGS.gutter];
+}
+
+/** Puts every shelved node in its section and every section in its parent, before any is placed. */
+function gather(rows: readonly (readonly Shelved[])[], parent: PageNode | SectionNode): void {
+  for (const item of rows.flat()) {
+    const node = isShelf(item) ? item.section : item;
+    if (node.parent !== parent) parent.appendChild(node);
+    if (isShelf(item)) gather(item.rows, item.section);
   }
 }
 
-/** Keyed sections no shelf names: removed when nothing is left in them, kept when a person's nodes are. */
-export function pruneSections(page: PageNode, kept: ReadonlySet<SectionNode>): void {
-  for (const section of page.children.filter(isSection)) {
-    if (!isKeyed(section) || kept.has(section) || section.children.length > 0) continue;
+/** Places rows of gathered items from a top left point on the page, a gutter between them. */
+function placeRows(rows: readonly (readonly Shelved[])[], left: number, top: number): void {
+  let y = top;
+  for (const row of rows) {
+    let x = left;
+    for (const item of row) {
+      if (isShelf(item)) place(item, x, y);
+      else moveTo(item, x, y);
+      x += sizeOf(item)[0] + SETTINGS.gutter;
+    }
+    y += rowSize(row.map(sizeOf))[1] + SETTINGS.gutter;
+  }
+}
+
+/** A shelf's section at a page point, sized to its rows, and its rows inside it. */
+function place(shelf: Shelf, left: number, top: number): void {
+  const { section } = shelf;
+  const [width, height] = sizeOf(shelf);
+  moveTo(section, left, top);
+  if (!samePx(section.width, width) || !samePx(section.height, height)) section.resizeWithoutConstraints(Math.max(width, MIN_LENGTH), Math.max(height, MIN_LENGTH));
+  placeRows(shelf.rows, left + SETTINGS.gutter, top + SETTINGS.gutter);
+}
+
+/** A shelf's section and every section inside it. */
+const sectionsOf = (shelf: Shelf): readonly SectionNode[] => [shelf.section, ...shelf.rows.flat().filter(isShelf).flatMap(sectionsOf)];
+
+/** Keyed sections no shelf names, at any depth: removed, the innermost first, once nothing is left in them; kept while a person's nodes are. */
+function pruneSections(page: PageNode, kept: ReadonlySet<SectionNode>): void {
+  for (const section of page.findAllWithCriteria({ types: ['SECTION'] }).reverse()) {
+    if (section.removed || !isKeyed(section) || kept.has(section) || section.children.length > 0) continue;
     section.remove();
   }
+}
+
+/**
+ * Lays the shelves out on their page, each section sized to what it holds.
+ * Every shelved node is gathered into its section first, and the keyed
+ * sections no shelf names are pruned once that empties them; the rows then
+ * go below whatever the page still holds besides the shelves, so a stale
+ * section a person's node keeps never lies under a new one.
+ */
+export function arrange(page: PageNode, rows: readonly (readonly Shelf[])[]): void {
+  const shelves = rows.flat();
+  gather(rows, page);
+  pruneSections(page, new Set(shelves.flatMap(sectionsOf)));
+  const placed = new Set<SceneNode>(shelves.map((shelf) => shelf.section));
+  const others = boundsOf(page.children.filter((node) => !placed.has(node)));
+  placeRows(rows, others ? others[0] : 0, others ? others[1] + others[3] + SETTINGS.gutter : 0);
 }

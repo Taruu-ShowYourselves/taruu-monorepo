@@ -11,7 +11,7 @@
  * instance hugs by its main's layout, so its hug is checked there: a main
  * without auto layout, or whose children only fill, gives it nothing to hug.
  */
-import type { Box, CollectionSpec, FrameSpec, LayoutSpec, NodeSpec, PrintName, PrintSwitch, VariableValue } from './schema.mts';
+import type { Box, FrameSpec, LayoutSpec, NodeSpec } from './schema.mts';
 
 type Auto = Extract<LayoutSpec, { readonly mode: 'HORIZONTAL' | 'VERTICAL' }>;
 type Grid = Extract<LayoutSpec, { readonly mode: 'GRID' }>;
@@ -40,20 +40,8 @@ export interface Layout {
   readonly conflicts: Conflict[];
 }
 
-/** Whether a node takes part in layout in a print: Figma's auto layout skips hidden layers. */
-export type Shown = (node: NodeSpec) => boolean;
-
-/** Visibility in one print, read from the library: a literal, or the print's value of the variable it binds. */
-export function shownIn(print: PrintName, collections: readonly CollectionSpec[], switches: readonly PrintSwitch[]): Shown {
-  const values = new Map<string, VariableValue>(collections.flatMap((collection) => collection.variables.map((variable) => [variable.key, variable.value] as const)));
-  for (const entry of switches) values.set(entry.variable, entry[print]);
-  const resolve = (value: VariableValue | undefined, seen: number): boolean => {
-    if (!value || seen > 16) return true;
-    if (value.kind === 'alias') return resolve(values.get(value.key), seen + 1);
-    return value.kind === 'boolean' ? value.value : true;
-  };
-  return (node) => (node.visible === undefined ? true : typeof node.visible === 'boolean' ? node.visible : resolve(values.get(node.visible.variable), 0));
-}
+/** Whether a node takes part in layout: Figma's auto layout skips hidden layers. */
+const shown = (node: NodeSpec): boolean => node.visible !== false;
 
 const ZERO: Insets = [0, 0, 0, 0];
 
@@ -69,8 +57,8 @@ const isAuto = (layout: LayoutSpec): layout is Auto => layout.mode === 'HORIZONT
 /** A main component's root by its variant key. */
 export type MainOf = (variant: string) => NodeSpec | undefined;
 
-/** Lays out a root at its own size, and every frame under it, in one print. */
-export function layOut(root: FrameSpec, shown: Shown, tolerance: number, mainOf: MainOf = () => undefined): Layout {
+/** Lays out a root at its own size, and every frame under it. */
+export function layOut(root: FrameSpec, tolerance: number, mainOf: MainOf = () => undefined): Layout {
   const drift: Drift[] = [];
   const conflicts: Conflict[] = [];
   const sizes = new WeakMap<NodeSpec, Size>();

@@ -141,6 +141,20 @@ export interface RawPage extends RawRead {
   readonly prints: Readonly<Record<PrintName, RawPrint>>;
 }
 
+/**
+ * One print of a page (docs/FIGMA_PRINT.md §6): the structure both prints
+ * share, with that print's styles, tokens, nodes and pseudo-elements only, so
+ * a frame planned from it cannot read the other print.
+ */
+export interface RawProjection extends Omit<RawPage, 'prints'>, RawPrint {
+  readonly print: PrintName;
+}
+
+export const projectionOf = (page: RawPage, print: PrintName): RawProjection => {
+  const { prints, ...shared } = page;
+  return { ...shared, ...prints[print], print };
+};
+
 /** One reason a tree was not read whole, with what shows it. */
 export interface RawFault {
   readonly why: string;

@@ -1,7 +1,9 @@
 /**
  * Elements to layers (docs/FIGMA_PRINT.md §§4–5): one measured element
  * becomes a frame, a text layer or a drawing, with its paints bound to
- * variables and its children laid out right to left.
+ * variables and its children laid out right to left. A page is planned once
+ * per print, from that print alone (§6): what it does not render is not
+ * printed, and its paints bind its own print's variables.
  *
  * Auto layout is written only where it lands every child on its measured box;
  * anywhere else the frame keeps its children at their measured offsets. The
@@ -9,12 +11,12 @@
  * mirrored.
  */
 import { CONFIG } from '../config.mjs';
-import { color, colorAt, gradients, hexOf, isClear, isFlat, matrixOf, meanOf, px, shadows, type Gradient } from './css.mts';
-import { isText, type RawBinding, type RawElement, type RawKid, type RawPage, type RawPrintNode, type RawText } from './raw.mts';
-import type { Align, Bound, Box, ColorRef, Constraint, EffectSpec, FrameSpec, GridTrack, LayoutSpec, NodeSpec, PaintSpec, PrintName, Rgba, Sizing, SvgSpec, TextRun, TextSpec, VariableScope, ViewportName } from './schema.mts';
+import { color, gradients, hexOf, isClear, isFlat, matrixOf, meanOf, px, shadows } from './css.mts';
+import { isText, type RawBinding, type RawElement, type RawKid, type RawPrintNode, type RawProjection, type RawText } from './raw.mts';
+import type { Align, Bound, Box, ColorRef, Constraint, EffectSpec, FrameSpec, GridTrack, LayoutSpec, NodeSpec, PaintSpec, Rgba, Sizing, SvgSpec, TextRun, TextSpec, VariableScope, ViewportName } from './schema.mts';
 import type { EffectStyles } from './effects.mts';
-import type { Variables } from './tokens.mts';
-import { type TextStyles, facesOf, typeOf } from './type.mts';
+import type { Binder } from './tokens.mts';
+import { type TextStyles, facesOf, sameType, typeOf } from './type.mts';
 
 /** Geometry agreement, in px: a solved position within this of the measured one is the same position. */
 export const FIT = 0.75;
@@ -32,9 +34,11 @@ export interface Notes {
 }
 
 export interface PageContext {
-  readonly page: RawPage;
+  /** The page as the print being planned renders it. */
+  readonly page: RawProjection;
   readonly viewport: ViewportName;
-  readonly vars: Variables;
+  /** That print's binder: its values bind its own collection. */
+  readonly vars: Binder;
   readonly type: TextStyles;
   readonly effects: EffectStyles;
   readonly faces: ReturnType<typeof facesOf>;
@@ -53,12 +57,10 @@ export interface FrameFacts {
   readonly strokesIncluded: boolean;
 }
 
-/** The design and wire facts of one element. */
+/** What the print renders of one element: its node and its computed style. */
 interface Facts {
-  readonly design: RawPrintNode | undefined;
-  readonly wire: RawPrintNode | undefined;
-  readonly sd: Style;
-  readonly sw: Style;
+  readonly node: RawPrintNode | undefined;
+  readonly style: Style;
 }
 
 const EMPTY: Style = {};
@@ -85,22 +87,16 @@ const ANONYMOUS: Style = {
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 const CORNERS = ['top-left', 'top-right', 'bottom-right', 'bottom-left'] as const;
 
-function factsOf(context: PageContext, id: string): Facts {
-  const design = context.page.prints.design.nodes[id];
-  const wire = context.page.prints.wire.nodes[id];
-  const sd = design ? (context.page.prints.design.styles[design.s] ?? EMPTY) : EMPTY;
-  const sw = wire ? (context.page.prints.wire.styles[wire.s] ?? EMPTY) : EMPTY;
-  return { design, wire, sd: design ? sd : sw, sw: wire ? sw : sd };
+/** What one print renders of an element, read off that print's projection. */
+function factsIn(page: RawProjection, id: string): Facts {
+  const node = page.nodes[id];
+  return { node, style: node ? (page.styles[node.s] ?? EMPTY) : EMPTY };
 }
 
-const shownIn = (facts: Facts, print: PrintName): boolean => {
-  const node = facts[print];
-  const style = print === 'design' ? facts.sd : facts.sw;
-  return node !== undefined && !node.none && style['display'] !== 'none';
-};
+const factsOf = (context: PageContext, id: string): Facts => factsIn(context.page, id);
 
-/** The facts with the style of the print that renders the element as its layout style: an element only the wire print shows is laid out as the wire lays it out. */
-const laidOf = (facts: Facts): Facts => (shownIn(facts, 'design') || !shownIn(facts, 'wire') ? facts : { ...facts, sd: facts.sw });
+/** Whether the print renders the element. */
+const shown = (facts: Facts): boolean => facts.node !== undefined && !facts.node.none && facts.style['display'] !== 'none';
 
 const MODULE_CLASS = /^([A-Za-z][A-Za-z0-9]*)_(.+?)__[A-Za-z0-9_-]{5}$/;
 
@@ -148,12 +144,6 @@ export function hashOf(text: string): string {
 
 const cssOf = (rgba: Rgba): string => `rgba(${Math.round(rgba[0] * 255)}, ${Math.round(rgba[1] * 255)}, ${Math.round(rgba[2] * 255)}, ${rgba[3]})`;
 
-/** The same colour, clear: what a print paints where the other print paints `value`. */
-const clearOf = (value: string | undefined): string => {
-  const rgba = color(value ?? '');
-  return rgba ? cssOf([rgba[0], rgba[1], rgba[2], 0]) : 'rgba(0, 0, 0, 0)';
-};
-
 const insetOf = (style: Style, kind: 'padding' | 'border'): Edges =>
   SIDES.map((side) => (kind === 'padding' ? px(style[`padding-${side}`]) : /^(none|hidden)$/.test(style[`border-${side}-style`] ?? 'none') ? 0 : px(style[`border-${side}-width`]))) as unknown as Edges;
 
@@ -166,33 +156,15 @@ function contentOf(style: Style, box: Box): Box {
 
 // ---------------------------------------------------------------- bindings
 
-const bindingOf = (facts: Facts, print: PrintName, prop: string): RawBinding | undefined => facts[print]?.bind?.[prop];
+const bindingOf = (facts: Facts, prop: string): RawBinding | undefined => facts.node?.bind?.[prop];
 
-function measuredColor(context: PageContext, facts: Facts, prop: string, scope: VariableScope, hint: string, design = facts.sd[prop] ?? '', wire = facts.sw[prop] ?? ''): ColorRef {
-  return context.vars.color({
-    kind: 'color',
-    computed: { design, wire },
-    binding: { design: bindingOf(facts, 'design', prop), wire: bindingOf(facts, 'wire', prop) },
-    viewport: context.viewport,
-    scope,
-    hint,
-  });
+/** A colour as the element's declaration authored it, bound where a token holds it; `computed` is the property's value unless given. */
+function measuredColor(context: PageContext, facts: Facts, prop: string, scope: VariableScope, computed = facts.style[prop] ?? ''): ColorRef {
+  return context.vars.color({ kind: 'color', computed, binding: bindingOf(facts, prop), viewport: context.viewport, scope });
 }
 
-/** A colour no custom property authored: a literal, or a print delta when the prints differ. */
-function literalColor(context: PageContext, design: Rgba, wire: Rgba, scope: VariableScope, hint: string): ColorRef {
-  return context.vars.color({ kind: 'color', computed: { design: cssOf(design), wire: cssOf(wire) }, binding: { design: undefined, wire: undefined }, viewport: context.viewport, scope, hint });
-}
-
-function measuredFloat(context: PageContext, facts: Facts, prop: string, scope: VariableScope, hint: string): Bound {
-  return context.vars.float({
-    kind: 'float',
-    computed: { design: facts.sd[prop] ?? '0', wire: facts.sw[prop] ?? '0' },
-    binding: { design: bindingOf(facts, 'design', prop), wire: bindingOf(facts, 'wire', prop) },
-    viewport: context.viewport,
-    scope,
-    hint,
-  });
+function measuredFloat(context: PageContext, facts: Facts, prop: string, scope: VariableScope): Bound {
+  return context.vars.float({ kind: 'float', computed: facts.style[prop] ?? '0', binding: bindingOf(facts, prop), viewport: context.viewport, scope });
 }
 
 // ---------------------------------------------------------------- paints
@@ -209,68 +181,34 @@ interface Paints {
 }
 
 /**
- * The shadow token a box draws all its shadows through, alike in both prints:
- * its declaration is the token alone and the token's value on the stage is
- * the shadow measured.
+ * The shadow token a box draws all its shadows through: its declaration is
+ * the token alone and the token's value on the stage is the shadow measured.
  */
 function shadowTokenOf(context: PageContext, facts: Facts): string | undefined {
-  const measured = facts.sd['box-shadow'] ?? 'none';
-  if (measured === 'none' || measured !== (facts.sw['box-shadow'] ?? 'none')) return undefined;
-  const [design, wire] = (['design', 'wire'] as const).map((print) => /^var\(\s*(--[\w-]+)\s*\)$/.exec(bindingOf(facts, print, 'box-shadow')?.value.trim() ?? '')?.[1]);
-  const value = design ? context.page.prints.design.tokens[design] : undefined;
-  if (!design || design !== wire || value === undefined) return undefined;
+  const measured = facts.style['box-shadow'] ?? 'none';
+  const token = /^var\(\s*(--[\w-]+)\s*\)$/.exec(bindingOf(facts, 'box-shadow')?.value.trim() ?? '')?.[1];
+  const value = token ? context.page.tokens[token] : undefined;
+  if (measured === 'none' || !token || value === undefined) return undefined;
   const [left, right] = [shadows(value), shadows(measured)];
   const same = left.length === right.length && left.every((one, at) => {
     const other = right[at]!;
     return one.inset === other.inset && one.x === other.x && one.y === other.y && one.blur === other.blur && one.spread === other.spread && hexOf(one.color) === hexOf(other.color);
   });
-  return same ? design : undefined;
+  return same ? token : undefined;
 }
 
-const sameShape = (a: Gradient, b: Gradient): boolean =>
-  a.kind === b.kind &&
-  a.stops.length === b.stops.length &&
-  a.transform.every((row, r) => row.every((value, c) => Math.abs(value - (b.transform[r]?.[c] ?? Number.NaN)) < 1e-6)) &&
-  (a.tile?.[0] ?? 0) === (b.tile?.[0] ?? 0) &&
-  (a.tile?.[1] ?? 0) === (b.tile?.[1] ?? 0);
-
-/** Pairs each print's layers: one shape in both prints is one layer; a shape one print lacks is clear there. */
-function pairLayers<T>(design: readonly T[], wire: readonly T[], same: (a: T, b: T) => boolean): { readonly design: T | undefined; readonly wire: T | undefined }[] {
-  const pairs: { design: T | undefined; wire: T | undefined }[] = [];
-  const count = Math.max(design.length, wire.length);
-  for (let index = 0; index < count; index += 1) {
-    const left = design[index];
-    const right = wire[index];
-    if (left && right && !same(left, right)) {
-      pairs.push({ design: left, wire: undefined }, { design: undefined, wire: right });
-    } else pairs.push({ design: left, wire: right });
-  }
-  return pairs;
-}
-
-function gradientPaints(context: PageContext, facts: Facts, box: Box, key: string, hint: string): PaintSpec[] {
-  const layersIn = (style: Style) => gradients(style['background-image'] ?? 'none', box[2], box[3], style['background-size'], style['background-repeat']);
-  const design = layersIn(facts.sd);
-  const wire = layersIn(facts.sw);
-  for (const unread of new Set([...design.unread, ...wire.unread])) context.notes.approximated.push({ key, what: `background not read: ${unread}` });
-  const paints: PaintSpec[] = [];
-  for (const pair of pairLayers(design.layers, wire.layers, sameShape)) {
-    const shape = (pair.design ?? pair.wire)!;
-    const clearIn = (rgba: Rgba): Rgba => [rgba[0], rgba[1], rgba[2], 0];
-    if (shape.tile || isFlat(shape)) {
+function gradientPaints(context: PageContext, facts: Facts, box: Box, key: string): PaintSpec[] {
+  const { style } = facts;
+  const { layers, unread } = gradients(style['background-image'] ?? 'none', box[2], box[3], style['background-size'], style['background-repeat']);
+  for (const one of new Set(unread)) context.notes.approximated.push({ key, what: `background not read: ${one}` });
+  const paints = layers.map((layer): PaintSpec => {
+    if (layer.tile || isFlat(layer)) {
       // A tiled pattern Figma cannot repeat, or a gradient of one colour: its mean colour, flat.
-      const meanIn = (layer: Gradient | undefined, other: Gradient): Rgba => (layer ? (layer.tile ? meanOf(layer) : layer.stops[0]!.color) : clearIn(other.tile ? meanOf(other) : other.stops[0]!.color));
-      if (shape.tile) context.notes.approximated.push({ key, what: `a ${shape.tile[0]}x${shape.tile[1]} px pattern printed as its mean tint` });
-      paints.push({ type: 'SOLID', color: literalColor(context, meanIn(pair.design, shape), meanIn(pair.wire, shape), 'FRAME_FILL', `${hint}/pattern`) });
-      continue;
+      if (layer.tile) context.notes.approximated.push({ key, what: `a ${layer.tile[0]}x${layer.tile[1]} px pattern printed as its mean tint` });
+      return { type: 'SOLID', color: { rgba: layer.tile ? meanOf(layer) : layer.stops[0]!.color } };
     }
-    const colorIn = (layer: Gradient | undefined, at: number, fallback: Rgba): Rgba => (layer ? colorAt(layer.stops, at) : clearIn(fallback));
-    const stops = shape.stops.map((stop) => ({
-      at: stop.at,
-      color: literalColor(context, colorIn(pair.design, stop.at, stop.color), colorIn(pair.wire, stop.at, stop.color), 'FRAME_FILL', `${hint}/gradient`),
-    }));
-    paints.push({ type: shape.kind === 'linear' ? 'GRADIENT_LINEAR' : 'GRADIENT_RADIAL', stops, transform: shape.transform });
-  }
+    return { type: layer.kind === 'linear' ? 'GRADIENT_LINEAR' : 'GRADIENT_RADIAL', stops: layer.stops.map((stop) => ({ at: stop.at, color: { rgba: stop.color } })), transform: layer.transform };
+  });
   // CSS lists the top layer first; Figma paints the last fill on top.
   return paints.reverse();
 }
@@ -286,9 +224,9 @@ const radiusOf = (value: string | undefined, w: number, h: number): number =>
       .map((token, axis) => (token.endsWith('%') ? (Number.parseFloat(token) / 100) * (axis === 0 ? w : h) : px(token)))
   );
 
-function radiiOf(context: PageContext, facts: Facts, box: Box, hint: string): Paints['radii'] {
+function radiiOf(context: PageContext, facts: Facts, box: Box): Paints['radii'] {
   const [, , w, h] = box;
-  const raw = CORNERS.map((corner) => radiusOf(facts.sd[`border-${corner}-radius`], w, h));
+  const raw = CORNERS.map((corner) => radiusOf(facts.style[`border-${corner}-radius`], w, h));
   if (raw.every((radius) => radius <= 0)) return undefined;
   // CSS scales every radius down when two on one side overlap.
   const [tl, tr, br, bl] = raw as unknown as Edges;
@@ -296,55 +234,41 @@ function radiiOf(context: PageContext, facts: Facts, box: Box, hint: string): Pa
   const cap = Math.min(w, h) / 2;
   return CORNERS.map((corner, at) => {
     const used = raw[at]! * scale;
-    const bound = measuredFloat(context, facts, `border-${corner}-radius`, 'CORNER_RADIUS', `${hint}/radius`);
+    const bound = measuredFloat(context, facts, `border-${corner}-radius`, 'CORNER_RADIUS');
     // A bound token keeps its own value when Figma's clamp to half the shorter side lands where CSS did.
     if (bound.variable && Math.abs(Math.min(bound.value, cap) - used) < 0.01) return bound;
     return { value: used };
   }) as unknown as readonly [Bound, Bound, Bound, Bound];
 }
 
-function paintsOf(context: PageContext, facts: Facts, box: Box, key: string, hint: string): Paints {
+function paintsOf(context: PageContext, facts: Facts, box: Box, key: string): Paints {
+  const { style } = facts;
   const fills: PaintSpec[] = [];
   const strokes: PaintSpec[] = [];
   const effects: EffectSpec[] = [];
 
-  // The background colour, bound per print; a colour one print lacks is clear in it.
-  const bgDesign = facts.sd['background-color'] ?? 'rgba(0, 0, 0, 0)';
-  const bgWire = facts.sw['background-color'] ?? 'rgba(0, 0, 0, 0)';
-  if (!isClear(color(bgDesign)) || !isClear(color(bgWire))) {
-    const design = isClear(color(bgDesign)) ? clearOf(bgWire) : bgDesign;
-    const wire = isClear(color(bgWire)) ? clearOf(bgDesign) : bgWire;
-    fills.push({ type: 'SOLID', color: measuredColor(context, facts, 'background-color', 'FRAME_FILL', `${hint}/fill`, design, wire) });
-  }
-  fills.push(...gradientPaints(context, facts, box, key, hint));
+  if (!isClear(color(style['background-color'] ?? ''))) fills.push({ type: 'SOLID', color: measuredColor(context, facts, 'background-color', 'FRAME_FILL') });
+  fills.push(...gradientPaints(context, facts, box, key));
 
-  // Borders: one stroke with a weight per side; a side one print lacks is clear in that print.
+  // Borders: one stroke with a weight per side, coloured as the first side that has one.
   let strokeWeights: Paints['strokeWeights'];
   let strokeAlign: Paints['strokeAlign'];
   let dash: Paints['dash'];
-  const firstSide = (style: Style) => SIDES.findIndex((side) => sideWidth(style, side) > 0);
-  const designSide = firstSide(facts.sd);
-  const wireSide = firstSide(facts.sw);
-  if (designSide >= 0 || wireSide >= 0) {
-    const side = SIDES[designSide >= 0 ? designSide : wireSide]!;
-    const prop = `border-${side}-color`;
-    const design = designSide >= 0 ? facts.sd[prop] : clearOf(facts.sw[prop]);
-    const wire = wireSide >= 0 ? facts.sw[prop] : clearOf(facts.sd[prop]);
-    strokes.push({ type: 'SOLID', color: measuredColor(context, facts, prop, 'STROKE_COLOR', `${hint}/stroke`, design, wire) });
-    strokeWeights = SIDES.map((one) => ({ value: Math.max(sideWidth(facts.sd, one), sideWidth(facts.sw, one)) })) as unknown as readonly [Bound, Bound, Bound, Bound];
+  const side = SIDES.find((one) => sideWidth(style, one) > 0);
+  if (side) {
+    strokes.push({ type: 'SOLID', color: measuredColor(context, facts, `border-${side}-color`, 'STROKE_COLOR') });
+    strokeWeights = SIDES.map((one) => ({ value: sideWidth(style, one) })) as unknown as readonly [Bound, Bound, Bound, Bound];
     strokeAlign = 'INSIDE';
-    const kind = facts[designSide >= 0 ? 'sd' : 'sw'][`border-${side}-style`];
-    const weight = Math.max(sideWidth(facts.sd, side), sideWidth(facts.sw, side));
+    const kind = style[`border-${side}-style`];
+    const weight = sideWidth(style, side);
     if (kind === 'dashed') dash = [weight * 3, weight * 3];
     if (kind === 'dotted') dash = [weight, weight];
   }
 
   // Shadows: a ring (no offset, no blur) is a stroke when the box has no border; the rest are effects.
-  const sameShadow = (a: ReturnType<typeof shadows>[number], b: ReturnType<typeof shadows>[number]): boolean => a.inset === b.inset && a.x === b.x && a.y === b.y && a.blur === b.blur && a.spread === b.spread;
-  for (const pair of pairLayers(shadows(facts.sd['box-shadow'] ?? 'none'), shadows(facts.sw['box-shadow'] ?? 'none'), sameShadow)) {
-    const shape = (pair.design ?? pair.wire)!;
-    const clear = (rgba: Rgba): string => cssOf([rgba[0], rgba[1], rgba[2], 0]);
-    const ref = measuredColor(context, facts, 'box-shadow', 'EFFECT_COLOR', `${hint}/shadow`, pair.design ? cssOf(pair.design.color) : clear(shape.color), pair.wire ? cssOf(pair.wire.color) : clear(shape.color));
+  const cast = shadows(style['box-shadow'] ?? 'none');
+  for (const shape of cast) {
+    const ref = measuredColor(context, facts, 'box-shadow', 'EFFECT_COLOR', cssOf(shape.color));
     const ring = shape.x === 0 && shape.y === 0 && shape.blur === 0 && shape.spread > 0;
     if (ring && strokes.length === 0) {
       strokes.push({ type: 'SOLID', color: ref });
@@ -356,13 +280,13 @@ function paintsOf(context: PageContext, facts: Facts, box: Box, key: string, hin
   }
 
   // A box drawing all its shadows through one shadow token takes the token's effect style.
-  const token = effects.length > 0 && effects.length === shadows(facts.sd['box-shadow'] ?? 'none').length ? shadowTokenOf(context, facts) : undefined;
-  const radii = radiiOf(context, facts, box, hint);
+  const token = effects.length > 0 && effects.length === cast.length ? shadowTokenOf(context, facts) : undefined;
+  const radii = radiiOf(context, facts, box);
   return {
     fills,
     strokes,
     effects,
-    ...(token ? { effectStyle: context.effects.use(token, effects, context.viewport) } : {}),
+    ...(token ? { effectStyle: context.effects.use(token, effects, context.viewport, context.page.print) } : {}),
     ...(strokeWeights ? { strokeWeights } : {}),
     ...(strokeAlign ? { strokeAlign } : {}),
     ...(dash ? { dash } : {}),
@@ -373,11 +297,10 @@ function paintsOf(context: PageContext, facts: Facts, box: Box, key: string, hin
 const paintsSomething = (paints: Paints): boolean => paints.fills.length + paints.strokes.length + paints.effects.length > 0;
 
 /**
- * Whether the frame's stroke takes layout space: a border does, in the print
- * that draws it, as CSS lays it out (the other print keeps its width); a ring
- * drawn from a box-shadow, the wire print's edge, does not.
+ * Whether the frame's stroke takes layout space: a border does, as CSS lays
+ * it out; a ring drawn from a box-shadow, the wire print's edge, does not.
  */
-const strokesInLayout = (facts: Facts): boolean => [facts.sd, facts.sw].some((style) => insetOf(style, 'border').some((width) => width > 0));
+const strokesInLayout = (facts: Facts): boolean => insetOf(facts.style, 'border').some((width) => width > 0);
 
 // ---------------------------------------------------------------- text
 
@@ -477,10 +400,10 @@ function linesOf(rects: readonly Box[]): Box[] {
 /** An element whose content is text and inline text, which one text layer carries. */
 function isInlineText(context: PageContext, element: RawElement): boolean {
   if (element.tag === 'svg' || element.tag === 'img' || element.tag === 'canvas' || element.field) return false;
-  const facts = laidOf(factsOf(context, element.id));
-  if (!shownIn(facts, 'design') && !shownIn(facts, 'wire')) return true;
-  if ((facts.sd['display'] ?? 'inline') !== 'inline' && element.tag !== 'br') return false;
-  if (isOutOfFlow(facts.sd)) return false;
+  const facts = factsOf(context, element.id);
+  if (!shown(facts)) return true;
+  if ((facts.style['display'] ?? 'inline') !== 'inline' && element.tag !== 'br') return false;
+  if (isOutOfFlow(facts.style)) return false;
   return (element.kids ?? []).every((kid) => isText(kid) || isInlineText(context, kid));
 }
 
@@ -499,8 +422,8 @@ interface TextBuild {
  * the layer takes its line boxes.
  */
 function textOf(context: PageContext, owner: RawElement, kids: readonly RawKid[], block: Box | null, key: string, part: string | null, span: readonly [number, number] | null = null): TextBuild | null {
-  const ownerFacts = laidOf(factsOf(context, owner.id));
-  const style = ownerFacts.sd;
+  const ownerFacts = factsOf(context, owner.id);
+  const { style } = ownerFacts;
   const whiteSpace = style['white-space'] ?? 'normal';
   const characters = new Characters(/^(pre|pre-wrap|break-spaces)$/.test(whiteSpace));
   const runs: TextRun[] = [];
@@ -509,17 +432,18 @@ function textOf(context: PageContext, owner: RawElement, kids: readonly RawKid[]
   const starts = new Map<Box, number>();
   const behind: FrameSpec[] = [];
   const local = localOf(part);
-  const baseType = typeOf(style, context.faces, ownerFacts.design?.face);
-  const fontSize = context.vars.float({
-    kind: 'float',
-    computed: { design: style['font-size'] ?? '16px', wire: ownerFacts.sw['font-size'] ?? style['font-size'] ?? '16px' },
-    binding: { design: bindingOf(ownerFacts, 'design', 'font-size'), wire: bindingOf(ownerFacts, 'wire', 'font-size') },
-    viewport: context.viewport,
-    scope: 'FONT_SIZE',
-    hint: `${local ?? 'text'}/size`,
-  }).variable;
+  const baseType = typeOf(style, context.faces, ownerFacts.node?.face);
+  const fontSize = measuredFloat(context, ownerFacts, 'font-size', 'FONT_SIZE').variable;
   const baseStyle = context.type.use(baseType, local, context.viewport, fontSize);
-  const baseFill = measuredColor(context, ownerFacts, 'color', 'TEXT_FILL', `${local ?? 'text'}/ink`);
+  const baseFill = measuredColor(context, ownerFacts, 'color', 'TEXT_FILL');
+  // Each inline element under the text in tree order, whichever print paints it: its boxes' keys, alike in both prints.
+  const inline = new Map<RawElement, number>();
+  const number = (kid: RawKid): void => {
+    if (isText(kid)) return;
+    inline.set(kid, inline.size);
+    for (const inner of kid.kids ?? []) number(inner);
+  };
+  for (const kid of kids) number(kid);
 
   const visit = (kid: RawKid, facts: Facts, kidPart: string | null, own: boolean): void => {
     if (isText(kid)) {
@@ -527,8 +451,10 @@ function textOf(context: PageContext, owner: RawElement, kids: readonly RawKid[]
       rects.push(...kid.lines);
       if (kid.lead !== undefined) for (const rect of kid.lines) starts.set(rect, rect[1] - kid.lead);
       if (!own && end > start) {
-        const runStyle = context.type.use(typeOf(facts.sd, context.faces, facts.design?.face), localOf(kidPart), context.viewport);
-        const fill = measuredColor(context, facts, 'color', 'TEXT_FILL', `${localOf(kidPart) ?? 'text'}/ink`);
+        // A run of the owner's type takes the owner's style, its size binding with it.
+        const runType = typeOf(facts.style, context.faces, facts.node?.face);
+        const runStyle = context.type.use(runType, localOf(kidPart), context.viewport, sameType(runType, baseType) ? fontSize : undefined);
+        const fill = measuredColor(context, facts, 'color', 'TEXT_FILL');
         const sameStyle = runStyle === baseStyle;
         const sameFill = fill.variable === baseFill.variable && hexOf(fill.rgba) === hexOf(baseFill.rgba);
         if (!sameStyle || !sameFill) runs.push({ start, end, ...(sameStyle ? {} : { style: runStyle }), ...(sameFill ? {} : { fills: [{ type: 'SOLID', color: fill }] }) });
@@ -540,15 +466,15 @@ function textOf(context: PageContext, owner: RawElement, kids: readonly RawKid[]
       return;
     }
     const kidFacts = factsOf(context, kid.id);
-    if (!shownIn(kidFacts, 'design') && !shownIn(kidFacts, 'wire')) return;
+    if (!shown(kidFacts)) return;
     const innerPart = partOf(kid.cls) ?? kidPart;
-    if (hasPaint(kidFacts.sd) || hasPaint(kidFacts.sw)) {
+    if (hasPaint(kidFacts.style)) {
       // An inline box that paints: one rect per line it spans, padded, behind the text.
       const fragments = linesOf((kid.kids ?? []).flatMap((inner) => (isText(inner) ? inner.lines : [])));
-      const [pt, pr, pb, pl] = insetOf(kidFacts.sd, 'padding');
-      for (const fragment of fragments) {
+      const [pt, pr, pb, pl] = insetOf(kidFacts.style, 'padding');
+      for (const [at, fragment] of fragments.entries()) {
         const box: Box = [fragment[0] - pl, fragment[1] - pt, fragment[2] + pl + pr, fragment[3] + pt + pb];
-        const boxKey = `${key}/box#${behind.length}`;
+        const boxKey = `${key}/box#${inline.get(kid)}${at > 0 ? `.${at}` : ''}`;
         behind.push({
           type: 'FRAME',
           key: boxKey,
@@ -557,7 +483,7 @@ function textOf(context: PageContext, owner: RawElement, kids: readonly RawKid[]
           abs: box,
           sizing: { h: 'FIXED', v: 'FIXED' },
           layout: { mode: 'NONE' },
-          ...paintsOf(context, kidFacts, box, boxKey, localOf(innerPart) ?? 'inline'),
+          ...paintsOf(context, kidFacts, box, boxKey),
           clips: false,
           children: [],
           ...(innerPart ? { part: innerPart } : {}),
@@ -689,18 +615,11 @@ function shiftOf(style: Style): readonly [number, number] {
 const marginsIn = (style: Style, autos: readonly Side[]): readonly [number, number, number, number] =>
   SIDES.map((side) => (autos.includes(side) ? 0 : px(style[`margin-${side}`]))) as unknown as readonly [number, number, number, number];
 
-/** The sides an element's margin is declared `auto` on, in the print that lays it out. */
-function autoMarginsOf(context: PageContext, element: RawElement): Side[] {
-  const facts = factsOf(context, element.id);
-  const node = shownIn(facts, 'design') ? facts.design : facts.wire;
-  return SIDES.filter((side) => node?.keywords?.[`margin-${side}`] === 'auto');
-}
+/** The sides an element's margin is declared `auto` on. */
+const autoMarginsOf = (context: PageContext, element: RawElement): Side[] => SIDES.filter((side) => factsOf(context, element.id).node?.keywords?.[`margin-${side}`] === 'auto');
 
-/** The sides an element's inset is declared on, in the print that lays it out. */
-function anchorsOf(context: PageContext, element: RawElement, style: Style): Side[] {
-  const facts = factsOf(context, element.id);
-  return anchorsIn(style, (shownIn(facts, 'design') ? facts.design : facts.wire)?.keywords);
-}
+/** The sides an element's inset is declared on. */
+const anchorsOf = (context: PageContext, element: RawElement, style: Style): Side[] => anchorsIn(style, factsOf(context, element.id).node?.keywords);
 
 /** Notes why the children did not fit an auto layout, and gives that layout up. */
 const miss = (context: PageContext, reason: string, hint: string): null => {
@@ -866,10 +785,10 @@ function free(placed: readonly Placed[], box: Box, rtl: boolean): Laid {
   };
 }
 
-const padBound = (context: PageContext, facts: Facts, hint: string): readonly [Bound, Bound, Bound, Bound] =>
-  SIDES.map((side) => measuredFloat(context, facts, `padding-${side}`, 'GAP', `${hint}/pad`)) as unknown as readonly [Bound, Bound, Bound, Bound];
+const padBound = (context: PageContext, facts: Facts): readonly [Bound, Bound, Bound, Bound] =>
+  SIDES.map((side) => measuredFloat(context, facts, `padding-${side}`, 'GAP')) as unknown as readonly [Bound, Bound, Bound, Bound];
 
-const gapOf = (context: PageContext, facts: Facts, prop: 'row-gap' | 'column-gap', hint: string): Bound => (facts.sd[prop] === 'normal' || facts.sd[prop] === undefined ? { value: 0 } : measuredFloat(context, facts, prop, 'GAP', `${hint}/gap`));
+const gapOf = (context: PageContext, facts: Facts, prop: 'row-gap' | 'column-gap'): Bound => (facts.style[prop] === 'normal' || facts.style[prop] === undefined ? { value: 0 } : measuredFloat(context, facts, prop, 'GAP'));
 
 /** Where Figma puts each child along one axis of a single-line auto layout. */
 function solveAxis(sizes: readonly number[], start: number, end: number, gap: number, align: 'MIN' | 'MAX' | 'CENTER' | 'SPACE_BETWEEN'): number[] {
@@ -910,7 +829,7 @@ function solveLine(
   padding: readonly [Bound, Bound, Bound, Bound],
   strokesIncluded: boolean
 ): Line | null {
-  const style = facts.sd;
+  const { style } = facts;
   const row = (style['flex-direction'] ?? 'row').startsWith('row');
   const reverse = (style['flex-direction'] ?? '').endsWith('reverse');
   const rtl = style['direction'] === 'rtl';
@@ -947,7 +866,7 @@ function solveLine(
   else if (/baseline/.test(alignItems) && row) counter = 'BASELINE';
   else return miss(context, `align-items ${alignItems}`, hint);
 
-  const gap = gapOf(context, facts, row ? 'column-gap' : 'row-gap', hint);
+  const gap = gapOf(context, facts, row ? 'column-gap' : 'row-gap');
   const mainOf = (box: Box): number => (row ? box[2] : box[3]);
   const mainSizes = ordered.map((item) => mainOf(boxOf(item)));
   const [main0, main1] = row ? [inner.x0, inner.x1] : [inner.y0, inner.y1];
@@ -1056,7 +975,7 @@ function solveLine(
 }
 
 function flexLayout(context: PageContext, facts: Facts, box: Box, placed: readonly Placed[], hint: string, key: string): Laid | null {
-  const style = facts.sd;
+  const { style } = facts;
   const rtl = style['direction'] === 'rtl';
   const row = (style['flex-direction'] ?? 'row').startsWith('row');
   const flow = placed.filter((item) => item.flow);
@@ -1065,7 +984,7 @@ function flexLayout(context: PageContext, facts: Facts, box: Box, placed: readon
   const border = insetOf(style, 'border');
   const content = contentOf(style, box);
   const inner = { x0: content[0], x1: content[0] + content[2], y0: content[1], y1: content[1] + content[3] };
-  const padding = padBound(context, facts, hint);
+  const padding = padBound(context, facts);
   const strokesIncluded = strokesInLayout(facts);
 
   // The items' lines: items whose margin boxes overlap across the line share one.
@@ -1115,7 +1034,7 @@ function flexLayout(context: PageContext, facts: Facts, box: Box, placed: readon
     });
   }
   if (counted !== flow.length) return miss(context, 'wrapped lines', hint);
-  const rowGap = gapOf(context, facts, 'row-gap', hint);
+  const rowGap = gapOf(context, facts, 'row-gap');
   const gaps = lineBoxes.slice(1).map((lineBox, at) => lineBox[1] - (lineBoxes[at]![1] + lineBoxes[at]![3]));
   if (!near(lineBoxes[0]![1], inner.y0) || gaps.some((gap) => !near(gap, rowGap.value))) return miss(context, 'wrapped lines', hint);
   const used = lineBoxes.reduce((sum, lineBox) => sum + lineBox[3], 0) + rowGap.value * (lineBoxes.length - 1);
@@ -1223,8 +1142,8 @@ function trackEdges(list: readonly number[], start: number, size: number, gap: n
  * its padding takes space from its edge tracks. `items` are the boxes of its
  * in-flow children, which tell an empty collapsed track from a filled one.
  */
-function gridLinesOf(context: PageContext, facts: Facts, box: Box, borrowed: GridLines | undefined, hint: string, items: readonly Box[]): GridLines | null {
-  const style = facts.sd;
+function gridLinesOf(context: PageContext, facts: Facts, box: Box, borrowed: GridLines | undefined, items: readonly Box[]): GridLines | null {
+  const { style } = facts;
   const content = contentOf(style, box);
   const axis = (value: string | undefined, start: number, size: number, gap: number, fromEnd: boolean, distribution: string | undefined, parent: readonly Edge[] | undefined, horizontal: boolean): Edge[] | null => {
     const end = start + size;
@@ -1248,13 +1167,13 @@ function gridLinesOf(context: PageContext, facts: Facts, box: Box, borrowed: Gri
     // Computed tracks run from the inline start; Figma's run from the left.
     return fromEnd ? [...ordered].reverse() : ordered;
   };
-  const cols = axis(style['grid-template-columns'], content[0], content[2], gapOf(context, facts, 'column-gap', hint).value, style['direction'] === 'rtl', style['justify-content'], borrowed?.cols, true);
-  const rows = axis(style['grid-template-rows'], content[1], content[3], gapOf(context, facts, 'row-gap', hint).value, false, style['align-content'], borrowed?.rows, false);
+  const cols = axis(style['grid-template-columns'], content[0], content[2], gapOf(context, facts, 'column-gap').value, style['direction'] === 'rtl', style['justify-content'], borrowed?.cols, true);
+  const rows = axis(style['grid-template-rows'], content[1], content[3], gapOf(context, facts, 'row-gap').value, false, style['align-content'], borrowed?.rows, false);
   return cols && rows ? { cols, rows } : null;
 }
 
 function gridLayout(context: PageContext, facts: Facts, box: Box, placed: readonly Placed[], hint: string, lines: GridLines | null): Laid | null {
-  const style = facts.sd;
+  const { style } = facts;
   const rtl = style['direction'] === 'rtl';
   const content = contentOf(style, box);
   if (!lines) return miss(context, 'grid tracks', hint);
@@ -1266,7 +1185,7 @@ function gridLayout(context: PageContext, facts: Facts, box: Box, placed: readon
   const rowsUsed = rowEdges.map(([a, b]) => b - a);
   // One gap per axis: the measured one between the tracks, bound when it is the grid's own.
   const gapAlong = (list: readonly Edge[], prop: 'column-gap' | 'row-gap'): Bound | null => {
-    const own = gapOf(context, facts, prop, hint);
+    const own = gapOf(context, facts, prop);
     const gaps = list.slice(1).map((edge, at) => edge[0] - list[at]![1]);
     if (gaps.some((gap) => !near(gap, gaps[0]!))) return null;
     return gaps.length === 0 || near(gaps[0]!, own.value) ? own : { value: gaps[0]! };
@@ -1453,7 +1372,7 @@ function gridLayout(context: PageContext, facts: Facts, box: Box, placed: readon
   // after them. Tracks may overflow at the bottom and right, as a scroller's do, but not before the start.
   const left = [rowEdges[0]![0] - content[1], content[0] + content[2] - colEdges[colEdges.length - 1]![1], content[1] + content[3] - rowEdges[rowEdges.length - 1]![1], colEdges[0]![0] - content[0]];
   if (left[0]! < -FIT || left[3]! < -FIT) return miss(context, 'grid overflow', hint);
-  const padding = padBound(context, facts, hint).map((pad, side) => (left[side]! <= FIT ? pad : { value: pad.value + left[side]! })) as unknown as readonly [Bound, Bound, Bound, Bound];
+  const padding = padBound(context, facts).map((pad, side) => (left[side]! <= FIT ? pad : { value: pad.value + left[side]! })) as unknown as readonly [Bound, Bound, Bound, Bound];
   return {
     layout: { mode: 'GRID', padding, cols: colTracks, rows: rowTracks, colGap, rowGap, strokesIncluded: strokesInLayout(facts) },
     children: stackOrder(sized, others, box, rtl, false),
@@ -1469,7 +1388,7 @@ function gridLayout(context: PageContext, facts: Facts, box: Box, placed: readon
  * multi-column list) are a row of column stacks.
  */
 function stackLayout(context: PageContext, facts: Facts, box: Box, placed: readonly Placed[], hint: string, key: string): Laid | null {
-  const style = facts.sd;
+  const { style } = facts;
   const rtl = style['direction'] === 'rtl';
   const flow = placed.filter((item) => item.flow);
   if (flow.length === 0) return null;
@@ -1483,7 +1402,7 @@ function stackLayout(context: PageContext, facts: Facts, box: Box, placed: reado
   const stack = blockFlow(context, flow, content[0], content[0] + content[2], box, rtl, hint);
   if (!stack) return null;
   // Margins move the first and last child; the padding Figma needs is what was measured.
-  const bound = padBound(context, facts, hint);
+  const bound = padBound(context, facts);
   const firstTop = stack.top - box[1] - border[0];
   const lastBottom = box[1] + box[3] - border[2] - stack.bottom;
   const padding: readonly [Bound, Bound, Bound, Bound] = [near(bound[0].value, firstTop) ? bound[0] : { value: Math.max(0, firstTop) }, bound[1], near(bound[2].value, lastBottom) ? bound[2] : { value: Math.max(0, lastBottom) }, bound[3]];
@@ -1589,11 +1508,11 @@ function columnsOf(flow: readonly Placed[]): Placed[][] {
  * `normal` being the font size.
  */
 function multicolLayout(context: PageContext, facts: Facts, box: Box, columns: readonly Placed[][], others: readonly Placed[], hint: string, key: string): Laid | null {
-  const style = facts.sd;
+  const { style } = facts;
   const rtl = style['direction'] === 'rtl';
   const border = insetOf(style, 'border');
   const content = contentOf(style, box);
-  const gap = (style['column-gap'] ?? 'normal') === 'normal' ? { value: px(style['font-size'] ?? '16px') } : gapOf(context, facts, 'column-gap', hint);
+  const gap = (style['column-gap'] ?? 'normal') === 'normal' ? { value: px(style['font-size'] ?? '16px') } : gapOf(context, facts, 'column-gap');
   const count = columns.length;
   const width = (content[2] - gap.value * (count - 1)) / count;
   const frames: NodeSpec[] = [];
@@ -1620,7 +1539,7 @@ function multicolLayout(context: PageContext, facts: Facts, box: Box, columns: r
       children: stack.children,
     });
   }
-  const padding = padBound(context, facts, hint);
+  const padding = padBound(context, facts);
   return {
     layout: { mode: 'HORIZONTAL', padding, gap, primary: rtl ? 'MAX' : 'MIN', counter: 'MIN', strokesIncluded: strokesInLayout(facts), reverseZ: false },
     children: stackOrder(frames, others, box, rtl, false),
@@ -1636,24 +1555,11 @@ export interface Planned {
   readonly flow: boolean;
 }
 
-/** Visibility and opacity across prints: a layer one print hides keeps its space when CSS kept it. */
-function presenceOf(context: PageContext, facts: Facts, inFlow: boolean): Pick<NodeSpec, 'visible' | 'opacity'> {
-  const shown = {
-    design: shownIn(facts, 'design') && facts.sd['visibility'] !== 'hidden',
-    wire: shownIn(facts, 'wire') && facts.sw['visibility'] !== 'hidden',
-  };
-  const opacityIn = (style: Style): number => Number(style['opacity'] ?? 1);
-  if (shown.design && shown.wire) {
-    const [design, wire] = [opacityIn(facts.sd), opacityIn(facts.sw)];
-    if (design === 1 && wire === 1) return {};
-    if (design === wire) return { opacity: { value: design } };
-    return { opacity: context.vars.float({ kind: 'float', computed: { design: String(design), wire: String(wire) }, binding: { design: undefined, wire: undefined }, viewport: context.viewport, scope: 'OPACITY', hint: 'opacity' }) };
-  }
-  const only: PrintName = shown.design ? 'design' : 'wire';
-  const hidden: PrintName = only === 'design' ? 'wire' : 'design';
-  // Hidden by visibility in flow: the space stays, so the layer fades instead of leaving its auto layout.
-  const keepsSpace = inFlow && shownIn(facts, hidden);
-  return keepsSpace ? { opacity: { value: 1, variable: context.vars.shownIn(only, 'FLOAT') } } : { visible: { variable: context.vars.shownIn(only, 'BOOLEAN') } };
+/** Visibility and opacity: a layer the print hides with `visibility: hidden` keeps its space in flow, so it fades instead of leaving its auto layout. */
+function presenceOf(style: Style, inFlow: boolean): Pick<NodeSpec, 'visible' | 'opacity'> {
+  if (style['visibility'] === 'hidden') return inFlow ? { opacity: { value: 0 } } : { visible: false };
+  const opacity = Number(style['opacity'] ?? 1);
+  return opacity === 1 ? {} : { opacity: { value: opacity } };
 }
 
 /** The stable key segment of one element among its siblings. */
@@ -1672,9 +1578,8 @@ function nameOf(element: RawElement, part: string | null): string {
   return element.attrs['aria-label']?.slice(0, 40) ?? element.tag;
 }
 
-/** How many `::before` and `::after` boxes either print draws for the element. */
-const pseudoCount = (context: PageContext, element: RawElement): number =>
-  [...(context.page.prints.design.pseudo[element.id] ?? []), ...(context.page.prints.wire.pseudo[element.id] ?? [])].filter((pseudo) => pseudo.box[2] > 0 && pseudo.box[3] > 0).length;
+/** How many `::before` and `::after` boxes the print draws for the element. */
+const pseudoCount = (context: PageContext, element: RawElement): number => (context.page.pseudo[element.id] ?? []).filter((pseudo) => pseudo.box[2] > 0 && pseudo.box[3] > 0).length;
 
 /**
  * A subgrid that only borrows its grid's tracks: it paints, pads and moves
@@ -1682,8 +1587,7 @@ const pseudoCount = (context: PageContext, element: RawElement): number =>
  * items. Figma has no subgrid, and this is the shape it takes there.
  */
 function isPlainSubgrid(context: PageContext, kid: RawElement): boolean {
-  const facts = laidOf(factsOf(context, kid.id));
-  const style = facts.sd;
+  const { style } = factsOf(context, kid.id);
   if (!/grid/.test(style['display'] ?? '') || isOutOfFlow(style) || (style['position'] ?? 'static') === 'sticky') return false;
   const cols = style['grid-template-columns'] ?? 'none';
   const rows = style['grid-template-rows'] ?? 'none';
@@ -1693,20 +1597,65 @@ function isPlainSubgrid(context: PageContext, kid: RawElement): boolean {
   // Along the axis it does not borrow, it may hold one track only, or its items would sit between the grid's lines.
   const own = (value: string, borrowed: boolean): boolean => borrowed || (tracksOf(value)?.length ?? 2) <= 1;
   if (!own(cols, subCols) || !own(rows, subRows)) return false;
-  const still = (print: Style): boolean =>
-    !hasPaint(print) && insetOf(print, 'padding').every((value) => value === 0) && (print['transform'] ?? 'none') === 'none' && Number(print['opacity'] ?? 1) === 1 && (print['clip-path'] ?? 'none') === 'none' && !/hidden|clip|auto|scroll/.test(`${print['overflow-x'] ?? ''} ${print['overflow-y'] ?? ''}`);
-  return still(facts.sd) && still(facts.sw) && pseudoCount(context, kid) === 0;
+  const still =
+    !hasPaint(style) &&
+    insetOf(style, 'padding').every((value) => value === 0) &&
+    (style['transform'] ?? 'none') === 'none' &&
+    Number(style['opacity'] ?? 1) === 1 &&
+    (style['clip-path'] ?? 'none') === 'none' &&
+    !/hidden|clip|auto|scroll/.test(`${style['overflow-x'] ?? ''} ${style['overflow-y'] ?? ''}`);
+  return still && pseudoCount(context, kid) === 0;
 }
 
-/** An element's kids with `display: contents` wrappers dissolved into their own kids, and in a grid its plain subgrids. */
-function kidsOf(context: PageContext, element: RawElement, grid: boolean): RawKid[] {
-  return (element.kids ?? []).flatMap((kid) => {
-    if (isText(kid)) return [kid];
-    const facts = laidOf(factsOf(context, kid.id));
-    if (facts.sd['display'] === 'contents') return kidsOf(context, kid, grid);
-    if (grid && isPlainSubgrid(context, kid)) return kidsOf(context, kid, true);
-    return [kid];
+/** A kid as its parent plans it, with the node key an element kid takes. */
+interface Kid {
+  readonly kid: RawKid;
+  readonly key: string;
+}
+
+/**
+ * An element's kids, each element kid with its node key. A key follows the
+ * tree, its segment counted among its siblings there, whatever either print
+ * renders or dissolves: an element's keys in the two prints differ by the
+ * route key's print alone. A text kid takes its parent's key.
+ */
+function keyedKids(element: RawElement, key: string): Kid[] {
+  const seen = new Map<string, number>();
+  return (element.kids ?? []).map((kid): Kid => {
+    if (isText(kid)) return { kid, key };
+    const segment = segmentOf(kid, partOf(kid.cls));
+    const ordinal = seen.get(segment) ?? 0;
+    seen.set(segment, ordinal + 1);
+    return { kid, key: `${key}/${segment}${ordinal > 0 ? `#${ordinal}` : ''}` };
   });
+}
+
+/** An element's kids with `display: contents` wrappers dissolved into their own kids, and in a grid its plain subgrids, each keyed as `keyedKids` keys it. */
+function kidsOf(context: PageContext, element: RawElement, key: string, grid: boolean): Kid[] {
+  return keyedKids(element, key).flatMap((one): Kid[] => {
+    const { kid } = one;
+    if (isText(kid)) return [one];
+    if (factsOf(context, kid.id).style['display'] === 'contents') return kidsOf(context, kid, one.key, grid);
+    if (grid && isPlainSubgrid(context, kid)) return kidsOf(context, kid, one.key, true);
+    return [one];
+  });
+}
+
+/**
+ * The elements a print renders, by their node keys below the route key (the
+ * stage is ''): each it shows whose parent it renders. Read from the measure,
+ * not from what the plan made of it, so the plan's frames can be held to it
+ * (RouteSpec.absent, docs/FIGMA_PRINT.md §9 F8).
+ */
+export function renderedBy(page: RawProjection): ReadonlySet<string> {
+  const rendered = new Set<string>();
+  const visit = (element: RawElement, key: string): void => {
+    if (!shown(factsIn(page, element.id))) return;
+    rendered.add(key);
+    for (const { kid, key: kidKey } of keyedKids(element, key)) if (!isText(kid)) visit(kid, kidKey);
+  };
+  visit(page.tree, '');
+  return rendered;
 }
 
 const IDENTITY: Linear = [1, 0, 0, 1];
@@ -1750,69 +1699,47 @@ function svgPaints(markup: string): { readonly kind: 'fill' | 'stroke'; readonly
   );
 }
 
-/** Pairs a drawing's design and wire paints by position and binds each colour of the design markup. */
-function svgColors(context: PageContext, facts: Facts, design: string, wire: string, hint: string): SvgSpec['colors'] {
-  const left = svgPaints(design);
-  const right = svgPaints(wire);
+/** Binds each colour of a drawing's markup where the element's colour token holds it. */
+function svgColors(context: PageContext, facts: Facts, markup: string): SvgSpec['colors'] {
   const bound = new Map<string, string>();
-  left.forEach((paint, at) => {
-    if (paint.rgba[3] === 0) return;
+  for (const paint of svgPaints(markup)) {
     const hex = hexOf(paint.rgba);
-    if (bound.has(hex)) return;
-    const other = right[at]?.rgba ?? paint.rgba;
-    const ref = context.vars.color({
-      kind: 'color',
-      computed: { design: cssOf(paint.rgba), wire: cssOf(other) },
-      binding: { design: bindingOf(facts, 'design', 'color'), wire: bindingOf(facts, 'wire', 'color') },
-      viewport: context.viewport,
-      scope: 'SHAPE_FILL',
-      hint: `${hint}/ink`,
-    });
+    if (paint.rgba[3] === 0 || bound.has(hex)) continue;
+    const ref = measuredColor(context, facts, 'color', 'SHAPE_FILL', cssOf(paint.rgba));
     if (ref.variable) bound.set(hex, ref.variable);
-  });
+  }
   return [...bound.entries()].map(([hex, variable]) => ({ hex, variable }));
 }
 
 /** Painting `::before` and `::after` boxes, as layers out of flow. */
 function pseudoOf(context: PageContext, element: RawElement, key: string): { readonly spec: NodeSpec; readonly style: Style; readonly before: boolean; readonly anchors: readonly Side[] }[] {
-  const designList = context.page.prints.design.pseudo[element.id] ?? [];
-  const wireList = context.page.prints.wire.pseudo[element.id] ?? [];
-  const kinds = [...new Set([...designList, ...wireList].map((pseudo) => pseudo.kind))];
-  return kinds.flatMap((kind) => {
-    const design = designList.find((pseudo) => pseudo.kind === kind);
-    const wire = wireList.find((pseudo) => pseudo.kind === kind);
-    const any = (design ?? wire)!;
-    if (any.box[2] <= 0 || any.box[3] <= 0) return [];
-    const facts: Facts = {
-      design: design ? { s: -1, bind: design.bind } : undefined,
-      wire: wire ? { s: -1, bind: wire.bind } : undefined,
-      sd: any.style,
-      sw: (wire ?? design)!.style,
-    };
-    const pseudoKey = `${key}::${kind}`;
-    const paints = paintsOf(context, facts, any.box, pseudoKey, `${localOf(partOf(element.cls)) ?? element.tag}-${kind}`);
+  return (context.page.pseudo[element.id] ?? []).flatMap((pseudo) => {
+    if (pseudo.box[2] <= 0 || pseudo.box[3] <= 0) return [];
+    const facts: Facts = { node: { s: -1, bind: pseudo.bind }, style: pseudo.style };
+    const pseudoKey = `${key}::${pseudo.kind}`;
+    const paints = paintsOf(context, facts, pseudo.box, pseudoKey);
     // The text Chrome laid out, not the computed `content`: that keeps alt text (`"+" / ""`) and leaves a counter or an attribute unresolved.
-    const content = any.text ?? '';
+    const content = pseudo.text ?? '';
     const children: NodeSpec[] = [];
     if (content.trim() !== '') {
       children.push({
         type: 'TEXT',
         key: `${pseudoKey}/text`,
         name: content.slice(0, 40),
-        box: [0, 0, any.box[2], any.box[3]],
-        abs: any.box,
+        box: [0, 0, pseudo.box[2], pseudo.box[3]],
+        abs: pseudo.box,
         sizing: { h: 'FIXED', v: 'FIXED' },
         characters: content,
-        style: context.type.use(typeOf(any.style, context.faces), null, context.viewport),
-        fills: [{ type: 'SOLID', color: measuredColor(context, facts, 'color', 'TEXT_FILL', 'content/ink') }],
+        style: context.type.use(typeOf(pseudo.style, context.faces), null, context.viewport),
+        fills: [{ type: 'SOLID', color: measuredColor(context, facts, 'color', 'TEXT_FILL') }],
         align: 'CENTER',
         resize: 'NONE',
         lines: 1,
       });
     }
     if (!paintsSomething(paints) && children.length === 0) return [];
-    const spec: FrameSpec = { type: 'FRAME', key: pseudoKey, name: `::${kind}`, box: any.box, abs: any.box, sizing: { h: 'FIXED', v: 'FIXED' }, layout: { mode: 'NONE' }, ...paints, clips: false, children, ...presenceOf(context, facts, false) };
-    return [{ spec, style: any.style, before: kind === 'before', anchors: anchorsIn(any.style, any.keywords) }];
+    const spec: FrameSpec = { type: 'FRAME', key: pseudoKey, name: `::${pseudo.kind}`, box: pseudo.box, abs: pseudo.box, sizing: { h: 'FIXED', v: 'FIXED' }, layout: { mode: 'NONE' }, ...paints, clips: false, children, ...presenceOf(pseudo.style, false) };
+    return [{ spec, style: pseudo.style, before: pseudo.kind === 'before', anchors: anchorsIn(pseudo.style, pseudo.keywords) }];
   });
 }
 
@@ -1829,12 +1756,11 @@ function layerOf(style: Style, flow: boolean, inFlexOrGrid: boolean): { readonly
   return { layer: 2, z: 0 };
 }
 
-/** Plans one element and its subtree, or nothing when no print renders it. `borrowed` is its grid's lines, for a subgrid. */
+/** Plans one element and its subtree, or nothing when the print does not render it. `borrowed` is its grid's lines, for a subgrid. */
 export function planElement(context: PageContext, element: RawElement, key: string, mirror: Linear = IDENTITY, borrowed?: GridLines): Planned | null {
   const facts = factsOf(context, element.id);
-  const laid = laidOf(facts);
-  if (!shownIn(facts, 'design') && !shownIn(facts, 'wire')) return null;
-  const style = shownIn(facts, 'design') ? facts.sd : facts.sw;
+  if (!shown(facts)) return null;
+  const { style } = facts;
   const [, , w, h] = element.box;
   const part = partOf(element.cls);
   const local = localOf(part);
@@ -1842,23 +1768,22 @@ export function planElement(context: PageContext, element: RawElement, key: stri
   if (element.cls.some((name) => SR_ONLY.test(name)) || local === 'srOnly') return null;
   if ((w <= 1 || h <= 1) && ((style['overflow-x'] ?? 'visible') !== 'visible' || (style['clip-path'] ?? 'none') !== 'none')) return null;
   context.elements.set(key, element);
-  context.frames.set(key, { content: contentOf(style, element.box), padding: () => padBound(context, facts, localOf(part) ?? element.tag), strokesIncluded: strokesInLayout(facts) });
+  context.frames.set(key, { content: contentOf(style, element.box), padding: () => padBound(context, facts), strokesIncluded: strokesInLayout(facts) });
   const flow = !isOutOfFlow(style);
-  const presence = presenceOf(context, facts, flow);
+  const presence = presenceOf(style, flow);
   const name = nameOf(element, part);
   const base = { key, name, box: element.box, abs: element.box, sizing: { h: 'FIXED' as const, v: 'FIXED' as const }, ...presence, ...(part ? { part } : {}) };
   const own = linearOf(style['transform']);
   const total = compose(mirror, own);
 
   if (element.tag === 'svg') {
-    const design = facts.design?.svg ?? facts.wire?.svg ?? '';
-    const wire = facts.wire?.svg ?? design;
-    const spec: SvgSpec = { ...base, type: 'SVG', svg: isIdentity(total) ? design : bake(design, total), colors: svgColors(context, facts, design, wire, local ?? 'glyph') };
+    const markup = facts.node?.svg ?? '';
+    const spec: SvgSpec = { ...base, type: 'SVG', svg: isIdentity(total) ? markup : bake(markup, total), colors: svgColors(context, facts, markup) };
     return { spec, style, flow };
   }
   if (!isIdentity(own) && !isMirror(own) && own[0] !== 0) context.notes.approximated.push({ key, what: `transform ${style['transform']} kept only in its measured box` });
 
-  const paints = paintsOf(context, facts, element.box, key, local ?? element.tag);
+  const paints = paintsOf(context, facts, element.box, key);
   const clips = /hidden|clip|auto|scroll/.test(`${style['overflow-x'] ?? ''} ${style['overflow-y'] ?? ''}`);
 
   if (element.tag === 'img' || element.tag === 'canvas') {
@@ -1871,12 +1796,12 @@ export function planElement(context: PageContext, element: RawElement, key: stri
     const shownText = element.field.value || element.field.placeholder;
     const children: NodeSpec[] = [];
     if (shownText) {
-      const textStyle = element.field.value ? style : { ...style, ...(facts.design?.placeholder ?? {}) };
+      const textStyle = element.field.value ? style : { ...style, ...(facts.node?.placeholder ?? {}) };
       const area = contentOf(style, element.box);
-      const type = typeOf(textStyle, context.faces, facts.design?.face);
+      const type = typeOf(textStyle, context.faces, facts.node?.face);
       const lineHeight = type.lineHeight ?? type.size * 1.2;
       const textBox: Box = [area[0], area[1] + (area[3] - lineHeight) / 2, area[2], lineHeight];
-      const rgba = color(textStyle['color'] ?? '') ?? [0, 0, 0, 1];
+      const rgba: Rgba = color(textStyle['color'] ?? '') ?? [0, 0, 0, 1];
       children.push({
         type: 'TEXT',
         key: `${key}/value`,
@@ -1886,7 +1811,7 @@ export function planElement(context: PageContext, element: RawElement, key: stri
         sizing: { h: 'FIXED', v: 'HUG' },
         characters: directed(shownText, style['direction'] === 'rtl').text,
         style: context.type.use(type, 'field', context.viewport),
-        fills: [{ type: 'SOLID', color: literalColor(context, rgba, rgba, 'TEXT_FILL', 'field/ink') }],
+        fills: [{ type: 'SOLID', color: { rgba } }],
         align: alignOf(style),
         resize: 'HEIGHT',
         lines: 1,
@@ -1898,9 +1823,17 @@ export function planElement(context: PageContext, element: RawElement, key: stri
 
   const display = style['display'] ?? 'block';
   const flexOrGrid = /flex|grid/.test(display);
-  const kids = kidsOf(context, element, display.includes('grid'));
-  const inFlowBoxes = kids.filter((kid): kid is RawElement => !isText(kid) && !isOutOfFlow(factsOf(context, kid.id).sd)).map((kid) => kid.box);
-  const lines = display.includes('grid') ? gridLinesOf(context, laid, element.box, borrowed, local ?? element.tag, inFlowBoxes) : null;
+  const keyed = kidsOf(context, element, key, display.includes('grid'));
+  const kids = keyed.map((one) => one.kid);
+  // A grid's tracks are read off the kids this print renders in flow; one only the other print renders has that print's box.
+  const inFlowBoxes = kids
+    .filter((kid): kid is RawElement => {
+      if (isText(kid)) return false;
+      const kidFacts = factsOf(context, kid.id);
+      return shown(kidFacts) && !isOutOfFlow(kidFacts.style);
+    })
+    .map((kid) => kid.box);
+  const lines = display.includes('grid') ? gridLinesOf(context, facts, element.box, borrowed, inFlowBoxes) : null;
   const rtl = style['direction'] === 'rtl';
   const hint = local ?? element.tag;
   const pseudo = pseudoOf(context, element, key);
@@ -1937,14 +1870,13 @@ export function planElement(context: PageContext, element: RawElement, key: stri
       ...built.behind.map((spec, at) => ({ spec, style: EMPTY, flow: false, layer: 0, z: 0, order: at })),
       { spec: built.spec, style: { ...style, ...ANONYMOUS }, flow: true, layer: 1, z: 0, order: 0 },
     ];
-    const stacked = stackLayout(context, laid, element.box, placed, hint, key) ?? free(placed, element.box, rtl);
+    const stacked = stackLayout(context, facts, element.box, placed, hint, key) ?? free(placed, element.box, rtl);
     context.notes.layouts[stacked.layout.mode] = (context.notes.layouts[stacked.layout.mode] ?? 0) + 1;
     return { spec: { ...base, type: 'FRAME', layout: stacked.layout, ...paints, clips, children: stacked.children, sizing: stacked.sizing }, style, flow };
   }
 
   // Children: elements, bare text runs (anonymous items) and painting pseudo-elements.
   const placed: Placed[] = [];
-  const seen = new Map<string, number>();
   let order = 0;
   const childMirror = isMirror(own) || isIdentity(own) ? total : mirror;
   // Text runs with no element between them are one anonymous item, as CSS boxes them: in a block, or a
@@ -1954,27 +1886,25 @@ export function planElement(context: PageContext, element: RawElement, key: stri
   const spans = !flexOrGrid || (display.includes('flex') && !row && /^(normal|stretch)$/.test(style['align-items'] ?? 'normal'));
   const anonymous: { readonly at: number; readonly kids: readonly RawText[] }[] = [];
   let run: RawText[] = [];
+  // A run is keyed by how many runs come before it, which the tree decides, not by what the print plans around it.
+  let runs = 0;
   const closeRun = (): void => {
     const spoken = run.filter((kid) => kid.text.trim() !== '' && kid.lines.length > 0);
     run = [];
     if (spoken.length === 0) return;
-    const built = textOf(context, element, spoken, null, `${key}/text#${order}`, part, spans ? [content[0], content[0] + content[2]] : null);
+    const built = textOf(context, element, spoken, null, `${key}/text#${runs++}`, part, spans ? [content[0], content[0] + content[2]] : null);
     if (!built) return;
     for (const spec of built.behind) placed.push({ spec, style: EMPTY, flow: false, layer: 0, z: 0, order: order++ });
     anonymous.push({ at: placed.length, kids: spoken });
     placed.push({ spec: built.spec, style: { ...style, ...ANONYMOUS }, flow: true, layer: 1, z: 0, order: order++ });
   };
-  for (const kid of kids) {
+  for (const { kid, key: kidKey } of keyed) {
     if (isText(kid)) {
       run.push(kid);
       continue;
     }
     closeRun();
-    const kidPart = partOf(kid.cls);
-    const segment = segmentOf(kid, kidPart);
-    const ordinal = seen.get(segment) ?? 0;
-    seen.set(segment, ordinal + 1);
-    const planned = planElement(context, kid, `${key}/${segment}${ordinal > 0 ? `#${ordinal}` : ''}`, childMirror, lines ?? undefined);
+    const planned = planElement(context, kid, kidKey, childMirror, lines ?? undefined);
     if (!planned) continue;
     const autos = autoMarginsOf(context, kid);
     placed.push({ spec: planned.spec, style: planned.style, flow: planned.flow, autos, margins: marginsIn(planned.style, autos), anchors: anchorsOf(context, kid, planned.style), ...(kid.parent === element.id ? { placed: true as const } : {}), ...layerOf(planned.style, planned.flow, flexOrGrid), order: order++ });
@@ -2004,9 +1934,9 @@ export function planElement(context: PageContext, element: RawElement, key: stri
 
   let result: Laid | null = null;
   if (placed.some((item) => item.flow)) {
-    if (display.includes('flex')) result = flexLayout(context, laid, element.box, placed, hint, key);
-    else if (display.includes('grid')) result = gridLayout(context, laid, element.box, placed, hint, lines);
-    else result = stackLayout(context, laid, element.box, placed, hint, key);
+    if (display.includes('flex')) result = flexLayout(context, facts, element.box, placed, hint, key);
+    else if (display.includes('grid')) result = gridLayout(context, facts, element.box, placed, hint, lines);
+    else result = stackLayout(context, facts, element.box, placed, hint, key);
   }
   result ??= free(placed, element.box, rtl);
   context.notes.layouts[result.layout.mode] = (context.notes.layouts[result.layout.mode] ?? 0) + 1;

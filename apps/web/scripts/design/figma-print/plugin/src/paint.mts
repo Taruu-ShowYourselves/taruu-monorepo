@@ -1,7 +1,7 @@
 /**
  * Paints and effects from the plan. A colour the plan binds prints bound to
- * its variable, with the variable carrying the alpha and the paint its tint,
- * so it follows the print switch; a colour the plan measured only prints raw.
+ * its variable, in its print's collection, with the variable carrying the
+ * alpha and the paint its tint; a colour the plan measured only prints raw.
  * Raw is what the report counts (F4). Effects drawn through a shadow token
  * print as its effect style; others print as measured.
  */
@@ -79,17 +79,18 @@ export function isRaw(paint: Paint): boolean {
 }
 
 /**
- * What a solid paint shows in the design print, as `#rrggbbaa`: its
- * variable's design colour through the paint's opacity when it is bound to
- * one of the plan's, else its own colour and opacity. That is the colour the
- * planner reads off the drawing's markup, so a recolor's `from` meets it
- * whether the import bound the colour with its alpha or by RGB alone.
+ * What a solid paint shows, as `#rrggbbaa`: its variable's colour through
+ * the paint's opacity when it is bound to one of the plan's, else its own
+ * colour and opacity. A main binds its own print's variables, so that is the
+ * colour the planner reads off the drawing's markup in that print, and a
+ * recolor's `from` meets it whether the import bound the colour with its
+ * alpha or by RGB alone.
  */
-export function designHexOfPaint(paint: SolidPaint, run: Run): string {
+export function shownHexOfPaint(paint: SolidPaint, run: Run): string {
   const bound = paint.boundVariables?.color?.id;
   const key = bound === undefined ? undefined : run.library.variableKeys.get(bound);
-  const design = key === undefined ? undefined : run.designColors.get(key);
-  return design ? tintedHexOf(design, paint.opacity ?? 1) : paintHexOf(paint.color, paint.opacity);
+  const held = key === undefined ? undefined : run.colors.get(key);
+  return held ? tintedHexOf(held, paint.opacity ?? 1) : paintHexOf(paint.color, paint.opacity);
 }
 
 /** Passes every fill and stroke of a node and its layers through `swap`; a list that comes back the same is not written. */

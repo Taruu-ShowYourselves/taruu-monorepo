@@ -1,9 +1,9 @@
 /**
- * Numbers and visibility the plan may bind to a variable (`Bound`,
- * `Visibility`): bound when the plan names a variable, set raw otherwise,
- * and unbound when a reused node carries a binding the plan dropped.
+ * Numbers the plan may bind to a variable (`Bound`): bound when the plan
+ * names a variable, set raw otherwise, and unbound when a reused node carries
+ * a binding the plan dropped. Visibility is a literal of its print.
  */
-import type { Bound, Visibility } from '../../plan/schema.mts';
+import type { Bound } from '../../plan/schema.mts';
 import { variableOf, type Run } from './context.mts';
 import { sameFloat } from './numbers.mts';
 
@@ -64,14 +64,10 @@ export function setRadii(node: Bindable & RectangleCornerMixin, [topLeft, topRig
   setNumber(node, 'bottomLeftRadius', bottomLeft, run, needer);
 }
 
-export function setVisible(node: Bindable & { visible: boolean }, visible: Visibility | undefined, run: Run, needer: string): void {
-  if (visible === undefined || typeof visible === 'boolean') {
-    unbind(node, 'visible');
-    node.visible = visible ?? true;
-    return;
-  }
-  const variable = variableOf(run, visible.variable, needer);
-  if (variable) node.setBoundVariable('visible', variable);
+/** Shown or hidden; a node printed when a print switch bound its visibility loses that binding. */
+export function setVisible(node: Bindable & { visible: boolean }, visible: boolean | undefined): void {
+  unbind(node, 'visible');
+  node.visible = visible ?? true;
 }
 
 /** The one value a variable holds in a single-mode collection, when it is a number. */

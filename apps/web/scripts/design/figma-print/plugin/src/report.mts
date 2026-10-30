@@ -2,14 +2,17 @@
  * The report (docs/FIGMA_PRINT.md §3.3.5, PrintReport): every keyed node of
  * every unit, read off the file whether this print built the unit or found
  * it unchanged, with its box relative to its route frame or main component,
- * what it is, the text style it carries and the paints it holds raw.
+ * what it is, the text style it carries and the paints it holds raw; and what
+ * the purity read found (purity.mts): the units it read whole, the bindings
+ * across the prints and the layers only the other print renders.
  */
-import { PROTOCOL, type PlanBundle, type PrintName, type PrintReport } from '../../plan/schema.mts';
+import { PROTOCOL, type PlanBundle, type PrintReport } from '../../plan/schema.mts';
 import type { Root } from './components.mts';
 import type { Run } from './context.mts';
 import type { Journal, NodeRecord } from './journal.mts';
 import { ENTRY, keyOf, printedBy, read } from './keys.mts';
 import { isRaw } from './paint.mts';
+import type { PurityRead } from './purity.mts';
 import { absoluteBox, relativeTo } from './selfcheck.mts';
 import { SETTINGS } from './settings.mts';
 
@@ -84,24 +87,33 @@ export async function collectNodes(run: Run, frames: ReadonlyMap<string, FrameNo
   return records;
 }
 
-/** What a report is read off: the plan, the print the file ends on, and the journal. */
+/** What a report is read off: the plan and the journal. */
 export interface Reported {
   readonly bundle: PlanBundle;
-  readonly print: PrintName;
   readonly journal: Journal;
 }
 
+/** What the file holds once the units printed: every keyed node, and its purity. */
+export interface Read extends PurityRead {
+  readonly nodes: readonly NodeRecord[];
+}
+
+/** What a print that read nothing reports of the file. */
+export const NOTHING_READ: Read = { nodes: [], read: [], impure: [], strays: [] };
+
 /** The report of a print, as the receiver files it and the check reads it. */
-export const reportOf = ({ bundle, print, journal }: Reported, startedAt: string, nodes: readonly NodeRecord[]): PrintReport => ({
+export const reportOf = ({ bundle, journal }: Reported, startedAt: string, { nodes, read, impure, strays }: Read): PrintReport => ({
   protocol: PROTOCOL,
   revision: bundle.revision,
   printer: SETTINGS.printer,
   fileKey: figma.fileKey ?? null,
-  print,
   startedAt,
   finishedAt: new Date().toISOString(),
   units: journal.units,
   nodes,
+  read,
+  impure,
+  strays,
   fallbacks: journal.fallbacks,
   missingFonts: journal.missingFonts,
   errors: journal.errors,

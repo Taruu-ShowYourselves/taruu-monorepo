@@ -4,7 +4,7 @@
  * enums, variables by key. The plugin decides nothing the plan can say.
  */
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 
 export type PrintName = 'design' | 'wire';
 export type ViewportName = 'wide' | 'narrow';
@@ -16,7 +16,7 @@ export type Box = readonly [number, number, number, number];
 /** A 2×3 affine transform, Figma's gradient matrix. */
 export type Affine = readonly [readonly [number, number, number], readonly [number, number, number]];
 
-export type VariableType = 'COLOR' | 'FLOAT' | 'STRING' | 'BOOLEAN';
+export type VariableType = 'COLOR' | 'FLOAT' | 'STRING';
 export type VariableScope =
   | 'ALL_FILLS'
   | 'FRAME_FILL'
@@ -39,14 +39,13 @@ export type VariableValue =
   | { readonly kind: 'color'; readonly rgba: Rgba }
   | { readonly kind: 'float'; readonly value: number }
   | { readonly kind: 'string'; readonly value: string }
-  | { readonly kind: 'boolean'; readonly value: boolean }
   | { readonly kind: 'alias'; readonly key: string };
 
 export interface VariableSpec {
   readonly key: string;
   readonly name: string;
   readonly type: VariableType;
-  /** Its value in the design print; a print-dependent variable also has a `PrintSwitch`. */
+  /** Its value: in `Bento` the design print's, in `Bento wire` the wire print's, an alias of its `Bento` twin where the prints agree. */
   readonly value: VariableValue;
   readonly scopes: readonly VariableScope[];
   /** The custom property it prints, as WEB code syntax. */
@@ -58,13 +57,6 @@ export interface CollectionSpec {
   readonly key: string;
   readonly name: string;
   readonly variables: readonly VariableSpec[];
-}
-
-/** One print-dependent variable: what it aliases or holds in each print. */
-export interface PrintSwitch {
-  readonly variable: string;
-  readonly design: VariableValue;
-  readonly wire: VariableValue;
 }
 
 export interface ColorRef {
@@ -123,9 +115,6 @@ export type Sizing = 'FIXED' | 'HUG' | 'FILL';
 export type Align = 'MIN' | 'CENTER' | 'MAX';
 export type Constraint = 'MIN' | 'MAX' | 'CENTER' | 'STRETCH' | 'SCALE';
 
-/** Shown or hidden: a literal, or bound to a print's BOOLEAN. */
-export type Visibility = boolean | { readonly variable: string };
-
 export interface NodeBase {
   readonly key: string;
   readonly name: string;
@@ -145,8 +134,9 @@ export interface NodeBase {
     readonly h: Align;
     readonly v: Align;
   };
-  readonly visible?: Visibility;
-  /** Layer opacity; bound to a print's FLOAT when one print hides the layer but keeps its space. */
+  /** False for a layer out of flow that its print hides with `visibility: hidden`; a layer the print does not render is not planned at all. */
+  readonly visible?: boolean;
+  /** Layer opacity; zero for a layer in flow that its print hides with `visibility: hidden`, so it keeps its space. */
   readonly opacity?: Bound;
   /** The kit part it prints (`Bento.tile`), recorded in its shared plugin data. */
   readonly part?: string;
@@ -260,7 +250,7 @@ export interface OverrideSpec {
   readonly effects?: readonly EffectSpec[];
   /** The effect style the layer's effects come from. */
   readonly effectStyle?: string;
-  readonly visible?: Visibility;
+  readonly visible?: boolean;
   readonly opacity?: Bound;
   readonly size?: readonly [number, number];
   /** An imported drawing's paints: each colour of the main (`#rrggbbaa`) and the occurrence's colour in its place. */
@@ -284,6 +274,8 @@ export interface VariantSpec {
   readonly values: Readonly<Record<string, string>>;
   /** The main component: its root is the component, its descendants its layers, keyed relative to it. */
   readonly root: FrameSpec | SvgSpec;
+  /** The occurrence the main is drawn from, by its node key in its route frame: a layer keyed `<variant key><rest>` prints that frame's `<source><rest>`. */
+  readonly source: string;
   /** Text layers exposed as TEXT properties, by node key. */
   readonly texts: readonly { readonly part: string; readonly property: string; readonly value: string }[];
 }
@@ -301,10 +293,19 @@ export interface ComponentSpec {
 }
 
 export interface RouteSpec {
+  /** `route|viewport|print`; every node key in the frame starts with it, and an element's node keys differ between its two prints by the print alone. */
   readonly key: string;
   readonly route: string;
   readonly group: string;
   readonly viewport: ViewportName;
+  /** The print this frame is: it binds that print's collection only (docs/FIGMA_PRINT.md §6). */
+  readonly print: PrintName;
+  /**
+   * The elements only another print renders on this page, by their node key
+   * below the route key, read from the measure: neither this frame nor a
+   * main drawn from it holds a layer at or under one of them (F8).
+   */
+  readonly absent: readonly string[];
   /** A content hash: an unchanged route frame is not replaced. */
   readonly hash: string;
   readonly frame: FrameSpec;
@@ -357,8 +358,8 @@ export interface PlanBundle {
   readonly complete: boolean;
   readonly stamp: { readonly commit: string; readonly buildId: string | null; readonly measuredAt: string; readonly base: string };
   readonly file: FileSpec;
+  /** `press`, `bento` (the design print) and `bento-wire` (the wire print, keys `wire:<bento key>`). */
   readonly collections: readonly CollectionSpec[];
-  readonly prints: readonly PrintSwitch[];
   readonly textStyles: readonly TextStyleSpec[];
   readonly effectStyles: readonly EffectStyleSpec[];
   /** In dependency order: a component comes after every component its main contains. */
@@ -376,12 +377,10 @@ export interface PrintReport {
   /** The printer's stamp: a digest of the plugin's main thread and settings as built. A unit prints again when it changes. */
   readonly printer: string;
   readonly fileKey: string | null;
-  /** The print the file shows when the report was taken. */
-  readonly print: PrintName;
   readonly startedAt: string;
   readonly finishedAt: string;
   readonly units: readonly {
-    readonly kind: 'preflight' | 'variables' | 'styles' | 'component' | 'route' | 'switch';
+    readonly kind: 'preflight' | 'variables' | 'styles' | 'component' | 'route';
     readonly key: string;
     readonly status: 'built' | 'unchanged' | 'failed';
     readonly ms: number;
@@ -399,6 +398,21 @@ export interface PrintReport {
     /** Paints set as raw values, with no variable behind them. */
     readonly rawPaints?: number;
   }[];
+  /**
+   * The units whose purity the plugin read from the printed file in full: a
+   * route frame by its key, a component by its key once every main of it was
+   * found and read. A planned unit missing here was not read (F8).
+   */
+  readonly read: readonly string[];
+  /**
+   * Bindings to another collection than the unit's print's, read from the
+   * printed file (F8): every node under a unit root, nested instance
+   * sublayers, text segments and styles included, that binds such a variable
+   * directly, `Press` included; `(missing)` for a variable the file lacks.
+   */
+  readonly impure: readonly { readonly unit: string; readonly node: string; readonly field: string; readonly collection: string }[];
+  /** Layers a unit holds that only another print renders (RouteSpec.absent), read from the printed file (F8). */
+  readonly strays: readonly { readonly unit: string; readonly node: string }[];
   /** Layout the self-check replaced because a child missed its measured box. */
   readonly fallbacks: readonly { readonly key: string; readonly from: string; readonly to: string; readonly miss: number }[];
   readonly missingFonts: readonly FontNeed[];

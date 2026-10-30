@@ -1,31 +1,27 @@
 /**
  * The plugin's main thread (docs/FIGMA_PRINT.md §3.3, §10). It opens the
  * panel, which decodes the plan this build carries and posts it; the main
- * thread proves it, prints it on the print the file last showed, and prints
- * again whenever the panel asks for a print. One print runs at a time; a
- * request during a print runs after it.
+ * thread proves it and prints it, the whole plan in one run, both prints and
+ * both viewports. A launch prints once; hot reload launches again.
  */
-import type { PlanBundle, PrintName } from '../../plan/schema.mts';
+import type { PlanBundle } from '../../plan/schema.mts';
 import { readBundle } from './bundle.mts';
 import { capturesOn, removeCaptures } from './captures.mts';
 import { messageOf } from './failure.mts';
-import { ENTRY, read } from './keys.mts';
 import { isToMain, type ToUi } from './messages.mts';
 import { preparePages, type Pages } from './pages.mts';
 import { progressSender, sendPngs, sendReport } from './receiver.mts';
 import { printPlan } from './run.mts';
-import { isPrintName, PRINTS, SETTINGS } from './settings.mts';
+import { SETTINGS } from './settings.mts';
 import { createTurns } from './slice.mts';
 
 interface Session {
   bundle: PlanBundle | null;
   pages: Pages | null;
-  print: PrintName | null;
   running: boolean;
-  queued: PrintName | null;
 }
 
-const session: Session = { bundle: null, pages: null, print: null, running: false, queued: null };
+const session: Session = { bundle: null, pages: null, running: false };
 
 const tell = (message: ToUi): void => {
   figma.ui.postMessage(message);
@@ -39,18 +35,10 @@ const turns = createTurns((turn) => {
 const showState = (): void => {
   tell({
     type: 'state',
-    prints: PRINTS,
-    print: session.print,
     plan: session.bundle ? { revision: session.bundle.revision, commit: session.bundle.stamp.commit, measuredAt: session.bundle.stamp.measuredAt } : null,
     running: session.running,
   });
 };
-
-/** The print the file last showed, or the first one the settings name. */
-function storedPrint(): PrintName | null {
-  const stored = read(figma.root, ENTRY.print);
-  return isPrintName(stored) && PRINTS.includes(stored) ? stored : (PRINTS[0] ?? null);
-}
 
 /** Tells the receiver: the report, then the PNGs once it took the report. */
 async function deliver(bundle: PlanBundle, printed: Awaited<ReturnType<typeof printPlan>>): Promise<void> {
@@ -64,13 +52,10 @@ async function deliver(bundle: PlanBundle, printed: Awaited<ReturnType<typeof pr
   tell({ type: 'receiver', ok: pngs.failures.length === 0, message: `the receiver filed the report and ${String(pngs.sent)} PNGs${failed}` });
 }
 
-async function printOnce(bundle: PlanBundle, print: PrintName): Promise<void> {
-  session.print = print;
-  showState();
+async function printOnce(bundle: PlanBundle): Promise<void> {
   const step = progressSender(bundle.file.receiver, bundle.revision);
   const printed = await printPlan(
     bundle,
-    print,
     (done, total, label) => {
       tell({ type: 'progress', done, total, label });
       step(done, total, label);
@@ -83,40 +68,23 @@ async function printOnce(bundle: PlanBundle, print: PrintName): Promise<void> {
   await deliver(bundle, printed);
 }
 
-async function request(print: PrintName): Promise<void> {
-  const { bundle } = session;
-  if (!bundle) return;
-  if (session.running) {
-    session.queued = print;
-    return;
-  }
-  session.running = true;
-  try {
-    let next: PrintName | null = print;
-    while (next) {
-      session.queued = null;
-      await printOnce(bundle, next);
-      next = session.queued;
-    }
-  } finally {
-    session.running = false;
-    showState();
-  }
-}
-
+/** The plan the panel posts, printed once: a second post while it prints, or after, prints nothing. */
 async function accept(value: unknown): Promise<void> {
+  if (session.bundle) return;
   const bundle = readBundle(value, figma.fileKey);
   if (bundle.isErr()) {
     tell({ type: 'fatal', message: bundle.error });
     return;
   }
   session.bundle = bundle.value;
-  const print = storedPrint();
-  if (!print) {
-    tell({ type: 'fatal', message: 'the settings name no print this plugin knows' });
-    return;
+  session.running = true;
+  showState();
+  try {
+    await printOnce(bundle.value);
+  } finally {
+    session.running = false;
+    showState();
   }
-  await request(print);
 }
 
 async function remove(ids: readonly string[]): Promise<void> {
@@ -145,8 +113,6 @@ async function handle(message: unknown): Promise<void> {
     case 'decode-failed':
       tell({ type: 'fatal', message: `the plan this build carries does not decode: ${message.message}` });
       return;
-    case 'print':
-      return isPrintName(message.print) ? request(message.print) : undefined;
     case 'remove-captures':
       return remove(message.ids);
     case 'resume':

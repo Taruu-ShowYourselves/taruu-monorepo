@@ -11,7 +11,7 @@ import { setOpacity, setStrokeWeights, setVisible } from './bind.mts';
 import { guard, type Run } from './context.mts';
 import { attempt } from './failure.mts';
 import { layerOf, type Layer } from './mains.mts';
-import { applyEffects, designHexOfPaint, paintsOf, repaintTree, solidOf } from './paint.mts';
+import { applyEffects, paintsOf, repaintTree, shownHexOfPaint, solidOf } from './paint.mts';
 
 /** Loads every font a text shows, so its characters can change. */
 async function loadFontsOf(text: TextNode): Promise<void> {
@@ -28,11 +28,11 @@ async function setCharacters(layer: Layer, characters: string): Promise<void> {
   else node.characters = characters;
 }
 
-/** Swaps an imported drawing's colours: each paint whose design colour is a `from` takes its `to`. */
+/** Swaps an imported drawing's colours: each paint whose shown colour is a `from` takes its `to`. */
 function recolor(root: SceneNode, pairs: NonNullable<OverrideSpec['recolor']>, run: Run, needer: string): void {
   const targets = new Map(pairs.map((pair) => [pair.from.toLowerCase(), pair.to] as const));
   repaintTree(root, (paint) => {
-    const to: ColorRef | undefined = paint.type === 'SOLID' ? targets.get(designHexOfPaint(paint, run)) : undefined;
+    const to: ColorRef | undefined = paint.type === 'SOLID' ? targets.get(shownHexOfPaint(paint, run)) : undefined;
     return to ? solidOf(to, run, needer) : paint;
   });
 }
@@ -90,7 +90,7 @@ async function applyOne(layer: Layer, override: OverrideSpec, run: Run, needer: 
   }
   if (visible !== undefined) {
     guard(run, needer, what('visible'), () => {
-      setVisible(node, visible, run, needer);
+      setVisible(node, visible);
     });
   }
   if (opacity) {

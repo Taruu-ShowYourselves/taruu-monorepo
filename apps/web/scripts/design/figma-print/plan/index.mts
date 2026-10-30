@@ -1,6 +1,7 @@
 /**
  * The planner (docs/FIGMA_PRINT.md §3.2): the measured raw trees in, the
- * print plan out, as `.figma-print/plans/bundle.json`.
+ * print plan out, as `.figma-print/plans/bundle.json`. Each tree plans twice,
+ * a design frame and a wire frame, each bound to its own print only (§6).
  *
  *   node apps/web/scripts/design/figma-print/plan/index.mts [--routes=/,/about] [--allow-stale] [--allow-drift]
  *
@@ -19,12 +20,13 @@ import { checkKit, KIT } from '../kit.mts';
 import { ROUTE_GROUPS, stemOf } from '../../routes.mjs';
 import { unboundOf } from './audit.mts';
 import { census, digest, type PlannedRoute } from './components.mts';
-import { type FrameFacts, type Notes, planPage } from './nodes.mts';
-import { faultsOf, mixesOf, type RawElement, type RawPage } from './raw.mts';
+import { type FrameFacts, type Notes, planPage, renderedBy } from './nodes.mts';
+import { PRINT_AXIS } from './prints.mts';
+import { faultsOf, mixesOf, projectionOf, type RawElement, type RawPage } from './raw.mts';
 import { PROTOCOL, type FrameSpec, type NodeSpec, type PlanBundle, type PrintName, type RouteSpec, type ViewportName } from './schema.mts';
 import { Variables } from './tokens.mts';
 import { EffectStyles } from './effects.mts';
-import { layOut, shownIn } from './figma-layout.mts';
+import { layOut } from './figma-layout.mts';
 import { facesOf, TextStyles } from './type.mts';
 
 const args = process.argv.slice(2);
@@ -46,6 +48,7 @@ const routes: readonly string[] = wanted ?? ROUTE_GROUPS.flatMap((entry) => entr
 for (const route of routes) if (!groupOf.has(route)) fail(`${route} is not a route of scripts/design/routes.mjs`);
 
 const viewports = CONFIG.viewports.map((viewport) => viewport.name as ViewportName);
+const prints = CONFIG.prints as readonly PrintName[];
 const pages: RawPage[] = [];
 for (const route of routes) {
   for (const viewport of viewports) {
@@ -79,24 +82,30 @@ if (!allowStale) {
   if (mixed.length > 0) fail(mixed.join('\n  '));
 }
 
-// Plan every page against one library, so a token or text style is one variable or style everywhere.
+// Plan every page in each print against one library, so a token or text style is one variable or style everywhere,
+// and each frame binds its own print's twin of it.
 const vars = new Variables(pages);
 const type = new TextStyles();
 const effects = new EffectStyles(pages);
 const notes: Notes = { approximated: [], layouts: {}, misses: {} };
 const elements = new Map<string, RawElement>();
 const frames = new Map<string, FrameFacts>();
-const planned: (PlannedRoute & { readonly route: string })[] = pages.map((page) => {
-  const key = `${page.route}|${page.viewport}`;
-  const context = { page, viewport: page.viewport, vars, type, effects, faces: facesOf(page.fonts), notes, elements: new Map<string, RawElement>(), frames: new Map<string, FrameFacts>() };
-  const frame = planPage(context, key);
-  for (const [nodeKey, element] of context.elements) elements.set(nodeKey, element);
-  for (const [nodeKey, facts] of context.frames) frames.set(nodeKey, facts);
-  return { key, route: page.route, viewport: page.viewport, frame };
+const planned: (PlannedRoute & { readonly route: string; readonly absent: readonly string[] })[] = pages.flatMap((page) => {
+  // What each print renders, read from the measure apart from the planning, so F8 can hold each frame to it.
+  const rendered = prints.map((print) => ({ print, keys: renderedBy(projectionOf(page, print)) }));
+  return rendered.map(({ print, keys: own }) => {
+    const absent = [...new Set(rendered.flatMap((other) => (other.print === print ? [] : [...other.keys])))].filter((one) => !own.has(one)).sort();
+    const key = `${page.route}|${page.viewport}|${print}`;
+    const context = { page: projectionOf(page, print), viewport: page.viewport, vars: vars.in(print), type, effects, faces: facesOf(page.fonts), notes, elements: new Map<string, RawElement>(), frames: new Map<string, FrameFacts>() };
+    const frame = planPage(context, key);
+    for (const [nodeKey, element] of context.elements) elements.set(nodeKey, element);
+    for (const [nodeKey, facts] of context.frames) frames.set(nodeKey, facts);
+    return { key, route: page.route, viewport: page.viewport, print, frame, absent };
+  });
 });
 
 const kit = census(planned, elements, frames, KIT);
-const library = vars.build();
+const collections = vars.build();
 const styles = type.build();
 const latest = pages.map((page) => page.stamp.measuredAt).sort().at(-1) ?? '';
 const routeSpecs: RouteSpec[] = kit.routes.map((route, at) => ({
@@ -104,23 +113,26 @@ const routeSpecs: RouteSpec[] = kit.routes.map((route, at) => ({
   route: planned[at]!.route,
   group: groupOf.get(planned[at]!.route) ?? 'Other',
   viewport: route.viewport,
+  print: route.print,
+  absent: planned[at]!.absent,
   hash: digest(route.frame),
   frame: route.frame,
 }));
-// The finished plan laid out as Figma lays it out, in each print: every node should land on its measured box.
-const roots: FrameSpec[] = [...routeSpecs.map((route) => route.frame), ...kit.components.flatMap((component) => component.variants.flatMap((variant) => (variant.root.type === 'FRAME' ? [variant.root] : [])))];
+// The finished plan laid out as Figma lays it out: every node of every route frame and main, each its print's own,
+// should land on its measured box.
+const roots: { readonly print: string; readonly root: FrameSpec }[] = [
+  ...routeSpecs.map((route) => ({ print: route.print, root: route.frame })),
+  ...kit.components.flatMap((component) => component.variants.flatMap((variant) => (variant.root.type === 'FRAME' ? [{ print: variant.values[PRINT_AXIS] ?? variant.key, root: variant.root }] : []))),
+];
 const mains = new Map(kit.components.flatMap((component) => component.variants.map((variant) => [variant.key, variant.root] as const)));
 const drift: Record<string, number> = {};
 const conflicts: Record<string, number> = {};
 let drifted = 0;
-for (const print of CONFIG.prints as PrintName[]) {
-  const shown = shownIn(print, library.collections, library.prints);
-  for (const root of roots) {
-    const laid = layOut(root, shown, CONFIG.figma.tolerance, (variant) => mains.get(variant));
-    drifted += laid.drift.length;
-    for (const one of laid.drift) drift[`${print} · ${one.by} > ${one.name}`] = (drift[`${print} · ${one.by} > ${one.name}`] ?? 0) + 1;
-    for (const one of laid.conflicts) conflicts[`${print} · ${one.what} · ${one.name}`] = (conflicts[`${print} · ${one.what} · ${one.name}`] ?? 0) + 1;
-  }
+for (const { print, root } of roots) {
+  const laid = layOut(root, CONFIG.figma.tolerance, (variant) => mains.get(variant));
+  drifted += laid.drift.length;
+  for (const one of laid.drift) drift[`${print} · ${one.by} > ${one.name}`] = (drift[`${print} · ${one.by} > ${one.name}`] ?? 0) + 1;
+  for (const one of laid.conflicts) conflicts[`${print} · ${one.what} · ${one.name}`] = (conflicts[`${print} · ${one.what} · ${one.name}`] ?? 0) + 1;
 }
 
 const body: Omit<PlanBundle, 'revision'> = {
@@ -134,8 +146,7 @@ const body: Omit<PlanBundle, 'revision'> = {
     sliceMs: CONFIG.figma.sliceMs,
     receiver: `http://${CONFIG.receiver.host}:${CONFIG.receiver.port}`,
   },
-  collections: library.collections,
-  prints: library.prints,
+  collections,
   textStyles: styles.styles,
   effectStyles: effects.build(),
   components: kit.components,
@@ -163,13 +174,13 @@ const count = (spec: NodeSpec): number => {
   if (spec.type === 'INSTANCE') return 1 + Object.values(spec.slots ?? {}).flat().reduce((sum, child) => sum + count(child), 0);
   return 1;
 };
-const variables = library.collections.reduce((sum, collection) => sum + collection.variables.length, 0);
+const variables = collections.reduce((sum, collection) => sum + collection.variables.length, 0);
 const instanceCount = Object.values(kit.instances).reduce((sum, value) => sum + value, 0);
 console.log(
   [
     `plan ${bundle.revision} -> ${path.relative(APP, out)} (${(fs.statSync(out).size / 1e6).toFixed(1)} MB)${bundle.complete ? '' : ', partial: a print of it prunes nothing'}`,
-    `  routes ${routeSpecs.length}: ${routeSpecs.map((route) => `${route.route} ${route.viewport} ${count(route.frame)} nodes`).join(', ')}`,
-    `  variables ${variables} (${library.prints.length} switch by print), text styles ${styles.styles.length}, fonts ${styles.fonts.map((font) => `${font.family} ${font.weight}`).join(', ')}`,
+    `  routes ${routeSpecs.length} (${prints.map((print) => `${print} ${routeSpecs.filter((route) => route.print === print).length}`).join(', ')}): ${routeSpecs.map((route) => `${route.route} ${route.viewport} ${route.print} ${count(route.frame)} nodes`).join(', ')}`,
+    `  variables ${variables} (${collections.map((collection) => `${collection.name} ${collection.variables.length}`).join(', ')}), text styles ${styles.styles.length}, effect styles ${bundle.effectStyles.length}, fonts ${styles.fonts.map((font) => `${font.family} ${font.weight}`).join(', ')}`,
     `  components ${kit.components.length}, variants ${kit.components.reduce((sum, component) => sum + component.variants.length, 0)}, instances ${instanceCount}, kept as frames ${kit.frames.length}`,
     `  variant properties derived from shape: ${Object.entries(kit.derived).map(([component, property]) => `${component}.${property}`).join(', ') || 'none'}`,
     `  layouts ${Object.entries(notes.layouts).map(([mode, n]) => `${mode} ${n}`).join(', ')}; unbound colours ${bundle.report.unbound}; approximated ${notes.approximated.length}`,

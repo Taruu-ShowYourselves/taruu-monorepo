@@ -11,7 +11,7 @@ type Fields = Readonly<Record<string, unknown>>;
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** The lists every stage walks. */
-const LISTS = ['collections', 'prints', 'textStyles', 'effectStyles', 'components', 'routes', 'fonts'] as const satisfies readonly (keyof PlanBundle)[];
+const LISTS = ['collections', 'textStyles', 'effectStyles', 'components', 'routes', 'fonts'] as const satisfies readonly (keyof PlanBundle)[];
 
 function fileProblem(file: unknown): string | null {
   if (!isFields(file)) return 'the plan has no file settings';

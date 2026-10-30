@@ -7,6 +7,7 @@
 import type { Box, ColorRef, FrameSpec, GridTrack, LayoutSpec, NodeSpec, PaintSpec, PlanBundle, PrintReport, TextSpec, VariantSpec } from '../plan/schema.mts';
 import { heldOnRoutes } from './census.mts';
 import { indexPlan, isFrameEntry, isInstanceEntry, isTextEntry, subtreeOf, type PlanEntry, type PlanIndex } from './plan-index.mts';
+import { purityOf } from './purity.mts';
 
 export type LineId = 'F1' | 'F2' | 'F3' | 'F4' | 'F5' | 'F6' | 'F7' | 'F8' | 'F9';
 export type Status = 'PASS' | 'FAIL' | 'UNPROVEN';
@@ -45,7 +46,7 @@ export const TITLES: Readonly<Record<LineId, string>> = {
   F5: 'The instances per variant equal the census less the reported frames, and none is detached',
   F6: 'Every row reads left to right in plan order, and every grid child sits in its cell',
   F7: 'Printing unchanged plans with an unchanged printer changes nothing',
-  F8: 'The print switch round-trips, wire then design',
+  F8: 'Each print is pure: in the printed file and in the plan, a frame or main binds its own print’s collection only and holds no layer only the other print renders; in the plan, its instances show its own print’s variants',
   F9: 'Before printing, the Figma layout model finds no drift and no sizing conflict in either print',
 };
 
@@ -56,7 +57,7 @@ export const BOXED_PARTS: ReadonlySet<string> = new Set(['Bento.sheet', 'Bento.t
 export const NORMAL_LINE_HEIGHT = 1.2;
 
 /** Units every print runs again: they prove a run, not a change, so F7 leaves them out. */
-export const RUN_UNITS: ReadonlySet<ReportUnit['kind']> = new Set(['preflight', 'switch']);
+export const RUN_UNITS: ReadonlySet<ReportUnit['kind']> = new Set(['preflight']);
 
 /** Floating point noise below this is no distance. */
 const EPSILON = 1e-6;
@@ -75,7 +76,7 @@ export interface Context {
 export function contextOf(bundle: PlanBundle, report: PrintReport, previous: PrintReport | null): Context {
   const printed = new Map<string, ReportNode>();
   for (const node of report.nodes) if (!printed.has(node.key)) printed.set(node.key, node);
-  return { bundle, report, previous, plan: indexPlan(bundle, report.print), printed, tolerance: bundle.file.tolerance };
+  return { bundle, report, previous, plan: indexPlan(bundle), printed, tolerance: bundle.file.tolerance };
 }
 
 /** Why a report cannot be checked against this plan, or null when it can. */
@@ -136,8 +137,6 @@ function pairsOf<Item>(items: readonly Item[]): (readonly [Item, Item])[] {
 
 type Judgement = 'ok' | { readonly miss: string } | { readonly unprovable: string };
 
-const UNRESOLVED = 'its visibility binds a variable the plan does not resolve';
-
 interface Tally {
   readonly subjects: number;
   readonly compared: number;
@@ -146,7 +145,7 @@ interface Tally {
   readonly unproven: readonly Offender[];
 }
 
-/** Judges every subject the report shows; one hidden in the report's print is counted, never compared. */
+/** Judges every subject the report shows; a hidden one is counted, never compared. */
 function tally<Entry extends PlanEntry>(subjects: readonly Entry[], printed: ReadonlyMap<string, ReportNode>, judge: (entry: Entry, node: ReportNode) => Judgement): Tally {
   const misses: Offender[] = [];
   const unproven: Offender[] = [];
@@ -154,12 +153,12 @@ function tally<Entry extends PlanEntry>(subjects: readonly Entry[], printed: Rea
   for (const entry of subjects) {
     const { key } = entry.node;
     const node = printed.get(key);
-    if (entry.shown === false) {
+    if (!entry.shown) {
       hidden += 1;
       continue;
     }
-    if (entry.shown === null || !node) {
-      unproven.push({ key, detail: entry.shown === null ? UNRESOLVED : 'not in the report' });
+    if (!node) {
+      unproven.push({ key, detail: 'not in the report' });
       continue;
     }
     const judgement = judge(entry, node);
@@ -170,10 +169,10 @@ function tally<Entry extends PlanEntry>(subjects: readonly Entry[], printed: Rea
   return { subjects: subjects.length, compared: subjects.length - hidden - unproven.length, hidden, misses, unproven };
 }
 
-const tallied = (id: LineId, result: Tally, headline: string, print: string): Line =>
+const tallied = (id: LineId, result: Tally, headline: string): Line =>
   line(id, verdict(result.misses.length > 0, result.unproven.length > 0), [
     { text: headline },
-    ...noted(result.hidden > 0, `${result.hidden} hidden in the ${print} print, not compared`),
+    ...noted(result.hidden > 0, `${result.hidden} hidden, not compared`),
     ...listed('miss', result.misses),
     ...listed('not proven', result.unproven),
   ]);
@@ -202,18 +201,18 @@ export function keysLine({ plan, report }: Context): Line {
 
 const boxed = ({ node }: PlanEntry): boolean => node.type === 'INSTANCE' || (node.part !== undefined && BOXED_PARTS.has(node.part));
 
-export function boxesLine({ plan, printed, report, tolerance }: Context): Line {
+export function boxesLine({ plan, printed, tolerance }: Context): Line {
   const result = tally(entriesOf(plan).filter(boxed), printed, ({ node }, shown) => {
     const miss = missOf(shown.box, node.abs);
     return within(miss, tolerance) ? 'ok' : { miss: `${px(miss)} from its measured box` };
   });
   const headline = `${result.compared} of ${result.subjects} sheets, tiles and instances compared, ${result.compared - result.misses.length} within ${px(tolerance)} of their measured boxes`;
-  return tallied('F2', result, headline, report.print);
+  return tallied('F2', result, headline);
 }
 
 // ---------------------------------------------------------------- F3
 
-export function textLine({ bundle, plan, printed, report, tolerance }: Context): Line {
+export function textLine({ bundle, plan, printed, tolerance }: Context): Line {
   const styles = new Map(bundle.textStyles.map((style) => [style.key, style] as const));
   const result = tally(entriesOf(plan).filter(isTextEntry), printed, ({ node: text }, shown) => {
     const style = styles.get(text.style);
@@ -228,7 +227,7 @@ export function textLine({ bundle, plan, printed, report, tolerance }: Context):
     return misses.length === 0 ? 'ok' : { miss: misses.join(', ') };
   });
   const headline = `${result.compared} of ${result.subjects} text nodes compared, ${result.compared - result.misses.length} at their measured width and line count`;
-  return tallied('F3', result, headline, report.print);
+  return tallied('F3', result, headline);
 }
 
 // ---------------------------------------------------------------- F4
@@ -395,7 +394,6 @@ function whereIs(key: string, plan: PlanIndex, printed: ReadonlyMap<string, Repo
   const shown = plan.byKey.get(key)?.shown;
   const node = printed.get(key);
   if (shown === false) return { kind: 'hidden' };
-  if (shown !== true) return { kind: 'unproven', offender: { key, detail: UNRESOLVED } };
   if (!node) return { kind: 'unproven', offender: { key, detail: 'not in the report' } };
   return { kind: 'placed', key, box: node.box };
 }
@@ -451,7 +449,7 @@ function gridPlacement(frame: FrameSpec, grid: Grid, flow: Flow, box: Box | unde
 export function orderLine({ plan, printed, tolerance }: Context): Line {
   const frames = entriesOf(plan)
     .filter(isFrameEntry)
-    .flatMap(({ node, shown }) => (shown === false ? [] : [node]));
+    .flatMap(({ node, shown }) => (shown ? [node] : []));
   const rows = frames.filter((frame) => frame.layout.mode === 'HORIZONTAL').map((frame) => ({ frame, flow: flowOf(frame, plan, printed) }));
   const reversed = rows.flatMap(({ frame, flow }) => {
     const swap = rowOrder(frame, flow, tolerance);
@@ -498,18 +496,31 @@ export function repeatLine({ report, previous }: Context): Line {
 
 // ---------------------------------------------------------------- F8
 
-export function switchLine({ bundle, report }: Context): Line {
-  const switches = report.units.filter((unit) => unit.kind === 'switch');
-  const scope = new Set([...switches.map((unit) => unit.key), ...bundle.collections.flatMap((collection) => [collection.key, ...collection.variables.map((variable) => variable.key)])]);
-  const errors = report.errors.filter((error) => scope.has(error.key)).map((error) => ({ key: error.key, detail: error.message }));
-  const unbuilt = switches.filter((unit) => unit.status !== 'built').map((unit) => ({ key: unit.key, detail: unit.status }));
-  const failed = switches.length === 0 || unbuilt.length > 0 || errors.length > 0;
-  return line('F8', verdict(failed, report.print !== 'design'), [
-    { text: `${counted(switches.length, 'switch unit')}, ${switches.length - unbuilt.length} built; the file shows the ${report.print} print` },
-    ...noted(switches.length === 0, 'the report has no switch unit, so the plugin did not print wire and then design'),
-    ...listed('switch units not built', unbuilt),
-    ...listed('errors on the switch, its collections or its variables', errors),
-    ...noted(!failed && report.print !== 'design', 'the round trip ends on design, and this report was taken on wire'),
+/**
+ * Purity read twice: from the printed file, where the plugin lists every
+ * binding to another collection than a unit's print's and every layer only
+ * the other print renders under its unit roots, and from the plan, which must
+ * ask for neither. A planned unit the plugin did not read in full (it did not
+ * print, or the read failed or missed a main) keeps its purity unproven.
+ */
+export function purityLine({ bundle, report }: Context): Line {
+  const plan = purityOf(bundle);
+  const impure = report.impure.map(({ unit, node, field, collection }) => ({ key: node, detail: `${field} binds ${collection}, in ${unit}` }));
+  const strays = report.strays.map(({ unit, node }) => ({ key: node, detail: `only the other print renders it, in ${unit}` }));
+  const read = new Set(report.read);
+  const units = [...bundle.routes.map((route) => route.key), ...bundle.components.map((component) => component.key)];
+  const unread = units.filter((unit) => !read.has(unit));
+  return line('F8', verdict(impure.length + strays.length + plan.crossed.length + plan.foreign.length + plan.strays.length > 0, unread.length + plan.unknown.length > 0), [
+    {
+      text: `${units.length - unread.length} of ${counted(units.length, 'unit')} read in the printed file, with ${counted(impure.length, 'binding')} across the prints and ${counted(strays.length, 'layer')} of the other print; ${plan.own} of ${counted(plan.bindings, 'planned binding')} in ${counted(plan.frames, 'frame')} and ${counted(plan.mains, 'main')} bind their own print’s collection`,
+    },
+    ...listed('bindings across the prints in the printed file, or to Press directly', impure),
+    ...listed('layers only the other print renders, in the printed file', strays),
+    ...listed('planned bindings to the other print’s collection, or to Press directly', plan.crossed),
+    ...listed('instances and swaps that show the other print’s variant', plan.foreign),
+    ...listed('planned layers only the other print renders', plan.strays),
+    ...listed('units the printed file did not give in full, whose purity was not read', keyed(unread)),
+    ...listed('not proven', plan.unknown),
   ]);
 }
 
@@ -534,6 +545,6 @@ export function layoutLine({ bundle }: Context): Line {
 
 // ---------------------------------------------------------------- all
 
-export const LINES: readonly ((context: Context) => Line)[] = [keysLine, boxesLine, textLine, paintsLine, instancesLine, orderLine, repeatLine, switchLine, layoutLine];
+export const LINES: readonly ((context: Context) => Line)[] = [keysLine, boxesLine, textLine, paintsLine, instancesLine, orderLine, repeatLine, purityLine, layoutLine];
 
 export const evaluate = (context: Context): readonly Line[] => LINES.map((check) => check(context));

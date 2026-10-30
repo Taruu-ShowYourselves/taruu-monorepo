@@ -102,7 +102,7 @@ export interface Gradient {
 const MAX_STOPS = 512;
 
 /** The colour at `at` along a resolved stop list. */
-export function colorAt(stops: readonly Stop[], at: number): Rgba {
+function colorAt(stops: readonly Stop[], at: number): Rgba {
   const first = stops[0];
   const last = stops[stops.length - 1];
   if (!first || !last) return [0, 0, 0, 0];

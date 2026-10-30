@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { layOut, shownIn } from './figma-layout.mts';
+import { layOut } from './figma-layout.mts';
 import type { Bound, Box, FrameSpec, LayoutSpec, NodeSpec, Sizing } from './schema.mts';
 
 const b = (value: number): Bound => ({ value });
@@ -38,7 +38,7 @@ const frame = (key: string, box: Box, layout: LayoutSpec, children: NodeSpec[] =
 
 const leaf = (key: string, box: Box, sizing: { h: Sizing; v: Sizing } = FIXED, extra: Partial<FrameSpec> = {}): FrameSpec => frame(key, box, { mode: 'NONE' }, [], sizing, extra);
 
-const drifted = (root: FrameSpec): string[] => layOut(root, shownIn('design', [], []), 0.5).drift.map((one) => one.key);
+const drifted = (root: FrameSpec): string[] => layOut(root, 0.5).drift.map((one) => one.key);
 
 describe('auto layout', () => {
   it('packs a row at its end, as a right-to-left row starts', () => {
@@ -62,8 +62,13 @@ describe('auto layout', () => {
     assert.deepEqual(drifted(box), []);
   });
 
-  it('gives no space to a layer the print hides', () => {
+  it('gives no space to a hidden layer', () => {
     const column = frame('column', [0, 0, 100, 100], auto('VERTICAL'), [leaf('hidden', [0, 0, 100, 30], FIXED, { visible: false }), leaf('shown', [0, 0, 100, 30])]);
+    assert.deepEqual(drifted(column), []);
+  });
+
+  it('keeps the space of a layer faded out, as `visibility: hidden` keeps it', () => {
+    const column = frame('column', [0, 0, 100, 100], auto('VERTICAL'), [leaf('faded', [0, 0, 100, 30], FIXED, { opacity: { value: 0 } }), leaf('shown', [0, 30, 100, 30])]);
     assert.deepEqual(drifted(column), []);
   });
 
@@ -75,7 +80,7 @@ describe('auto layout', () => {
 
   it('reports a frame that hugs only children that fill it', () => {
     const wrapper = frame('wrapper', [0, 0, 100, 20], auto('HORIZONTAL'), [leaf('a', [0, 0, 100, 20], { h: 'FILL', v: 'FIXED' })], { h: 'HUG', v: 'FIXED' });
-    const conflicts = layOut(frame('page', [0, 0, 100, 20], auto('HORIZONTAL'), [wrapper]), shownIn('design', [], []), 0.5).conflicts;
+    const conflicts = layOut(frame('page', [0, 0, 100, 20], auto('HORIZONTAL'), [wrapper]), 0.5).conflicts;
     assert.deepEqual(conflicts.map((one) => [one.key, one.what]), [['wrapper', 'hug without content']]);
   });
 
@@ -84,7 +89,7 @@ describe('auto layout', () => {
     const main = frame('main', [0, 0, 100, 40], auto('VERTICAL', { padding: [b(8), b(8), b(8), b(8)] }), [slot]);
     const instance = (key: string, sizing: { h: Sizing; v: Sizing }): NodeSpec => ({ type: 'INSTANCE', key, name: key, box: [0, 0, 100, 40], abs: [0, 0, 100, 40], sizing, component: 'main', overrides: [] });
     const page = frame('page', [0, 0, 100, 80], auto('VERTICAL'), [instance('hugs', { h: 'FIXED', v: 'HUG' }), instance('holds', FIXED)]);
-    const conflicts = layOut(page, shownIn('design', [], []), 0.5, (variant) => (variant === 'main' ? main : undefined)).conflicts;
+    const conflicts = layOut(page, 0.5, (variant) => (variant === 'main' ? main : undefined)).conflicts;
     assert.deepEqual(conflicts.map((one) => [one.key, one.what]), [['hugs', 'hug without content']]);
   });
 });
@@ -113,14 +118,5 @@ describe('grids', () => {
       { ...leaf('b', [100, 0, 300, 50], { h: 'FILL', v: 'FIXED' }), grid: { row: 0, col: 1, rowSpan: 1, colSpan: 1, h: 'MIN', v: 'MIN' } },
     ] as NodeSpec[];
     assert.deepEqual(drifted(grid(flex, 0, kids)), []);
-  });
-});
-
-describe('prints', () => {
-  it('reads a layer bound to a print by that print’s value', () => {
-    const switches = [{ variable: 'shown:wire', design: { kind: 'boolean', value: false }, wire: { kind: 'boolean', value: true } }] as const;
-    const node = leaf('mark', [0, 0, 1, 1], FIXED, { visible: { variable: 'shown:wire' } });
-    assert.equal(shownIn('design', [], switches)(node), false);
-    assert.equal(shownIn('wire', [], switches)(node), true);
   });
 });

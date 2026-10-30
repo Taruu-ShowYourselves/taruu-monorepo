@@ -98,7 +98,7 @@ export async function fillFrame(frame: Container, spec: FrameSpec, scope: Scope)
   await buildChildren(frame, spec.children, scope);
   settleGrid(frame, spec, scope.run);
   hug(frame, spec, scope.run);
-  setVisible(frame, spec.visible, scope.run, spec.key);
+  setVisible(frame, spec.visible);
   setOpacity(frame, spec.opacity, scope.run, spec.key);
 }
 
@@ -165,7 +165,7 @@ async function fillText(text: TextNode, spec: TextSpec, scope: Scope): Promise<v
       text.maxLines = maxLines;
     });
   }
-  setVisible(text, spec.visible, run, spec.key);
+  setVisible(text, spec.visible);
   setOpacity(text, spec.opacity, run, spec.key);
 }
 
@@ -205,7 +205,7 @@ const buildSvg = (spec: SvgSpec, scope: Scope): Promise<FrameNode> =>
     mark(frame, markOf(spec, scope));
     bindDrawing(frame, spec.colors, scope.run, spec.key);
     fitDrawing(frame, spec, scope.run);
-    setVisible(frame, spec.visible, scope.run, spec.key);
+    setVisible(frame, spec.visible);
     setOpacity(frame, spec.opacity, scope.run, spec.key);
   });
 
@@ -235,7 +235,7 @@ async function fillInstance(instance: InstanceNode, spec: InstanceSpec, scope: S
   fixAxes(instance, fixed, spec, scope.run);
   if (fixed.h || fixed.v) resizeTo(instance, spec.box[2], spec.box[3]);
   hug(instance, spec, scope.run);
-  setVisible(instance, spec.visible, scope.run, spec.key);
+  setVisible(instance, spec.visible);
   setOpacity(instance, spec.opacity, scope.run, spec.key);
 }
 
@@ -288,7 +288,7 @@ export async function buildMain(main: ComponentNode, root: FrameSpec | SvgSpec, 
     }
     bindDrawing(main, root.colors, scope.run, root.key);
     fitDrawing(main, root, scope.run);
-    setVisible(main, root.visible, scope.run, root.key);
+    setVisible(main, root.visible);
     setOpacity(main, root.opacity, scope.run, root.key);
   } finally {
     if (!drawing.removed) drawing.remove();

@@ -17,5 +17,6 @@
     "isolatedModules": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*.mts", "../plan/schema.mts"]
+  "include": ["src/**/*.mts", "../plan/schema.mts"],
+  "exclude": ["src/**/*.test.mts"]
 }

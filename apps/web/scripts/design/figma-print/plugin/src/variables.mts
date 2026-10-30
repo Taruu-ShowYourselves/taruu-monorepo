@@ -1,8 +1,9 @@
 /**
  * Variables (docs/FIGMA_PRINT.md §6): one unit per collection, reconciled in
- * place by key, so every binding to a variable survives a rebuild. A
- * variable the print switch re-points takes its value from the switch
- * (prints.mts); this unit sets it only when it creates the variable.
+ * place by key, so every binding to a variable survives a rebuild. Each
+ * collection has one mode, named for the print it holds (prints.mts), and
+ * an alias may reach into another collection: a `Bento wire` variable
+ * aliases its `Bento` twin where the prints agree.
  */
 import type { CollectionSpec, VariableScope as PlanScope, VariableSpec, VariableValue as PlanValue } from '../../plan/schema.mts';
 import { rgbaHexOf, rgbaOf } from './colors.mts';
@@ -10,6 +11,7 @@ import type { Library } from './context.mts';
 import type { Journal, UnitStatus } from './journal.mts';
 import { isKeyed, keyOf, mark } from './keys.mts';
 import { sameFloat } from './numbers.mts';
+import { printOfCollection } from './prints.mts';
 
 /** Plan scopes are Figma's, by name; `satisfies` proves the schema names none Figma lacks. */
 const SCOPES = (scopes: readonly PlanScope[]): VariableScope[] => scopes.map((scope) => scope satisfies VariableScope);
@@ -45,8 +47,6 @@ export async function readFileVariables(journal: Journal): Promise<FileVariables
 export interface VariablesContext {
   readonly file: FileVariables;
   readonly specs: ReadonlyMap<string, { readonly spec: VariableSpec; readonly collection: CollectionSpec }>;
-  /** Variables the print switch sets. */
-  readonly switched: ReadonlySet<string>;
   readonly library: Library;
   readonly journal: Journal;
   /** Whether the plan is complete: a partial one removes no variable. */
@@ -70,6 +70,12 @@ function ensureCollection(spec: CollectionSpec, scope: VariablesContext, tally: 
     collection.name = spec.name;
     tally.edits += 1;
   }
+  const print = printOfCollection(spec.key);
+  const mode = collection.modes.find((one) => one.modeId === collection.defaultModeId);
+  if (print !== null && mode && mode.name !== print) {
+    collection.renameMode(collection.defaultModeId, print);
+    tally.edits += 1;
+  }
   return collection;
 }
 
@@ -85,8 +91,7 @@ function describe(variable: Variable, spec: VariableSpec, tally: Tally): void {
     variable.description = description;
     tally.edits += 1;
   }
-  // A boolean variable has no scopes to set.
-  if (spec.type !== 'BOOLEAN' && !sameScopes(variable.scopes, spec.scopes)) {
+  if (!sameScopes(variable.scopes, spec.scopes)) {
     variable.scopes = SCOPES(spec.scopes);
     tally.edits += 1;
   }
@@ -100,13 +105,8 @@ function describe(variable: Variable, spec: VariableSpec, tally: Tally): void {
   }
 }
 
-interface Ensured {
-  readonly variable: Variable;
-  readonly created: boolean;
-}
-
 /** A plan variable in its collection: found by key, recreated when its type or collection moved, described as the plan says. */
-function ensureVariable(key: string, scope: VariablesContext, tally: Tally): Ensured | null {
+function ensureVariable(key: string, scope: VariablesContext, tally: Tally): Variable | null {
   const entry = scope.specs.get(key);
   if (!entry) return null;
   const { spec } = entry;
@@ -127,7 +127,7 @@ function ensureVariable(key: string, scope: VariablesContext, tally: Tally): Ens
   describe(variable, spec, tally);
   scope.library.variables.set(key, variable);
   scope.library.variableKeys.set(variable.id, key);
-  return { variable, created: !kept };
+  return variable;
 }
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === 'object' && value !== null;
@@ -136,7 +136,7 @@ const isColor = (value: unknown): value is RGB | RGBA => isRecord(value) && type
 const alphaOf = (color: RGB | RGBA): number => ('a' in color ? color.a : 1);
 
 /** Whether the file's value is the one the plan asks for. */
-export function sameValue(current: VariableValue | undefined, wanted: VariableValue): boolean {
+function sameValue(current: VariableValue | undefined, wanted: VariableValue): boolean {
   if (current === undefined) return false;
   if (isAlias(wanted) || isAlias(current)) return isAlias(wanted) && isAlias(current) && wanted.id === current.id;
   if (isColor(wanted) && isColor(current)) return rgbaHexOf({ ...current, a: alphaOf(current) }) === rgbaHexOf({ ...wanted, a: alphaOf(wanted) });
@@ -151,26 +151,20 @@ function figmaValueOf(value: PlanValue, needer: string, scope: VariablesContext,
       return rgbaOf(value.rgba);
     case 'float':
     case 'string':
-    case 'boolean':
       return value.value;
     case 'alias': {
       const target = ensureVariable(value.key, scope, tally);
       if (!target) scope.journal.error(needer, `it aliases ${value.key}, which the plan does not define`);
-      return target ? figma.variables.createVariableAlias(target.variable) : null;
+      return target ? figma.variables.createVariableAlias(target) : null;
     }
   }
 }
 
 /** Sets a variable's value in its collection's one mode, when it differs. */
-export function setValue(variable: Variable, modeId: string, value: VariableValue): boolean {
+function setValue(variable: Variable, modeId: string, value: VariableValue): boolean {
   if (sameValue(variable.valuesByMode[modeId], value)) return false;
   variable.setValueForMode(modeId, value);
   return true;
-}
-
-/** The value a plan variable holds in its collection's mode, as Figma's; null when it cannot be had. */
-export function wantedValue(key: string, value: PlanValue, scope: VariablesContext): VariableValue | null {
-  return figmaValueOf(value, key, scope, { edits: 0 });
 }
 
 /** One collection: its variables, their descriptions and values, and the keyed ones it no longer names removed. */
@@ -178,12 +172,10 @@ export function printCollection(spec: CollectionSpec, scope: VariablesContext): 
   const tally: Tally = { edits: 0 };
   const collection = ensureCollection(spec, scope, tally);
   for (const variableSpec of spec.variables) {
-    const ensured = ensureVariable(variableSpec.key, scope, tally);
-    if (!ensured) continue;
-    // The switch owns a re-pointed variable's value once the variable exists.
-    if (scope.switched.has(variableSpec.key) && !ensured.created) continue;
+    const variable = ensureVariable(variableSpec.key, scope, tally);
+    if (!variable) continue;
     const value = figmaValueOf(variableSpec.value, variableSpec.key, scope, tally);
-    if (value !== null && setValue(ensured.variable, collection.defaultModeId, value)) tally.edits += 1;
+    if (value !== null && setValue(variable, collection.defaultModeId, value)) tally.edits += 1;
   }
   const named = new Set(spec.variables.map((variable) => variable.key));
   for (const variable of scope.file.allVariables) {

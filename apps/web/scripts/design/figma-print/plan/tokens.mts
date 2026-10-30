@@ -1,18 +1,29 @@
 /**
  * Variables (docs/FIGMA_PRINT.md §6): the custom properties the measured
- * pages print through, as Figma variables, and the binder that ties each
- * measured value to the variable that holds it in both prints.
+ * pages print through, as Figma variables in three collections, and the
+ * binder each print ties its measured values with.
  *
  * A value binds to the first custom property in its authored chain whose
- * value on the stage equals the value measured on the element, in that print.
- * A property overridden in context (a spot tile recolouring its children)
- * therefore falls through to the token that really holds the colour there.
+ * value on the stage equals the value measured on the element, in the print
+ * that renders it. A property overridden in context (a spot tile recolouring
+ * its children) therefore falls through to the token that really holds the
+ * colour there. A design frame binds the token in `Bento`; a wire frame binds
+ * its twin in `Bento wire`, keyed `wire:` and the `Bento` key, so neither
+ * print binds the other's collection.
  */
+import { CONFIG } from '../config.mjs';
 import { color, hexOf } from './css.mts';
+import { COLLECTION_OF } from './prints.mts';
 import type { RawBinding, RawPage } from './raw.mts';
-import type { Bound, CollectionSpec, ColorRef, PrintName, PrintSwitch, Rgba, VariableScope, VariableSpec, VariableType, VariableValue, ViewportName } from './schema.mts';
+import type { Bound, CollectionSpec, ColorRef, PrintName, Rgba, VariableScope, VariableSpec, VariableValue, ViewportName } from './schema.mts';
 
-const PRINTS: readonly PrintName[] = ['design', 'wire'];
+const PRINTS = CONFIG.prints as readonly PrintName[];
+
+/** What a `Bento wire` key is: this, then its `Bento` twin's key. */
+export const WIRE = 'wire:';
+
+/** A `Bento` key as a print binds it: itself in the design print, its `Bento wire` twin in the wire print. */
+export const twinOf = (key: string, print: PrintName): string => (print === 'wire' ? `${WIRE}${key}` : key);
 
 type Kind = 'color' | 'float';
 type Slot = `${PrintName}|${ViewportName}`;
@@ -35,15 +46,19 @@ interface Resolved {
   readonly tint: number;
 }
 
-/** The per-print facts of one bound property on one element. */
+/** One bound property on one element, as its print renders it. */
 export interface Measured {
   readonly kind: Kind;
-  readonly computed: Readonly<Record<PrintName, string>>;
-  readonly binding: Readonly<Record<PrintName, RawBinding | undefined>>;
+  readonly computed: string;
+  readonly binding: RawBinding | undefined;
   readonly viewport: ViewportName;
   readonly scope: VariableScope;
-  /** Names a print delta after the part that needed it. */
-  readonly hint: string;
+}
+
+/** How one print binds its measured values: to its own collection's variables, or to none where the code wrote a literal. */
+export interface Binder {
+  color(measured: Measured): ColorRef;
+  float(measured: Measured): Bound;
 }
 
 /** A custom property's Figma name: its first dash-separated word is the group (`--np-ink` is `np/ink`). */
@@ -132,8 +147,6 @@ const sameFloat = (a: string, b: string): boolean => {
 export class Variables {
   private readonly tokens = new Map<string, Token>();
   private readonly uses = new Map<string, Use>();
-  private readonly deltas = new Map<string, { readonly key: string; readonly name: string; readonly kind: Kind; readonly design: VariableValue; readonly wire: VariableValue; readonly scopes: Set<VariableScope> }>();
-  private readonly deltaNames = new Set<string>();
 
   /** Reads every page's stage tokens and the chains its elements authored. */
   constructor(pages: readonly RawPage[]) {
@@ -201,8 +214,7 @@ export class Variables {
    * with transparency and the paint can carry that as its opacity.
    */
   private resolve(measured: Measured, print: PrintName): Resolved | null {
-    const binding = measured.binding[print];
-    const computed = measured.computed[print];
+    const { binding, computed } = measured;
     if (!binding) return null;
     const same = measured.kind === 'color' ? sameColor : sameFloat;
     for (const chain of binding.chains) {
@@ -227,60 +239,42 @@ export class Variables {
     return kind === 'color' ? { kind: 'color', rgba: color(value) ?? [0, 0, 0, 0] } : { kind: 'float', value: floatOf(value) ?? 0 };
   }
 
-  /** The variable a measured value binds to and the share of it the value shows, or none when the code wrote a literal. */
-  private bindKey(measured: Measured): Resolved | undefined {
-    const design = this.resolve(measured, 'design');
-    const wire = this.resolve(measured, 'wire');
-    const same = measured.kind === 'color' ? sameColor : sameFloat;
-    const printsAgree = same(measured.computed.design, measured.computed.wire);
-    if (design && wire && design.name === wire.name && design.tint === wire.tint) {
-      const key = this.keyOf(design.name, measured.viewport);
-      this.use(key, measured.kind, measured.scope);
-      return { name: key, tint: design.tint };
-    }
-    if (!design && !wire && printsAgree) return undefined;
-    // A print switch aliases each print's token whole; a tinted one prints its value.
-    const valueIn = (print: PrintName, token: Resolved | null): VariableValue => {
-      if (!token || token.tint !== 1) return this.literal(measured.kind, measured.computed[print]);
+  /**
+   * The binder of one print: it resolves measured values in that print's
+   * token values and binds that print's collection, recording each use on
+   * the `Bento` key so both twins carry its scopes.
+   */
+  in(print: PrintName): Binder {
+    const bind = (measured: Measured): Resolved | null => {
+      const token = this.resolve(measured, print);
+      if (!token) return null;
       const key = this.keyOf(token.name, measured.viewport);
       this.use(key, measured.kind, measured.scope);
-      return { kind: 'alias', key };
+      return { name: twinOf(key, print), tint: token.tint };
     };
-    const left = valueIn('design', design);
-    const right = valueIn('wire', wire);
-    const id = `print:${JSON.stringify([left, right])}`;
-    let delta = this.deltas.get(id);
-    if (!delta) {
-      let name = `print/${measured.hint}`;
-      for (let suffix = 2; this.deltaNames.has(name); suffix += 1) name = `print/${measured.hint}-${suffix}`;
-      this.deltaNames.add(name);
-      delta = { key: id, name, kind: measured.kind, design: left, wire: right, scopes: new Set() };
-      this.deltas.set(id, delta);
-    }
-    delta.scopes.add(measured.scope);
-    return { name: delta.key, tint: 1 };
+    return {
+      color: (measured) => {
+        const rgba: Rgba = color(measured.computed) ?? [0, 0, 0, 0];
+        const bound = bind(measured);
+        if (!bound) return { rgba };
+        return bound.tint < 1 ? { rgba, variable: bound.name, tint: bound.tint } : { rgba, variable: bound.name };
+      },
+      float: (measured) => {
+        const value = floatOf(measured.computed) ?? 0;
+        const bound = bind(measured);
+        return bound ? { value, variable: bound.name } : { value };
+      },
+    };
   }
 
-  color(measured: Measured): ColorRef {
-    const rgba: Rgba = color(measured.computed.design) ?? [0, 0, 0, 0];
-    const bound = this.bindKey(measured);
-    if (!bound) return { rgba };
-    return bound.tint < 1 ? { rgba, variable: bound.name, tint: bound.tint } : { rgba, variable: bound.name };
-  }
-
-  float(measured: Measured): Bound {
-    const value = floatOf(measured.computed.design) ?? 0;
-    const bound = measured.binding.design || measured.binding.wire ? this.bindKey(measured) : undefined;
-    return bound ? { value, variable: bound.name } : { value };
-  }
-
-  /** A print's own BOOLEAN or FLOAT: shown in one print, hidden in the other. */
-  shownIn(print: PrintName, type: 'BOOLEAN' | 'FLOAT'): string {
-    return `print:shown:${print}:${type}`;
-  }
-
-  /** The library: every used token and its alias targets, the print deltas, and the switch table. */
-  build(): { readonly collections: CollectionSpec[]; readonly prints: PrintSwitch[] } {
+  /**
+   * The library: every token a print binds and the tokens its chains alias.
+   * `Press` holds the primitives both prints read as one literal and no node
+   * binds; `Bento` every other token with its design value; `Bento wire` each
+   * `Bento` token's twin with its wire value, an alias of its `Bento` twin
+   * where the prints agree.
+   */
+  build(): CollectionSpec[] {
     const wanted = new Map<string, { readonly name: string; readonly viewport: ViewportName | null }>();
     const parse = (key: string): { readonly name: string; readonly viewport: ViewportName | null } => {
       const [name, viewport] = key.split('@') as [string, ViewportName | undefined];
@@ -312,65 +306,55 @@ export class Variables {
       aliasOf.set(key, targets);
     }
 
+    const keys = [...wanted.keys()].sort((a, b) => a.localeCompare(b));
+    /** A key's value in one print, aliasing by `Bento` key. */
+    const valueIn = (key: string, print: PrintName): VariableValue => {
+      const target = aliasOf.get(key)?.[print];
+      if (target) return { kind: 'alias', key: target };
+      const { name, viewport } = wanted.get(key)!;
+      return this.literal(this.uses.get(key)!.kind, this.value(name, print, viewport ?? 'wide') ?? '');
+    };
+    /** Whether both prints resolve a key alike: one literal, or one alias whose target they resolve alike. */
+    const agreed = new Map<string, boolean>();
+    const agree = (key: string): boolean => {
+      const known = agreed.get(key);
+      if (known !== undefined) return known;
+      agreed.set(key, false);
+      const [design, wire] = [valueIn(key, 'design'), valueIn(key, 'wire')];
+      const alike = JSON.stringify(design) === JSON.stringify(wire) && (design.kind !== 'alias' || agree(design.key));
+      agreed.set(key, alike);
+      return alike;
+    };
+    const shared = new Set(keys.filter((key) => this.uses.get(key)!.scopes.size === 0 && valueIn(key, 'design').kind !== 'alias' && agree(key)));
+
     const press: VariableSpec[] = [];
     const bento: VariableSpec[] = [];
-    const prints: PrintSwitch[] = [];
-    for (const [key, { name, viewport }] of [...wanted.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const wire: VariableSpec[] = [];
+    for (const key of keys) {
+      const { name, viewport } = wanted.get(key)!;
       const use = this.uses.get(key)!;
-      const at = viewport ?? 'wide';
-      const valueIn = (print: PrintName): VariableValue => {
-        const target = aliasOf.get(key)?.[print];
-        if (target) return { kind: 'alias', key: target };
-        return this.literal(use.kind, this.value(name, print, at) ?? '');
-      };
-      const design = valueIn('design');
-      const wire = valueIn('wire');
-      const switches = JSON.stringify(design) !== JSON.stringify(wire);
-      const spec: VariableSpec = {
-        key,
+      const spec = {
         name: `${tokenNameOf(name)}${viewport ? `/${viewport}` : ''}`,
         type: use.kind === 'color' ? 'COLOR' : 'FLOAT',
-        value: design,
-        scopes: use.scopes.size > 0 ? [...use.scopes] : [],
+        scopes: [...use.scopes],
         css: `var(${name})`,
-      };
-      if (switches) prints.push({ variable: key, design, wire });
-      (design.kind === 'alias' || switches || use.scopes.size > 0 ? bento : press).push(spec);
-    }
-    for (const delta of this.deltas.values()) {
-      bento.push({
-        key: delta.key,
-        name: delta.name,
-        type: delta.kind === 'color' ? 'COLOR' : 'FLOAT',
-        value: delta.design,
-        scopes: [...delta.scopes],
-        description: 'Takes a different token in each print.',
-      });
-      prints.push({ variable: delta.key, design: delta.design, wire: delta.wire });
-    }
-    const shown: VariableSpec[] = [];
-    for (const print of PRINTS) {
-      for (const type of ['BOOLEAN', 'FLOAT'] as const) {
-        const key = this.shownIn(print, type);
-        const on: VariableValue = type === 'BOOLEAN' ? { kind: 'boolean', value: true } : { kind: 'float', value: 1 };
-        const off: VariableValue = type === 'BOOLEAN' ? { kind: 'boolean', value: false } : { kind: 'float', value: 0 };
-        shown.push({
-          key,
-          name: `print/shown-in-${print}${type === 'FLOAT' ? '-opacity' : ''}`,
-          type: type as VariableType,
-          value: print === 'design' ? on : off,
-          scopes: type === 'FLOAT' ? ['OPACITY'] : [],
-          description: `A layer only the ${print} print shows.`,
-        });
-        prints.push({ variable: key, design: print === 'design' ? on : off, wire: print === 'wire' ? on : off });
+      } as const;
+      const design = valueIn(key, 'design');
+      if (shared.has(key)) {
+        press.push({ key, ...spec, value: design });
+        continue;
       }
+      bento.push({ key, ...spec, value: design });
+      // The wire print's value: its Bento twin where the prints resolve it alike, else what its own chain aliases, a
+      // primitive both prints share or the wire twin of a Bento token, or its own literal.
+      const own = valueIn(key, 'wire');
+      const value: VariableValue = agree(key) ? { kind: 'alias', key } : own.kind === 'alias' && !shared.has(own.key) ? { kind: 'alias', key: twinOf(own.key, 'wire') } : own;
+      wire.push({ key: twinOf(key, 'wire'), ...spec, value });
     }
-    return {
-      collections: [
-        { key: 'press', name: 'Press', variables: press },
-        { key: 'bento', name: 'Bento', variables: [...bento, ...shown] },
-      ],
-      prints,
-    };
+    return [
+      { key: 'press', name: 'Press', variables: press },
+      { key: COLLECTION_OF.design, name: 'Bento', variables: bento },
+      { key: COLLECTION_OF.wire, name: 'Bento wire', variables: wire },
+    ];
   }
 }

@@ -18,24 +18,24 @@ import {
   layoutLine,
   orderLine,
   paintsLine,
+  purityLine,
   repeatLine,
   spanOf,
-  switchLine,
   textLine,
   trackSizes,
   type Context,
   type Line,
 } from './check/lines.mts';
 import { heldOnRoutes } from './check/census.mts';
-import { valueIn, valuesOf } from './check/plan-index.mts';
 import { bundleOf as readBundle, printOf } from './check/read.mts';
 import { markdownOf, summaryOf } from './check/render.mts';
-import type { Box, ComponentSpec, FrameSpec, InstanceSpec, NodeSpec, PlanBundle, PrintReport, SvgSpec, TextSpec } from './plan/schema.mts';
+import { COLLECTION_OF } from './plan/prints.mts';
+import { PROTOCOL, type Box, type ComponentSpec, type FrameSpec, type InstanceSpec, type NodeSpec, type PaintSpec, type PlanBundle, type PrintReport, type SvgSpec, type TextSpec } from './plan/schema.mts';
 
 type Printed = PrintReport['nodes'][number];
 type Unit = PrintReport['units'][number];
 
-const ROUTE = '/|wide';
+const ROUTE = '/|wide|design';
 const BOUND = { rgba: [0, 0, 0, 1], variable: 'ink' } as const;
 const MEASURED = { rgba: [0.2, 0.4, 0.6, 1] } as const;
 
@@ -84,14 +84,18 @@ const instance = (key: string, abs: Box, component: string, extra: Partial<Insta
 
 const drawing = (key: string, abs: Box): SvgSpec => ({ type: 'SVG', key, name: key, box: abs, abs, sizing: { h: 'FIXED', v: 'FIXED' }, svg: '<svg/>', colors: [] });
 
-const component = (key: string, variants: readonly { readonly key: string; readonly root: FrameSpec | SvgSpec }[]): ComponentSpec => ({
+/** A component of hand-made variants, each drawn from an occurrence on the route frame unless it names its own. */
+const component = (
+  key: string,
+  variants: readonly { readonly key: string; readonly root: FrameSpec | SvgSpec; readonly values?: Readonly<Record<string, string>>; readonly source?: string }[]
+): ComponentSpec => ({
   key,
   name: key.replace(/^kit:/, ''),
   group: 'tile',
   description: '',
   source: { export: key, file: 'apps/web/src/kit.tsx' },
   hash: 'h',
-  variants: variants.map((variant) => ({ ...variant, values: {}, texts: [] })),
+  variants: variants.map(({ values = {}, source = `${ROUTE}/${key}`, ...variant }) => ({ ...variant, values, source, texts: [] })),
 });
 
 /** The plan's census: the occurrences made instances per variant, and the ones kept as frames. */
@@ -108,17 +112,16 @@ const censusOf = (instances: Readonly<Record<string, number>> = {}, frames: Plan
 });
 
 const bundleOf = (route: FrameSpec, extra: Partial<PlanBundle> = {}): PlanBundle => ({
-  protocol: 1,
+  protocol: PROTOCOL,
   revision: 'r1',
   complete: true,
   stamp: { commit: 'c0ffee', buildId: null, measuredAt: '2026-10-28T09:00:00.000Z', base: 'http://localhost:3602' },
   file: { fileKey: 'F', pages: [], tolerance: 1, sliceMs: 40, receiver: 'http://localhost:4719' },
   collections: [],
-  prints: [],
   textStyles: [{ key: 'body', name: 'Body', family: 'Heebo', weight: 400, italic: false, size: 16, lineHeight: 24, letterSpacing: 0 }],
   effectStyles: [],
   components: [],
-  routes: [{ key: ROUTE, route: '/', group: 'Home', viewport: 'wide', hash: 'h', frame: route }],
+  routes: [{ key: ROUTE, route: '/', group: 'Home', viewport: 'wide', print: 'design', absent: [], hash: 'h', frame: route }],
   fonts: [],
   report: censusOf(),
   ...extra,
@@ -139,15 +142,17 @@ const at = (spec: NodeSpec, extra: Partial<Printed> = {}): Printed => ({
 const all = (...specs: readonly NodeSpec[]): Printed[] => specs.map((spec) => at(spec));
 
 const reportOf = (nodes: readonly Printed[], extra: Partial<PrintReport> = {}): PrintReport => ({
-  protocol: 1,
+  protocol: PROTOCOL,
   revision: 'r1',
   printer: 'p1',
   fileKey: 'F',
-  print: 'design',
   startedAt: '2026-10-28T10:00:00.000Z',
   finishedAt: '2026-10-28T10:01:00.000Z',
   units: [],
   nodes,
+  read: [],
+  impure: [],
+  strays: [],
   fallbacks: [],
   missingFonts: [],
   errors: [],
@@ -159,12 +164,6 @@ const unit = (kind: Unit['kind'], key: string, status: Unit['status']): Unit => 
 const run = (check: (context: Context) => Line, bundle: PlanBundle, report: PrintReport, previous: PrintReport | null = null): Line => check(contextOf(bundle, report, previous));
 
 const offendersOf = (line: Line): string[] => line.evidence.flatMap((evidence) => (evidence.offenders ?? []).map((offender) => offender.key));
-
-/** A print boolean the switch flips: true in wire, false in design. */
-const WIRE_ONLY = {
-  collections: [{ key: 'Bento', name: 'Bento', variables: [{ key: 'print/wire', name: 'print/wire', type: 'BOOLEAN', value: { kind: 'boolean', value: false }, scopes: [] }] }],
-  prints: [{ variable: 'print/wire', design: { kind: 'boolean', value: false }, wire: { kind: 'boolean', value: true } }],
-} as const satisfies Partial<PlanBundle>;
 
 describe('F1, every plan key printed once', () => {
   const a = frame(`${ROUTE}/a`, [0, 0, 50, 50]);
@@ -213,12 +212,12 @@ describe('F2, sheets, tiles and instances at their measured boxes', () => {
     assert.equal(run(boxesLine, bundleOf(route), reportOf(all(route, loose))).status, 'UNPROVEN');
   });
 
-  it('does not compare a tile the report print hides', () => {
-    const hidden = frame(`${ROUTE}/tile`, [10, 10, 200, 100], [], { part: 'Bento.tile', visible: { variable: 'print/wire' } });
-    const bundle = bundleOf(frame(ROUTE, [0, 0, 400, 400], [hidden]), WIRE_ONLY);
+  it('does not compare a hidden tile', () => {
+    const hidden = frame(`${ROUTE}/tile`, [10, 10, 200, 100], [], { part: 'Bento.tile', visible: false });
+    const bundle = bundleOf(frame(ROUTE, [0, 0, 400, 400], [hidden]));
     const result = run(boxesLine, bundle, reportOf([at(route), at(hidden, { box: [0, 0, 0, 0] })]));
     assert.equal(result.status, 'PASS');
-    assert.match(result.evidence.map((evidence) => evidence.text).join(' '), /1 hidden in the design print/);
+    assert.match(result.evidence.map((evidence) => evidence.text).join(' '), /1 hidden, not compared/);
   });
 
   it('holds every instance to its box', () => {
@@ -396,7 +395,7 @@ describe('F5, the census through swaps', () => {
 
   it('counts a main that holds itself once, rather than looping', () => {
     const loop = frame('kit:Loop:l', [0, 0, 10, 10], [instance('kit:Loop:l/self', [0, 0, 10, 10], 'kit:Loop:l')]);
-    const looped = new Map([['kit:Loop:l', { key: 'kit:Loop:l', values: {}, root: loop, texts: [] }]]);
+    const looped = new Map([['kit:Loop:l', { key: 'kit:Loop:l', values: {}, root: loop, source: `${ROUTE}/loop`, texts: [] }]]);
     assert.deepEqual(Object.fromEntries(heldOnRoutes(looped, [instance(`${ROUTE}/loop`, [0, 0, 10, 10], 'kit:Loop:l')])), { 'kit:Loop:l': 2 });
   });
 });
@@ -468,13 +467,13 @@ describe('F6, rows read left to right and grid children sit in their cells', () 
 
 describe('F7, printing unchanged plans changes nothing', () => {
   const route = frame(ROUTE, [0, 0, 10, 10]);
-  const units = (status: Unit['status']): Unit[] => [unit('preflight', 'preflight', 'built'), unit('variables', 'variables', 'unchanged'), unit('route', ROUTE, status), unit('switch', 'switch', 'built')];
+  const units = (status: Unit['status']): Unit[] => [unit('preflight', 'preflight', 'built'), unit('variables', 'variables', 'unchanged'), unit('route', ROUTE, status)];
 
   it('stays unproven with no earlier print', () => {
     assert.equal(run(repeatLine, bundleOf(route), reportOf([], { units: units('unchanged') })).status, 'UNPROVEN');
   });
 
-  it('passes when every plan unit is unchanged, the switch aside', () => {
+  it('passes when every plan unit is unchanged, the preflight aside', () => {
     assert.equal(run(repeatLine, bundleOf(route), reportOf([], { units: units('unchanged') }), reportOf([], { units: units('built') })).status, 'PASS');
   });
 
@@ -489,25 +488,116 @@ describe('F7, printing unchanged plans changes nothing', () => {
   });
 });
 
-describe('F8, the print switch round-trips', () => {
-  const route = frame(ROUTE, [0, 0, 10, 10]);
-  const bundle = bundleOf(route, WIRE_ONLY);
-  const switched = [unit('switch', 'switch', 'built')];
+describe('F8, each print pure', () => {
+  const WIRE = '/|wide|wire';
+  const ink = (variable: string): readonly PaintSpec[] => [{ type: 'SOLID', color: { rgba: [0, 0, 0, 1], variable } }];
+  const collections = [
+    { key: 'press', name: 'Press', variables: [{ key: 'np/ink', name: 'np/ink', type: 'COLOR', value: { kind: 'color', rgba: [0, 0, 0, 1] }, scopes: [] }] },
+    {
+      key: COLLECTION_OF.design,
+      name: 'Bento',
+      variables: [
+        { key: 'ink', name: 'ink', type: 'COLOR', value: { kind: 'alias', key: 'np/ink' }, scopes: ['ALL_FILLS'] },
+        { key: 'type/lede', name: 'type/lede', type: 'FLOAT', value: { kind: 'float', value: 20 }, scopes: ['FONT_SIZE'] },
+      ],
+    },
+    { key: COLLECTION_OF.wire, name: 'Bento wire', variables: [{ key: 'wire:ink', name: 'ink', type: 'COLOR', value: { kind: 'alias', key: 'ink' }, scopes: ['ALL_FILLS'] }] },
+  ] as const satisfies PlanBundle['collections'];
+  const designChip = frame('kit:Chip:design', [0, 0, 20, 10], [], { fills: ink('ink') });
+  const wireChip = frame('kit:Chip:wire', [0, 0, 20, 10], [], { fills: ink('wire:ink') });
+  const chipOf = (design: FrameSpec = designChip): ComponentSpec =>
+    component('kit:Chip', [
+      { key: design.key, root: design, values: { print: 'design' }, source: `${ROUTE}/chip` },
+      { key: wireChip.key, root: wireChip, values: { print: 'wire' }, source: `${WIRE}/chip` },
+    ]);
+  const chip = chipOf();
+  const designOf = (...children: readonly NodeSpec[]): FrameSpec => frame(ROUTE, [0, 0, 100, 100], [instance(`${ROUTE}/chip`, [0, 0, 20, 10], designChip.key), ...children], { fills: ink('ink') });
+  const wireOf = (...children: readonly NodeSpec[]): FrameSpec => frame(WIRE, [0, 0, 100, 100], [instance(`${WIRE}/chip`, [0, 0, 20, 10], wireChip.key), ...children], { fills: ink('wire:ink') });
+  /** The page's two frames; `wireOnly` names the elements, below the route key, only the wire print renders. */
+  const planOf = (design: FrameSpec, wire: FrameSpec, extra: Partial<PlanBundle> = {}, wireOnly: readonly string[] = []): PlanBundle =>
+    bundleOf(design, {
+      collections,
+      components: [chip],
+      routes: [
+        { key: ROUTE, route: '/', group: 'Home', viewport: 'wide', print: 'design', absent: wireOnly, hash: 'h', frame: design },
+        { key: WIRE, route: '/', group: 'Home', viewport: 'wide', print: 'wire', absent: [], hash: 'h', frame: wire },
+      ],
+      ...extra,
+    });
+  const units = [unit('route', ROUTE, 'built'), unit('route', WIRE, 'built'), unit('component', chip.key, 'unchanged')];
+  const read = [ROUTE, WIRE, chip.key];
 
-  it('passes a built switch that ends on design', () => {
-    assert.equal(run(switchLine, bundle, reportOf([], { units: switched })).status, 'PASS');
+  it('passes when the file and the plan bind each print to its own collection', () => {
+    const result = run(purityLine, planOf(designOf(), wireOf()), reportOf([], { units, read }));
+    assert.equal(result.status, 'PASS');
+    assert.match(result.evidence[0]?.text ?? '', /^3 of 3 units read in the printed file, with 0 bindings across the prints and 0 layers of the other print; 4 of 4 planned bindings in 2 frames and 2 mains/);
   });
 
-  it('fails without a switch unit', () => {
-    assert.equal(run(switchLine, bundle, reportOf([])).status, 'FAIL');
+  it('fails a binding across the prints, or to Press directly, read from the printed file', () => {
+    const impure = [
+      { unit: WIRE, node: `${WIRE}/chip`, field: 'fills[0].color', collection: COLLECTION_OF.design },
+      { unit: ROUTE, node: `${ROUTE}/chip`, field: 'strokes[0].color', collection: 'press' },
+    ];
+    const result = run(purityLine, planOf(designOf(), wireOf()), reportOf([], { units, read, impure }));
+    assert.equal(result.status, 'FAIL');
+    assert.deepEqual(offendersOf(result), [`${WIRE}/chip`, `${ROUTE}/chip`]);
   });
 
-  it('fails an error on a switched variable', () => {
-    assert.equal(run(switchLine, bundle, reportOf([], { units: switched, errors: [{ key: 'print/wire', message: 'alias lost' }] })).status, 'FAIL');
+  it('fails a wire frame that binds a Bento key, and a design frame that binds Press directly', () => {
+    const rule = frame(`${WIRE}/rule`, [0, 20, 100, 1], [], { fills: ink('ink') });
+    const raw = frame(`${ROUTE}/raw`, [0, 20, 100, 1], [], { fills: ink('np/ink') });
+    const result = run(purityLine, planOf(designOf(raw), wireOf(rule)), reportOf([], { units, read }));
+    assert.equal(result.status, 'FAIL');
+    assert.deepEqual(offendersOf(result), [raw.key, rule.key]);
   });
 
-  it('cannot prove the restore from a report taken on wire', () => {
-    assert.equal(run(switchLine, bundle, reportOf([], { units: switched, print: 'wire' })).status, 'UNPROVEN');
+  it('reads bindings through overrides and text styles', () => {
+    const recoloured = instance(`${ROUTE}/chip#1`, [0, 20, 20, 10], designChip.key, { overrides: [{ part: '', fills: ink('wire:ink') }] });
+    const lede = text(`${WIRE}/lede`, [0, 40, 100, 28], { style: 'lede', fills: ink('wire:ink') });
+    const textStyles = [{ key: 'lede', name: 'Lede', family: 'Heebo', weight: 400, italic: false, size: 20, lineHeight: 28, letterSpacing: 0, bind: { fontSize: 'type/lede' } }];
+    const result = run(purityLine, planOf(designOf(recoloured), wireOf(lede), { textStyles }), reportOf([], { units, read }));
+    assert.equal(result.status, 'FAIL');
+    assert.deepEqual(offendersOf(result), [recoloured.key, lede.key]);
+  });
+
+  it("fails an instance that shows the other print's variant", () => {
+    const borrowed = instance(`${ROUTE}/chip#1`, [0, 20, 20, 10], wireChip.key);
+    const result = run(purityLine, planOf(designOf(borrowed), wireOf()), reportOf([], { units, read }));
+    assert.equal(result.status, 'FAIL');
+    assert.deepEqual(offendersOf(result), [borrowed.key]);
+  });
+
+  it('fails a design frame, and a design main, that hold a layer only the wire print renders, keyed as the design print keys it', () => {
+    // The wire print alone renders the mark, inside the chip and beside it: planned into the design print, it is keyed under the design route.
+    const mark = frame(`${ROUTE}/mark`, [0, 20, 10, 10], [frame(`${ROUTE}/mark::before`, [0, 20, 4, 4])]);
+    const marked = frame(designChip.key, [0, 0, 20, 10], [frame(`${designChip.key}/mark`, [0, 0, 4, 4])], { fills: ink('ink') });
+    const bundle = planOf(designOf(mark), wireOf(frame(`${WIRE}/mark`, [0, 20, 10, 10])), { components: [chipOf(marked)] }, ['/mark', '/chip/mark']);
+    const result = run(purityLine, bundle, reportOf([], { units, read }));
+    assert.equal(result.status, 'FAIL');
+    assert.deepEqual(offendersOf(result), [mark.key, `${ROUTE}/mark::before`, `${designChip.key}/mark`]);
+  });
+
+  it('fails a layer only the other print renders, read from the printed file', () => {
+    const strays = [{ unit: ROUTE, node: `${ROUTE}/mark` }];
+    const result = run(purityLine, planOf(designOf(), wireOf()), reportOf([], { units, read, strays }));
+    assert.equal(result.status, 'FAIL');
+    assert.deepEqual(offendersOf(result), [`${ROUTE}/mark`]);
+  });
+
+  it('cannot prove a unit the printed file did not give in full, though every unit printed and no binding was found', () => {
+    const errors = [{ key: 'F', message: 'the purity of the prints could not be read: the file went away' }];
+    const result = run(purityLine, planOf(designOf(), wireOf()), reportOf([], { units, read: [], errors }));
+    assert.equal(result.status, 'UNPROVEN');
+    assert.deepEqual(offendersOf(result), read);
+    assert.equal(run(purityLine, planOf(designOf(), wireOf()), reportOf([], { units, read: [ROUTE, WIRE] })).status, 'UNPROVEN');
+  });
+
+  it('cannot prove a main that names no print, or whose source no route frame holds', () => {
+    const unnamed = component('kit:Chip', [{ key: designChip.key, root: designChip, source: `${ROUTE}/chip` }]);
+    const lost = component('kit:Tag', [{ key: 'kit:Tag:design', root: frame('kit:Tag:design', [0, 0, 10, 10]), values: { print: 'design' }, source: '/gone|wide|design/tag' }]);
+    const result = run(purityLine, planOf(designOf(), frame(WIRE, [0, 0, 100, 100], [], { fills: ink('wire:ink') }), { components: [unnamed, lost] }), reportOf([], { units, read: [...read, lost.key] }));
+    assert.equal(result.status, 'UNPROVEN');
+    assert.deepEqual(offendersOf(result), [designChip.key, 'kit:Tag:design']);
   });
 });
 
@@ -531,26 +621,6 @@ describe('F9, Figma’s layout as modelled holds the measurement', () => {
 });
 
 describe('the plan index and the inputs', () => {
-  it('follows aliases into the print switch, and gives up on a loop', () => {
-    const values = valuesOf({
-      ...bundleOf(frame(ROUTE, [0, 0, 1, 1])),
-      collections: [
-        {
-          key: 'Bento',
-          name: 'Bento',
-          variables: [
-            { key: 'mark/shown', name: 'mark/shown', type: 'BOOLEAN', value: { kind: 'alias', key: 'print/wire' }, scopes: [] },
-            { key: 'loop', name: 'loop', type: 'BOOLEAN', value: { kind: 'alias', key: 'loop' }, scopes: [] },
-          ],
-        },
-      ],
-      prints: WIRE_ONLY.prints,
-    });
-    assert.deepEqual(valueIn(values, 'mark/shown', 'wire'), { kind: 'boolean', value: true });
-    assert.deepEqual(valueIn(values, 'mark/shown', 'design'), { kind: 'boolean', value: false });
-    assert.equal(valueIn(values, 'loop', 'design'), null);
-  });
-
   it('refuses a report of another revision or file', () => {
     const bundle = bundleOf(frame(ROUTE, [0, 0, 1, 1]));
     assert.equal(comparable(bundle, reportOf([])), null);
@@ -562,10 +632,34 @@ describe('the plan index and the inputs', () => {
     const bundle = bundleOf(frame(ROUTE, [0, 0, 1, 1]));
     assert.equal(readBundle(JSON.parse(JSON.stringify(bundle))).ok, true);
     assert.equal(readBundle({ ...bundle, routes: 'none' }).ok, false);
+    const unprinted = readBundle({ ...bundle, routes: bundle.routes.map(({ print: _, ...route }) => route) });
+    assert.match(unprinted.ok ? '' : unprinted.error, /routes\[0\]/);
+    const unplaced = readBundle({ ...bundle, routes: bundle.routes.map(({ absent: _, ...route }) => route) });
+    assert.match(unplaced.ok ? '' : unplaced.error, /routes\[0\]/);
+    const root = frame('kit:Tile:v1', [0, 0, 40, 40]);
+    const sourceless = component('kit:Tile', [{ key: root.key, root }]).variants.map(({ source: _, ...variant }) => variant);
+    const unsourced = readBundle({ ...bundle, components: [{ ...component('kit:Tile', [{ key: root.key, root }]), variants: sourceless }] });
+    assert.match(unsourced.ok ? '' : unsourced.error, /variants\[0\]/);
     assert.equal(printOf(JSON.parse(JSON.stringify(reportOf(all(frame(ROUTE, [0, 0, 1, 1])))))).ok, true);
     const broken = printOf({ ...reportOf([]), nodes: [{ key: 'x', unit: ROUTE, type: 'FRAME', box: [0, 0, 1] }] });
     assert.equal(broken.ok, false);
     assert.match(broken.ok ? '' : broken.error, /nodes\[0\]/);
+  });
+
+  it('refuses a report that names one print for its file, or lacks its purity read', () => {
+    const { impure: _, ...unread } = reportOf([]);
+    const named = printOf({ ...reportOf([]), print: 'design' });
+    assert.match(named.ok ? '' : named.error, /names one print/);
+    const missing = printOf(unread);
+    assert.match(missing.ok ? '' : missing.error, /impure bindings/);
+    const bad = printOf({ ...reportOf([]), impure: [{ unit: ROUTE, node: 'x', field: 'fills' }] });
+    assert.match(bad.ok ? '' : bad.error, /impure\[0\]/);
+    const { strays: __, ...strayless } = reportOf([]);
+    assert.equal(printOf(strayless).ok, false);
+    const unkeyed = printOf({ ...reportOf([]), read: [ROUTE, 3] });
+    assert.match(unkeyed.ok ? '' : unkeyed.error, /purity read/);
+    const loose = printOf({ ...reportOf([]), strays: [{ unit: ROUTE }] });
+    assert.match(loose.ok ? '' : loose.error, /strays\[0\]/);
   });
 
   it('renders every line, with its offenders, for people and the terminal', () => {
@@ -575,8 +669,8 @@ describe('the plan index and the inputs', () => {
     const lines = [keysLine, boxesLine].map((check) => run(check, bundle, report));
     const page = markdownOf({ bundle, report, path: 'latest.json', previous: null }, lines);
     assert.match(page, /\| F1 \| FAIL \|/);
-    assert.match(page, /`\/\|wide\/a`/);
-    assert.match(summaryOf(lines).join('\n'), /missing from the report \(1\): \/\|wide\/a/);
+    assert.match(page, /`\/\|wide\|design\/a`/);
+    assert.match(summaryOf(lines).join('\n'), /missing from the report \(1\): \/\|wide\|design\/a/);
   });
 
   it('counts one thing in the singular and any other number in the plural', () => {

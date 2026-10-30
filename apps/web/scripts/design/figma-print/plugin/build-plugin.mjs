@@ -32,7 +32,7 @@ export const PLUGIN = {
   panel: { width: 360, height: 640 },
   /** The scale each route frame's PNG is exported at. */
   exportScale: 0.5,
-  /** px between sections, and between the frames in a section. */
+  /** px between blocks, sections and the frames in a section, and around what a section holds. */
   gutter: 120,
   /** px between the variants of a component set. */
   spacing: 40,
@@ -54,7 +54,6 @@ const receiverOrigin = () => `http://${CONFIG.receiver.host}:${CONFIG.receiver.p
 /** What the plugin reads as TARUU_SETTINGS (src/settings.mts), but its printer stamp. */
 const settingsOf = () => ({
   namespace: CONFIG.figma.namespace,
-  prints: CONFIG.prints,
   timeoutMs: CONFIG.receiver.holdMs,
   exportScale: PLUGIN.exportScale,
   gutter: PLUGIN.gutter,

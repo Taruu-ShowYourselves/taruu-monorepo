@@ -17,5 +17,5 @@
     "allowJs": true,
     "checkJs": false
   },
-  "include": ["plan/**/*.mts", "*.mts"]
+  "include": ["plan/**/*.mts", "*.mts", "plugin/src/**/*.test.mts"]
 }

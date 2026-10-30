@@ -5,7 +5,7 @@
  * report, what the receiver said, and the old captures on the plugin's
  * pages, with the one button that removes them.
  */
-import type { PrintName, PrintReport } from '../../plan/schema.mts';
+import type { PrintReport } from '../../plan/schema.mts';
 import { isToUi, type Capture, type ToMain, type ToUi } from './messages.mts';
 
 const post = (message: ToMain): void => {
@@ -20,7 +20,6 @@ function element<Kind extends HTMLElement>(id: string, kind: { new (): Kind; rea
 
 const view = {
   plan: element('plan', HTMLParagraphElement),
-  prints: element('prints', HTMLDivElement),
   bar: element('bar', HTMLProgressElement),
   step: element('step', HTMLParagraphElement),
   fatal: element('fatal', HTMLParagraphElement),
@@ -44,22 +43,6 @@ const item = (text: string): HTMLLIElement => {
   return node;
 };
 
-function showPrints(prints: readonly PrintName[], active: PrintName | null): void {
-  view.prints.replaceChildren(
-    ...prints.map((print) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = print;
-      button.disabled = running;
-      button.setAttribute('aria-pressed', String(print === active));
-      button.addEventListener('click', () => {
-        post({ type: 'print', print });
-      });
-      return button;
-    }),
-  );
-}
-
 const count = (n: number, one: string, many = `${one}s`): string => `${String(n)} ${n === 1 ? one : many}`;
 
 function showReport(report: PrintReport): void {
@@ -68,7 +51,7 @@ function showReport(report: PrintReport): void {
   const seconds = (Date.parse(report.finishedAt) - Date.parse(report.startedAt)) / 1000;
   view.summary.replaceChildren(
     item(`${count(report.units.length, 'unit')}: ${units}`),
-    item(`${count(report.nodes.length, 'keyed node')} on the ${report.print} print`),
+    item(`${count(report.nodes.length, 'keyed node')}; purity read in ${count(report.read.length, 'unit')}: ${count(report.impure.length, 'binding')} to another print's variables, ${count(report.strays.length, 'layer')} of another print`),
     item(`${count(report.fallbacks.length, 'fallback')}, ${count(report.missingFonts.length, 'missing face')}`),
     item(`${count(report.errors.length, 'error')}, in ${seconds.toFixed(1)} s`),
   );
@@ -92,7 +75,6 @@ function show(message: ToUi): void {
     case 'state':
       running = message.running;
       view.plan.textContent = message.plan ? `plan ${message.plan.revision} · ${message.plan.commit.slice(0, 7)} · measured ${message.plan.measuredAt}` : 'no plan yet';
-      showPrints(message.prints, message.print);
       view.remove.disabled = running || listed.length === 0;
       return;
     case 'progress':

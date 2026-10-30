@@ -1,19 +1,21 @@
 /**
- * Route frames on the site page (docs/FIGMA_PRINT.md §3.3.3): one unit per
- * route and viewport. A route frame is a replaceable zone: a changed one is
- * built anew in the page's draft and takes the old one's place once it
- * printed; a failed build leaves the old frame as it was. A copy a person
- * makes of a route frame is theirs.
+ * Route frames on the site page (docs/FIGMA_PRINT.md §3.3.3, §8): one unit
+ * per route, viewport and print. A route frame is a replaceable zone: a
+ * changed one is built anew in the page's draft and takes the old one's place
+ * once it printed; a failed build leaves the old frame as it was. A copy a
+ * person makes of a route frame is theirs. The page holds two blocks apart,
+ * one per print, each with a section per route group.
  */
-import type { RouteSpec } from '../../plan/schema.mts';
+import type { PrintName, RouteSpec } from '../../plan/schema.mts';
 import { fillFrame } from './build.mts';
-import { arrange, draftOn, moveTo, pruneSections, sectionFor, type Shelf } from './canvas.mts';
+import { arrange, draftOn, moveTo, sectionFor, type Shelf } from './canvas.mts';
 import { depsOf, printedHash, type Root } from './components.mts';
 import type { Run } from './context.mts';
 import { attempt } from './failure.mts';
 import type { UnitStatus } from './journal.mts';
 import { carrying, claim, ENTRY, KIND, keyOf, mark, printedOnes, read, stampId, write } from './keys.mts';
 import { pageOf, type Role } from './pages.mts';
+import { BLOCK_OF } from './prints.mts';
 import { selfCheck } from './selfcheck.mts';
 import { dependenciesOf, distinct, ownersOf } from './specs.mts';
 import type { Units } from './units.mts';
@@ -81,9 +83,9 @@ async function printRoute(spec: RouteSpec, stage: Stage): Promise<UnitStatus> {
   return 'built';
 }
 
-/** The rows of a group's section: one per route, its viewports side by side in plan order. */
-function shelfOf(group: string, stage: Stage): Shelf {
-  const routes = stage.run.bundle.routes.filter((route) => route.group === group);
+/** The rows of a group's section in a print's block: one per route, its viewports side by side in plan order, each the print's frame. */
+function shelfOf(print: PrintName, group: string, block: SectionNode, stage: Stage): Shelf {
+  const routes = stage.run.bundle.routes.filter((route) => route.print === print && route.group === group);
   const viewports = distinct(stage.run.bundle.routes.map((route) => route.viewport));
   const rows = distinct(routes.map((route) => route.route))
     .map((path) =>
@@ -94,10 +96,17 @@ function shelfOf(group: string, stage: Stage): Shelf {
       }),
     )
     .filter((row) => row.length > 0);
-  return { section: sectionFor(stage.page, ROLE, group), rows };
+  return { section: sectionFor(block, ROLE, [print, group], group), rows };
 }
 
-/** Prints every route frame, prunes the ones the plan dropped, and lays the page out by group: the frames, by route key. */
+/** A print's block: its section, holding a section per route group in plan order, side by side. */
+function blockOf(print: PrintName, stage: Stage): Shelf {
+  const section = sectionFor(stage.page, ROLE, [print], BLOCK_OF[print]);
+  const groups = distinct(stage.run.bundle.routes.filter((route) => route.print === print).map((route) => route.group));
+  return { section, rows: [groups.map((group) => shelfOf(print, group, section, stage))] };
+}
+
+/** Prints every route frame, prunes the ones the plan dropped, and lays the page out by print and group: the frames, by route key. */
 export async function printRoutes(run: Run, roots: ReadonlyMap<string, Root>, units: Units): Promise<ReadonlyMap<string, FrameNode>> {
   const page = pageOf(run.pages, ROLE);
   await figma.setCurrentPageAsync(page);
@@ -108,19 +117,20 @@ export async function printRoutes(run: Run, roots: ReadonlyMap<string, Root>, un
   } finally {
     if (!draft.removed) draft.remove();
   }
-  // A partial plan leaves the routes it does not name as they are.
+  // A partial plan leaves the routes it does not name as they are; the frames a complete one drops are counted before any goes.
   const planned = new Set(run.bundle.routes.map((route) => route.key));
-  for (const [key, frame] of [...stage.frames]) {
-    if (planned.has(key) || !run.bundle.complete) continue;
+  const dropped = run.bundle.complete ? [...stage.frames].filter(([key]) => !planned.has(key)) : [];
+  units.expect(dropped.length);
+  for (const [key, frame] of dropped) {
     await units.run('route', key, () => {
       frame.remove();
       stage.frames.delete(key);
       return 'built';
     });
   }
-  const shelves = distinct(run.bundle.routes.map((route) => route.group)).map((group) => shelfOf(group, stage));
-  arrange(page, shelves);
-  pruneSections(page, new Set(shelves.map((shelf) => shelf.section)));
+  // The blocks one above the other, in plan order, each a row of its groups' sections.
+  const blocks = distinct(run.bundle.routes.map((route) => route.print)).map((print) => blockOf(print, stage));
+  arrange(page, blocks.map((block) => [block]));
   figma.commitUndo();
   return stage.frames;
 }

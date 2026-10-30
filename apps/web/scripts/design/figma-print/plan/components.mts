@@ -11,6 +11,13 @@
  * main component, so the shape includes every position auto layout does not
  * derive.
  *
+ * Each route prints twice, a design frame and a wire frame. An element's two
+ * drawings are one occurrence, paired by the element they print, whose shape
+ * is the pair of their shapes, so the variants and their bounds are found once
+ * for both prints. Each variant then prints a main per print that draws it,
+ * under the `print` property, both drawn from one pair of its modal shape
+ * where one prints, and each drawing is an instance of its own print's main.
+ *
  * Components are decided in dependency order, so a molecule's main component
  * already holds instances of the atoms inside it.
  */
@@ -19,12 +26,15 @@ import { CONFIG } from '../config.mjs';
 import type { KitEntry } from '../kit.mts';
 import { hexOf } from './css.mts';
 import { localOf, partsOf, rel, type FrameFacts } from './nodes.mts';
+import { PRINT_AXIS } from './prints.mts';
 import type { RawElement } from './raw.mts';
-import type { Bound, Box, ComponentSpec, FrameSpec, InstanceSpec, NodeSpec, OverrideSpec, SvgSpec, TextSpec, VariantSpec, ViewportName } from './schema.mts';
+import type { Bound, Box, ComponentSpec, FrameSpec, InstanceSpec, NodeSpec, OverrideSpec, PrintName, SvgSpec, TextSpec, VariantSpec, ViewportName } from './schema.mts';
 
 export interface PlannedRoute {
+  /** `route|viewport|print`, as `RouteSpec.key`. */
   readonly key: string;
   readonly viewport: ViewportName;
+  readonly print: PrintName;
   readonly frame: FrameSpec;
 }
 
@@ -38,15 +48,37 @@ export interface Census {
   readonly derived: Record<string, string>;
 }
 
-interface Occurrence {
-  readonly entry: KitEntry;
-  readonly viewport: ViewportName;
+/** One print's drawing of an occurrence: the root it prints, and that root's shape. */
+interface Side {
   readonly spec: FrameSpec | SvgSpec;
-  readonly values: Record<string, string>;
   readonly signature: string;
 }
 
+/**
+ * One element the routes print, counted once for both prints: its drawing in
+ * each print that renders it, its variant values, and its shape, the pair of
+ * its sides' shapes.
+ */
+interface Occurrence {
+  readonly viewport: ViewportName;
+  readonly sides: Partial<Record<PrintName, Side>>;
+  readonly values: Record<string, string>;
+  signature: string;
+}
+
+const PRINTS = CONFIG.prints as readonly PrintName[];
+
 export const digest = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
+
+/** An occurrence's drawings, in print order. */
+const drawn = (sides: Occurrence['sides']): (FrameSpec | SvgSpec)[] =>
+  PRINTS.flatMap((print) => {
+    const side = sides[print];
+    return side ? [side.spec] : [];
+  });
+
+/** The page a planned route is one print of: `route|viewport` of its key. */
+const pageOf = (route: PlannedRoute): string => route.key.slice(0, route.key.lastIndexOf('|'));
 
 const ZERO: readonly [Bound, Bound, Bound, Bound] = [{ value: 0 }, { value: 0 }, { value: 0 }, { value: 0 }];
 const round = (value: number): number => Math.round(value * 2) / 2;
@@ -132,10 +164,16 @@ function glyphOf(svg: string): string {
   return digest(shape);
 }
 
-function valuesOf(entry: KitEntry, spec: FrameSpec | SvgSpec, elements: ReadonlyMap<string, RawElement>): Record<string, string> {
-  const element = elements.get(spec.key);
+/** The parts under an occurrence's root in either print, as a variant's `has` axis reads them. */
+const partsUnder = (sides: readonly (FrameSpec | SvgSpec)[], elements: ReadonlyMap<string, RawElement>): Set<string> =>
+  new Set(sides.flatMap((spec) => [...walk(spec)].slice(1).flatMap((node) => partsOf(elements.get(node.key)?.cls ?? []))));
+
+/** An occurrence's axis values: its drawings print one element, so its attributes and classes are one, and its drawing is the first print's. */
+function valuesOf(entry: KitEntry, sides: readonly (FrameSpec | SvgSpec)[], elements: ReadonlyMap<string, RawElement>): Record<string, string> {
+  const element = elements.get(sides[0]!.key);
   const own = new Set(element ? partsOf(element.cls) : []);
-  const under = new Set([...walk(spec)].slice(1).flatMap((node) => partsOf(elements.get(node.key)?.cls ?? [])));
+  const under = partsUnder(sides, elements);
+  const svg = sides.find((spec): spec is SvgSpec => spec.type === 'SVG');
   const values: Record<string, string> = {};
   for (const axis of entry.axes) {
     const from = axis.from;
@@ -145,7 +183,7 @@ function valuesOf(entry: KitEntry, spec: FrameSpec | SvgSpec, elements: Readonly
     else if ('aria' in from) value = element?.attrs[`aria-${from.aria}`];
     else if ('classes' in from) value = Object.entries(from.classes).find(([part]) => own.has(part))?.[1];
     else if ('has' in from) value = Object.entries(from.has).find(([part]) => under.has(part))?.[1];
-    else value = spec.type === 'SVG' ? glyphOf(spec.svg) : undefined;
+    else value = svg ? glyphOf(svg.svg) : undefined;
     values[axis.name] = value ?? axis.fallback;
   }
   return values;
@@ -398,9 +436,22 @@ function shapesOf(list: readonly Occurrence[]): string[] {
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([signature]) => signature);
 }
 
-/** The parts under an occurrence's root, as a variant's `has` axis reads them. */
-const partsUnder = (occurrence: Occurrence, elements: ReadonlyMap<string, RawElement>): Set<string> =>
-  new Set([...walk(occurrence.spec)].slice(1).flatMap((node) => partsOf(elements.get(node.key)?.cls ?? [])));
+/**
+ * Completes the occurrences of one set of values that only one print renders:
+ * each takes the shape of the most printed occurrence both prints render whose
+ * drawing in its print is alike, so it is an instance of that variant there,
+ * not a variant of its own.
+ */
+function complete(list: readonly Occurrence[]): void {
+  const whole = list.filter((occurrence) => PRINTS.every((print) => occurrence.sides[print]));
+  const shapes = shapesOf(whole).map((signature) => whole.find((occurrence) => occurrence.signature === signature)!);
+  for (const occurrence of list) {
+    const [print, ...more] = PRINTS.filter((one) => occurrence.sides[one]);
+    if (!print || more.length > 0) continue;
+    const twin = shapes.find((shape) => shape.sides[print]!.signature === occurrence.sides[print]!.signature);
+    if (twin) occurrence.signature = twin.signature;
+  }
+}
 
 /**
  * Splits each group of variant values whose occurrences print more than one
@@ -424,7 +475,7 @@ function splitByShape(entry: KitEntry, groups: readonly Group[], elements: Reado
   if (split.length === 0) return { groups: [...groups], property: null };
 
   // A part tells two shapes apart when every occurrence of one holds it and no occurrence of the other does.
-  const holding = new Map<Occurrence, Set<string>>(groups.flatMap((group) => group.list.map((occurrence) => [occurrence, partsUnder(occurrence, elements)] as const)));
+  const holding = new Map<Occurrence, Set<string>>(groups.flatMap((group) => group.list.map((occurrence) => [occurrence, partsUnder(drawn(occurrence.sides), elements)] as const)));
   const byShape = (group: Group, signature: string): Occurrence[] => group.list.filter((occurrence) => occurrence.signature === signature);
   const presence = (list: readonly Occurrence[], part: string): boolean | null => {
     const held = list.map((occurrence) => holding.get(occurrence)!.has(part));
@@ -542,17 +593,20 @@ export function census(routes: readonly PlannedRoute[], elements: ReadonlyMap<st
   const mains = new Map<string, VariantSpec>();
 
   for (const entry of dependencyOrder(routes, elements, kit)) {
-    // The occurrences, outermost first: an occurrence nested in another of the same kind stays a frame.
-    const found: Occurrence[] = [];
+    // The occurrences, outermost first, each element's drawings paired across the prints: one nested in another of the same kind stays a frame.
+    const paired = new Map<string, { readonly viewport: ViewportName; readonly sides: Partial<Record<PrintName, Side>> }>();
     trees.forEach((tree, at) => {
-      const viewport = routes[at]!.viewport;
+      const route = routes[at]!;
       const visit = (spec: NodeSpec): void => {
         if (entryOf(spec, elements, kit) === entry) {
           const root = asRoot(spec);
           if (root) {
             // A container's shape is its surface and padding; its content is each occurrence's own.
             const padding = entry.container ? frames.get(root.key)?.padding().map((pad) => round(pad.value)) : null;
-            found.push({ entry, viewport, spec: root, values: valuesOf(entry, root, elements), signature: digest([shapeOf(root, true, false, entry.container ?? false), padding]) });
+            const id = JSON.stringify([pageOf(route), elements.get(spec.key)!.id]);
+            const pair = paired.get(id) ?? { viewport: route.viewport, sides: {} };
+            pair.sides[route.print] = { spec: root, signature: digest([shapeOf(root, true, false, entry.container ?? false), padding]) };
+            paired.set(id, pair);
             return;
           }
         }
@@ -560,7 +614,14 @@ export function census(routes: readonly PlannedRoute[], elements: ReadonlyMap<st
       };
       visit(tree);
     });
-    if (found.length === 0) continue;
+    if (paired.size === 0) continue;
+    // A print that does not render the element has no side, and no shape in the pair.
+    const found: Occurrence[] = [...paired.values()].map(({ viewport, sides }) => ({
+      viewport,
+      sides,
+      values: valuesOf(entry, drawn(sides), elements),
+      signature: digest(PRINTS.map((print) => sides[print]?.signature ?? null)),
+    }));
 
     // Glyph values, named by how often they print.
     const glyphAxes = entry.axes.filter((axis) => 'glyph' in axis.from).map((axis) => axis.name);
@@ -578,6 +639,7 @@ export function census(routes: readonly PlannedRoute[], elements: ReadonlyMap<st
       const id = JSON.stringify(occurrence.values);
       byValues.set(id, [...(byValues.get(id) ?? []), occurrence]);
     }
+    for (const list of byValues.values()) complete(list);
     const splitsByViewport = [...byValues.values()].some((list) => {
       const wide = list.filter((one) => one.viewport === 'wide');
       const narrow = list.filter((one) => one.viewport === 'narrow');
@@ -598,65 +660,76 @@ export function census(routes: readonly PlannedRoute[], elements: ReadonlyMap<st
     const variants: VariantSpec[] = [];
     const replacements = new Map<string, NodeSpec>();
     const rootLocal = localOf(entry.root);
+    // A component of one set of values varies by print alone.
     const single = groups.length === 1;
     for (const { values, list } of groups) {
       const shape = modal(list);
-      const representative = list.find((occurrence) => occurrence.signature === shape)!;
-      const variantKey = `${componentKey}:${digest(values)}`;
-      const origin: readonly [number, number] = [representative.spec.abs[0], representative.spec.abs[1]];
-      let root: FrameSpec | SvgSpec;
-      if (entry.container && representative.spec.type === 'FRAME') {
-        root = containerMain(shift(representative.spec, origin) as FrameSpec, shiftFacts(frames.get(representative.spec.key), origin), variantKey);
-      } else {
-        const { absolute, grid, visible, opacity, ...bare } = shift(reKey(representative.spec, representative.spec.key, variantKey), origin) as FrameSpec | SvgSpec;
-        root = { ...bare, box: [0, 0, bare.box[2], bare.box[3]] } as FrameSpec | SvgSpec;
-      }
-      const variant: VariantSpec = { key: variantKey, values: single ? {} : values, root, texts: [] };
-      mains.set(variantKey, variant);
-
-      // Instances, and the texts their overrides change.
-      const varying = new Set<string>();
+      // Every shape a group keeps has its own variant, so an occurrence of another is past the census bounds: each of its drawings stays a frame.
       for (const occurrence of list) {
-        if (occurrence.signature !== shape) {
-          // Every shape a group keeps has its own variant, so this one is past the census bounds.
-          reported.push({ component: entry.name, key: occurrence.spec.key, reason: `its shape is past the shapes CONFIG.figma.census keeps for a ${entry.name} variant` });
-          continue;
-        }
-        const overrides: OverrideSpec[] = [];
-        let slots: InstanceSpec['slots'];
-        const main = entry.container ? null : (reKey(representative.spec, representative.spec.key, variantKey) as FrameSpec | SvgSpec);
-        if (main) overridesOf(main, occurrence.spec, '', mains, overrides);
-        else if (occurrence.spec.type === 'FRAME' && representative.spec.type === 'FRAME') {
-          const surface: OverrideSpec = { part: '', ...surfaceOf(representative.spec, occurrence.spec) };
-          if (Object.keys(surface).length > 1) overrides.push(surface);
-          slots = { [`${variantKey}/content`]: [contentOf(occurrence.spec, frames.get(occurrence.spec.key))] };
-        }
-        for (const override of overrides) if (override.characters !== undefined && !override.part.includes(' > ')) varying.add(override.part);
-        const { spec } = occurrence;
-        const instance: InstanceSpec = {
-          type: 'INSTANCE',
-          key: spec.key,
-          name: spec.name,
-          box: spec.box,
-          abs: spec.abs,
-          sizing: spec.type !== 'FRAME' ? { h: 'FIXED', v: 'FIXED' } : entry.container ? heldOf(spec.sizing) : spec.sizing,
-          ...(spec.absolute ? { absolute: spec.absolute } : {}),
-          ...(spec.grid ? { grid: spec.grid } : {}),
-          ...(spec.visible !== undefined ? { visible: spec.visible } : {}),
-          ...(spec.opacity ? { opacity: spec.opacity } : {}),
-          ...(spec.part ? { part: spec.part } : {}),
-          component: variantKey,
-          overrides,
-          ...(slots ? { slots } : {}),
-        };
-        replacements.set(spec.key, instance);
-        instances[variantKey] = (instances[variantKey] ?? 0) + 1;
+        if (occurrence.signature === shape) continue;
+        for (const spec of drawn(occurrence.sides)) reported.push({ component: entry.name, key: spec.key, reason: `its shape is past the shapes CONFIG.figma.census keeps for a ${entry.name} variant` });
       }
-      // One variant's text properties. A name variants share is one property of the set where they give it one value; the plugin binds a variant that differs to its own.
-      const taken = new Set<string>();
-      const texts = [...walk(root)].flatMap((node) => (node.type === 'TEXT' && varying.has(node.key) ? [{ part: node.key, property: propertyName(node, rootLocal, taken), value: node.characters }] : []));
-      variants.push({ ...variant, texts });
-      mains.set(variantKey, { ...variant, texts });
+      // The variant's mains come from one pair of its shape, both prints' drawings of one element, where such a pair prints.
+      const ofShape = list.filter((occurrence) => occurrence.signature === shape);
+      const pair = ofShape.find((occurrence) => PRINTS.every((print) => occurrence.sides[print])) ?? ofShape[0];
+      for (const print of PRINTS) {
+        // Its main in a print is the pair's drawing there, or another occurrence's of its shape the pair lacks; a print that draws none has no main.
+        const representative = pair?.sides[print] ?? ofShape.find((occurrence) => occurrence.sides[print])?.sides[print];
+        if (!representative) continue;
+        const printed = { ...values, [PRINT_AXIS]: print };
+        const variantKey = `${componentKey}:${digest(printed)}`;
+        const origin: readonly [number, number] = [representative.spec.abs[0], representative.spec.abs[1]];
+        let root: FrameSpec | SvgSpec;
+        if (entry.container && representative.spec.type === 'FRAME') {
+          root = containerMain(shift(representative.spec, origin) as FrameSpec, shiftFacts(frames.get(representative.spec.key), origin), variantKey);
+        } else {
+          const { absolute, grid, visible, opacity, ...bare } = shift(reKey(representative.spec, representative.spec.key, variantKey), origin) as FrameSpec | SvgSpec;
+          root = { ...bare, box: [0, 0, bare.box[2], bare.box[3]] } as FrameSpec | SvgSpec;
+        }
+        const variant: VariantSpec = { key: variantKey, values: single ? { [PRINT_AXIS]: print } : printed, root, source: representative.spec.key, texts: [] };
+        mains.set(variantKey, variant);
+
+        // Instances of this print's drawings, and the texts their overrides change.
+        const varying = new Set<string>();
+        for (const occurrence of list) {
+          const side = occurrence.sides[print];
+          if (!side || occurrence.signature !== shape) continue;
+          const overrides: OverrideSpec[] = [];
+          let slots: InstanceSpec['slots'];
+          const main = entry.container ? null : (reKey(representative.spec, representative.spec.key, variantKey) as FrameSpec | SvgSpec);
+          if (main) overridesOf(main, side.spec, '', mains, overrides);
+          else if (side.spec.type === 'FRAME' && representative.spec.type === 'FRAME') {
+            const surface: OverrideSpec = { part: '', ...surfaceOf(representative.spec, side.spec) };
+            if (Object.keys(surface).length > 1) overrides.push(surface);
+            slots = { [`${variantKey}/content`]: [contentOf(side.spec, frames.get(side.spec.key))] };
+          }
+          for (const override of overrides) if (override.characters !== undefined && !override.part.includes(' > ')) varying.add(override.part);
+          const { spec } = side;
+          const instance: InstanceSpec = {
+            type: 'INSTANCE',
+            key: spec.key,
+            name: spec.name,
+            box: spec.box,
+            abs: spec.abs,
+            sizing: spec.type !== 'FRAME' ? { h: 'FIXED', v: 'FIXED' } : entry.container ? heldOf(spec.sizing) : spec.sizing,
+            ...(spec.absolute ? { absolute: spec.absolute } : {}),
+            ...(spec.grid ? { grid: spec.grid } : {}),
+            ...(spec.visible !== undefined ? { visible: spec.visible } : {}),
+            ...(spec.opacity ? { opacity: spec.opacity } : {}),
+            ...(spec.part ? { part: spec.part } : {}),
+            component: variantKey,
+            overrides,
+            ...(slots ? { slots } : {}),
+          };
+          replacements.set(spec.key, instance);
+          instances[variantKey] = (instances[variantKey] ?? 0) + 1;
+        }
+        // One variant's text properties. A name variants share is one property of the set where they give it one value; the plugin binds a variant that differs to its own.
+        const taken = new Set<string>();
+        const texts = [...walk(root)].flatMap((node) => (node.type === 'TEXT' && varying.has(node.key) ? [{ part: node.key, property: propertyName(node, rootLocal, taken), value: node.characters }] : []));
+        variants.push({ ...variant, texts });
+        mains.set(variantKey, { ...variant, texts });
+      }
     }
 
     trees = trees.map((tree) => mapTree(tree, (node) => replacements.get(node.key)) as FrameSpec);

@@ -5,7 +5,7 @@
  */
 import { hexOf } from '../../plan/css.mts';
 import type { CollectionSpec, Rgba } from '../../plan/schema.mts';
-import { designValuesOf } from './specs.mts';
+import { heldValuesOf } from './specs.mts';
 
 export const rgbOf = ([r, g, b]: Rgba): RGB => ({ r, g, b });
 export const rgbaOf = ([r, g, b, a]: Rgba): RGBA => ({ r, g, b, a });
@@ -19,9 +19,9 @@ export const rgbaHexOf = (color: RGBA): string => hexOf([color.r, color.g, color
 /** A colour shown through a paint's opacity, as `#rrggbbaa`: what the layer shows. */
 export const tintedHexOf = ([r, g, b, a]: Rgba, opacity: number): string => hexOf([r, g, b, a * opacity]);
 
-/** The design colour of every COLOR variable, by plan key, through its aliases. */
-export function designColorsOf(collections: readonly CollectionSpec[]): ReadonlyMap<string, Rgba> {
+/** The colour every COLOR variable shows, by plan key, through its aliases. */
+export function heldColorsOf(collections: readonly CollectionSpec[]): ReadonlyMap<string, Rgba> {
   const colors = new Map<string, Rgba>();
-  for (const [key, value] of designValuesOf(collections)) if (value.kind === 'color') colors.set(key, value.rgba);
+  for (const [key, value] of heldValuesOf(collections)) if (value.kind === 'color') colors.set(key, value.rgba);
   return colors;
 }

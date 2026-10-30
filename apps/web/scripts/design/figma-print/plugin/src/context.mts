@@ -3,7 +3,7 @@
  * stage fills for the stages after it (variables, then styles, then the
  * components routes instantiate).
  */
-import type { PlanBundle, PrintName, Rgba, TextStyleSpec } from '../../plan/schema.mts';
+import type { PlanBundle, Rgba, TextStyleSpec } from '../../plan/schema.mts';
 import { attemptSync } from './failure.mts';
 import type { FontBook } from './fonts.mts';
 import type { Journal } from './journal.mts';
@@ -32,15 +32,13 @@ export const createLibrary = (): Library => ({
 
 export interface Run {
   readonly bundle: PlanBundle;
-  /** The print the run ends on. */
-  readonly print: PrintName;
   readonly journal: Journal;
   readonly slicer: Slicer;
   readonly pages: Pages;
   readonly fonts: FontBook;
   readonly library: Library;
-  /** Design colours by plan variable key, through aliases: what a recolor matches a drawing's paints by. */
-  readonly designColors: ReadonlyMap<string, Rgba>;
+  /** The colour each variable shows, by plan key, through aliases: what a recolor matches a drawing's paints by. */
+  readonly colors: ReadonlyMap<string, Rgba>;
   /** The plan's text styles by key. */
   readonly textStyleSpecs: ReadonlyMap<string, TextStyleSpec>;
   readonly mains: Mains;

@@ -1,19 +1,17 @@
 /**
  * The plan as the check reads it (docs/FIGMA_PRINT.md §9): every node the
- * bundle names, flattened, with the unit that prints it and whether it shows
- * in the print the report was taken in.
+ * bundle names, flattened, with the unit that prints it and whether it shows.
+ * Each print is a frame of its own (§6), so a node's visibility is a literal
+ * of its plan.
  */
-import type { FrameSpec, InstanceSpec, NodeSpec, PlanBundle, PrintName, PrintSwitch, TextSpec, VariableValue, VariantSpec, Visibility } from '../plan/schema.mts';
-
-/** Shown, hidden, or not knowable from the plan (a binding to a variable it does not resolve). */
-export type Shown = boolean | null;
+import type { FrameSpec, InstanceSpec, NodeSpec, PlanBundle, TextSpec, VariantSpec } from '../plan/schema.mts';
 
 export interface PlanEntry<Node extends NodeSpec = NodeSpec> {
   readonly node: Node;
   /** The unit that prints it: its route's key, or its component's. */
   readonly unit: string;
-  /** Whether it shows in the report's print, its ancestors included. */
-  readonly shown: Shown;
+  /** Whether it shows, its ancestors included. */
+  readonly shown: boolean;
   /** It sits in a route frame (slot contents included), not in a main component. */
   readonly onRoute: boolean;
 }
@@ -27,38 +25,6 @@ export interface PlanIndex {
   readonly structural: ReadonlySet<string>;
   /** Each variant, by its key. */
   readonly variants: ReadonlyMap<string, VariantSpec>;
-}
-
-/** Every variable's value: the design value it holds, and both values of the ones the print switch re-points. */
-export interface Values {
-  readonly held: ReadonlyMap<string, VariableValue>;
-  readonly switched: ReadonlyMap<string, PrintSwitch>;
-}
-
-export const valuesOf = (bundle: PlanBundle): Values => ({
-  held: new Map(bundle.collections.flatMap((collection) => collection.variables.map((variable) => [variable.key, variable.value] as const))),
-  switched: new Map(bundle.prints.map((entry) => [entry.variable, entry] as const)),
-});
-
-/** A variable's value in one print, through its aliases; null when the chain breaks or loops. */
-export function valueIn(values: Values, key: string, print: PrintName, seen: ReadonlySet<string> = new Set()): VariableValue | null {
-  const value = seen.has(key) ? undefined : (values.switched.get(key)?.[print] ?? values.held.get(key));
-  if (value === undefined) return null;
-  return value.kind === 'alias' ? valueIn(values, value.key, print, new Set([...seen, key])) : value;
-}
-
-function shownBy(visible: Visibility | undefined, values: Values, print: PrintName): Shown {
-  if (visible === undefined) return true;
-  if (typeof visible === 'boolean') return visible;
-  const value = valueIn(values, visible.variable, print);
-  return value?.kind === 'boolean' ? value.value : null;
-}
-
-/** Three-valued and: hidden wins, then unknown. */
-function and(a: Shown, b: Shown): Shown {
-  if (a === false || b === false) return false;
-  if (a === null || b === null) return null;
-  return true;
 }
 
 /** A node's children in the plan: a frame's layers, or the content an instance's slots hold. */
@@ -75,12 +41,11 @@ export const isTextEntry = (entry: PlanEntry): entry is PlanEntry<TextSpec> => e
 export const isFrameEntry = (entry: PlanEntry): entry is PlanEntry<FrameSpec> => entry.node.type === 'FRAME';
 export const isInstanceEntry = (entry: PlanEntry): entry is PlanEntry<InstanceSpec> => entry.node.type === 'INSTANCE';
 
-export function indexPlan(bundle: PlanBundle, print: PrintName): PlanIndex {
-  const values = valuesOf(bundle);
+export function indexPlan(bundle: PlanBundle): PlanIndex {
   const byKey = new Map<string, PlanEntry>();
   const repeated = new Set<string>();
-  const visit = (node: NodeSpec, unit: string, onRoute: boolean, above: Shown): void => {
-    const shown = and(above, shownBy(node.visible, values, print));
+  const visit = (node: NodeSpec, unit: string, onRoute: boolean, above: boolean): void => {
+    const shown = above && node.visible !== false;
     if (byKey.has(node.key)) repeated.add(node.key);
     else byKey.set(node.key, { node, unit, shown, onRoute });
     for (const child of childrenOf(node)) visit(child, unit, onRoute, shown);

@@ -9,15 +9,16 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { PROTOCOL } from './plan/schema.mts';
 import { earlierNames, pngPath, reportNames, reportProblem, reportStamp, safeName, segmentOf, stampOf, writeAtomic } from './reports.mts';
 
 describe('safe names', () => {
   it('keeps [A-Za-z0-9_-], replaces the rest, and adds a hash of the key', () => {
-    assert.match(safeName('/votes|wide'), /^_votes_wide-[0-9a-f]{8}$/);
+    assert.match(safeName('/votes|wide|design'), /^_votes_wide_design-[0-9a-f]{8}$/);
   });
 
   it('keeps keys that read alike apart', () => {
-    assert.notEqual(safeName('/a|wide'), safeName('/a/wide'));
+    assert.notEqual(safeName('/a|wide|wire'), safeName('/a/wide/wire'));
   });
 
   it('fits a file name however long the key', () => {
@@ -57,7 +58,7 @@ describe('stamps', () => {
 });
 
 describe('the report envelope', () => {
-  const report = { protocol: 1, revision: 'r1', units: [], nodes: [] };
+  const report = { protocol: PROTOCOL, revision: 'r1', units: [], nodes: [] };
 
   it('accepts a report of this protocol with its revision, units and nodes', () => {
     assert.equal(reportProblem(report), null);
@@ -65,7 +66,7 @@ describe('the report envelope', () => {
 
   it('names what is missing', () => {
     assert.match(reportProblem([]) ?? '', /not a JSON object/);
-    assert.match(reportProblem({ ...report, protocol: 2 }) ?? '', /protocol 2/);
+    assert.match(reportProblem({ ...report, protocol: PROTOCOL - 1 }) ?? '', new RegExp(`protocol ${PROTOCOL - 1}`));
     assert.match(reportProblem({ ...report, revision: '' }) ?? '', /revision/);
     assert.match(reportProblem({ ...report, units: {} }) ?? '', /units/);
     assert.match(reportProblem({ ...report, nodes: undefined }) ?? '', /nodes/);

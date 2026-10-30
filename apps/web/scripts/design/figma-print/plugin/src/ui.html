@@ -57,7 +57,7 @@
       .quiet {
         color: var(--figma-color-text-secondary);
       }
-      .prints {
+      .actions {
         display: flex;
         gap: var(--space-2);
       }
@@ -69,11 +69,6 @@
         background: var(--figma-color-bg-secondary);
         color: var(--figma-color-text);
         cursor: pointer;
-      }
-      button[aria-pressed='true'] {
-        background: var(--figma-color-bg-brand);
-        border-color: var(--figma-color-bg-brand);
-        color: var(--figma-color-text-onbrand);
       }
       button:disabled {
         color: var(--figma-color-text-disabled);
@@ -115,7 +110,6 @@
         <p id="plan" class="quiet">decoding the plan</p>
       </header>
       <section aria-label="Print">
-        <div id="prints" class="prints"></div>
         <progress id="bar" max="1" value="0"></progress>
         <p id="step" class="quiet"></p>
         <p id="fatal" hidden></p>
@@ -126,13 +120,13 @@
         <ol id="errors"></ol>
         <p id="receiver" class="quiet"></p>
         <textarea id="report" readonly spellcheck="false" aria-label="Report JSON"></textarea>
-        <div class="prints"><button id="copy" type="button" disabled>Copy report</button></div>
+        <div class="actions"><button id="copy" type="button" disabled>Copy report</button></div>
       </section>
       <section aria-label="Old captures">
         <h2>Old captures</h2>
         <p class="quiet">Unkeyed layers at the top of the pages this plugin prints. They are never touched until you remove them here.</p>
         <ul id="captures"></ul>
-        <div class="prints"><button id="remove" type="button" disabled>Remove old captures</button></div>
+        <div class="actions"><button id="remove" type="button" disabled>Remove old captures</button></div>
         <p id="removal" class="quiet"></p>
       </section>
     </main>

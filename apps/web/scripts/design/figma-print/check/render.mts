@@ -46,7 +46,7 @@ export function markdownOf({ bundle, report, path, previous }: Source, lines: re
   return [
     '# Figma print check',
     '',
-    `Revision ${code(report.revision)}, printed by printer ${code(report.printer.slice(0, 16))} into file ${code(report.fileKey ?? 'unknown')} from ${report.startedAt} to ${report.finishedAt}; the file shows the ${report.print} print. ` +
+    `Revision ${code(report.revision)}, printed by printer ${code(report.printer.slice(0, 16))} into file ${code(report.fileKey ?? 'unknown')} from ${report.startedAt} to ${report.finishedAt}. ` +
       `The plan measured commit ${code(stamp.commit)}${build} at ${stamp.base} on ${stamp.measuredAt}. The tolerance is ${bundle.file.tolerance} px.`,
     '',
     `The report is ${code(path)}${previous ? `, compared for F7 with ${code(previous)}` : ''}. ` +

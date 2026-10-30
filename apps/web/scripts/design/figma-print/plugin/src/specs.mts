@@ -3,7 +3,7 @@
  * Figma in them, so every stage walks the plan the same way the check does
  * (check/plan-index.mts).
  */
-import type { CollectionSpec, ComponentSpec, NodeSpec, PlanBundle, VariableSpec, VariableValue as PlanValue, VariantSpec } from '../../plan/schema.mts';
+import type { CollectionSpec, ComponentSpec, NodeSpec, VariableSpec, VariableValue as PlanValue, VariantSpec } from '../../plan/schema.mts';
 
 /** A value that is no alias. */
 export type HeldValue = Exclude<PlanValue, { readonly kind: 'alias' }>;
@@ -72,8 +72,12 @@ export function dependenciesOf(roots: readonly NodeSpec[], owners: ReadonlyMap<s
 export const variableSpecsOf = (collections: readonly CollectionSpec[]): ReadonlyMap<string, { readonly spec: VariableSpec; readonly collection: CollectionSpec }> =>
   new Map(collections.flatMap((collection) => collection.variables.map((spec) => [spec.key, { spec, collection }] as const)));
 
-/** Each variable's design value, through its aliases; a chain that breaks or loops resolves to nothing. */
-export function designValuesOf(collections: readonly CollectionSpec[]): ReadonlyMap<string, HeldValue> {
+/**
+ * Each variable's value through its aliases, across collections: what its
+ * one mode shows, a `Bento` variable's in the design print and a `Bento wire`
+ * one's in the wire print. A chain that breaks or loops resolves to nothing.
+ */
+export function heldValuesOf(collections: readonly CollectionSpec[]): ReadonlyMap<string, HeldValue> {
   const specs = variableSpecsOf(collections);
   const resolved = new Map<string, HeldValue>();
   const resolve = (key: string, seen: ReadonlySet<string>): HeldValue | null => {
@@ -88,9 +92,6 @@ export function designValuesOf(collections: readonly CollectionSpec[]): Readonly
   for (const key of specs.keys()) resolve(key, new Set());
   return resolved;
 }
-
-/** The keys of the variables the print switch re-points. */
-export const switchedOf = (bundle: PlanBundle): ReadonlySet<string> => new Set(bundle.prints.map((entry) => entry.variable));
 
 /** Distinct values in first-seen order. */
 export const distinct = <Value,>(values: Iterable<Value>): readonly Value[] => [...new Set(values)];

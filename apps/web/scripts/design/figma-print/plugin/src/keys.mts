@@ -22,8 +22,6 @@ export const ENTRY = {
   deps: 'deps',
   /** A page's role, or a section's. */
   role: 'role',
-  /** The print the file shows, on the document. */
-  print: 'print',
   /** A component's kit export and source file. */
   source: 'source',
   /** A unit root's or a main's own node id: a copy a person makes carries the entries, and so another node's id. */
@@ -32,10 +30,16 @@ export const ENTRY = {
 
 export type Entry = (typeof ENTRY)[keyof typeof ENTRY];
 
+/** Entries an earlier protocol wrote and none writes now: cleared where they were written, so a file keeps none of them. */
+export const LEGACY = {
+  /** The print a file showed, on the document, while a switch showed one print at a time. */
+  print: 'print',
+} as const;
+
 /** What a keyed root is. */
 export const KIND = {
   route: 'route',
-  /** A component set, or a component with one variant. */
+  /** A component set; a file printed under protocol 1 also holds a lone component as one, which a print finds and replaces. */
   component: 'component',
   /** A variant inside a component set. */
   variant: 'variant',
@@ -56,6 +60,11 @@ export const write = (holder: Holder, entry: Entry, value: string): void => {
 
 export const keyOf = (holder: Holder): string => read(holder, ENTRY.key);
 export const isKeyed = (holder: Holder): boolean => keyOf(holder) !== '';
+
+/** Clears every legacy entry a holder carries. */
+export function clearLegacy(holder: Holder): void {
+  for (const entry of Object.values(LEGACY)) if (holder.getSharedPluginData(SETTINGS.namespace, entry) !== '') holder.setSharedPluginData(SETTINGS.namespace, entry, '');
+}
 
 /** What a keyed node carries; an empty value clears its entry. */
 export interface Mark {

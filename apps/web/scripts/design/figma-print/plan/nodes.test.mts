@@ -1,15 +1,17 @@
 /**
  * The layout derivation (docs/FIGMA_PRINT.md §5) on measured pages built by
  * hand: each case is one rule, a right-to-left box with the geometry Chrome
- * gives it, and the auto layout the planner must write for it.
+ * gives it, and the auto layout the planner must write for it; and the two
+ * prints (§6), each planned from its own print and bound to its own
+ * collection.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { planPage, type PageContext } from './nodes.mts';
-import type { RawBinding, RawElement, RawKid, RawPage, RawPrintNode, RawPseudo } from './raw.mts';
-import type { Box, FrameSpec, NodeSpec } from './schema.mts';
+import { planPage, renderedBy, type PageContext } from './nodes.mts';
+import { projectionOf, type RawBinding, type RawElement, type RawKid, type RawPage, type RawPrint, type RawPrintNode, type RawPseudo } from './raw.mts';
+import type { Box, CollectionSpec, FrameSpec, NodeSpec, PrintName } from './schema.mts';
 import { EffectStyles } from './effects.mts';
-import { layOut, shownIn } from './figma-layout.mts';
+import { layOut } from './figma-layout.mts';
 import { Variables } from './tokens.mts';
 import { TextStyles, facesOf } from './type.mts';
 
@@ -25,6 +27,8 @@ interface Element {
   readonly bind?: Readonly<Record<string, RawBinding>>;
   /** Its painting `::before` and `::after` boxes, as the measure reads them in both prints. */
   readonly pseudo?: readonly RawPseudo[];
+  /** What one print renders otherwise: its own style over `style`. */
+  readonly in?: Partial<Record<PrintName, Style>>;
 }
 
 interface Text {
@@ -89,22 +93,28 @@ const BASE: Style = {
   '-webkit-line-clamp': 'none',
 };
 
-function pageOf(root: Element): RawPage {
-  const styles: Style[] = [];
-  const nodes: Record<string, RawPrintNode> = {};
-  const pseudo: Record<string, readonly RawPseudo[]> = {};
+const PRINTS: readonly PrintName[] = ['design', 'wire'];
+
+/** The stage's tokens in both prints, unless a case gives a print its own. */
+const TOKENS: Style = { '--np-ink': '#191816', '--np-shadow-soft': '0 1px 2px #14110e0d' };
+
+function pageOf(root: Element, tokens: Partial<Record<PrintName, Style>>): RawPage {
+  const prints = Object.fromEntries(PRINTS.map((print) => [print, { styles: [] as Style[], nodes: {} as Record<string, RawPrintNode>, pseudo: {} as Record<string, readonly RawPseudo[]> }]));
   let next = 0;
   const build = (element: Element, parent: string | null, index: number, at: number): RawElement => {
     const id = String(next++);
-    styles.push({ ...BASE, ...element.style });
-    nodes[id] = { s: styles.length - 1, ...(element.keywords ? { keywords: element.keywords } : {}), ...(element.bind ? { bind: element.bind } : {}) };
-    if (element.pseudo) pseudo[id] = element.pseudo;
+    for (const print of PRINTS) {
+      const { styles, nodes, pseudo } = prints[print]!;
+      styles.push({ ...BASE, ...element.style, ...element.in?.[print] });
+      nodes[id] = { s: styles.length - 1, ...(element.keywords ? { keywords: element.keywords } : {}), ...(element.bind ? { bind: element.bind } : {}) };
+      if (element.pseudo) pseudo[id] = element.pseudo;
+    }
     let elements = 0;
     const kids: RawKid[] = (element.kids ?? []).map((kid, kidAt) => ('text' in kid ? { text: kid.text, at: kidAt, lines: kid.lines } : build(kid, id, elements++, kidAt)));
     return { id, parent, index, at, tag: element.tag ?? 'div', cls: element.cls ?? [], data: {}, attrs: {}, box: element.box, ...(kids.length > 0 ? { kids } : {}) };
   };
   const tree = build(root, null, 0, 0);
-  const print = { styles, tokens: { '--np-ink': '#191816', '--np-shadow-soft': '0 1px 2px #14110e0d' }, nodes, pseudo };
+  const printOf = (print: PrintName): RawPrint => ({ ...prints[print]!, tokens: { ...TOKENS, ...tokens[print] } });
   return {
     route: '/test',
     viewport: 'wide',
@@ -119,27 +129,43 @@ function pageOf(root: Element): RawPage {
     reads: { design: { misses: 0, errors: 0, samples: [] }, wire: { misses: 0, errors: 0, samples: [] } },
     fonts: [{ family: 'Assistant', weight: '400', style: 'normal' }],
     tree,
-    prints: { design: print, wire: print },
+    prints: { design: printOf('design'), wire: printOf('wire') },
   };
 }
 
-/** The planned route frame, the misses noted, and the nodes Figma's layout, as modelled, puts off their measured box. */
-function plan(root: Element): { readonly frame: FrameSpec; readonly misses: Readonly<Record<string, number>>; readonly drift: readonly string[] } {
-  const page = pageOf(root);
-  const context: PageContext = {
-    page,
-    viewport: 'wide',
-    vars: new Variables([page]),
-    type: new TextStyles(),
-    effects: new EffectStyles(),
-    faces: facesOf(page.fonts),
-    notes: { approximated: [], layouts: {}, misses: {} },
-    elements: new Map(),
-    frames: new Map(),
-  };
-  const frame = planPage(context, 'r');
-  return { frame, misses: context.notes.misses, drift: layOut(frame, shownIn('design', [], []), 0.75).drift.map((one) => `${one.key} want ${one.want} got ${one.got}`) };
+/** One print's route frame, the misses noted, and the nodes Figma's layout, as modelled, puts off their measured box. */
+interface Plan {
+  readonly frame: FrameSpec;
+  readonly misses: Readonly<Record<string, number>>;
+  readonly drift: readonly string[];
 }
+
+/** The page planned in each print against one library, as the planner plans it, and the library's collections. */
+function planPrints(root: Element, tokens: Partial<Record<PrintName, Style>> = {}): Record<PrintName, Plan> & { readonly collections: readonly CollectionSpec[] } {
+  const page = pageOf(root, tokens);
+  const vars = new Variables([page]);
+  const type = new TextStyles();
+  const effects = new EffectStyles([page]);
+  const planned = PRINTS.map((print): Plan => {
+    const context: PageContext = {
+      page: projectionOf(page, print),
+      viewport: 'wide',
+      vars: vars.in(print),
+      type,
+      effects,
+      faces: facesOf(page.fonts),
+      notes: { approximated: [], layouts: {}, misses: {} },
+      elements: new Map(),
+      frames: new Map(),
+    };
+    const frame = planPage(context, `r|wide|${print}`);
+    return { frame, misses: context.notes.misses, drift: layOut(frame, 0.75).drift.map((one) => `${one.key} want ${one.want} got ${one.got}`) };
+  });
+  return { design: planned[0]!, wire: planned[1]!, collections: vars.build() };
+}
+
+/** The design print's plan, where a case is about layout alone. */
+const plan = (root: Element): Plan => planPrints(root).design;
 
 const named = (spec: NodeSpec, name: string): NodeSpec[] => [...(spec.name === name ? [spec] : []), ...(spec.type === 'FRAME' ? spec.children.flatMap((child) => named(child, name)) : [])];
 
@@ -208,6 +234,17 @@ describe('grids', () => {
         ['FLEX', 1],
       ]
     );
+  });
+
+  it('read their tracks off the kids the print renders: a zero track only the other print fills collapses', () => {
+    const { design, wire } = planPrints({
+      box: [0, 0, 112, 50],
+      style: { display: 'grid', 'grid-template-columns': '100px 0px', 'grid-template-rows': '50px', 'column-gap': '12px' },
+      kids: [item('first', [12, 0, 100, 50]), item('mark', [0, 0, 0, 0], {}, { in: { design: { display: 'none' } } })],
+    });
+    assert.deepEqual([design.drift, wire.drift], [[], []]);
+    assert.ok(design.frame.layout.mode === 'GRID' && wire.frame.layout.mode === 'GRID');
+    assert.deepEqual([design.frame.layout.cols.length, wire.frame.layout.cols.length], [1, 2]);
   });
 
   it('stack items that share a cell, pinned where they align', () => {
@@ -496,5 +533,112 @@ describe('pseudo-elements', () => {
     const text = named(frame, '+')[0];
     assert.ok(text && text.type === 'TEXT', 'the pseudo-element prints a text layer named for its text');
     assert.equal(text.characters, '+');
+  });
+});
+
+/** Every key of a planned subtree, parents first. */
+const keysOf = (spec: NodeSpec): string[] => [spec.key, ...(spec.type === 'FRAME' ? spec.children.flatMap(keysOf) : [])];
+
+/** Every variable a planned subtree binds, wherever a paint, a number or a drawing names one. */
+const boundIn = (value: unknown): string[] =>
+  value !== null && typeof value === 'object' ? Object.entries(value).flatMap(([field, inner]) => (field === 'variable' && typeof inner === 'string' ? [inner] : boundIn(inner))) : [];
+
+describe('prints', () => {
+  it('print a layer only the wire print renders in the wire frame alone', () => {
+    const { design, wire } = planPrints({
+      box: [0, 0, 200, 40],
+      style: { position: 'relative' },
+      kids: [item('label', [0, 0, 200, 40]), item('mark', [180, 0, 20, 20], { position: 'absolute', top: '0px', right: '0px' }, { in: { design: { display: 'none' } } })],
+    });
+    assert.deepEqual(named(design.frame, 'mark'), []);
+    assert.equal(named(wire.frame, 'mark').length, 1);
+    assert.deepEqual([design.drift, wire.drift], [[], []]);
+  });
+
+  it('fade a layer its print hides with visibility, keeping its space in flow, and hide one out of flow', () => {
+    const hidden = { wire: { visibility: 'hidden' } };
+    const { design, wire } = planPrints({
+      box: [0, 0, 100, 60],
+      style: { position: 'relative' },
+      kids: [item('note', [0, 0, 100, 30], {}, { in: hidden }), item('body', [0, 30, 100, 30]), item('badge', [80, 0, 20, 20], { position: 'absolute', top: '0px', right: '0px' }, { in: hidden })],
+    });
+    const [note, badge] = [named(wire.frame, 'note')[0], named(wire.frame, 'badge')[0]];
+    assert.deepEqual([note?.opacity, note?.visible], [{ value: 0 }, undefined]);
+    assert.deepEqual([badge?.opacity, badge?.visible], [undefined, false]);
+    assert.deepEqual([named(design.frame, 'note')[0]?.opacity, named(design.frame, 'badge')[0]?.visible], [undefined, undefined]);
+    assert.deepEqual(wire.drift, []);
+  });
+
+  it('bind a design frame to Bento and a wire frame to Bento wire alone', () => {
+    const ink: RawBinding = { value: 'var(--np-ink)', chains: [['--np-ink']] };
+    const pad: RawBinding = { value: 'var(--space-2)', chains: [['--space-2']] };
+    const tokens = { design: { '--space-2': '8px' }, wire: { '--space-2': '8px', '--np-ink': '#737373' } };
+    const { design, wire, collections } = planPrints(
+      {
+        box: [0, 0, 100, 40],
+        style: { 'background-color': 'rgb(25, 24, 22)', 'padding-top': '8px', display: 'flex' },
+        bind: { 'background-color': ink, 'padding-top': pad },
+        in: { wire: { 'background-color': 'rgb(115, 115, 115)' } },
+        kids: [item('a', [0, 8, 100, 32])],
+      },
+      tokens
+    );
+    assert.deepEqual(new Set(boundIn(design.frame)), new Set(['--np-ink', '--space-2']));
+    assert.deepEqual(new Set(boundIn(wire.frame)), new Set(['wire:--np-ink', 'wire:--space-2']));
+    const [bento, twins] = ['bento', 'bento-wire'].map((key) => new Map(collections.find((collection) => collection.key === key)!.variables.map((variable) => [variable.key, variable] as const)));
+    // The twin of a token the prints read alike aliases its Bento twin; one they read otherwise holds the wire print's value.
+    assert.deepEqual(twins!.get('wire:--space-2')?.value, { kind: 'alias', key: '--space-2' });
+    assert.deepEqual(twins!.get('wire:--np-ink')?.value, { kind: 'color', rgba: [115 / 255, 115 / 255, 115 / 255, 1] });
+    assert.equal(twins!.get('wire:--np-ink')?.name, bento!.get('--np-ink')?.name);
+  });
+
+  it('read what each print renders off the measure, by the keys the plan gives: a layer one print hides with all under it, and a wrapper it dissolves', () => {
+    const root: Element = {
+      box: [0, 0, 200, 80],
+      style: { position: 'relative' },
+      kids: [
+        item('mark', [180, 0, 20, 20], { position: 'absolute', top: '0px', right: '0px' }, { in: { design: { display: 'none' } }, kids: [item('dot', [185, 5, 10, 10])] }),
+        item('wrap', [0, 30, 200, 50], { display: 'contents' }, { kids: [item('cell', [0, 30, 100, 50])] }),
+        item('mark', [0, 0, 20, 20], { position: 'absolute', top: '0px', left: '0px' }),
+      ],
+    };
+    const page = pageOf(root, {});
+    const [design, wire] = PRINTS.map((print) => renderedBy(projectionOf(page, print)));
+    assert.deepEqual([...design!].sort(), ['', '/mark#1', '/wrap', '/wrap/cell']);
+    const wireOnly = [...wire!].filter((key) => !design!.has(key)).sort();
+    assert.deepEqual(wireOnly, ['/mark', '/mark/dot']);
+    // The keys are the planner's: the wire frame holds each layer only it renders, the design frame none.
+    const planned = planPrints(root);
+    const keysIn = (print: PrintName): Set<string> => new Set(keysOf(planned[print].frame).map((key) => key.slice(`r|wide|${print}`.length)));
+    assert.deepEqual([wireOnly.filter((key) => keysIn('wire').has(key)), wireOnly.filter((key) => keysIn('design').has(key))], [wireOnly, []]);
+  });
+
+  it('key an element alike in both prints but for the print, past a sibling one print lacks and a subgrid one print folds', () => {
+    const mark = (box: Box, design: Style): Element => item('mark', box, { position: 'absolute', top: '0px', right: '0px' }, { in: { design } });
+    const subgrid: Element = item('sub', [0, 0, 200, 50], { display: 'grid', 'grid-template-columns': 'subgrid', 'grid-template-rows': '50px', 'grid-column-start': '1', 'grid-column-end': '3' }, {
+      in: { wire: { 'box-shadow': 'rgb(0, 0, 0) 0px 0px 0px 1px inset' } },
+      kids: [item('cell', [100, 0, 100, 50]), item('cell', [0, 0, 100, 50])],
+    });
+    const { design, wire } = planPrints({
+      box: [0, 0, 200, 80],
+      style: { position: 'relative' },
+      kids: [
+        mark([190, 0, 10, 10], { display: 'none' }),
+        mark([0, 0, 10, 10], {}),
+        { text: 'כותרת', lines: [[150, 0, 50, 24]] },
+        item('board', [0, 30, 200, 50], { display: 'grid', 'grid-template-columns': '100px 100px', 'grid-template-rows': '50px', 'column-gap': '0px' }, { kids: [subgrid] }),
+      ],
+    });
+    // The design print folds the subgrid that paints nothing there; the wire print keeps it, as it draws an edge.
+    assert.deepEqual([named(design.frame, 'sub').length, named(wire.frame, 'sub').length], [0, 1]);
+    const ofDesign = keysOf(design.frame).map((key) => key.replace('r|wide|design', 'r|wide|wire'));
+    const ofWire = new Set(keysOf(wire.frame));
+    for (const key of ofDesign) assert.ok(ofWire.has(key), `${key} has no twin in the wire frame`);
+    assert.deepEqual(
+      keysOf(wire.frame)
+        .filter((key) => /mark|text#|cell/.test(key))
+        .sort(),
+      ['r|wide|wire/board/sub/cell', 'r|wide|wire/board/sub/cell#1', 'r|wide|wire/mark', 'r|wide|wire/mark#1', 'r|wide|wire/text#0']
+    );
   });
 });
