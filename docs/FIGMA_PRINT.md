@@ -211,8 +211,8 @@ plugin's UI, gzipped and base64-encoded; the UI decodes it with
 `DecompressionStream` and posts it to the main thread, so printing never needs
 the network. Hot reload restarts the plugin whenever the bundle is rebuilt.
 
-1. **Order.** Preflight (fonts, pages, the file key), variables and the print
-   switch, text styles, components, then route frames. Each unit is
+1. **Order.** Preflight (fonts, pages, the file key), variables, text
+   styles, components, then route frames. Each unit is
    time-sliced so the editor stays responsive, and is one undo step. A
    slice hands the editor its turn through the panel, a message round trip,
    not a timer: a window nobody is looking at has its timers throttled to one
@@ -234,8 +234,7 @@ the network. Hot reload restarts the plugin whenever the bundle is rebuilt.
    without a key belongs to a person and is never touched. Each unit root and main carries its own node
    id; Figma copies the entries with a node, so a copy a person makes carries
    another node's id, and the print releases it to them (every entry
-   cleared) instead of removing it. The document records the print the file
-   shows once the print switch's round trip ends on it.
+   cleared) instead of removing it.
 3. **Overrides** apply in list order by main-component key. A swap puts a
    nested instance on another variant and clears that layer's overrides; the
    overrides after it are relative to the variant it now shows.
@@ -266,6 +265,60 @@ the network. Hot reload restarts the plugin whenever the bundle is rebuilt.
 
 `check.mts` reads the bundle and the newest report and writes the result of
 each line of §9 with its evidence, next to the report it judged.
+
+### 3.5 Signed-in routes and the fixture backend
+
+Some routes print only for a member: /dashboard sends a visitor without a
+session to /sign-in, and so would every Act route behind a session
+(docs/SITE_BENTO.md §5). The production site is never signed into from
+here, and its sessions are signed with a key nothing here holds. So the
+whole print reads one build of HEAD served against a print backend of its
+own, as a visitor or as a member who exists only there: no route reads
+production data, the file is a function of the source and the fixture, and
+one build serves every tree.
+
+| Population | Routes |
+| ---------- | ------ |
+| Member routes | /dashboard |
+| Behind a session, not yet in the route table | /onboarding, /verification, /settings/*, /votes/create |
+
+- **The route table says who reads a route.** `scripts/design/routes.mjs`
+  gives each route its reader, `visitor` by default or `member`. The reader is
+  a browser session against the one build, not a build of its own.
+- **The print backend.** A disposable local Supabase stack of its own, never
+  another stack on the machine: its own project id, and every port the CLI
+  opens allocated from a block in `config.mjs`. It starts from a generated
+  workdir, with the repository's `supabase/config.toml` under that id and
+  those ports, the repository's migrations and seed, and the print fixture
+  (`figma-print/fixture/*.sql`): one member with their town, votes,
+  certificates and the town's ballots, and public content enough for every
+  visitor route, with fixed order and fixed dates. It holds no row of the
+  production database. One `--workdir` serves start, status and stop; the
+  run stops only its own project, with `--no-backup`, and refuses a stack
+  whose volumes it did not create. `status -o env` is read as data for the
+  fields the build needs, and never echoed.
+- **The build.** `serve-build.mjs` builds HEAD against the fixture with an
+  environment it writes from an allowlist: the stack's URL and keys and an
+  `AUTH_MASTER_KEY` drawn for the run. Nothing comes from `.dev.vars` or the
+  ambient environment, `NEXT_PUBLIC_*` is frozen at build time from that
+  list, and the output directory starts empty. It serves on loopback; the
+  measure lets the page reach only the build's own origin and the stack's,
+  sockets and redirects included, so no read leaves the machine.
+- **The member's session.** The run that drew the key mints the member's
+  session through the site's own mint (`createSessionToken`), bundled from
+  the same checkout as the build, in a short-lived process given the key
+  privately, for the member's actual `session_version`. Only the token
+  reaches the measure, which sets it on a fresh browser context for the
+  build's exact origin, after it has matched the served stamp to the run,
+  and which checks it landed on the member route signed in. A key that must
+  touch disk sits in a run directory of mode 0700, in a file of mode 0600,
+  removed on the way out.
+- **Stamps.** The build stamp names the backend, the digest of the fixture,
+  migrations and seed, the CLI version and the run. Every tree of a bundle
+  comes from one fixture build and one browser, and a tree without the
+  fixture's identity is refused even under `--allow-stale`.
+- **The file.** Member routes print in a route group of their own in both
+  blocks of the Site page (§8).
 
 ## 4. Right to left in Figma
 
@@ -375,48 +428,54 @@ The plugin's self-check (§3.3) catches what font metrics move.
 
 ## 6. Two prints and two viewports with one mode
 
-The variables come in two collections.
+The design and the wireframe are two prints of one page, and the file shows
+both at once, apart: a frame of each print for each route and viewport, each
+bound to its own print's variables only, so a wireframe is pure wireframe and
+the design is pure design. The variables come in three collections.
 
 | Collection | Holds | Bound by nodes |
 | ---------- | ----- | -------------- |
 | `Press` | the primitives the semantic tokens reach, as literal values | no; their scopes are empty |
-| `Bento` | the semantic tokens the kit reads, named after their custom properties with the WEB code syntax `var(--…)`; the print switches and print deltas; the shown-in variables | yes |
+| `Bento` | the semantic tokens the kit reads in the design print, named after their custom properties with the WEB code syntax `var(--…)` | by design frames and design mains |
+| `Bento wire` | the same tokens, under the same names, as the wire print reads them: a token the two prints share aliases its `Bento` twin | by wire frames and wire mains |
 
-- **Binding.** A measured value binds to the first custom property in its
-  authored chain whose value on the stage equals the value measured on the
-  element, in that print. A property overridden in context (a spot tile
-  recolouring its children) therefore falls through to the token that really
-  holds the colour there. A token mixed with transparency
+- **Binding.** A measured value binds, in its print's collection, to the
+  first custom property in its authored chain whose value on the stage
+  equals the value measured on the element in that print. A property
+  overridden in context (a spot tile recolouring its children) therefore
+  falls through to the token that really holds the colour there. A token
+  mixed with transparency
   (`color-mix(in srgb, var(--np-ink) 12%, transparent)`) binds a fill, stroke
   or text paint to the token at that share of its alpha, as the paint's
   opacity; an effect or a gradient stop, which has no opacity of its own,
   keeps the literal. A value the code wrote as a literal stays a literal and
   is counted in the report.
 - **Effect styles.** A box that draws all its shadows through one shadow
-  token (`box-shadow: var(--np-shadow-float)`), alike in both prints, takes
-  the token's effect style (`np/shadow-float`). A shadow the two prints draw
-  differently, or one the code wrote as a literal, stays the node's own
-  effects.
+  token (`box-shadow: var(--np-shadow-float)`) takes the token's effect style
+  in its print (`np/shadow-float`, `np/shadow-float · wire` where the wire
+  print draws it otherwise). A shadow the code wrote as a literal stays the
+  node's own effects.
 - **Aliases.** A token whose value equals the next token in its chains, in a
   print, aliases it there.
-- **The prints.** A variable whose value differs by print carries a switch: a
-  literal or an alias for each print. The plugin's switch sets every switched
-  variable to the active print's value and renames the collection's one mode
-  after it, so the whole file changes print at once and no node is rebound.
-  Where the two prints bind different tokens, or one binds a literal, the node
-  binds a print delta (`print/<part>`) that holds each print's value. A paint
-  that one print lacks is a colour that is transparent in that print.
-- **Shown in one print.** A layer only one print renders binds `visible` to
-  `print/shown-in-design` or `print/shown-in-wire`; one that CSS hides with
-  `visibility: hidden` keeps its space, so it binds its opacity to
-  `print/shown-in-…-opacity` instead and stays in its auto layout.
+- **The prints.** Each route and viewport prints a design frame and a wire
+  frame. A layer only one print renders is printed in that print's frame
+  only; one that CSS hides with `visibility: hidden` keeps its space, so it
+  prints at zero opacity and stays in its auto layout. Nothing switches at
+  runtime: no node is rebound and no variable changes value when a person
+  looks at the other print.
 - **The viewports.** Both viewports show at once, so they cannot share a
   switch. A token that differs by viewport is a pair (`…/wide`, `…/narrow`)
   and the type that differs is a pair of text styles. The 390 frames bind the
   narrow member.
-- **Upgrade.** On a plan with modes the print values become two modes of
-  `Bento` and the viewport pairs a `Viewport` collection; no component
-  changes.
+- **Purity** is direct binding ownership: a design frame or main binds only
+  `Bento` (and `Press` through it), a wire frame or main only `Bento wire`. A
+  `Bento wire` variable may alias its `Bento` twin; that alias is the one
+  crossing between the prints.
+- **Upgrade.** On a plan with modes, `Bento` and `Bento wire` fold into the
+  two modes of one collection: each wire binding moves to its `Bento` twin
+  and each alias between the twins becomes the wire mode's value, and the
+  viewport pairs become a `Viewport` collection. The print axis of the
+  components stays wherever the two prints draw different layers.
 
 ## 7. Components
 
@@ -437,7 +496,15 @@ order so a main may hold instances of the rows before it.
 - **Variants** are the axis values the census sees. A data attribute present
   with no value is `true`. A drawing's glyphs are named by how often they
   print. The viewport is an axis only for a component whose two viewports draw
-  one variant differently.
+  one variant differently. The print is an axis of every component: each
+  variant has a design main bound to `Bento` and a wire main bound to
+  `Bento wire`, and a frame's instances show its print's variants.
+- **Pairs.** An element's design and wire occurrences are one occurrence of
+  the census, paired by the element they print, whose shape is the pair of
+  their shapes. The axes, the derived variants and their bounds are found
+  once on the pairs, so a layer only one print draws is not a variant of its
+  own; each variant then prints a main per print from the pair the variant's
+  modal shape names. A component one print never draws has no main in it.
 - **The main component** of a variant is the shape most of its occurrences
   share. A shape is what an instance cannot override: structure, layout,
   stacking, sizing modes, every fixed size inside the root, and every position
@@ -480,7 +547,7 @@ order so a main may hold instances of the rows before it.
 | Page | Holds |
 | ---- | ----- |
 | Design system | foundations (swatches bound to the variables, type specimens, spacing and radius scales) and the components, atoms first, one Section per kit group |
-| Site | one Section per route group (docs/SITE_BENTO.md §5), each route's 1440 and 390 frames side by side |
+| Site | two blocks apart, Design and Wireframes, each with one Section per route group (docs/SITE_BENTO.md §5) holding each route's 1440 and 390 frames side by side, in that block's print |
 | Reel wireframes | unchanged |
 
 Pages are found by key. On the first run the plugin adopts the file's
@@ -501,7 +568,7 @@ The tolerance is 1 px.
 | F5 | The instances per component equal the census less the reported frames, and none is detached |
 | F6 | Every row's children read right to left in DOM order, and every grid child sits in the column its box gives |
 | F7 | Printing unchanged plans with an unchanged printer changes nothing, against the newest earlier print of the revision by that printer |
-| F8 | The print switch round-trips: wire, then design, restores every alias |
+| F8 | Each print is pure, read from the printed file: no node of a design frame or main, nested instances, overrides, text runs and styles included, binds a `Bento wire` variable, none of a wire frame or main binds a `Bento` one directly, and neither holds a layer only the other print renders |
 | F9 | Before printing, the Figma layout model (§5) finds no drift and no sizing conflict in either print |
 
 ## 10. Setup
@@ -537,3 +604,4 @@ collects the reports and PNGs; `check.mts` judges the newest.
 | codex (gpt-6-astra, read-only) | The pipeline's architecture: the kit table, the plan contract, the plugin as the write path, the prints and viewports under one mode, the first-run preflight | 2026-10-28 | incorporated |
 | codex (gpt-6-astra, read-only) | Layout derivation and token binding (§3.1, §5, §6): margin boxes, auto margins, grids, block flow, anonymous boxes, cascade keywords, tints, effect styles, scrollers at rest | 2026-10-28 | incorporated |
 | codex (gpt-6-astra, read-only) | The component census (§4, §7): effects as overrides, stacking only where ink meets, variants derived from shape and their bounds, nested swap and reset | 2026-10-28 | incorporated |
+| codex (gpt-6-astra, read-only) | Separate prints (§6, §7, §8, F8): twin collections, the print axis, paired occurrences, purity as binding ownership; the fixture backend and the member session (§3.5) | 2026-10-30 | incorporated |
