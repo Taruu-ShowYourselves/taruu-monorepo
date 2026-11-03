@@ -8,12 +8,13 @@
  */
 import type { ComponentSpec, VariantSpec } from '../../plan/schema.mts';
 import { buildMain } from './build.mts';
-import { arrange, draftOn, sectionFor, shelve } from './canvas.mts';
+import { arrange, draftOn, park, removeDrafts, sectionFor, shelve } from './canvas.mts';
+import { pinConstraints } from './constraints.mts';
 import { guard, type Run } from './context.mts';
 import { digestOf } from './digest.mts';
 import { attemptSync } from './failure.mts';
 import type { UnitStatus } from './journal.mts';
-import { carrying, claim, ENTRY, isCopy, KIND, keyOf, mark, printedOnes, read, release, stampId, write } from './keys.mts';
+import { carrying, claim, ENTRY, isCopy, KIND, keyOf, layersUnder, mark, printedOnes, read, release, stampId, write } from './keys.mts';
 import { pageOf, type Role } from './pages.mts';
 import { selfCheck } from './selfcheck.mts';
 import { SETTINGS } from './settings.mts';
@@ -112,7 +113,7 @@ function bindTexts(owner: Root, built: readonly { readonly variant: VariantSpec;
   const defaults = new Map<string, string>();
   const shown: { readonly node: TextNode; readonly text: VariantText }[] = [];
   for (const { variant, main } of built) {
-    const texts = new Map(main.findAll((node) => node.type === 'TEXT').map((node) => [keyOf(node), node] as const));
+    const texts = new Map(layersUnder(main).filter((node) => node.type === 'TEXT').map((node) => [keyOf(node), node] as const));
     for (const text of variant.texts) {
       const node = texts.get(text.part);
       if (node?.type !== 'TEXT') {
@@ -152,7 +153,7 @@ function pruneProperties(owner: Root, mains: readonly ComponentNode[], run: Run,
   const referenced = new Set<string>();
   let slots = 0;
   for (const main of mains) {
-    for (const node of [main, ...main.findAll()]) {
+    for (const node of [main, ...layersUnder(main)]) {
       if (node.type === 'SLOT') slots += 1;
       const references: unknown = node.componentPropertyReferences;
       if (isRecord(references)) for (const value of Object.values(references)) if (typeof value === 'string') referenced.add(value);
@@ -244,7 +245,10 @@ async function printComponent(spec: ComponentSpec, stage: Stage): Promise<UnitSt
   pruneProperties(root, mains, run, spec.key);
   if (root.description !== spec.description) root.description = spec.description;
   write(root, ENTRY.source, JSON.stringify(spec.source));
-  for (const { variant, main } of built) await selfCheck(main, variant.root, spec.key, run);
+  for (const { variant, main } of built) {
+    await selfCheck(main, variant.root, spec.key, run);
+    pinConstraints(main, variant.root, spec.key, run);
+  }
   roots.set(spec.key, root);
   // The old root goes unless it is one of the mains printed now (a lone component of protocol 1 that became a variant).
   const reused = existing?.type === 'COMPONENT' && mains.includes(existing);
@@ -289,27 +293,46 @@ async function pruneComponents(page: PageNode, stage: Stage, units: Units): Prom
   }
 }
 
-/** Prints every component, prunes the ones the plan dropped, and lays the page out by group: the roots the routes instantiate. */
+/** The design system page in order: a section per kit group, side by side, each its roots in rows about as wide as they are tall. */
+function layOut(run: Run, roots: ReadonlyMap<string, Root>): void {
+  const groups = [...new Set(run.bundle.components.map((spec) => spec.group))];
+  const shelves = groups.map((group) => {
+    const nodes = run.bundle.components.flatMap((spec) => {
+      const root = spec.group === group ? roots.get(spec.key) : undefined;
+      return root && !root.removed ? [root] : [];
+    });
+    return { section: groupSection(run, group), rows: shelve(nodes, SETTINGS.gutter) };
+  });
+  arrange(pageOf(run.pages, ROLE), [shelves]);
+}
+
+/** The design system page laid out with the roots it already holds, before any unit builds: a print that stopped left its draft there. */
+export function layOutDesignSystem(run: Run): void {
+  const page = pageOf(run.pages, ROLE);
+  removeDrafts(page);
+  layOut(run, rootsOn(page));
+}
+
+/** Prints every component, prunes the ones the plan dropped, and lays the page out by group as each prints: the roots the routes instantiate. */
 export async function printComponents(run: Run, units: Units): Promise<ReadonlyMap<string, Root>> {
   const page = pageOf(run.pages, ROLE);
   await figma.setCurrentPageAsync(page);
   const draft = draftOn(page, ROLE);
   const stage: Stage = { run, draft, roots: claimRoots(page, run), owners: ownersOf(run.bundle.components) };
   try {
-    for (const spec of run.bundle.components) await units.run('component', spec.key, () => printComponent(spec, stage));
+    for (const spec of run.bundle.components) {
+      const status = await units.run('component', spec.key, () => printComponent(spec, stage));
+      // A component that printed takes its place at once, and the draft moves past the page it grew.
+      if (status === 'built') {
+        layOut(run, stage.roots);
+        park(draft, page);
+      }
+    }
   } finally {
     if (!draft.removed) draft.remove();
   }
   await pruneComponents(page, stage, units);
-  const groups = [...new Set(run.bundle.components.map((spec) => spec.group))];
-  const shelves = groups.map((group) => {
-    const nodes = run.bundle.components.flatMap((spec) => {
-      const root = spec.group === group ? stage.roots.get(spec.key) : undefined;
-      return root && !root.removed ? [root] : [];
-    });
-    return { section: groupSection(run, group), rows: shelve(nodes, SETTINGS.gutter) };
-  });
-  arrange(page, [shelves]);
+  layOut(run, stage.roots);
   figma.commitUndo();
   return stage.roots;
 }

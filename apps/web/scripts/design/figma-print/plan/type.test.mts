@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { TextStyles, type Type } from './type.mts';
+import { strutted, TextStyles, type Type } from './type.mts';
 
 const title: Type = { family: 'Heebo', weight: 700, italic: false, size: 24, lineHeight: 28, letterSpacing: 0 };
 
@@ -32,5 +32,19 @@ describe('text styles', () => {
         ['wire', 'Bento.title · wire', 'wire:--np-size-xl'],
       ]
     );
+  });
+});
+
+describe('the strut', () => {
+  const type = (size: number, lineHeight: number | null): Type => ({ family: 'Assistant', weight: 400, italic: false, size, lineHeight, letterSpacing: 0 });
+
+  it('holds a smaller run at its block line height, as CSS holds every line box', () => {
+    assert.deepEqual(strutted(type(13.33, 19.99), type(16, 24)), type(13.33, 24));
+  });
+
+  it('keeps a run taller than its block, and a normal line height, as they are', () => {
+    assert.deepEqual(strutted(type(20, 30), type(16, 24)), type(20, 30));
+    assert.deepEqual(strutted(type(13.33, null), type(16, 24)), type(13.33, null));
+    assert.deepEqual(strutted(type(13.33, 19.99), type(16, null)), type(13.33, 19.99));
   });
 });

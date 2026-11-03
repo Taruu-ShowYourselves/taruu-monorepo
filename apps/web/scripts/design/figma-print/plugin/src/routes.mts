@@ -8,7 +8,8 @@
  */
 import type { PrintName, RouteSpec } from '../../plan/schema.mts';
 import { fillFrame } from './build.mts';
-import { arrange, draftOn, moveTo, sectionFor, type Shelf } from './canvas.mts';
+import { arrange, draftOn, moveTo, park, removeDrafts, sectionFor, type Shelf } from './canvas.mts';
+import { pinConstraints } from './constraints.mts';
 import { depsOf, printedHash, type Root } from './components.mts';
 import type { Run } from './context.mts';
 import { attempt } from './failure.mts';
@@ -73,6 +74,7 @@ async function printRoute(spec: RouteSpec, stage: Stage): Promise<UnitStatus> {
     throw new Error(filled.error);
   }
   await selfCheck(frame, spec.frame, spec.key, run);
+  pinConstraints(frame, spec.frame, spec.key, run);
   // Marked, stamped and in place at once: the page never holds two frames that print one route.
   mark(frame, { key: spec.key, unit: spec.key, kind: KIND.route });
   stampId(frame);
@@ -83,15 +85,22 @@ async function printRoute(spec: RouteSpec, stage: Stage): Promise<UnitStatus> {
   return 'built';
 }
 
+/** What lays the site page out: the plan, the page, and the route frames it holds by route key. */
+interface Placing {
+  readonly run: Run;
+  readonly page: PageNode;
+  readonly frames: ReadonlyMap<string, FrameNode>;
+}
+
 /** The rows of a group's section in a print's block: one per route, its viewports side by side in plan order, each the print's frame. */
-function shelfOf(print: PrintName, group: string, block: SectionNode, stage: Stage): Shelf {
-  const routes = stage.run.bundle.routes.filter((route) => route.print === print && route.group === group);
-  const viewports = distinct(stage.run.bundle.routes.map((route) => route.viewport));
+function shelfOf(print: PrintName, group: string, block: SectionNode, placing: Placing): Shelf {
+  const routes = placing.run.bundle.routes.filter((route) => route.print === print && route.group === group);
+  const viewports = distinct(placing.run.bundle.routes.map((route) => route.viewport));
   const rows = distinct(routes.map((route) => route.route))
     .map((path) =>
       viewports.flatMap((viewport) => {
         const spec = routes.find((route) => route.route === path && route.viewport === viewport);
-        const frame = spec ? stage.frames.get(spec.key) : undefined;
+        const frame = spec ? placing.frames.get(spec.key) : undefined;
         return frame && !frame.removed ? [frame] : [];
       }),
     )
@@ -100,10 +109,23 @@ function shelfOf(print: PrintName, group: string, block: SectionNode, stage: Sta
 }
 
 /** A print's block: its section, holding a section per route group in plan order, side by side. */
-function blockOf(print: PrintName, stage: Stage): Shelf {
-  const section = sectionFor(stage.page, ROLE, [print], BLOCK_OF[print]);
-  const groups = distinct(stage.run.bundle.routes.filter((route) => route.print === print).map((route) => route.group));
-  return { section, rows: [groups.map((group) => shelfOf(print, group, section, stage))] };
+function blockOf(print: PrintName, placing: Placing): Shelf {
+  const section = sectionFor(placing.page, ROLE, [print], BLOCK_OF[print]);
+  const groups = distinct(placing.run.bundle.routes.filter((route) => route.print === print).map((route) => route.group));
+  return { section, rows: [groups.map((group) => shelfOf(print, group, section, placing))] };
+}
+
+/** The site page in order: the blocks one above the other, in plan order, each a row of its groups' sections. */
+function layOut(placing: Placing): void {
+  const blocks = distinct(placing.run.bundle.routes.map((route) => route.print)).map((print) => blockOf(print, placing));
+  arrange(placing.page, blocks.map((block) => [block]));
+}
+
+/** The site page laid out with the route frames it already holds, before any unit builds: a print that stopped left its frames where they were built. */
+export function layOutSite(run: Run): void {
+  const page = pageOf(run.pages, ROLE);
+  removeDrafts(page);
+  layOut({ run, page, frames: routeFramesOn(page) });
 }
 
 /** Prints every route frame, prunes the ones the plan dropped, and lays the page out by print and group: the frames, by route key. */
@@ -113,7 +135,14 @@ export async function printRoutes(run: Run, roots: ReadonlyMap<string, Root>, un
   const draft = draftOn(page, ROLE);
   const stage: Stage = { run, page, draft, frames: claimFrames(page, run), roots, owners: ownersOf(run.bundle.components) };
   try {
-    for (const spec of run.bundle.routes) await units.run('route', spec.key, () => printRoute(spec, stage));
+    for (const spec of run.bundle.routes) {
+      const status = await units.run('route', spec.key, () => printRoute(spec, stage));
+      // A frame that printed takes its place at once, and the draft moves past the page it grew.
+      if (status === 'built') {
+        layOut(stage);
+        park(draft, page);
+      }
+    }
   } finally {
     if (!draft.removed) draft.remove();
   }
@@ -128,9 +157,7 @@ export async function printRoutes(run: Run, roots: ReadonlyMap<string, Root>, un
       return 'built';
     });
   }
-  // The blocks one above the other, in plan order, each a row of its groups' sections.
-  const blocks = distinct(run.bundle.routes.map((route) => route.print)).map((print) => blockOf(print, stage));
-  arrange(page, blocks.map((block) => [block]));
+  layOut(stage);
   figma.commitUndo();
   return stage.frames;
 }

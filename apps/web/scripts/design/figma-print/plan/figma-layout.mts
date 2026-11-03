@@ -5,17 +5,19 @@
  * measurement; this lays out what it wrote, so a shape whose Figma reading
  * differs from the solve shows as drift before anything prints.
  *
- * Sizes not laid out here are the plan's own: a text, a drawing and an
- * instance are as large as their measured box unless their parent fills them,
- * and a node's size along an axis it neither hugs nor fills is its box. An
- * instance hugs by its main's layout, so its hug is checked there: a main
- * without auto layout, or whose children only fill, gives it nothing to hug.
+ * Sizes not laid out here are given (§5 Leaf sizes): a text, a drawing and an
+ * instance are leaves, as large as their measured box unless their parent
+ * fills them, or as large as Figma printed them when the plugin reads a main
+ * against its print; a node's size along an axis it neither hugs nor fills
+ * is its box. An instance hugs by its main's layout, so its hug is checked
+ * there: a main without auto layout, or whose children only fill, gives it
+ * nothing to hug.
  */
 import type { Box, FrameSpec, LayoutSpec, NodeSpec } from './schema.mts';
 
 type Auto = Extract<LayoutSpec, { readonly mode: 'HORIZONTAL' | 'VERTICAL' }>;
 type Grid = Extract<LayoutSpec, { readonly mode: 'GRID' }>;
-type Size = readonly [number, number];
+export type Size = readonly [number, number];
 type Insets = readonly [number, number, number, number];
 
 /** A node the model places away from its measured box, relative to its parent. */
@@ -57,9 +59,56 @@ const isAuto = (layout: LayoutSpec): layout is Auto => layout.mode === 'HORIZONT
 /** A main component's root by its variant key. */
 export type MainOf = (variant: string) => NodeSpec | undefined;
 
-/** Lays out a root at its own size, and every frame under it. */
+/** What the model is given beyond the plan. */
+export interface ModelOptions {
+  readonly mainOf?: MainOf;
+  /** A leaf's size along the axes its parent does not fill, when it is not its measured box: the size Figma printed it at. */
+  readonly leafSize?: (leaf: NodeSpec) => Size | undefined;
+  /** Whether the root takes its own sizing, hugging what it holds, as a main does; a route frame keeps its box. */
+  readonly rootHugs?: boolean;
+}
+
+/** Where the model puts a node, relative to its parent, and what placed it: its parent's name and layout mode. */
+interface Placement {
+  readonly box: Box;
+  readonly by: string;
+}
+
+/** Where the model puts every node it lays out, and the sizings Figma cannot hold. */
+interface Model {
+  readonly root: Box;
+  readonly placements: ReadonlyMap<NodeSpec, Placement>;
+  readonly conflicts: Conflict[];
+}
+
+/** Lays out a root at its own size, and every frame under it; a node the model puts more than the tolerance from its box is drift. */
 export function layOut(root: FrameSpec, tolerance: number, mainOf: MainOf = () => undefined): Layout {
-  const drift: Drift[] = [];
+  const { placements, conflicts } = model(root, { mainOf });
+  const drift = [...placements].flatMap(([node, { box, by }]): Drift[] =>
+    box.some((value, at) => Math.abs(value - node.box[at]!) > tolerance) ? [{ key: node.key, name: node.name, by, want: node.box, got: box }] : [],
+  );
+  return { drift, conflicts };
+}
+
+/**
+ * Where the model puts every node under a root, by key, relative to the
+ * root's top left, the root included; a node the model does not place (a
+ * slot's content, a hidden layer) is at its box in its parent.
+ */
+export function boxesIn(root: FrameSpec, options: ModelOptions = {}): ReadonlyMap<string, Box> {
+  const { root: rootBox, placements } = model(root, options);
+  const boxes = new Map<string, Box>();
+  const visit = (node: NodeSpec, own: Box, origin: readonly [number, number]): void => {
+    const box: Box = [origin[0] + own[0], origin[1] + own[1], own[2], own[3]];
+    if (!boxes.has(node.key)) boxes.set(node.key, box);
+    if (node.type === 'FRAME') for (const child of node.children) visit(child, placements.get(child)?.box ?? child.box, [box[0], box[1]]);
+  };
+  visit(root, rootBox, [0, 0]);
+  return boxes;
+}
+
+function model(root: FrameSpec, { mainOf = () => undefined, leafSize = () => undefined, rootHugs = false }: ModelOptions): Model {
+  const placements = new Map<NodeSpec, Placement>();
   const conflicts: Conflict[] = [];
   const sizes = new WeakMap<NodeSpec, Size>();
   const inFlow = (frame: FrameSpec): NodeSpec[] => frame.children.filter((child) => child.absolute === undefined && shown(child));
@@ -114,7 +163,7 @@ export function layOut(root: FrameSpec, tolerance: number, mainOf: MainOf = () =
     }
   };
 
-  /** A node's size where its parent does not fill it: hugged, or its box. */
+  /** A node's size where its parent does not fill it: hugged, its leaf size, or its box. */
   function sizeOf(node: NodeSpec): Size {
     const known = sizes.get(node);
     if (known) return known;
@@ -122,14 +171,13 @@ export function layOut(root: FrameSpec, tolerance: number, mainOf: MainOf = () =
     if (node.type === 'FRAME') {
       if (node.layout.mode === 'NONE' && (node.sizing.h === 'HUG' || node.sizing.v === 'HUG')) conflicts.push({ key: node.key, name: node.name, what: 'hug without auto layout' });
       else size = [node.sizing.h === 'HUG' ? hugOf(node, true) : size[0], node.sizing.v === 'HUG' ? hugOf(node, false) : size[1]];
-    } else if (node.type === 'INSTANCE') checkHug(node);
+    } else {
+      if (node.type === 'INSTANCE') checkHug(node);
+      size = leafSize(node) ?? size;
+    }
     sizes.set(node, size);
     return size;
   }
-
-  const check = (node: NodeSpec, got: Box, by: string): void => {
-    if (got.some((value, at) => Math.abs(value - node.box[at]!) > tolerance)) drift.push({ key: node.key, name: node.name, by, want: node.box, got });
-  };
 
   /** Where Figma puts a frame's children at this size, and the same below each. */
   function arrange(frame: FrameSpec, size: Size): void {
@@ -193,12 +241,13 @@ export function layOut(root: FrameSpec, tolerance: number, mainOf: MainOf = () =
       }
     }
     for (const [child, got] of placed) {
-      check(child, got, by);
+      placements.set(child, { box: got, by });
       if (child.type === 'FRAME') arrange(child, [got[2], got[3]]);
       if (child.type === 'INSTANCE') for (const content of Object.values(child.slots ?? {}).flat()) if (content.type === 'FRAME' && shown(content)) arrange(content, [content.box[2], content.box[3]]);
     }
   }
 
-  arrange(root, [root.box[2], root.box[3]]);
-  return { drift, conflicts };
+  const [width, height] = rootHugs ? sizeOf(root) : [root.box[2], root.box[3]];
+  arrange(root, [width, height]);
+  return { root: [0, 0, width, height], placements, conflicts };
 }

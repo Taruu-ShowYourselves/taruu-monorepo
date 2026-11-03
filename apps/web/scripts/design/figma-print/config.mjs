@@ -112,7 +112,7 @@ export const STYLE_PROPS = [
   'flex-direction', 'flex-wrap', 'justify-content', 'align-items', 'align-content', 'align-self', 'justify-items', 'justify-self',
   'flex-grow', 'flex-shrink', 'flex-basis', 'order', 'row-gap', 'column-gap',
   'grid-template-columns', 'grid-template-rows', 'grid-column-start', 'grid-column-end', 'grid-row-start', 'grid-row-end', 'grid-auto-flow',
-  'width', 'height', 'min-width', 'max-width',
+  'width', 'height', 'min-width', 'max-width', 'min-height',
   'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
   'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
   'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',

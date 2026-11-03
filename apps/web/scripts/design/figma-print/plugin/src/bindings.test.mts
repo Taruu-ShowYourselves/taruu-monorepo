@@ -83,7 +83,7 @@ describe('the purity read of a printed unit', () => {
     node(`${DESIGN}/ghost`, { fills: [solid('v:gone')] }),
     node(`${DESIGN}/aside`, { fills: [solid('v:mine')] }),
     node(`${DESIGN}/main/mark`),
-    node(`${DESIGN}/main/mark::before`),
+    node(`${DESIGN}/main/mark/::before`),
     node(`${DESIGN}/main/marker`),
   ];
 
@@ -120,7 +120,7 @@ describe('the purity read of a printed unit', () => {
     const { strays } = await createReader(lookups)({ unit: DESIGN, collection: COLLECTION_OF.design, placement: placed(DESIGN, ['/main/mark']), nodes: design });
     assert.deepEqual(
       strays.map((stray) => stray.node),
-      [`${DESIGN}/main/mark`, `${DESIGN}/main/mark::before`]
+      [`${DESIGN}/main/mark`, `${DESIGN}/main/mark/::before`]
     );
   });
 

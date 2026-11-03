@@ -10,7 +10,7 @@ import { PROTOCOL, type PlanBundle, type PrintReport } from '../../plan/schema.m
 import type { Root } from './components.mts';
 import type { Run } from './context.mts';
 import type { Journal, NodeRecord } from './journal.mts';
-import { ENTRY, keyOf, printedBy, read } from './keys.mts';
+import { ENTRY, exists, keyOf, printedBy, read } from './keys.mts';
 import { isRaw } from './paint.mts';
 import type { PurityRead } from './purity.mts';
 import { absoluteBox, relativeTo } from './selfcheck.mts';
@@ -29,7 +29,7 @@ function ownRaw(node: SceneNode): number {
 /** The raw paints a node prints: its own, and those of every layer under it no keyed node of its unit reports. */
 function rawIn(node: SceneNode, unit: string, root: boolean): number {
   if (!root && read(node, ENTRY.unit) === unit && keyOf(node) !== '') return 0;
-  const below = 'children' in node ? node.children.reduce((sum, child) => sum + rawIn(child, unit, false), 0) : 0;
+  const below = 'children' in node ? node.children.filter(exists).reduce((sum, child) => sum + rawIn(child, unit, false), 0) : 0;
   return ownRaw(node) + below;
 }
 

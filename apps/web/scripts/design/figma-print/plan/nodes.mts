@@ -16,7 +16,7 @@ import { isText, type RawBinding, type RawElement, type RawKid, type RawPrintNod
 import type { Align, Bound, Box, ColorRef, Constraint, EffectSpec, FrameSpec, GridTrack, LayoutSpec, NodeSpec, PaintSpec, Rgba, Sizing, SvgSpec, TextRun, TextSpec, VariableScope, ViewportName } from './schema.mts';
 import type { EffectStyles } from './effects.mts';
 import type { Binder } from './tokens.mts';
-import { type TextStyles, facesOf, sameType, typeOf } from './type.mts';
+import { type TextStyles, facesOf, sameType, strutted, typeOf } from './type.mts';
 
 /** Geometry agreement, in px: a solved position within this of the measured one is the same position. */
 export const FIT = 0.75;
@@ -452,7 +452,7 @@ function textOf(context: PageContext, owner: RawElement, kids: readonly RawKid[]
       if (kid.lead !== undefined) for (const rect of kid.lines) starts.set(rect, rect[1] - kid.lead);
       if (!own && end > start) {
         // A run of the owner's type takes the owner's style, its size binding with it.
-        const runType = typeOf(facts.style, context.faces, facts.node?.face);
+        const runType = strutted(typeOf(facts.style, context.faces, facts.node?.face), baseType);
         const runStyle = context.type.use(runType, localOf(kidPart), context.viewport, sameType(runType, baseType) ? fontSize : undefined);
         const fill = measuredColor(context, facts, 'color', 'TEXT_FILL');
         const sameStyle = runStyle === baseStyle;
@@ -513,6 +513,7 @@ function textOf(context: PageContext, owner: RawElement, kids: readonly RawKid[]
 
   let box: Box;
   let resize: TextSpec['resize'];
+  let minHeight: number | undefined;
   // A box that shrinks to its one line hugs it; a wider box keeps its width and its alignment holds the edge.
   const tight = block !== null && block[2] - ink[2] <= Math.max(2, ink[2] * 0.02);
   // An ellipsis cuts only a line wider than its box; a line that fits is as wide as it reads.
@@ -526,6 +527,8 @@ function textOf(context: PageContext, owner: RawElement, kids: readonly RawKid[]
   } else if (block) {
     box = block;
     resize = 'HEIGHT';
+    // A box CSS holds taller than its lines keeps that height only as a minimum: it still grows with more lines.
+    if (px(style['min-height']) > 0 && block[3] > height + FIT) minHeight = block[3];
   } else if (span) {
     box = [span[0], top, span[1] - span[0], height];
     resize = 'HEIGHT';
@@ -562,6 +565,7 @@ function textOf(context: PageContext, owner: RawElement, kids: readonly RawKid[]
     lines: lineCount,
     ...(characterRuns.length > 0 ? { runs: characterRuns } : {}),
     ...(maxLines ? { maxLines } : {}),
+    ...(minHeight === undefined ? {} : { minHeight }),
     ...(part ? { part } : {}),
   };
   return { spec, behind };
@@ -1719,7 +1723,7 @@ function pseudoOf(context: PageContext, element: RawElement, key: string): { rea
   return (context.page.pseudo[element.id] ?? []).flatMap((pseudo) => {
     if (pseudo.box[2] <= 0 || pseudo.box[3] <= 0) return [];
     const facts: Facts = { node: { s: -1, bind: pseudo.bind }, style: pseudo.style };
-    const pseudoKey = `${key}::${pseudo.kind}`;
+    const pseudoKey = `${key}/::${pseudo.kind}`;
     const paints = paintsOf(context, facts, pseudo.box, pseudoKey);
     // The text Chrome laid out, not the computed `content`: that keeps alt text (`"+" / ""`) and leaves a counter or an attribute unresolved.
     const content = pseudo.text ?? '';

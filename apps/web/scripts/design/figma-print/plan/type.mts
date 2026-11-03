@@ -83,6 +83,16 @@ const keyOf = (type: Type): string =>
 /** Whether two runs print one type, so one style holds both. */
 export const sameType = (a: Type, b: Type): boolean => keyOf(a) === keyOf(b);
 
+/**
+ * A run's type in its block's lines. CSS holds every line box at least as
+ * tall as the block's line height (the strut), and Figma sets a line by its
+ * characters' own line heights, so a run takes the larger: a line the block's
+ * own characters share is as tall as before, and a line of the run alone is
+ * as tall as CSS makes it.
+ */
+export const strutted = (run: Type, block: Type): Type =>
+  run.lineHeight !== null && block.lineHeight !== null && block.lineHeight > run.lineHeight ? { ...run, lineHeight: block.lineHeight } : run;
+
 export class TextStyles {
   private readonly styles = new Map<string, { type: Type; names: Map<string, number>; viewports: Set<ViewportName>; fontSize?: string }>();
 

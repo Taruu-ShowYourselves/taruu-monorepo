@@ -106,41 +106,21 @@ export function fixAxes(node: Built, axes: Axes, spec: NodeSpec, run: Run): void
   if (axes.v && node.layoutSizingVertical !== 'FIXED') guard(run, spec.key, 'fixed height', () => (node.layoutSizingVertical = 'FIXED'));
 }
 
-function setTracks(read: () => GridTrackSize[], write: (sizes: GridTrackSize[]) => void, tracks: readonly GridTrack[]): void {
-  const sizes = read();
-  tracks.forEach((track, at) => {
-    const size = sizes[at];
-    if (!size) return;
-    if (size.type !== track.type) size.type = track.type;
-    if (track.type !== 'HUG' && size.value !== track.value) size.value = track.value;
-  });
-  const now = read();
-  const held = tracks.every((track, at) => {
-    const size = now[at];
-    return size?.type === track.type && (track.type === 'HUG' || samePx(size.value ?? Number.NaN, track.value));
-  });
-  if (!held) write(tracks.map((track): GridTrackSize => (track.type === 'HUG' ? { type: 'HUG' } : { type: track.type, value: track.value })));
-}
+/**
+ * A grid axis's tracks as Figma takes them, written whole. Figma hands each
+ * track back as a live object, and every read or write through one spends a
+ * callback id of the plugin's, of which a print of the whole site runs out,
+ * so no track is ever read back or written one field at a time.
+ */
+const trackSizes = (tracks: readonly GridTrack[]): GridTrackSize[] => tracks.map((track): GridTrackSize => (track.type === 'HUG' ? { type: 'HUG' } : { type: track.type, value: track.value }));
 
 /** A grid's track counts and tracks as the plan gives them; a count Figma refuses is in the journal. */
 function applyTracks(frame: Container, layout: Grid, run: Run, key: string): void {
   const [columns, rows] = [Math.max(1, layout.cols.length), Math.max(1, layout.rows.length)];
   if (frame.gridColumnCount !== columns) guard(run, key, `grid column count ${String(columns)}`, () => (frame.gridColumnCount = columns));
   if (frame.gridRowCount !== rows) guard(run, key, `grid row count ${String(rows)}`, () => (frame.gridRowCount = rows));
-  guard(run, key, 'grid columns', () => {
-    setTracks(
-      () => frame.gridColumnSizes,
-      (sizes) => (frame.gridColumnSizes = sizes),
-      layout.cols,
-    );
-  });
-  guard(run, key, 'grid rows', () => {
-    setTracks(
-      () => frame.gridRowSizes,
-      (sizes) => (frame.gridRowSizes = sizes),
-      layout.rows,
-    );
-  });
+  if (layout.cols.length > 0) guard(run, key, 'grid columns', () => (frame.gridColumnSizes = trackSizes(layout.cols)));
+  if (layout.rows.length > 0) guard(run, key, 'grid rows', () => (frame.gridRowSizes = trackSizes(layout.rows)));
 }
 
 function applyGrid(frame: Container, layout: Grid, run: Run, key: string): void {
@@ -220,7 +200,9 @@ export function placeIn(parent: Container, child: Built, spec: NodeSpec, run: Ru
   if (!flowing || absolute) {
     child.x = xIn(child, spec.box, shareOf(child, spec));
     child.y = spec.box[1];
-    if (absolute) guard(run, key, 'constraints', () => (child.constraints = { horizontal: absolute.h, vertical: absolute.v }));
+    // Its constraints wait for the unit to settle (constraints.mts): a parent resized meanwhile would stretch it.
+    // Out of the flow a text takes no minimum, so the height CSS holds it at is fixed.
+    if (child.type === 'TEXT' && spec.type === 'TEXT' && spec.minHeight !== undefined) guard(run, key, 'minimum height', () => holdHeight(child, spec.box[3]));
     return;
   }
   if (parent.layoutMode === 'GRID' && grid) {
@@ -235,6 +217,16 @@ export function placeIn(parent: Container, child: Built, spec: NodeSpec, run: Ru
   }
   if (spec.sizing.h === 'FILL') guard(run, key, 'fill width', () => (child.layoutSizingHorizontal = 'FILL'));
   if (spec.sizing.v === 'FILL') guard(run, key, 'fill height', () => (child.layoutSizingVertical = 'FILL'));
+  // In the flow a text keeps the height CSS holds it at as a minimum, so more lines still grow it.
+  const { minHeight } = spec.type === 'TEXT' ? spec : {};
+  if (minHeight !== undefined) guard(run, key, 'minimum height', () => (child.minHeight = minHeight));
+}
+
+/** A text held at a height: a fixed box at its width, the lines inside it. */
+function holdHeight(text: TextNode, height: number): void {
+  const { width } = text;
+  text.textAutoResize = 'NONE';
+  resizeTo(text, width, height);
 }
 
 /**

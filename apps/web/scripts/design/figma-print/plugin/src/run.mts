@@ -9,7 +9,7 @@
 import { err, ok, type Result } from 'neverthrow';
 import type { FontNeed, PlanBundle, PrintReport } from '../../plan/schema.mts';
 import { heldColorsOf } from './colors.mts';
-import { printComponents, rootsOn, type Root } from './components.mts';
+import { layOutDesignSystem, printComponents, rootsOn, type Root } from './components.mts';
 import { createLibrary, type Run } from './context.mts';
 import { attempt, attemptSync } from './failure.mts';
 import { loadFonts, type FontBook } from './fonts.mts';
@@ -19,7 +19,7 @@ import { createMains } from './mains.mts';
 import { pageOf, preparePages, type Pages } from './pages.mts';
 import { readPurity, type PurityRead } from './purity.mts';
 import { collectNodes, NOTHING_READ, reportOf, type Read } from './report.mts';
-import { printRoutes, routeFramesOn } from './routes.mts';
+import { layOutSite, printRoutes, routeFramesOn } from './routes.mts';
 import { createSlicer, type YieldToEditor } from './slice.mts';
 import { variableSpecsOf } from './specs.mts';
 import { printEffectStyles, printTextStyles } from './styles.mts';
@@ -176,6 +176,14 @@ export async function printPlan(bundle: PlanBundle, progress: Progress, yieldToE
     textStyleSpecs: new Map(bundle.textStyles.map((style) => [style.key, style] as const)),
     mains: createMains(pageOf(pages, 'design-system')),
   };
+
+  // Both pages in order before any unit builds: a print that stopped left its units where they were built.
+  const laid = attemptSync(() => {
+    layOutDesignSystem(run);
+    layOutSite(run);
+  });
+  if (laid.isErr()) journal.error(bundle.file.fileKey, `the pages could not be laid out: ${laid.error}`);
+  figma.commitUndo();
 
   const { roots, frames } = await attempt(() => printStages(run, units)).match(
     (printing) => printing,

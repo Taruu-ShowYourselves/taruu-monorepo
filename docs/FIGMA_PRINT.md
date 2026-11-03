@@ -196,7 +196,10 @@ them (`reports.mts`).
   one token is one variable or style everywhere.
 - **Route plans.** Every node carries a stable key built from the route, the
   viewport, the sheet, the tile area, the kit part and its ordinal, never a
-  DOM path. Layout is derived by §4 and §5. Each node keeps its measured box,
+  DOM path. A key is a path: a node's key is its parent's and one segment
+  more, with `/` between them, so a unit's nodes are the keys under its root's;
+  a painting pseudo-element is the segment `::before` or `::after` under its
+  element. Layout is derived by §4 and §5. Each node keeps its measured box,
   which the plugin checks against.
 - **Components** (§7) come from the kit table and the census of every planned
   route.
@@ -260,8 +263,15 @@ the network. Hot reload restarts the plugin whenever the bundle is rebuilt.
    parent whose children still miss becomes a frame with its children at
    their measured offsets, in the paint order its layout gave them. A main
    component keeps its sizing modes and layout, which every instance
-   inherits: what still misses there is an error, so the component prints
-   again. Each fallback is reported with its key.
+   inherits, so a label a person edits still grows its box. Its misses are
+   read against the layout model (§5) run on the sizes Figma gave its leaves:
+   a node within the tolerance of that box misses its measured one only by
+   what Figma's text metrics move, and is reported as a fallback with both
+   boxes; a node off it is a layout the print got wrong, an error, so the
+   component prints again. An absolute layer's constraints are written once
+   its unit has settled: Figma applies a constraint whenever the parent
+   resizes, and a print resizes parents as tracks settle, fills resolve and
+   the self-check fixes lengths. Each fallback is reported with its key.
 5. **Report.** The report (the printer's stamp, keys, boxes, fallbacks,
    missing fonts, throws) shows in the plugin's panel, and goes to the receiver with a PNG of each
    route frame when the receiver is reachable. Each step also goes to the
@@ -476,12 +486,16 @@ its solve is caught before anything prints.
   the width its formatting context gives it: a block's content width, or a
   stretching flex column's; in a flex row, the one text that soft-wrapped
   spans the free space between its neighbours, while a forced break, or two
-  texts that wrapped, keep their measured widths.
+  texts that wrapped, keep their measured widths. A run takes at least its
+  block's line height: CSS holds every line box at least that tall (the
+  strut), and Figma sets a line by its characters' own line heights.
 - **Text boxes.** A text sits on its line box (§3.1). A single line that its
   box shrinks to hugs its width; a wider box keeps its width and its alignment
   holds the edge; a wrapping text has its measured width and grows in height;
-  a text its parent stretches wraps at the parent's width. An ellipsis
-  truncates only a line wider than its box.
+  a text its parent stretches wraps at the parent's width. A text CSS holds
+  taller than its lines (`min-height`) keeps that height as its minimum, so
+  more lines still grow it. An ellipsis truncates only a line
+  wider than its box.
 - **Strokes.** A border takes layout space, as CSS lays it out
   (`strokesIncludedInLayout`), in both prints when either draws it; a ring
   drawn from a box-shadow, the wire print's edge, does not.
@@ -490,6 +504,15 @@ its solve is caught before anything prints.
   a hugging axis keeps its measured size on it.
 - **Prints.** An element only the wire print renders is laid out by the wire
   print's style.
+- **Leaf sizes.** The model lays out frames; a text, a drawing and an
+  instance are leaves, whose size along an axis their parent does not fill
+  is given. Before printing it is the measured box, so drift is a layout the
+  planner wrote wrong. After a main prints, it is the box Figma gave the leaf:
+  Figma sizes an auto-resized text to whole pixels on each axis it resizes,
+  and draws a face with its own glyph metrics, so a hugging ancestor and its
+  siblings move by what their leaves do. The model run on those sizes, with a
+  hugging root at its hugged size, is where Figma's layout puts every node of
+  the main; the self-check reads the main against it (§3.3).
 
 The plugin's self-check (§3.3) catches what font metrics move.
 
@@ -617,6 +640,13 @@ order so a main may hold instances of the rows before it.
 | Site | two blocks apart, Design and Wireframes, each with one Section per route group (docs/SITE_BENTO.md §5) holding each route's 1440 and 390 frames side by side, in that block's print |
 | Reel wireframes | unchanged |
 
+Every unit takes its place as it prints. Once preflight has the pages, the
+print removes any draft a stopped print left and lays both pages out with
+what they already hold; then each unit that builds a component or a route
+frame is laid out at once, and the draft moves past the page's content. A
+print that stops therefore leaves both pages in order, and nothing waits for
+the last unit to be put where it belongs.
+
 Pages are found by key. On the first run the plugin adopts the file's
 existing pages by the ids in its config and keys them. Frames from earlier
 captures carry no key, so the plugin never deletes them; its panel lists them
@@ -630,7 +660,7 @@ The tolerance is 1 px.
 | -- | ----- |
 | F1 | Every plan key is printed exactly once, and no generated frame holds a keyed node its plan does not name |
 | F2 | Every sheet, tile and instance lies within the tolerance of its measured box, relative to its route frame, at both viewports |
-| F3 | Every text node has its measured line count and lies within the tolerance of its measured width |
+| F3 | Every text node has its measured line count, as Figma set its lines at its width, and lies within the tolerance of its measured width; a single line Figma's metrics set wider keeps the edge that holds its box within the tolerance of the measured one (§3.3) |
 | F4 | No fill, stroke or text colour is a raw value unless the plan marks it as measured-only, and every text node carries a text style |
 | F5 | The instances per component equal the census less the reported frames, and none is detached |
 | F6 | Every row's children read right to left in DOM order, and every grid child sits in the column its box gives |
@@ -685,3 +715,4 @@ collects the reports and PNGs; `check.mts` judges the newest.
 | codex (gpt-6-astra, read-only) | Layout derivation and token binding (§3.1, §5, §6): margin boxes, auto margins, grids, block flow, anonymous boxes, cascade keywords, tints, effect styles, scrollers at rest | 2026-10-28 | incorporated |
 | codex (gpt-6-astra, read-only) | The component census (§4, §7): effects as overrides, stacking only where ink meets, variants derived from shape and their bounds, nested swap and reset | 2026-10-28 | incorporated |
 | codex (gpt-6-astra, read-only) | Separate prints (§6, §7, §8, F8): twin collections, the print axis, paired occurrences, purity as binding ownership; the fixture backend and the member session (§3.5) | 2026-10-30 | incorporated |
+| codex (gpt-6-astra, read-only) | Mains against Figma's text metrics (§3.3, §5): whole-pixel auto-resized texts, mains read against the model on printed leaf sizes, text minimum heights | 2026-11-03 | incorporated |

@@ -34,13 +34,23 @@ export function sectionFor(parent: PageNode | SectionNode, role: Role, path: rea
   return section;
 }
 
-/** The x past everything on a page: where a print builds, out of the way. */
+const isDraft = (node: SceneNode): boolean => read(node, ENTRY.kind) === KIND.draft;
+
+/** The x past everything on a page but its drafts: where a print builds, out of the way. */
 export function clearX(page: PageNode): number {
-  const rights = page.children.map((node) => {
-    const [x, , width] = absoluteBox(node);
-    return x + width;
-  });
+  const rights = page.children
+    .filter((node) => !isDraft(node))
+    .map((node) => {
+      const [x, , width] = absoluteBox(node);
+      return x + width;
+    });
   return rights.length === 0 ? 0 : Math.max(...rights) + SETTINGS.gutter;
+}
+
+/** Moves a draft past its page's content, which a layout of the page may have grown into. */
+export function park(draft: FrameNode, page: PageNode): void {
+  draft.x = clearX(page);
+  draft.y = 0;
 }
 
 /** Removes the drafts on a page, and all they hold: one is left only by a print that stopped while it built. */
@@ -58,15 +68,13 @@ export function removeDrafts(page: PageNode): void {
  */
 export function draftOn(page: PageNode, role: Role): FrameNode {
   removeDrafts(page);
-  const x = clearX(page);
   const draft = figma.createFrame();
   page.appendChild(draft);
   mark(draft, { key: `draft:${role}`, kind: KIND.draft });
   draft.name = KIND.draft;
   draft.fills = [];
   draft.clipsContent = false;
-  draft.x = x;
-  draft.y = 0;
+  park(draft, page);
   return draft;
 }
 
@@ -171,9 +179,12 @@ function place(shelf: Shelf, left: number, top: number): void {
 /** A shelf's section and every section inside it. */
 const sectionsOf = (shelf: Shelf): readonly SectionNode[] => [shelf.section, ...shelf.rows.flat().filter(isShelf).flatMap(sectionsOf)];
 
+/** The sections under a parent, each before the ones it holds: Figma nests a section only in a page or a section, so no frame is walked. */
+const sectionTree = (parent: PageNode | SectionNode): readonly SectionNode[] => parent.children.filter(isSection).flatMap((section) => [section, ...sectionTree(section)]);
+
 /** Keyed sections no shelf names, at any depth: removed, the innermost first, once nothing is left in them; kept while a person's nodes are. */
 function pruneSections(page: PageNode, kept: ReadonlySet<SectionNode>): void {
-  for (const section of page.findAllWithCriteria({ types: ['SECTION'] }).reverse()) {
+  for (const section of [...sectionTree(page)].reverse()) {
     if (section.removed || !isKeyed(section) || kept.has(section) || section.children.length > 0) continue;
     section.remove();
   }
@@ -183,14 +194,15 @@ function pruneSections(page: PageNode, kept: ReadonlySet<SectionNode>): void {
  * Lays the shelves out on their page, each section sized to what it holds.
  * Every shelved node is gathered into its section first, and the keyed
  * sections no shelf names are pruned once that empties them; the rows then
- * go below whatever the page still holds besides the shelves, so a stale
- * section a person's node keeps never lies under a new one.
+ * go below whatever the page still holds besides the shelves and its draft,
+ * so a stale section a person's node keeps never lies under a new one. It
+ * runs between units, so a print that stops leaves the page in order.
  */
 export function arrange(page: PageNode, rows: readonly (readonly Shelf[])[]): void {
   const shelves = rows.flat();
   gather(rows, page);
   pruneSections(page, new Set(shelves.flatMap(sectionsOf)));
   const placed = new Set<SceneNode>(shelves.map((shelf) => shelf.section));
-  const others = boundsOf(page.children.filter((node) => !placed.has(node)));
+  const others = boundsOf(page.children.filter((node) => !placed.has(node) && !isDraft(node)));
   placeRows(rows, others ? others[0] : 0, others ? others[1] + others[3] + SETTINGS.gutter : 0);
 }

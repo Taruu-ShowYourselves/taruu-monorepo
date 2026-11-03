@@ -245,6 +245,25 @@ describe('F3, text at its measured width and line count', () => {
     assert.equal(run(textLine, bundleOf(route), reportOf([at(route), at(two, { box: [0, 0, 302, 48] })])).status, 'FAIL');
   });
 
+  it('passes a single line Figma sets wider on the edge that holds it, and fails one moved off its edges', () => {
+    const line = text(`${ROUTE}/label`, [100, 0, 60, 24], { resize: 'WIDTH_AND_HEIGHT' });
+    const bundle = bundleOf(frame(ROUTE, [0, 0, 400, 400], [line]));
+    const at400 = frame(ROUTE, [0, 0, 400, 400], [line]);
+    assert.equal(run(textLine, bundle, reportOf([at(at400), at(line, { box: [97, 0, 63, 24] })])).status, 'PASS');
+    assert.equal(run(textLine, bundle, reportOf([at(at400), at(line, { box: [110, 0, 64, 24] })])).status, 'FAIL');
+  });
+
+  it('reads the lines of a text held at a height from the height they took', () => {
+    const held = reportOf([at(route), at(two)], { fallbacks: [{ key: two.key, from: 'HEIGHT', to: 'NONE 300 x 48', miss: 24, linesHeight: 72 }] });
+    assert.equal(run(textLine, bundleOf(route), held).status, 'FAIL');
+  });
+
+  it('reads a text held at its minimum height by its own lines', () => {
+    const tall = text(`${ROUTE}/title`, [0, 0, 300, 48], { resize: 'HEIGHT', minHeight: 48 });
+    const titled = frame(ROUTE, [0, 0, 400, 400], [tall]);
+    assert.equal(run(textLine, bundleOf(titled), reportOf(all(titled, tall))).status, 'PASS');
+  });
+
   it('reads a normal line height as 1.2 times the size', () => {
     const small = text(`${ROUTE}/note`, [0, 0, 100, 24], { style: 'note', lines: 2 });
     const bundle = bundleOf(frame(ROUTE, [0, 0, 400, 400], [small]), {

@@ -216,7 +216,7 @@ export function shapeOf(spec: NodeSpec, root: boolean, free: boolean, container:
       if (container && root) return ['C', paintShape(spec)];
       return ['F', where, size, layoutShape(spec), paintShape(spec), spec.slot ?? false, spec.children.map((child) => shapeOf(child, false, spec.layout.mode === 'NONE', false))];
     case 'TEXT':
-      return ['T', where, size, spec.style, spec.align, spec.resize, spec.maxLines ?? null, (spec.runs ?? []).map((run) => run.style ?? null)];
+      return ['T', where, size, spec.style, spec.align, spec.resize, spec.maxLines ?? null, spec.minHeight ?? null, (spec.runs ?? []).map((run) => run.style ?? null)];
     case 'SVG':
       return ['S', where, size, glyphOf(spec.svg)];
     case 'INSTANCE':

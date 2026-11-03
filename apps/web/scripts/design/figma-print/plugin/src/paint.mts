@@ -8,6 +8,7 @@
 import type { ColorRef, EffectSpec, PaintSpec } from '../../plan/schema.mts';
 import { paintHexOf, rgbaHexOf, rgbaOf, rgbOf, tintedHexOf } from './colors.mts';
 import { guard, variableOf, type Run } from './context.mts';
+import { layersUnder } from './keys.mts';
 
 export function solidOf(ref: ColorRef, run: Run, needer: string): SolidPaint {
   const variable = ref.variable === undefined ? null : variableOf(run, ref.variable, needer);
@@ -99,7 +100,7 @@ export function repaintTree(root: SceneNode, swap: (paint: Paint) => Paint): voi
     const next = paints.map(swap);
     return next.some((paint, at) => paint !== paints[at]) ? next : null;
   };
-  for (const node of [root, ...('findAll' in root ? root.findAll() : [])]) {
+  for (const node of [root, ...('findAll' in root ? layersUnder(root) : [])]) {
     if ('fills' in node && typeof node.fills !== 'symbol') {
       const fills = repainted(node.fills);
       if (fills) node.fills = fills;

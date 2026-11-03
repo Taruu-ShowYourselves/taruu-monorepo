@@ -14,7 +14,7 @@ import type { Root } from './components.mts';
 import type { Run } from './context.mts';
 import { attempt } from './failure.mts';
 import type { Impurity, Stray } from './journal.mts';
-import { keyOf } from './keys.mts';
+import { keyOf, layersUnder } from './keys.mts';
 
 /** What the purity read found, and the units it read in full. */
 export interface PurityRead {
@@ -101,7 +101,7 @@ export async function readPurity(run: Run, frames: ReadonlyMap<string, FrameNode
     }
     const whole = await attempt(async () => {
       const results: UnitRead[] = [];
-      for (const { root, print, placement } of found.parts) results.push(await readUnit({ unit, collection: COLLECTION_OF[print], placement, nodes: [root, ...root.findAll()] }));
+      for (const { root, print, placement } of found.parts) results.push(await readUnit({ unit, collection: COLLECTION_OF[print], placement, nodes: [root, ...layersUnder(root)] }));
       return results;
     });
     if (whole.isErr()) {

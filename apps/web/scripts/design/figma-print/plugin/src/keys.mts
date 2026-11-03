@@ -4,6 +4,7 @@
  * data, so a rebuild finds it again. A node without a key belongs to a
  * person and is never touched.
  */
+import { attemptSync } from './failure.mts';
 import { SETTINGS } from './settings.mts';
 
 /** The shared plugin data entries the plugin writes. */
@@ -84,9 +85,34 @@ export function mark(holder: Holder, { key, unit, kind, part, role }: Mark): voi
   if (role !== undefined) write(holder, ENTRY.role, role);
 }
 
-/** Every node under a root that carries an entry, at any depth, instance layers included. */
+/**
+ * Whether a layer can be read. Once a main changes, an instance can still
+ * list a layer of the main it showed before, and Figma's index of plugin data
+ * can still name it, but Figma refuses every read of it: such a layer is not
+ * in the file, and no walk of the file meets it.
+ */
+export const exists = (node: SceneNode): boolean => attemptSync(() => !node.removed && typeof read(node, ENTRY.key) === 'string').unwrapOr(false);
+
+/** The layers under a root that exist, at any depth, instance layers included. */
+export const layersUnder = (root: ChildrenMixin): SceneNode[] => root.findAll(exists);
+
+/** Whether a node exists and holds the entry it was found by. */
+const holds = (node: SceneNode, entry: Entry): boolean => exists(node) && read(node, entry) !== '';
+
+/**
+ * Every node under a root that carries an entry, at any depth, instance
+ * layers included. The plugin data index answers at once, but once a main
+ * changes it can name a layer its instances no longer have, or refuse the
+ * query: such a layer is dropped, and a refused query walks the tree, which
+ * holds only layers that exist.
+ */
 export const carrying = (root: ChildrenMixin, entry: Entry): SceneNode[] =>
-  root.findAllWithCriteria({ sharedPluginData: { namespace: SETTINGS.namespace, keys: [entry] } });
+  attemptSync((): SceneNode[] => root.findAllWithCriteria({ sharedPluginData: { namespace: SETTINGS.namespace, keys: [entry] } }))
+    .match(
+      (found) => found,
+      () => layersUnder(root),
+    )
+    .filter((node) => holds(node, entry));
 
 /** The nodes under a root, and the root itself, that a unit printed. */
 export function printedBy(root: SceneNode & ChildrenMixin, unit: string): readonly SceneNode[] {

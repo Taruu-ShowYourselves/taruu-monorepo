@@ -4,8 +4,8 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { layOut } from './figma-layout.mts';
-import type { Bound, Box, FrameSpec, LayoutSpec, NodeSpec, Sizing } from './schema.mts';
+import { boxesIn, layOut } from './figma-layout.mts';
+import type { Bound, Box, FrameSpec, LayoutSpec, NodeSpec, Sizing, TextSpec } from './schema.mts';
 
 const b = (value: number): Bound => ({ value });
 const FIXED = { h: 'FIXED', v: 'FIXED' } as const;
@@ -118,5 +118,47 @@ describe('grids', () => {
       { ...leaf('b', [100, 0, 300, 50], { h: 'FILL', v: 'FIXED' }), grid: { row: 0, col: 1, rowSpan: 1, colSpan: 1, h: 'MIN', v: 'MIN' } },
     ] as NodeSpec[];
     assert.deepEqual(drifted(grid(flex, 0, kids)), []);
+  });
+});
+
+describe('leaf sizes', () => {
+  const text = (key: string, box: Box): TextSpec => ({
+    type: 'TEXT',
+    key,
+    name: key,
+    box,
+    abs: box,
+    sizing: { h: 'HUG', v: 'HUG' },
+    characters: key,
+    style: 'type|Assistant|600|n|13.33|19.99|0||',
+    fills: [],
+    align: 'RIGHT',
+    resize: 'WIDTH_AND_HEIGHT',
+    lines: 1,
+  });
+  // A button that hugs an arrow and a label, packed from its right edge, as the site's call to action is.
+  const button = (): FrameSpec =>
+    frame('cta', [0, 0, 130.3125, 44], auto('HORIZONTAL', { padding: [b(0), b(20), b(0), b(20)], gap: b(8), primary: 'CENTER', counter: 'CENTER' }), [text('cta/arrow', [20, 12, 12.375, 20]), text('cta/label', [40.375, 12, 69.9375, 20])], {
+      h: 'HUG',
+      v: 'FIXED',
+    });
+
+  it('lays a main out at its measured boxes when no leaf size is given', () => {
+    const boxes = boxesIn(button(), { rootHugs: true });
+    assert.deepEqual(boxes.get('cta'), [0, 0, 130.3125, 44]);
+    assert.deepEqual(boxes.get('cta/label'), [40.375, 12, 69.9375, 20]);
+  });
+
+  it('moves a hugging root and the siblings of a leaf by the size Figma printed it at', () => {
+    const printed = new Map<string, readonly [number, number]>([['cta/arrow', [14, 20]], ['cta/label', [70, 20]]]);
+    const boxes = boxesIn(button(), { rootHugs: true, leafSize: (leaf) => printed.get(leaf.key) });
+    assert.deepEqual(boxes.get('cta'), [0, 0, 132, 44]);
+    assert.deepEqual(boxes.get('cta/arrow'), [20, 12, 14, 20]);
+    assert.deepEqual(boxes.get('cta/label'), [42, 12, 70, 20]);
+  });
+
+  it('keeps a route frame at its box, whatever its leaves print at', () => {
+    const boxes = boxesIn(button(), { leafSize: () => [100, 20] });
+    assert.deepEqual(boxes.get('cta'), [0, 0, 130.3125, 44]);
   });
 });

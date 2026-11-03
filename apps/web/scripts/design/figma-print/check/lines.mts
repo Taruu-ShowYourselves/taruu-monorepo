@@ -41,7 +41,7 @@ export const FIRST = 10;
 export const TITLES: Readonly<Record<LineId, string>> = {
   F1: 'Every plan key is printed exactly once, and the report names no key the plan does not',
   F2: 'Every sheet, tile and instance lies within the tolerance of its measured box',
-  F3: 'Every text node has its measured width and line count',
+  F3: 'Every text node has its measured line count and width, a single line Figma sets wider on the edge that holds it',
   F4: 'No paint is raw unless the plan measured its colour, and every text node carries its text style',
   F5: 'The instances per variant equal the census less the reported frames, and none is detached',
   F6: 'Every row reads left to right in plan order, and every grid child sits in its cell',
@@ -212,21 +212,31 @@ export function boxesLine({ plan, printed, tolerance }: Context): Line {
 
 // ---------------------------------------------------------------- F3
 
-export function textLine({ bundle, plan, printed, tolerance }: Context): Line {
+/** How far the nearest of a box's edges, or its centre, is from the same edge of another. */
+const edgeMiss = (a: Box, b: Box): number => Math.min(Math.abs(a[0] - b[0]), Math.abs(a[0] + a[2] - b[0] - b[2]), Math.abs(a[0] + a[2] / 2 - b[0] - b[2] / 2));
+
+export function textLine({ bundle, report, plan, printed, tolerance }: Context): Line {
   const styles = new Map(bundle.textStyles.map((style) => [style.key, style] as const));
+  const linesHeld = new Map(report.fallbacks.flatMap((fallback) => (fallback.linesHeight === undefined ? [] : [[fallback.key, fallback.linesHeight] as const])));
+  let wider = 0;
   const result = tally(entriesOf(plan).filter(isTextEntry), printed, ({ node: text }, shown) => {
     const style = styles.get(text.style);
     if (!style) return { unprovable: `its style ${text.style} is not in the plan` };
     const lineHeight = style.lineHeight ?? style.size * NORMAL_LINE_HEIGHT;
     if (!(lineHeight > 0)) return { unprovable: `its style ${style.name} has no line height` };
-    const lines = Math.round(shown.box[3] / lineHeight);
+    // A text held at a height shows its lines by the height they took before (the self-check's), or by its minimum.
+    const minimum = text.minHeight !== undefined && within(Math.abs(shown.box[3] - text.minHeight), tolerance) && text.lines * lineHeight <= text.minHeight + tolerance;
+    const lines = Math.round((linesHeld.get(text.key) ?? (minimum ? text.lines * lineHeight : shown.box[3])) / lineHeight);
+    // A single line Figma sets wider keeps its line, the edge that holds its box on the measured one (§3.3).
+    const line = text.resize === 'WIDTH_AND_HEIGHT' && shown.box[2] > text.abs[2] && within(edgeMiss(shown.box, text.abs), tolerance);
+    if (line && !within(shown.box[2] - text.abs[2], tolerance)) wider += 1;
     const misses = [
-      ...(within(Math.abs(shown.box[2] - text.abs[2]), tolerance) ? [] : [`${px(shown.box[2])} wide for ${px(text.abs[2])}`]),
+      ...(line || within(Math.abs(shown.box[2] - text.abs[2]), tolerance) ? [] : [`${px(shown.box[2])} wide for ${px(text.abs[2])}`]),
       ...(lines === text.lines ? [] : [`${lines} lines for ${text.lines}`]),
     ];
     return misses.length === 0 ? 'ok' : { miss: misses.join(', ') };
   });
-  const headline = `${result.compared} of ${result.subjects} text nodes compared, ${result.compared - result.misses.length} at their measured width and line count`;
+  const headline = `${result.compared} of ${result.subjects} text nodes compared, ${result.compared - result.misses.length} at their measured width and line count, ${wider} of them single lines Figma sets wider on the edge that holds them`;
   return tallied('F3', result, headline);
 }
 

@@ -11,9 +11,11 @@
  * miss becomes a frame without auto layout, its children at their measured
  * offsets, outermost first. A main component's sizing modes and layout are
  * what every instance inherits, so in a main only fixed lengths are set
- * again, and what still misses is an error, so the component prints again.
- * Layers inside an instance are its main's, and stay as they are.
+ * again, and what still misses is read against the layout Figma gives the
+ * leaves it printed (readMain). Layers inside an instance are its main's,
+ * and stay as they are.
  */
+import { boxesIn, type Size } from '../../plan/figma-layout.mts';
 import type { Box, NodeSpec, Sizing } from '../../plan/schema.mts';
 import { guard, type Run } from './context.mts';
 import { attempt } from './failure.mts';
@@ -146,7 +148,7 @@ async function checkUnit(root: SceneNode & ChildrenMixin, rootSpec: NodeSpec, un
   // Fixed lengths first, outermost first: no sizing mode changes, so a main takes them too.
   for (const subject of shown) fixFixed(subject, check);
   if (check.main) {
-    for (const subject of shown) reportMiss(subject, check);
+    readMain(shown, rootSpec, check);
     return;
   }
   // Then hugging lengths, deepest first, pass after pass until none changes a sizing mode. A
@@ -178,10 +180,33 @@ function missing(subject: Subject, check: Check): number {
   return missOf(placedBox(node, placed.spec, relativeTo(absoluteBox(node), absoluteBox(check.root))), placed.spec.abs);
 }
 
-/** A main's node that still misses: an error, so the component prints again. */
-function reportMiss(subject: Subject, check: Check): void {
-  const miss = missing(subject, check);
-  if (miss > check.tolerance) check.run.journal.error(subject.placed.spec.key, `its main misses its measured box by ${miss.toFixed(2)} px; a main keeps its sizing and layout, which its instances inherit`);
+const boxText = ([x, y, width, height]: Box): string => `${String(+width.toFixed(2))} x ${String(+height.toFixed(2))} at ${String(+x.toFixed(2))}, ${String(+y.toFixed(2))}`;
+
+/**
+ * A main's nodes that miss their measured boxes, read against where the
+ * layout model puts them around the leaves Figma printed (docs/FIGMA_PRINT.md
+ * §5, Leaf sizes): a node within the tolerance of that box misses only by
+ * what Figma's text metrics move, a fallback with both boxes; a node off it
+ * is a layout the print got wrong, an error, so the component prints again.
+ */
+function readMain(subjects: readonly Subject[], rootSpec: NodeSpec, check: Check): void {
+  const printed = new Map(subjects.map(({ node, placed }) => [placed.spec.key, node] as const));
+  const leafSize = (leaf: NodeSpec): Size | undefined => {
+    const node = printed.get(leaf.key);
+    return node ? [node.width, node.height] : undefined;
+  };
+  const laidOut = rootSpec.type === 'FRAME' ? boxesIn(rootSpec, { leafSize, rootHugs: true }) : new Map<string, Box>();
+  const origin = absoluteBox(check.root);
+  for (const subject of subjects) {
+    const miss = missing(subject, check);
+    if (miss <= check.tolerance) continue;
+    const { key, abs } = subject.placed.spec;
+    const box = relativeTo(absoluteBox(subject.node), origin);
+    const laid = laidOut.get(key);
+    const off = laid ? missOf(box, laid) : miss;
+    if (off <= check.tolerance) check.run.journal.fallback({ key, from: `measured ${boxText(abs)}`, to: `Figma's text metrics ${boxText(box)}`, miss });
+    else check.run.journal.error(key, `its main misses its measured box by ${miss.toFixed(2)} px, and the layout Figma gives its leaves by ${off.toFixed(2)} px; a main keeps its sizing and layout, which its instances inherit`);
+  }
 }
 
 /** A node's fixed lengths that miss, set again to their measured lengths. */
@@ -260,7 +285,7 @@ function fixText(node: TextNode, spec: NodeSpec, check: Check, judge: Judge): bo
       node.textAutoResize = 'NONE';
       resizeTo(node, node.width, height);
     });
-    if (fixed) run.journal.fallback({ key: spec.key, from: 'HEIGHT', to: `NONE ${String(node.width)} x ${String(height)}`, miss: Math.abs(height - from) });
+    if (fixed) run.journal.fallback({ key: spec.key, from: 'HEIGHT', to: `NONE ${String(node.width)} x ${String(height)}`, miss: Math.abs(height - from), linesHeight: from });
   }
   if (wide && isFree(node)) guard(run, spec.key, 'aligned edge', () => (node.x = xIn(node, spec.box, shareOf(node, spec))));
   return fixed;

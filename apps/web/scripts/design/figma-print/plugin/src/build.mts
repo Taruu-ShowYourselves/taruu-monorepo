@@ -10,7 +10,7 @@ import { setOpacity, setRadii, setStrokeWeights, setVisible, type Sides } from '
 import { paintHexOf } from './colors.mts';
 import { guard, variableOf, type Run } from './context.mts';
 import { attempt, attemptSync } from './failure.mts';
-import { mark } from './keys.mts';
+import { layersUnder, mark } from './keys.mts';
 import { appendInto, applyLayout, fixAxes, hug, MIN_LENGTH, placeIn, resizeTo, settleGrid, type Built, type Container } from './layout.mts';
 import { layerOf } from './mains.mts';
 import { samePx } from './numbers.mts';
@@ -191,7 +191,7 @@ const SCALE: Constraints = { horizontal: 'SCALE', vertical: 'SCALE' };
  * came out another size.
  */
 function fitDrawing(frame: FrameNode | ComponentNode, spec: SvgSpec, run: Run): void {
-  for (const layer of frame.findAll()) {
+  for (const layer of layersUnder(frame)) {
     if ('constraints' in layer && (layer.constraints.horizontal !== 'SCALE' || layer.constraints.vertical !== 'SCALE')) guard(run, spec.key, 'scale constraints', () => (layer.constraints = SCALE));
   }
   const [, , width, height] = spec.box;

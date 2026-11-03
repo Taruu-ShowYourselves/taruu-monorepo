@@ -213,6 +213,8 @@ export interface TextSpec extends NodeBase {
   readonly lines: number;
   readonly runs?: readonly TextRun[];
   readonly maxLines?: number;
+  /** The height CSS holds the text's box at when its lines are fewer (`min-height`): a minimum, so more lines grow it. */
+  readonly minHeight?: number;
 }
 
 export interface SvgSpec extends NodeBase {
@@ -413,8 +415,13 @@ export interface PrintReport {
   readonly impure: readonly { readonly unit: string; readonly node: string; readonly field: string; readonly collection: string }[];
   /** Layers a unit holds that only another print renders (RouteSpec.absent), read from the printed file (F8). */
   readonly strays: readonly { readonly unit: string; readonly node: string }[];
-  /** Layout the self-check replaced because a child missed its measured box. */
-  readonly fallbacks: readonly { readonly key: string; readonly from: string; readonly to: string; readonly miss: number }[];
+  /**
+   * Layout the self-check replaced because a child missed its measured box,
+   * and a main's nodes Figma's text metrics moved. A text the self-check held
+   * at its measured height carries the height its lines took at its width
+   * (`linesHeight`), which its box no longer shows.
+   */
+  readonly fallbacks: readonly { readonly key: string; readonly from: string; readonly to: string; readonly miss: number; readonly linesHeight?: number }[];
   readonly missingFonts: readonly FontNeed[];
   readonly errors: readonly { readonly key: string; readonly message: string }[];
 }
