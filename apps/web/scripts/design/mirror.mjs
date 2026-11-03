@@ -13,6 +13,7 @@
  * keys; a match stops the run and names the key, never the value.
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -64,20 +65,31 @@ export function secretsOf(text) {
   });
 }
 
-/** The shapes of keys a history must never hold, by what issues them. */
+/** The shapes of keys a history must never hold, by what issues them; a private key with its body. */
 export const KEY_SHAPES = [
-  { name: 'a private key', pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
-  { name: 'an AWS access key', pattern: /AKIA[0-9A-Z]{16}/ },
-  { name: 'a GitHub token', pattern: /gh[pousr]_[A-Za-z0-9]{36,}/ },
-  { name: 'an OpenAI or Anthropic key', pattern: /sk-(ant-)?[A-Za-z0-9_-]{32,}/ },
-  { name: 'a Slack token', pattern: /xox[abprs]-[A-Za-z0-9-]{10,}/ },
-  { name: 'a signed JWT', pattern: /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/ },
+  { name: 'a private key', pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----\s+[A-Za-z0-9+/=\s]{64,}-----END/g },
+  { name: 'an AWS access key', pattern: /AKIA[0-9A-Z]{16}/g },
+  { name: 'a GitHub token', pattern: /gh[pousr]_[A-Za-z0-9]{36,}/g },
+  { name: 'an OpenAI or Anthropic key', pattern: /sk-(ant-)?[A-Za-z0-9_-]{32,}/g },
+  { name: 'a Slack token', pattern: /xox[abprs]-[A-Za-z0-9-]{10,}/g },
+  { name: 'a signed JWT', pattern: /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g },
 ];
 
-/** What in a history must not leave: the names of the secrets it holds and the key shapes it matches. */
-export const leaksIn = (history, secrets) => [
+/**
+ * Text of a key's shape that a person read and found to be no key, by the
+ * SHA-256 of the exact text, with why: only that text passes, never another
+ * of its shape.
+ */
+export const REVIEWED = new Map([
+  ['9494e4aeffa5e8c598b9e8e51177fc7e03b6d35d43c705553400a3efc4b8440b', 'figma-print/backend.test.mjs: a made-up anon token, payload {"role":"anon"} with no issuer, project or expiry, that the redaction test hides'],
+]);
+
+const fingerprintOf = (text) => createHash('sha256').update(text).digest('hex');
+
+/** What in a history must not leave: the names of the secrets it holds and the key shapes it matches that nobody reviewed. */
+export const leaksIn = (history, secrets, reviewed = REVIEWED) => [
   ...secrets.filter(({ value }) => history.includes(value)).map(({ name }) => `the value of ${name}`),
-  ...KEY_SHAPES.filter(({ pattern }) => pattern.test(history)).map(({ name }) => name),
+  ...KEY_SHAPES.filter(({ pattern }) => [...history.matchAll(pattern)].some(([text]) => !reviewed.has(fingerprintOf(text)))).map(({ name }) => name),
 ];
 
 /** The arguments that cut a history down to the mirror's paths. */

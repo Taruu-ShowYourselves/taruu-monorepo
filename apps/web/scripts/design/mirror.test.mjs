@@ -4,6 +4,7 @@
  * history stops it.
  */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
 import { bitsOf, filterArgs, KEY_SHAPES, leaksIn, MIRROR, secretsOf } from './mirror.mjs';
 
@@ -52,9 +53,20 @@ describe('secrets', () => {
     assert.ok(leaks.every((leak) => !leak.includes('Zq8v')));
   });
 
+  // Key-shaped text is built here, so this file holds none of it.
+  const pem = ['-----BEGIN RSA PRIVATE KEY-----', 'M'.repeat(64), '-----END RSA PRIVATE KEY-----'].join('\n');
+  const jwt = ['eyJhbGciOiJIUzI1NiJ9', 'eyJyb2xlIjoidGVzdCJ9', 's'.repeat(24)].join('.');
+
   it('stops on the shape of a key, and passes a clean history', () => {
-    assert.deepEqual(leaksIn('-----BEGIN RSA PRIVATE KEY-----', []), ['a private key']);
+    assert.deepEqual(leaksIn(pem, []), ['a private key']);
+    assert.deepEqual(leaksIn(pem.split('\n')[0], []), []);
     assert.deepEqual(leaksIn('docs: the print reads its own fixture backend', secretsOf(vars)), []);
     assert.ok(KEY_SHAPES.length > 0);
+  });
+
+  it('passes only the exact text a person reviewed', () => {
+    const reviewed = new Map([[createHash('sha256').update(jwt).digest('hex'), 'a test token']]);
+    assert.deepEqual(leaksIn(`token: ${jwt}`, [], reviewed), []);
+    assert.deepEqual(leaksIn(`token: ${jwt.slice(0, -1)}t`, [], reviewed), ['a signed JWT']);
   });
 });
