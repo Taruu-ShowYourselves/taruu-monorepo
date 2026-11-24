@@ -18,9 +18,9 @@ describe('the town finder', () => {
   });
 
   it("leads with the reader's own town, and with nothing when they chose none", () => {
-    const town = FINDER_ENTRIES[10]!.name;
+    const town = FINDER_ENTRIES[10].name;
     const list = finderEntriesFor(town);
-    expect(list[0]!.name).toBe(town);
+    expect(list[0].name).toBe(town);
     expect(list).toHaveLength(FINDER_ENTRIES.length);
     expect(finderEntriesFor(null)).toBe(FINDER_ENTRIES);
     expect(finderEntriesFor('not a town')).toBe(FINDER_ENTRIES);

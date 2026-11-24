@@ -25,8 +25,5 @@ export function tickerLinesOf(ledger: Ledger, locale: Locale): readonly string[]
   const heard = ledger.dispatch
     .slice(0, LEDGER.tickerHeard)
     .map((topic) => t.ticker.heardIn(topic.town, topic.title));
-  return figures.flatMap((line, index) => {
-    const topic = heard[index];
-    return topic === undefined ? [line] : [line, topic];
-  });
+  return figures.flatMap((line, index) => (index < heard.length ? [line, heard[index]] : [line]));
 }

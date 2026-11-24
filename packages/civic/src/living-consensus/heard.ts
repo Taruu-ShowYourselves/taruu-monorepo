@@ -36,7 +36,8 @@ export interface HeardTopicRow {
   readonly category: string | null;
   readonly urgency: number | null;
   readonly comments_count: number | null;
-  readonly reactions: Record<string, number> | number | null;
+  /** jsonb: a count per reaction as the source wrote it, so each value is read, not trusted. */
+  readonly reactions: Record<string, unknown> | number | null;
   readonly created_at: string;
 }
 
@@ -76,7 +77,7 @@ export const isPrintableSummary = (text: string): boolean =>
 const sumOf = (reactions: HeardTopicRow['reactions']): number =>
   typeof reactions === 'number'
     ? reactions
-    : Object.values(reactions ?? {}).reduce((sum, count) => sum + (Number(count) || 0), 0);
+    : Object.values(reactions ?? {}).reduce<number>((sum, count) => sum + (Number(count) || 0), 0);
 
 const countOf = (value: number | null): number => Math.max(0, value ?? 0);
 

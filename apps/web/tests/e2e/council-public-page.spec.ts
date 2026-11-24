@@ -96,7 +96,7 @@ test('empty council has a meaningful mobile state without horizontal overflow', 
     page.getByRole('heading', { name: 'הקהילה המקומית עוד לא התחילה לפעול' })
   ).toBeVisible();
   expect(
-    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
   ).toBe(true);
 });
 
