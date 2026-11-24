@@ -8,6 +8,7 @@
  */
 import { formatCount } from '@sync/civic/living-consensus/civic-format';
 import { DESK_FRAME, LABEL_HALF, PIN_COUNT_FONT_PX, PIN_LABEL } from '@sync/civic/press/israel-map';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { MAP_COPY, type MapCopy } from '@sync/civic/press/IsraelMap.copy';
 import { openedTown, pinRadius, type MapPin, type MapReadings } from '@sync/civic/press/map-pins';
 import {
@@ -159,13 +160,14 @@ const STEP = { xs: -2, sm: -1, '2xl': 3 } as const;
 /** The docket's link to the town's desk. */
 const townPath = (town: string): string => `municipality/${encodeURIComponent(town)}`;
 
-/** A figure: the count over its label. */
-function figure(r: Rulers, value: number, label: string, red: boolean): BoxElement {
+/** A figure: the count over its label; a count that could not be read prints withheld, as the site's does. */
+function figure(r: Rulers, value: number | null, label: string, red: boolean): BoxElement {
   const { t } = r;
   const font = t.fontPx(fluid(MAP.figureFont, r.css), 'display', MAP.figureWeight);
   const labelFont = t.font(STEP.xs, 'meta', MAP.labelWeight);
+  const shown = value === null ? BENTO_COPY[t.locale].withheld : formatCount(value, t.locale);
   return column({ gap: r.rem(MAP.figureGapRem), align: 'start' }, [
-    text(runsOf(formatCount(value, t.locale), font, red ? 'red' : 'body'), {
+    text(runsOf(shown, font, red ? 'red' : 'body'), {
       lineHeight: font.sizePx * MAP.figureLead,
     }),
     inked('faint', {}, [text(runsOf(label, labelFont), { lineHeight: t.lineHeight(labelFont) })]),
@@ -421,16 +423,29 @@ export function mapDesk(
   t: Theme,
   locale: Locale,
   frame: FrameSize,
-  map: MapReadings,
+  map: MapReadings | null,
   desks: Desks
 ): BoxElement {
   const r = rulers(t, frame);
   const words = MAP_COPY[locale];
   const stacked = r.css.width <= MAP.stackBelowPx;
-  const current = openedTown(map.pins, desks.map.chosen, desks.locality.town);
+  // A ledger that could not be read draws the country without pins, and each tile says so in words.
+  const pins = map?.pins ?? [];
+  const current = openedTown(pins, desks.map.chosen, desks.locality.town);
   const headlineFont = t.fontPx(fluid(MAP.headlineFont, r.css), 'display', MAP.headlineWeight);
   const standfirstFont = t.fontPx(fluid(MAP.standfirstFont, r.css), 'body');
   const emptyFont = t.font(STEP.sm, 'meta');
+  const unreadable = (id: string): BoxElement =>
+    inked(
+      'soft',
+      {},
+      [
+        text(runsOf(BENTO_COPY[locale].unreadable, emptyFont), {
+          lineHeight: t.lineHeight(emptyFont),
+        }),
+      ],
+      { id }
+    );
   const head = column({ gap: r.rem(MAP.headGapRem), align: 'start' }, [
     kicker(t, words.kicker, { step: STEP.xs, tick: true, id: 'map-desk:kicker' }),
     text(
@@ -485,7 +500,7 @@ export function mapDesk(
         t.rule('hair') +
         2 * r.rem(MAP.docketGapRem);
   const left = budget - headHeight - figuresHeight - docketHeight - 3 * r.rem(MAP.blocksGapRem);
-  const held = stacked ? map.pins.length : Math.max(1, Math.floor(left / townRowHeight(r)));
+  const held = stacked ? pins.length : Math.max(1, Math.floor(left / townRowHeight(r)));
   const reading = column(
     {
       gap: r.rem(MAP.blocksGapRem),
@@ -494,24 +509,28 @@ export function mapDesk(
     },
     [
       withId(head, 'map-desk:head'),
-      withId(figures(r, words, map.stats), 'map-desk:figures'),
-      ...(current === null
-        ? [
-            inked(
-              'soft',
-              {},
-              [text(runsOf(words.empty, emptyFont), { lineHeight: t.lineHeight(emptyFont) })],
-              { id: 'map-desk:empty' }
-            ),
-          ]
-        : [docket(r, locale, words, current), townList(r, words, map.pins, current, held)]),
+      map === null
+        ? unreadable('map-desk:figures')
+        : withId(figures(r, words, map.stats), 'map-desk:figures'),
+      ...(map === null
+        ? [unreadable('map-desk:empty')]
+        : current === null
+          ? [
+              inked(
+                'soft',
+                {},
+                [text(runsOf(words.empty, emptyFont), { lineHeight: t.lineHeight(emptyFont) })],
+                { id: 'map-desk:empty' }
+              ),
+            ]
+          : [docket(r, locale, words, current), townList(r, words, map.pins, current, held)]),
     ],
     { id: 'map-desk:reading' }
   );
   const mapHeight = r.fl(MAP.mapHeight);
   const mapColumn = column(
     { gap: r.rem(MAP.mapGapRem), align: 'center', justify: 'center', grow: 1, shrink: 1 },
-    [countryMap(r, words, map.pins, current, mapHeight), foot(r, words)],
+    [countryMap(r, words, pins, current, mapHeight), foot(r, words)],
     { id: 'map-desk:field' }
   );
   const inner = (stacked ? column : row)(

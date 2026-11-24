@@ -161,12 +161,15 @@ export async function readField(
     dust: towns,
     towns: buildScopes(addressed),
     scores: scoresOf(scores),
-    map: mapPins(
-      votes.map((vote) => ({ ...vote, ballots: ballotsOf(vote) })),
-      pointForMunicipality,
-      nationalScope,
-      count(registrations?.stats?.registeredTotal) ?? 0
-    ),
+    // A ledger that could not be read is no map, never an empty country (SITE_BENTO_LIVE.md §2).
+    map: active
+      ? mapPins(
+          votes.map((vote) => ({ ...vote, ballots: ballotsOf(vote) })),
+          pointForMunicipality,
+          nationalScope,
+          count(registrations?.stats?.registeredTotal)
+        )
+      : null,
   };
   return { value: field, windowMs };
 }
