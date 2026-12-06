@@ -202,7 +202,7 @@ export interface DemoGroup {
  * in the table's order (`DIMENSIONS`), each with its share and its lean.
  * Written for this file, never read from a survey or the record.
  */
-export const DEMO_RESIDENTS: { readonly [D in DimensionId]: readonly DemoGroup[] } = {
+export const DEMO_RESIDENTS: Readonly<Record<DimensionId, readonly DemoGroup[]>> = {
   gender: [
     { share: 0.52, lean: 0.06 },
     { share: 0.48, lean: -0.06 },
