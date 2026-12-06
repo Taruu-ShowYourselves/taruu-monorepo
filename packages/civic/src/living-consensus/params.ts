@@ -311,6 +311,19 @@ export const RECORD_READ = {
   breakdownSeconds: 300,
 } as const;
 
+/**
+ * The spotlight (docs/HOME_SPOTLIGHT.md §3.2): how many votes stand beside
+ * it on each side at most (a phone shows one peeking), and the record's
+ * clock as a card's meta line reads it: a window opened within `freshHours`
+ * says when it opened, one closing within `closingHours` says its hours
+ * left in the accent. Both read the vote's own dates, never a guess.
+ */
+export const SPOTLIGHT = {
+  reach: 2,
+  freshHours: 24,
+  closingHours: 24,
+} as const;
+
 /** A desk of heard topics (docs/SITE_BENTO_LIVE.md §2): four rows of the record's three. */
 export const HEARD_DESK = {
   topics: 12,
