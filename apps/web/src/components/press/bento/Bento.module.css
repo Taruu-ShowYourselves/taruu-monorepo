@@ -46,7 +46,10 @@
   /* The bar's geometry, and from it everything above a page's opening, so
      the opening ends at the fold whatever the bar's controls measure. */
   --bento-stage-top: var(--bento-edge);
-  --bento-control: var(--space-11);
+  /* The least a target measures, either way (Uxy reels 12, 42): every
+     control on the stage is at least this. */
+  --tap: var(--space-11);
+  --bento-control: var(--tap);
   --bento-bar-pad: var(--space-3);
   --bento-bar: calc(var(--bento-control) + 2 * var(--bento-bar-pad));
   /* The live ticker under the bar: one control's height, a row of its own. */
@@ -185,6 +188,17 @@
 }
 
 /* A section that is itself a composed desk: the sheet frames it, the desk tiles itself. */
+/* The open votes (docs/HOME_SPOTLIGHT.md §3.1): the head over the stage the
+   spotlight and its cascade stand on, the stage taking what the opening's
+   floor leaves. */
+.spotlight {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    'head'
+    'stage';
+}
+
 .solo {
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: 'main';
@@ -860,15 +874,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-.chip {
-  display: inline;
-  margin-inline: 0.06em;
-  padding: 0 0.28em 0.04em;
-  border-radius: var(--np-radius-pill);
-  background: color-mix(in srgb, var(--np-red) 14%, var(--bento-sheet));
-  color: var(--np-red-text);
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
+/* A figure inside a line of words (FigureLine): the line's own ink and
+   size, its digits tabular and never broken across a line; one box of the
+   line's height, so the face's taller digits never reach past it. */
+.lineFigure {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .mosaicChip {

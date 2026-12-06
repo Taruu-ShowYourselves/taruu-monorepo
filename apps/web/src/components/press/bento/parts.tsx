@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { emphasisParts } from '@sync/civic/press/thesisBeats';
+import { figureRuns } from '@sync/civic/living-consensus/civic-format';
+import { plainOf } from '@sync/civic/press/thesisBeats';
 import { ScoreText } from '@/components/uikit/score-text';
 import { scoreBand, trackGeometry } from '@/lib/civic/score';
 import { BENTO_LIMITS, type BentoLeader } from '@/lib/home-bento';
@@ -78,7 +79,9 @@ export function Readout({
           <dt className={styles.readoutLabel}>
             {row.live ? <i className={styles.pulseDot} aria-hidden /> : null}
             {row.label}
-            {row.live && liveLabel ? <span className={styles.srOnly}>{`, ${liveLabel}`}</span> : null}
+            {row.live && liveLabel ? (
+              <span className={styles.srOnly}>{`, ${liveLabel}`}</span>
+            ) : null}
           </dt>
           <dd className={styles.readoutFigure}>{row.figure}</dd>
         </div>
@@ -87,7 +90,31 @@ export function Readout({
   );
 }
 
-/** The headline, its stressed run set as a chip, closed by a dot-mosaic chip. */
+/**
+ * A line of copy in its line's own type, each figure in it set in the
+ * figure role (`figureRuns`): tabular digits, never a word on a tinted mark.
+ */
+export function FigureLine({ text }: { readonly text: string }) {
+  return (
+    <>
+      {figureRuns(text).map((run, index) =>
+        run.figure ? (
+          <span key={index} className={styles.lineFigure}>
+            {run.text}
+          </span>
+        ) : (
+          run.text
+        )
+      )}
+    </>
+  );
+}
+
+/**
+ * The headline in one ink (docs/HOME_SPOTLIGHT.md §4): the copy's stress
+ * marks read as plain words, its figures in the figure role (`FigureLine`),
+ * closed by a dot-mosaic chip where the page asks for one.
+ */
 export function Headline({
   text,
   className,
@@ -102,15 +129,7 @@ export function Headline({
 }) {
   return (
     <Element className={className}>
-      {emphasisParts(text).map(({ text: part, stressed }, index) =>
-        stressed ? (
-          <span key={index} className={styles.chip}>
-            {part}
-          </span>
-        ) : (
-          <span key={index}>{part}</span>
-        )
-      )}
+      <FigureLine text={plainOf(text)} />
       {mosaic ? (
         <span className={styles.mosaicChip} aria-hidden>
           <DotDisc />
@@ -130,16 +149,31 @@ function discDots(rings: number) {
       // Shade by distance from the upper-start light, as a sphere would.
       const light = Math.hypot(col + rings * 0.35, row + rings * 0.35) / (rings * 1.6);
       const coverage = Math.min(1, 0.2 + light * 0.8) * Math.sqrt(1 - d * d * 0.6);
-      dots.push({ x: col, y: row, r: 0.5 * Math.sqrt(coverage), spot: (row * 7 + col * 3) % 5 === 0 });
+      dots.push({
+        x: col,
+        y: row,
+        r: 0.5 * Math.sqrt(coverage),
+        spot: (row * 7 + col * 3) % 5 === 0,
+      });
     }
   }
   return dots;
 }
 
-export function DotDisc({ rings = 5, className }: { readonly rings?: number; readonly className?: string }) {
+export function DotDisc({
+  rings = 5,
+  className,
+}: {
+  readonly rings?: number;
+  readonly className?: string;
+}) {
   const size = rings * 2 + 1;
   return (
-    <svg className={className} viewBox={`${-rings - 0.5} ${-rings - 0.5} ${size} ${size}`} aria-hidden>
+    <svg
+      className={className}
+      viewBox={`${-rings - 0.5} ${-rings - 0.5} ${size} ${size}`}
+      aria-hidden
+    >
       {discDots(rings).map((dot) => (
         <circle
           key={`${dot.x}:${dot.y}`}
@@ -157,18 +191,31 @@ export function DotDisc({ rings = 5, className }: { readonly rings?: number; rea
  * Columns of dots, one per cleared authority, standing as high as its share
  * of the leader: the promo's art, from the same figures as the bars.
  */
-export function DotColumns({ leaders, label }: { readonly leaders: readonly BentoLeader[]; readonly label: string }) {
+export function DotColumns({
+  leaders,
+  label,
+}: {
+  readonly leaders: readonly BentoLeader[];
+  readonly label: string;
+}) {
   const top = leaders[0]?.voters ?? 0;
   const rows = 9;
   const perLeader = 3;
   const cols = Math.max(leaders.length, 1) * perLeader;
   return (
-    <svg className={styles.dotColumns} viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="none" role="img" aria-label={label}>
+    <svg
+      className={styles.dotColumns}
+      viewBox={`0 0 ${cols} ${rows}`}
+      preserveAspectRatio="none"
+      role="img"
+      aria-label={label}
+    >
       {Array.from({ length: cols }, (_, col) => {
         const leader = leaders[Math.floor(col / perLeader)];
         // An authority's three columns step down a little, so a block reads as a stack, not a slab.
         const step = 1 - (col % perLeader) * 0.12;
-        const lit = leader && top > 0 ? Math.max(1, Math.round((leader.voters / top) * rows * step)) : 0;
+        const lit =
+          leader && top > 0 ? Math.max(1, Math.round((leader.voters / top) * rows * step)) : 0;
         return Array.from({ length: rows }, (_, row) => {
           const on = rows - row <= lit;
           return (
@@ -177,7 +224,9 @@ export function DotColumns({ leaders, label }: { readonly leaders: readonly Bent
               cx={col + 0.5}
               cy={row + 0.5}
               r={on ? 0.36 : 0.12}
-              className={on && row === rows - lit ? styles.dotSpot : on ? styles.dotInk : styles.dotFaint}
+              className={
+                on && row === rows - lit ? styles.dotSpot : on ? styles.dotInk : styles.dotFaint
+              }
             />
           );
         });
@@ -247,7 +296,10 @@ export function Bars({
             <span className={styles.srOnly}> {unit}</span>
           </span>
           <span className={styles.barTrack} aria-hidden>
-            <span className={styles.barFill} style={{ blockSize: `${(leader.voters / top) * 100}%` }} />
+            <span
+              className={styles.barFill}
+              style={{ blockSize: `${(leader.voters / top) * 100}%` }}
+            />
           </span>
           <span className={styles.barPlace}>{leader.place}</span>
         </li>
@@ -257,7 +309,15 @@ export function Bars({
 }
 
 /** The orbit: three live figures set on an arc around the dot globe. */
-export function Orbit({ items }: { readonly items: readonly { readonly key: string; readonly figure: ReactNode; readonly label: string }[] }) {
+export function Orbit({
+  items,
+}: {
+  readonly items: readonly {
+    readonly key: string;
+    readonly figure: ReactNode;
+    readonly label: string;
+  }[];
+}) {
   return (
     <div className={styles.orbit}>
       <svg className={styles.orbitRing} viewBox="0 0 100 100" aria-hidden>
@@ -282,7 +342,14 @@ export function Orbit({ items }: { readonly items: readonly { readonly key: stri
 export function Arrow({ className }: { readonly className?: string }) {
   return (
     <svg className={`${styles.arrow} ${className ?? ''}`} viewBox="0 0 16 16" aria-hidden>
-      <path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M3 8h10M9 4l4 4-4 4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -291,7 +358,14 @@ export function Arrow({ className }: { readonly className?: string }) {
 export function OpenArrow({ className }: { readonly className?: string }) {
   return (
     <svg className={className} viewBox="0 0 16 16" aria-hidden>
-      <path d="M5 11l6-6M6 5h5v5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M5 11l6-6M6 5h5v5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -324,8 +398,15 @@ export function ScoreColumns({
       {scores.map(({ key, label: name, score }) => {
         const { from, span } = trackGeometry(score);
         return (
-          <li key={key} className={styles.scoreColumn} data-band={scoreBand(score)} data-thesis-metric>
-            <b className={styles.scoreColumnValue}>{score === null ? unmeasured : <ScoreText score={score} />}</b>
+          <li
+            key={key}
+            className={styles.scoreColumn}
+            data-band={scoreBand(score)}
+            data-thesis-metric
+          >
+            <b className={styles.scoreColumnValue}>
+              {score === null ? unmeasured : <ScoreText score={score} />}
+            </b>
             <span
               className={styles.scoreColumnTrack}
               data-empty={score === null ? '' : undefined}
@@ -363,7 +444,12 @@ export function Inset({
   readonly children: ReactNode;
 }) {
   return (
-    <div className={styles.inset} data-at={at} role={label ? 'group' : undefined} aria-label={label}>
+    <div
+      className={styles.inset}
+      data-at={at}
+      role={label ? 'group' : undefined}
+      aria-label={label}
+    >
       {children}
     </div>
   );

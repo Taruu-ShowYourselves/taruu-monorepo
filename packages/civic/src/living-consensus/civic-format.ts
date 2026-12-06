@@ -99,7 +99,10 @@ export function formatCivicDay(iso: string, locale: Locale): string | null {
 export function formatCivicDateline(iso: string, locale: Locale): string | null {
   const at = Date.parse(iso);
   if (!Number.isFinite(at)) return null;
-  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: CIVIC_TIME_ZONE }).format(at);
+  const weekday = new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    timeZone: CIVIC_TIME_ZONE,
+  }).format(at);
   const date = new Intl.DateTimeFormat('en-GB', {
     day: '2-digit',
     month: '2-digit',
@@ -154,6 +157,28 @@ export const countOf = (value: number, locale: Locale): Count => ({
   value,
   text: formatCount(value, locale),
 });
+
+/** A run of copy: a figure (digits as `formatCount` groups them) or the words around it. */
+export interface FigureRun {
+  readonly text: string;
+  readonly figure: boolean;
+}
+
+/** Digits with the separators a formatted count or share prints between them, and its sign. */
+const FIGURE = /(\d+(?:[.,  ]\d+)*%?)/;
+
+/**
+ * A line of copy split into its figures and its words, in order, so a
+ * renderer sets each figure in the figure role (tabular digits, the face's
+ * figure weight) and the words around it in the line's own type: a headline
+ * prints a count as a figure, never as a word on a tinted mark
+ * (docs/HOME_SPOTLIGHT.md §4).
+ */
+export const figureRuns = (text: string): readonly FigureRun[] =>
+  text
+    .split(FIGURE)
+    .map((part, index) => ({ text: part, figure: index % 2 === 1 }))
+    .filter((run) => run.text.length > 0);
 
 /** The forms a counted word takes; `other` is the one every locale has. */
 export type PluralForms = Partial<Record<Intl.LDMLPluralRule, string>> & {

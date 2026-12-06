@@ -41,9 +41,10 @@ export function closedOfTowns(towns: ReadonlyMap<string, number>): number {
 
 /**
  * The head's headline, as the record stands (docs/HOME_SHEETS.md §3.1): so
- * many open now, or nothing open and how the latest closed, its state the
- * stressed chip. Null when the open ledger could not be read: the head says
- * so rather than claim that nothing is open.
+ * many open now, or nothing open and how the latest closed, its state
+ * stressed (printed in one ink, docs/HOME_SPOTLIGHT.md §4). Null when the
+ * open ledger could not be read: the head says so rather than claim that
+ * nothing is open.
  */
 export function scopeHeadline(
   tally: ScopeTally,

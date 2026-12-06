@@ -127,7 +127,7 @@ export function Actions({ children }: { readonly children: ReactNode }) {
 export const ctaClass = styles.cta;
 /** A round control seated in a notch: one glyph, its name read aloud. */
 export const roundButtonClass = styles.roundButton;
-/** The title's type, for a headline set with stressed chips (`Headline as="h2"`). */
+/** The title's type, for a sheet's headline (`Headline as="h2"`). */
 export const titleClass = styles.title;
 /** A values card's row of choices, and one choice in it (a link or a button). */
 export const pillsClass = styles.pills;

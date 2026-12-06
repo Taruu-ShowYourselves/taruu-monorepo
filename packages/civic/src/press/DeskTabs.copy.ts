@@ -15,7 +15,7 @@ export interface DeskTabsCopy {
   /** The councils' edition: its kicker and its standfirst while topics are open. */
   localKicker: string;
   localStandfirst: string;
-  /** The head, as the record stands (docs/HOME_SHEETS.md §3.1); `*text*` is the stressed chip. */
+  /** The head, as the record stands (docs/HOME_SHEETS.md §3.1); `*text*` is stressed, in one ink. */
   openHeadline: (count: Count) => string;
   noneOpen: string;
   latestState: (state: string) => string;

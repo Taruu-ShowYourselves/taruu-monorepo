@@ -8,6 +8,7 @@ import {
   formatCivicDateline,
   formatCivicTime,
   formatRelative,
+  figureRuns,
   formatCount,
   formatTimeLeft,
   timeLeftOf,
@@ -89,5 +90,33 @@ describe('civic format', () => {
     expect(unitWord(2, 'hour', 'he')).toBe('שעות');
     expect(unitWord(2, 'minute', 'he')).toBe('דקות');
     expect(unitWord(2, 'day', 'he')).toBe('ימים');
+  });
+});
+
+describe('figureRuns (docs/HOME_SPOTLIGHT.md §4)', () => {
+  it('splits a headline into its figures and the words around them, in order', () => {
+    expect(figureRuns('השבוע נשמעו 1,234 נושאים מ־12 ערים.')).toEqual([
+      { text: 'השבוע נשמעו ', figure: false },
+      { text: '1,234', figure: true },
+      { text: ' נושאים מ־', figure: false },
+      { text: '12', figure: true },
+      { text: ' ערים.', figure: false },
+    ]);
+  });
+
+  it('keeps a share with its sign and a count as formatCount groups it', () => {
+    expect(figureRuns(`${formatCount(1234567, 'en')} votes, 41.5% for`)).toEqual([
+      { text: '1,234,567', figure: true },
+      { text: ' votes, ', figure: false },
+      { text: '41.5%', figure: true },
+      { text: ' for', figure: false },
+    ]);
+  });
+
+  it('prints a line with no figure as one run of words, and nothing as nothing', () => {
+    expect(figureRuns('הצבעה אחת פתוחה עכשיו')).toEqual([
+      { text: 'הצבעה אחת פתוחה עכשיו', figure: false },
+    ]);
+    expect(figureRuns('')).toEqual([]);
   });
 });

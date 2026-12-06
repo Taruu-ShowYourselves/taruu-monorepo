@@ -26,7 +26,7 @@ export interface NationalBoardCopy {
   };
   readonly municipal: {
     readonly kicker: string;
-    /** The head: the week's topics as the stressed chip, and the towns they came from. */
+    /** The head: the week's topics, then the towns they came from; its figures print in the figure role. */
     readonly headline: (towns: Count, topics: Count) => string;
     readonly standfirst: (days: Count) => string;
     readonly dispatchLabel: string;

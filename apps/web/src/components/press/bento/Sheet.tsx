@@ -2,7 +2,7 @@ import type { ComponentPropsWithoutRef, CSSProperties, ReactNode } from 'react';
 import styles from './Bento.module.css';
 
 /**
- * The six compositions (docs/SITE_BENTO.md §2). Each is a named grid; a
+ * The compositions (docs/SITE_BENTO.md §2). Each is a named grid; a
  * page's tiles take its areas.
  *
  *   triptych  lead · hero · side
@@ -11,6 +11,8 @@ import styles from './Bento.module.css';
  *   split     slab · a / text · b
  *   column    head · strip · foot beside a tall
  *   mosaic    head over a · b · c / d · e · f, beside a tall
+ *   spotlight the open votes: a head over the stage the spotlight and its
+ *             cascade stand on (docs/HOME_SPOTLIGHT.md §3.1)
  *   solo      one area, for a section that is itself a composed desk (the
  *             tabbed desk's own bento tiling, the live map desk)
  *   board     the national status board: a head and a readout beside a
@@ -24,6 +26,7 @@ export type Composition =
   | 'split'
   | 'column'
   | 'mosaic'
+  | 'spotlight'
   | 'solo'
   | 'board';
 
@@ -35,14 +38,17 @@ export const AREAS = {
   split: ['slab', 'text', 'a', 'b'],
   column: ['head', 'strip', 'foot', 'tall'],
   mosaic: ['head', 'a', 'b', 'c', 'd', 'e', 'f', 'tall'],
+  spotlight: ['head', 'stage'],
   solo: ['main'],
   board: ['nhead', 'nslab', 'nfig', 'mhead', 'mslab', 'mfig', 'mrail'],
 } as const satisfies Record<Composition, readonly string[]>;
 
 export type AreaOf<C extends Composition> = (typeof AREAS)[C][number];
 
-interface SheetProps
-  extends Omit<ComponentPropsWithoutRef<'section'>, 'aria-label' | 'children' | 'className'> {
+interface SheetProps extends Omit<
+  ComponentPropsWithoutRef<'section'>,
+  'aria-label' | 'children' | 'className'
+> {
   readonly composition: Composition;
   /** An opening is one viewport high; a band is as tall as its content. */
   readonly height?: 'opening' | 'band';
