@@ -365,7 +365,7 @@ leans on:
 | S4 | e2e: next, previous, the arrow keys on the controls and a press on a cascade card move the spotlight in the reading direction, in both editions. The hash follows while `history.length` stays the same. A reload on `#v=<id>` opens on that vote, and an unknown id opens on the first. The live region says position and title once per move. A cascade card is a button with no link inside |
 | S5 | e2e: on the record, a zero-ballot spotlight prints the empty state with no bar, and with no cuts sentence while the questions are closed. On `?demo=1`, the spotlight prints the bar, the legend and the cuts' tabs, with printed and withheld rows, and the demo stamp in view |
 | S6 | e2e: under reduced motion no card moves with a transition and nothing pulses. Under the pause a ballot moves nothing, and the resume prints the latest frame with no pulse |
-| S7 | Unit and e2e: no home component renders the pill mark; the home's headlines print figures through the figure role; "טרם נמדד" prints only for a failed read |
+| S7 | Unit and e2e: no home component renders the pill mark; the home's headlines print figures through the figure role. With step 9 of §8: "טרם נמדד" prints only for a failed read |
 | S8 | e2e: while the questions are closed, `/` makes no request to `/api/votes/*/breakdown`. On the demo, arrowing through the set reads nothing until the spotlight settles |
 | S9 | The home census, the home-sheets oracle (H1 to H5 with the new row), the composer (C1), the running-order catalogue, the live tally (L6 to L8 on `/bento/notch`) and the site acceptance (S3, S7 updated for a first screen without a plate) pass on a production build |
 
@@ -380,10 +380,14 @@ leans on:
    and the cascade, and the empty state (S3, S5).
 5. Moving the spotlight (S4), the live signals (S6) and the cuts' read (S8).
 6. The demo's topics and invented readings (S5 on the demo).
-7. The pill mark's retirement, the national board's heads, and plates and
-   zeros on the rest of the home (S7, §4).
+7. The pill mark's retirement and the national board's heads (S7, §4).
 8. The sibling specs' amendments (§6), then the census and acceptance (S9)
    on a production build.
+9. Plates and zeros on the rest of the home (§4), as their own change: the
+   national board's slab plates sit under its pockets (docs/HOME_SHEETS.md
+   §3.6, H7), so the board recomposes around its figures with its wire
+   rows, and its unmeasured figures take words of their own in place of
+   "טרם נמדד".
 
 ## 9. Open decisions
 
@@ -391,6 +395,10 @@ leans on:
   owner approves the notice (LIVE_TALLY §10).
 - **Plates elsewhere.** §4 limits plates on the home only. Whether the
   desks' pages follow is the owner's call.
+- **The board's head under the spotlight.** The spotlight's `h1` and the
+  national board's state-wide head both state the open count. Whether the
+  board's head, printed second, states something the first screen does not
+  (the latest closures, the country's week) is the owner's call with step 9.
 
 ## 10. Second opinion
 

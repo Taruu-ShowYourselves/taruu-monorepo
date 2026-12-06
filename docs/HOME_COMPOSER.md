@@ -25,7 +25,9 @@ One table, three readers.
 
 1. **The order table** (`packages/civic/src/press/home-running-order.ts`,
    pure, beside the census it builds on):
-   `HOME_PIECES`, the ids of every piece; `RUNNING_ORDERS`, each page's
+   `HOME_PIECES`, the ids of every piece (the openings among them:
+   `opening-spotlight`, the home's, docs/HOME_SPOTLIGHT.md, and the bento
+   studies' `opening-triptych` and `opening-notch`); `RUNNING_ORDERS`, each page's
    order as a list of ids (`home`, `bento-triptych`, `bento-notch`); and
    the derivations: `appearancesOf(piece)` (page and position),
    `catalogueOf(pages)` (each piece once, grouped by the set of pages

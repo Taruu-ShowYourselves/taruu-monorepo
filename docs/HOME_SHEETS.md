@@ -33,13 +33,13 @@ draws them.
 **Reference.** PillarCap (`github.com/vedwet/PillarCap`), the wireframe
 the opening's triptych follows (docs/HOME_BENTO_STUDY.md §2.1). It carries
 no licence, so it is used for composition only: no code, artwork, copy or
-figures. Its thirteen primitives, and three the site adds after it, are
+figures. Its thirteen primitives, and four the site adds after it, are
 the vocabulary each sheet is drawn in:
 
 | P  | Primitive |
 | -- | --------- |
 | 1  | top bar: wordmark and a menu pill |
-| 2  | headline with a stressed chip, standfirst |
+| 2  | headline in one ink, its figures in the figure role; standfirst |
 | 3  | primary and secondary action |
 | 4  | promo strip with a pager |
 | 5  | hero media filling its region |
@@ -54,10 +54,16 @@ the vocabulary each sheet is drawn in:
 | 14 | rail: cards dragged sideways, the last cut at the edge; drag (large cards) or mid-drag (mid cards) |
 | 15 | live clock: the reading's time and how often it is read |
 | 16 | round action: one arrow button seated in a notch |
+| 17 | spotlight: one card at the centre with all its data, the others stepping back to each side; a scroll-snap row on a phone |
 
 The rail follows the reel's pager row (`docs/home-bento/wires/wire-04`),
-the round action its corner buttons (`wire-05`); the live clock is the
-site's own.
+the round action its corner buttons (`wire-05`); the live clock and the
+spotlight (docs/HOME_SPOTLIGHT.md) are the site's own.
+
+**The pill mark is retired.** A headline prints in one ink: a stressed
+run in its copy reads as the words around it, and a figure in it prints
+in the figure role (tabular digits, `FigureLine`), never as a word on a
+tinted pill (docs/HOME_SPOTLIGHT.md §4).
 
 **One table.** `docs/home-bento/sheet-wires/sheets.json` holds every sheet:
 its section, its composition, and its regions, each with its grid area,
@@ -94,8 +100,9 @@ and a row below, on the sheet's own columns (subgrid), and a notch with a
 A row marked `cutsInFlow` takes its other tiles' notches into their flow
 at their corners at every width, as its block does in the kit. A row
 names its `piece` where the running order's id is not its census name
-(the openings' `opening-triptych` and `opening-notch`). The drawing collapses at the kit's
-own width, read from its stylesheet.
+(the openings' `opening-spotlight`, `opening-triptych` and
+`opening-notch`). The drawing collapses at the kit's own width, read from
+its stylesheet.
 
 A region's number is its place in reading order. Under 60rem a sheet
 releases its areas and its tiles stack in DOM order
@@ -116,7 +123,7 @@ one:
 
 | # | Section | Composition | Status |
 | - | ------- | ----------- | ------ |
-| 1 | `opening` (`opening-notch`) | `notch` | recomposed: the live booth (docs/LIVE_TALLY.md §5) |
+| 1 | `opening` (`opening-spotlight`) | `spotlight` | built: the open votes, one in the spotlight (docs/HOME_SPOTLIGHT.md) |
 | 2 | `national-board` | `board` | built (§3.6) |
 | 3 | `claim` | `column` | recomposed |
 | 4 | `map-desk` | `notch` | recomposed |
@@ -140,7 +147,7 @@ The town's desk and the Knesset's as two scopes of one sheet.
 
 | # | Area | Kind | P | Carries |
 | - | ---- | ---- | - | ------- |
-| 1 | head | bare | 2 | the kicker; a headline that states the record as it is (open now, or no vote open and how the latest closed), the state as its stressed chip; the standfirst |
+| 1 | head | bare | 2 | the kicker; a headline that states the record as it is (open now, or no vote open and how the latest closed), the state stressed in one ink; the standfirst |
 | 2 | ctrl | paper | 6 | the scope tabs, each with its open count, as the keyboard tablist the desk has |
 | 3 | wide | paper | 11 | with topics open, the desk's stream, each topic opening its ballot as today; with none, the scope's latest closures as rows (state, town, closed date, its record), the first expanded |
 | 4 | note | spot | 8 | the scope's closed record, counted, and the link to all of it |
@@ -174,7 +181,7 @@ closures, and the closed count, each edition from its own read: the
 councils' summed from the closed towns (which leave the Knesset out), the
 government's the Knesset's closed total. A count is never derived by
 subtracting two totals cached apart, and a failed read withholds it. The headline states it: so many open now, or nothing open
-and the latest closure's state as the stressed chip; an unread ledger
+and the latest closure's state stressed in one ink; an unread ledger
 says it could not be read. With nothing open the wide tile prints the
 latest closures as plan rows (title, state, the first expanded with its
 town, its day and its ballots), each opening its vote. The note counts
@@ -299,13 +306,13 @@ fold at one floor.
 
 | # | Area | Kind | P | Carries |
 | - | ---- | ---- | - | ------- |
-| 1 | nhead | bare | 2 | state-wide: the kicker; the headline states the country as the reading has it, N votes open, or nothing open with the latest closure's state as the stressed chip; the standfirst names what is read and how often |
+| 1 | nhead | bare | 2 | state-wide: the kicker; the headline states the country as the reading has it, N votes open, or nothing open with the latest closure's state stressed in one ink; the standfirst names what is read and how often |
 | 2 | nslab | media | 5 | the Knesset plate as a riso field; a stage tile, its pockets in its flow |
 | 3 | nslab notch, top-end | notch | 15 | the live clock: the time of the ledger's reading (Israel time), read every 30 s; it vouches for the ledger's figures only, and prints the last reading's time as such when a poll fails |
 | 4 | nslab notch, bottom-start | notch | 14 | mid-drag: the Knesset's latest closures (state pill, title, closed date, ballots), the consensus desk's own read of six; its kicker counts the house's closed votes |
 | 5 | nfig | spot | 8 | Knesset votes open and closed, Knesset items followed (live), items matched to a vote and agreed; the edition of the rest |
 | 6 | nfig notch, bottom-end | notch | 16 | the round action into the Knesset desk |
-| 7 | mhead | bare | 2 | municipal: the kicker; the headline counts the towns heard from this week, the week's topics as the stressed chip; the standfirst |
+| 7 | mhead | bare | 2 | municipal: the kicker; the headline counts the towns heard from this week and the week's topics, its figures in the figure role; the standfirst |
 | 8 | mslab | media | 5 | the council plate as a riso field; a stage tile, as the Knesset's |
 | 9 | mslab notch, top-start | notch | 6 | the town rail's order: its states as pressed pills, each counting the towns that hold it (heard and closed over the ledger's 30 days, open now) |
 | 10 | mslab notch, bottom-end | notch | 14 | mid-drag: the dispatch, the newest heard topics as the record's heard cards (the day heard, town, category, title, summary, and the discussion's comments and reactions) |
@@ -493,9 +500,12 @@ print, after the contract they answer to:
 5. `consensus-desk`: two scopes, the open stream and its ballots. Done (c126d4f).
 6. `national-board`: the board of §3.6, offered on the composer for the
    owner to place. Done (fb4d319).
-7. The home's order: the owner's, from the composer (`opening-notch`,
-   `national-board`, `claim`, `map-desk`), with each page's census
-   marked from its order (`sectionsOf`). Done (2b144d2).
+7. The home's order: the owner's, from the composer, with each page's
+   census marked from its order (`sectionsOf`). Done (2b144d2).
+8. The opening: `opening-spotlight`, its row and its `spotlight`
+   composition (docs/HOME_SPOTLIGHT.md), so the home prints
+   `opening-spotlight`, `national-board`, `claim`, `map-desk`; the booth's
+   `opening-notch` prints on the bento study.
 
 The site's wire capture is rerun on the five sheets (docs/SITE_BENTO.md
 §7, at d529720). The film's captures, which show the desks, are retaken

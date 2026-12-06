@@ -429,7 +429,18 @@ pending mixed in. The adversarial tests (L3) pin the guarantees that hold.
 
 ## 5. The opening's vote boxes
 
-`opening-notch` keeps its composition. Its rail becomes the live booth:
+The home opens on `opening-spotlight` (docs/HOME_SPOTLIGHT.md): the open
+votes at the centre of the first screen, one in the spotlight with its bar,
+its legend and its population cuts, the others cascading to each side. It
+prints through the same live core as the booth (`useBoothFrame`: one
+stream, the option-set re-read, the dropped connection said, one held
+frame). Its head's dot is the tally stream's status (`useLiveTallies`), not
+presence: it breathes while the stream is connected and says
+"reconnecting" in words while it is not.
+
+The booth below stays the bento study's opening (`/bento/notch`), where L6
+to L8 run. `opening-notch` keeps its composition. Its rail is the live
+booth:
 
 - **a** (spot): the vote boxes. The open votes with the most pressure
   (`rankByPressure`, the house ranking), each identified by its vote id so
@@ -443,9 +454,9 @@ pending mixed in. The adversarial tests (L3) pin the guarantees that hold.
   tile takes the rail's flexible row.
 - **b** (media): the rail's plate. On a wide screen it gives way while the
   booth prints boxes, since the boxes and a plate do not both fit one
-  opening. Once breakdowns print (§4), b becomes the breakdown of the
-  first box, titled with that vote and linked to its page, one dimension
-  at a time; every dimension prints on the vote's page.
+  opening. A vote's breakdown on the home prints in the spotlight's card
+  (docs/HOME_SPOTLIGHT.md §3.5, §3.9); every dimension prints on the
+  vote's page.
 - **c**: unchanged.
 
 One stream serves every box (§3.1): a ballot moves its own box's bar, an
@@ -454,7 +465,8 @@ printed and re-read when it returns. With no open vote, or none readable,
 the tile prints the open count over its dot discs.
 
 `?demo=1` swaps in the demo booth (`demo-booth.ts`) on the house's demo
-terms (`demo-mandate.ts`): three invented topics fed by an invented,
+terms (`demo-mandate.ts`): invented topics (the booth prints its first
+`BENTO_LIMITS.booth`, the spotlight every one) fed by an invented,
 deterministic stream whose lean drifts slowly, stamped in the bars'
 eyeline with a link back to the record, never read from or written to the
 ledger. It shows the motion before residents answer; the record and the
@@ -548,9 +560,9 @@ rows stay closed as copies.
 | L3 | Unit and SQL, adversarial: no cast releases a cell; a release needs a cell's pending at the floor and the floor's number of new ballots in the vote since its last release, takes the whole pending count, and leaves the watermark alone when nothing is due; a cell's released count is zero or at least the floor; a replayed, refused or malformed cast moves no counter and a malformed cohort costs no ballot; the read carries no pending count; no breakdown table is reachable by `anon` or `authenticated` or published; a row of one released option prints no split and is sent without a count |
 | L4 | SQL: reopening. Which rows (each status, with and without ballots, hidden, flagged, one choice, a certificate), the window, a second reopening's window, the ledger, idempotence, append-only; a topic under several rows reopens once, under its latest, and not when its latest was answered or taken down, it was raised again since, or another row of it is live |
 | L5 | Unit: reconciliation. A change that lands before the snapshot is kept; the larger count per option wins; an `INSERT` re-reads and moves no bar |
-| L6 | e2e: the opening prints its boxes, each with a bar, and nothing clips at 390 and 1440; the vote's page prints the bar for an open vote to a reader who has not answered |
-| L7 | e2e: no bar transitions on first paint; reduced motion moves no boundary with a transition |
-| L8 | e2e: the bar's switch on every page; from the pause on, no bar recounts and none moves past a travel already under way, while ballots land, and the stage's running parts stop; a booth opened paused holds what it opened with; resumed, the latest prints at once |
+| L6 | e2e: the booth (on `/bento/notch`) prints its boxes, each with a bar, and nothing clips at 390 and 1440; the vote's page prints the bar for an open vote to a reader who has not answered |
+| L7 | e2e (on `/bento/notch`): no bar transitions on first paint; reduced motion moves no boundary with a transition |
+| L8 | e2e: the bar's switch on every page; on `/bento/notch`, from the pause on, no bar recounts and none moves past a travel already under way, while ballots land, and the stage's running parts stop; a booth opened paused holds what it opened with; resumed, the latest prints at once |
 | L9 | Unit: the cohort at the ballot. Without the consent nothing more is read; a document awaiting review dates no ballot; another resident's row is never read; a read that fails or outlasts its budget casts in no breakdown and logs no value; a refused cohort is cast again once with none; a ballot with no cohort names none |
 | L10 | Unit and e2e: the breakdown on the vote's page. Printing over what the server sends prints what printing over the whole reading would, and fewer options never print a withheld row; only the cells of printed rows over the vote's own options leave the server, never kept on the way; the vote is read after its counters and a hidden vote is not found; a count below the floor fails closed and prints nothing of the reading; the page prints each value's split with its counts spoken and a withheld row with no count; the tabs move by the keyboard in the reading direction; the empty state names the floor; a failed read says so; a vote with no public breakdown prints none; under the pause the sheet holds its frame while reads go on, and resumed prints the latest; nothing clips at 390 |
 | L11 | Unit, API and e2e: the questions. Choices validate against the table and nothing else is stored; a draft, withdrawn or unknown notice counts nothing and reads no date of birth, and the age band is read only when its box was ticked; an approved text cannot change under its version; a stale save, or one after a withdrawal, changes nothing, in the database and through the route, and the page's revision is read before its row; a save replaces the answers and sends only what the notice covers, and the form holds while it is on its way; every kept answer is listed, a retired value among them; withdrawing is always open, never blocked by saves, and offered whenever a row is kept; every response is `no-store` and no answer reaches a log or a response to a save; the page prints the notice first, sends nothing without the box, keeps a prior answer and starts a new question at "prefer not to say", confirms a withdrawal inline and fits 390; while no notice is approved nothing links to the page; the e2e answers every request it did not mean to make with a failure |
