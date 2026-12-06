@@ -20,6 +20,7 @@ import {
   canStep,
   spotlightOf,
   spotlightPosition,
+  spotlightSlots,
   spotlightStep,
 } from '@sync/civic/living-consensus/spotlight';
 import { BREAKDOWN_COPY } from '@sync/civic/press/Breakdown.copy';
@@ -236,7 +237,7 @@ export function VoteSpotlight({ votes, open, floor, locale }: VoteSpotlightProps
   return (
     <Sheet
       composition="spotlight"
-      height="opening"
+      height="band"
       label={heading}
       aria-labelledby={HEAD_ID}
       aria-roledescription={t.carousel}
@@ -325,24 +326,27 @@ export function VoteSpotlight({ votes, open, floor, locale }: VoteSpotlightProps
             style={TRACK_STYLE}
             data-moved={moved && moving ? '' : undefined}
           >
-            {boxes.map((box, index) => (
-              <SpotlightSlide
-                key={box.vote.id}
-                box={box}
-                now={frame.now}
-                locale={locale}
-                distance={index - at}
-                reach={SPOTLIGHT.reach}
-                position={positionAt(index)}
-                beat={beats.get(box.vote.id) ?? 0}
-                href={demo ? pathname : navHref(locale, `votes/${box.vote.id}`)}
-                act={demo ? tally.demoExit : t.act}
-                actFirst={demo ? tally.demoExit : t.actFirst}
-                emptyCuts={emptyCuts}
-                cuts={index === at ? <SpotlightCuts print={print} locale={locale} /> : null}
-                onBring={() => bring(index, true)}
-              />
-            ))}
+            {spotlightSlots(boxes.length, at, SPOTLIGHT.reach).map(({ index, distance }) => {
+              const box = boxes[index];
+              return box ? (
+                <SpotlightSlide
+                  key={box.vote.id}
+                  box={box}
+                  now={frame.now}
+                  locale={locale}
+                  distance={distance}
+                  reach={SPOTLIGHT.reach}
+                  position={positionAt(index)}
+                  beat={beats.get(box.vote.id) ?? 0}
+                  href={demo ? pathname : navHref(locale, `votes/${box.vote.id}`)}
+                  act={demo ? tally.demoExit : t.act}
+                  actFirst={demo ? tally.demoExit : t.actFirst}
+                  emptyCuts={emptyCuts}
+                  cuts={index === at ? <SpotlightCuts print={print} locale={locale} /> : null}
+                  onBring={() => bring(index, true)}
+                />
+              ) : null;
+            })}
           </div>
         )}
       </Tile>

@@ -5,9 +5,10 @@
  *
  * Distances are in reading order, never screen sides: +1 is the next vote,
  * which the page prints on its inline-end side through one direction
- * variable, so one model serves both editions. The set is a ranking, not a
- * wheel: the spotlight stops at both ends, so the least pressing vote never
- * prints beside the most pressing one. Pure: no React, no DOM.
+ * variable, so one model serves both editions. The set turns as a wheel:
+ * a vote stands the shorter way round from the spotlight, so the cascade
+ * fills both sides on every vote, the most pressing one included, and a
+ * step past either end comes round to the other. Pure: no React, no DOM.
  */
 
 import { isDemoBoothId } from './demo-booth';
@@ -28,24 +29,41 @@ export const clampSpotlight = (count: number, spotlight: number): number =>
     ? 0
     : Math.min(count - 1, Math.max(0, Math.trunc(spotlight)));
 
+/** `value` brought into `0..count-1`, counting round the wheel. */
+const around = (count: number, value: number): number => ((value % count) + count) % count;
+
+/**
+ * Signed steps from `at` to `index` the shorter way round a wheel of
+ * `count`; halfway round, on an even count, counts forward.
+ */
+const distanceOf = (count: number, at: number, index: number): number => {
+  const forward = around(count, index - at);
+  return forward > count / 2 ? forward - count : forward;
+};
+
 /** Every vote's slot around the spotlight, in the set's order. */
 export const spotlightSlots = (
   count: number,
   spotlight: number,
   reach: number
 ): readonly SpotlightSlot[] => {
-  const at = clampSpotlight(count, spotlight);
-  return Array.from({ length: Math.max(0, Math.trunc(count)) }, (_, index) => {
-    const distance = index - at;
+  const size = Math.max(0, Math.trunc(count));
+  const at = clampSpotlight(size, spotlight);
+  return Array.from({ length: size }, (_, index) => {
+    const distance = distanceOf(size, at, index);
     return { index, distance, shown: Math.abs(distance) <= reach };
   });
 };
 
-/** The spotlight after `step` moves in reading order, stopping at both ends. */
-export const spotlightStep = (count: number, spotlight: number, step: number): number =>
-  clampSpotlight(count, clampSpotlight(count, spotlight) + step);
+/** The spotlight after `step` moves in reading order, coming round past either end. */
+export const spotlightStep = (count: number, spotlight: number, step: number): number => {
+  const size = Math.max(0, Math.trunc(count));
+  return size === 0 || !Number.isFinite(step)
+    ? 0
+    : around(size, clampSpotlight(size, spotlight) + Math.trunc(step));
+};
 
-/** Whether a move of `step` from the spotlight goes anywhere: the controls' enabled state. */
+/** Whether a move goes anywhere, the controls' enabled state: on any set of two or more. */
 export const canStep = (count: number, spotlight: number, step: number): boolean =>
   spotlightStep(count, spotlight, step) !== clampSpotlight(count, spotlight);
 

@@ -39,15 +39,20 @@ describe('spotlightSlots (S1)', () => {
     ]);
   });
 
-  it('puts the spotlight on the first vote at the start, with only next votes beside it', () => {
+  it('fills both sides on the first vote: the set turns as a wheel, the shorter way round', () => {
+    expect(spotlightSlots(5, 0, 2).map((slot) => slot.distance)).toEqual([0, 1, 2, -2, -1]);
     const slots = spotlightSlots(4, 0, 2);
-    expect(slots.map((slot) => slot.distance)).toEqual([0, 1, 2, 3]);
-    expect(slots.filter((slot) => slot.shown).map((slot) => slot.index)).toEqual([0, 1, 2]);
+    expect(slots.map((slot) => slot.distance)).toEqual([0, 1, 2, -1]);
+    expect(slots.every((slot) => slot.shown)).toBe(true);
+  });
+
+  it('counts halfway round an even set forward', () => {
+    expect(spotlightSlots(6, 0, 2).map((slot) => slot.distance)).toEqual([0, 1, 2, 3, -2, -1]);
   });
 
   it('clamps a spotlight past either end', () => {
-    expect(spotlightSlots(3, 9, 1).map((slot) => slot.distance)).toEqual([-2, -1, 0]);
-    expect(spotlightSlots(3, -4, 1).map((slot) => slot.distance)).toEqual([0, 1, 2]);
+    expect(spotlightSlots(3, 9, 1).map((slot) => slot.distance)).toEqual([1, -1, 0]);
+    expect(spotlightSlots(3, -4, 1).map((slot) => slot.distance)).toEqual([0, 1, -1]);
   });
 
   it('prints one vote alone and no vote as no slot', () => {
@@ -57,18 +62,17 @@ describe('spotlightSlots (S1)', () => {
 });
 
 describe('spotlightStep and canStep (S1)', () => {
-  it('moves in reading order and stops at both ends, never wrapping', () => {
+  it('moves in reading order and comes round past either end', () => {
     expect(spotlightStep(5, 2, 1)).toBe(3);
     expect(spotlightStep(5, 2, -1)).toBe(1);
-    expect(spotlightStep(5, 4, 1)).toBe(4);
-    expect(spotlightStep(5, 0, -1)).toBe(0);
+    expect(spotlightStep(5, 4, 1)).toBe(0);
+    expect(spotlightStep(5, 0, -1)).toBe(4);
   });
 
-  it('says when a move goes nowhere, for the controls, at both ends', () => {
-    expect(canStep(5, 0, -1)).toBe(false);
-    expect(canStep(5, 0, 1)).toBe(true);
-    expect(canStep(5, 4, 1)).toBe(false);
-    expect(canStep(5, 4, -1)).toBe(true);
+  it('lets the controls move from every vote of a set of two or more', () => {
+    expect(canStep(5, 0, -1)).toBe(true);
+    expect(canStep(5, 4, 1)).toBe(true);
+    expect(canStep(2, 0, -1)).toBe(true);
   });
 
   it('goes nowhere with one vote or none', () => {

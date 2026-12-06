@@ -183,7 +183,8 @@ test.describe('S4 moving the spotlight', () => {
 
       const previous = sheet.getByRole('button', { name: t.previous });
       const next = sheet.getByRole('button', { name: t.next });
-      await expect(previous).toHaveAttribute('aria-disabled', 'true');
+      // The set turns as a wheel: no control is ever spent.
+      await expect(previous).not.toHaveAttribute('aria-disabled', 'true');
 
       await next.click();
       expect(await spotlightOf(page)).toEqual({ lead: ids[1], hash: `#v=${ids[1]}` });
@@ -197,8 +198,10 @@ test.describe('S4 moving the spotlight', () => {
       await page.keyboard.press(backKey);
       await page.keyboard.press(backKey);
       expect(await spotlightOf(page)).toEqual({ lead: ids[0], hash: `#v=${ids[0]}` });
-      // At the first vote the set stops: it is a ranking, not a wheel.
+      // At the first vote the set comes round: a step back lands on the last.
       await page.keyboard.press(backKey);
+      expect((await spotlightOf(page)).lead).toBe(ids[ids.length - 1]);
+      await page.keyboard.press(nextKey);
       expect((await spotlightOf(page)).lead).toBe(ids[0]);
 
       // A cascade card is a button that brings its vote, and holds no link.

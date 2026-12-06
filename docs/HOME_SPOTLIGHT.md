@@ -58,7 +58,10 @@ The design starts from the record as it stands:
 ### 3.1 The piece
 
 `opening-spotlight` joins `HOME_PIECES` (`@sync/civic/press/home-running-order`)
-and opens `RUNNING_ORDERS.home` in place of `opening-notch`:
+and opens `RUNNING_ORDERS.home` in place of `opening-notch`. Its sheet is
+as tall as what it prints (a band, not a viewport-high opening), so no
+white floor stands around the card and the next section rises into the
+first screen:
 
 - Its census section is `opening` (`SECTIONS_OF`), so the home's census and
   the acceptance that reads it are unchanged.
@@ -76,14 +79,17 @@ description in its metadata.
 
 - **`spotlightSlots(count, spotlight, reach)`**: each vote's signed distance
   from the spotlight; `-reach..reach` are shown and the rest are parked.
+  - The set turns as a wheel. A vote stands the shorter way round from the
+    spotlight (halfway round an even set counts forward), so the cascade
+    fills both sides on every vote, the most pressing one included.
   - Distance is in reading order: positive is the next vote.
   - The page prints the next vote on its inline-end side (left in Hebrew,
     right in English) through one direction variable (§3.6), never a
     per-direction branch.
 - **`spotlightStep(count, spotlight, step)`** and **`canStep`**: the next
-  spotlight, clamped at both ends. The set is a ranking, not a wheel: the
-  first vote is the most pressing, and wrapping would print the least
-  pressing beside it.
+  spotlight, coming round past either end. Every move goes somewhere on a
+  set of two or more. The ranking still leads: the first screen opens on
+  the most pressing vote, and the position figure counts from it.
 - **`spotlightPosition`**: the spotlight's place as the reader counts it,
   from 1.
 - **`spotlightOf(ids, id)`**: a vote id's place in the set, or the first
@@ -195,9 +201,15 @@ smaller, in quieter ink, set lower, never rotated (a print, not a 3D wheel).
   left-to-right edition and -1 in a right-to-left one. It multiplies the
   distance in the card's offset, so one rule places both editions.
 - **Content.** A cascade card prints the meta line, the title (two lines,
-  then the excerpt rule) and the answer count.
-- **Pressing.** A cascade card is a `button`. Pressing it brings its vote to
-  the spotlight, and the card holds no link, so there is never an
+  then the excerpt rule) and the answer count. Once anyone has answered,
+  it also prints the vote's live bar, which moves with its ballots as the
+  spotlight's does (shares only, no labels).
+- **Size.** Each face is as tall as what it prints. The card's hidden face
+  still holds the stage's height, so a move or a restored link shifts
+  nothing, and only a shown face takes a press.
+- **Pressing.** A cascade card's one `button` is stretched over the face,
+  bar included. Pressing it brings its vote to the spotlight, and the card
+  holds no link, so there is never an
   interactive element inside an interactive element. The vote's page opens
   from the spotlight's title and action.
 - **Phones.** The cascade is a scroll-snap row with its neighbours peeking.
@@ -213,7 +225,7 @@ This is the WAI-ARIA APG carousel, with manual rotation only:
     position ("3 מתוך 12").
 - **Controls.**
   - Previous and next buttons sit beside the spotlight, at least `--tap`,
-    named by their act. Each is disabled at its end (`canStep`).
+    named by their act. They come round past either end (`canStep`).
   - The arrow keys move the spotlight in the reading direction while focus
     is on these controls. The cuts' tabs keep their own arrows.
 - **Announcing.** A move announces the new card's position and title once,
@@ -359,7 +371,7 @@ leans on:
 
 | Id | Check |
 |---|---|
-| S1 | Unit: `spotlightSlots`, `spotlightStep`, `canStep` at both ends, with one vote and with none; distance is reading order, not screen side; the hash round-trips and rejects any other hash |
+| S1 | Unit: `spotlightSlots`, `spotlightStep`, `canStep` round both ends of the wheel, with one vote and with none; distance is reading order, not screen side; the hash round-trips and rejects any other hash |
 | S2 | Unit: `cardFactsOf` prints the same facts for a vote in the spotlight and in the cascade, and no clock phrase while `now` is null |
 | S3 | e2e: at 1440 × 900 and 390 × 844 the home's first screen prints the spotlight, with its card wholly in view and its one action above the fold. Nothing clips, the page holds one `h1`, there is no hydration warning, and cumulative layout shift stays under 0.1 through load and a hash-restored load |
 | S4 | e2e: next, previous, the arrow keys on the controls and a press on a cascade card move the spotlight in the reading direction, in both editions. The hash follows while `history.length` stays the same. A reload on `#v=<id>` opens on that vote, and an unknown id opens on the first. The live region says position and title once per move. A cascade card is a button with no link inside |

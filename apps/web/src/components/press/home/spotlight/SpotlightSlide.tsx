@@ -65,8 +65,11 @@ function Meta({ facts, as: Element }: { readonly facts: CardFacts; readonly as: 
  *   - The spotlight's face: the meta line, the title (the link to the vote),
  *     the answer count as the lead figure, the bar and its legend, the one
  *     action above the cuts; with no ballots, the empty state in their place.
- *   - The cascade's face: a button that brings the vote to the spotlight,
- *     its meta line, its title in two lines and its count, and no link.
+ *   - The cascade's face: its meta line, its title in two lines, its count
+ *     and, once anyone has answered, its live bar; one button, stretched
+ *     over the face, brings the vote to the spotlight, and no link.
+ * Each face is as tall as what it prints; the card's hidden face still
+ * holds the stage's height, so the stage never shifts under a move.
  * The page shows one face per card (`Spotlight.module.css`); on a phone,
  * every card shows its spotlight face in the scroll row.
  */
@@ -88,6 +91,8 @@ export function SpotlightSlide({
   const t = SPOTLIGHT_COPY[locale];
   const facts = cardFactsOf(box, now, locale);
   const answered = box.tally.total > 0;
+  // One pulse per ballot the reader saw land, on whichever face the card shows.
+  const pulse = beat > 0 ? <span key={beat} className={styles.beat} aria-hidden /> : null;
   // A parked card waits, unseen, behind the cascade's last card on its side:
   // never past the stage, and it rises from there when a move brings it in reach.
   const style = {
@@ -106,6 +111,7 @@ export function SpotlightSlide({
       style={style}
     >
       <div className={styles.leadFace}>
+        {pulse}
         <Meta facts={facts} as="p" />
         <h2 className={styles.title}>
           <Link href={href} className={styles.titleLink}>
@@ -138,29 +144,35 @@ export function SpotlightSlide({
         )}
       </div>
 
-      <button
-        type="button"
-        className={styles.cascadeFace}
-        aria-label={t.bring(facts.title)}
-        onClick={onBring}
-      >
-        <span className={styles.cascadeBody}>
-          <Meta facts={facts} as="span" />
-          <span className={styles.cascadeTitle}>{facts.title}</span>
-          <span className={styles.cascadeCount}>
-            {answered ? (
-              <>
-                <span className={styles.figureInline}>{facts.answers.text}</span>{' '}
-                {t.answers(facts.answers)}
-              </>
-            ) : (
-              LIVE_TALLY_COPY[locale].noVotes
-            )}
-          </span>
-        </span>
-      </button>
-
-      {beat > 0 ? <span key={beat} className={styles.beat} aria-hidden /> : null}
+      <div className={styles.cascadeFace}>
+        <div className={styles.cascadeBody}>
+          <button
+            type="button"
+            className={styles.bring}
+            aria-label={t.bring(facts.title)}
+            onClick={onBring}
+          >
+            <Meta facts={facts} as="span" />
+            <span className={styles.cascadeTitle}>{facts.title}</span>
+            <span className={styles.cascadeCount}>
+              {answered ? (
+                <>
+                  <span className={styles.figureInline}>{facts.answers.text}</span>{' '}
+                  {t.answers(facts.answers)}
+                </>
+              ) : (
+                LIVE_TALLY_COPY[locale].noVotes
+              )}
+            </span>
+          </button>
+          {answered ? (
+            <div className={styles.cascadeBar} aria-hidden>
+              <TallyBar tally={box.tally} locale={locale} labels={false} />
+            </div>
+          ) : null}
+        </div>
+        {pulse}
+      </div>
     </div>
   );
 }
