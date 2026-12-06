@@ -12,7 +12,7 @@ import type { Locale } from '../i18n/config';
 import { agree, type Count } from '../living-consensus/civic-format';
 
 export interface SpotlightCopy {
-  /** The page's head: the open votes, counted; without a count while the record cannot vouch for one. */
+  /** The page's head: the open votes, counted, none said in words; uncounted while the record cannot vouch for a count. */
   readonly heading: (open: Count | null) => string;
   /** The live dot's words for a screen reader, while the stream is connected. */
   readonly live: string;
@@ -48,13 +48,14 @@ export interface SpotlightCopy {
 
 export const SPOTLIGHT_COPY: Record<Locale, SpotlightCopy> = {
   he: {
-    heading: (open) =>
-      open === null
-        ? 'ההצבעות הפתוחות עכשיו'
-        : agree('he', open, {
-            one: 'הצבעה אחת פתוחה עכשיו',
-            other: `${open.text} הצבעות פתוחות עכשיו`,
-          }),
+    heading: (open) => {
+      if (open === null) return 'ההצבעות הפתוחות עכשיו';
+      if (open.value === 0) return 'אין כרגע הצבעה פתוחה';
+      return agree('he', open, {
+        one: 'הצבעה אחת פתוחה עכשיו',
+        other: `${open.text} הצבעות פתוחות עכשיו`,
+      });
+    },
     live: 'מתעדכן בזמן אמת',
     carousel: 'קרוסלה',
     slide: 'הצבעה',
@@ -76,10 +77,11 @@ export const SPOTLIGHT_COPY: Record<Locale, SpotlightCopy> = {
     unreadableBody: 'ההצבעות עצמן לא נפגעו. נסו לרענן את הדף בעוד רגע.',
   },
   en: {
-    heading: (open) =>
-      open === null
-        ? 'The votes open now'
-        : agree('en', open, { one: '1 vote open now', other: `${open.text} votes open now` }),
+    heading: (open) => {
+      if (open === null) return 'The votes open now';
+      if (open.value === 0) return 'No vote is open right now';
+      return agree('en', open, { one: 'One vote open now', other: `${open.text} votes open now` });
+    },
     live: 'Updating live',
     carousel: 'carousel',
     slide: 'vote',

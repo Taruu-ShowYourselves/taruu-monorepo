@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { RUNNING_ORDERS } from '@sync/civic/press/home-running-order';
+import { OPENING_COPY, plainOf } from '@sync/civic/press/thesisBeats';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { RunningOrder } from '@/components/press/home/RunningOrder';
 import type { Locale } from '@/lib/i18n';
@@ -21,6 +22,9 @@ interface HomePageProps {
 export async function generateMetadata({ params }: HomePageProps): Promise<Metadata> {
   const { locale } = await params;
   return {
+    // The opening's lede is the page's description; the first screen prints
+    // the open votes (docs/HOME_SPOTLIGHT.md §3.1).
+    description: plainOf(OPENING_COPY[locale].standfirst),
     alternates: {
       canonical: locale === 'he' ? '/' : '/en',
       languages: { he: '/', en: '/en', 'x-default': '/' },

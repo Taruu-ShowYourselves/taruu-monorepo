@@ -44,6 +44,7 @@ export const COMPOSE_COPY: Record<Locale, ComposeCopy> = {
     title: 'מרכיב עמוד הבית',
     lede: 'כל מקטע ששני העמודים שבהשוואה מדפיסים, וכל מקטע שאף אחד מהם לא מדפיס, כל אחד פעם אחת, חי. בחרו מקטעים בסדר שתרצו, וחלון התצוגה ידפיס את העמוד בסדר הזה.',
     pieces: {
+      'opening-spotlight': 'פתיחה: ההצבעות הפתוחות',
       'opening-triptych': 'פתיחה: טריפטיך',
       'opening-notch': 'פתיחה: חריץ',
       film: 'הסרט',
@@ -77,6 +78,7 @@ export const COMPOSE_COPY: Record<Locale, ComposeCopy> = {
     title: 'The home composer',
     lede: 'Every section the two compared pages print, and every section neither of them prints, each once, live. Pick sections in the order you want, and the preview window prints that page.',
     pieces: {
+      'opening-spotlight': 'Opening: the open votes',
       'opening-triptych': 'Opening: triptych',
       'opening-notch': 'Opening: notch',
       film: 'The film',

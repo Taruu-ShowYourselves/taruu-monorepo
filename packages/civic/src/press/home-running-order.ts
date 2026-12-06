@@ -29,11 +29,13 @@ export const HOME_DESKS = [
 ] as const satisfies readonly HomeSection[];
 
 /**
- * Every piece a home page can print: the openings, the film, the desks, and
- * the national status board (docs/HOME_SHEETS.md §3.6). A piece no page
- * prints stays here, so the composer still offers it.
+ * Every piece a home page can print: the openings (the spotlight on the
+ * open votes, docs/HOME_SPOTLIGHT.md, and the bento studies' two), the
+ * film, the desks, and the national status board (docs/HOME_SHEETS.md
+ * §3.6). A piece no page prints stays here, so the composer still offers it.
  */
 export const HOME_PIECES = [
+  'opening-spotlight',
   'opening-triptych',
   'opening-notch',
   'film',
@@ -51,6 +53,7 @@ export const isHomePiece = (name: string): name is HomePiece =>
  * national panel (`DESK_TABS`); the film is not a census section.
  */
 export const SECTIONS_OF: Readonly<Record<HomePiece, readonly HomeSection[]>> = {
+  'opening-spotlight': ['opening'],
   'opening-triptych': ['opening'],
   'opening-notch': ['opening'],
   film: [],
@@ -68,15 +71,16 @@ export const sectionsOf = (pieces: readonly HomePiece[]): readonly HomeSection[]
 
 /**
  * Each page that prints the home, and its order. The home is the order its
- * owner chose in the composer (docs/HOME_COMPOSER.md): the opening, then
- * the national status board, the state's record over the towns' as it is
- * read; then the claim that record adds up to, the score each authority
- * carries into the next election; and the live map closes, every open
- * municipal topic pinned to its town. Each bento study prints its own
- * opening over the desks.
+ * owner chose in the composer (docs/HOME_COMPOSER.md): the open votes at
+ * the centre of the first screen, one in the spotlight with all its data
+ * (docs/HOME_SPOTLIGHT.md); then the national status board, the state's
+ * record over the towns' as it is read; then the claim that record adds up
+ * to, the score each authority carries into the next election; and the
+ * live map closes, every open municipal topic pinned to its town. Each
+ * bento study prints its own opening over the desks.
  */
 export const RUNNING_ORDERS = {
-  home: ['opening-notch', 'national-board', 'claim', 'map-desk'],
+  home: ['opening-spotlight', 'national-board', 'claim', 'map-desk'],
   'bento-triptych': ['opening-triptych', ...HOME_DESKS],
   'bento-notch': ['opening-notch', ...HOME_DESKS],
 } as const satisfies Record<string, readonly HomePiece[]>;

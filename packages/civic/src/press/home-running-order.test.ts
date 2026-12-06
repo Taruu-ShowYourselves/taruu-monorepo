@@ -71,11 +71,20 @@ describe("the home's running orders", () => {
     expect(appearancesOf('film', COMPOSE_SOURCES)).toEqual([]);
   });
 
+  it('opens the home on the spotlight and keeps the booth in the bento study', () => {
+    expect(RUNNING_ORDERS.home[0]).toBe('opening-spotlight');
+    expect(SECTIONS_OF['opening-spotlight']).toEqual(['opening']);
+    expect(appearancesOf('opening-notch', PAGES)).toEqual([{ page: 'bento-notch', position: 1 }]);
+  });
+
   it('catalogues each piece once, grouped by the pages that print it', () => {
     expect(catalogueOf(COMPOSE_SOURCES)).toEqual([
-      { pages: ['home', 'bento-notch'], pieces: ['opening-notch', 'claim', 'map-desk'] },
-      { pages: ['home'], pieces: ['national-board'] },
-      { pages: ['bento-notch'], pieces: ['consensus-desk', 'locality-desk', 'join'] },
+      { pages: ['home'], pieces: ['opening-spotlight', 'national-board'] },
+      { pages: ['home', 'bento-notch'], pieces: ['claim', 'map-desk'] },
+      {
+        pages: ['bento-notch'],
+        pieces: ['opening-notch', 'consensus-desk', 'locality-desk', 'join'],
+      },
     ]);
   });
 

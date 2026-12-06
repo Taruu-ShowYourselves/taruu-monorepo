@@ -1,0 +1,436 @@
+/*
+ * The spotlight (docs/HOME_SPOTLIGHT.md §3.5 to §3.8). The sheet, its tiles
+ * and the kit's type are Bento.module.css's; this sets the head's row, the
+ * cards and their cascade.
+ *
+ * Every card stands in one grid cell, so the stage is as tall as the tallest
+ * card's spotlight face and a move changes no layout: a card's place in the
+ * cascade is a transform from its signed distance (`--distance`, reading
+ * order) times the edition's direction (`--dir`), so one rule places both
+ * editions. Each step back prints one step down the house's type scale
+ * (`--spotlight-step-back`), set lower, in quieter ink, never rotated.
+ */
+
+/* ---- the head ----------------------------------------------------------- */
+
+.head {
+  gap: var(--space-3);
+}
+
+/* The head stands in a bare tile: its block padding holds the face's ascent
+   and descent, which reach past the title's tight leading. */
+.headRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  padding-block: var(--space-2);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* The stream's state beside the head: its dot while connected, its words while not. */
+.live {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.step {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: var(--tap);
+  min-block-size: var(--tap);
+  padding: 0;
+  border: var(--np-rule-hair) solid var(--bento-line);
+  border-radius: var(--np-radius-pill);
+  background: transparent;
+  color: var(--np-ink);
+  font-size: var(--text-base);
+  cursor: pointer;
+}
+
+.step[aria-disabled='true'] {
+  border-color: var(--bento-hair);
+  color: var(--np-ink-faint);
+  cursor: not-allowed;
+}
+
+/* Previous points back: the reading direction's arrow, turned. */
+.back {
+  scale: -1 1;
+}
+
+.position {
+  margin: 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.positionFigure {
+  font-weight: var(--font-weight-extrabold);
+}
+
+/* The demo's stamp, in the head's eyeline (§3.10). */
+.demo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+.demo a {
+  color: inherit;
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* ---- the stage ---------------------------------------------------------- */
+
+.stage {
+  justify-content: center;
+}
+
+.track {
+  --dir: 1;
+  /* The spotlight's card: the triptych's hero column, never under a media
+     tile's floor. */
+  --spotlight-card: max(
+    var(--bento-media-min),
+    100cqi * var(--bento-frac-hero) / var(--bento-frac-sum)
+  );
+  /* The cascade shares what the card leaves, `--spotlight-reach` steps to a side. */
+  --spotlight-step: calc((100cqi - var(--spotlight-card)) / (2 * var(--spotlight-reach)));
+  --spotlight-drop: var(--space-6);
+
+  container-type: inline-size;
+  display: grid;
+  grid-template-areas: 'slide';
+  justify-items: center;
+  align-items: start;
+}
+
+.track:dir(rtl) {
+  --dir: -1;
+}
+
+.slide {
+  --depth: max(var(--distance), -1 * var(--distance));
+  --scale: pow(var(--spotlight-step-back), var(--depth));
+
+  grid-area: slide;
+  position: relative;
+  display: grid;
+  grid-template-areas: 'face';
+  inline-size: min(100%, var(--spotlight-card));
+  border-radius: var(--bento-radius-tile);
+  transform-origin: 50% 0;
+  transform: translateX(calc(var(--distance) * var(--dir) * var(--spotlight-step)))
+    translateY(calc(var(--depth) * var(--spotlight-drop))) scale(var(--scale));
+  z-index: calc(var(--spotlight-reach) + 1 - var(--depth));
+}
+
+/* A parked card stands behind the cascade's last card on its side, under
+   every card in reach, and takes no press while it fades. */
+.slide[data-spot='parked'] {
+  z-index: 0;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.leadFace,
+.cascadeFace {
+  grid-area: face;
+  min-inline-size: 0;
+  border-radius: inherit;
+}
+
+/* The spotlight's card keeps its ground at full; one line edges it. */
+.leadFace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--bento-tile-pad);
+  background: var(--np-paper-box);
+  box-shadow: inset 0 0 0 var(--np-rule-hair) var(--bento-line);
+}
+
+.cascadeFace {
+  display: grid;
+  align-content: start;
+  padding: var(--bento-tile-pad);
+  border: 0;
+  background: var(--bento-sheet);
+  box-shadow: inset 0 0 0 var(--np-rule-hair) var(--bento-hair);
+  color: var(--np-ink-soft);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* One face per card: the spotlight's on the spotlight, the cascade's beside it. */
+.slide[data-spot='lead'] .cascadeFace,
+.slide:not([data-spot='lead']) .leadFace {
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* A cascade card prints what it shows past the card before it, at its outer
+   edge: the step, less what the card before it gives back by its smaller
+   print, in the card's own (scaled) units. */
+.cascadeBody {
+  display: grid;
+  gap: var(--space-2);
+  justify-self: start;
+  inline-size: max(
+    var(--space-24),
+    (var(--spotlight-step) - (1 - var(--spotlight-step-back)) * var(--spotlight-card) / 2) /
+      var(--scale) - 2 * var(--bento-tile-pad)
+  );
+  max-inline-size: 100%;
+}
+
+.slide[data-side='after'] .cascadeBody {
+  justify-self: end;
+}
+
+.cascadeTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: var(--np-font-display);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-snug);
+  color: var(--np-ink);
+}
+
+.cascadeCount {
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+}
+
+.figureInline {
+  font-weight: var(--font-weight-extrabold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- the card ----------------------------------------------------------- */
+
+.meta {
+  display: block;
+  margin: 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  color: var(--np-ink-soft);
+}
+
+/* A close within the record's hours prints in the press accent (§3.8). */
+.meta [data-tone='closing'] {
+  color: var(--np-red-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--np-font-display);
+  font-size: clamp(var(--text-xl), 2vw, var(--text-3xl));
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.titleLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.titleLink:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--np-red);
+  text-underline-offset: 0.2em;
+}
+
+/* The lead figure: the count leads, its label is the caption (reels 02, 35). */
+.lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.figure {
+  font-family: var(--np-font-display);
+  font-size: clamp(var(--text-3xl), 3vw, var(--text-5xl));
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--leading-none);
+  font-variant-numeric: tabular-nums;
+}
+
+.caption {
+  font-family: var(--np-font-meta);
+  font-size: var(--text-sm);
+  color: var(--np-ink-soft);
+}
+
+.act {
+  display: flex;
+}
+
+.cuts {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.cutsNote {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--np-ink-soft);
+}
+
+/* No ballots yet (reel 07): a mark, a heading line, what will print, the act. */
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.emptyMark {
+  inline-size: var(--space-12);
+  block-size: var(--space-12);
+}
+
+.emptyTitle {
+  margin: 0;
+  font-family: var(--np-font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-snug);
+}
+
+.emptyBody {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  color: var(--np-ink-soft);
+  text-wrap: pretty;
+}
+
+/* No open vote, or none readable: said in the stage, with the way to the record. */
+.none {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: var(--space-3);
+}
+
+/* ---- live --------------------------------------------------------------- */
+
+/* A ballot landed: one pulse of the press accent around the card's edge. */
+.beat {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: spotlight-beat var(--duration-slower) var(--np-ease) both;
+}
+
+@keyframes spotlight-beat {
+  from {
+    box-shadow: 0 0 0 var(--np-rule) var(--np-red);
+  }
+
+  to {
+    box-shadow: 0 0 0 var(--space-3) transparent;
+  }
+}
+
+/* A move the reader made eases on the house's curve; a restored link opens in place. */
+.track[data-moved] .slide,
+.track[data-moved] .leadFace,
+.track[data-moved] .cascadeFace {
+  transition:
+    transform var(--np-dur-reveal) var(--np-ease),
+    opacity var(--np-dur-reveal) var(--np-ease),
+    visibility var(--np-dur-reveal);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track[data-moved] .slide,
+  .track[data-moved] .leadFace,
+  .track[data-moved] .cascadeFace {
+    transition: none;
+  }
+
+  .beat {
+    animation: none;
+  }
+}
+
+/* ---- narrow screens: a scroll-snap row, its neighbours peeking --------- */
+
+@media (max-width: 60rem) {
+  .track {
+    grid-template-areas: none;
+    grid-auto-flow: column;
+    grid-auto-columns: calc(100% - var(--bento-rail-peek));
+    align-items: stretch;
+    gap: var(--bento-gap);
+    padding-inline: var(--bento-rail-peek);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--bento-rail-peek);
+    scrollbar-width: none;
+  }
+
+  .slide,
+  .slide[data-spot] {
+    grid-area: auto;
+    inline-size: auto;
+    transform: none;
+    z-index: auto;
+    visibility: visible;
+    opacity: 1;
+    scroll-snap-align: center;
+  }
+
+  .slide[data-spot] .leadFace {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  .slide[data-spot] .cascadeFace {
+    display: none;
+  }
+
+  /* The neighbours peek in quieter ink; the spotlight's card keeps its own. */
+  .slide:not([data-spot='lead']) .leadFace {
+    color: var(--np-ink-soft);
+  }
+}
