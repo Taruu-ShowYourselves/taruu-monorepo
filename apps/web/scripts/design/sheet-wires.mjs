@@ -217,12 +217,8 @@ const bars = (n, cls) => Array.from({ length: n }, () => `<i class="${cls}"></i>
 
 const PARTS = {
   kicker: () => `<i class="kicker"></i>`,
-  headline: ({ lines = 2, stress }) =>
-    `<div class="headline">${Array.from({ length: lines }, (_, i) =>
-      i === 0 && stress
-        ? `<span class="row"><i class="hl"></i><b class="chip">state</b></span>`
-        : `<i class="hl"></i>`
-    ).join('')}</div>`,
+  /* A headline in one ink: a stressed run prints as the words around it (docs/HOME_SPOTLIGHT.md §4). */
+  headline: ({ lines = 2 }) => `<div class="headline">${bars(lines, 'hl')}</div>`,
   lede: ({ lines = 2 }) => `<div class="lede">${bars(lines, 'ln')}</div>`,
   title: () => `<i class="title"></i>`,
   cta: ({ tone, label }) => `<span class="cta ${tone}">${esc(label)}</span>`,
@@ -272,6 +268,17 @@ const PARTS = {
   live: () =>
     `<span class="live"><i></i>LIVE &middot; 12:42</span><span class="pace">the ledger, read every 30 s</span>`,
   round: ({ label }) => `<span class="round" title="${esc(label)}">&larr;</span>`,
+  /* The spotlight's controls: previous, the position as a figure, next. */
+  steps: () =>
+    `<span class="steps"><span class="round">&rarr;</span><b>3 / 9</b><span class="round">&larr;</span></span>`,
+  /* The spotlight: one card with all its data at the centre, `reach` cards stepping back to each side. */
+  spotlight: ({ reach = 2 }) =>
+    `<div class="spot">${Array.from({ length: 2 * reach + 1 }, (_, i) => {
+      const distance = i - reach;
+      return distance === 0
+        ? `<div class="spot-card lead" style="--d:0"><i class="kicker"></i><i class="title"></i><div class="figure"><b>N</b><span>answers</span></div><span class="split" style="--first:53%;--second:31%"><i></i><i></i><i></i></span><span class="cta primary">vote</span><div class="tabs" role="presentation"><span class="tab on">cut</span><span class="tab">cut</span></div></div>`
+        : `<div class="spot-card" style="--d:${distance}"><i class="kicker"></i><i class="title"></i><i class="ln"></i></div>`;
+    }).join('')}</div>`,
 };
 
 const partsOf = (parts) => parts.map((part) => PARTS[part.t](part)).join('');
@@ -456,6 +463,11 @@ i { display:block; border-radius:6px; background:var(--bar); }
 .pace { font-size:11px; color:#666; }
 .round { display:grid; place-items:center; width:40px; height:40px; border-radius:50%; background:var(--ink); color:#fff; font-size:15px; }
 .region[data-kind=spot] .round { background:var(--ink); }
+.steps { display:inline-flex; align-items:center; gap:10px; font-size:12px; }
+.spot { position:relative; display:grid; grid-template-areas:'card'; justify-items:center; align-items:start; container-type:inline-size; min-height:260px; }
+.spot-card { --depth:max(var(--d), -1 * var(--d)); grid-area:card; width:38cqi; display:flex; flex-direction:column; gap:8px; padding:14px; border:1.5px solid var(--ink); border-radius:14px; background:var(--paper); transform-origin:50% 0; transform:translateX(calc(var(--d) * -15.5cqi)) translateY(calc(var(--depth) * 18px)) scale(pow(0.833, var(--depth))); z-index:calc(3 - var(--depth)); color:#777; }
+.spot-card.lead { color:var(--ink); box-shadow:0 0 0 3px var(--paper); }
+@container (max-width: 520px) { .spot-card { width:82cqi; } .spot-card:not(.lead) { transform:translateX(calc(var(--d) * -86cqi)); } }
 .badge { font-weight:600; color:var(--mark); }
 .sheet-block.proposed .sheet { border-color:var(--mark); box-shadow:0 0 0 4px rgba(47,91,216,.12); }
 .sheet[data-floor] { ${OPENING.props} position:relative; min-height:var(--floor); }

@@ -3,7 +3,7 @@
   "reference": "PillarCap (github.com/vedwet/PillarCap): composition only, no code, artwork, copy or figures",
   "primitives": {
     "1": "top bar: wordmark and a menu pill",
-    "2": "headline with a stressed chip, standfirst",
+    "2": "headline in one ink, its figures in the figure role; standfirst",
     "3": "primary and secondary action",
     "4": "promo strip with a pager",
     "5": "hero media filling its region",
@@ -17,9 +17,48 @@
     "13": "orbit: a figure ring with labels on its arc",
     "14": "rail: cards dragged sideways, the last cut at the edge; drag (large cards) or mid-drag (mid cards)",
     "15": "live clock: the reading's time and how often it is read",
-    "16": "round action: one arrow button seated in a notch"
+    "16": "round action: one arrow button seated in a notch",
+    "17": "spotlight: one card at the centre with all its data, the others stepping back to each side; a scroll-snap row on a phone"
   },
   "sheets": [
+    {
+      "section": "opening",
+      "piece": "opening-spotlight",
+      "composition": "spotlight",
+      "label": "The open votes: one in the spotlight with all its data, the rest cascading to each side (docs/HOME_SPOTLIGHT.md)",
+      "regions": [
+        {
+          "area": "head",
+          "kind": "bare",
+          "mark": 1,
+          "primitive": 2,
+          "content": "the page's one h1: the edition's live count of open votes beside the tally stream's dot; the position as a figure between the previous and next controls; on the demo, its stamp",
+          "parts": [
+            {
+              "t": "headline",
+              "lines": 1,
+              "stress": false
+            },
+            {
+              "t": "steps"
+            }
+          ]
+        },
+        {
+          "area": "stage",
+          "kind": "bare",
+          "mark": 2,
+          "primitive": 17,
+          "content": "the spotlight's card (meta line, title, answer count, the bar and its legend, one action, the population cuts) with the other votes cascading to each side, smaller, quieter and lower; with no ballots, the empty state",
+          "parts": [
+            {
+              "t": "spotlight",
+              "reach": 2
+            }
+          ]
+        }
+      ]
+    },
     {
       "section": "opening",
       "piece": "opening-triptych",
