@@ -17,6 +17,7 @@ import {
 } from '@sync/civic/press/home-running-order';
 import { LIVE_TALLY_COPY } from '@sync/civic/press/LiveTally.copy';
 import { standGateDown } from './locality-gate';
+import { quietBeacons } from './quiet-beacons';
 import { PAGES, printedAt } from './printed-at';
 
 interface Region {
@@ -104,6 +105,7 @@ const open = (page: Page, route: string) => page.goto(route, { waitUntil: 'domco
 
 test.beforeEach(async ({ page }) => {
   await standGateDown(page);
+  await quietBeacons(page);
 });
 
 /**
@@ -178,7 +180,7 @@ test.describe('H1 the running order', () => {
 
 test.describe('H2 each sheet prints its table', () => {
   for (const { sheet, route, index } of recomposed) {
-    test(`${sheet.section}: ${sheet.composition}, its tiles and notches as wireframed`, async ({
+    test(`${pieceOf(sheet)}: ${sheet.composition}, its tiles and notches as wireframed`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -193,7 +195,7 @@ test.describe('H2 each sheet prints its table', () => {
 
 test.describe('H3 the narrow screen', () => {
   for (const { sheet, route, index } of recomposed) {
-    test(`${sheet.section}: at 390 px nothing overflows or clips`, async ({ page }) => {
+    test(`${pieceOf(sheet)}: at 390 px nothing overflows or clips`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await open(page, route);
       const node = sheetAt(page, index);
@@ -295,7 +297,7 @@ test.describe('H7 the pockets and rails', () => {
       .filter((region) => region.fill)
       .map(({ area, corner }) => ({ area, corner }));
 
-    test(`${sheet.section}: at 1440 each pocket sits inside its slab, on its track's line`, async ({
+    test(`${pieceOf(sheet)}: at 1440 each pocket sits inside its slab, on its track's line`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -342,7 +344,7 @@ test.describe('H7 the pockets and rails', () => {
       }
     });
 
-    test(`${sheet.section}: a focused card's ring shows whole inside its pocket`, async ({
+    test(`${pieceOf(sheet)}: a focused card's ring shows whole inside its pocket`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -394,7 +396,7 @@ test.describe('H7 the pockets and rails', () => {
       expect(checked, 'a pocket held a card to focus').toBeGreaterThan(0);
     });
 
-    test(`${sheet.section}: a vertical wheel over a rail scrolls the page`, async ({ page }) => {
+    test(`${pieceOf(sheet)}: a vertical wheel over a rail scrolls the page`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await open(page, route);
       const node = sheetAt(page, index);
@@ -422,7 +424,7 @@ test.describe('H7 the pockets and rails', () => {
       ).toBe(track);
     });
 
-    test(`${sheet.section}: whole just above the collapse width, stacked just below it`, async ({
+    test(`${pieceOf(sheet)}: whole just above the collapse width, stacked just below it`, async ({
       page,
     }) => {
       await open(page, route);
@@ -479,7 +481,7 @@ test.describe('H7 the pockets and rails', () => {
       }
     });
 
-    test(`${sheet.section}: a rail's keys move it and keep the focus, passing it on at an end`, async ({
+    test(`${pieceOf(sheet)}: a rail's keys move it and keep the focus, passing it on at an end`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -506,7 +508,7 @@ test.describe('H7 the pockets and rails', () => {
       await expect(on).toBeFocused();
     });
 
-    test(`${sheet.section}: a reorder keeps the focused card focused and in view`, async ({
+    test(`${pieceOf(sheet)}: a reorder keeps the focused card focused and in view`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1440, height: 900 });

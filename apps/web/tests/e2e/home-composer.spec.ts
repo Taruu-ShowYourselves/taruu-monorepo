@@ -13,9 +13,14 @@ import {
   PAGE_PATHS,
   SECTIONS_OF,
 } from '@sync/civic/press/home-running-order';
+import { quietBeacons } from './quiet-beacons';
 
 /* Every piece once: what the compared pages print, then what neither prints. */
 const catalogue = composerCatalogue(COMPOSE_SOURCES).flatMap((group) => group.pieces);
+
+test.beforeEach(async ({ page }) => {
+  await quietBeacons(page);
+});
 
 /** The composer, once it answers: the strip is `aria-busy` until it hydrates. */
 const composer = async (page: Page, query = '') => {

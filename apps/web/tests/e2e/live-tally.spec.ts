@@ -1,25 +1,32 @@
 /**
- * The live tally's acceptance on the opening (docs/LIVE_TALLY.md §8, L6 to
- * L8). The record's booth prints only while votes are open; the demo booth
- * (`?demo=1`, demo-booth.ts) is the same booth on invented topics, fed by its
- * own stream, so the booth's layout and motion are held at any time, and the
- * record is held to whichever of its two prints the ledger calls for.
+ * The live tally's acceptance on the booth (docs/LIVE_TALLY.md §8, L6 to
+ * L8), on the bento study that prints it (`/bento/notch`; the home opens on
+ * the spotlight, docs/HOME_SPOTLIGHT.md). The record's booth prints only
+ * while votes are open; the demo booth (`?demo=1`, demo-booth.ts) is the
+ * same booth on invented topics, fed by its own stream, so the booth's
+ * layout and motion are held at any time, and the record is held to
+ * whichever of its two prints the ledger calls for.
  * Run against a production build, as the site acceptance is:
  * PLAYWRIGHT_BASE_URL=http://localhost:3602.
  */
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { DEMO_BOOTH, DEMO_BOOTH_PACE } from '@sync/civic/living-consensus/demo-booth';
+import { PAGE_PATHS } from '@sync/civic/press/home-running-order';
 import { durations } from '@sync/design-tokens/animations';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { LIVE_TALLY_COPY } from '@sync/civic/press/LiveTally.copy';
 import { MASTHEAD_COPY } from '@sync/civic/press/Masthead.copy';
 import { RECORD_COPY } from '@sync/civic/press/Record.copy';
+import { BENTO_LIMITS } from '../../src/lib/home-bento';
 import { standGateDown } from './locality-gate';
+import { quietBeacons } from './quiet-beacons';
 
 const t = LIVE_TALLY_COPY.he;
 const WIDE = { width: 1440, height: 900 } as const;
 const NARROW = { width: 390, height: 844 } as const;
+/** The page that prints the booth. */
+const STUDY = PAGE_PATHS['bento-notch'];
 
 const boothOf = (page: Page): Locator => page.getByRole('list', { name: t.boothLabel });
 const sheetOf = (booth: Locator): Locator => booth.locator('xpath=ancestor::section[1]');
@@ -27,9 +34,10 @@ const sheetOf = (booth: Locator): Locator => booth.locator('xpath=ancestor::sect
 /** The demo booth, once it has taken the record's place after hydration. */
 const openDemo = async (page: Page, screen: { width: number; height: number }) => {
   await page.setViewportSize(screen);
-  await page.goto('/?demo=1', { waitUntil: 'domcontentloaded' });
+  await page.goto(`${STUDY}?demo=1`, { waitUntil: 'domcontentloaded' });
   const booth = boothOf(page);
-  await expect(booth).toBeVisible({ timeout: 20_000 });
+  // The record's booth prints first while votes are open; the stamp says the demo took its place.
+  await expect(sheetOf(booth).getByText(t.demoStamp)).toBeVisible({ timeout: 20_000 });
   return booth;
 };
 
@@ -76,6 +84,7 @@ const SEVERAL_BALLOTS_MS = DEMO_BOOTH_PACE.tickMs * DEMO_BOOTH.length * 4;
 
 test.beforeEach(async ({ page }) => {
   await standGateDown(page);
+  await quietBeacons(page);
 });
 
 test.describe('L6 the opening prints its boxes', () => {
@@ -84,13 +93,13 @@ test.describe('L6 the opening prints its boxes', () => {
   }) => {
     const booth = await openDemo(page, WIDE);
     const boxes = booth.getByRole('listitem');
-    await expect(boxes).toHaveCount(DEMO_BOOTH.length);
+    await expect(boxes).toHaveCount(BENTO_LIMITS.booth);
     for (const box of await boxes.all()) {
       await expect(box.getByRole('img')).toHaveAttribute('aria-label', /\d+%/);
     }
     const sheet = sheetOf(booth);
     await expect(sheet.getByText(t.demoStamp)).toBeVisible();
-    await expect(sheet.getByRole('link', { name: t.demoExit })).toHaveAttribute('href', '/');
+    await expect(sheet.getByRole('link', { name: t.demoExit })).toHaveAttribute('href', STUDY);
     // The rail's plate gives way while the booth prints boxes (§5).
     await expect(sheet.locator(':scope > [data-area="b"]')).toBeHidden();
     const fit = await fitOf(sheet);
@@ -112,7 +121,7 @@ test.describe('L6 the opening prints its boxes', () => {
     page,
   }) => {
     await page.setViewportSize(WIDE);
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto(STUDY, { waitUntil: 'domcontentloaded' });
     const tile = page.locator('[data-section="opening"] > [data-area="a"]');
     await expect(tile).toBeVisible();
     const booth = boothOf(page);
@@ -147,7 +156,7 @@ test.describe("L6 the vote's page prints its bar", () => {
     page,
   }) => {
     await page.setViewportSize(WIDE);
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto(STUDY, { waitUntil: 'domcontentloaded' });
     // The booth links only open votes, and prints only while some are open.
     const booth = boothOf(page);
     const href = (await booth.count()) > 0 ? await firstVoteIn(booth) : null;
@@ -196,7 +205,7 @@ test.describe('L7 the bar moves only on a ballot', () => {
     const drift = JSON.parse(
       (await page.locator('html').getAttribute('data-first-paint-drift')) ?? '[]'
     ) as number[];
-    expect(drift.length).toBeGreaterThanOrEqual(DEMO_BOOTH.length);
+    expect(drift.length).toBeGreaterThanOrEqual(BENTO_LIMITS.booth);
     // Whole percents against an exact share: within a point of rounding.
     for (const off of drift) expect(off).toBeLessThan(1);
   });
