@@ -1,13 +1,28 @@
 import 'server-only';
+import { cache } from 'react';
 import { errAsync, okAsync, ResultAsync } from 'neverthrow';
 import {
   isBreakdownReading,
   suppressedOf,
   type BreakdownReading,
 } from '@sync/civic/living-consensus/breakdown';
+import { questionsOpened } from '@sync/civic/living-consensus/consent';
 import type { TallyOption } from '@sync/civic/living-consensus/tally';
 import { getBreakdownVote, getVoteBreakdownReading, type BreakdownOption } from '@/lib/supabase/db';
 import { dbError, internal, notFound, type AppError } from '@/server/http/errors';
+import { readBreakdownFloor } from '@/server/infra/supabase/voter-profile.repo';
+
+/**
+ * The floor a surface's cuts print from (docs/HOME_SPOTLIGHT.md §3.3), read
+ * once per request and only once the questions are open
+ * (`questionsOpened()`). Null while they are closed, when no ballot can join
+ * a cut, and when the floor cannot be read: the surface then neither reads
+ * a breakdown nor promises one.
+ */
+export const openBreakdownFloor = cache(
+  (): Promise<number | null> =>
+    questionsOpened() ? readBreakdownFloor().unwrapOr(null) : Promise.resolve(null)
+);
 
 const tallyOptionOf = (option: BreakdownOption): TallyOption => ({
   id: option.id,

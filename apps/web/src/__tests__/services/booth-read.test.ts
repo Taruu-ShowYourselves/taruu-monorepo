@@ -1,5 +1,6 @@
 /**
- * The opening's vote boxes (`server/read/booth.ts`, docs/LIVE_TALLY.md §5).
+ * The opening's votes (`server/read/booth.ts`, docs/LIVE_TALLY.md §5,
+ * docs/HOME_SPOTLIGHT.md §3.3).
  *
  * What breaks if this fails: the booth chooses among the votes it prints
  * instead of every open vote, the split of the answers moves a vote up or
@@ -31,7 +32,7 @@ import {
   type OpenIndexDbRow,
 } from '@/lib/supabase/db';
 import { logger } from '@/lib/logger';
-import { boothVotes } from '@/server/read/booth';
+import { boothVotes, spotlightVotes } from '@/server/read/booth';
 
 vi.spyOn(logger, 'info').mockImplementation(() => undefined);
 
@@ -130,6 +131,26 @@ describe('boothVotes', () => {
     expect((await boothVotes())._unsafeUnwrapErr()).toMatchObject({
       kind: 'DB',
       op: 'openDetailsNow.read',
+    });
+  });
+});
+
+describe('spotlightVotes (docs/HOME_SPOTLIGHT.md §3.3)', () => {
+  it("runs on the booth's path: the same ranking, longer, with each window's opening", async () => {
+    holding(INDEX);
+
+    const spotlight = (await spotlightVotes())._unsafeUnwrap();
+
+    expect(spotlight.map((card) => card.id)).toEqual(['hot', 'warm', 'mild', 'cold', 'coldest']);
+    expect(spotlight.slice(0, 3)).toEqual((await boothVotes())._unsafeUnwrap());
+    expect(spotlight.every((card) => card.openedAt === '2026-10-01T00:00:00.000Z')).toBe(true);
+  });
+
+  it('is a failure, never an empty spotlight, when the index cannot be read', async () => {
+    (getOpenIndexPage as Mock).mockRejectedValue(new Error('statement timeout'));
+    expect((await spotlightVotes())._unsafeUnwrapErr()).toMatchObject({
+      kind: 'DB',
+      op: 'openIndex.read',
     });
   });
 });

@@ -10,7 +10,7 @@
 import { KNESSET_SCOPE } from '@sync/shared';
 import type { SceneVote } from '@sync/civic/living-consensus/domain';
 import { rankByPressure } from '@sync/civic/living-consensus/pressure';
-import type { TallyOption } from '@sync/civic/living-consensus/tally';
+import type { Tally, TallyOption } from '@sync/civic/living-consensus/tally';
 import { MUNICIPALITY_MIN_COHORT } from './stats';
 
 export const BENTO_VARIANTS = ['triptych', 'notch'] as const;
@@ -20,10 +20,13 @@ export const isBentoVariant = (value: string): value is BentoVariant =>
   (BENTO_VARIANTS as readonly string[]).includes(value);
 
 /**
- * How many rows each list region prints. The booth's boxes are the opening's
- * vote boxes (docs/LIVE_TALLY.md §5): the open votes with the most pressure.
+ * How many rows each list region prints. The booth's boxes are the bento
+ * study's vote boxes (docs/LIVE_TALLY.md §5): the open votes with the most
+ * pressure. The spotlight holds more of the same ranking
+ * (docs/HOME_SPOTLIGHT.md §3.3): the vote at the centre and the votes
+ * cascading from it, every one of them on the surface's one stream.
  */
-export const BENTO_LIMITS = { latest: 3, leaders: 5, booth: 3 } as const;
+export const BENTO_LIMITS = { latest: 3, leaders: 5, booth: 3, spotlight: 9 } as const;
 
 /** The slice of an open vote the bento reads: its row in the open index (`openIndex`). */
 export interface BentoVoteRow {
@@ -122,24 +125,37 @@ export function bentoFiguresOf(reads: BentoReads): BentoFigures {
   };
 }
 
-/** One vote box on the opening. */
+/** One open vote as the opening prints it: a booth's box, a spotlight's card. */
 export interface BoothVote {
   readonly id: string;
   readonly title: string;
   readonly place: string;
   readonly endDate: string;
+  /** When its current window opened: the reopening when there was one, else its creation. */
+  readonly openedAt: string;
   readonly reopenedAt: string | null;
   readonly options: readonly TallyOption[];
 }
 
+/** One printed vote and its answer as it stands. */
+export interface BoothBox {
+  readonly vote: BoothVote;
+  readonly tally: Tally;
+}
+
 /**
- * The opening's votes (docs/LIVE_TALLY.md §5): the open votes the house
- * ranking puts first (`rankByPressure`, heat and urgency, never the split),
- * chosen against every open vote, as many as the booth holds.
+ * The opening's votes (docs/LIVE_TALLY.md §5, docs/HOME_SPOTLIGHT.md §3.3):
+ * the open votes the house ranking puts first (`rankByPressure`, heat and
+ * urgency, never the split), chosen against every open vote, as many as
+ * the surface holds.
  */
-export function boothChoiceOf(open: readonly SceneVote[], now: number): string[] {
+export function boothChoiceOf(
+  open: readonly SceneVote[],
+  now: number,
+  limit: number = BENTO_LIMITS.booth
+): string[] {
   return rankByPressure(open, now)
-    .slice(0, BENTO_LIMITS.booth)
+    .slice(0, limit)
     .map(({ vote }) => vote.id);
 }
 
@@ -149,6 +165,7 @@ export interface BoothDetail {
   readonly title: string;
   readonly municipality_id: string;
   readonly end_date: string;
+  readonly created_at: string;
   readonly reopened_at: string | null;
   readonly options: readonly {
     readonly id: string;
@@ -168,6 +185,7 @@ export function boothVoteOf(detail: BoothDetail): BoothVote {
     title: detail.title,
     place: detail.municipality_id,
     endDate: detail.end_date,
+    openedAt: detail.reopened_at ?? detail.created_at,
     reopenedAt: detail.reopened_at,
     options: detail.options.map((option) => ({
       id: option.id,

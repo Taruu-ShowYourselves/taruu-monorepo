@@ -225,23 +225,6 @@
   border-block-start: var(--np-rule-hair) solid var(--bento-hair);
 }
 
-/* ---- the breakdown (docs/LIVE_TALLY.md §4.4) --------------------------- */
-
-.breakdownTabs {
-  display: grid;
-  gap: var(--space-4);
-  min-inline-size: 0;
-}
-
-.breakdownPanel {
-  min-inline-size: 0;
-}
-
-.breakdownPanel:focus-visible {
-  outline: var(--np-rule-hair) solid var(--np-ink);
-  outline-offset: var(--space-2);
-}
-
 /* ---- the rail ----------------------------------------------------------- */
 
 .tally {

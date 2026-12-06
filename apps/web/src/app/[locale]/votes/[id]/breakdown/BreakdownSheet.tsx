@@ -1,48 +1,20 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import * as Tabs from '@radix-ui/react-tabs';
-import {
-  breakdownOf,
-  printsAny,
-  type BreakdownTable as Table,
-  type DimensionId,
-} from '@sync/civic/living-consensus/breakdown';
+import { printsAny } from '@sync/civic/living-consensus/breakdown';
 import { countOf } from '@sync/civic/living-consensus/civic-format';
 import { consentNotice } from '@sync/civic/living-consensus/consent';
-import { tallyOf, type Tally, type TallyOption } from '@sync/civic/living-consensus/tally';
+import type { TallyOption } from '@sync/civic/living-consensus/tally';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { BREAKDOWN_COPY } from '@sync/civic/press/Breakdown.copy';
-import { useHeld } from '@/hooks/useLivePause';
 import type { BreakdownState } from '@/hooks/useVoteBreakdown';
 import { NewsButton } from '@/components/press/NewsButton';
-import { BreakdownTable } from '@/components/press/bento/BreakdownTable';
+import { BreakdownTabs, useBreakdownFrame } from '@/components/press/bento/BreakdownTabs';
 import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
-import {
-  BigFigure,
-  Kicker,
-  Lede,
-  Title,
-  pillClass,
-  pillsClass,
-} from '@/components/press/bento/type';
+import { BigFigure, Kicker, Lede, Title } from '@/components/press/bento/type';
 import { navHref, type Locale } from '@/lib/i18n';
 import act from '@/components/press/act/Act.module.css';
-import styles from '../page.module.css';
-
-/** What the sheet prints: the tables over the page's own options, and their key, as one frame. */
-type Print =
-  | { readonly status: 'loading' }
-  | { readonly status: 'absent' }
-  | { readonly status: 'failed' }
-  | {
-      readonly status: 'ready';
-      readonly floor: number;
-      readonly key: Tally;
-      readonly tables: readonly Table[];
-    };
 
 interface BreakdownSheetProps {
   readonly voteId: string;
@@ -51,10 +23,6 @@ interface BreakdownSheetProps {
   readonly options: readonly TallyOption[];
   readonly locale: Locale;
 }
-
-/** The dimension a reader lands on: the first that prints a row, else the first. */
-const landingOf = (tables: readonly Table[]): DimensionId | undefined =>
-  (tables.find((table) => table.rows.some((row) => row.split)) ?? tables[0])?.dimension;
 
 /**
  * The vote's breakdown (docs/LIVE_TALLY.md §4.4, §6): one dimension at a
@@ -68,21 +36,7 @@ const landingOf = (tables: readonly Table[]): DimensionId | undefined =>
  */
 export function BreakdownSheet({ voteId, state, options, locale }: BreakdownSheetProps) {
   const t = BREAKDOWN_COPY[locale];
-  const [chosen, setChosen] = useState<DimensionId | null>(null);
-
-  const print = useMemo(
-    (): Print =>
-      state.status === 'ready'
-        ? {
-            status: 'ready',
-            floor: state.reading.floor,
-            key: tallyOf(options),
-            tables: breakdownOf(state.reading, options),
-          }
-        : { status: state.status },
-    [state, options]
-  );
-  const frame = useHeld(print, `${voteId}:${print.status !== 'loading'}`);
+  const frame = useBreakdownFrame(voteId, state, options);
 
   if (frame.status === 'loading' || frame.status === 'absent') return null;
 
@@ -108,8 +62,6 @@ export function BreakdownSheet({ voteId, state, options, locale }: BreakdownShee
   }
 
   const floor = countOf(frame.floor, locale);
-  const active =
-    frame.tables.find((table) => table.dimension === chosen)?.dimension ?? landingOf(frame.tables);
   const plate = BENTO_COPY[locale];
 
   return (
@@ -117,31 +69,7 @@ export function BreakdownSheet({ voteId, state, options, locale }: BreakdownShee
       <Tile area="slab" kind="paper" mark={1}>
         <Kicker>{t.kicker}</Kicker>
         <Title>{t.title}</Title>
-        <Tabs.Root
-          value={active}
-          onValueChange={(value) =>
-            setChosen(frame.tables.find((table) => table.dimension === value)?.dimension ?? null)
-          }
-          dir={locale === 'he' ? 'rtl' : 'ltr'}
-          className={styles.breakdownTabs}
-        >
-          <Tabs.List aria-label={t.dimensionsLabel} className={pillsClass}>
-            {frame.tables.map((table) => (
-              <Tabs.Trigger key={table.dimension} value={table.dimension} className={pillClass}>
-                {t.dimensions[table.dimension]}
-              </Tabs.Trigger>
-            ))}
-          </Tabs.List>
-          {frame.tables.map((table) => (
-            <Tabs.Content
-              key={table.dimension}
-              value={table.dimension}
-              className={styles.breakdownPanel}
-            >
-              <BreakdownTable table={table} options={frame.key} locale={locale} />
-            </Tabs.Content>
-          ))}
-        </Tabs.Root>
+        <BreakdownTabs tables={frame.tables} keyTally={frame.key} locale={locale} />
       </Tile>
 
       <Tile area="a" kind="ink" mark={2}>

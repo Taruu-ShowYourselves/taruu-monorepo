@@ -171,6 +171,15 @@ describe('boothChoiceOf', () => {
     const open = [scene('a', 40, 7), scene('b', 70, 3), scene('c', 10, 20), scene('d', 90, 9)];
     expect(boothChoiceOf([...open].reverse(), NOW)).toEqual(boothChoiceOf(open, NOW));
   });
+
+  it("holds the spotlight's longer run of the same ranking, its head the booth's choice", () => {
+    const open = Array.from({ length: BENTO_LIMITS.spotlight + 2 }, (_, at) =>
+      scene(`v${at}`, at * 7, 1 + at)
+    );
+    const spotlight = boothChoiceOf(open, NOW, BENTO_LIMITS.spotlight);
+    expect(spotlight).toHaveLength(BENTO_LIMITS.spotlight);
+    expect(spotlight.slice(0, BENTO_LIMITS.booth)).toEqual(boothChoiceOf(open, NOW));
+  });
 });
 
 describe('boothVoteOf', () => {
@@ -179,6 +188,7 @@ describe('boothVoteOf', () => {
     title: 'title reopened',
     municipality_id: 'place reopened',
     end_date: '2026-11-06T12:00:00.000Z',
+    created_at: '2026-10-01T00:00:00.000Z',
     reopened_at: '2026-10-23T09:00:00.000Z',
     options: [
       { id: 'o-1', text: 'בעד', votes: 3, created_at: '2026-10-01T00:00:00.000Z' },
@@ -187,12 +197,13 @@ describe('boothVoteOf', () => {
     ...overrides,
   });
 
-  it("carries the vote's place, close, reopening and ballot to its box", () => {
+  it("carries the vote's place, close, opening, reopening and ballot to its box", () => {
     expect(boothVoteOf(detail())).toEqual({
       id: 'reopened',
       title: 'title reopened',
       place: 'place reopened',
       endDate: '2026-11-06T12:00:00.000Z',
+      openedAt: '2026-10-23T09:00:00.000Z',
       reopenedAt: '2026-10-23T09:00:00.000Z',
       options: [
         { id: 'o-1', label: 'בעד', votes: 3, createdAt: '2026-10-01T00:00:00.000Z' },
@@ -209,6 +220,8 @@ describe('boothVoteOf', () => {
       })
     );
     expect(box.reopenedAt).toBeNull();
+    // Never reopened, its window opened when the vote was created.
+    expect(box.openedAt).toBe('2026-10-01T00:00:00.000Z');
     expect(box.options.map((option) => option.votes)).toEqual([0]);
   });
 });

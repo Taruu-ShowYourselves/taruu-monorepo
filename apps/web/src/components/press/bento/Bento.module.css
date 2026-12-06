@@ -3340,3 +3340,20 @@ a.hotspot:focus-visible {
     display: none;
   }
 }
+
+/* ---- a breakdown's tabs (BreakdownTabs: the vote's page, the spotlight) */
+
+.breakdownTabs {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.breakdownPanel {
+  min-inline-size: 0;
+}
+
+.breakdownPanel:focus-visible {
+  outline: var(--np-rule-hair) solid var(--np-ink);
+  outline-offset: var(--space-2);
+}
