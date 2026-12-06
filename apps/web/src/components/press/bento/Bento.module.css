@@ -189,8 +189,7 @@
 
 /* A section that is itself a composed desk: the sheet frames it, the desk tiles itself. */
 /* The open votes (docs/HOME_SPOTLIGHT.md §3.1): the head over the stage the
-   spotlight and its cascade stand on, the stage taking what the opening's
-   floor leaves. */
+   spotlight and its cascade stand on, as tall as they print. */
 .spotlight {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
