@@ -51,7 +51,7 @@ Pages compose it and never restyle it.
 | `BentoFoot`             | The colophon as a band: the subscribe form, the edition line, socials, legal links. Not a four-column template. |
 | `Sheet` / `Band`        | A composition (§2) as an opening (one viewport) or a band (content height).  |
 | `Tile`                  | One region: `paper` · `media` · `spot` · `ink` · `glass`; optional notches by logical corner; a region number for the wire print. |
-| `RisoField`             | A plate or the map, printed as dots (§4.2), `cover` or `contain`; the entry starts when first seen; pauses off screen, under reduced motion, and in the wire print. |
+| `RisoField`             | A plate or the map, printed as dots (§4.2), `cover` or `contain`; the entry starts when first seen; pauses off screen, under reduced motion, and in the wire print; a size that moves reprints once it rests. |
 | `PlateField` · `MapField` | A plate with a gallery cut into its head; the live map with its pins as links. |
 | `type`                  | `Kicker` · `Display` · `Title` · `TitleSm` · `Lede` · `BigFigure` · `Tag` · `Cta` (primary, secondary, spot) · `Action`, the same tones on a real `button` |
 | `parts`                 | `Figure` (live or withheld) · `Headline` (stress chip) · `DotDisc` · `DotColumns` · `Bars` · `Orbit` · arrows · `Mark` |

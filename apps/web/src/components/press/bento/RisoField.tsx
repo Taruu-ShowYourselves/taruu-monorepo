@@ -172,7 +172,8 @@ interface RisoFieldProps {
  * An image printed as press dots on spot red and ink (docs/SITE_BENTO.md §4.2).
  * The dots of a field on screen at load fall into place; a field first met
  * further down is already printed. While in view a slow roller band swells
- * the dots it passes, sleeping between draws. Under
+ * the dots it passes, sleeping between draws. A size that moves reprints
+ * once it has rested (`RISO_MOTION.restSeconds`). Under
  * `prefers-reduced-motion` the settled print is drawn once per invalidation
  * (size, source); off screen, with the tab hidden and in the wireframe print
  * nothing animates.
@@ -328,10 +329,25 @@ export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps
         // An undecodable source leaves the paper; the canvas keeps its label.
       });
 
+    /* A field not yet printed prints on the next frame. A printed one whose
+       size moves keeps its print (scaled to cover, `.field`) until the new
+       size has held for `restSeconds`, then reprints once: a print is a
+       whole pass over the image, too dear to pay on every frame of a move. */
     let resizeFrame = 0;
+    let resizeTimer = 0;
+    const relayout = () => {
+      resizeFrame = requestAnimationFrame(layout);
+    };
     const resized = new ResizeObserver(() => {
       cancelAnimationFrame(resizeFrame);
-      resizeFrame = requestAnimationFrame(layout);
+      window.clearTimeout(resizeTimer);
+      if (!current) {
+        relayout();
+        return;
+      }
+      const box = canvas.getBoundingClientRect();
+      if (box.width === current.width && box.height === current.height) return;
+      resizeTimer = window.setTimeout(relayout, RISO_MOTION.restSeconds * 1000);
     });
     resized.observe(canvas);
     const seen = new IntersectionObserver(([entry]) => {
@@ -345,6 +361,7 @@ export function RisoField({ src, alt, fit = 'cover', className }: RisoFieldProps
       disposed = true;
       cancelAnimationFrame(frame);
       cancelAnimationFrame(resizeFrame);
+      window.clearTimeout(resizeTimer);
       window.clearTimeout(timer);
       resized.disconnect();
       seen.disconnect();

@@ -650,10 +650,13 @@
   inset: 0;
 }
 
+/* While its plate's size moves, a field shows its last print scaled to
+   cover, never stretched, until it reprints at rest (RisoField). */
 .field {
   display: block;
   inline-size: 100%;
   block-size: 100%;
+  object-fit: cover;
   column-gap: var(--bento-cell);
   --bento-paper: var(--bento-media);
   --bento-ink: var(--np-ink);

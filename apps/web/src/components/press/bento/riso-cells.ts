@@ -11,6 +11,7 @@
  * neutral axis.
  */
 
+import { press } from '@sync/design-tokens/press';
 import { labOf, lightnessOf } from '@sync/print/lab';
 import { nearerInk, spanOf, type PrintInks, type Rgb } from '@sync/print/separate';
 
@@ -19,6 +20,8 @@ import { nearerInk, spanOf, type PrintInks, type Rgb } from '@sync/print/separat
  * place, staggered down the rows; the idle is a roller band crossing the
  * plate once per `bandSeconds`, swelling the dots under it - a pass slow
  * enough to read as the press turning, visible enough not to read as a still.
+ * A plate whose size moves reprints once it has rested, not on every frame
+ * of the move.
  */
 export const RISO_MOTION = {
   entrySeconds: 1.2,
@@ -36,6 +39,14 @@ export const RISO_MOTION = {
   /** Dots below this radius are paper: under a third of a CSS pixel nothing prints. */
   minRadiusPx: 1 / 3,
   maxDpr: 2,
+  /**
+   * How long a printed plate's new size must hold before it reprints: two
+   * reveals, one for what moves the plate to come to rest and one for what
+   * that move brings in after it (the spotlight's cuts print a reveal after
+   * the spotlight settles). A window dragged, or a stage that shrinks and
+   * grows back, costs one print or none.
+   */
+  restSeconds: (2 * press.motion.durationRevealMs) / 1000,
 } as const;
 
 /** The two drums a cell can print on. */
