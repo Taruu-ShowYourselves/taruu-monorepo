@@ -447,6 +447,11 @@ i { display:block; border-radius:6px; background:var(--bar); }
 .region[data-stage] > .notch[data-corner$=-start] { justify-self:start; margin-inline-start:calc(-1 * var(--edge-w)); }
 .region[data-stage] > .notch[data-corner$=-end] { justify-self:end; margin-inline-end:calc(-1 * var(--edge-w)); }
 .region[data-stage] > .notch[data-fill] { grid-column:var(--fill); justify-self:stretch; min-width:0; }
+/* A spotlight standing on a stage's plate, after the kit's: it spans the
+   stage, centred between the cuts, and the plate's caption keeps the
+   stage's start. */
+.sheet .region[data-stage] > .spot { place-self:center stretch; padding:18px; }
+.sheet .region[data-stage] > .cap:has(~ .spot) { place-self:start; margin:12px; }
 /* A top-start notch shares its corner with its tile's number: its own goes to its inner corner. */
 .notch[data-corner=top-start] > .n { inset-block-start:auto; inset-block-end:-10px; inset-inline-start:auto; inset-inline-end:-10px; }
 /* A tile's content starts below a cut in its head (the cut's row: its padding and one control). */
@@ -464,8 +469,8 @@ i { display:block; border-radius:6px; background:var(--bar); }
 .round { display:grid; place-items:center; width:40px; height:40px; border-radius:50%; background:var(--ink); color:#fff; font-size:15px; }
 .region[data-kind=spot] .round { background:var(--ink); }
 .steps { display:inline-flex; align-items:center; gap:10px; font-size:12px; }
-.spot { position:relative; display:grid; grid-template-areas:'card'; justify-items:center; align-items:start; container-type:inline-size; min-height:260px; }
-.spot-card { --depth:max(var(--d), -1 * var(--d)); grid-area:card; width:38cqi; display:flex; flex-direction:column; gap:8px; padding:14px; border:1.5px solid var(--ink); border-radius:14px; background:var(--paper); transform-origin:50% 0; transform:translateX(calc(var(--d) * -15.5cqi)) translateY(calc(var(--depth) * 18px)) scale(pow(0.833, var(--depth))); z-index:calc(3 - var(--depth)); color:#777; }
+.spot { position:relative; display:grid; grid-template-areas:'card'; justify-items:center; align-items:start; container-type:inline-size; min-height:260px; overflow-x:clip; }
+.spot-card { --depth:max(var(--d), -1 * var(--d)); grid-area:card; width:56cqi; display:flex; flex-direction:column; gap:8px; padding:14px; border:1.5px solid var(--ink); border-radius:14px; background:var(--paper); transform-origin:50% 0; transform:translateX(calc(var(--d) * (56cqi * pow(0.833, 2) - 100cqi) / 4)) translateY(calc(var(--depth) * 18px)) scale(pow(0.833, var(--depth))); z-index:calc(3 - var(--depth)); color:#777; }
 .spot-card.lead { color:var(--ink); box-shadow:0 0 0 3px var(--paper); }
 @container (max-width: 520px) { .spot-card { width:82cqi; } .spot-card:not(.lead) { transform:translateX(calc(var(--d) * -86cqi)); } }
 .badge { font-weight:600; color:var(--mark); }

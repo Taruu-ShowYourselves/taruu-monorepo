@@ -54,7 +54,7 @@ the vocabulary each sheet is drawn in:
 | 14 | rail: cards dragged sideways, the last cut at the edge; drag (large cards) or mid-drag (mid cards) |
 | 15 | live clock: the reading's time and how often it is read |
 | 16 | round action: one arrow button seated in a notch |
-| 17 | spotlight: one card at the centre with all its data, the others stepping back to each side; a scroll-snap row on a phone |
+| 17 | spotlight: one card at the centre with all its data, the others stepping back to each side, standing on a plate; a scroll-snap row on a phone |
 
 The rail follows the reel's pager row (`docs/home-bento/wires/wire-04`),
 the round action its corner buttons (`wire-05`); the live clock and the
@@ -123,7 +123,7 @@ one:
 
 | # | Section | Composition | Status |
 | - | ------- | ----------- | ------ |
-| 1 | `opening` (`opening-spotlight`) | `spotlight` | built: the open votes, one in the spotlight (docs/HOME_SPOTLIGHT.md) |
+| 1 | `opening` (`opening-spotlight`) | `spotlight` | built: the notched opening, the open votes standing on its plate, one in the spotlight, the head over the reminder in its side column (docs/HOME_SPOTLIGHT.md §3.1) |
 | 2 | `national-board` | `board` | built (§3.6) |
 | 3 | `claim` | `column` | recomposed |
 | 4 | `map-desk` | `notch` | recomposed |
@@ -503,9 +503,11 @@ print, after the contract they answer to:
 7. The home's order: the owner's, from the composer, with each page's
    census marked from its order (`sectionsOf`). Done (2b144d2).
 8. The opening: `opening-spotlight`, its row and its `spotlight`
-   composition (docs/HOME_SPOTLIGHT.md), so the home prints
-   `opening-spotlight`, `national-board`, `claim`, `map-desk`; the booth's
-   `opening-notch` prints on the bento study.
+   composition (docs/HOME_SPOTLIGHT.md §3.1: the notched opening, its slab
+   a stage tile the spotlight stands on, its side column the head over the
+   reminder), so the home prints `opening-spotlight`, `national-board`,
+   `claim`, `map-desk`; the booth's `opening-notch` prints on the bento
+   study, with the same plate and reminder.
 
 The site's wire capture is rerun on the five sheets (docs/SITE_BENTO.md
 §7, at d529720). The film's captures, which show the desks, are retaken

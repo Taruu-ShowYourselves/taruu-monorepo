@@ -1,16 +1,17 @@
 # The spotlight
 
-Owner direction, 2026-12-06. The middle of the home's first screen is the
-votes. One vote stands in the spotlight at the centre with all of its data:
-the answer, for and against, and the population cuts. The other open votes
-cascade away from it to either side.
+Owner direction, 2026-12-06 and 2026-12-08. The middle of the home's first
+screen is the votes. One vote stands in the spotlight at the centre with
+all of its data: the answer, for and against, and the population cuts. The
+other open votes cascade away from it to either side. They stand on the
+notched opening's plate, in its composition and its look, with the
+spotlight's head atop the opening's side column.
 
 The page must feel live and concurrent: the place a resident needs to be,
 and be active in, to take part in how the country is run. These retire with
 the change:
 
-- the opening's red list of votes;
-- its large plate;
+- the opening's red list of votes, and the rail plate beside it;
 - the pill-marked headlines;
 - the national board's pill-marked figures.
 
@@ -58,10 +59,51 @@ The design starts from the record as it stands:
 ### 3.1 The piece
 
 `opening-spotlight` joins `HOME_PIECES` (`@sync/civic/press/home-running-order`)
-and opens `RUNNING_ORDERS.home` in place of `opening-notch`. Its sheet is
-as tall as what it prints (a band, not a viewport-high opening), so no
-white floor stands around the card and the next section rises into the
-first screen:
+and opens `RUNNING_ORDERS.home` in place of `opening-notch`. It is the
+notched opening (docs/SITE_BENTO.md §2) with the open votes set into it:
+the `spotlight` composition in `Sheet.tsx` and `Bento.module.css`, drawn
+here in the English edition (Hebrew mirrors it):
+
+```
++---------------------------------+------------+
+| slab: the plate                 | head       |
+|   [c2][c1][  CARD  ][c1][c2]    | N open now |
+|             [      ]            | <- 1/N ->  |
+|             [      ]            | the demo   |
+|                                 +------------+
+| [notch: the paper's name]       | lede       |
++---------------------------------+------------+
+```
+
+- **slab** (media, the kit's stage tile): the opening's plate, the slab's
+  riso field with the paper's name cut into its bottom-start notch, and
+  the spotlight's stage over it.
+  - The stage tile takes the notch into its flow, a row below the stage,
+    so the stage is inset by exactly the notch's size. The card and its
+    cascade stand on the plate, centred above the notch, and never cover
+    it.
+  - The plate stays the slab's ground under the stage. The cards keep
+    their paper ground, so they read over the image (§3.6).
+- **head** (paper): the spotlight's head and its controls (§3.7, §3.8),
+  atop the side column (`--bento-col-side`). It fills the column down to
+  the lede.
+- **lede** (paper): the paper's reminder: the opening's headline, its
+  standfirst and the way to the open votes. Its action is secondary, so
+  the card's action stays the screen's one loud control (§3.5).
+
+The sheet is an opening: its floor is the kit's, the screen less the
+chrome above it. Where the card is taller than the floor (the demo's card
+with its cuts), the stage grows the slab and the sheet with it, so the
+card and the cascade never leave the slab. Below the kit's narrow width
+the tiles stack in reading order: the head, the slab with the scroll-snap
+row over its plate and the notch below it, then the lede.
+
+The opening's plate and reminder are one each (`OpeningPlate`,
+`OpeningLede`, `components/press/bento/opening.tsx`): the bento study's
+`opening-notch` prints the same two. The server piece prints them and
+hands them to the spotlight as rendered nodes; the spotlight (client)
+sets them in its sheet, since its state spans the head and the stage
+(docs/HOME_SHEETS.md §2).
 
 - Its census section is `opening` (`SECTIONS_OF`), so the home's census and
   the acceptance that reads it are unchanged.
@@ -71,9 +113,10 @@ first screen:
 - `opening-notch` stays in the table. The bento study (`/bento/notch`) still
   prints it with its booth, and the composer still offers it.
 
-The piece prints the page's one `h1`: the spotlight's head (§3.7). The
-opening's lede sentence leaves the first screen and stays the page's
-description in its metadata.
+The page's one `h1` is the reminder's headline, as in every notched
+opening. The spotlight's head is an `h2` that names the carousel (§3.7);
+a card's title is an `h3` under it. The reminder's standfirst is also the
+page's description in its metadata.
 
 ### 3.2 The model (pure, `@sync/civic/living-consensus/spotlight.ts`)
 
@@ -147,13 +190,14 @@ The client owns one source of truth, the spotlight's vote id:
   id: an `IntersectionObserver` reports the centred card into it, and a
   control's press scrolls the card into view. There is never a second index.
 
-The server piece prints the spotlight whole on first paint:
+The server piece prints the spotlight whole on first paint, in its sheet
+with the opening's plate and reminder (§3.1):
 
 - the first vote is in the spotlight and the cascade is laid out;
 - every figure is at its value, with no clock phrase until the minute clock
   runs;
 - every card stands in one grid cell (all slides stacked in one area), so
-  the spotlight's height is the tallest card's.
+  the stage's height is the tallest card's, and the slab holds it.
 
 A hash that restores another vote, and the client taking over, shift
 nothing.
@@ -193,10 +237,22 @@ server passed a floor (§3.3). There is no hatched bar and no zero split.
 
 ### 3.6 The cascade
 
-The other votes stand beside the spotlight, `SPOTLIGHT.reach` to a side on a
-wide screen and one peeking on a phone. Each steps back by its distance:
-smaller, in quieter ink, set lower, never rotated (a print, not a 3D wheel).
+The other votes stand beside the spotlight on the plate, `SPOTLIGHT.reach`
+to a side on a wide screen and one peeking on a phone. Each steps back by
+its distance: smaller, in quieter ink, set lower, never rotated (a print,
+not a 3D wheel).
 
+- **Geometry.** It comes from the kit's tables, never a hand size.
+  - The card is the triptych's hero. The slab spans the triptych's lead
+    and hero, its side being the sheet's side column, so the card takes the
+    hero's share of the stage (`--bento-frac-hero` over `--bento-frac-lead`
+    plus `--bento-frac-hero`), never under the media floor
+    (`--bento-media-min`).
+  - The cascade spreads across what the card leaves: the outermost card,
+    printed at its own step back, ends on the stage's edge. The stage is
+    inset in the slab by a tile's padding, so no card touches the slab's
+    edge.
+  - Each step back prints one step down the house's type scale.
 - **Placement.** It comes from one direction variable: `--dir` is 1 in a
   left-to-right edition and -1 in a right-to-left one. It multiplies the
   distance in the card's offset, so one rule places both editions.
@@ -204,6 +260,10 @@ smaller, in quieter ink, set lower, never rotated (a print, not a 3D wheel).
   then the excerpt rule) and the answer count. Once anyone has answered,
   it also prints the vote's live bar, which moves with its ballots as the
   spotlight's does (shares only, no labels).
+- **Ground.** Every card keeps its paper ground over the plate: the
+  spotlight's at full with one line around it, a cascade card's on the
+  sheet's paper with a hairline. So does the stage's word when no vote is
+  open or none is readable.
 - **Size.** Each face is as tall as what it prints. The card's hidden face
   still holds the stage's height, so a move or a restored link shifts
   nothing, and only a shown face takes a press.
@@ -212,7 +272,9 @@ smaller, in quieter ink, set lower, never rotated (a print, not a 3D wheel).
   holds no link, so there is never an
   interactive element inside an interactive element. The vote's page opens
   from the spotlight's title and action.
-- **Phones.** The cascade is a scroll-snap row with its neighbours peeking.
+- **Phones.** The cascade is a scroll-snap row over the plate, the full
+  width of the slab, with its neighbours peeking. Each card keeps its
+  content's height.
 
 ### 3.7 Moving the spotlight
 
@@ -220,12 +282,17 @@ This is the WAI-ARIA APG carousel, with manual rotation only:
 
 - **Roles.**
   - The spotlight is a region (`aria-roledescription="carousel"`) named by
-    its head.
+    its head: the stage, on the plate. The head's controls name the track
+    they move (`aria-controls`).
+  - The sheet is named by the opening's headline, as the notch study's is,
+    so the reminder and its action are never read as the carousel's.
   - Each card is a group (`aria-roledescription="slide"`) labelled with its
     position ("3 מתוך 12").
 - **Controls.**
-  - Previous and next buttons sit beside the spotlight, at least `--tap`,
-    named by their act. They come round past either end (`canStep`).
+  - Previous and next buttons sit in the head under its count, beside the
+    stage they move, at least `--tap`, named by their act. They hold their
+    place whatever height the card prints at. They come round past either
+    end (`canStep`).
   - The arrow keys move the spotlight in the reading direction while focus
     is on these controls. The cuts' tabs keep their own arrows.
 - **Announcing.** A move announces the new card's position and title once,
@@ -241,8 +308,9 @@ This is the WAI-ARIA APG carousel, with manual rotation only:
 
 Every live signal is an event that happened:
 
-- **The head.** It is the page's `h1`: the edition's live count of open
-  votes ("12 הצבעות פתוחות עכשיו"), with the stream's dot beside it.
+- **The head.** It is the carousel's `h2`, atop the side column: the
+  edition's live count of open votes ("12 הצבעות פתוחות עכשיו"), with the
+  stream's dot beside it.
   - The dot is bound to the tally stream's status (`useLiveTallies().status`):
     it breathes while the stream is connected, and says "reconnecting" in
     words while it is not.
@@ -329,9 +397,11 @@ on the house's demo terms (`demo-mandate.ts`):
   - The how-it-works page has its own renderer and is out of this scope.
     docs/HOME_SHEETS.md says the mark is retired.
 - **Plates give way to data.**
-  - On the home, a section's plate never takes more than the section's minor
-    column, and where a section has figures to print, the plate goes.
-  - The first screen carries no plate: the spotlight is its picture.
+  - The opening's plate is the ground the spotlight stands on: the first
+    screen's picture is the votes printed over it (§3.1).
+  - Under the opening, a section's plate never takes more than the
+    section's minor column, and where a section has figures to print, the
+    plate goes.
 - **Zero is said in words.**
   - A figure that is zero because nothing has happened yet says what will
     appear and how (reel 07), never a bare 0 or a hatched meter.
@@ -373,13 +443,13 @@ leans on:
 |---|---|
 | S1 | Unit: `spotlightSlots`, `spotlightStep`, `canStep` round both ends of the wheel, with one vote and with none; distance is reading order, not screen side; the hash round-trips and rejects any other hash |
 | S2 | Unit: `cardFactsOf` prints the same facts for a vote in the spotlight and in the cascade, and no clock phrase while `now` is null |
-| S3 | e2e: at 1440 × 900 and 390 × 844 the home's first screen prints the spotlight, with its card wholly in view and its one action above the fold. Nothing clips, the page holds one `h1`, there is no hydration warning, and cumulative layout shift stays under 0.1 through load and a hash-restored load |
+| S3 | e2e: at 1440 × 900 and 390 × 844 the home's first screen prints the spotlight, with its card wholly in view and its one action above the fold. The card, and on a wide screen its cascade, stands wholly inside the slab and clear of its notch, on the record and on the demo's tallest card. Nothing clips, the page holds one `h1` (the reminder's headline) and the carousel is named by its `h2` head, there is no hydration warning, and cumulative layout shift stays under 0.1 through load and a hash-restored load |
 | S4 | e2e: next, previous, the arrow keys on the controls and a press on a cascade card move the spotlight in the reading direction, in both editions. The hash follows while `history.length` stays the same. A reload on `#v=<id>` opens on that vote, and an unknown id opens on the first. The live region says position and title once per move. A cascade card is a button with no link inside |
 | S5 | e2e: on the record, a zero-ballot spotlight prints the empty state with no bar, and with no cuts sentence while the questions are closed. On `?demo=1`, the spotlight prints the bar, the legend and the cuts' tabs, with printed and withheld rows, and the demo stamp in view |
 | S6 | e2e: under reduced motion no card moves with a transition and nothing pulses. Under the pause a ballot moves nothing, and the resume prints the latest frame with no pulse |
 | S7 | Unit and e2e: no home component renders the pill mark; the home's headlines print figures through the figure role. With step 9 of §8: "טרם נמדד" prints only for a failed read |
 | S8 | e2e: while the questions are closed, `/` makes no request to `/api/votes/*/breakdown`. On the demo, arrowing through the set reads nothing until the spotlight settles |
-| S9 | The home census, the home-sheets oracle (H1 to H5 with the new row), the composer (C1), the running-order catalogue, the live tally (L6 to L8 on `/bento/notch`) and the site acceptance (S3, S7 updated for a first screen without a plate) pass on a production build |
+| S9 | The home census, the home-sheets oracle (H1 to H5 with the new row), the composer (C1), the running-order catalogue, the live tally (L6 to L8 on `/bento/notch`) and the site acceptance (S7 measures the home's first field, the opening's plate) pass on a production build |
 
 ## 8. Sequencing
 
@@ -407,7 +477,7 @@ leans on:
   owner approves the notice (LIVE_TALLY §10).
 - **Plates elsewhere.** §4 limits plates on the home only. Whether the
   desks' pages follow is the owner's call.
-- **The board's head under the spotlight.** The spotlight's `h1` and the
+- **The board's head under the spotlight.** The spotlight's head and the
   national board's state-wide head both state the open count. Whether the
   board's head, printed second, states something the first screen does not
   (the latest closures, the country's week) is the owner's call with step 9.
@@ -417,3 +487,4 @@ leans on:
 | Reviewer | Scope | Date | Status |
 |---|---|---|---|
 | Fresh-context architect agent (Claude, read-only; codex unavailable until 2026-12-10) | §1–§9: shape, names, the cuts' read, carousel accessibility, direction and the hash, liveness, acceptance, the rest of the home | 2026-12-06 | incorporated |
+| Fresh-context reviewer agent (Claude, read-only; codex unavailable until 2026-12-10) | §3.1, §3.4, §3.6–§3.8, S3: the spotlight on the notched opening's plate, the side column's head, the carousel's region and headings, the card's share, the phone's fold | 2026-12-08 | incorporated |
