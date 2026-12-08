@@ -68,6 +68,8 @@ function Meta({ facts, as: Element }: { readonly facts: CardFacts; readonly as: 
  *   - The cascade's face: its meta line, its title in two lines, its count
  *     and, once anyone has answered, its live bar; one button, stretched
  *     over the face, brings the vote to the spotlight, and no link.
+ * Its headings nest under the spotlight's head (an h2): the title an h3,
+ * the empty state's line an h4.
  * Each face is as tall as what it prints; the card's hidden face still
  * holds the stage's height, so the stage never shifts under a move.
  * The page shows one face per card (`Spotlight.module.css`); on a phone,
@@ -113,11 +115,11 @@ export function SpotlightSlide({
       <div className={styles.leadFace}>
         {pulse}
         <Meta facts={facts} as="p" />
-        <h2 className={styles.title}>
+        <h3 className={styles.title}>
           <Link href={href} className={styles.titleLink}>
             {facts.title}
           </Link>
-        </h2>
+        </h3>
         {answered ? (
           <>
             <p className={styles.lead}>
@@ -133,7 +135,7 @@ export function SpotlightSlide({
         ) : (
           <div className={styles.empty}>
             <DotDisc rings={3} className={styles.emptyMark} />
-            <h3 className={styles.emptyTitle}>{t.emptyTitle}</h3>
+            <h4 className={styles.emptyTitle}>{t.emptyTitle}</h4>
             <p className={styles.emptyBody}>
               {emptyCuts === null ? t.emptyBody : `${t.emptyBody} ${emptyCuts}`}
             </p>

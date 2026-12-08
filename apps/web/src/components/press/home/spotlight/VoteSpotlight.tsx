@@ -8,6 +8,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
 } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -33,7 +34,13 @@ import type { BoothVote } from '@/lib/home-bento';
 import { navHref, type Locale } from '@/lib/i18n';
 import { BreakdownTabs, type BreakdownPrint } from '@/components/press/bento/BreakdownTabs';
 import { useMotionAllowed } from '@/components/press/bento/motion';
-import { Arrow, FigureLine, pulseDotClass, srOnlyClass } from '@/components/press/bento/parts';
+import {
+  Arrow,
+  FigureLine,
+  pulseDotClass,
+  srOnlyClass,
+  stageTileClass,
+} from '@/components/press/bento/parts';
 import { Sheet } from '@/components/press/bento/Sheet';
 import { Tile } from '@/components/press/bento/Tile';
 import { Cta, Kicker, Lede, Tag, titleClass } from '@/components/press/bento/type';
@@ -48,6 +55,7 @@ import styles from './Spotlight.module.css';
 const NO_VOTES: readonly BoothVote[] = [];
 const NO_EXTRA = {};
 const HEAD_ID = 'spotlight-head';
+const TRACK_ID = 'spotlight-track';
 
 /**
  * The cascade's geometry, from the house's own tables: its reach to a side
@@ -97,7 +105,7 @@ function SpotlightCuts({
   if (print.status !== 'ready') return null;
   return (
     <div className={styles.cuts}>
-      <Kicker as="h3">{b.title}</Kicker>
+      <Kicker as="h4">{b.title}</Kicker>
       {printsAny(print.tables) ? (
         <BreakdownTabs tables={print.tables} keyTally={print.key} locale={locale} />
       ) : (
@@ -115,25 +123,44 @@ interface VoteSpotlightProps {
   /** The breakdown floor; null while the questions are closed (docs/HOME_SPOTLIGHT.md §3.3). */
   readonly floor: number | null;
   readonly locale: Locale;
+  /** The sheet's name: the opening's headline, as the notch study names it. */
+  readonly label: string;
+  /** The opening's plate, printed on the server: the slab's ground under the stage, its notch included. */
+  readonly plate: ReactNode;
+  /** The paper's reminder, printed on the server: the side column's tile under the head. */
+  readonly lede: ReactNode;
 }
 
 /**
  * The open votes at the centre of the home's first screen
  * (docs/HOME_SPOTLIGHT.md): one in the spotlight with all its data, the
  * others cascading to each side, in one stream (`useBoothFrame`, the live
- * core it shares with the booth).
+ * core it shares with the booth). It prints the notched opening's sheet
+ * (§3.1): the stage stands on the opening's plate in the slab, the head
+ * tops the side column over the paper's reminder, and the state spans both.
  *
  * The spotlight's vote has one source of truth, the link's hash
  * (`useSpotlightId`): the controls, the arrow keys on them, a cascade card's
  * press and, on a phone, the card the row settles on all write it, and the
- * page reads it back. A WAI-ARIA carousel with manual rotation only: a
- * region named by the page's one h1, each card a group named by its place,
- * one polite announcement per move and none per ballot.
+ * page reads it back. A WAI-ARIA carousel with manual rotation only: the
+ * stage is its region, named by the head (an h2; the reminder's headline is
+ * the page's h1) whose controls name the track they move, each card a group
+ * named by its place, one polite announcement per move and none per ballot.
+ * The sheet itself is named by the opening's headline, so the reminder and
+ * its action are never read as the carousel's.
  *
  * Live: the head's count is the ledger's, its dot the tally stream's status,
  * and a ballot gives its card one pulse; the pause holds all of it.
  */
-export function VoteSpotlight({ votes, open, floor, locale }: VoteSpotlightProps) {
+export function VoteSpotlight({
+  votes,
+  open,
+  floor,
+  locale,
+  label,
+  plate,
+  lede,
+}: VoteSpotlightProps) {
   const t = SPOTLIGHT_COPY[locale];
   const tally = LIVE_TALLY_COPY[locale];
   const pathname = usePathname();
@@ -237,35 +264,34 @@ export function VoteSpotlight({ votes, open, floor, locale }: VoteSpotlightProps
   return (
     <Sheet
       composition="spotlight"
-      height="band"
-      label={heading}
-      aria-labelledby={HEAD_ID}
-      aria-roledescription={t.carousel}
+      height="opening"
+      label={label}
       data-section={homeSectionAttr('opening')}
     >
-      <Tile area="head" kind="bare" mark={1} className={styles.head}>
-        <div className={styles.headRow}>
-          <div className={styles.heading}>
-            <h1 id={HEAD_ID} className={titleClass}>
-              <FigureLine text={heading} />
-            </h1>
-            {frame.stream === 'live' ? (
-              <span className={styles.live}>
-                <i className={pulseDotClass} aria-hidden />
-                <span className={srOnlyClass}>{t.live}</span>
-              </span>
-            ) : frame.stream === 'reconnecting' ? (
-              <span className={styles.live} role="status">
-                {tally.reconnecting}
-              </span>
-            ) : null}
-          </div>
+      <Tile area="head" kind="paper" mark={1} className={styles.head}>
+        <div className={styles.heading}>
+          <h2 id={HEAD_ID} className={titleClass}>
+            <FigureLine text={heading} />
+          </h2>
+          {frame.stream === 'live' ? (
+            <span className={styles.live}>
+              <i className={pulseDotClass} aria-hidden />
+              <span className={srOnlyClass}>{t.live}</span>
+            </span>
+          ) : frame.stream === 'reconnecting' ? (
+            <span className={styles.live} role="status">
+              {tally.reconnecting}
+            </span>
+          ) : null}
+        </div>
+        <div className={styles.steer}>
           {count > 1 ? (
             <div className={styles.controls} onKeyDown={onKeys}>
               <button
                 type="button"
                 className={styles.step}
                 aria-label={t.previous}
+                aria-controls={TRACK_ID}
                 aria-disabled={!canStep(count, at, -1)}
                 onClick={() => step(-1)}
               >
@@ -280,6 +306,7 @@ export function VoteSpotlight({ votes, open, floor, locale }: VoteSpotlightProps
                 type="button"
                 className={styles.step}
                 aria-label={t.next}
+                aria-controls={TRACK_ID}
                 aria-disabled={!canStep(count, at, 1)}
                 onClick={() => step(1)}
               >
@@ -287,69 +314,80 @@ export function VoteSpotlight({ votes, open, floor, locale }: VoteSpotlightProps
               </button>
             </div>
           ) : null}
+          {demo ? (
+            <p className={styles.demo}>
+              <Tag dot>{tally.demoStamp}</Tag>
+              <span>
+                {tally.demoNote} {/* The same page without the flag: the record. */}
+                <Link href={pathname}>{tally.demoExit}</Link>
+              </span>
+            </p>
+          ) : null}
         </div>
-        {demo ? (
-          <p className={styles.demo}>
-            <Tag dot>{tally.demoStamp}</Tag>
-            <span>
-              {tally.demoNote} {/* The same page without the flag: the record. */}
-              <Link href={pathname}>{tally.demoExit}</Link>
-            </span>
-          </p>
-        ) : null}
       </Tile>
 
-      <Tile area="stage" kind="bare" mark={2} className={styles.stage}>
-        {count === 0 ? (
-          <div className={styles.none}>
-            {votes === null ? (
-              <>
-                <h2 className={styles.emptyTitle}>{t.unreadableTitle}</h2>
-                <Lede>{t.unreadableBody}</Lede>
-              </>
-            ) : (
-              <>
-                {openNow === 0 ? null : <h2 className={styles.emptyTitle}>{t.noneTitle}</h2>}
-                <Lede>{t.noneBody}</Lede>
-                <div>
-                  <Cta href={navHref(locale, record.href)} tone="secondary" onward>
-                    {record.label}
-                  </Cta>
-                </div>
-              </>
-            )}
-          </div>
-        ) : (
-          <div
-            ref={track}
-            className={styles.track}
-            style={TRACK_STYLE}
-            data-moved={moved && moving ? '' : undefined}
-          >
-            {spotlightSlots(boxes.length, at, SPOTLIGHT.reach).map(({ index, distance }) => {
-              const box = boxes[index];
-              return box ? (
-                <SpotlightSlide
-                  key={box.vote.id}
-                  box={box}
-                  now={frame.now}
-                  locale={locale}
-                  distance={distance}
-                  reach={SPOTLIGHT.reach}
-                  position={positionAt(index)}
-                  beat={beats.get(box.vote.id) ?? 0}
-                  href={demo ? pathname : navHref(locale, `votes/${box.vote.id}`)}
-                  act={demo ? tally.demoExit : t.act}
-                  actFirst={demo ? tally.demoExit : t.actFirst}
-                  emptyCuts={emptyCuts}
-                  cuts={index === at ? <SpotlightCuts print={print} locale={locale} /> : null}
-                  onBring={() => bring(index, true)}
-                />
-              ) : null;
-            })}
-          </div>
-        )}
+      <Tile area="slab" kind="media" mark={2} className={stageTileClass}>
+        {plate}
+        <div
+          className={styles.stage}
+          role="region"
+          aria-roledescription={t.carousel}
+          aria-labelledby={HEAD_ID}
+        >
+          {count === 0 ? (
+            <div className={styles.none}>
+              {votes === null ? (
+                <>
+                  <h3 className={styles.emptyTitle}>{t.unreadableTitle}</h3>
+                  <Lede>{t.unreadableBody}</Lede>
+                </>
+              ) : (
+                <>
+                  {openNow === 0 ? null : <h3 className={styles.emptyTitle}>{t.noneTitle}</h3>}
+                  <Lede>{t.noneBody}</Lede>
+                  <div>
+                    <Cta href={navHref(locale, record.href)} tone="secondary" onward>
+                      {record.label}
+                    </Cta>
+                  </div>
+                </>
+              )}
+            </div>
+          ) : (
+            <div
+              ref={track}
+              id={TRACK_ID}
+              className={styles.track}
+              style={TRACK_STYLE}
+              data-moved={moved && moving ? '' : undefined}
+            >
+              {spotlightSlots(boxes.length, at, SPOTLIGHT.reach).map(({ index, distance }) => {
+                const box = boxes[index];
+                return box ? (
+                  <SpotlightSlide
+                    key={box.vote.id}
+                    box={box}
+                    now={frame.now}
+                    locale={locale}
+                    distance={distance}
+                    reach={SPOTLIGHT.reach}
+                    position={positionAt(index)}
+                    beat={beats.get(box.vote.id) ?? 0}
+                    href={demo ? pathname : navHref(locale, `votes/${box.vote.id}`)}
+                    act={demo ? tally.demoExit : t.act}
+                    actFirst={demo ? tally.demoExit : t.actFirst}
+                    emptyCuts={emptyCuts}
+                    cuts={index === at ? <SpotlightCuts print={print} locale={locale} /> : null}
+                    onBring={() => bring(index, true)}
+                  />
+                ) : null;
+              })}
+            </div>
+          )}
+        </div>
       </Tile>
+
+      {lede}
 
       <p className={srOnlyClass} aria-live="polite">
         {said}

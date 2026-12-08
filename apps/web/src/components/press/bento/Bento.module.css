@@ -187,17 +187,18 @@
     'd e f tall';
 }
 
-/* A section that is itself a composed desk: the sheet frames it, the desk tiles itself. */
-/* The open votes (docs/HOME_SPOTLIGHT.md §3.1): the head over the stage the
-   spotlight and its cascade stand on, as tall as they print. */
+/* The open votes in the notched opening (docs/HOME_SPOTLIGHT.md §3.1): the
+   slab, a stage tile whose plate the spotlight and its cascade stand on,
+   beside the side column: the head fills it down to the paper's reminder. */
 .spotlight {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) var(--bento-col-side);
+  grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas:
-    'head'
-    'stage';
+    'slab head'
+    'slab lede';
 }
 
+/* A section that is itself a composed desk: the sheet frames it, the desk tiles itself. */
 .solo {
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: 'main';

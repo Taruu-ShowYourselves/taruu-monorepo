@@ -11,8 +11,9 @@ import styles from './Bento.module.css';
  *   split     slab · a / text · b
  *   column    head · strip · foot beside a tall
  *   mosaic    head over a · b · c / d · e · f, beside a tall
- *   spotlight the open votes: a head over the stage the spotlight and its
- *             cascade stand on (docs/HOME_SPOTLIGHT.md §3.1)
+ *   spotlight the open votes in the notched opening: the slab, its plate the
+ *             ground the spotlight and its cascade stand on, beside a side
+ *             column of the head over the lede (docs/HOME_SPOTLIGHT.md §3.1)
  *   solo      one area, for a section that is itself a composed desk (the
  *             tabbed desk's own bento tiling, the live map desk)
  *   board     the national status board: a head and a readout beside a
@@ -38,7 +39,7 @@ export const AREAS = {
   split: ['slab', 'text', 'a', 'b'],
   column: ['head', 'strip', 'foot', 'tall'],
   mosaic: ['head', 'a', 'b', 'c', 'd', 'e', 'f', 'tall'],
-  spotlight: ['head', 'stage'],
+  spotlight: ['slab', 'head', 'lede'],
   solo: ['main'],
   board: ['nhead', 'nslab', 'nfig', 'mhead', 'mslab', 'mfig', 'mrail'],
 } as const satisfies Record<Composition, readonly string[]>;
