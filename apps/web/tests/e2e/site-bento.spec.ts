@@ -289,8 +289,8 @@ test.describe('S7 reduced motion, with its control', () => {
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, '/');
-    // The first screen prints the spotlight, no plate (docs/HOME_SPOTLIGHT.md
-    // §4): the home's first field is measured where it prints.
+    // The home's first field is the opening's plate, under the spotlight
+    // (docs/HOME_SPOTLIGHT.md §3.1), measured where it prints.
     await page.locator('canvas[data-riso-field]').first().scrollIntoViewIfNeeded();
     // Measured once every field in view has printed (its canvas has left the
     // default 300 x 150), not on an idle network: the film streams and

@@ -1,8 +1,9 @@
 /**
  * The spotlight's acceptance (docs/HOME_SPOTLIGHT.md §7, S3 to S8): the open
- * votes at the centre of the home's first screen. The record is checked as
- * it stands; the demo (`?demo=1`, demo-booth.ts) holds the motion, the cuts
- * and the live signals at any time. Run against a production build:
+ * votes at the centre of the home's first screen, standing on the notched
+ * opening's plate. The record is checked as it stands; the demo (`?demo=1`,
+ * demo-booth.ts) holds the motion, the cuts and the live signals at any
+ * time. Run against a production build:
  * PLAYWRIGHT_BASE_URL=http://localhost:3602.
  */
 
@@ -29,9 +30,50 @@ const SETTLED_MS = press.motion.durationRevealMs + 400;
 const SEVERAL_BALLOTS_MS = DEMO_BOOTH_PACE.tickMs * DEMO_BOOTH.length * 2;
 
 const sheetOf = (page: Page): Locator => page.locator('[data-composition="spotlight"]');
+/** The carousel's region: the stage on the plate, named by the head (§3.7). */
+const carouselOf = (page: Page): Locator =>
+  sheetOf(page).locator('[role="region"][aria-roledescription]');
 const slidesOf = (page: Page): Locator => sheetOf(page).locator('[data-vote]');
 const leadOf = (page: Page): Locator => sheetOf(page).locator('[data-spot="lead"]');
 const leadFaceOf = (page: Page): Locator => leadOf(page).locator('[class*="leadFace"]');
+
+/**
+ * What of the stage leaves its plate (§3.1): each shown face (the
+ * spotlight's, and where the cascade stands beside it, the cascade's) that
+ * is not wholly inside the slab, or that covers the slab's notch.
+ */
+const spillsOf = (page: Page, cascade: boolean): Promise<string[]> =>
+  sheetOf(page).evaluate((sheet, withCascade) => {
+    const slab = sheet.querySelector(':scope > [data-area="slab"]');
+    const notch = slab?.querySelector(':scope > [data-corner]');
+    if (!slab || !notch) return ['the sheet prints no slab with its notch'];
+    const plate = slab.getBoundingClientRect();
+    const cut = notch.getBoundingClientRect();
+    const faces = [
+      ...sheet.querySelectorAll('[data-spot="lead"] [class*="leadFace"]'),
+      ...(withCascade
+        ? sheet.querySelectorAll('[data-spot="cascade"] [class*="cascadeFace"]')
+        : []),
+    ];
+    return faces.flatMap((face) => {
+      const box = face.getBoundingClientRect();
+      const vote = face.closest('[data-vote]')?.getAttribute('data-vote') ?? '?';
+      const inside =
+        box.left >= plate.left - 0.5 &&
+        box.right <= plate.right + 0.5 &&
+        box.top >= plate.top - 0.5 &&
+        box.bottom <= plate.bottom + 0.5;
+      const covers =
+        box.left < cut.right &&
+        box.right > cut.left &&
+        box.top < cut.bottom &&
+        box.bottom > cut.top;
+      return [
+        ...(inside ? [] : [`${vote} leaves the slab`]),
+        ...(covers ? [`${vote} covers the notch`] : []),
+      ];
+    });
+  }, cascade);
 
 const idsOf = (page: Page): Promise<string[]> =>
   slidesOf(page).evaluateAll((slides) =>
@@ -85,7 +127,7 @@ test.beforeEach(async ({ page }) => {
 
 test.describe('S3 the first screen prints the spotlight', () => {
   for (const screen of [WIDE, NARROW]) {
-    test(`${screen.width}: the card wholly in view, its action above the fold, one h1, nothing clipped`, async ({
+    test(`${screen.width}: the card wholly in view on its plate, its action above the fold, one h1, nothing clipped`, async ({
       page,
     }) => {
       const warnings: string[] = [];
@@ -120,17 +162,36 @@ test.describe('S3 the first screen prints the spotlight', () => {
       expect(fit.left).toBeGreaterThanOrEqual(0);
       expect(fit.right).toBeLessThanOrEqual(fit.width);
       expect(fit.act).toBeLessThanOrEqual(screen.height);
+      // Fitted in: on the plate, clear of its notch; the cascade stands beside it on a wide screen.
+      expect(await spillsOf(page, screen === WIDE)).toEqual([]);
 
+      // A plate clips by design (its field, the notch's display face), as the
+      // sheets' oracle holds it (H3); what stands on it is held by spillsOf.
       const clipped = await sheetOf(page).evaluate((sheet) =>
         [...sheet.querySelectorAll<HTMLElement>(':scope > [data-area]')]
           .filter(
             (tile) =>
-              tile.scrollWidth > tile.clientWidth + 1 || tile.scrollHeight > tile.clientHeight + 1
+              tile.dataset.kind !== 'media' &&
+              (tile.scrollWidth > tile.clientWidth + 1 || tile.scrollHeight > tile.clientHeight + 1)
           )
           .map((tile) => tile.dataset.area)
       );
       expect(clipped).toEqual([]);
+      // The page's one h1 is the reminder's headline, outside the carousel;
+      // the head is the h2 that names it, and its controls name its track.
       await expect(page.locator('h1')).toHaveCount(1);
+      await expect(sheetOf(page).locator(':scope > [data-area="lede"] h1')).toHaveCount(1);
+      await expect(carouselOf(page)).toHaveCount(1);
+      await expect(carouselOf(page).locator('h1')).toHaveCount(0);
+      const head = await carouselOf(page).getAttribute('aria-labelledby');
+      expect(head).toBeTruthy();
+      await expect(page.locator(`[id="${head}"]`)).toHaveJSProperty('tagName', 'H2');
+      const moves = sheetOf(page).getByRole('button', { name: SPOTLIGHT_COPY.he.next });
+      if ((await moves.count()) > 0) {
+        const track = await moves.getAttribute('aria-controls');
+        expect(track).toBeTruthy();
+        await expect(carouselOf(page).locator(`[id="${track}"]`)).toHaveCount(1);
+      }
       expect(warnings).toEqual([]);
       expect(await shiftsOf(page)).toBeLessThan(0.1);
     });
@@ -208,6 +269,8 @@ test.describe('S4 moving the spotlight', () => {
       // It is pressed where it shows: its outer edge, past the card before it.
       const card = sheet.getByRole('button', { name: t.bring(DEMO_BOOTH[2]?.title ?? '') });
       await expect(card.locator('a')).toHaveCount(0);
+      // Measured once the last move has settled: a card still travelling stands elsewhere.
+      await page.waitForTimeout(SETTLED_MS);
       const box = await card.boundingBox();
       if (!box) throw new Error('the cascade card prints no box');
       const edge = locale === 'he' ? box.x + 16 : box.x + box.width - 16;
@@ -275,12 +338,18 @@ test.describe('S5 the card', () => {
     expect(counts.printed).toBeGreaterThan(0);
     expect(counts.withheld).toBeGreaterThan(0);
     await expect(sheetOf(page).getByText(LIVE_TALLY_COPY.he.demoStamp)).toBeInViewport();
+    // The tallest card, its cuts printed, still stands wholly on the plate: the slab grows to hold it.
+    expect(await spillsOf(page, true)).toEqual([]);
   });
 });
 
 /* ---- S6 motion and the pause ---------------------------------------------- */
 
-/** Counts the pulses printed from now on, and when the first came. */
+/**
+ * Counts the pulses printed from now on, and when the first came. A card
+ * prints its pulse on both its faces and shows one, so a pulse counts on the
+ * shown face only: one per ballot the reader sees.
+ */
 const watchBeats = (page: Page) =>
   sheetOf(page).evaluate((sheet) => {
     const w = window as unknown as { __beats: number[] };
@@ -288,7 +357,11 @@ const watchBeats = (page: Page) =>
     new MutationObserver((records) => {
       for (const record of records) {
         for (const node of record.addedNodes) {
-          if (node instanceof HTMLElement && /beat/.test(node.className)) {
+          if (
+            node instanceof HTMLElement &&
+            /beat/.test(node.className) &&
+            getComputedStyle(node).visibility === 'visible'
+          ) {
             w.__beats.push(performance.now());
           }
         }
@@ -356,8 +429,11 @@ test.describe('S7 the headlines', () => {
     await page.setViewportSize(WIDE);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await page.locator('main[data-page] > section').last().scrollIntoViewIfNeeded();
+    // The opening's h1, the spotlight's head (the h2 that names it) and the board's heads.
+    const named = await carouselOf(page).getAttribute('aria-labelledby');
+    expect(named).toBeTruthy();
     const heads = page.locator(
-      '[data-composition="spotlight"] h1, [data-section="national-board"] h2'
+      `[data-composition="spotlight"] h1, [id="${named}"], [data-section="national-board"] h2`
     );
     await expect(heads.first()).toBeVisible();
     const faults = await heads.evaluateAll((nodes) =>
