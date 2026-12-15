@@ -5,36 +5,25 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { MASTHEAD_COPY } from '@sync/civic/press/Masthead.copy';
-import { isQuietChromePath } from '@sync/civic/press/home-running-order';
 import {
   AccountCluster,
   MoreMenu,
   type AccountClasses,
   type MoreMenuClasses,
 } from '@/components/press/Masthead/navParts';
-import { localePath, localePrefix, localeSwitchPath, navHref, type Locale } from '@/lib/i18n';
+import { localePath, localePrefix, localeSwitchPath, type Locale } from '@/lib/i18n';
 import { useAuth } from '@/providers/AuthProvider';
-import { LivePulse, LIVE_PULSE_HASH } from '@/components/press/home/LivePulse';
-import { LiveToggle, PrintToggle } from './BentoStage';
 import { LogoMark } from './LogoMark';
-import { TownFinder } from './TownFinder';
-import { Arrow } from './parts';
 import styles from './Bento.module.css';
 
+/** The menu: its trigger is the bar's one control, its sheet the menu's own. */
 const MORE_CLASSES: MoreMenuClasses = {
-  trigger: styles.menuPill,
-  caret: styles.menuCaret,
+  trigger: styles.control,
+  caret: styles.controlCaret,
   content: styles.menuSheet,
   separator: styles.menuRule,
   label: styles.menuLabel,
   item: styles.menuItem,
-};
-
-/** The quiet bar's menu: its trigger is the bar's one control, its sheet the menu's own. */
-const QUIET_MORE_CLASSES: MoreMenuClasses = {
-  ...MORE_CLASSES,
-  trigger: styles.control,
-  caret: styles.controlCaret,
 };
 
 const ACCOUNT_CLASSES: AccountClasses = {
@@ -51,12 +40,11 @@ const ACCOUNT_CLASSES: AccountClasses = {
 };
 
 /**
- * The site's bar (docs/SITE_BENTO.md §3): the wordmark home, the masthead's
- * navigation (the primary entries as pills, the rest under one menu), the
- * town finder, the print toggle, the other edition of this same page, and
- * the reader's account or the way in. Every entry is the masthead's own; nothing here is
- * a destination the site does not have. The masthead's live pulse opens the
- * events dashboard over whatever page is printed (`LivePulse`).
+ * The site's bar (docs/HOME_VOTE_DESK.md §2, owner direction 2026-12-15):
+ * one quiet line on every page - the app icon home, the masthead's
+ * navigation under one menu, the other edition of this same page, and the
+ * reader's account or the way in. Every control is the bar's one family
+ * (`.control`); only the way in fills.
  */
 export function BentoBar({ locale }: { readonly locale: Locale }) {
   const t = BENTO_COPY[locale];
@@ -67,80 +55,34 @@ export function BentoBar({ locale }: { readonly locale: Locale }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const other: Locale = locale === 'he' ? 'en' : 'he';
-  /** The language switch and the way in, in either bar's class. */
-  const switchTo = (className: string) => (
-    <Link
-      href={localeSwitchPath(pathname ?? localePath(locale), other)}
-      className={className}
-      hrefLang={other}
-      lang={other}
-      aria-label={m.switchLabel}
-    >
-      {m.switchLabel}
-    </Link>
-  );
-  const wayIn = (className: string) =>
-    mounted && isAuthenticated ? (
-      <AccountCluster locale={locale} classes={ACCOUNT_CLASSES} />
-    ) : (
-      <Link href={`${localePrefix(locale)}/sign-in`} className={className}>
-        {m.signIn}
-      </Link>
-    );
-
-  // A page that opens on the vote desk carries its own live line: the bar
-  // folds to the wordmark, the menu and the way in (docs/HOME_VOTE_DESK.md §2).
-  if (isQuietChromePath(pathname ?? localePath(locale))) {
-    return (
-      <header className={`${styles.bar} ${styles.barQuiet}`}>
-        <LogoMark href={localePath(locale)} label={m.homeAriaLabel} priority />
-        <nav className={styles.barQuietNav} aria-label={m.mainNavAriaLabel}>
-          <MoreMenu locale={locale} classes={QUIET_MORE_CLASSES} label={t.menu} lead={m.nav} />
-        </nav>
-        <div className={styles.barTools}>
-          {switchTo(styles.control)}
-          {wayIn(`${styles.control} ${styles.controlPrimary}`)}
-        </div>
-      </header>
-    );
-  }
 
   return (
-    <header className={styles.bar}>
-      <Link href={localePath(locale)} className={styles.wordmark} aria-label={m.homeAriaLabel}>
-        <span className={styles.wordmarkGlyph} aria-hidden />
-        {m.wordmark}.
-      </Link>
-
-      <nav className={styles.barNav} aria-label={m.mainNavAriaLabel}>
-        <a href={LIVE_PULSE_HASH} className={`${styles.navPill} ${styles.pulse}`}>
-          <span className={styles.pulseDot} aria-hidden />
-          {m.livePulse}
-        </a>
-        <ul className={styles.barPills}>
-          {m.nav.map((item) => (
-            <li key={item.href}>
-              <Link href={navHref(locale, item.href)} className={styles.navPill}>
-                {item.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
+    <header className={`${styles.bar} ${styles.barQuiet}`}>
+      <LogoMark href={localePath(locale)} label={m.homeAriaLabel} priority />
+      <nav className={styles.barQuietNav} aria-label={m.mainNavAriaLabel}>
         <MoreMenu locale={locale} classes={MORE_CLASSES} label={t.menu} lead={m.nav} />
       </nav>
-
       <div className={styles.barTools}>
-        <TownFinder locale={locale} href={navHref(locale, t.searchHref)} className={styles.search}>
-          <span className={styles.searchRing} aria-hidden />
-          <span className={styles.searchText}>{t.search}</span>
-          <Arrow className={styles.searchGo} />
-        </TownFinder>
-        <LiveToggle label={t.liveToggle} className={styles.roundButton} />
-        <PrintToggle label={t.printToggle} className={styles.roundButton} />
-        {switchTo(styles.roundButton)}
-        {wayIn(styles.signIn)}
+        <Link
+          href={localeSwitchPath(pathname ?? localePath(locale), other)}
+          className={styles.control}
+          hrefLang={other}
+          lang={other}
+          aria-label={m.switchLabel}
+        >
+          {m.switchLabel}
+        </Link>
+        {mounted && isAuthenticated ? (
+          <AccountCluster locale={locale} classes={ACCOUNT_CLASSES} />
+        ) : (
+          <Link
+            href={`${localePrefix(locale)}/sign-in`}
+            className={`${styles.control} ${styles.controlPrimary}`}
+          >
+            {m.signIn}
+          </Link>
+        )}
       </div>
-      <LivePulse locale={locale} />
     </header>
   );
 }

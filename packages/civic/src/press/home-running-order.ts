@@ -7,7 +7,6 @@
  * piece's provenance is written down twice. Pure: no React, no DOM.
  */
 
-import { i18n, localeSwitchPath } from '../i18n/config';
 import { DESK_TABS, type HomeSection } from './home-sections';
 
 /**
@@ -94,21 +93,6 @@ export const PAGE_PATHS: Readonly<Record<RunningOrderPage, string>> = {
 };
 
 const orderOf = (page: RunningOrderPage): readonly HomePiece[] => RUNNING_ORDERS[page];
-
-/**
- * The paths whose chrome steps back (docs/HOME_VOTE_DESK.md §2): the pages
- * that open on the vote desk, which carries its own live line. There the
- * bar folds to the wordmark and the way in, and the ticker is not printed.
- */
-export const QUIET_CHROME_PATHS: readonly string[] = (
-  Object.keys(RUNNING_ORDERS) as RunningOrderPage[]
-)
-  .filter((page) => orderOf(page)[0] === 'opening-desk')
-  .map((page) => PAGE_PATHS[page]);
-
-/** Whether a pathname, in either edition, prints the quiet chrome. */
-export const isQuietChromePath = (pathname: string): boolean =>
-  QUIET_CHROME_PATHS.includes(localeSwitchPath(pathname, i18n.defaultLocale));
 
 /** The pages the composer compares. */
 export const COMPOSE_SOURCES = [

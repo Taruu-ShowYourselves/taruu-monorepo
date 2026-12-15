@@ -38,19 +38,15 @@ keys print above the fold and the ground follows.
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Chrome.** A page that opens on the desk prints the quiet chrome: the bar
-  folds to the wordmark, the menu, the language and the way in, on one line
-  at every width, the ticker is not printed, and the colophon is one compact
-  band (mark and tagline, three link columns, a one-line subscribe ask, and
-  under a hairline the legal line, contact, founders' group and accounts).
-  Every control in the quiet chrome is one family: the tap height, a
-  hairline, the pill, the display face; only the way in fills. The desk's
-  own line carries the live figure (the day's answers on the demo, the ballots open now from
-  the chrome's live ledger on the record). Which pages are quiet is derived from the running orders
-  (`QUIET_CHROME_PATHS`: the pages whose order opens on `opening-desk`), so
-  the chrome and the home's order never disagree; the chrome composition
-  applies it in one place (`QuietSwitch` around the ticker and the colophon,
-  the bar's own variant).
+- **Chrome.** Every page prints the quiet chrome (owner direction
+  2026-12-15): the bar is one line - the app icon, the menu, the language and
+  the way in - at every width; there is no ticker; the colophon is one
+  compact band (mark and tagline, three link columns, a one-line subscribe
+  ask, and under a hairline the legal line, contact, founders' group and
+  accounts). Every control in the chrome is one family: the tap height, a
+  hairline, the pill, the display face. The desk's own line carries the live
+  figure (the day's answers on the demo, the ballots open now from the
+  chrome's live ledger on the record).
 - **Spotlight.** The ballot in the middle, two neighbours to each side
   (wrapping round the open ballots of the scope, never one twice). Ahead lies
   the reading direction: in Hebrew the next ballots stand to the left. A
@@ -163,8 +159,6 @@ counted strings take a count. Answer labels are the ballot's own options.
   once its counters clear the floor.
 - Ballots with options other than the house three print positions 3+ in the
   abstain tone; a categorical tone set would separate them.
-- The quiet chrome is the desk pages' only; the other pages keep the full bar
-  and ticker. Extending it is one change to the derivation.
 - Production source: `record` by default; `HOME_DESK_SOURCE=demo` shows the
   demo, stamped, on a deployment.
 
