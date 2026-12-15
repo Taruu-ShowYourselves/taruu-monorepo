@@ -9,13 +9,19 @@
  */
 import { useState, type CSSProperties } from 'react';
 import {
+  DESK_FRAME,
+  DESK_VIEWBOX,
+  ISRAEL_MAP_PATH,
+  pointForMunicipality,
+} from '@sync/civic/press/israel-map';
+import {
   DIMENSIONS,
   type BreakdownTable,
   type DimensionId,
 } from '@sync/civic/living-consensus/breakdown';
 import { countOf } from '@sync/civic/living-consensus/civic-format';
-import type { DeskArrival } from '@sync/civic/living-consensus/demo-desk';
-import type { Tally } from '@sync/civic/living-consensus/tally';
+import type { DeskArrival, DeskPlace } from '@sync/civic/living-consensus/demo-desk';
+import { tallyOf, type Tally, type TallyOption } from '@sync/civic/living-consensus/tally';
 import { BREAKDOWN_COPY, valueLabel } from '@sync/civic/press/Breakdown.copy';
 import { VOTE_DESK_COPY } from '@sync/civic/press/VoteDesk.copy';
 import type { Locale } from '@/lib/i18n';
@@ -36,6 +42,9 @@ interface DeskGroundProps {
   readonly cuts: readonly BreakdownTable[] | null;
   readonly trend: readonly number[] | null;
   readonly trendHours: number;
+  /** The answers by town, where the ballot has places (`deskPlacesOf`). */
+  readonly places: readonly DeskPlace[];
+  readonly options: readonly TallyOption[];
   readonly arrivals: readonly DeskArrival[];
   /** The ballots the arrivals may land in, for their titles and labels. */
   readonly ballots: readonly DeskBallot[];
@@ -45,13 +54,30 @@ interface DeskGroundProps {
 /** The cuts a desk offers first: the ones a reader asks of a national question. */
 const CUT_ORDER: readonly DimensionId[] = ['age', 'camp', 'religiosity', 'gender', 'community'];
 
+/** The cuts' views: a dimension of the residents, or the map. */
+type CutView = DimensionId | 'location';
+
+/** Towns the list beside the map prints, the largest first. */
+const PLACES_LISTED = 6;
+/** The largest town's dot, as a share of the map's width. */
+const DOT_SHARE = 0.09;
+const NO_COUNTS: ReadonlyMap<string, number> = new Map();
+/** A coordinate as printed: the server's and the browser's arithmetic agree to four places. */
+const at4 = (value: number): number => Math.round(value * 1e4) / 1e4;
+
 export function DeskGround(props: DeskGroundProps) {
   const { locale, rtl, ballot, tally, revealed, cuts, trend, arrivals } = props;
   const copy = VOTE_DESK_COPY[locale];
   const breakdownCopy = BREAKDOWN_COPY[locale];
-  const offered = CUT_ORDER.filter((id) => cuts?.some((table) => table.dimension === id));
-  const [dimension, setDimension] = useState<DimensionId>('age');
-  const shown = cuts?.find((table) => table.dimension === dimension) ?? cuts?.[0] ?? null;
+  const hasPlaces = props.places.length > 0;
+  const offered: readonly CutView[] = [
+    ...(hasPlaces ? (['location'] as const) : []),
+    ...CUT_ORDER.filter((id) => cuts?.some((table) => table.dimension === id)),
+  ];
+  const [chosen, setChosen] = useState<CutView | null>(null);
+  const view: CutView | null = chosen && offered.includes(chosen) ? chosen : (offered[0] ?? null);
+  const shown =
+    view && view !== 'location' ? (cuts?.find((table) => table.dimension === view) ?? null) : null;
   const ordered = inPrintOrder(tally.segments);
   const find = (voteId: string) => props.ballots.find((item) => item.id === voteId);
 
@@ -120,25 +146,32 @@ export function DeskGround(props: DeskGroundProps) {
           <h2 id="desk-cuts" className={styles.panelTitle}>
             {copy.cutsTitle}
           </h2>
-          {shown ? (
+          {offered.length > 0 ? (
             <div className={styles.cutTabs} role="group" aria-label={copy.cutsLabel}>
               {offered.map((id) => (
                 <button
                   key={id}
                   type="button"
-                  aria-pressed={shown.dimension === id}
+                  aria-pressed={view === id}
                   className={styles.cutTab}
                   onClick={() => {
-                    setDimension(id);
+                    setChosen(id);
                   }}
                 >
-                  {breakdownCopy.dimensions[id]}
+                  {id === 'location' ? copy.locationTab : breakdownCopy.dimensions[id]}
                 </button>
               ))}
             </div>
           ) : null}
         </div>
-        {shown ? (
+        {view === 'location' ? (
+          <Places
+            places={props.places}
+            options={props.options}
+            revealed={revealed}
+            locale={locale}
+          />
+        ) : shown ? (
           <CutRows
             table={shown}
             locale={locale}
@@ -151,48 +184,143 @@ export function DeskGround(props: DeskGroundProps) {
         )}
       </section>
 
-      <section className={styles.pulsePanel} aria-labelledby="desk-trend">
-        {trend ? (
-          <>
-            <h2 id="desk-trend" className={styles.panelTitle}>
-              {copy.trendTitle(countOf(props.trendHours, locale))}
-            </h2>
-            <Trend points={trend} rtl={rtl} revealed={revealed} aria={copy.trendAria} />
-          </>
-        ) : null}
-        {arrivals.length > 0 ? (
-          <>
-            <h2 className={styles.panelTitle}>
-              <span className={styles.pulseDot} aria-hidden="true" />
-              {copy.arrivalsTitle}
-            </h2>
-            <ol className={styles.arrivalList}>
-              {arrivals.map((arrival) => {
-                const into = find(arrival.voteId);
-                const veiled = props.answers[arrival.voteId] === undefined;
-                return (
-                  <li key={arrival.tick} className={styles.arrival}>
+      {trend || arrivals.length > 0 ? (
+        <section
+          className={styles.pulsePanel}
+          aria-labelledby={trend ? 'desk-trend' : 'desk-arrivals'}
+        >
+          {trend ? (
+            <>
+              <h2 id="desk-trend" className={styles.panelTitle}>
+                {copy.trendTitle(countOf(props.trendHours, locale))}
+              </h2>
+              <Trend points={trend} rtl={rtl} revealed={revealed} aria={copy.trendAria} />
+            </>
+          ) : null}
+          {arrivals.length > 0 ? (
+            <>
+              <h2 id="desk-arrivals" className={styles.panelTitle}>
+                <span className={styles.pulseDot} aria-hidden="true" />
+                {copy.arrivalsTitle}
+              </h2>
+              <ol className={styles.arrivalList}>
+                {arrivals.map((arrival) => {
+                  const into = find(arrival.voteId);
+                  const veiled = props.answers[arrival.voteId] === undefined;
+                  return (
+                    <li key={arrival.tick} className={styles.arrival}>
+                      <span
+                        className={styles.arrivalAnswer}
+                        data-tone={veiled ? 'veiled' : toneOf(arrival.position)}
+                      >
+                        {veiled
+                          ? copy.arrivalVeiled
+                          : into?.options.find((option) => option.id === arrival.optionId)?.label}
+                      </span>
+                      <span className={styles.arrivalWho}>
+                        {arrival.town},{' '}
+                        {copy.arrivalAge(valueLabel(breakdownCopy, 'age', arrival.age))}
+                      </span>
+                      <span className={styles.arrivalWhat}>{into?.title ?? ''}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </>
+          ) : null}
+          {!revealed ? <p className={styles.veil}>{copy.veil}</p> : null}
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The answers on the map (docs/HOME_VOTE_DESK.md §2): a dot per town, its
+ * area the town's voters, its colour the town's majority once the visitor
+ * has answered; beside it the largest towns as rows. The map is geography,
+ * so it is never mirrored for the page's direction.
+ */
+function Places({
+  places,
+  options,
+  revealed,
+  locale,
+}: {
+  readonly places: readonly DeskPlace[];
+  readonly options: readonly TallyOption[];
+  readonly revealed: boolean;
+  readonly locale: Locale;
+}) {
+  const copy = VOTE_DESK_COPY[locale];
+  const rows = places
+    .map((place) => ({
+      town: place.town,
+      point: pointForMunicipality(place.town),
+      tally: tallyOf(
+        options.map((option, index) => ({ ...option, votes: place.counts[index] ?? 0 })),
+        NO_COUNTS
+      ),
+    }))
+    .sort((a, b) => b.tally.total - a.tally.total);
+  const largest = Math.max(1, ...rows.map((row) => row.tally.total));
+  const all = rows.reduce((sum, row) => sum + row.tally.total, 0);
+  const dot = DESK_FRAME.width * DOT_SHARE;
+
+  return (
+    <div className={styles.places}>
+      <svg
+        className={styles.placesMap}
+        viewBox={DESK_VIEWBOX}
+        role="img"
+        aria-label={copy.placesAria(countOf(rows.length, locale))}
+      >
+        <path className={styles.placesLand} d={ISRAEL_MAP_PATH} />
+        {rows.map((row) => {
+          if (!row.point) return null;
+          const first = row.tally.segments.find((segment) => segment.position === 0)?.votes ?? 0;
+          const second = row.tally.segments.find((segment) => segment.position === 1)?.votes ?? 0;
+          const margin = row.tally.total > 0 ? Math.abs(first - second) / row.tally.total : 0;
+          return (
+            <circle
+              key={row.town}
+              className={styles.placeDot}
+              data-tone={revealed ? (first >= second ? 'for' : 'against') : 'veiled'}
+              style={{ '--margin': at4(margin) } as CSSProperties}
+              cx={at4(row.point.x)}
+              cy={at4(row.point.y)}
+              r={at4(dot * Math.sqrt(row.tally.total / largest))}
+            />
+          );
+        })}
+      </svg>
+      <div className={styles.placesSide}>
+        <ul className={styles.cutRows}>
+          {rows.slice(0, PLACES_LISTED).map((row) => {
+            const share = all > 0 ? row.tally.total / all : 0;
+            const first = row.tally.segments.find((segment) => segment.position === 0);
+            return (
+              <li key={row.town} className={styles.cutRow}>
+                <span className={styles.cutLabel}>{row.town}</span>
+                <span className={styles.cutBarTrack}>
+                  {revealed ? (
+                    <SplitBar tally={row.tally} />
+                  ) : (
                     <span
-                      className={styles.arrivalAnswer}
-                      data-tone={veiled ? 'veiled' : toneOf(arrival.position)}
-                    >
-                      {veiled
-                        ? copy.arrivalVeiled
-                        : into?.options.find((option) => option.id === arrival.optionId)?.label}
-                    </span>
-                    <span className={styles.arrivalWho}>
-                      {arrival.town},{' '}
-                      {copy.arrivalAge(valueLabel(breakdownCopy, 'age', arrival.age))}
-                    </span>
-                    <span className={styles.arrivalWhat}>{into?.title ?? ''}</span>
-                  </li>
-                );
-              })}
-            </ol>
-          </>
-        ) : null}
-        {!revealed ? <p className={styles.veil}>{copy.veil}</p> : null}
-      </section>
+                      className={styles.cutVolume}
+                      style={{ '--volume': row.tally.total / largest } as CSSProperties}
+                    />
+                  )}
+                </span>
+                <span className={styles.cutFigure}>
+                  {revealed ? `${first?.percent ?? 0}%` : copy.ofVoters(Math.round(share * 100))}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className={styles.veil}>{copy.placesNote}</p>
+      </div>
     </div>
   );
 }

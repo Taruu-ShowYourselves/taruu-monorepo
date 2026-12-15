@@ -57,7 +57,21 @@ keys print above the fold and the ground follows.
   edges.
 - **Ground.** Ink, rising behind the spotlight's lower part: the public
   apportioned into the chamber beside how the chamber voted, with a legend
-  table of both; the cuts; the trend over the newest arrivals.
+  table of both; the cuts; the trend over the newest arrivals (printed only
+  where the source has them).
+- **Location.** For a national ballot the cuts open on the map: Israel's
+  outline (`@sync/civic/press/israel-map`, the same projection and town
+  centroids as the live map) with a dot per town - its area the town's
+  voters, its colour the town's majority once the visitor has answered, grey
+  volume before - beside the largest towns as rows. The map is geography and
+  is never mirrored for the page's direction. A municipal ballot has no
+  places below its own town, so it has no location tab.
+- **Empty.** A scope with no open ballots says so in the ballot's place, in
+  one line of help, and offers one way on: the other scope's ballots, or the
+  archive.
+- **One filled control.** The scope switch is a segmented control (the
+  chosen segment lifts on paper); the chosen key keeps its tone as the
+  visitor's recorded answer; "next" is the desk's one filled action.
 - RTL throughout; the hemicycle fills from the start side in print order:
   for, abstain, against.
 
@@ -106,6 +120,11 @@ answer veiled with the rest.
     for Knesset ballots and the ballot's own town otherwise.
   - `deskLandedToday(tick)` — answers since midnight in `CIVIC_TIME_ZONE`.
   - `deskTrendOf(vote, tick)` — the for-share history from the same drift.
+  - `deskPlacesOf(vote, counts)` — a national ballot's answers over the
+    largest towns (`DEMO_DESK_PLACES.reach`): each its population's share,
+    split by the vote's lean with the town's own fixed stray, signed and
+    scaled by the vote's tilt, so a town leans the same way on every bill
+    that divides the same way. None for a municipal ballot.
 
 ## 5. Sources
 
@@ -152,8 +171,11 @@ counted strings take a count. Answer labels are the ballot's own options.
   reader hears the day's count once a minute (polite), never per arrival.
 - D8 Record mode never counts a choice the server has not recorded, and a
   signed-out tap returns to the home with the choice cast.
-- D9 The quiet chrome prints on the pages that open on the desk, in either
-  edition, and nowhere else.
+- D9 Every page prints the quiet chrome; no page prints a ticker.
+- D10 A national ballot's cuts open on the map with a dot per placed town; a
+  municipal ballot offers no location tab.
+- D11 With the record unreachable, the demo desk paints and is interactive
+  within the page's first second (measured 0.67s / 1.17s during a 522).
 
 ## 8. Open questions
 

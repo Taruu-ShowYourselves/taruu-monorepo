@@ -354,4 +354,44 @@ export function deskTrendOf(vote: DeskDemoVote, tick: number): number[] {
   });
 }
 
+/**
+ * How the desk splits a national ballot by place: the largest towns it
+ * prints, and how far a town's answer strays from the country's on a bill
+ * that divides (scaled by the vote's tilt).
+ */
+export const DEMO_DESK_PLACES = {
+  reach: 24,
+  spread: 0.16,
+} as const;
+
+/** One town's share of a ballot's answers, per option in authoring order. */
+export interface DeskPlace {
+  readonly town: string;
+  readonly counts: readonly number[];
+}
+
+/**
+ * A national ballot's answers by town (docs/HOME_VOTE_DESK.md §4): each of
+ * the largest towns takes its population's share of the answers, split by
+ * the vote's middle lean with the town's own stray - a fixed lean per town,
+ * signed and scaled by the vote's tilt, so a town that leans one way on one
+ * divisive bill leans the same way on the next. A municipal ballot has no
+ * places below its own town: none.
+ */
+export function deskPlacesOf(vote: DeskDemoVote, counts: readonly number[]): DeskPlace[] {
+  if (vote.place !== KNESSET_SCOPE) return [];
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  return TOWNS.slice(0, DEMO_DESK_PLACES.reach).map((town, index) => {
+    const voters = total * (TOWN_SHARES[index] ?? 0);
+    const stray = (drawAt(index * 13 + 7) - 0.5) * 2 * DEMO_DESK_PLACES.spread * vote.cuts.tilt;
+    const [first = 0, second = 0, ...rest] = vote.lean;
+    const leaned = [Math.max(0, first + stray), Math.max(0, second - stray), ...rest];
+    const whole = leaned.reduce((sum, share) => sum + share, 0);
+    return {
+      town: town.name,
+      counts: leaned.map((share) => Math.round((voters * share) / (whole || 1))),
+    };
+  });
+}
+
 export const isDemoDeskId = (id: string): boolean => DEMO_DESK.some((vote) => vote.id === id);

@@ -9,6 +9,8 @@ import {
   deskElapsedAt,
   deskLandedToday,
   deskOptionsAt,
+  deskPlacesOf,
+  DEMO_DESK_PLACES,
   deskTickAt,
   deskTrendOf,
   isDemoDeskId,
@@ -106,5 +108,47 @@ describe('deskTrendOf', () => {
         expect(point).toBeLessThanOrEqual(1);
       }
     }
+  });
+});
+
+describe('deskPlacesOf', () => {
+  const counts = [70000, 20000, 6000];
+
+  it('splits a national ballot over the largest towns, each a real place on the map', () => {
+    const vote = DEMO_DESK.find((item) => item.place === KNESSET_SCOPE);
+    expect(vote).toBeDefined();
+    if (!vote) return;
+    const places = deskPlacesOf(vote, counts);
+    expect(places).toHaveLength(DEMO_DESK_PLACES.reach);
+    const towns = new Set(MUNICIPALITY_GEO.map((town) => town.name));
+    for (const place of places) {
+      expect(towns.has(place.town)).toBe(true);
+      expect(place.counts).toHaveLength(counts.length);
+      for (const count of place.counts) expect(count).toBeGreaterThanOrEqual(0);
+    }
+    const placed = places.reduce((sum, place) => sum + place.counts.reduce((a, b) => a + b, 0), 0);
+    expect(placed).toBeLessThanOrEqual(counts.reduce((a, b) => a + b, 0) + DEMO_DESK_PLACES.reach);
+  });
+
+  it('leans a town the same way on every bill that tilts the same way', () => {
+    const tilted = DEMO_DESK.filter((item) => item.place === KNESSET_SCOPE && item.cuts.tilt > 0);
+    expect(tilted.length).toBeGreaterThanOrEqual(2);
+    const [a, b] = tilted;
+    const sideOf = (place: { counts: readonly number[] }, vote: typeof a) =>
+      Math.sign(
+        (place.counts[0] ?? 0) / Math.max(1, (place.counts[0] ?? 0) + (place.counts[1] ?? 0)) -
+          (vote.lean[0] ?? 0) / ((vote.lean[0] ?? 0) + (vote.lean[1] ?? 0))
+      );
+    const first = deskPlacesOf(a, counts);
+    const second = deskPlacesOf(b, counts);
+    expect(second).toHaveLength(first.length);
+    first.forEach((place, index) => {
+      expect(sideOf(place, a)).toBe(sideOf(second[index], b));
+    });
+  });
+
+  it('has no places below a municipal ballot', () => {
+    const vote = DEMO_DESK.find((item) => item.place !== KNESSET_SCOPE);
+    if (vote) expect(deskPlacesOf(vote, counts)).toEqual([]);
   });
 });

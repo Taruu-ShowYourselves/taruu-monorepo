@@ -34,6 +34,10 @@ export interface VoteDeskCopy {
   readonly previous: string;
   readonly position: (at: number, of: number) => string;
   readonly empty: (scope: string) => string;
+  /** The empty desk's one line of help, and its two ways on. */
+  readonly emptyHelp: string;
+  readonly emptySwitch: (scope: string) => string;
+  readonly emptyArchive: string;
   /** While the record's ballots are being read. */
   readonly waiting: string;
   readonly voters: (count: Count) => string;
@@ -51,6 +55,10 @@ export interface VoteDeskCopy {
   readonly absent: string;
   readonly cutsTitle: string;
   readonly cutsLabel: string;
+  /** The cuts' tab that prints the answers on the map, town by town. */
+  readonly locationTab: string;
+  readonly placesAria: (towns: Count) => string;
+  readonly placesNote: string;
   readonly withheld: string;
   readonly ofVoters: (percent: number) => string;
   readonly trendTitle: (hours: Count) => string;
@@ -90,7 +98,10 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
     next: 'להצבעה הבאה',
     previous: 'להצבעה הקודמת',
     position: (at, of) => `${at} מתוך ${of}`,
-    empty: (scope) => `אין כרגע הצבעות פתוחות ב${scope}.`,
+    empty: (scope) => `אין כרגע הצבעות פתוחות ב${scope}`,
+    emptyHelp: 'הצבעות חדשות נפתחות כל שבוע. בינתיים אפשר להצביע במקום אחר.',
+    emptySwitch: (scope) => `להצבעות ב${scope}`,
+    emptyArchive: 'לכל ההצבעות',
     waiting: 'טוענים את ההצבעות הפתוחות…',
     voters: (count) => `${count.text} ${agree('he', count, { one: 'מצביע', other: 'מצביעים' })}`,
     veil: 'התוצאות נפתחות אחרי שמצביעים, כדי שלא ישפיעו על ההחלטה.',
@@ -108,6 +119,9 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
     absent: 'לא הצביעו',
     cutsTitle: 'מי מצביע מה',
     cutsLabel: 'פילוח לפי',
+    locationTab: 'מיקום',
+    placesAria: (towns) => `התשובות על המפה, ב־${towns.text} היישובים הגדולים`,
+    placesNote: 'עיגול גדול יותר: יותר מצביעים. הצבע: הרוב ביישוב.',
     withheld: 'מעט מדי קולות להצגה',
     ofVoters: (percent) => `${percent}% מהמצביעים`,
     trendTitle: (hours) => `התמיכה ב${hours.value === 1 ? 'שעה' : `־${hours.text} השעות`} האחרונות`,
@@ -144,7 +158,10 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
     next: 'Next vote',
     previous: 'Previous vote',
     position: (at, of) => `${at} of ${of}`,
-    empty: (scope) => `No open votes in ${scope} right now.`,
+    empty: (scope) => `No open votes in ${scope} right now`,
+    emptyHelp: 'New votes open every week. Meanwhile, you can vote elsewhere.',
+    emptySwitch: (scope) => `Go to ${scope}`,
+    emptyArchive: 'See all votes',
     waiting: 'Loading the open votes…',
     voters: (count) => `${count.text} ${agree('en', count, { one: 'voter', other: 'voters' })}`,
     veil: 'Results open once you vote, so they cannot sway your answer.',
@@ -162,6 +179,9 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
     absent: 'Did not vote',
     cutsTitle: 'Who votes what',
     cutsLabel: 'Split by',
+    locationTab: 'Location',
+    placesAria: (towns) => `The answers on the map, in the ${towns.text} largest towns`,
+    placesNote: 'Bigger circle: more voters. Colour: the town’s majority.',
     withheld: 'Too few votes to show',
     ofVoters: (percent) => `${percent}% of voters`,
     trendTitle: (hours) =>

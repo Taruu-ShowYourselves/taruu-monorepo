@@ -32,6 +32,7 @@ import {
   DEMO_DESK,
   DEMO_DESK_PACE,
   deskLandedToday,
+  deskPlacesOf,
   deskTrendHours,
   deskTrendOf,
   type DeskDemoVote,
@@ -281,6 +282,12 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
     ? breakdownOf(demoReadingAt(invented, tally), options)
     : null;
   const trend = invented ? deskTrendOf(invented, demo.tick) : null;
+  const places = invented
+    ? deskPlacesOf(
+        invented,
+        options.map((option) => option.votes)
+      )
+    : [];
   const order = printOrderOf(tally.segments.length);
   const publicSeats = ballot ? apportion(tally, ballot.chamber) : [];
   const publicTones = revealed ? seatOwners(publicSeats, order).map(toneOf) : [];
@@ -304,6 +311,10 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
   const today = source === 'demo' ? deskLandedToday(demo.tick) : null;
   const summaryTick = demo.tick - (demo.tick % SUMMARY_TICKS);
   const signIn = `${localePrefix(locale)}/sign-in?redirect=${encodeURIComponent(`${localePrefix(locale)}/`)}`;
+  /** The other scope with open ballots: where the empty desk sends the visitor. */
+  const elsewhere = SCOPES.find(
+    (item) => item !== shownScope && ballots.some((ballot) => ballot.scope === item)
+  );
   const neighbours = neighboursOf(current, inScope.length);
   const teaser = (slot: Slot) => {
     const found = neighbours.find((item) => item.slot === slot);
@@ -437,7 +448,29 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
           </article>
         ) : (
           <article className={styles.ballot}>
-            <p className={styles.brief}>{copy.empty(copy.scopes[shownScope])}</p>
+            <h1 id="desk-question" className={styles.question}>
+              {copy.empty(copy.scopes[shownScope])}
+            </h1>
+            <p className={styles.brief}>{copy.emptyHelp}</p>
+            <div className={styles.after}>
+              {elsewhere ? (
+                <button
+                  type="button"
+                  className={styles.next}
+                  onClick={() => {
+                    setScope(elsewhere);
+                    setCame(null);
+                    setAt(0);
+                  }}
+                >
+                  {copy.emptySwitch(copy.scopes[elsewhere])}
+                </button>
+              ) : (
+                <Link className={styles.next} href={`${localePrefix(locale)}/votes`}>
+                  {copy.emptyArchive}
+                </Link>
+              )}
+            </div>
           </article>
         )}
         {teaser('ahead')}
@@ -456,6 +489,8 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
           chamberTones={chamberTones}
           cuts={cuts}
           trend={trend}
+          places={places}
+          options={options}
           trendHours={deskTrendHours()}
           arrivals={
             source === 'demo'

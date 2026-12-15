@@ -72,9 +72,12 @@
     color var(--np-dur) var(--np-ease);
 }
 
+/* The scope switch is a segmented control, not an action: the chosen
+   segment lifts on paper, so the desk's one filled control stays its next. */
 .scope[aria-pressed='true'] {
-  background: var(--np-ink);
-  color: var(--np-paper);
+  background: var(--np-paper-box);
+  box-shadow: var(--np-shadow-soft);
+  color: var(--np-ink);
 }
 
 .scope:focus-visible,
@@ -320,6 +323,7 @@
 }
 
 .next {
+  text-decoration: none;
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -577,6 +581,47 @@
   border-color: var(--np-paper);
   background: var(--np-paper);
   color: var(--np-ink);
+}
+
+/* The answers on the map: the country beside its largest towns. */
+.places {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.placesMap {
+  display: block;
+  block-size: var(--space-56);
+  inline-size: auto;
+}
+
+.placesLand {
+  fill: var(--ground-line);
+  stroke: var(--ground-soft);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.placeDot {
+  fill: var(--tone);
+  fill-opacity: clamp(0.45, calc(0.45 + var(--margin, 0) * 1.4), 1);
+  stroke: var(--np-ink);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  transition: fill var(--np-dur-reveal) var(--np-ease-reveal);
+}
+
+.placeDot[data-tone='veiled'] {
+  fill: var(--ground-soft);
+  fill-opacity: 0.5;
+}
+
+.placesSide {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
 }
 
 .cutRows {
