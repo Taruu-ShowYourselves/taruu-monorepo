@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
@@ -17,6 +16,7 @@ import { localePath, localePrefix, localeSwitchPath, navHref, type Locale } from
 import { useAuth } from '@/providers/AuthProvider';
 import { LivePulse, LIVE_PULSE_HASH } from '@/components/press/home/LivePulse';
 import { LiveToggle, PrintToggle } from './BentoStage';
+import { LogoMark } from './LogoMark';
 import { TownFinder } from './TownFinder';
 import { Arrow } from './parts';
 import styles from './Bento.module.css';
@@ -58,9 +58,6 @@ const ACCOUNT_CLASSES: AccountClasses = {
  * a destination the site does not have. The masthead's live pulse opens the
  * events dashboard over whatever page is printed (`LivePulse`).
  */
-/** The app icon (public/logo.png): its file and its intrinsic size, in pixels. */
-const LOGO = { src: '/logo.png', size: 300 } as const;
-
 export function BentoBar({ locale }: { readonly locale: Locale }) {
   const t = BENTO_COPY[locale];
   const m = MASTHEAD_COPY[locale];
@@ -96,18 +93,7 @@ export function BentoBar({ locale }: { readonly locale: Locale }) {
   if (isQuietChromePath(pathname ?? localePath(locale))) {
     return (
       <header className={`${styles.bar} ${styles.barQuiet}`}>
-        {/* The app icon's mark, the favicon's own picture, at the bar's height. */}
-        <Link href={localePath(locale)} className={styles.logoLink} aria-label={m.homeAriaLabel}>
-          <Image
-            src={LOGO.src}
-            width={LOGO.size}
-            height={LOGO.size}
-            sizes="2.5rem"
-            alt=""
-            priority
-            className={styles.logoMark}
-          />
-        </Link>
+        <LogoMark href={localePath(locale)} label={m.homeAriaLabel} priority />
         <nav className={styles.barQuietNav} aria-label={m.mainNavAriaLabel}>
           <MoreMenu locale={locale} classes={QUIET_MORE_CLASSES} label={t.menu} lead={m.nav} />
         </nav>

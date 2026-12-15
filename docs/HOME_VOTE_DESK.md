@@ -40,11 +40,17 @@ keys print above the fold and the ground follows.
 
 - **Chrome.** A page that opens on the desk prints the quiet chrome: the bar
   folds to the wordmark, the menu, the language and the way in, on one line
-  at every width, and the ticker is not printed; the desk's own line carries
-  the live figure (the day's answers on the demo, the ballots open now from
+  at every width, the ticker is not printed, and the colophon is one compact
+  band (mark and tagline, three link columns, a one-line subscribe ask, and
+  under a hairline the legal line, contact, founders' group and accounts).
+  Every control in the quiet chrome is one family: the tap height, a
+  hairline, the pill, the display face; only the way in fills. The desk's
+  own line carries the live figure (the day's answers on the demo, the ballots open now from
   the chrome's live ledger on the record). Which pages are quiet is derived from the running orders
   (`QUIET_CHROME_PATHS`: the pages whose order opens on `opening-desk`), so
-  the chrome and the home's order never disagree.
+  the chrome and the home's order never disagree; the chrome composition
+  applies it in one place (`QuietSwitch` around the ticker and the colophon,
+  the bar's own variant).
 - **Spotlight.** The ballot in the middle, two neighbours to each side
   (wrapping round the open ballots of the scope, never one twice). Ahead lies
   the reading direction: in Hebrew the next ballots stand to the left. A

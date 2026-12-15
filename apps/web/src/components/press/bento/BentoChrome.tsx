@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import type { Locale } from '@/lib/i18n';
 import { LiveLedger } from '@/components/press/home/LiveLedger';
 import { BentoBar } from './BentoBar';
-import { BentoFoot } from './BentoFoot';
+import { BentoFoot, BentoFootQuiet } from './BentoFoot';
 import { BentoStage } from './BentoStage';
 import { LedgerTicker } from './LedgerTicker';
+import { QuietSwitch } from './QuietSwitch';
 
 /**
  * Every page's chrome, owned by the locale layout (docs/SITE_BENTO.md §3):
@@ -18,9 +19,13 @@ export function BentoChrome({ locale, children }: { readonly locale: Locale; rea
     <BentoStage>
       <LiveLedger initial={null}>
         <BentoBar locale={locale} />
-        <LedgerTicker locale={locale} />
+        <QuietSwitch quiet={null}>
+          <LedgerTicker locale={locale} />
+        </QuietSwitch>
         {children}
-        <BentoFoot locale={locale} />
+        <QuietSwitch quiet={<BentoFootQuiet locale={locale} />}>
+          <BentoFoot locale={locale} />
+        </QuietSwitch>
       </LiveLedger>
     </BentoStage>
   );

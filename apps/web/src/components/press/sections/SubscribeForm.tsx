@@ -25,6 +25,13 @@ const prefersReducedMotion = () =>
 
 interface SubscribeFormProps {
   locale?: Locale;
+  /**
+   * `slab`: the colophon's ask, with its field mast and the press button.
+   * `compact`: one line at the control height (the quiet footer); the submit
+   * takes the caller's class, so it is the chrome's own control.
+   */
+  variant?: 'slab' | 'compact';
+  submitClassName?: string;
 }
 
 /**
@@ -32,7 +39,11 @@ interface SubscribeFormProps {
  * addresses, fields rise in on first view, rejection shakes, success lands
  * as a rotated press stamp.
  */
-export function SubscribeForm({ locale = 'he' }: SubscribeFormProps) {
+export function SubscribeForm({
+  locale = 'he',
+  variant = 'slab',
+  submitClassName,
+}: SubscribeFormProps) {
   const t = SUBSCRIBE_FORM_COPY[locale];
   const [email, setEmail] = useState('');
   const [state, setState] = useState<'idle' | 'loading' | 'ok' | 'err'>('idle');
@@ -172,7 +183,7 @@ export function SubscribeForm({ locale = 'he' }: SubscribeFormProps) {
   const valid = EMAIL_RE.test(email.trim());
 
   return (
-    <div ref={rootRef} className={styles.wrap}>
+    <div ref={rootRef} className={styles.wrap} data-variant={variant}>
       {state === 'ok' ? (
         <p ref={stampRef} className={styles.stamp} role="status">
           <span aria-hidden data-sheen className={styles.sheen} />
@@ -183,20 +194,22 @@ export function SubscribeForm({ locale = 'he' }: SubscribeFormProps) {
         </p>
       ) : (
         <form ref={formRef} className={styles.form} onSubmit={submit} noValidate>
-          <div className={styles.fieldMast} data-rise>
-            <span className={styles.fieldKicker}>
-              <span aria-hidden className={styles.cursor} />
-              {t.fieldKicker}
-            </span>
-            <span
-              className={styles.validity}
-              data-show={email.length > 0 || undefined}
-              data-on={valid || undefined}
-              aria-hidden
-            >
-              OK
-            </span>
-          </div>
+          {variant === 'slab' ? (
+            <div className={styles.fieldMast} data-rise>
+              <span className={styles.fieldKicker}>
+                <span aria-hidden className={styles.cursor} />
+                {t.fieldKicker}
+              </span>
+              <span
+                className={styles.validity}
+                data-show={email.length > 0 || undefined}
+                data-on={valid || undefined}
+                aria-hidden
+              >
+                OK
+              </span>
+            </div>
+          ) : null}
           <div className={styles.slab} data-rise>
             <div className={styles.inputFrame}>
               <input
@@ -221,15 +234,25 @@ export function SubscribeForm({ locale = 'he' }: SubscribeFormProps) {
               />
               <span aria-hidden className={styles.bar} />
             </div>
-            <NewsButton
-              type="submit"
-              variant="red"
-              size="lg"
-              className={colophonStyles.btnOnInk}
-              disabled={state === 'loading'}
-            >
-              {state === 'loading' ? <span className={styles.sending}>{t.sending}</span> : t.submit}
-            </NewsButton>
+            {variant === 'compact' && submitClassName ? (
+              <button type="submit" className={submitClassName} disabled={state === 'loading'}>
+                {state === 'loading' ? t.sending : t.submit}
+              </button>
+            ) : (
+              <NewsButton
+                type="submit"
+                variant="red"
+                size="lg"
+                className={colophonStyles.btnOnInk}
+                disabled={state === 'loading'}
+              >
+                {state === 'loading' ? (
+                  <span className={styles.sending}>{t.sending}</span>
+                ) : (
+                  t.submit
+                )}
+              </NewsButton>
+            )}
           </div>
         </form>
       )}
