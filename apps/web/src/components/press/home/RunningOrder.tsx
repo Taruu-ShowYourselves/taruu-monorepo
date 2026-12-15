@@ -15,6 +15,7 @@ import { JoinSheet } from './JoinSheet';
 import { NationalBoard } from './NationalBoard';
 import { ScoreSheet } from './ScoreSheet';
 import { OpeningSpotlight } from './spotlight/OpeningSpotlight';
+import { OpeningDesk } from '@/components/home/desk/OpeningDesk';
 
 interface PieceProps {
   readonly locale: Locale;
@@ -28,6 +29,7 @@ interface PieceProps {
  * several pieces pays for each read once.
  */
 const PIECES: Readonly<Record<Piece, (props: PieceProps) => Promise<ReactNode> | ReactNode>> = {
+  'opening-desk': ({ locale }) => <OpeningDesk locale={locale} />,
   'opening-spotlight': ({ locale }) => <OpeningSpotlight locale={locale} />,
   'opening-triptych': async ({ locale }) => {
     const [figures, map] = await Promise.all([bentoFigures(), mapReadings()]);
