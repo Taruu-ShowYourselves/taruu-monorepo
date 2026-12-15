@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
@@ -50,6 +51,9 @@ const ACCOUNT_CLASSES: AccountClasses = {
  * a destination the site does not have. The masthead's live pulse opens the
  * events dashboard over whatever page is printed (`LivePulse`).
  */
+/** The app icon (public/logo.png): its file and its intrinsic size, in pixels. */
+const LOGO = { src: '/logo.png', size: 300 } as const;
+
 export function BentoBar({ locale }: { readonly locale: Locale }) {
   const t = BENTO_COPY[locale];
   const m = MASTHEAD_COPY[locale];
@@ -84,9 +88,17 @@ export function BentoBar({ locale }: { readonly locale: Locale }) {
   if (isQuietChromePath(pathname ?? localePath(locale))) {
     return (
       <header className={`${styles.bar} ${styles.barQuiet}`}>
-        <Link href={localePath(locale)} className={styles.wordmark} aria-label={m.homeAriaLabel}>
-          <span className={styles.wordmarkGlyph} aria-hidden />
-          {m.wordmark}.
+        {/* The app icon's mark, the favicon's own picture, at the bar's height. */}
+        <Link href={localePath(locale)} className={styles.logoLink} aria-label={m.homeAriaLabel}>
+          <Image
+            src={LOGO.src}
+            width={LOGO.size}
+            height={LOGO.size}
+            sizes="2.5rem"
+            alt=""
+            priority
+            className={styles.logoMark}
+          />
         </Link>
         <nav className={styles.barQuietNav} aria-label={m.mainNavAriaLabel}>
           <MoreMenu locale={locale} classes={MORE_CLASSES} label={t.menu} lead={m.nav} />

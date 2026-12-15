@@ -1290,6 +1290,23 @@
   margin-inline-start: auto;
 }
 
+.logoLink {
+  display: inline-flex;
+  flex: none;
+  border-radius: var(--radius-lg);
+}
+
+.logoLink:focus-visible {
+  outline: none;
+  box-shadow: var(--np-focus-ring);
+}
+
+.logoMark {
+  display: block;
+  inline-size: var(--space-10);
+  block-size: var(--space-10);
+}
+
 /* One line at every width: the quiet bar never wraps to the tools row. */
 .bar.barQuiet {
   flex-wrap: nowrap;
