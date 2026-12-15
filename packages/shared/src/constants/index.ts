@@ -339,6 +339,9 @@ export type Municipality = (typeof MUNICIPALITIES)[number];
  */
 export const KNESSET_SCOPE = 'כנסת ישראל';
 
+/** The Knesset's seats (Basic Law: The Knesset, §3). */
+export const KNESSET_SEATS = 120;
+
 /**
  * Every scope an open ballot is read for: a municipality, or the national desk.
  * The municipal section asks only for towns; the national desk asks for the
