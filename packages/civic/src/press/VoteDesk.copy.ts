@@ -37,6 +37,14 @@ export interface VoteDeskCopy {
   readonly veil: string;
   readonly publicChamber: Readonly<Record<ChamberKind, string>>;
   readonly actualChamber: string;
+  /** The legend's columns: the public's seats, and the chamber's own vote. */
+  readonly legendPublic: string;
+  readonly legendChamber: string;
+  /** A side card in the spotlight: what pressing it does. */
+  readonly teaserAria: (title: string) => string;
+  /** On a side card the visitor has answered. */
+  readonly teaserAnswered: string;
+  readonly spotlightLabel: string;
   readonly seats: (count: Count) => string;
   readonly absent: string;
   readonly cutsTitle: string;
@@ -87,6 +95,11 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
       hundred: 'מכל 100 מצביעים',
     },
     actualChamber: 'איך הצביעה הכנסת',
+    legendPublic: 'הציבור',
+    legendChamber: 'הכנסת',
+    teaserAria: (title) => `להצבעה: ${title}`,
+    teaserAnswered: 'הצבעת',
+    spotlightLabel: 'הצבעות פתוחות',
     seats: (count) => `${count.text} ${agree('he', count, { one: 'מושב', other: 'מושבים' })}`,
     absent: 'לא הצביעו',
     cutsTitle: 'מי מצביע מה',
@@ -134,6 +147,11 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
       hundred: 'Out of every 100 voters',
     },
     actualChamber: 'How the Knesset voted',
+    legendPublic: 'Public',
+    legendChamber: 'Knesset',
+    teaserAria: (title) => `Go to vote: ${title}`,
+    teaserAnswered: 'Voted',
+    spotlightLabel: 'Open votes',
     seats: (count) => `${count.text} ${agree('en', count, { one: 'seat', other: 'seats' })}`,
     absent: 'Did not vote',
     cutsTitle: 'Who votes what',

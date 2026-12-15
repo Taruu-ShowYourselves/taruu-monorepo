@@ -20,30 +20,42 @@ population, not a layout per ballot.
 
 ## 2. Layout
 
+The whole desk is one screen: at 1440×900 the ballot, its keys and the
+ground's three panels print without scrolling; on a phone the ballot and its
+keys print above the fold and the ground follows.
+
 ```
-┌ chrome (BentoChrome, unchanged) ───────────────────────────────┐
-│ [כנסת ישראל | הרשות שלי]                 ● 1,284 קולות בשעה האחרונה │
-│ ┌ ballot ─────────────────────────────────────────────────────┐ │
-│ │ כנסת ישראל · הצעת חוק · נסגרת בעוד יומיים                     │ │
-│ │ <question, display face>                                     │ │
-│ │ <one-line brief>                                             │ │
-│ │ [  בעד  ]  [  נגד  ]  [ נמנע ]                                │ │
-│ │ הבאה ←   3 מתוך 10 פתוחות                                      │ │
-│ └──────────────┬───────────────────────────────────────────────┘ │
-│▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓│▓▓▓ background (ink) starts under the ballot ▓▓▓▓▓│
-│▓ public chamber (hemicycle)     │  the cuts: age / camp / gender ▓│
-│▓ vs. how the chamber voted       │  diverging rows per group     ▓│
-│▓ trend (last hours)              │  arrivals (live, coarse)      ▓│
-│▓ queue of the other open ballots                                 ▓│
-└──────────────────────────────────────────────────────────────────┘
+┌ quiet bar: wordmark ··························· menu · EN · sign in ┐
+│ [כנסת ישראל | הרשויות המקומיות]          ● 110,529 קולות היום  הדגמה │
+│ ┌far┐ ┌back┐ ┌ ballot ───────────────────┐ ┌ahead┐ ┌far┐            │
+│ │   │ │    │ │ place  stage  closes  1/5 │ │     │ │   │            │
+│ │   │ │    │ │ question (3 lines max)    │ │     │ │   │            │
+│ │   │ │    │ │ brief (2 lines max)       │ │     │ │   │            │
+│ │   │ │    │ │ [ בעד ] [ נגד ] [נמנע]     │ │     │ │   │            │
+│▓└───┘▓└────┘▓│ answered · next →         │▓└─────┘▓└───┘▓▓▓▓▓▓▓▓▓▓▓▓│
+│▓ chamber: public | Knesset  │ who votes what │ trend / arrivals     ▓│
+│▓ legend: public  knesset    │ rows by group  │ (4 newest)           ▓│
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
-- The ballot is light paper on the ink background; the background begins under
-  the ballot's lower half so the stats read as the ballot's ground.
-- Phone width: one column, ballot first, the three answers reachable by thumb
-  without scrolling.
-- RTL throughout; the hemicycle fills from the start side (right) in option
-  order: for, abstain, against.
+- **Chrome.** A page that opens on the desk prints the quiet chrome: the bar
+  folds to the wordmark, the menu, the language and the way in, on one line
+  at every width, and the ticker is not printed; the desk's own line carries
+  the live figure. Which pages are quiet is derived from the running orders
+  (`QUIET_CHROME_PATHS`: the pages whose order opens on `opening-desk`), so
+  the chrome and the home's order never disagree.
+- **Spotlight.** The ballot in the middle, two neighbours to each side
+  (wrapping round the open ballots of the scope, never one twice). Ahead lies
+  the reading direction: in Hebrew the next ballots stand to the left. A
+  neighbour is pressed, swiped toward, or reached with the arrow keys, and
+  the ballot that comes to the middle enters from the side it stood on.
+  Below 1180px the far neighbours drop; on a phone the near ones peek at the
+  edges.
+- **Ground.** Ink, rising behind the spotlight's lower part: the public
+  apportioned into the chamber beside how the chamber voted, with a legend
+  table of both; the cuts; the trend over the newest arrivals.
+- RTL throughout; the hemicycle fills from the start side in print order:
+  for, abstain, against.
 
 ## 3. Behaviour
 
@@ -117,8 +129,8 @@ counted strings take a count. Answer labels are the ballot's own options.
 
 ## 7. Acceptance
 
-- D1 First screen (1440×900 and 390×844) shows a ballot title and three
-  answer buttons without scrolling.
+- D1 First screen: at 1440×900 the ballot, its keys, its neighbours and the
+  ground's three panels without scrolling; at 390×844 the ballot and its keys.
 - D2 One tap on an answer latches it and unveils the split within one frame
   budget; no navigation.
 - D3 `apportion` sums to the chamber's seats for any tally, and an option with
@@ -133,6 +145,8 @@ counted strings take a count. Answer labels are the ballot's own options.
   reader hears the day's count once a minute (polite), never per arrival.
 - D8 Record mode never counts a choice the server has not recorded, and a
   signed-out tap returns to the home with the choice cast.
+- D9 The quiet chrome prints on the pages that open on the desk, in either
+  edition, and nowhere else.
 
 ## 8. Open questions
 
@@ -141,8 +155,8 @@ counted strings take a count. Answer labels are the ballot's own options.
   once its counters clear the floor.
 - Ballots with options other than the house three print positions 3+ in the
   abstain tone; a categorical tone set would separate them.
-- The site chrome (masthead, ticker, footer) is unchanged; the desk is the
-  whole home's body.
+- The quiet chrome is the desk pages' only; the other pages keep the full bar
+  and ticker. Extending it is one change to the derivation.
 - Production source: `record` by default; `HOME_DESK_SOURCE=demo` shows the
   demo, stamped, on a deployment.
 

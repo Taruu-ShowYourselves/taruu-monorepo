@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * The vote desk (docs/HOME_VOTE_DESK.md): one open ballot, answered with one
- * tap, standing on its background - the public seated in the chamber, the
+ * The vote desk (docs/HOME_VOTE_DESK.md): a spotlight of the open ballots -
+ * one in the middle, answered with one tap, its neighbours to either side -
+ * standing on its background: the public seated in the chamber, the
  * populations behind the answers, the trend and the answers coming in.
  *
  * One port, two adapters (§5). The demo's ballots, counts and arrivals come
@@ -10,7 +11,15 @@
  * ballots come from the read, its counts from the live stream, and its
  * answers go through the site's one casting path (`useDeskCast`).
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
 import Link from 'next/link';
 import { breakdownOf, type BreakdownTable } from '@sync/civic/living-consensus/breakdown';
 import { apportion, seatOwners } from '@sync/civic/living-consensus/chamber';
@@ -39,7 +48,7 @@ import {
   type DeskSource,
 } from '@/lib/vote-desk';
 import { DeskGround } from './DeskGround';
-import { printOrderOf, toneOf } from './tones';
+import { inPrintOrder, printOrderOf, toneOf } from './tones';
 import styles from './VoteDesk.module.css';
 
 interface VoteDeskProps {
@@ -61,9 +70,34 @@ const NO_IDS: readonly string[] = [];
 const NO_COUNTS: ReadonlyMap<string, number> = new Map();
 
 /** Arrivals the feed prints at once. */
-const ARRIVALS_SHOWN = 7;
+const ARRIVALS_SHOWN = 4;
 /** Ticks between the screen reader's summaries of the count: one a minute. */
 const SUMMARY_TICKS = Math.round(60_000 / DEMO_DESK_PACE.tickMs);
+/** The spotlight's reach to each side of the ballot in the middle. */
+const REACH = 2;
+/** How far a swipe travels before it moves the spotlight, in CSS pixels. */
+const SWIPE_PX = 48;
+
+type Slot = 'far-back' | 'back' | 'ahead' | 'far-ahead';
+
+/** The side cards around the ballot at `at`: each neighbour once, never the middle one twice. */
+const neighboursOf = (at: number, count: number): { slot: Slot; index: number }[] => {
+  const slots: [number, Slot][] = [
+    [-2, 'far-back'],
+    [-1, 'back'],
+    [1, 'ahead'],
+    [2, 'far-ahead'],
+  ];
+  const seen = new Set<number>([at]);
+  return slots
+    .filter(([offset]) => Math.abs(offset) <= REACH)
+    .flatMap(([offset, slot]) => {
+      const index = (((at + offset) % count) + count) % count;
+      if (count < 2 || seen.has(index)) return [];
+      seen.add(index);
+      return [{ slot, index }];
+    });
+};
 
 export function VoteDesk({
   locale,
@@ -77,7 +111,9 @@ export function VoteDesk({
   const [source, setSource] = useState<DeskSource>(configured);
   const [scope, setScope] = useState<DeskScope>('knesset');
   const [at, setAt] = useState(0);
+  const [came, setCame] = useState<'ahead' | 'back' | null>(null);
   const [now, setNow] = useState(printedAt);
+  const swipe = useRef<number | null>(null);
 
   useEffect(() => {
     const flag = new URLSearchParams(window.location.search).get(DESK_QUERY_FLAG) ?? undefined;
@@ -115,7 +151,8 @@ export function VoteDesk({
     () => ballots.filter((ballot) => ballot.scope === shownScope),
     [ballots, shownScope]
   );
-  const ballot = inScope[Math.min(at, Math.max(0, inScope.length - 1))];
+  const current = Math.min(at, Math.max(0, inScope.length - 1));
+  const ballot = inScope[current];
   const choices = source === 'demo' ? device.answers : record.choices;
 
   /** A ballot's options as they stand: the source's count, and on the demo the visitor's own answer. */
@@ -140,17 +177,41 @@ export function VoteDesk({
     else record.cast(voteId, optionId);
   };
 
-  const move = (step: number) => {
-    if (inScope.length === 0) return;
-    setAt((current) => (current + step + inScope.length) % inScope.length);
+  const goTo = (index: number, from: 'ahead' | 'back') => {
+    setCame(from);
+    setAt(index);
   };
-
+  const move = (step: 1 | -1) => {
+    if (inScope.length < 2) return;
+    goTo((current + step + inScope.length) % inScope.length, step > 0 ? 'ahead' : 'back');
+  };
   const nextUnanswered = () => {
-    const ahead = inScope.findIndex((item, index) => index > at && choices[item.id] === undefined);
+    const ahead = inScope.findIndex(
+      (item, index) => index > current && choices[item.id] === undefined
+    );
     const first = inScope.findIndex((item) => choices[item.id] === undefined);
     const target = ahead >= 0 ? ahead : first;
-    if (target >= 0 && target !== at) setAt(target);
+    if (target >= 0 && target !== current) goTo(target, 'ahead');
     else move(1);
+  };
+
+  /** Arrow keys move the spotlight the way the page reads. */
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const forward = (event.key === 'ArrowLeft') === rtl;
+    move(forward ? 1 : -1);
+    event.preventDefault();
+  };
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    swipe.current = event.clientX;
+  };
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const from = swipe.current;
+    swipe.current = null;
+    if (from === null) return;
+    const travelled = event.clientX - from;
+    if (Math.abs(travelled) < SWIPE_PX) return;
+    move(travelled > 0 === rtl ? 1 : -1);
   };
 
   const options = ballot ? optionsOf(ballot) : [];
@@ -188,6 +249,25 @@ export function VoteDesk({
   const today = source === 'demo' ? deskLandedToday(demo.tick) : null;
   const summaryTick = demo.tick - (demo.tick % SUMMARY_TICKS);
   const signIn = `${localePrefix(locale)}/sign-in?redirect=${encodeURIComponent(`${localePrefix(locale)}/`)}`;
+  const neighbours = neighboursOf(current, inScope.length);
+  const teaser = (slot: Slot) => {
+    const found = neighbours.find((item) => item.slot === slot);
+    const item = found ? inScope[found.index] : undefined;
+    if (!found || !item) return <span className={styles.teaserGap} data-slot={slot} />;
+    return (
+      <Teaser
+        key={item.id}
+        slot={slot}
+        ballot={item}
+        tally={tallyFor(item)}
+        answered={choices[item.id] !== undefined}
+        locale={locale}
+        onPick={() => {
+          goTo(found.index, slot === 'ahead' || slot === 'far-ahead' ? 'ahead' : 'back');
+        }}
+      />
+    );
+  };
 
   return (
     <section className={styles.desk} aria-labelledby="desk-question">
@@ -201,6 +281,7 @@ export function VoteDesk({
               className={styles.scope}
               onClick={() => {
                 setScope(item);
+                setCame(null);
                 setAt(0);
               }}
             >
@@ -222,82 +303,88 @@ export function VoteDesk({
         ) : null}
       </div>
 
-      {ballot ? (
-        <article className={styles.ballot} data-revealed={revealed}>
-          <p className={styles.where}>
-            <span className={styles.place}>{ballot.place}</span>
-            {ballot.stage ? <span>{copy.stages[ballot.stage]}</span> : null}
-            {left ? <span>{copy.closes(left)}</span> : null}
-          </p>
-          <h1 id="desk-question" className={styles.question}>
-            {ballot.title}
-          </h1>
-          {ballot.brief ? <p className={styles.brief}>{ballot.brief}</p> : null}
+      <div
+        className={styles.spotlight}
+        role="group"
+        aria-label={copy.spotlightLabel}
+        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => {
+          swipe.current = null;
+        }}
+      >
+        {teaser('far-back')}
+        {teaser('back')}
+        {ballot ? (
+          <article
+            key={ballot.id}
+            className={styles.ballot}
+            data-revealed={revealed}
+            data-came={came ?? undefined}
+          >
+            <p className={styles.where}>
+              <span className={styles.place}>{ballot.place}</span>
+              {ballot.stage ? <span>{copy.stages[ballot.stage]}</span> : null}
+              {left ? <span>{copy.closes(left)}</span> : null}
+              <span className={styles.whereAt}>{copy.position(current + 1, inScope.length)}</span>
+            </p>
+            <h1 id="desk-question" className={styles.question}>
+              {ballot.title}
+            </h1>
+            {ballot.brief ? <p className={styles.brief}>{ballot.brief}</p> : null}
 
-          <div className={styles.console} role="group" aria-label={copy.answersLabel}>
-            {tally.segments.map((segment) => (
-              <button
-                key={segment.id}
-                type="button"
-                className={styles.key}
-                data-tone={toneOf(segment.position)}
-                aria-pressed={mine === segment.id}
-                disabled={castState === 'casting' || castState === 'recorded'}
-                onClick={() => {
-                  choose(ballot.id, segment.id);
-                }}
-              >
-                <span className={styles.lamp} aria-hidden="true" />
-                <span className={styles.keyLabel}>{segment.label}</span>
-                {revealed ? <span className={styles.keyShare}>{segment.percent}%</span> : null}
-              </button>
-            ))}
-          </div>
+            <div className={styles.console} role="group" aria-label={copy.answersLabel}>
+              {tally.segments.map((segment) => (
+                <button
+                  key={segment.id}
+                  type="button"
+                  className={styles.key}
+                  data-tone={toneOf(segment.position)}
+                  aria-pressed={mine === segment.id}
+                  disabled={castState === 'casting' || castState === 'recorded'}
+                  onClick={() => {
+                    choose(ballot.id, segment.id);
+                  }}
+                >
+                  <span className={styles.lamp} aria-hidden="true" />
+                  <span>{segment.label}</span>
+                  {revealed ? <span className={styles.keyShare}>{segment.percent}%</span> : null}
+                </button>
+              ))}
+            </div>
 
-          <div className={styles.after} aria-live="polite">
-            {chosen ? (
-              <AfterAnswer
-                source={source}
-                state={castState}
-                label={chosen.label}
-                percent={chosen.percent}
-                message={ballot ? record.messages[ballot.id] : undefined}
-                signedIn={record.signedIn}
-                signIn={signIn}
-                locale={locale}
-              />
-            ) : (
-              <p className={styles.counts}>{copy.veil}</p>
-            )}
-          </div>
-
-          <nav className={styles.queueNav} aria-label={copy.queueTitle}>
-            <button
-              type="button"
-              className={styles.navBack}
-              onClick={() => {
-                move(-1);
-              }}
-              aria-label={copy.previous}
-            >
-              <span aria-hidden="true">{rtl ? '→' : '←'}</span>
-            </button>
-            <span className={styles.navAt}>{copy.position(at + 1, inScope.length)}</span>
-            <button
-              type="button"
-              className={styles.navNext}
-              data-ready={revealed}
-              onClick={nextUnanswered}
-            >
-              {copy.next}
-            </button>
-          </nav>
-        </article>
-      ) : (
-        <article className={styles.ballot}>
-          <p className={styles.brief}>{copy.empty(copy.scopes[shownScope])}</p>
-        </article>
-      )}
+            <div className={styles.after}>
+              <div className={styles.afterText} aria-live="polite">
+                {chosen ? (
+                  <AfterAnswer
+                    source={source}
+                    state={castState}
+                    label={chosen.label}
+                    percent={chosen.percent}
+                    message={record.messages[ballot.id]}
+                    signedIn={record.signedIn}
+                    signIn={signIn}
+                    locale={locale}
+                  />
+                ) : null}
+              </div>
+              {revealed && inScope.length > 1 ? (
+                <button type="button" className={styles.next} onClick={nextUnanswered}>
+                  {copy.next}
+                  <span aria-hidden="true">{rtl ? '←' : '→'}</span>
+                </button>
+              ) : null}
+            </div>
+          </article>
+        ) : (
+          <article className={styles.ballot}>
+            <p className={styles.brief}>{copy.empty(copy.scopes[shownScope])}</p>
+          </article>
+        )}
+        {teaser('ahead')}
+        {teaser('far-ahead')}
+      </div>
 
       {ballot ? (
         <DeskGround
@@ -319,21 +406,58 @@ export function VoteDesk({
                   .slice(0, ARRIVALS_SHOWN)
               : []
           }
-          queue={inScope}
-          current={ballot.id}
+          ballots={inScope}
           answers={choices}
-          tallyFor={tallyFor}
-          onPick={(id) => {
-            setAt(
-              Math.max(
-                0,
-                inScope.findIndex((item) => item.id === id)
-              )
-            );
-          }}
         />
       ) : null}
     </section>
+  );
+}
+
+/** A neighbour in the spotlight: enough to recognise it, one press to bring it to the middle. */
+function Teaser({
+  slot,
+  ballot,
+  tally,
+  answered,
+  locale,
+  onPick,
+}: {
+  readonly slot: Slot;
+  readonly ballot: DeskBallot;
+  readonly tally: Tally;
+  readonly answered: boolean;
+  readonly locale: Locale;
+  readonly onPick: () => void;
+}) {
+  const copy = VOTE_DESK_COPY[locale];
+  return (
+    <button
+      type="button"
+      className={styles.teaser}
+      data-slot={slot}
+      aria-label={copy.teaserAria(ballot.title)}
+      onClick={onPick}
+    >
+      <span className={styles.teaserPlace}>{ballot.place}</span>
+      <span className={styles.teaserTitle}>{ballot.title}</span>
+      <span className={styles.teaserMeta}>
+        {answered ? <span className={styles.teaserDone}>{copy.teaserAnswered}</span> : null}
+        {copy.voters(countOf(tally.total, locale))}
+      </span>
+      <span className={styles.teaserBar} aria-hidden="true">
+        {answered
+          ? inPrintOrder(tally.segments).map((segment) => (
+              <span
+                key={segment.id}
+                className={styles.splitPart}
+                data-tone={toneOf(segment.position)}
+                style={{ inlineSize: `${segment.share * 100}%` }}
+              />
+            ))
+          : null}
+      </span>
+    </button>
   );
 }
 
