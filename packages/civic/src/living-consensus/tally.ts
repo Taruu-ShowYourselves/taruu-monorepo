@@ -48,23 +48,30 @@ export const sharesOfCounts = (counts: readonly number[]): number[] => {
 };
 
 /**
- * Whole percents of the counts that sum to exactly 100: each takes its floor,
- * and the points left go to the largest remainders, a tie to the earlier
- * position. Rounding each share on its own can print 99 or 101. All 0 when
- * the sum is 0.
+ * Whole parts of `whole` in proportion to the counts, summing to exactly
+ * `whole` (largest remainder, Hare): each takes its floor, and the parts left
+ * go to the largest remainders, a tie to the earlier position. The rule a
+ * percent and a chamber's seats are both cut by (`chamber.ts`). All 0 when
+ * the counts sum to 0.
  */
-export const wholePercentsOf = (counts: readonly number[]): number[] => {
+export const wholePartsOf = (counts: readonly number[], whole: number): number[] => {
   const total = sum(counts);
   if (total === 0) return counts.map(() => 0);
-  const exact = counts.map((count) => (count * 100) / total);
+  const exact = counts.map((count) => (count * whole) / total);
   const floors = exact.map(Math.floor);
-  const left = 100 - sum(floors);
+  const left = whole - sum(floors);
   const byRemainder = exact
     .map((value, position) => ({ position, remainder: value - Math.floor(value) }))
     .sort((a, b) => b.remainder - a.remainder || a.position - b.position);
   const raised = new Set(byRemainder.slice(0, left).map(({ position }) => position));
   return floors.map((floor, position) => (raised.has(position) ? floor + 1 : floor));
 };
+
+/**
+ * Whole percents of the counts that sum to exactly 100. Rounding each share
+ * on its own can print 99 or 101. All 0 when the sum is 0.
+ */
+export const wholePercentsOf = (counts: readonly number[]): number[] => wholePartsOf(counts, 100);
 
 /**
  * The bar: every option in authoring order, each at the larger of the read's

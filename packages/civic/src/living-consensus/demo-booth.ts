@@ -153,8 +153,25 @@ export const DEMO_BOOTH_PACE = {
   floor: 10,
 } as const;
 
+/**
+ * How a set of invented votes drifts: how many share the cycle (each one out
+ * of phase with the others), the ticks of one swing and back, and how far
+ * the for-against split swings from its middle.
+ */
+export interface DemoCycle {
+  readonly size: number;
+  readonly periodTicks: number;
+  readonly swing: number;
+}
+
+const BOOTH_CYCLE: DemoCycle = {
+  size: DEMO_BOOTH.length,
+  periodTicks: DEMO_BOOTH_PACE.periodTicks,
+  swing: DEMO_BOOTH_PACE.swing,
+};
+
 /** A deterministic draw in [0, 1) for a tick (mulberry32 on the tick). */
-const drawAt = (tick: number): number => {
+export const drawAt = (tick: number): number => {
   let t = (tick + 0x6d2b79f5) | 0;
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
@@ -166,9 +183,14 @@ const drawAt = (tick: number): number => {
  * swung by a sine over the period (each vote out of phase with the others),
  * abstention held. Shares stay non-negative and sum to 1.
  */
-export function leanAt(vote: DemoBoothVote, index: number, tick: number): number[] {
-  const phase = 2 * Math.PI * (tick / DEMO_BOOTH_PACE.periodTicks + index / DEMO_BOOTH.length);
-  const swing = DEMO_BOOTH_PACE.swing * Math.sin(phase);
+export function leanAt(
+  vote: Pick<DemoBoothVote, 'lean'>,
+  index: number,
+  tick: number,
+  cycle: DemoCycle = BOOTH_CYCLE
+): number[] {
+  const phase = 2 * Math.PI * (tick / cycle.periodTicks + index / cycle.size);
+  const swing = cycle.swing * Math.sin(phase);
   const [first = 0, second = 0, ...rest] = vote.lean;
   const moved = [Math.max(0, first + swing), Math.max(0, second - swing), ...rest];
   const total = moved.reduce((sum, share) => sum + share, 0);
@@ -180,11 +202,15 @@ export function demoBallotAt(tick: number): { readonly voteId: string; readonly 
   const index = tick % DEMO_BOOTH.length;
   const vote = DEMO_BOOTH[index];
   const lean = leanAt(vote, index, tick);
-  const draw = drawAt(tick);
-  let reached = 0;
-  const chosen = lean.findIndex((share) => (reached += share) > draw);
-  const option = vote.options[chosen < 0 ? vote.options.length - 1 : chosen];
+  const option = vote.options[pickAt(lean, drawAt(tick))];
   return { voteId: vote.id, optionId: option.id };
+}
+
+/** The index a draw in [0, 1) lands on among shares summing to 1; the last when it runs past. */
+export function pickAt(shares: readonly number[], draw: number): number {
+  let reached = 0;
+  const chosen = shares.findIndex((share) => (reached += share) > draw);
+  return chosen < 0 ? shares.length - 1 : chosen;
 }
 
 /* ---- the invented cuts ---------------------------------------------------- */
@@ -237,6 +263,19 @@ export const DEMO_RESIDENTS: Readonly<Record<DimensionId, readonly DemoGroup[]>>
 /** An option's pull on a group's lean: the first option toward it, the second away, the rest neither. */
 const pullOf = (position: number): number => (position === 0 ? 1 : position === 1 ? -1 : 0);
 
+/**
+ * How the answers of the option at `position` spread over a dimension's
+ * invented groups: each group's share, leaning by the vote's tilt toward the
+ * first option and away from the second. Shares sum to 1, in the table's order.
+ */
+export function groupSharesOf(dimension: DimensionId, position: number, tilt: number): number[] {
+  const weights = DEMO_RESIDENTS[dimension].map(
+    (group) => group.share * (1 + group.lean * tilt * pullOf(position))
+  );
+  const whole = weights.reduce((sum, weight) => sum + weight, 0);
+  return weights.map((weight) => (whole > 0 ? weight / whole : 0));
+}
+
 /** A count as the database releases it: whole steps of the floor, so none is smaller or moves by less. */
 const releasedOf = (count: number, floor: number): number => Math.floor(count / floor) * floor;
 
@@ -249,23 +288,19 @@ const releasedOf = (count: number, floor: number): number => Math.floor(count / 
  * small group's row is withheld, and `breakdownOf` prints the reading
  * exactly as it prints a real one. Pure: no clock, no request.
  */
-export function demoReadingAt(vote: DemoBoothVote, tally: Tally): BreakdownReading {
+export function demoReadingAt(vote: Pick<DemoBoothVote, 'cuts'>, tally: Tally): BreakdownReading {
   const floor = DEMO_BOOTH_PACE.floor;
-  const cells = DIMENSIONS.flatMap((dimension) => {
-    const groups = DEMO_RESIDENTS[dimension.id];
-    return tally.segments.flatMap((segment): BreakdownCell[] => {
-      const weights = groups.map(
-        (group) => group.share * (1 + group.lean * vote.cuts.tilt * pullOf(segment.position))
-      );
-      const whole = weights.reduce((sum, weight) => sum + weight, 0);
+  const cells = DIMENSIONS.flatMap((dimension) =>
+    tally.segments.flatMap((segment): BreakdownCell[] => {
+      const shares = groupSharesOf(dimension.id, segment.position, vote.cuts.tilt);
       return dimension.values.flatMap((value, at) => {
-        const share = whole > 0 ? (weights[at] ?? 0) / whole : 0;
+        const share = shares[at] ?? 0;
         const released = releasedOf(Math.floor(segment.votes * vote.cuts.declared * share), floor);
         return released > 0
           ? [{ dimension: dimension.id, value, optionId: segment.id, released }]
           : [];
       });
-    });
-  });
+    })
+  );
   return { floor, ballots: tally.total, cells };
 }
