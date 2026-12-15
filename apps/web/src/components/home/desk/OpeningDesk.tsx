@@ -12,15 +12,17 @@ import { deskSourceOf, recordDeskBallot } from '@/lib/vote-desk';
 import { spotlightVotes } from '@/server/read/booth';
 import { VoteDesk } from './VoteDesk';
 
-export async function OpeningDesk({ locale }: { readonly locale: Locale }) {
+export function OpeningDesk({ locale }: { readonly locale: Locale }) {
   const source = deskSourceOf(
     undefined,
     process.env.HOME_DESK_SOURCE,
     process.env.NODE_ENV === 'production'
   );
-  // Read whatever the configured source, so `?demo=0` on a demo deployment
-  // still finds the record (one read a minute under the page's cache).
-  const record = (await spotlightVotes()).map((votes) => votes.map(recordDeskBallot)).unwrapOr([]);
+  // The record's read starts here and is handed on in flight: the demo
+  // never waits on it, and the record suspends on it (VoteDesk).
+  const record = spotlightVotes()
+    .map((votes) => votes.map(recordDeskBallot))
+    .unwrapOr([]);
   const printedAt = Date.now();
 
   return (

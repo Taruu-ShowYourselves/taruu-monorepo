@@ -12,6 +12,8 @@
  * answers go through the site's one casting path (`useDeskCast`).
  */
 import {
+  Suspense,
+  use,
   useCallback,
   useEffect,
   useMemo,
@@ -57,7 +59,12 @@ interface VoteDeskProps {
   readonly locale: Locale;
   /** The deployment's source; `?demo=1` / `?demo=0` overrides it on the client. */
   readonly configured: DeskSource;
-  readonly recordBallots: readonly DeskBallot[];
+  /**
+   * The record's open ballots, as a read still in flight: the demo never
+   * waits on it, and the record suspends on it, so a slow record never
+   * holds the desk.
+   */
+  readonly recordBallots: Promise<readonly DeskBallot[]>;
   /** The demo clock's tick when the page was printed. */
   readonly startTick: number;
   /** The instant the page was printed. */
@@ -103,16 +110,52 @@ const neighboursOf = (at: number, count: number): { slot: Slot; index: number }[
     });
 };
 
-export function VoteDesk({
-  locale,
-  configured,
-  recordBallots,
-  startTick,
-  printedAt,
-}: VoteDeskProps) {
+/**
+ * The desk's source (docs/HOME_VOTE_DESK.md §5): the deployment's, unless
+ * the query flag asks for the other. The demo prints at once; the record
+ * waits for its read under a Suspense boundary.
+ */
+export function VoteDesk({ configured, recordBallots, ...rest }: VoteDeskProps) {
+  const [source, setSource] = useState<DeskSource>(configured);
+
+  useEffect(() => {
+    const flag = new URLSearchParams(window.location.search).get(DESK_QUERY_FLAG) ?? undefined;
+    setSource(deskSourceOf(flag, configured, false));
+  }, [configured]);
+
+  if (source === 'demo') return <DeskBody {...rest} source="demo" recordBallots={NO_BALLOTS} />;
+  return (
+    <Suspense fallback={<DeskWaiting locale={rest.locale} />}>
+      <RecordDesk {...rest} recordBallots={recordBallots} />
+    </Suspense>
+  );
+}
+
+const NO_BALLOTS: readonly DeskBallot[] = [];
+
+function RecordDesk({ recordBallots, ...rest }: Omit<VoteDeskProps, 'configured'>) {
+  return <DeskBody {...rest} source="record" recordBallots={use(recordBallots)} />;
+}
+
+/** While the record's read is in flight: the desk's frame, saying so. */
+function DeskWaiting({ locale }: { readonly locale: Locale }) {
+  return (
+    <section className={styles.desk} aria-busy="true">
+      <article className={styles.ballot}>
+        <p className={styles.brief}>{VOTE_DESK_COPY[locale].waiting}</p>
+      </article>
+    </section>
+  );
+}
+
+interface DeskBodyProps extends Omit<VoteDeskProps, 'configured' | 'recordBallots'> {
+  readonly source: DeskSource;
+  readonly recordBallots: readonly DeskBallot[];
+}
+
+function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskBodyProps) {
   const copy = VOTE_DESK_COPY[locale];
   const rtl = locale === 'he';
-  const [source, setSource] = useState<DeskSource>(configured);
   const [scope, setScope] = useState<DeskScope>('knesset');
   const [at, setAt] = useState(0);
   const [came, setCame] = useState<'ahead' | 'back' | null>(null);
@@ -122,15 +165,6 @@ export function VoteDesk({
   const swiped = useRef(false);
   const question = useRef<HTMLHeadingElement>(null);
   const ledger = useLedger();
-
-  useEffect(() => {
-    const flag = new URLSearchParams(window.location.search).get(DESK_QUERY_FLAG) ?? undefined;
-    const chosen = deskSourceOf(flag, configured, false);
-    if (chosen !== configured) {
-      setSource(chosen);
-      setAt(0);
-    }
-  }, [configured]);
 
   useEffect(() => {
     setNow(Date.now());

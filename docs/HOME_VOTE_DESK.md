@@ -119,8 +119,11 @@ One port, two adapters, chosen per request:
 Selection: `?demo=1` / `?demo=0` (`DEMO_QUERY_FLAG`) win, read on the client
 so the page keeps its incremental cache; otherwise `HOME_DESK_SOURCE`
 (`demo` | `record`); unset → `demo` outside production, `record` in
-production. The record's ballots are read whatever the configured source, so
-either flag finds its ballots. The demo always prints a visible
+production. The record's read starts on the server whatever the configured
+source and is handed to the desk in flight (a promise): the demo prints at
+once and never waits on it, and the record suspends on it under a boundary
+that says the ballots are loading, so a slow or unreachable record never
+holds the page. The demo always prints a visible
 "נתוני הדגמה" mark.
 
 The option presentation rule (tone per position, print order for the chamber

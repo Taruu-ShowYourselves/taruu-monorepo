@@ -34,6 +34,8 @@ export interface VoteDeskCopy {
   readonly previous: string;
   readonly position: (at: number, of: number) => string;
   readonly empty: (scope: string) => string;
+  /** While the record's ballots are being read. */
+  readonly waiting: string;
   readonly voters: (count: Count) => string;
   /** The split stays veiled until the visitor answers. */
   readonly veil: string;
@@ -89,6 +91,7 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
     previous: 'להצבעה הקודמת',
     position: (at, of) => `${at} מתוך ${of}`,
     empty: (scope) => `אין כרגע הצבעות פתוחות ב${scope}.`,
+    waiting: 'טוענים את ההצבעות הפתוחות…',
     voters: (count) => `${count.text} ${agree('he', count, { one: 'מצביע', other: 'מצביעים' })}`,
     veil: 'התוצאות נפתחות אחרי שמצביעים, כדי שלא ישפיעו על ההחלטה.',
     publicChamber: {
@@ -142,6 +145,7 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
     previous: 'Previous vote',
     position: (at, of) => `${at} of ${of}`,
     empty: (scope) => `No open votes in ${scope} right now.`,
+    waiting: 'Loading the open votes…',
     voters: (count) => `${count.text} ${agree('en', count, { one: 'voter', other: 'voters' })}`,
     veil: 'Results open once you vote, so they cannot sway your answer.',
     publicChamber: {
