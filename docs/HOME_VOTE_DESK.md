@@ -41,14 +41,16 @@ keys print above the fold and the ground follows.
 - **Chrome.** A page that opens on the desk prints the quiet chrome: the bar
   folds to the wordmark, the menu, the language and the way in, on one line
   at every width, and the ticker is not printed; the desk's own line carries
-  the live figure. Which pages are quiet is derived from the running orders
+  the live figure (the day's answers on the demo, the ballots open now from
+  the chrome's live ledger on the record). Which pages are quiet is derived from the running orders
   (`QUIET_CHROME_PATHS`: the pages whose order opens on `opening-desk`), so
   the chrome and the home's order never disagree.
 - **Spotlight.** The ballot in the middle, two neighbours to each side
   (wrapping round the open ballots of the scope, never one twice). Ahead lies
   the reading direction: in Hebrew the next ballots stand to the left. A
   neighbour is pressed, swiped toward, or reached with the arrow keys, and
-  the ballot that comes to the middle enters from the side it stood on.
+  the ballot that comes to the middle enters from the side it stood on and
+  takes focus at its question. A swipe never presses what it ends on.
   Below 1180px the far neighbours drop; on a phone the near ones peek at the
   edges.
 - **Ground.** Ink, rising behind the spotlight's lower part: the public
@@ -165,3 +167,4 @@ counted strings take a count. Answer labels are the ballot's own options.
 | Reviewer | Scope | Date | Status |
 |---|---|---|---|
 | codex | §4–§5 shape and the built desk | 2026-12-15 | incorporated |
+| codex | §2 spotlight and quiet chrome | 2026-12-15 | incorporated |

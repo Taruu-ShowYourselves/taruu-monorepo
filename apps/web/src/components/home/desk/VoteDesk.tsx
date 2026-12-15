@@ -18,6 +18,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
 } from 'react';
 import Link from 'next/link';
@@ -35,6 +36,7 @@ import {
 } from '@sync/civic/living-consensus/demo-desk';
 import { tallyOf, type Tally, type TallyOption } from '@sync/civic/living-consensus/tally';
 import { VOTE_DESK_COPY, type DeskScope } from '@sync/civic/press/VoteDesk.copy';
+import { useLedger } from '@/components/press/home/LiveLedger';
 import { useDeskAnswers } from '@/hooks/useDeskAnswers';
 import { useDeskCast, type CastState } from '@/hooks/useDeskCast';
 import { useDeskDemo } from '@/hooks/useDeskDemo';
@@ -82,10 +84,12 @@ type Slot = 'far-back' | 'back' | 'ahead' | 'far-ahead';
 
 /** The side cards around the ballot at `at`: each neighbour once, never the middle one twice. */
 const neighboursOf = (at: number, count: number): { slot: Slot; index: number }[] => {
+  // The near slots claim their ballots first, so a short list never loses a
+  // near neighbour to a far one.
   const slots: [number, Slot][] = [
-    [-2, 'far-back'],
     [-1, 'back'],
     [1, 'ahead'],
+    [-2, 'far-back'],
     [2, 'far-ahead'],
   ];
   const seen = new Set<number>([at]);
@@ -114,6 +118,10 @@ export function VoteDesk({
   const [came, setCame] = useState<'ahead' | 'back' | null>(null);
   const [now, setNow] = useState(printedAt);
   const swipe = useRef<number | null>(null);
+  /** Set by a recognised swipe: the click its pointer-up fires is not a press. */
+  const swiped = useRef(false);
+  const question = useRef<HTMLHeadingElement>(null);
+  const ledger = useLedger();
 
   useEffect(() => {
     const flag = new URLSearchParams(window.location.search).get(DESK_QUERY_FLAG) ?? undefined;
@@ -181,6 +189,12 @@ export function VoteDesk({
     setCame(from);
     setAt(index);
   };
+
+  // Moving the spotlight unmounts what had focus: the ballot that comes to
+  // the middle takes it, at its question.
+  useEffect(() => {
+    if (came !== null) question.current?.focus({ preventScroll: true });
+  }, [came, at]);
   const move = (step: 1 | -1) => {
     if (inScope.length < 2) return;
     goTo((current + step + inScope.length) % inScope.length, step > 0 ? 'ahead' : 'back');
@@ -211,7 +225,14 @@ export function VoteDesk({
     if (from === null) return;
     const travelled = event.clientX - from;
     if (Math.abs(travelled) < SWIPE_PX) return;
+    swiped.current = true;
     move(travelled > 0 === rtl ? 1 : -1);
+  };
+  const onClickCapture = (event: MouseEvent<HTMLDivElement>) => {
+    if (!swiped.current) return;
+    swiped.current = false;
+    event.preventDefault();
+    event.stopPropagation();
   };
 
   const options = ballot ? optionsOf(ballot) : [];
@@ -293,6 +314,8 @@ export function VoteDesk({
           <span className={styles.pulseDot} aria-hidden="true" />
           {today !== null ? (
             <span aria-hidden="true">{copy.pulse(countOf(today, locale))}</span>
+          ) : ledger ? (
+            <span>{copy.openNow(countOf(ledger.readout.votesOpen, locale))}</span>
           ) : null}
           {source === 'demo' ? <span className={styles.demoMark}>{copy.demoMark}</span> : null}
         </p>
@@ -310,6 +333,7 @@ export function VoteDesk({
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
+        onClickCapture={onClickCapture}
         onPointerCancel={() => {
           swipe.current = null;
         }}
@@ -329,7 +353,7 @@ export function VoteDesk({
               {left ? <span>{copy.closes(left)}</span> : null}
               <span className={styles.whereAt}>{copy.position(current + 1, inScope.length)}</span>
             </p>
-            <h1 id="desk-question" className={styles.question}>
+            <h1 id="desk-question" ref={question} tabIndex={-1} className={styles.question}>
               {ballot.title}
             </h1>
             {ballot.brief ? <p className={styles.brief}>{ballot.brief}</p> : null}
@@ -432,13 +456,7 @@ function Teaser({
 }) {
   const copy = VOTE_DESK_COPY[locale];
   return (
-    <button
-      type="button"
-      className={styles.teaser}
-      data-slot={slot}
-      aria-label={copy.teaserAria(ballot.title)}
-      onClick={onPick}
-    >
+    <button type="button" className={styles.teaser} data-slot={slot} onClick={onPick}>
       <span className={styles.teaserPlace}>{ballot.place}</span>
       <span className={styles.teaserTitle}>{ballot.title}</span>
       <span className={styles.teaserMeta}>

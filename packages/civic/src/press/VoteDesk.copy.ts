@@ -14,6 +14,8 @@ export interface VoteDeskCopy {
   readonly scopes: Readonly<Record<DeskScope, string>>;
   readonly scopesLabel: string;
   readonly pulse: (count: Count) => string;
+  /** The record's live figure on the desk's line: the ballots open now. */
+  readonly openNow: (count: Count) => string;
   readonly demoMark: string;
   readonly stages: Readonly<Record<DeskStage, string>>;
   readonly closes: (left: string) => string;
@@ -40,8 +42,6 @@ export interface VoteDeskCopy {
   /** The legend's columns: the public's seats, and the chamber's own vote. */
   readonly legendPublic: string;
   readonly legendChamber: string;
-  /** A side card in the spotlight: what pressing it does. */
-  readonly teaserAria: (title: string) => string;
   /** On a side card the visitor has answered. */
   readonly teaserAnswered: string;
   readonly spotlightLabel: string;
@@ -66,6 +66,8 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
     scopes: { knesset: 'כנסת ישראל', municipal: 'הרשויות המקומיות' },
     scopesLabel: 'איזה הצבעות להציג',
     pulse: (count) => `${count.text} ${agree('he', count, { one: 'קול', other: 'קולות' })} היום`,
+    openNow: (count) =>
+      `${count.text} ${agree('he', count, { one: 'הצבעה פתוחה', other: 'הצבעות פתוחות' })} עכשיו`,
     demoMark: 'נתוני הדגמה',
     stages: {
       preliminary: 'קריאה טרומית',
@@ -97,7 +99,6 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
     actualChamber: 'איך הצביעה הכנסת',
     legendPublic: 'הציבור',
     legendChamber: 'הכנסת',
-    teaserAria: (title) => `להצבעה: ${title}`,
     teaserAnswered: 'הצבעת',
     spotlightLabel: 'הצבעות פתוחות',
     seats: (count) => `${count.text} ${agree('he', count, { one: 'מושב', other: 'מושבים' })}`,
@@ -118,6 +119,8 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
     scopes: { knesset: 'Knesset', municipal: 'Local authorities' },
     scopesLabel: 'Which votes to show',
     pulse: (count) => `${count.text} ${agree('en', count, { one: 'vote', other: 'votes' })} today`,
+    openNow: (count) =>
+      `${count.text} ${agree('en', count, { one: 'open vote', other: 'open votes' })} now`,
     demoMark: 'Demo data',
     stages: {
       preliminary: 'Preliminary reading',
@@ -149,7 +152,6 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
     actualChamber: 'How the Knesset voted',
     legendPublic: 'Public',
     legendChamber: 'Knesset',
-    teaserAria: (title) => `Go to vote: ${title}`,
     teaserAnswered: 'Voted',
     spotlightLabel: 'Open votes',
     seats: (count) => `${count.text} ${agree('en', count, { one: 'seat', other: 'seats' })}`,
