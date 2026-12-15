@@ -30,6 +30,13 @@ const MORE_CLASSES: MoreMenuClasses = {
   item: styles.menuItem,
 };
 
+/** The quiet bar's menu: its trigger is the bar's one control, its sheet the menu's own. */
+const QUIET_MORE_CLASSES: MoreMenuClasses = {
+  ...MORE_CLASSES,
+  trigger: styles.control,
+  caret: styles.controlCaret,
+};
+
 const ACCOUNT_CLASSES: AccountClasses = {
   root: styles.account,
   cityChip: styles.cityChip,
@@ -63,10 +70,11 @@ export function BentoBar({ locale }: { readonly locale: Locale }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const other: Locale = locale === 'he' ? 'en' : 'he';
-  const switchTo = (
+  /** The language switch and the way in, in either bar's class. */
+  const switchTo = (className: string) => (
     <Link
       href={localeSwitchPath(pathname ?? localePath(locale), other)}
-      className={styles.roundButton}
+      className={className}
       hrefLang={other}
       lang={other}
       aria-label={m.switchLabel}
@@ -74,11 +82,11 @@ export function BentoBar({ locale }: { readonly locale: Locale }) {
       {m.switchLabel}
     </Link>
   );
-  const wayIn =
+  const wayIn = (className: string) =>
     mounted && isAuthenticated ? (
       <AccountCluster locale={locale} classes={ACCOUNT_CLASSES} />
     ) : (
-      <Link href={`${localePrefix(locale)}/sign-in`} className={styles.signIn}>
+      <Link href={`${localePrefix(locale)}/sign-in`} className={className}>
         {m.signIn}
       </Link>
     );
@@ -101,11 +109,11 @@ export function BentoBar({ locale }: { readonly locale: Locale }) {
           />
         </Link>
         <nav className={styles.barQuietNav} aria-label={m.mainNavAriaLabel}>
-          <MoreMenu locale={locale} classes={MORE_CLASSES} label={t.menu} lead={m.nav} />
+          <MoreMenu locale={locale} classes={QUIET_MORE_CLASSES} label={t.menu} lead={m.nav} />
         </nav>
         <div className={styles.barTools}>
-          {switchTo}
-          {wayIn}
+          {switchTo(styles.control)}
+          {wayIn(`${styles.control} ${styles.controlPrimary}`)}
         </div>
       </header>
     );
@@ -143,8 +151,8 @@ export function BentoBar({ locale }: { readonly locale: Locale }) {
         </TownFinder>
         <LiveToggle label={t.liveToggle} className={styles.roundButton} />
         <PrintToggle label={t.printToggle} className={styles.roundButton} />
-        {switchTo}
-        {wayIn}
+        {switchTo(styles.roundButton)}
+        {wayIn(styles.signIn)}
       </div>
       <LivePulse locale={locale} />
     </header>

@@ -1303,8 +1303,61 @@
 
 .logoMark {
   display: block;
-  inline-size: var(--space-10);
-  block-size: var(--space-10);
+  inline-size: var(--bento-control);
+  block-size: var(--bento-control);
+}
+
+/*
+ * The quiet bar's one control: the menu, the language and the way in share
+ * its height (the tap size), its hairline, its pill and its type; only the
+ * way in fills, as the bar's one primary action.
+ */
+.control {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: var(--bento-control);
+  min-inline-size: var(--bento-control);
+  padding-inline: var(--space-4);
+  border: var(--np-rule-hair) solid var(--bento-line);
+  border-radius: var(--np-radius-pill);
+  background: transparent;
+  color: var(--np-ink);
+  font-family: var(--np-font-display);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-none);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--np-dur) var(--np-ease),
+    color var(--np-dur) var(--np-ease);
+}
+
+.control:hover {
+  background: var(--np-paper-2);
+}
+
+.control:focus-visible {
+  outline: none;
+  box-shadow: var(--np-focus-ring);
+}
+
+.controlPrimary {
+  border-color: var(--np-ink);
+  background: var(--np-ink);
+  color: var(--np-paper);
+}
+
+.controlPrimary:hover {
+  background: var(--np-ink-soft);
+}
+
+.controlCaret {
+  font-size: var(--text-xs);
 }
 
 /* One line at every width: the quiet bar never wraps to the tools row. */
@@ -1314,6 +1367,11 @@
 
 .barQuiet .barTools {
   flex: none;
+  gap: var(--space-2);
+}
+
+.barQuiet {
+  gap: var(--space-2);
 }
 
 .search {
