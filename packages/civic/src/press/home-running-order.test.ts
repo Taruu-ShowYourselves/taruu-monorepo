@@ -9,6 +9,7 @@ import {
   HOME_DESKS,
   HOME_PIECES,
   isComposePath,
+  isQuietChromePath,
   orderLine,
   parseMessage,
   parseOrder,
@@ -104,6 +105,16 @@ describe("the home's running orders", () => {
     const pieces = catalogueOf(PAGES).flatMap((group) => group.pieces);
     expect(new Set(pieces)).toEqual(new Set(PAGES.flatMap((page) => RUNNING_ORDERS[page])));
     expect(new Set(pieces).size).toBe(pieces.length);
+  });
+});
+
+describe('the quiet chrome', () => {
+  it('quiets the pages that open on the vote desk, in either edition, and only those', () => {
+    expect(isQuietChromePath('/')).toBe(true);
+    expect(isQuietChromePath('/en')).toBe(true);
+    expect(isQuietChromePath('/votes')).toBe(false);
+    expect(isQuietChromePath('/en/feed')).toBe(false);
+    expect(isQuietChromePath('/bento/notch')).toBe(false);
   });
 });
 

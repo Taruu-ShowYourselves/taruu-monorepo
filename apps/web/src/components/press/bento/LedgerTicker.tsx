@@ -4,7 +4,9 @@ import type { CSSProperties } from 'react';
 import { LEDGER_COPY } from '@sync/civic/press/Ledger.copy';
 import { tickerLinesOf } from '@sync/civic/press/ticker';
 import { countOf, formatCivicDateline, formatCivicTime } from '@sync/civic/living-consensus/civic-format';
-import type { Locale } from '@/lib/i18n';
+import { usePathname } from 'next/navigation';
+import { isQuietChromePath } from '@sync/civic/press/home-running-order';
+import { localePath, type Locale } from '@/lib/i18n';
 import { useLedger } from '@/components/press/home/LiveLedger';
 import styles from './Bento.module.css';
 
@@ -22,6 +24,10 @@ export function LedgerTicker({ locale }: { readonly locale: Locale }) {
   const lines = ledger ? tickerLinesOf(ledger, locale) : [];
   const day = ledger ? formatCivicDateline(ledger.at, locale) : null;
   const time = ledger ? formatCivicTime(ledger.at, locale) : null;
+  const pathname = usePathname();
+
+  // A page that opens on the vote desk prints its own live line instead.
+  if (isQuietChromePath(pathname ?? localePath(locale))) return null;
   return (
     <div className={styles.ticker} role="marquee" aria-label={t.label} aria-busy={ledger === null}>
       <span className={styles.tickerFlag}>

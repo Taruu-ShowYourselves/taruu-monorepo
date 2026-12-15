@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { MASTHEAD_COPY } from '@sync/civic/press/Masthead.copy';
+import { isQuietChromePath } from '@sync/civic/press/home-running-order';
 import {
   AccountCluster,
   MoreMenu,
@@ -58,6 +59,45 @@ export function BentoBar({ locale }: { readonly locale: Locale }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const other: Locale = locale === 'he' ? 'en' : 'he';
+  const switchTo = (
+    <Link
+      href={localeSwitchPath(pathname ?? localePath(locale), other)}
+      className={styles.roundButton}
+      hrefLang={other}
+      lang={other}
+      aria-label={m.switchLabel}
+    >
+      {m.switchLabel}
+    </Link>
+  );
+  const wayIn =
+    mounted && isAuthenticated ? (
+      <AccountCluster locale={locale} classes={ACCOUNT_CLASSES} />
+    ) : (
+      <Link href={`${localePrefix(locale)}/sign-in`} className={styles.signIn}>
+        {m.signIn}
+      </Link>
+    );
+
+  // A page that opens on the vote desk carries its own live line: the bar
+  // folds to the wordmark, the menu and the way in (docs/HOME_VOTE_DESK.md §2).
+  if (isQuietChromePath(pathname ?? localePath(locale))) {
+    return (
+      <header className={`${styles.bar} ${styles.barQuiet}`}>
+        <Link href={localePath(locale)} className={styles.wordmark} aria-label={m.homeAriaLabel}>
+          <span className={styles.wordmarkGlyph} aria-hidden />
+          {m.wordmark}.
+        </Link>
+        <nav className={styles.barQuietNav} aria-label={m.mainNavAriaLabel}>
+          <MoreMenu locale={locale} classes={MORE_CLASSES} label={t.menu} lead={m.nav} />
+        </nav>
+        <div className={styles.barTools}>
+          {switchTo}
+          {wayIn}
+        </div>
+      </header>
+    );
+  }
 
   return (
     <header className={styles.bar}>
@@ -91,22 +131,8 @@ export function BentoBar({ locale }: { readonly locale: Locale }) {
         </TownFinder>
         <LiveToggle label={t.liveToggle} className={styles.roundButton} />
         <PrintToggle label={t.printToggle} className={styles.roundButton} />
-        <Link
-          href={localeSwitchPath(pathname ?? localePath(locale), other)}
-          className={styles.roundButton}
-          hrefLang={other}
-          lang={other}
-          aria-label={m.switchLabel}
-        >
-          {m.switchLabel}
-        </Link>
-        {mounted && isAuthenticated ? (
-          <AccountCluster locale={locale} classes={ACCOUNT_CLASSES} />
-        ) : (
-          <Link href={`${localePrefix(locale)}/sign-in`} className={styles.signIn}>
-            {m.signIn}
-          </Link>
-        )}
+        {switchTo}
+        {wayIn}
       </div>
       <LivePulse locale={locale} />
     </header>
