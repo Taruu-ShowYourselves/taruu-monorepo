@@ -1,0 +1,357 @@
+/**
+ * The vote desk's demo (docs/HOME_VOTE_DESK.md §4, §5), on the house's demo
+ * terms (`demo-booth.ts`): invented questions, always stamped, never touching
+ * the ledger. Knesset questions read like bills and carry how an invented
+ * chamber voted; municipal ones sit in real towns, as the booth's do.
+ *
+ * Everything is a pure function of a tick (`deskTickAt`, shared by every
+ * visitor). Each vote is open for a window; its count is the answers the
+ * window has drawn by the tick, so a later page never prints fewer, and the
+ * count starts again only when the window's close comes round. One invented
+ * answer lands per tick, in a vote drawn by its pull; its option follows
+ * the vote's drifting lean (`leanAt`), and its age band and town follow the
+ * same invented residents the cuts are split by (`groupSharesOf`), so the
+ * arrivals and the cuts tell one story.
+ */
+import {
+  CIVIC_TIME_ZONE,
+  DEFAULT_BALLOT_OPTIONS,
+  KNESSET_SCOPE,
+  MUNICIPALITY_GEO,
+} from '@sync/shared';
+import { AGE_BANDS, type AgeBand } from './breakdown';
+import { drawAt, groupSharesOf, leanAt, pickAt, type DemoCuts, type DemoCycle } from './demo-booth';
+import type { TallyOption } from './tally';
+
+/** Where a Knesset bill stands; municipal questions have no stage. */
+export type DeskStage = 'preliminary' | 'first' | 'committee';
+
+/** One invented desk question. */
+export interface DeskDemoVote {
+  readonly id: string;
+  readonly title: string;
+  /** What changes if it passes, in one sentence. */
+  readonly brief: string;
+  readonly place: string;
+  readonly stage?: DeskStage;
+  /** Days its window stays open; when it closes, the same question opens again. */
+  readonly windowDays: number;
+  /** Days left in its window at the table's reference instant (`DESK_REFERENCE`). */
+  readonly daysLeft: number;
+  /** Its share of the desk's arrivals, relative to the others': how busy a question it is. */
+  readonly pull: number;
+  /** The council's seats, for a municipal question (invented with the question). */
+  readonly councilSeats?: number;
+  /** How the invented chamber voted, per option in authoring order. */
+  readonly chamberVote?: readonly number[];
+  /** Its options in authoring order; their counts come from the clock (`deskOptionsAt`). */
+  readonly options: readonly TallyOption[];
+  /** The share of answers each option draws at the middle of the drift. */
+  readonly lean: readonly number[];
+  readonly cuts: DemoCuts;
+}
+
+const AT = '2026-12-01T06:00:00.000Z';
+
+/** A vote's options as authored: the house's three, counted from nothing. */
+const options = (id: string): TallyOption[] =>
+  DEFAULT_BALLOT_OPTIONS.map((label, index) => ({
+    id: `${id}-${index}`,
+    label,
+    votes: 0,
+    createdAt: AT,
+  }));
+
+/** The invented questions: the Knesset's first, then the towns'. */
+export const DEMO_DESK: readonly DeskDemoVote[] = [
+  {
+    id: 'demo-desk-teachers',
+    title: 'הצעת חוק שכר התחלתי של 12,000 ₪ למורים חדשים',
+    brief: 'מורה בשנתו הראשונה יקבל לפחות 12,000 ₪ ברוטו, במימון תקציב החינוך.',
+    place: KNESSET_SCOPE,
+    stage: 'first',
+    windowDays: 7,
+    daysLeft: 2.4,
+    pull: 0.18,
+    chamberVote: [61, 40, 9],
+    options: options('demo-desk-teachers'),
+    lean: [0.74, 0.2, 0.06],
+    cuts: { declared: 0.62, tilt: 0.6 },
+  },
+  {
+    id: 'demo-desk-transit',
+    title: 'הצעת חוק תחבורה ציבורית בסופי שבוע ברשויות שיבקשו זאת',
+    brief: 'כל רשות מקומית תוכל להפעיל קווי אוטובוס בשישי ובשבת לפי החלטת המועצה שלה.',
+    place: KNESSET_SCOPE,
+    stage: 'preliminary',
+    windowDays: 7,
+    daysLeft: 0.7,
+    pull: 0.18,
+    chamberVote: [44, 58, 2],
+    options: options('demo-desk-transit'),
+    lean: [0.55, 0.42, 0.03],
+    cuts: { declared: 0.58, tilt: 1 },
+  },
+  {
+    id: 'demo-desk-workweek',
+    title: 'הצעת חוק שבוע עבודה בן ארבעה ימים בשירות הציבורי, כפיילוט לשנתיים',
+    brief: 'משרדי הממשלה יעבדו ארבעה ימים ארוכים בשבוע, בלי פגיעה בשכר, ויפרסמו דוח בסוף הפיילוט.',
+    place: KNESSET_SCOPE,
+    stage: 'preliminary',
+    windowDays: 14,
+    daysLeft: 5,
+    pull: 0.13,
+    chamberVote: [52, 47, 6],
+    options: options('demo-desk-workweek'),
+    lean: [0.58, 0.36, 0.06],
+    cuts: { declared: 0.55, tilt: -0.7 },
+  },
+  {
+    id: 'demo-desk-rentals',
+    title: 'הצעת חוק דירות להשכרה ארוכת טווח בכל פרויקט התחדשות עירונית',
+    brief: 'חמישית מהדירות החדשות בכל פרויקט פינוי-בינוי יוקצו להשכרה לעשר שנים לפחות.',
+    place: KNESSET_SCOPE,
+    stage: 'committee',
+    windowDays: 21,
+    daysLeft: 9,
+    pull: 0.09,
+    chamberVote: [38, 33, 12],
+    options: options('demo-desk-rentals'),
+    lean: [0.6, 0.31, 0.09],
+    cuts: { declared: 0.5, tilt: -0.4 },
+  },
+  {
+    id: 'demo-desk-primaries',
+    title: 'הצעת חוק בחירות מקדימות פתוחות לכל המפלגות',
+    brief:
+      'כל מפלגה שמתמודדת לכנסת תבחר את הרשימה שלה בבחירות מקדימות שכל בעל זכות בחירה יכול להצביע בהן.',
+    place: KNESSET_SCOPE,
+    stage: 'preliminary',
+    windowDays: 21,
+    daysLeft: 12,
+    pull: 0.09,
+    chamberVote: [21, 64, 5],
+    options: options('demo-desk-primaries'),
+    lean: [0.47, 0.43, 0.1],
+    cuts: { declared: 0.52, tilt: 0.3 },
+  },
+  {
+    id: 'demo-desk-allenby',
+    title: 'סגירת רחוב אלנבי לרכב פרטי והפיכתו למדרחוב',
+    brief: 'תחבורה ציבורית, אופניים ורכבי חירום בלבד, בין כיכר מגדל שלום לשדרות רוטשילד.',
+    place: 'תל אביב-יפו',
+    windowDays: 10,
+    daysLeft: 3,
+    pull: 0.05,
+    councilSeats: 31,
+    options: options('demo-desk-allenby'),
+    lean: [0.63, 0.32, 0.05],
+    cuts: { declared: 0.6, tilt: -0.8 },
+  },
+  {
+    id: 'demo-desk-cablecar',
+    title: 'רכבל מהעיר התחתית לכרמל במחיר של נסיעה באוטובוס',
+    brief: 'העירייה תסבסד את הכרטיס כך שנסיעה ברכבל תעלה כמו נסיעה רגילה בתחבורה ציבורית.',
+    place: 'חיפה',
+    windowDays: 10,
+    daysLeft: 6,
+    pull: 0.03,
+    councilSeats: 31,
+    options: options('demo-desk-cablecar'),
+    lean: [0.71, 0.23, 0.06],
+    cuts: { declared: 0.55, tilt: -0.3 },
+  },
+  {
+    id: 'demo-desk-kindergartens',
+    title: 'גני ילדים עירוניים פתוחים עד 16:00 בכל השכונות',
+    brief: 'צהרון עירוני בכל גן, בתעריף מדורג לפי הכנסה, במקום שעת הסיום של 14:00.',
+    place: 'ירושלים',
+    windowDays: 7,
+    daysLeft: 1.2,
+    pull: 0.05,
+    councilSeats: 31,
+    options: options('demo-desk-kindergartens'),
+    lean: [0.72, 0.22, 0.06],
+    cuts: { declared: 0.57, tilt: 0.5 },
+  },
+  {
+    id: 'demo-desk-bikeway',
+    title: 'שביל אופניים רציף מהאוניברסיטה לתחנת הרכבת',
+    brief: 'נתיב אופניים מופרד לאורך שדרות רגר, על חשבון נתיב חניה אחד.',
+    place: 'באר שבע',
+    windowDays: 14,
+    daysLeft: 8,
+    pull: 0.02,
+    councilSeats: 27,
+    options: options('demo-desk-bikeway'),
+    lean: [0.52, 0.43, 0.05],
+    cuts: { declared: 0.5, tilt: -0.9 },
+  },
+  {
+    id: 'demo-desk-seafront',
+    title: 'טיילת חוף פתוחה לציבור לאורך כל קו החוף של העיר',
+    brief: 'כל בנייה חדשה על החוף תשאיר מעבר ציבורי רציף ברוחב 20 מטר לפחות.',
+    place: 'ראשון לציון',
+    windowDays: 10,
+    daysLeft: 4,
+    pull: 0.02,
+    councilSeats: 27,
+    options: options('demo-desk-seafront'),
+    lean: [0.78, 0.17, 0.05],
+    cuts: { declared: 0.52, tilt: 0.2 },
+  },
+];
+
+/** The desk's pace: one invented answer per tick, a slow drift, and the trend's sampling. */
+export const DEMO_DESK_PACE = {
+  tickMs: 420,
+  /** Ticks for a lean to swing from one side of its middle and back (~50 minutes). */
+  periodTicks: 7200,
+  swing: 0.06,
+  /** The trend's points, a sixteenth of a swing apart (~3 minutes), so the drift reads as a curve. */
+  trendPoints: 32,
+  trendStepTicks: 450,
+  /** How far one trend point strays from the drift, as a share. */
+  trendNoise: 0.025,
+} as const;
+
+const DESK_CYCLE: DemoCycle = {
+  size: DEMO_DESK.length,
+  periodTicks: DEMO_DESK_PACE.periodTicks,
+  swing: DEMO_DESK_PACE.swing,
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const TICKS_PER_DAY = Math.floor(DAY_MS / DEMO_DESK_PACE.tickMs);
+
+/** The desk's tick at an instant: ticks since the epoch, so every visitor shares one clock. */
+export const deskTickAt = (ms: number): number => Math.floor(ms / DEMO_DESK_PACE.tickMs);
+
+/** The instant the table's `daysLeft` read true at. */
+export const DESK_REFERENCE = Date.UTC(2026, 11, 15, 8, 0, 0);
+const REFERENCE_TICK = deskTickAt(DESK_REFERENCE);
+
+const modulo = (value: number, by: number): number => ((value % by) + by) % by;
+const windowTicksOf = (vote: DeskDemoVote): number => Math.round(vote.windowDays * TICKS_PER_DAY);
+
+/**
+ * Ticks since the vote's current window opened. Windows follow each other
+ * without a gap, so the count and the close are one series: the count rises
+ * through the window and starts again exactly when the close comes round.
+ */
+export function deskElapsedAt(vote: DeskDemoVote, tick: number): number {
+  const window = windowTicksOf(vote);
+  const atReference = window - Math.round(vote.daysLeft * TICKS_PER_DAY);
+  return modulo(atReference + tick - REFERENCE_TICK, window);
+}
+
+/** When the vote's current window closes, in ms since the epoch. */
+export const deskClosesAt = (vote: DeskDemoVote, tick: number): number =>
+  (tick + windowTicksOf(vote) - deskElapsedAt(vote, tick)) * DEMO_DESK_PACE.tickMs;
+
+/** Each vote's share of the arrivals, its pull over all the pulls: busier questions draw more. */
+const WEIGHTS: readonly number[] = (() => {
+  const all = DEMO_DESK.reduce((sum, vote) => sum + vote.pull, 0);
+  return DEMO_DESK.map((vote) => vote.pull / all);
+})();
+
+/**
+ * A vote's options at a tick: the answers its window has drawn so far, its
+ * share of one per tick, split by its middle lean. A pure function of the
+ * tick, so a later tick in the same window never prints fewer.
+ */
+export function deskOptionsAt(vote: DeskDemoVote, tick: number): TallyOption[] {
+  const landed = deskElapsedAt(vote, tick) * (WEIGHTS[DEMO_DESK.indexOf(vote)] ?? 0);
+  return vote.options.map((option, position) => ({
+    ...option,
+    votes: Math.round(landed * (vote.lean[position] ?? 0)),
+  }));
+}
+
+/** The civic day's clock, to count the day's answers from its own midnight. */
+const CIVIC_CLOCK = new Intl.DateTimeFormat('en-GB', {
+  timeZone: CIVIC_TIME_ZONE,
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+  hourCycle: 'h23',
+});
+
+/** Answers landed across the desk since midnight in the civic time zone: one per tick. */
+export function deskLandedToday(tick: number): number {
+  const ms = tick * DEMO_DESK_PACE.tickMs;
+  const parts = CIVIC_CLOCK.formatToParts(ms);
+  const part = (type: Intl.DateTimeFormatPartTypes): number =>
+    Number(parts.find((item) => item.type === type)?.value ?? 0);
+  const seconds = (part('hour') * 60 + part('minute')) * 60 + part('second');
+  return Math.floor((seconds * 1000 + modulo(ms, 1000)) / DEMO_DESK_PACE.tickMs);
+}
+
+/** The span the trend covers, in whole hours. */
+export const deskTrendHours = (): number =>
+  Math.max(
+    1,
+    Math.round(
+      (DEMO_DESK_PACE.trendPoints * DEMO_DESK_PACE.trendStepTicks * DEMO_DESK_PACE.tickMs) / HOUR_MS
+    )
+  );
+
+/** Independent draws for one tick: which vote, which option, which group, which town. */
+const SALT = { vote: 0, option: 1, age: 2, town: 3 } as const;
+const drawFor = (tick: number, salt: number): number => drawAt(tick * 4 + salt);
+
+/** Where an invented arrival is from: the ballot's own town, or - for the Knesset - a town by its population. */
+const TOWNS = MUNICIPALITY_GEO.filter((town) => town.kind === 'town' && (town.population ?? 0) > 0);
+const TOWN_SHARES: readonly number[] = (() => {
+  const all = TOWNS.reduce((sum, town) => sum + (town.population ?? 0), 0);
+  return TOWNS.map((town) => (town.population ?? 0) / all);
+})();
+
+export interface DeskArrival {
+  readonly tick: number;
+  readonly voteId: string;
+  readonly optionId: string;
+  /** The option's place in authoring order. */
+  readonly position: number;
+  readonly age: AgeBand['value'];
+  readonly town: string;
+}
+
+/** The invented answer that lands at `tick`. */
+export function deskArrivalAt(tick: number): DeskArrival {
+  const index = pickAt(WEIGHTS, drawFor(tick, SALT.vote));
+  const vote = DEMO_DESK[index];
+  const position = pickAt(leanAt(vote, index, tick, DESK_CYCLE), drawFor(tick, SALT.option));
+  const age =
+    AGE_BANDS[pickAt(groupSharesOf('age', position, vote.cuts.tilt), drawFor(tick, SALT.age))];
+  const town =
+    vote.place === KNESSET_SCOPE
+      ? (TOWNS[pickAt(TOWN_SHARES, drawFor(tick, SALT.town))]?.name ?? vote.place)
+      : vote.place;
+  return {
+    tick,
+    voteId: vote.id,
+    optionId: vote.options[position].id,
+    position,
+    age: age.value,
+    town,
+  };
+}
+
+/**
+ * The first option's share of each stretch's new answers, oldest first:
+ * the drift sampled every `trendStepTicks`, each point straying by a little
+ * noise, as a stretch's answers do.
+ */
+export function deskTrendOf(vote: DeskDemoVote, tick: number): number[] {
+  const index = DEMO_DESK.indexOf(vote);
+  const { trendPoints, trendStepTicks, trendNoise } = DEMO_DESK_PACE;
+  return Array.from({ length: trendPoints }, (_, step) => {
+    const at = tick - (trendPoints - 1 - step) * trendStepTicks;
+    const stray = (drawAt(at * 7 + index) - 0.5) * 2 * trendNoise;
+    return Math.min(1, Math.max(0, (leanAt(vote, index, at, DESK_CYCLE)[0] ?? 0) + stray));
+  });
+}
+
+export const isDemoDeskId = (id: string): boolean => DEMO_DESK.some((vote) => vote.id === id);

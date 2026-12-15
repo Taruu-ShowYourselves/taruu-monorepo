@@ -1,0 +1,110 @@
+import { DEFAULT_BALLOT_OPTIONS, KNESSET_SCOPE, MUNICIPALITY_GEO } from '@sync/shared';
+import { describe, expect, it } from 'vitest';
+import { AGE_BANDS } from './breakdown';
+import {
+  DEMO_DESK,
+  DEMO_DESK_PACE,
+  deskArrivalAt,
+  deskClosesAt,
+  deskElapsedAt,
+  deskLandedToday,
+  deskOptionsAt,
+  deskTickAt,
+  deskTrendOf,
+  isDemoDeskId,
+} from './demo-desk';
+
+const TICK = deskTickAt(Date.UTC(2026, 11, 15, 10, 0, 0));
+const total = (counts: readonly { votes: number }[]) =>
+  counts.reduce((sum, option) => sum + option.votes, 0);
+
+describe('DEMO_DESK', () => {
+  it('holds Knesset and municipal questions with unique ids and the house options', () => {
+    expect(DEMO_DESK.some((vote) => vote.place === KNESSET_SCOPE)).toBe(true);
+    expect(DEMO_DESK.some((vote) => vote.place !== KNESSET_SCOPE)).toBe(true);
+    expect(new Set(DEMO_DESK.map((vote) => vote.id)).size).toBe(DEMO_DESK.length);
+    for (const vote of DEMO_DESK) {
+      expect(vote.options.map((option) => option.label)).toEqual([...DEFAULT_BALLOT_OPTIONS]);
+      expect(vote.lean.reduce((sum, share) => sum + share, 0)).toBeCloseTo(1, 6);
+      expect(isDemoDeskId(vote.id)).toBe(true);
+      if (vote.place === KNESSET_SCOPE) expect(vote.chamberVote).toHaveLength(3);
+      else expect(vote.councilSeats).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('the window clock', () => {
+  it('never prints fewer answers later in the same window', () => {
+    for (const vote of DEMO_DESK) {
+      const left = deskClosesAt(vote, TICK) / DEMO_DESK_PACE.tickMs - TICK;
+      const later = TICK + Math.min(5000, Math.max(0, left - 1));
+      expect(total(deskOptionsAt(vote, later))).toBeGreaterThanOrEqual(
+        total(deskOptionsAt(vote, TICK))
+      );
+    }
+  });
+
+  it('closes in the future and starts the count again when the close comes round', () => {
+    const now = TICK * DEMO_DESK_PACE.tickMs;
+    for (const vote of DEMO_DESK) {
+      const closes = deskClosesAt(vote, TICK);
+      expect(closes).toBeGreaterThan(now);
+      expect(closes - now).toBeLessThanOrEqual(vote.windowDays * 24 * 60 * 60 * 1000);
+      const reopened = Math.ceil(closes / DEMO_DESK_PACE.tickMs);
+      expect(deskElapsedAt(vote, reopened)).toBeLessThan(2);
+      expect(total(deskOptionsAt(vote, reopened))).toBeLessThan(total(deskOptionsAt(vote, TICK)));
+    }
+  });
+
+  it('counts the day from midnight in Jerusalem', () => {
+    // The first tick at or after midnight (22:00 UTC in December).
+    const midnight = Math.ceil(Date.UTC(2026, 11, 14, 22, 0, 0) / DEMO_DESK_PACE.tickMs);
+    expect(deskLandedToday(midnight)).toBe(0);
+    expect(deskLandedToday(midnight + 100)).toBe(100);
+  });
+});
+
+describe('deskArrivalAt', () => {
+  it('is a pure function of the tick', () => {
+    const run = Array.from({ length: 200 }, (_, at) => deskArrivalAt(TICK + at));
+    expect(Array.from({ length: 200 }, (_, at) => deskArrivalAt(TICK + at))).toEqual(run);
+  });
+
+  it('lands in a real vote, option, age band and town', () => {
+    const towns = new Set(MUNICIPALITY_GEO.map((town) => town.name));
+    const ages = new Set(AGE_BANDS.map((band) => band.value));
+    for (let at = 0; at < 500; at += 1) {
+      const arrival = deskArrivalAt(TICK + at);
+      const vote = DEMO_DESK.find((item) => item.id === arrival.voteId);
+      expect(vote).toBeDefined();
+      expect(vote?.options[arrival.position]?.id).toBe(arrival.optionId);
+      expect(ages.has(arrival.age)).toBe(true);
+      if (vote?.place === KNESSET_SCOPE) expect(towns.has(arrival.town)).toBe(true);
+      else expect(arrival.town).toBe(vote?.place);
+    }
+  });
+
+  it('draws busier questions more often', () => {
+    const counts = new Map<string, number>();
+    for (let at = 0; at < 4000; at += 1) {
+      const { voteId } = deskArrivalAt(TICK + at);
+      counts.set(voteId, (counts.get(voteId) ?? 0) + 1);
+    }
+    const busiest = DEMO_DESK.reduce((high, vote) => (vote.pull > high.pull ? vote : high));
+    const quietest = DEMO_DESK.reduce((low, vote) => (vote.pull < low.pull ? vote : low));
+    expect(counts.get(busiest.id) ?? 0).toBeGreaterThan(counts.get(quietest.id) ?? 0);
+  });
+});
+
+describe('deskTrendOf', () => {
+  it('returns the configured points, each a share', () => {
+    for (const vote of DEMO_DESK) {
+      const trend = deskTrendOf(vote, TICK);
+      expect(trend).toHaveLength(DEMO_DESK_PACE.trendPoints);
+      for (const point of trend) {
+        expect(point).toBeGreaterThanOrEqual(0);
+        expect(point).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+});
