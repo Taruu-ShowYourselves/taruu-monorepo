@@ -1,6 +1,7 @@
 /*
  * The hero (docs/HOME_VOTE_DESK.md §2 Hero): one ink tile in the desk's
- * measure. The reminder at the reading side's start; beside it the two
+ * measure, an opening's height (the kit's floor, `Sheet height="opening"`).
+ * The reminder at the reading side's start; beside it the two
  * leading ballots seated in their chambers, equal; the votes coming in
  * across the foot. Colour, face and size are the kit's and the press
  * tokens'; the palette is the desk's (Tones.module.css), its roles on ink
@@ -16,10 +17,14 @@
   max-inline-size: min(100% - 2 * var(--hero-inset), var(--np-container) - 2 * var(--hero-inset));
 }
 
-/* The reminder beside the board; the feed across the foot. */
+/* The reminder beside the board; the feed across the foot. The layout fills
+   the tile (a flex column), the opening's room going to the reminder and the
+   board, so the feed rests on the tile's foot. */
 .layout {
+  flex: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-rows: 1fr auto;
   grid-template-areas:
     'copy board'
     'feed feed';
@@ -32,6 +37,7 @@
 /* With no open ballot to seat, the reminder holds the tile alone. */
 .layout:not(:has(.board)) {
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
   grid-template-areas:
     'copy'
     'feed';
@@ -104,6 +110,15 @@
   gap: var(--space-3);
   min-inline-size: 0;
   margin: 0;
+}
+
+/* The house the chamber stands for, over its seats: the feed's head's voice. */
+.scopeHead {
+  margin: 0;
+  font-family: var(--np-font-display);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--np-paper);
 }
 
 .caption {
@@ -222,6 +237,7 @@
 @media (max-width: 1180px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
     grid-template-areas:
       'copy'
       'board'

@@ -181,7 +181,10 @@ function Board({
   );
 }
 
-/** One leading ballot: its chamber seated by the public, its title, place, shares and trend. */
+/**
+ * One leading ballot: the house it stands for over its chamber seated by
+ * the public, then its title, place, shares and trend.
+ */
 function Chamber({
   lead,
   trend,
@@ -201,6 +204,7 @@ function Chamber({
 
   return (
     <figure className={styles.chamber}>
+      <p className={styles.scopeHead}>{copy.scopeHeads[ballot.scope]}</p>
       <Hemicycle
         seats={ballot.chamber.seats}
         tones={seating.tones}

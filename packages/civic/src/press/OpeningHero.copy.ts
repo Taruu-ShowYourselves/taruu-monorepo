@@ -3,15 +3,15 @@
  * the paper's own (`OPENING_COPY`: its headline with its stress, its
  * standfirst and its call), under the masthead's tagline; the chambers, the
  * trend and the arrivals speak the desk's words (`VOTE_DESK_COPY`). Only
- * what neither says is written here: the line over the two chambers and a
- * chamber's spoken name. Pure: no React.
+ * what neither says is written here: the line over the two chambers, the
+ * name over each, and a chamber's spoken name. Pure: no React.
  */
 import type { Locale } from '../i18n/config';
 import type { ChamberKind } from '../living-consensus/chamber';
 import type { Count } from '../living-consensus/civic-format';
 import { MASTHEAD_COPY } from './Masthead.copy';
 import { OPENING_COPY } from './thesisBeats';
-import { VOTE_DESK_COPY } from './VoteDesk.copy';
+import { VOTE_DESK_COPY, type DeskScope } from './VoteDesk.copy';
 
 export interface OpeningHeroCopy {
   /** Above the headline: the masthead's tagline. */
@@ -23,6 +23,11 @@ export interface OpeningHeroCopy {
   readonly cta: string;
   /** Over the two chambers. */
   readonly leadingTitle: string;
+  /**
+   * Over each chamber, the house it stands for. By scope, not by seating: a
+   * council seated per hundred voters is still the councils' chamber.
+   */
+  readonly scopeHeads: Readonly<Record<DeskScope, string>>;
   /** A chamber read aloud: its name, the ballot, and the split. */
   readonly chamberAria: (chamber: string, title: string, split: string) => string;
   readonly publicChamber: Readonly<Record<ChamberKind, string>>;
@@ -35,7 +40,7 @@ export interface OpeningHeroCopy {
   readonly waiting: string;
 }
 
-type HeroOwnCopy = Pick<OpeningHeroCopy, 'leadingTitle' | 'chamberAria'>;
+type HeroOwnCopy = Pick<OpeningHeroCopy, 'leadingTitle' | 'scopeHeads' | 'chamberAria'>;
 
 /** The hero in one edition: the house's words, read from their modules, and its own. */
 const heroCopyOf = (locale: Locale, own: HeroOwnCopy): OpeningHeroCopy => {
@@ -60,10 +65,12 @@ const heroCopyOf = (locale: Locale, own: HeroOwnCopy): OpeningHeroCopy => {
 export const OPENING_HERO_COPY: Record<Locale, OpeningHeroCopy> = {
   he: heroCopyOf('he', {
     leadingTitle: 'ההצבעות הפתוחות עם הכי הרבה מצביעים',
+    scopeHeads: { knesset: 'כנסת ישראל', municipal: 'מועצות מקומיות' },
     chamberAria: (chamber, title, split) => `${chamber}: ${title}. ${split}`,
   }),
   en: heroCopyOf('en', {
     leadingTitle: 'The open votes with the most voters',
+    scopeHeads: { knesset: 'The Knesset', municipal: 'Local councils' },
     chamberAria: (chamber, title, split) => `${chamber}: ${title}. ${split}`,
   }),
 };

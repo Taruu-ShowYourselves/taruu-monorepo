@@ -61,11 +61,17 @@ on a phone the ballot and its keys fill that screen and the ground follows.
 - **Hero.** The home's first piece (`opening-hero`, `RUNNING_ORDERS.home`):
   one ink tile in a `solo` sheet in the desk's measure (the container less
   the page gutter each side, a phone's narrower inset under 720 px), so its
-  edges run on into the desk below.
+  edges run on into the desk below. It is the page's opening
+  (`Sheet height="opening"`): at least the screen less the chrome above it,
+  within the kit's opening clamp, as every page's first sheet; the room goes
+  to the reminder and the chambers, centred in it, and the feed rests on the
+  tile's foot. Under the kit's narrow width the floor lifts and the tile is
+  as tall as its content.
 
   ```
   ┌ ink ─────────────────────────────────────────────────────────────────┐
   │ tagline              │ the open votes with the most voters  demo     │
+  │                      │ THE KNESSET            LOCAL COUNCILS         │
   │ THE REMINDER, ITS    │ ◠ Knesset 120 ◠        ◠ council ◠            │
   │ *STRESS* IN RED      │ the chamber's line     the chamber's line     │
   │ standfirst           │ title · voters         title · town           │
@@ -80,7 +86,9 @@ on a phone the ballot and its keys fill that screen and the ground follows.
   standfirst; and its call, the hero's one filled action, a link to the
   desk's question (`DESK_QUESTION_ID`) that lands it under the desk's line
   and moves the reading position there. Beside the reminder, side by side and
-  equal, each scope's leading ballot, the Knesset's first: seated in its
+  equal, each scope's leading ballot, the Knesset's first: under the name of
+  the house it stands for (כנסת ישראל, מועצות מקומיות; by scope, so a
+  council seated per hundred voters is still the councils'), seated in its
   chamber (the Knesset's 120, the council's own size, or per hundred voters
   where none is known) with its split open, under it the chamber's line, the
   ballot's title, its town for a municipal ballot, its voters, its shares in
@@ -259,8 +267,9 @@ counted strings take a count. Answer labels are the ballot's own options.
 The hero reads `OpeningHero.copy.ts`: the paper's reminder, its standfirst
 and its call (`OPENING_COPY`), the masthead's tagline, and the desk's chamber
 lines, voters, trend, arrivals, demo mark and loading line, read from their
-modules; it adds only the line over the chambers and a chamber's spoken name
-(its line, the ballot and the split).
+modules; it adds only the line over the chambers, the house's name over
+each (`scopeHeads`, by scope), and a chamber's spoken name (its line, the
+ballot and the split).
 
 The sheet before the colophon reads `AppJoin.copy.ts`: the sign-up desk's
 title and note, the bento's sign-up link, the bar's sign-in and board, and

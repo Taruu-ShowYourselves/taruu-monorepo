@@ -1,12 +1,12 @@
 import 'server-only';
 /**
  * The home's hero (docs/HOME_VOTE_DESK.md §2 Hero): one ink tile over the
- * vote desk, in its measure. At the reading side's start the paper's
- * reminder (`OPENING_COPY`) under the masthead's tagline, its stress in the
- * press accent, and one action down to the ballot; beside it the two
- * leading open ballots seated live in their chambers (`HeroLive`), and the
- * votes coming in along the foot. The page's one h1 is the desk's question,
- * so the reminder is an h2 set as display.
+ * vote desk, in its measure and an opening's height. At the reading side's
+ * start the paper's reminder (`OPENING_COPY`) under the masthead's tagline,
+ * its stress in the press accent, and one action down to the ballot; beside
+ * it the two leading open ballots seated live in their chambers
+ * (`HeroLive`), and the votes coming in along the foot. The page's one h1 is
+ * the desk's question, so the reminder is an h2 set as display.
  */
 import type { ReactNode } from 'react';
 import { OPENING_HERO_COPY } from '@sync/civic/press/OpeningHero.copy';
@@ -44,7 +44,7 @@ export function OpeningHero({ locale }: { readonly locale: Locale }) {
     .unwrapOr([]);
 
   return (
-    <Sheet composition="solo" label={t.kicker} className={styles.sheet}>
+    <Sheet composition="solo" height="opening" label={t.kicker} className={styles.sheet}>
       <Tile area="main" kind="ink" mark={1} className={palette.ink}>
         <div className={styles.layout}>
           <div className={styles.copy}>
