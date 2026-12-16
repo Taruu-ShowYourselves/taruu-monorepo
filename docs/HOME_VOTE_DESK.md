@@ -50,9 +50,14 @@ keys print above the fold and the ground follows.
 - **Spotlight.** The ballot in the middle, two neighbours to each side
   (wrapping round the open ballots of the scope, never one twice). Ahead lies
   the reading direction: in Hebrew the next ballots stand to the left. A
-  neighbour is pressed, swiped toward, or reached with the arrow keys, and
-  the ballot that comes to the middle enters from the side it stood on and
-  takes focus at its question. A swipe never presses what it ends on.
+  neighbour is pressed, reached with the arrow keys or a sideways wheel (one
+  ballot a push), or dragged to: the row follows the pointer (a grab on
+  hover) once it has travelled past a press's wobble, and the release moves
+  as many ballots as its travel and speed carry (`desk/drag.ts`), at most
+  half way round the scope so a fling keeps its direction. The ballot that
+  comes to the middle enters from the side it stood on and takes focus at
+  its question. A drag never presses what it ends on, and the next press is
+  a press. The demo prints twelve ballots in each scope.
   Below 1180px the far neighbours drop; on a phone the near ones peek at the
   edges.
 - **Ground.** Ink, rising behind the spotlight's lower part: the public

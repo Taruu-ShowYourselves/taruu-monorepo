@@ -19,6 +19,8 @@
   gap: var(--space-3);
   max-inline-size: var(--np-container);
   margin-inline: auto;
+  /* A dragged row never widens the page. */
+  overflow-x: clip;
   padding: 0 var(--np-gutter) var(--space-8);
   font-family: var(--np-font-body);
   color: var(--np-ink);
@@ -143,6 +145,17 @@
   align-items: stretch;
   gap: var(--space-3);
   touch-action: pan-y;
+  cursor: grab;
+  /* The drag: the row follows the pointer (--drag, set while dragging) and
+     eases home when it lets go. */
+  translate: var(--drag, 0px) 0;
+  transition: translate var(--np-dur) var(--np-ease);
+}
+
+.spotlight[data-dragging] {
+  cursor: grabbing;
+  user-select: none;
+  transition: none;
 }
 
 .ballot {
@@ -902,6 +915,7 @@
     animation: none;
   }
 
+  .spotlight,
   .seat,
   .splitPart,
   .cutVolume,

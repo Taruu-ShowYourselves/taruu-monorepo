@@ -24,6 +24,7 @@ import {
   type PointerEvent,
 } from 'react';
 import Link from 'next/link';
+import { press } from '@sync/design-tokens';
 import { breakdownOf, type BreakdownTable } from '@sync/civic/living-consensus/breakdown';
 import { apportion, seatOwners } from '@sync/civic/living-consensus/chamber';
 import { countOf, formatTimeLeft } from '@sync/civic/living-consensus/civic-format';
@@ -40,6 +41,7 @@ import {
 import { tallyOf, type Tally, type TallyOption } from '@sync/civic/living-consensus/tally';
 import { VOTE_DESK_COPY, type DeskScope } from '@sync/civic/press/VoteDesk.copy';
 import { useLedger } from '@/components/press/home/LiveLedger';
+import { CARD_DETENTS, sidewaysWheel } from '@/components/press/sections/sidewaysWheel';
 import { useDeskAnswers } from '@/hooks/useDeskAnswers';
 import { useDeskCast, type CastState } from '@/hooks/useDeskCast';
 import { useDeskDemo } from '@/hooks/useDeskDemo';
@@ -53,6 +55,7 @@ import {
   type DeskSource,
 } from '@/lib/vote-desk';
 import { DeskGround } from './DeskGround';
+import { speedOf, stepsOfDrag, type DragSample } from './drag';
 import { inPrintOrder, printOrderOf, toneOf } from './tones';
 import styles from './VoteDesk.module.css';
 
@@ -85,8 +88,25 @@ const ARRIVALS_SHOWN = 4;
 const SUMMARY_TICKS = Math.round(60_000 / DEMO_DESK_PACE.tickMs);
 /** The spotlight's reach to each side of the ballot in the middle. */
 const REACH = 2;
-/** How far a swipe travels before it moves the spotlight, in CSS pixels. */
+/** How far a drag travels before it moves the spotlight, in CSS pixels. */
 const SWIPE_PX = 48;
+/** Pointer readings a drag keeps: enough for its newest speed. */
+const DRAG_SAMPLES = 32;
+
+/** A drag in flight: where it began, its readings, one step's width, and whether it has taken the row. */
+interface DragState {
+  readonly x0: number;
+  readonly samples: DragSample[];
+  readonly pitch: number;
+  held: boolean;
+}
+
+/** One step along the spotlight: a neighbour's slot and the gap before it. */
+const pitchOf = (row: HTMLElement): number => {
+  const slot = row.querySelector<HTMLElement>('[data-slot="ahead"], [data-slot="back"]');
+  const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+  return slot ? slot.getBoundingClientRect().width + gap : row.getBoundingClientRect().width / 4;
+};
 
 type Slot = 'far-back' | 'back' | 'ahead' | 'far-ahead';
 
@@ -161,8 +181,9 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
   const [at, setAt] = useState(0);
   const [came, setCame] = useState<'ahead' | 'back' | null>(null);
   const [now, setNow] = useState(printedAt);
-  const swipe = useRef<number | null>(null);
-  /** Set by a recognised swipe: the click its pointer-up fires is not a press. */
+  const spotlight = useRef<HTMLDivElement>(null);
+  const drag = useRef<DragState | null>(null);
+  /** Set by a recognised drag: the click its pointer-up fires is not a press. */
   const swiped = useRef(false);
   const question = useRef<HTMLHeadingElement>(null);
   const ledger = useLedger();
@@ -230,10 +251,27 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
   useEffect(() => {
     if (came !== null) question.current?.focus({ preventScroll: true });
   }, [came, at]);
-  const move = (step: 1 | -1) => {
-    if (inScope.length < 2) return;
-    goTo((current + step + inScope.length) % inScope.length, step > 0 ? 'ahead' : 'back');
+  /** Moves the spotlight `steps` ballots: positive along the reading direction. */
+  const move = (steps: number) => {
+    if (inScope.length < 2 || steps === 0) return;
+    const count = inScope.length;
+    goTo((((current + steps) % count) + count) % count, steps > 0 ? 'ahead' : 'back');
   };
+  const moveRef = useRef(move);
+  moveRef.current = move;
+
+  // A sideways wheel or trackpad push moves one ballot (the kit's detents).
+  useEffect(() => {
+    const row = spotlight.current;
+    if (!row) return undefined;
+    const onWheel = sidewaysWheel({
+      ...CARD_DETENTS,
+      direction: rtl ? 'rtl' : 'ltr',
+      onStep: (forward) => moveRef.current(forward ? 1 : -1),
+    });
+    row.addEventListener('wheel', onWheel, { passive: false });
+    return () => row.removeEventListener('wheel', onWheel);
+  }, [rtl]);
   const nextUnanswered = () => {
     const ahead = inScope.findIndex(
       (item, index) => index > current && choices[item.id] === undefined
@@ -251,18 +289,61 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
     move(forward ? 1 : -1);
     event.preventDefault();
   };
+  /*
+   * The drag: the row follows the pointer once it has travelled past the
+   * threshold (a press stays a press, so the pointer is captured only then),
+   * and the release moves as many ballots as its travel and speed carry
+   * (`stepsOfDrag`). Pulled toward increasing x, the row brings what lies
+   * toward decreasing x: ahead in Hebrew, back in English.
+   */
+  const pull = (row: HTMLElement, px: number) => row.style.setProperty('--drag', `${px}px`);
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    swipe.current = event.clientX;
+    // A new press starts clean: only the click that ends a drag is swallowed,
+    // even when that click never came.
+    swiped.current = false;
+    if (event.button !== 0) return;
+    drag.current = {
+      x0: event.clientX,
+      samples: [{ x: event.clientX, t: event.timeStamp }],
+      pitch: pitchOf(event.currentTarget),
+      held: false,
+    };
   };
-  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
-    const from = swipe.current;
-    swipe.current = null;
-    if (from === null) return;
-    const travelled = event.clientX - from;
-    if (Math.abs(travelled) < SWIPE_PX) return;
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const held = drag.current;
+    if (!held) return;
+    const travelled = event.clientX - held.x0;
+    held.samples.push({ x: event.clientX, t: event.timeStamp });
+    if (held.samples.length > DRAG_SAMPLES) held.samples.shift();
+    if (!held.held) {
+      if (Math.abs(travelled) < SWIPE_PX) return;
+      held.held = true;
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // A pointer that has already ended cannot be captured; the drag goes on uncaptured.
+      }
+      event.currentTarget.dataset.dragging = 'true';
+    }
+    pull(event.currentTarget, travelled);
+  };
+  const release = (event: PointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    const held = drag.current;
+    drag.current = null;
+    const row = event.currentTarget;
+    delete row.dataset.dragging;
+    pull(row, 0);
+    if (!held?.held || cancelled) return;
     swiped.current = true;
-    move(travelled > 0 === rtl ? 1 : -1);
+    const steps = stepsOfDrag(event.clientX - held.x0, speedOf(held.samples), {
+      thresholdPx: SWIPE_PX,
+      pitchPx: held.pitch,
+      throwMs: press.motion.durationRevealMs,
+      count: inScope.length,
+    });
+    move(rtl ? steps : -steps);
   };
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => release(event, false);
   const onClickCapture = (event: MouseEvent<HTMLDivElement>) => {
     if (!swiped.current) return;
     swiped.current = false;
@@ -372,15 +453,17 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
       </div>
 
       <div
+        ref={spotlight}
         className={styles.spotlight}
         role="group"
         aria-label={copy.spotlightLabel}
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onClickCapture={onClickCapture}
-        onPointerCancel={() => {
-          swipe.current = null;
+        onPointerCancel={(event) => {
+          release(event, true);
         }}
       >
         {teaser('far-back')}
