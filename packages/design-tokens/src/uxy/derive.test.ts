@@ -16,7 +16,7 @@ import { merge, tokensOf, type Token, type Tree } from './dtcg.ts';
 import { hueDistance } from './hue.ts';
 import { invariants } from './invariants.ts';
 import { unwrap } from './result.ts';
-import { fluidSize, nestedRadius } from './scale.ts';
+import { fluidClamp, fluidSize, nestedRadius } from './scale.ts';
 
 const pkg = resolve(__dirname, '../..');
 const read = (path: string): Tree => JSON.parse(readFileSync(resolve(pkg, path), 'utf8')) as Tree;
@@ -253,5 +253,75 @@ describe('N1 native entry', () => {
     expect(native.light?.full?.size?.tap).toBe(44);
     expect(native.dark?.reduced?.motion).toMatchObject({ duration: { swap: 0 } });
     expect(native.dark?.full?.color).toMatchObject({ surface: { top: house.dark.surface.top } });
+  });
+});
+
+describe('product seeds: a fixed base and a night of its own (Beneath)', () => {
+  const number = (value: number) => ({ $type: 'number', $value: value, $description: 'test seed' });
+
+  it('G a step that shrinks as the viewport grows still writes its clamp lower bound first', () => {
+    expect(fluidClamp({ min: 0.8333, max: 0.8 }, 22.5, 90)).toMatch(
+      /^clamp\(0\.8rem, .+vw, 0\.8333rem\)$/
+    );
+    const fixed = unwrap(
+      derive(
+        merge(houseSeed, {
+          seed: {
+            type: {
+              baseMax: {
+                $type: 'dimension',
+                $value: { value: 1, unit: 'rem' },
+                $description: 'test seed',
+              },
+            },
+          },
+        })
+      ),
+      'fixed-base seed'
+    );
+    expect(invariants(fixed)).toEqual([]);
+    const { fluidMin, fluidMax } = fixed.seed.layout;
+    const crossed = fixed.seed.type.roles
+      .map(([role, step]) => [role, fluidClamp(fluidSize(fixed.seed, step), fluidMin, fluidMax)])
+      .filter(([, clamp]) => {
+        const bounds = /^clamp\(([\d.]+)rem, .+, ([\d.]+)rem\)$/.exec(clamp ?? '');
+        return bounds !== null && Number(bounds[1]) > Number(bounds[2]);
+      });
+    expect(crossed).toEqual([]);
+  });
+
+  it("C night surfaces and ink stand in the seed's night hue when it names one", () => {
+    const water = unwrap(
+      derive(
+        merge(houseSeed, {
+          seed: {
+            color: {
+              ink: {
+                $type: 'color',
+                $value: { colorSpace: 'oklch', components: [0.3, 0.04, 53] },
+                $description: 'test seed: a warm brown ink',
+              },
+            },
+            night: { hue: number(220), chroma: number(0.03) },
+          },
+        })
+      ),
+      'night-hue seed'
+    );
+    expect(invariants(water)).toEqual([]);
+    for (const hex of [
+      water.dark.surface.ground,
+      water.dark.surface.raised,
+      water.dark.text.primary,
+    ]) {
+      expect(Math.abs(oklchOf(hex)[2] - 220)).toBeLessThan(12);
+    }
+    // The day keeps the ink's own hue.
+    expect(Math.abs(oklchOf(water.light.text.primary)[2] - 53)).toBeLessThan(12);
+  });
+
+  it('a night hue outside the circle is refused', () => {
+    const bad = derive(merge(houseSeed, { seed: { night: { hue: number(400) } } }));
+    expect(bad.ok ? [] : bad.error).toEqual([expect.stringContaining('seed.night.hue')]);
   });
 });

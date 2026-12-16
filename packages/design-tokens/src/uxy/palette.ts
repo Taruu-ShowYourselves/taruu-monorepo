@@ -91,9 +91,12 @@ const HELD: readonly Surface[] = SURFACES.slice(1);
 /** Surfaces a row, a divider or a filled control stands on. */
 const ROW_SURFACES: readonly Surface[] = ['cell', 'raised', 'float', 'top'];
 
-/** Ground at `night.groundL` in the ink's hue; each height one equal OKLCH-lightness step up. */
+/** The night's tone: the seed's night hue and chroma (the ink's unless it names its own). */
+const nightHue = (s: Seed) => hueOf([s.night.groundL, s.night.chroma, s.night.hue]);
+
+/** Ground at `night.groundL` in the night's hue; each height one equal OKLCH-lightness step up. */
 const nightHeld = (s: Seed, step: number): ReadonlyArray<readonly [Surface, Hex]> => {
-  const at = hueOf(s.color.ink);
+  const at = nightHue(s);
   return HELD.map((name, i) => [name, at(s.night.groundL + i * step)] as const);
 };
 
@@ -117,7 +120,7 @@ const nightSurfaces = (
     (share) => {
       const step = share * span;
       const held = Object.fromEntries(nightHeld(s, step)) as Omit<Surfaces, 'well'>;
-      const at = hueOf(s.color.ink);
+      const at = nightHue(s);
       const sunk = nearest(
         at,
         s.night.groundL,
@@ -234,7 +237,7 @@ export const palette = (s: Seed, theme: Theme): Result<Palette, readonly string[
   const grounds = [...flat, ...tintedGrounds(surface, washes)];
 
   const inkSeed: Oklch =
-    theme === 'light' ? s.color.ink : [s.night.inkL, s.color.ink[1], s.color.ink[2]];
+    theme === 'light' ? s.color.ink : [s.night.inkL, s.night.chroma, s.night.hue];
   const primaryText = paint(inkSeed);
   /**
    * How far an ink may soften: up to the nearest ground's lightness, never across it. Past the
