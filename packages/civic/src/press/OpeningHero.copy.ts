@@ -2,9 +2,10 @@
  * The hero's words (docs/HOME_VOTE_DESK.md §2 Hero, §6). The reminder is
  * the paper's own (`OPENING_COPY`: its headline with its stress, its
  * standfirst and its call), under the masthead's tagline; the chambers, the
- * trend and the arrivals speak the desk's words (`VOTE_DESK_COPY`). Only
- * what neither says is written here: the line over the two chambers, the
- * name over each, and a chamber's spoken name. Pure: no React.
+ * trend, the arrivals and their rate speak the desk's words
+ * (`VOTE_DESK_COPY`). Only what neither says is written here: the line over
+ * the two chambers, the name over each, and a chamber's spoken name. Pure:
+ * no React.
  */
 import type { Locale } from '../i18n/config';
 import type { ChamberKind } from '../living-consensus/chamber';
@@ -35,6 +36,8 @@ export interface OpeningHeroCopy {
   readonly trendTitle: (hours: Count) => string;
   readonly trendAria: (first: number, last: number) => string;
   readonly arrivalsTitle: string;
+  /** Under a chamber: the answers that landed on its ballot in the last minute. */
+  readonly arrivalsSummary: (count: Count) => string;
   readonly demoMark: string;
   /** While the record's ballots are being read. */
   readonly waiting: string;
@@ -56,6 +59,7 @@ const heroCopyOf = (locale: Locale, own: HeroOwnCopy): OpeningHeroCopy => {
     trendTitle: desk.trendTitle,
     trendAria: desk.trendAria,
     arrivalsTitle: desk.arrivalsTitle,
+    arrivalsSummary: desk.arrivalsSummary,
     demoMark: desk.demoMark,
     waiting: desk.waiting,
     ...own,

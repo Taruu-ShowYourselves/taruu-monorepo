@@ -2,8 +2,11 @@
  * The trend (docs/HOME_VOTE_DESK.md §2): the first option's share of each
  * stretch's answers, oldest first, as one line over the even mark, drawn
  * from the reading side's start. Before the visitor answers, the line is
- * the veil's and the chart is silent. Pure SVG, no state.
+ * the veil's and the chart is silent. A live trend marks its newest point
+ * and glimmers as one stroke (glimmer.ts). Pure SVG, no state.
  */
+import { GLIMMER_VARS } from './glimmer';
+import glimmerStyles from './Glimmer.module.css';
 import styles from './Trend.module.css';
 
 interface TrendProps {
@@ -14,12 +17,17 @@ interface TrendProps {
   readonly aria: (first: number, last: number) => string;
   /** A ground's own size for the chart, layered after the trend's. */
   readonly className?: string;
+  /**
+   * A trend still taking answers: its newest point is marked and the line
+   * glimmers as a whole, since its strokes carry the reading.
+   */
+  readonly glimmer?: boolean;
 }
 
 const WIDTH = 100;
 const HEIGHT = 24;
 
-export function Trend({ points, rtl, revealed, aria, className }: TrendProps) {
+export function Trend({ points, rtl, revealed, aria, className, glimmer = false }: TrendProps) {
   const xOf = (index: number) => {
     const x = Math.round((index / Math.max(1, points.length - 1)) * WIDTH * 100) / 100;
     return rtl ? WIDTH - x : x;
@@ -29,6 +37,7 @@ export function Trend({ points, rtl, revealed, aria, className }: TrendProps) {
   const line = points.map((share, index) => `${xOf(index)},${yOf(share)}`).join(' ');
   const last = points[points.length - 1] ?? 0;
   const first = points[0] ?? 0;
+  const head = `M${xOf(points.length - 1)},${yOf(last)}h0`;
 
   return (
     <svg
@@ -39,9 +48,14 @@ export function Trend({ points, rtl, revealed, aria, className }: TrendProps) {
       role="img"
       aria-label={revealed ? aria(Math.round(first * 100), Math.round(last * 100)) : undefined}
       aria-hidden={revealed ? undefined : true}
+      style={glimmer ? GLIMMER_VARS : undefined}
     >
       <line className={styles.mid} x1="0" x2={WIDTH} y1={HEIGHT / 2} y2={HEIGHT / 2} />
-      <polyline className={styles.line} points={line} />
+      <g className={glimmer ? `${styles.trace} ${glimmerStyles.glimmer}` : styles.trace}>
+        <polyline className={styles.line} points={line} />
+        {/* A zero-length run with round caps: a dot the stretched chart never squashes. */}
+        {glimmer && points.length > 0 ? <path className={styles.head} d={head} /> : null}
+      </g>
     </svg>
   );
 }

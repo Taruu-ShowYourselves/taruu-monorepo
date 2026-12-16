@@ -1,0 +1,31 @@
+/*
+ * The glimmer (docs/HOME_VOTE_DESK.md §2, The hero is live; glimmer.ts): a
+ * stroke's opacity falls to the table's trough and back over one loop,
+ * starting at its phase of the loop. The loop is the motion tokens' when the
+ * Uxy layer is loaded, the table's (`--glimmer-loop`, set on the instrument)
+ * until then. The trough sits halfway, as `SHIMMER.trough.at` has it. The
+ * stage's pause holds it where it stands; reduced motion stills it.
+ */
+
+.glimmer {
+  --glimmer-duration: var(--uxy-motion-duration-loop, var(--glimmer-loop));
+
+  animation: glimmer var(--glimmer-duration) var(--uxy-motion-ease-in-out, ease-in-out) infinite;
+  animation-delay: calc(var(--glimmer-phase, 0) * var(--glimmer-duration));
+}
+
+[data-live='held'] .glimmer {
+  animation-play-state: paused;
+}
+
+@keyframes glimmer {
+  50% {
+    opacity: var(--glimmer-trough, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glimmer {
+    animation: none;
+  }
+}

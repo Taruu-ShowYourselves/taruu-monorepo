@@ -1,7 +1,9 @@
 /*
  * The trend (docs/HOME_VOTE_DESK.md §2): one line in the first option's
  * tone over a dashed even mark; the veil's tone until the visitor answers.
- * Roles read the ground's value, the desk's otherwise (Tones.module.css).
+ * A live trend marks its newest point, a dot in the line's tone some times
+ * the line's weight. Roles read the ground's value, the desk's otherwise
+ * (Tones.module.css).
  */
 
 .chart {
@@ -19,14 +21,27 @@
   vector-effect: non-scaling-stroke;
 }
 
-.line {
+/* The line and its newest point, in one tone and one weight. */
+.trace {
+  --trend-weight: 2;
+  --trend-head: 3;
+
   fill: none;
   stroke: var(--desk-for, var(--np-green));
-  stroke-width: 2;
+  stroke-width: var(--trend-weight);
+}
+
+.chart[data-revealed='false'] .trace {
+  stroke: var(--desk-veiled, var(--np-paper-edge));
+}
+
+.line {
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 
-.chart[data-revealed='false'] .line {
-  stroke: var(--desk-veiled, var(--np-paper-edge));
+.head {
+  stroke-width: calc(var(--trend-weight) * var(--trend-head));
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
 }

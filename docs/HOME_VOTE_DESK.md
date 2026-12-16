@@ -93,15 +93,41 @@ on a phone the ballot and its keys fill that screen and the ground follows.
   where none is known) with its split open, under it the chamber's line, the
   ballot's title, its town for a municipal ballot, its voters, its shares in
   print order as tabular figures beside their tones, and on the demo its
-  trend as a thin line. Across the foot the votes coming in on the two,
-  newest first: a line of cards the newest steps into from the reading
-  side's start, its far end fading. The line is a picture of the stream and
-  is hidden from screen readers; each chamber's name carries its ballot and
-  its split. Under 1180 px the reminder stands over the chambers; on a phone
-  the chambers stack and the line is its three newest as a column. Reduced
-  motion steps nothing and fills the seats at once; the reader's pause on
-  what is live holds the hero's whole frame. With no open ballot in either
-  scope the reminder holds the tile alone.
+  trend as a thin line and the minute's answers on it. Across the foot the
+  votes coming in, newest first: a line of cards the newest steps into from
+  the reading side's start, its far end fading. The line is a picture of
+  the stream and is hidden from screen readers; each chamber's name carries
+  its ballot and its split. Under 1180 px the reminder stands over the
+  chambers; on a phone the chambers stack and the line is its three newest
+  as a column. Reduced motion steps nothing and fills the seats at once;
+  the reader's pause on what is live holds the hero's whole frame. With no
+  open ballot in either scope the reminder holds the tile alone.
+- **The hero is live.** Nothing the hero prints sits still while its source
+  moves; it reads as a board taking answers.
+  - *Glimmer.* The seats glimmer on the site's ledger shimmer (`SHIMMER`,
+    `ledger-marks.ts`, the canvas's too): a seat's opacity falls to the
+    table's trough and back over one loop, the seats the table's cascade
+    names (every 2nd, 3rd, 5th) later by its delays as shares of its loop,
+    so the chamber shimmers unevenly, as a room does. A trend dims as one
+    stroke (a trace's strokes carry the reading, so no part of the line
+    dims alone), and its newest point is a dot that glimmers with it. The
+    loop is the motion tokens' (`--uxy-motion-duration-loop`; the table's
+    own until the Uxy layer loads); the pattern and the trough are the
+    table's.
+  - *Figures count.* Voters, shares and the minute's answers count on from
+    what the reader saw to each new reading (`CountUp`), from zero the
+    first time they come into view.
+  - *Flow.* On the demo the line across the foot carries every answer the
+    desk takes, one a tick, so the strip moves as the platform does: on
+    the two leaders the answer in its tone, on any other ballot a new vote
+    (veiled, as the desk prints an answer the reader has not unlocked)
+    under its ballot's title. Under each chamber's voters, the answers that
+    landed on it in the last minute (`arrivalsSummary`), counted from the
+    same stream, so the rate and the strip agree. The record has no
+    arrival stream and prints neither.
+  - *Held.* Reduced motion stills the glimmer and sets each figure final;
+    the reader's pause (the stage's `data-live='held'`) holds the glimmer
+    where it stands and the figures as they stood.
 - **Leading ballot.** In each scope, the open ballot with the most voters
   (its options' tallies summed); a tie goes to the one listed first, so the
   lead never flickers between equals (`leadingByScope`, `lib/vote-desk.ts`,

@@ -1,17 +1,18 @@
 'use client';
 
 /**
- * The hero's live half (docs/HOME_VOTE_DESK.md §2 Hero): each scope's
- * leading open ballot (`leadingBallots`) seated in its chamber with its
- * split open, moving as the answers land; under each its shares and, where
- * the source has one, its trend; along the foot the votes coming in on the
- * two. The desk's source and clock (`useDeskSource`, `useDeskDemo` from the
- * page's tick), so the hero and the desk print the same counts; held while
- * the reader pauses what is live (`useHeld`). The record has no trend and
- * no arrivals, so it prints neither.
+ * The hero's live half (docs/HOME_VOTE_DESK.md §2 Hero, The hero is live):
+ * each scope's leading open ballot (`leadingBallots`) seated in its chamber
+ * with its split open, its seats glimmering as the answers land; under each
+ * its figures counting on, its shares and, where the source has one, its
+ * trend and the minute's answers on it; along the foot every answer the
+ * desk takes. The desk's source and clock (`useDeskSource`, `useDeskDemo`
+ * from the page's tick), so the hero and the desk print the same counts;
+ * held while the reader pauses what is live (`useHeld`). The record has no
+ * trend and no arrivals, so it prints neither.
  */
-import { Suspense, use, useId, useMemo } from 'react';
-import { countOf } from '@sync/civic/living-consensus/civic-format';
+import { Fragment, Suspense, use, useId, useMemo } from 'react';
+import { countOf, figureRuns } from '@sync/civic/living-consensus/civic-format';
 import {
   DEMO_DESK,
   DEMO_DESK_PACE,
@@ -22,6 +23,7 @@ import {
 } from '@sync/civic/living-consensus/demo-desk';
 import { tallyOf } from '@sync/civic/living-consensus/tally';
 import { OPENING_HERO_COPY } from '@sync/civic/press/OpeningHero.copy';
+import { CountUp } from '@/components/press/bento/CountUp';
 import { pulseDotClass } from '@/components/press/bento/parts';
 import { useDeskDemo } from '@/hooks/useDeskDemo';
 import { useHeld } from '@/hooks/useLivePause';
@@ -50,12 +52,13 @@ interface HeroLiveProps {
 const DEMO_BY_ID: ReadonlyMap<string, DeskDemoVote> = new Map(
   DEMO_DESK.map((vote) => [vote.id, vote])
 );
-/** The arrivals the feed looks through: the last minute's answers. */
+/** The arrivals kept: the last minute's answers, which a chamber's rate counts. */
 const ARRIVALS_KEPT = Math.round(60_000 / DEMO_DESK_PACE.tickMs);
 /** The arrivals the feed prints: more than the widest measure shows, so the line runs off its end. */
 const ARRIVALS_SHOWN = 8;
 const NO_ARRIVALS: readonly DeskArrival[] = [];
 const NO_TREND = (): null => null;
+const NO_RATE = (): null => null;
 
 export function HeroLive({ locale, configured, recordLeaders, startTick }: HeroLiveProps) {
   const source = useDeskSource(configured);
@@ -68,7 +71,11 @@ export function HeroLive({ locale, configured, recordLeaders, startTick }: HeroL
   );
 }
 
-/** The demo: every invented ballot on the one clock, the leaders and their arrivals from it. */
+/**
+ * The demo: every invented ballot on the one clock, the leaders from it;
+ * the feed every answer the desk takes, and each leader's rate the answers
+ * on it in the minute kept.
+ */
 function DemoBoard({ locale, startTick }: { readonly locale: Locale; readonly startTick: number }) {
   const demo = useHeld(useDeskDemo(startTick, true, ARRIVALS_KEPT), 'demo');
   const ballots = useMemo(() => demoDeskBallots(demo.tick), [demo.tick]);
@@ -76,16 +83,25 @@ function DemoBoard({ locale, startTick }: { readonly locale: Locale; readonly st
     () => leadingBallots(ballots, (ballot) => tallyOf(ballot.options)),
     [ballots]
   );
-  const arrivals = useMemo(() => {
-    const leading = new Set(leaders.map(({ ballot }) => ballot.id));
-    return demo.arrivals.filter((arrival) => leading.has(arrival.voteId)).slice(0, ARRIVALS_SHOWN);
-  }, [demo.arrivals, leaders]);
+  const arrivals = useMemo(() => demo.arrivals.slice(0, ARRIVALS_SHOWN), [demo.arrivals]);
   const trendOf = (ballot: DeskBallot): readonly number[] | null => {
     const invented = DEMO_BY_ID.get(ballot.id);
     return invented ? deskTrendOf(invented, demo.tick) : null;
   };
+  const rateOf = (ballot: DeskBallot): number =>
+    demo.arrivals.filter((arrival) => arrival.voteId === ballot.id).length;
 
-  return <Board locale={locale} leaders={leaders} trendOf={trendOf} arrivals={arrivals} demo />;
+  return (
+    <Board
+      locale={locale}
+      leaders={leaders}
+      trendOf={trendOf}
+      rateOf={rateOf}
+      arrivals={arrivals}
+      feedBallots={ballots}
+      demo
+    />
+  );
 }
 
 /** The record: its leaders as read, their counts from the live stream. */
@@ -112,8 +128,12 @@ interface BoardProps {
   /** The leaders, Knesset first; null while the record's ballots are being read. */
   readonly leaders: readonly Leading[] | null;
   readonly trendOf?: (ballot: DeskBallot) => readonly number[] | null;
-  /** Newest first, on the leaders only. */
+  /** The answers on a leader in the last minute; null where the source keeps none. */
+  readonly rateOf?: (ballot: DeskBallot) => number | null;
+  /** Newest first, on any ballot: a leader's prints its answer, any other's is veiled. */
   readonly arrivals?: readonly DeskArrival[];
+  /** The ballots the arrivals land in, for their titles; the leaders' when not given. */
+  readonly feedBallots?: readonly DeskBallot[];
   readonly demo?: boolean;
 }
 
@@ -126,7 +146,9 @@ function Board({
   locale,
   leaders,
   trendOf = NO_TREND,
+  rateOf = NO_RATE,
   arrivals = NO_ARRIVALS,
+  feedBallots,
   demo = false,
 }: BoardProps) {
   const copy = OPENING_HERO_COPY[locale];
@@ -148,10 +170,12 @@ function Board({
         ) : (
           <div className={styles.chambers}>
             {leaders.map((lead) => (
+              // By ballot: a new leader is a new reading, its figures counted afresh.
               <Chamber
-                key={lead.ballot.scope}
+                key={lead.ballot.id}
                 lead={lead}
                 trend={trendOf(lead.ballot)}
+                rate={rateOf(lead.ballot)}
                 locale={locale}
                 rtl={rtl}
               />
@@ -171,7 +195,7 @@ function Board({
           <Arrivals
             locale={locale}
             arrivals={arrivals}
-            ballots={ballots}
+            ballots={feedBallots ?? ballots}
             revealed={isLeading}
             layout="line"
           />
@@ -182,17 +206,48 @@ function Board({
 }
 
 /**
+ * A line of copy whose figure counts on (`CountUp`): the first figure run
+ * (`figureRuns`) is the value; the words around it stay put.
+ */
+function Counted({
+  text,
+  value,
+  locale,
+}: {
+  readonly text: string;
+  readonly value: number;
+  readonly locale: Locale;
+}) {
+  const runs = figureRuns(text);
+  const at = runs.findIndex((run) => run.figure);
+  return (
+    <>
+      {runs.map((run, index) =>
+        index === at ? (
+          <CountUp key={index} value={value} locale={locale} withheld={run.text} />
+        ) : (
+          <Fragment key={index}>{run.text}</Fragment>
+        )
+      )}
+    </>
+  );
+}
+
+/**
  * One leading ballot: the house it stands for over its chamber seated by
- * the public, then its title, place, shares and trend.
+ * the public and glimmering, then its title, place, voters and the
+ * minute's answers counting on, its shares and its live trend.
  */
 function Chamber({
   lead,
   trend,
+  rate,
   locale,
   rtl,
 }: {
   readonly lead: Leading;
   readonly trend: readonly number[] | null;
+  readonly rate: number | null;
   readonly locale: Locale;
   readonly rtl: boolean;
 }) {
@@ -210,6 +265,7 @@ function Chamber({
         tones={seating.tones}
         rtl={rtl}
         label={copy.chamberAria(chamber, ballot.title, split)}
+        glimmer
       />
       <figcaption className={styles.caption}>
         <span className={styles.chamberTitle}>{chamber}</span>
@@ -218,7 +274,22 @@ function Chamber({
           {ballot.scope === 'municipal' ? (
             <span className={styles.place}>{ballot.place}</span>
           ) : null}
-          <span>{copy.voters(countOf(tally.total, locale))}</span>
+          <span>
+            <Counted
+              text={copy.voters(countOf(tally.total, locale))}
+              value={tally.total}
+              locale={locale}
+            />
+          </span>
+          {rate !== null ? (
+            <span>
+              <Counted
+                text={copy.arrivalsSummary(countOf(rate, locale))}
+                value={rate}
+                locale={locale}
+              />
+            </span>
+          ) : null}
         </span>
         <ul className={styles.shares}>
           {ordered.map((segment) => (
@@ -229,7 +300,13 @@ function Chamber({
             >
               <span className={styles.shareDot} aria-hidden="true" />
               {segment.label}
-              <span className={styles.shareFigure}>{segment.percent}%</span>
+              <CountUp
+                className={styles.shareFigure}
+                value={segment.percent}
+                locale={locale}
+                withheld=""
+                suffix="%"
+              />
             </li>
           ))}
         </ul>
@@ -244,6 +321,7 @@ function Chamber({
               revealed
               aria={copy.trendAria}
               className={styles.trend}
+              glimmer
             />
           </span>
         ) : null}
