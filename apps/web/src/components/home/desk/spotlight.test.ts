@@ -7,6 +7,12 @@ import {
   ringDistance,
   ringIndex,
   settleAt,
+  springRate,
+  springAt,
+  springRests,
+  withoutOvershoot,
+  coastOf,
+  facesAt,
   speedOf,
 } from './spotlight';
 
@@ -91,14 +97,84 @@ describe('the release', () => {
   });
 
   it('settles on the nearest step, thrown on by its speed', () => {
-    expect(settleAt(0.4, 0, 320, 0, 12)).toBe(0);
-    expect(settleAt(0.6, 0, 320, 0, 12)).toBe(1);
-    expect(settleAt(0.3, 0.01, 320, 0, 12)).toBe(4);
+    expect(settleAt(0.4, 0, 0, 12)).toBe(0);
+    expect(settleAt(0.6, 0, 0, 12)).toBe(1);
+    expect(settleAt(0.3, 3.2, 0, 12)).toBe(4);
   });
 
   it('carries at most half way round the ring, so a fling keeps its direction', () => {
-    expect(settleAt(0, 1, 320, 0, 12)).toBe(5);
-    expect(settleAt(0, -1, 320, 0, 12)).toBe(-5);
-    expect(settleAt(0, 1, 320, 0, 2)).toBe(1);
+    expect(settleAt(0, 320, 0, 12)).toBe(5);
+    expect(settleAt(0, -320, 0, 12)).toBe(-5);
+    expect(settleAt(0, 320, 0, 2)).toBe(1);
+  });
+});
+
+describe('the glide spring', () => {
+  const SCENE = 720;
+  const TOLERANCE = 0.5 / (2 * 600);
+  const rate = springRate(SCENE, TOLERANCE);
+
+  it('lands a step from rest within its tolerance in the scene, and not much before', () => {
+    expect(Math.abs(springAt(1, 0, rate, SCENE).offset)).toBeLessThanOrEqual(TOLERANCE * 1.0001);
+    expect(Math.abs(springAt(1, 0, rate, SCENE * 0.8).offset)).toBeGreaterThan(TOLERANCE);
+  });
+
+  it('never passes its mark, however it starts', () => {
+    for (const [offset, velocity] of [
+      [1, 0],
+      [1, -0.5],
+      [-2, 0.4],
+      [1, 0.01],
+      [3, -rate * 3],
+    ] as const) {
+      const start = withoutOvershoot(offset, velocity, rate);
+      for (let t = 0; t <= SCENE * 2; t += 4) {
+        expect(Math.sign(springAt(offset, start, rate, t).offset) * Math.sign(offset)).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  it('keeps the speed it is handed: a release glides on at the finger\'s speed', () => {
+    const start = withoutOvershoot(1, -0.001, rate);
+    expect(start).toBe(-0.001);
+    expect(springAt(1, start, rate, 0).velocity).toBeCloseTo(-0.001, 9);
+  });
+
+  it('launched at its fastest it decays like an ease-out, landing sooner than from rest', () => {
+    const kick = withoutOvershoot(1, -Infinity, rate);
+    expect(kick).toBeCloseTo(-rate, 12);
+    const at = (t: number) => springAt(1, kick, rate, t).offset;
+    expect(at(SCENE / 4)).toBeLessThan(springAt(1, 0, rate, SCENE / 4).offset);
+    expect(springRests(springAt(1, kick, rate, SCENE), rate, TOLERANCE)).toBe(true);
+  });
+
+  it('coasts a speed as far as the spring spends it', () => {
+    expect(coastOf(rate * 2, rate)).toBeCloseTo(2, 12);
+  });
+});
+
+describe('facesAt', () => {
+  const band = 240 / 720;
+
+  it('shows the ballot in the middle and the preview a step away, either way round', () => {
+    for (const side of [1, -1]) {
+      expect(facesAt(0, band)).toEqual({ ballot: 1, preview: 0 });
+      expect(facesAt(side, band)).toEqual({ ballot: 0, preview: 1 });
+    }
+  });
+
+  it('fades one out before the other fades in, never two layouts at once', () => {
+    for (let d = 0; d <= 1; d += 0.01) {
+      const { ballot, preview } = facesAt(d, band);
+      expect(Math.min(ballot, preview)).toBe(0);
+    }
+    expect(facesAt(0.5, band)).toEqual({ ballot: 0, preview: 0 });
+    expect(facesAt(0.5 - band / 2, band).ballot).toBe(1);
+    expect(facesAt(0.5 + band / 2, band).preview).toBe(1);
+  });
+
+  it('trades at once with no band (motion reduced)', () => {
+    expect(facesAt(0.49, 0)).toEqual({ ballot: 1, preview: 0 });
+    expect(facesAt(0.5, 0)).toEqual({ ballot: 0, preview: 1 });
   });
 });

@@ -185,10 +185,6 @@
   margin-inline: auto;
 }
 
-.spotlight[data-moving] .spot > * {
-  overflow: clip;
-}
-
 /* Settled on another ballot, the row eases to its height (useSpotlight's letGo). */
 .spotlight[data-settling] {
   transition: block-size var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out);
@@ -197,7 +193,7 @@
 .spot {
   /* How far past near a card stands: 0 at the ballot and near, 1 at far. */
   --far: clamp(0, var(--depth, 0) - 1, 1);
-
+  position: relative;
   grid-area: 1 / 1;
   justify-self: center;
   display: grid;
@@ -207,7 +203,87 @@
   margin-block: calc(var(--depth, 0) * var(--uxy-space-5));
   translate: var(--x, 0px) 0;
   opacity: var(--presence, 1);
-  container-type: inline-size;
+  /*
+   * The card is the surface (docs/HOME_VOTE_DESK.md "The cards move as one
+   * scene"): it alone changes size as it slides, out of flow and with
+   * nothing laid out by its width; its two faces stand inside at their own
+   * widths and it clips them to its corners. It darkens toward the far slot.
+   */
+  overflow: clip;
+  border-radius: var(--uxy-radius-card);
+  background: color-mix(
+    in srgb,
+    var(--uxy-color-surface-well) calc(var(--far, 0) * 100%),
+    var(--uxy-color-surface-raised)
+  );
+  /* Its edge is a hairline inside its box, so it never adds to its size. */
+  box-shadow: inset 0 0 0 1px var(--uxy-color-line-subtle);
+  transition:
+    box-shadow var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out),
+    transform var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out);
+}
+
+/* The live card floats; a preview lifts under the pointer. */
+.spot[data-current='true'] {
+  box-shadow:
+    inset 0 0 0 1px var(--uxy-color-line-subtle),
+    var(--uxy-shadow-float);
+}
+
+.spot:not([data-current='true']):hover {
+  box-shadow:
+    inset 0 0 0 1px var(--uxy-color-line-subtle),
+    var(--uxy-shadow-raised);
+  transform: translateY(calc(-1 * var(--uxy-space-1)));
+}
+
+/*
+ * The faces. Each is laid out once at its own width - the ballot at the
+ * ballot's slot, the preview at the narrowest slot a preview stands in - so
+ * no line rewraps while the row moves; how much of each shows follows the
+ * card's distance from the middle (useSpotlight's --ballot-face and
+ * --preview-face, one fading out before the other fades in). Before the row
+ * is painted, the live card shows its ballot and the others their preview.
+ */
+.spot > .ballot {
+  justify-self: start;
+  inline-size: var(--ballot-w, 100%);
+  opacity: var(--ballot-face, 0);
+  /* In a card narrower than it, the ballot shrinks with the card from its
+     start corner (useSpotlight's --ballot-scale): never cut by the edge. */
+  scale: var(--ballot-scale, 1);
+  transform-origin: 0 0;
+}
+
+.spot > .ballot:dir(rtl) {
+  transform-origin: 100% 0;
+}
+
+.spot[data-current='true'] > .ballot {
+  opacity: var(--ballot-face, 1);
+}
+
+/* A face stands at the card's start edge: as a card narrows, its lines keep
+   their beginnings and only their ends pass under the card's edge. */
+.spot:not([data-current='true']) > .ballot,
+.spotlight[data-moving] .spot > .ballot {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+}
+
+.spot > .teaser {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: var(--preview-w, 100%);
+  opacity: var(--preview-face, 1);
+  /* Display only: a press lands on the card, which brings it to the middle. */
+  pointer-events: none;
+}
+
+.spot[data-current='true'] > .teaser {
+  opacity: var(--preview-face, 0);
 }
 
 .spot[data-hidden='true'],
@@ -225,10 +301,6 @@
   gap: var(--uxy-space-3);
   min-inline-size: 0;
   padding: var(--uxy-space-6);
-  border: 1px solid var(--uxy-color-line-subtle);
-  border-radius: var(--uxy-radius-card);
-  background: var(--uxy-color-surface-raised);
-  box-shadow: var(--uxy-shadow-float);
 }
 
 .where {
@@ -426,14 +498,9 @@
   display: grid;
   align-content: start;
   gap: var(--uxy-space-2);
-  padding: var(--uxy-space-4);
-  border: 1px solid var(--uxy-color-line-subtle);
-  border-radius: var(--uxy-radius-card);
-  background: color-mix(
-    in srgb,
-    var(--uxy-color-surface-well) calc(var(--far, 0) * 100%),
-    var(--uxy-color-surface-raised)
-  );
+  /* Its inline padding sits on its lines, so as a container it measures
+     its whole width (the sliver rule below). */
+  padding-block: var(--uxy-space-4);
   font-family: var(--uxy-font-family-sans);
   text-align: start;
   color: color-mix(
@@ -441,14 +508,7 @@
     var(--uxy-color-text-secondary) calc(var(--far, 0) * 100%),
     var(--uxy-color-text-primary)
   );
-  transition:
-    box-shadow var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out),
-    transform var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out);
-}
-
-.spot:hover > .teaser {
-  box-shadow: var(--uxy-shadow-raised);
-  transform: translateY(calc(-1 * var(--uxy-space-1)));
+  container-type: inline-size;
 }
 
 .teaserPlace {
@@ -494,12 +554,13 @@
 }
 
 /* A neighbour too narrow to read - a phone's sliver - is the card alone. */
-@container (inline-size < 6rem) {
-  .teaser {
-    padding: 0;
-    background: var(--uxy-color-surface-well);
-  }
+.teaser > * {
+  margin-inline: var(--uxy-space-4);
+}
 
+/* A preview too narrow to read - a phone's sliver - is the card alone. Its
+   width is fixed while the row moves, so this never flips mid-slide. */
+@container (inline-size < 6rem) {
   .teaser > * {
     display: none;
   }
@@ -874,7 +935,7 @@
   .splitPart,
   .cutVolume,
   .key,
-  .teaser,
+  .spot,
   .spotlight[data-settling] {
     transition: none;
   }

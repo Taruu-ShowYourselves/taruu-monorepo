@@ -280,84 +280,107 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
    * (display only: a press reaches it through the row, a key through the
    * arrows). `useSpotlight` places and shades it.
    */
-  const card = (item: DeskBallot, index: number) => {
-    if (index !== current) {
-      return (
-        <div key={item.id} className={styles.spot} data-spot={index} aria-hidden="true">
-          <Teaser
-            ballot={item}
-            tally={tallyFor(item)}
-            answered={choices[item.id] !== undefined}
-            locale={locale}
-          />
-        </div>
-      );
-    }
-    const itemTally = tally;
+  /**
+   * A card carries both its faces (docs/HOME_VOTE_DESK.md "The cards move as
+   * one scene"): the ballot and the preview, each laid out once at its own
+   * width; the row's position decides how much of each shows. Only the card
+   * the row rests on is live: its ballot takes the keys, the question's
+   * heading and the spoken answer; every other face is display.
+   */
+  const ballotFace = (item: DeskBallot, index: number, live: boolean) => {
+    const itemTally = tallyFor(item);
     const itemMine = choices[item.id];
     const itemChosen = itemTally.segments.find((segment) => segment.id === itemMine);
     const itemCast: CastState | null =
       source === 'record' ? (record.states[item.id] ?? null) : null;
     const itemLeft = formatTimeLeft(item.endDate, now, locale);
     return (
-      <div key={item.id} className={styles.spot} data-spot={index} data-current="true">
-        <article className={styles.ballot} data-revealed={itemMine !== undefined}>
-          <p className={styles.where}>
-            <span className={styles.place}>{item.place}</span>
-            {item.stage ? <span>{copy.stages[item.stage]}</span> : null}
-            {itemLeft ? <span>{copy.closes(itemLeft)}</span> : null}
-            <span className={styles.whereAt}>{copy.position(index + 1, inScope.length)}</span>
-          </p>
+      <article
+        className={styles.ballot}
+        data-revealed={itemMine !== undefined}
+        inert={!live}
+        aria-hidden={live ? undefined : true}
+      >
+        <p className={styles.where}>
+          <span className={styles.place}>{item.place}</span>
+          {item.stage ? <span>{copy.stages[item.stage]}</span> : null}
+          {itemLeft ? <span>{copy.closes(itemLeft)}</span> : null}
+          <span className={styles.whereAt}>{copy.position(index + 1, inScope.length)}</span>
+        </p>
+        {live ? (
           <h1 id="desk-question" ref={question} tabIndex={-1} className={styles.question}>
             {item.title}
           </h1>
-          {item.brief ? <p className={styles.brief}>{item.brief}</p> : null}
+        ) : (
+          <p className={styles.question}>{item.title}</p>
+        )}
+        {item.brief ? <p className={styles.brief}>{item.brief}</p> : null}
 
-          <div className={styles.console} role="group" aria-label={copy.answersLabel}>
-            {itemTally.segments.map((segment) => (
-              <button
-                key={segment.id}
-                type="button"
-                className={`${styles.key} ${palette.tone}`}
-                data-tone={toneOf(segment.position)}
-                aria-pressed={itemMine === segment.id}
-                disabled={itemCast === 'casting' || itemCast === 'recorded'}
-                onClick={() => {
-                  choose(item.id, segment.id);
-                }}
-              >
-                <span className={styles.lamp} aria-hidden="true" />
-                <span>{segment.label}</span>
-                {itemMine !== undefined ? (
-                  <span className={styles.keyShare}>{segment.percent}%</span>
-                ) : null}
-              </button>
-            ))}
-          </div>
-
-          <div className={styles.after}>
-            <div className={styles.afterText} aria-live="polite">
-              {itemChosen ? (
-                <AfterAnswer
-                  source={source}
-                  state={itemCast}
-                  label={itemChosen.label}
-                  percent={itemChosen.percent}
-                  message={record.messages[item.id]}
-                  signedIn={record.signedIn}
-                  signIn={signIn}
-                  locale={locale}
-                />
+        <div className={styles.console} role="group" aria-label={copy.answersLabel}>
+          {itemTally.segments.map((segment) => (
+            <button
+              key={segment.id}
+              type="button"
+              className={`${styles.key} ${palette.tone}`}
+              data-tone={toneOf(segment.position)}
+              aria-pressed={itemMine === segment.id}
+              disabled={itemCast === 'casting' || itemCast === 'recorded'}
+              onClick={() => {
+                choose(item.id, segment.id);
+              }}
+            >
+              <span className={styles.lamp} aria-hidden="true" />
+              <span>{segment.label}</span>
+              {itemMine !== undefined ? (
+                <span className={styles.keyShare}>{segment.percent}%</span>
               ) : null}
-            </div>
-            {itemChosen && inScope.length > 1 ? (
-              <button type="button" className={styles.next} onClick={nextUnanswered}>
-                {copy.next}
-                <span aria-hidden="true">{rtl ? '←' : '→'}</span>
-              </button>
+            </button>
+          ))}
+        </div>
+
+        <div className={styles.after}>
+          <div className={styles.afterText} aria-live={live ? 'polite' : undefined}>
+            {itemChosen ? (
+              <AfterAnswer
+                source={source}
+                state={itemCast}
+                label={itemChosen.label}
+                percent={itemChosen.percent}
+                message={record.messages[item.id]}
+                signedIn={record.signedIn}
+                signIn={signIn}
+                locale={locale}
+              />
             ) : null}
           </div>
-        </article>
+          {live && itemChosen && inScope.length > 1 ? (
+            <button type="button" className={styles.next} onClick={nextUnanswered}>
+              {copy.next}
+              <span aria-hidden="true">{rtl ? '←' : '→'}</span>
+            </button>
+          ) : null}
+        </div>
+      </article>
+    );
+  };
+
+  const card = (item: DeskBallot, index: number) => {
+    const live = index === current;
+    return (
+      <div
+        key={item.id}
+        className={styles.spot}
+        data-spot={index}
+        data-current={live ? 'true' : undefined}
+        aria-hidden={live ? undefined : 'true'}
+      >
+        {ballotFace(item, index, live)}
+        <Teaser
+          ballot={item}
+          tally={tallyFor(item)}
+          answered={choices[item.id] !== undefined}
+          locale={locale}
+        />
       </div>
     );
   };
@@ -510,7 +533,7 @@ function Teaser({
 }) {
   const copy = VOTE_DESK_COPY[locale];
   return (
-    <div className={styles.teaser}>
+    <div className={styles.teaser} aria-hidden="true">
       <span className={styles.teaserPlace}>{ballot.place}</span>
       <span className={styles.teaserTitle}>{ballot.title}</span>
       <span className={styles.teaserMeta}>

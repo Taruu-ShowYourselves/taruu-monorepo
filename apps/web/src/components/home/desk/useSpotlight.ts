@@ -10,16 +10,21 @@ import {
   type PointerEvent,
   type RefObject,
 } from 'react';
-import { press } from '@sync/design-tokens';
 import { useMotionPreferred } from '@/components/press/bento/motion';
 import { CARD_DETENTS, sidewaysWheel } from '@/components/press/sections/sidewaysWheel';
 import {
+  coastOf,
+  facesAt,
   frameAt,
   framesFor,
   ringDistance,
   ringIndex,
   settleAt,
   speedOf,
+  springAt,
+  springRate,
+  springRests,
+  withoutOvershoot,
   type PointerSample,
   type SpotlightFrames,
 } from './spotlight';
@@ -28,9 +33,21 @@ import {
 const DRAG_PX = 48;
 /** Pointer readings a drag keeps: enough for its newest speed. */
 const DRAG_SAMPLES = 32;
-/** The glide to a settled step: the press reveal, eased out. */
-const GLIDE_MS = press.motion.durationRevealMs;
-const easeOut = (t: number): number => 1 - (1 - t) ** 3;
+/** The motion tokens the row moves by (DESIGN_TOKENS §6): a slide between slots is a scene, a face changing in place a swap. */
+const SCENE = '--uxy-motion-duration-scene';
+const SWAP = '--uxy-motion-duration-swap';
+const MS_PER_S = 1000;
+
+/** A motion token's duration in ms as the page resolves it: the reduced set's 0 included. */
+const durationOf = (element: Element, name: string): number => {
+  const value = getComputedStyle(element).getPropertyValue(name).trim();
+  const amount = parseFloat(value);
+  if (!Number.isFinite(amount)) return 0;
+  return value.endsWith('ms') ? amount : value.endsWith('s') ? amount * MS_PER_S : amount;
+};
+
+/** Where the glide counts as landed: half a device pixel from its mark. */
+const LANDED_DEVICE_PX = 0.5;
 
 interface Drag {
   readonly x0: number;
@@ -91,7 +108,15 @@ export function useSpotlight(
   const heldHeight = useRef<number | null>(null);
   const picked = useRef(onPick);
   picked.current = onPick;
+  /** Where the row is heading: its mark while it glides, so steps taken mid-glide add up. */
+  const target = useRef(0);
+  /** The scene and swap durations, read off the page when the row is measured and when it moves. */
+  const timing = useRef({ scene: 0, swap: 0 });
+  /** The ballot the row last came to rest on: the one live card. */
   const [current, setCurrent] = useState(0);
+  const landed = useRef(0);
+  /** Set while the row waits for a newly landed ballot to go live before it lets go. */
+  const releasing = useRef(false);
   const [ready, setReady] = useState(false);
 
   /** Places every card from its distance to the row's position. */
@@ -100,6 +125,9 @@ export function useSpotlight(
     const measured = frames.current;
     if (!element || !measured || count === 0) return;
     const ahead = rtl ? -1 : 1;
+    const { scene, swap } = timing.current;
+    const band = still || scene <= 0 ? 0 : Math.min(1, swap / scene);
+    const ballotWidth = measured.slots[measured.reach]?.width ?? 0;
     for (const card of element.querySelectorAll<HTMLElement>('[data-spot]')) {
       const distance = ringDistance(Number(card.dataset.spot), position.current, count);
       const frame = frameAt(distance, measured);
@@ -107,33 +135,59 @@ export function useSpotlight(
       card.style.setProperty('--w', `${frame.width}px`);
       card.style.setProperty('--depth', String(frame.depth));
       card.style.setProperty('--presence', String(frame.presence));
+      const faces = facesAt(distance, band);
+      card.style.setProperty('--ballot-face', String(faces.ballot));
+      card.style.setProperty('--preview-face', String(faces.preview));
+      // The ballot face shrinks with a card narrower than it, never cut by its edge.
+      card.style.setProperty(
+        '--ballot-scale',
+        String(ballotWidth > 0 ? Math.min(1, frame.width / ballotWidth) : 1)
+      );
       card.style.zIndex = String(count - Math.round(Math.abs(distance)));
       card.dataset.hidden = frame.presence > 0 ? 'false' : 'true';
     }
-    const middle = ringIndex(position.current, count);
-    setCurrent((was) => (was === middle ? was : middle));
-  }, [count, rtl]);
+  }, [count, rtl, still]);
 
-  const stop = () => {
+  /** Reads the motion tokens off the page: they change with the reduced set. */
+  const timingOf = useCallback(() => {
+    const element = row.current;
+    if (element) timing.current = { scene: durationOf(element, SCENE), swap: durationOf(element, SWAP) };
+    return timing.current;
+  }, []);
+
+  /**
+   * The glide's spring for the row as measured: a one-step move from rest
+   * lands within half a device pixel in a scene; none where motion is
+   * unwanted or the scene is 0 (the reduced set).
+   */
+  const springOf = useCallback((): { readonly rate: number; readonly tolerance: number } | null => {
+    const measured = frames.current;
+    const { scene } = timingOf();
+    if (still || scene <= 0 || !measured || measured.pitch <= 0) return null;
+    const tolerance = LANDED_DEVICE_PX / ((window.devicePixelRatio || 1) * measured.pitch);
+    return { rate: springRate(scene, tolerance), tolerance };
+  }, [still, timingOf]);
+
+  const stop = useCallback(() => {
     if (glide.current !== null) cancelAnimationFrame(glide.current);
     glide.current = null;
-  };
+  }, []);
 
   /**
    * Holds the row at its height while the cards move: a card reflows as it
    * slides between slots, and a row that followed it would shake the page
    * below on every frame.
    */
-  const hold = () => {
+  const hold = useCallback(() => {
     const element = row.current;
     if (!element || heldHeight.current !== null) return;
     delete element.dataset.settling;
     heldHeight.current = element.offsetHeight;
     element.style.blockSize = `${heldHeight.current}px`;
-    // The cards leave the flow while they move (VoteDesk.module.css): one in
-    // flight rewraps every frame and must not stretch the others with it.
+    // The cards leave the flow while they move (VoteDesk.module.css): the
+    // live ballot stands over the others, none of them sizing the row.
     element.dataset.moving = 'true';
-  };
+  }, []);
 
   /**
    * Lets the row take the settled ballot's height: one eased step (the
@@ -161,29 +215,69 @@ export function useSpotlight(
     element.addEventListener('transitionend', done);
   }, [still]);
 
-  /** Moves the row's position to `target`, gliding unless motion is unwanted. */
+  /**
+   * The row has come to rest on its mark: that ballot goes live. A focus
+   * left inside the row's outgoing ballot (which turns inert) goes to the
+   * new one's question, as a press would take it.
+   */
+  const land = useCallback(() => {
+    const index = ringIndex(target.current, count);
+    if (index === landed.current) {
+      letGo();
+      return;
+    }
+    const element = row.current;
+    const active = document.activeElement;
+    if (element && active && active !== element && element.contains(active)) picked.current();
+    landed.current = index;
+    // The row lets go once the new ballot is live (the layout effect below):
+    // released before, the outgoing ballot would stand in flow for a frame
+    // at its new slot and size the row.
+    releasing.current = true;
+    setCurrent(index);
+  }, [count, letGo]);
+
+  useLayoutEffect(() => {
+    if (!releasing.current) return;
+    releasing.current = false;
+    letGo();
+  }, [current, letGo]);
+
+  /**
+   * Moves the row to `to` on the spring (docs/HOME_VOTE_DESK.md "The cards
+   * move as one scene"): from the speed it is handed - a release's, so the
+   * glide goes on at the finger's pace - or, for a press, a key or a wheel
+   * step (`'launch'`), at the fastest start that never passes the mark, which
+   * eases out. Lands at once where motion is unwanted.
+   */
   const settle = useCallback(
-    (target: number) => {
+    (to: number, start: number | 'launch') => {
       stop();
       hold();
-      if (still) {
-        position.current = target;
+      target.current = to;
+      const spring = springOf();
+      if (!spring) {
+        position.current = to;
         paint();
-        letGo();
+        land();
         return;
       }
-      const from = position.current;
-      const start = performance.now();
+      const { rate, tolerance } = spring;
+      const offset = position.current - to;
+      const launch = start === 'launch' ? -rate * offset : withoutOvershoot(offset, start, rate);
+      const began = performance.now();
       const step = (now: number) => {
-        const t = Math.min(1, (now - start) / GLIDE_MS);
-        position.current = from + (target - from) * easeOut(t);
+        // A frame's time can precede the glide's start by a little: it starts at 0.
+        const state = springAt(offset, launch, rate, Math.max(0, now - began));
+        const rests = springRests(state, rate, tolerance);
+        position.current = rests ? to : to + state.offset;
         paint();
-        glide.current = t < 1 ? requestAnimationFrame(step) : null;
-        if (t >= 1) letGo();
+        glide.current = rests ? null : requestAnimationFrame(step);
+        if (rests) land();
       };
       glide.current = requestAnimationFrame(step);
     },
-    [letGo, paint, still]
+    [hold, land, paint, springOf, stop]
   );
 
   // Measured once mounted and again whenever the row's width changes.
@@ -197,6 +291,11 @@ export function useSpotlight(
       // The sizer stands at the ballot's slot width (VoteDesk.module.css .sizer).
       const ballot = measured.slots[measured.reach];
       element.style.setProperty('--ballot-w', `${ballot ? ballot.width : element.clientWidth}px`);
+      // A preview is laid out once, at the narrowest slot a preview stands in.
+      const previews = measured.slots.filter((_, index) => index !== measured.reach);
+      const preview = previews.length > 0 ? Math.min(...previews.map((slot) => slot.width)) : 0;
+      element.style.setProperty('--preview-w', `${preview || element.clientWidth}px`);
+      timingOf();
       paint();
       setReady(true);
     };
@@ -204,7 +303,7 @@ export function useSpotlight(
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [paint]);
+  }, [paint, timingOf]);
 
   // A new scope's ballots start at the first, the row at its own height.
   useLayoutEffect(() => {
@@ -216,20 +315,32 @@ export function useSpotlight(
       delete row.current.dataset.moving;
     }
     position.current = 0;
+    target.current = 0;
+    landed.current = 0;
+    releasing.current = false;
+    setCurrent(0);
     paint();
-  }, [count, start, paint]);
+  }, [count, start, paint, stop]);
 
-  useEffect(() => stop, []);
+  useEffect(() => stop, [stop]);
 
+  /** Where a new step starts from: the mark while the row glides, so quick steps add up. */
+  const base = useCallback(
+    () => (glide.current !== null ? target.current : Math.round(position.current)),
+    []
+  );
   const goTo = useCallback(
-    (index: number) => settle(position.current + ringDistance(index, position.current, count)),
-    [count, settle]
+    (index: number) => {
+      const from = base();
+      settle(from + ringDistance(index, from, count), 'launch');
+    },
+    [base, count, settle]
   );
   const move = useCallback(
     (step: 1 | -1) => {
-      if (count > 1) settle(Math.round(position.current) + step);
+      if (count > 1) settle(base() + step, 'launch');
     },
-    [count, settle]
+    [base, count, settle]
   );
   const moveRef = useRef(move);
   moveRef.current = move;
@@ -303,13 +414,15 @@ export function useSpotlight(
       if (!held?.held || !measured) return;
       dragged.current = true;
       const speed = ((rtl ? 1 : -1) * speedOf(held.samples)) / measured.pitch;
-      settle(settleAt(position.current, speed, GLIDE_MS, held.from, count));
+      const spring = springOf();
+      const coast = spring ? coastOf(speed, spring.rate) : 0;
+      settle(settleAt(position.current, coast, held.from, count), speed);
     },
     onPointerCancel: (event) => {
       const held = drag.current;
       drag.current = null;
       delete event.currentTarget.dataset.dragging;
-      if (held?.held) settle(Math.round(position.current));
+      if (held?.held) settle(Math.round(position.current), 0);
     },
     onClickCapture: (event) => {
       if (!dragged.current) return;

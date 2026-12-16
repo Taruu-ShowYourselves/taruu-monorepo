@@ -141,18 +141,96 @@ export function speedOf(samples: readonly PointerSample[]): number {
 
 /**
  * Where a released row settles: the whole step nearest where its speed
- * would carry it (`speed` in steps per ms, thrown for `throwMs`), at most
- * half way round the ring from where the drag began, so a fling keeps its
+ * coasts (`coast`, in steps: `coastOf` on the glide's spring), at most half
+ * way round the ring from where the drag began, so a fling keeps its
  * direction.
  */
-export function settleAt(
-  position: number,
-  speed: number,
-  throwMs: number,
-  from: number,
-  count: number
-): number {
+export function settleAt(position: number, coast: number, from: number, count: number): number {
   const reach = Math.max(1, Math.floor((count - 1) / 2));
-  const target = Math.round(position + speed * throwMs);
+  const target = Math.round(position + coast);
   return Math.min(from + reach, Math.max(from - reach, target));
+}
+
+/**
+ * The glide's spring (docs/HOME_VOTE_DESK.md "The cards move as one
+ * scene"): critically damped, so it starts at whatever speed the motion
+ * already has and lands without passing its mark. Distances in steps,
+ * times in ms.
+ */
+export interface SpringState {
+  /** Steps still to go, signed: the position less the target. */
+  readonly offset: number;
+  /** Steps per ms, signed like the offset. */
+  readonly velocity: number;
+}
+
+/**
+ * The rate at which a move of one step from rest lands within `tolerance`
+ * steps of its mark in `durationMs`: u = rate x duration solves
+ * (1 + u) e^-u = tolerance (Newton; the left side falls monotonically for
+ * u > 0). `tolerance` lies in (0, 1).
+ */
+export function springRate(durationMs: number, tolerance: number): number {
+  let u = 1;
+  for (let round = 0; round < 64; round += 1) {
+    const decay = Math.exp(-u);
+    const next = u - ((1 + u) * decay - tolerance) / (-u * decay);
+    if (!Number.isFinite(next) || Math.abs(next - u) < 1e-9) break;
+    u = Math.max(next, Number.EPSILON);
+  }
+  return u / durationMs;
+}
+
+/** Where the spring stands `t` ms after it leaves `offset` at `velocity`. */
+export function springAt(offset: number, velocity: number, rate: number, t: number): SpringState {
+  const lead = velocity + rate * offset;
+  const decay = Math.exp(-rate * t);
+  const along = offset + lead * t;
+  return { offset: along * decay, velocity: (lead - rate * along) * decay };
+}
+
+/**
+ * The start velocity kept, short of one that would carry the spring past
+ * its mark: toward the mark it may be at most `rate x offset` fast.
+ */
+export const withoutOvershoot = (offset: number, velocity: number, rate: number): number =>
+  offset > 0
+    ? Math.max(velocity, -rate * offset)
+    : offset < 0
+      ? Math.min(velocity, -rate * offset)
+      : velocity;
+
+/** Whether the spring has come to rest: within `tolerance` and too slow to leave it in its own time. */
+export const springRests = (state: SpringState, rate: number, tolerance: number): boolean =>
+  Math.abs(state.offset) <= tolerance && Math.abs(state.velocity) <= tolerance * rate;
+
+/** How far a speed coasts on the spring before it is spent: velocity / rate, in steps. */
+export const coastOf = (velocity: number, rate: number): number => velocity / rate;
+
+/** How much of each face a card shows: its ballot and its preview, 0-1. */
+export interface FaceShares {
+  readonly ballot: number;
+  readonly preview: number;
+}
+
+const smooth = (x: number): number => {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * The faces a card shows `distance` steps from the middle: its ballot near
+ * the middle, its preview away from it. They trade through the half step,
+ * one fading out before the other fades in, over `band` of a step (the
+ * swap's share of the scene: a face changes in the time a value changes in
+ * place); with no band they trade at once.
+ */
+export function facesAt(distance: number, band: number): FaceShares {
+  const away = Math.abs(distance);
+  if (band <= 0) return away < 0.5 ? { ballot: 1, preview: 0 } : { ballot: 0, preview: 1 };
+  const half = band / 2;
+  return {
+    ballot: 1 - smooth((away - (0.5 - half)) / half),
+    preview: smooth((away - 0.5) / half),
+  };
 }

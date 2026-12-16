@@ -213,10 +213,35 @@ on a phone the ballot and its keys fill that screen and the ground follows.
   question and brief at their full clamps, so every ballot fits it and
   landing on another moves nothing below. Teasers always, and every card
   while the row moves (a drag, a fling, a glide), stand out of flow,
-  stretched to the row and inset by depth, and a card in flight clips what
-  its narrowing width pushes past it; the row holds its height until the
-  move settles. The ballot at rest stays in flow, so an answer that grows it
-  still grows the row, eased in one step (at once where motion is unwanted).
+  stretched to the row and inset by depth; the row holds its height until
+  the move settles. The ballot at rest stays in flow, so an answer that
+  grows it still grows the row, eased in one step (at once where motion is
+  unwanted).
+- **The cards move as one scene.** Motion never lays text out again. A card
+  is a surface (its background, hairline edge and lift) carrying two faces,
+  its ballot and its preview, each laid out once at its own width - the
+  ballot's slot, and the narrowest slot a preview stands in - and stood in
+  the card's middle; as the row slides, only the card's place, its
+  out-of-flow box and its shade change, and the card clips its faces to its
+  corners, so no line rewraps and no title jumps. The faces trade by
+  position, not by a clock: a card shows its ballot near the middle and its
+  preview away from it, one fading out before the other fades in across
+  the half step, over the swap's share of the scene
+  (`--uxy-motion-duration-swap` / `-scene`, a third of a step), so a finger
+  that stops or turns back holds or reverses the trade with it. The row
+  glides on a critically damped spring, never passing its mark: a release
+  goes on at the finger's own speed and coasts as far as that speed carries
+  on the spring; a press, a key, "next" or a wheel step launches at the
+  fastest start that cannot overshoot, which eases out; a step taken
+  mid-glide counts from where the row is heading, so two quick steps move
+  two ballots. One step from rest lands within half a device pixel in
+  `--uxy-motion-duration-scene`, read from the page, so the reduced set
+  (which zeroes it) lands at once. A card becomes live only when the row
+  comes to rest on it: then its ballot takes the keys, the question's
+  heading and the spoken answer, the ground and the focus stage follow it,
+  and a ballot reached by a press, a key or "next" takes focus at its
+  question; a focus left inside the outgoing ballot goes to the new one's
+  question. Every other face is display (inert, hidden from the reader).
 - **The live figure in the bar.** The desk's figure - today's votes, the
   demo's mark - prints in the quiet bar beside the app icon (`BarSlot`: the
   chrome holds the slot, the bar mounts it, the desk fills it), and the
