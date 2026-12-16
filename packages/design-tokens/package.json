@@ -9,13 +9,35 @@
     "./colors": "./src/colors.ts",
     "./typography": "./src/typography.ts",
     "./spacing": "./src/spacing.ts",
-    "./animations": "./src/animations.ts"
+    "./animations": "./src/animations.ts",
+    "./uxy": "./src/uxy/index.ts",
+    "./uxy.css": "./generated/uxy.css",
+    "./uxy.js": {
+      "types": "./generated/uxy.d.ts",
+      "default": "./generated/uxy.js"
+    },
+    "./uxy.native": {
+      "types": "./generated/uxy.native.d.cts",
+      "default": "./generated/uxy.native.cjs"
+    },
+    "./uxy.tokens.json": "./generated/uxy.tokens.json",
+    "./uxy.resolver.json": "./generated/uxy.resolver.json"
   },
   "scripts": {
     "build": "tsc --noEmit",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "tokens": "tsx scripts/tokens.ts",
+    "test": "vitest run"
   },
   "devDependencies": {
-    "typescript": "^5.7.0"
+    "@terrazzo/cli": "2.11.0",
+    "@terrazzo/parser": "2.11.0",
+    "@terrazzo/plugin-css": "2.11.0",
+    "@terrazzo/plugin-js": "2.11.0",
+    "@types/node": "^22",
+    "colorjs.io": "^0.7.1",
+    "tsx": "^4",
+    "typescript": "^5.7.0",
+    "vitest": "^1.6.0"
   }
 }
