@@ -34,6 +34,9 @@ generated/uxy.resolver.json     DTCG resolver: set base + modifiers theme{light,
 generated/uxy.css               --uxy-* custom properties; light on :root, dark on
                                 [data-theme=dark] and on prefers-color-scheme: dark unless [data-theme=light];
                                 reduced on prefers-reduced-motion: reduce
+generated/uxy.tailwind.css      Tailwind v4 bridge: @theme inline onto --uxy-* (bg-surface-raised,
+                                rounded-card, shadow-float, p-pad-card, text-body, ease-out, thumb:);
+                                breakpoints literal, numbered spacing = multiples of the 4 px base
 generated/uxy.js + uxy.d.ts     typed tokens for JS/TS (every resolver permutation)
 generated/uxy.native.cjs        require()-able { light, dark, reduced }: React Native numbers
                                 (px at 16 px/rem, dp on device), #rrggbb(aa), RN 0.76 boxShadow
@@ -49,7 +52,8 @@ Code: `src/uxy/` — `color.ts` (OKLCH, 8-bit paint, WCAG contrast, lightness se
 `palette.ts` (surfaces, inks, roles, scrim), `depth.ts` (shadow ladder), `scale.ts`
 (space, type, nested radius), `derive.ts` (seed → DTCG trees + resolver), `css.ts`
 (prefix, fluid `clamp()`), `native.ts` (Terrazzo plugin for the native module),
-`policy.ts` (§5). `scripts/tokens.ts` runs derive then Terrazzo (`terrazzo.config.mts`).
+`tailwind.ts` (Terrazzo plugin for the v4 bridge), `policy.ts` (§5). `scripts/tokens.ts`
+runs derive then Terrazzo (`terrazzo.config.mts`).
 
 Tooling choice: Terrazzo is DTCG 2025.10 native, documents the resolver to CSS
 workflow (permutations), and lints contrast pairs and descriptions. Style Dictionary 5.8
@@ -315,6 +319,8 @@ in its seed with its reason.
 - B1 A second brand fixture (a different accent, ink hue and night ground) derives,
   and C1-C3 and E1 hold for it.
 - N1 `generated/uxy.native.cjs` loads with `require()` and gives numbers.
+- W1 The Tailwind v4 bridge compiles with Tailwind's own `compile()`; every property it
+  reads is defined by `uxy.css`; its utilities resolve to `--uxy-*`.
 
 ## 9. Sequencing
 
@@ -322,8 +328,9 @@ in its seed with its reason.
 2. Taruu mobile: the NativeWind config reads `@sync/design-tokens/uxy.native` for
    `min-h-tap`/`min-w-tap`, the radius family and motion durations and easings (first
    real consumer, this change).
-3. A Tailwind v4 `@theme inline` bridge (`uxy.tailwind.css`) for the products on
-   Tailwind v4 (Beneath, bento-lab).
+3. Products on Tailwind v4 (Beneath, bento-lab) import `uxy.css` then
+   `uxy.tailwind.css` after `tailwindcss` (this change ships the bridge; a compile test
+   holds it).
 4. Taruu web: import `uxy.css` beside the current tokens; move components role by role
    onto `--uxy-*`; then retire the legacy `colors`/`animations` exports (their `#000`
    shadows and bounce/elastic easings break reels 00 and 40).

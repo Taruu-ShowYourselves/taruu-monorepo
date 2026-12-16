@@ -10,6 +10,7 @@ import css from '@terrazzo/plugin-css';
 import js from '@terrazzo/plugin-js';
 
 import { nativePlugin } from './src/uxy/native';
+import { tailwindBridge } from './src/uxy/tailwind';
 import { cssVariable, fluidValue } from './src/uxy/css';
 
 const out = process.env.UXY_OUT ?? join(import.meta.dirname, 'generated');
@@ -38,7 +39,7 @@ export default defineConfig({
       variableName: cssVariable,
       transform: fluidValue,
       permutations: [
-        { input: {}, prepare: (body) => `:root {\n  ${body}\n}` },
+        { input: {}, prepare: (body) => `:root {\n  color-scheme: light;\n  ${body}\n}` },
         {
           input: { theme: 'dark' },
           include: DARK,
@@ -54,6 +55,7 @@ export default defineConfig({
       ],
     }),
     js({ filename: 'uxy.js' }),
+    tailwindBridge(),
     nativePlugin({
       permutations: {
         light: { theme: 'light', motion: 'full' },

@@ -3,6 +3,7 @@
  * ------------------------------------------- */
 
 :root {
+  color-scheme: light;
   /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
   --uxy-color-action-danger-fill: #dc2626;
   /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As text. */

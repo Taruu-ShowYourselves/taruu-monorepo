@@ -418,6 +418,9 @@ importers:
       colorjs.io:
         specifier: ^0.7.1
         version: 0.7.1
+      tailwindcss:
+        specifier: 4.3.3
+        version: 4.3.3
       tsx:
         specifier: ^4
         version: 4.23.16

@@ -8,9 +8,12 @@ export const PREFIX = 'uxy';
 
 const kebab = (s: string): string => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 
+/** A token path in kebab case: `motion.ease.inOut` → `motion-ease-in-out`. */
+export const kebabPath = (id: string): string => id.split('.').map(kebab).join('-');
+
 /** `color.surface.raised` → `--uxy-color-surface-raised`. */
 export const cssVariable = (token: Pick<TokenNormalized, 'id'>): string =>
-  `--${PREFIX}-${token.id.split('.').map(kebab).join('-')}`;
+  `--${PREFIX}-${kebabPath(token.id)}`;
 
 interface Fluid {
   readonly min: number;
