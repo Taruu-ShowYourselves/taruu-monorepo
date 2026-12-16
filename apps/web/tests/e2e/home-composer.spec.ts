@@ -90,12 +90,10 @@ test.describe('C1 the catalogue', () => {
     expect(warnings).toEqual([]);
   });
 
-  test('the gate stands down on a preview that does not print the locality desk', async ({
-    page,
-  }) => {
+  test('no locality dialog opens over a preview by itself', async ({ page }) => {
     await page.goto('/compose/preview?s=claim', { waitUntil: 'domcontentloaded' });
     await expect.poll(() => printed(page)).toEqual(['claim']);
-    await expect(page.locator('[aria-labelledby="geogate-headline"]')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 });
 

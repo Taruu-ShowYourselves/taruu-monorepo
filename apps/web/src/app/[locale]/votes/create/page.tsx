@@ -21,6 +21,7 @@ import { FlowLoading } from '@/components/press/act/ActTiles';
 import { PROPOSAL_STATUS_LABELS_HE } from '@/components/space-admin/proposalStatusLabels';
 import { useAuth } from '@/providers/AuthProvider';
 import type { Locale } from '@/lib/i18n';
+import { requestLocality } from '@/lib/locality';
 import { easings } from '@sync/design-tokens/animations';
 import act from '@/components/press/act/Act.module.css';
 import styles from './page.module.css';
@@ -94,12 +95,14 @@ export default function CreateVotePage() {
 
   /* Switching to the Knesset pre-sets the classic national ballot - for,
      against, abstain - but only over untouched options: typed answers are
-     the proposer's, not the form's. */
+     the proposer's, not the form's. Switching back to the town asks for it
+     where it is not known yet. */
   const pickScope = (next: 'municipal' | 'knesset') => {
     setScope(next);
     if (next === 'knesset' && options.every((option) => !option.trim())) {
       setOptions(['בעד', 'נגד', 'נמנע']);
     }
+    if (next === 'municipal' && scope !== 'municipal') requestLocality();
   };
 
   const filledOptions = options.filter((o) => o.trim());

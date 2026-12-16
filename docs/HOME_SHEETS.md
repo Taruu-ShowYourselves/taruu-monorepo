@@ -532,9 +532,10 @@ next.
 - Whether the Knesset's and the councils' plates are the right fields
   for the board's slabs is the owner's call.
 - The home does not print the locality desk, so a reader with no town is
-  asked by the site's GeoGate modal there, as on any page without the
-  desk. Whether the home asks in its own flow again (the desk, or the
-  board's town finder) is the owner's call.
+  asked by the site's locality dialog as they move into a municipal scope
+  (docs/SITE_BENTO.md §3.1), as on any page without the desk. Whether the
+  home asks in its own flow again (the desk, or the board's town finder)
+  is the owner's call.
 - The canvas composes its own page (`HOME_SECTIONS`): the desks the home
   does not print, and no board. Whether it follows the home's running
   order (its page then `sectionsOf(RUNNING_ORDERS.home)`, its board sheet

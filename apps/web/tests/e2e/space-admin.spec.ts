@@ -186,19 +186,19 @@ test.describe('space-admin evidence frames (issue #75)', () => {
     await signIn(page, baseURL!);
 
     /**
-     * The site-wide `GeoGate` is a modal that asks a reader which town they
-     * are in, and it opens for anyone with no stored locality. It is rendered
-     * by `[locale]/layout.tsx`, so it sits over the space-admin console too and
-     * would both intercept every click and appear in every frame.
+     * The site-wide `GeoGate` is a dialog that asks a reader which town they
+     * are in. It opens only when a municipal switch asks for the town and the
+     * town is not known, but it is rendered by `[locale]/layout.tsx` on every
+     * route, the space-admin console included.
      *
      * Storing a locality is what a returning reader already has, so setting it
      * here reproduces the ordinary state rather than suppressing a component.
      *
-     * Worth knowing while reading this: the gate's own escape hatch is
-     * `isAuthenticated` from the CLIENT auth store, which is populated by the
-     * sign-in flow — not by the httpOnly session cookie. A session minted the
-     * way this spec mints one is authenticated to the server and anonymous to
-     * that store, which is why the cookie alone does not close the gate.
+     * Worth knowing while reading this: a signed-in reader's town is read from
+     * the CLIENT auth store's profile, which is populated by the sign-in flow,
+     * not by the httpOnly session cookie. A session minted the way this spec
+     * mints one is authenticated to the server and anonymous to that store,
+     * so the stored locality is what tells the gate the town is known.
      */
     await page.addInitScript(() => {
       window.localStorage.setItem('taruu.municipality', 'קריית טבעון');

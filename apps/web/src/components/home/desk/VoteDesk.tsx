@@ -43,6 +43,7 @@ import { useDeskCast, type CastState } from '@/hooks/useDeskCast';
 import { useDeskDemo } from '@/hooks/useDeskDemo';
 import { useLiveTallies } from '@/hooks/useLiveTallies';
 import { localePrefix, type Locale } from '@/lib/i18n';
+import { requestLocality } from '@/lib/locality';
 import {
   DESK_QUERY_FLAG,
   deskSourceOf,
@@ -370,6 +371,7 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
               className={styles.scope}
               onClick={() => {
                 setScope(item);
+                if (item === 'municipal' && shownScope !== item) requestLocality();
               }}
             >
               {copy.scopes[item]}
@@ -417,6 +419,7 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
                     className={styles.next}
                     onClick={() => {
                       setScope(elsewhere);
+                      if (elsewhere === 'municipal') requestLocality();
                     }}
                   >
                     {copy.emptySwitch(copy.scopes[elsewhere])}

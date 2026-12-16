@@ -70,6 +70,48 @@ the hero and by the map desk.
 - The wireframe print never moves geometry: edges are inset rings, and
   numbers are absolutely placed.
 
+### 3.1 The locality gate
+
+The site asks a visitor's town in one place, at the moment it matters: as
+they move into a municipal scope. `GeoGate` is the site's locality dialog,
+mounted once inside the stage by `app/[locale]/layout.tsx`, so it portals
+there and prints with the stage. Nothing opens on load.
+
+- **The request.** A municipal switch calls `requestLocality()`
+  (`@sync/civic/locality`) as it moves the visitor into a municipal scope.
+  The switch happens at once; the dialog is an offer, never a gate on the
+  switch. `requestLocality` answers `true` without asking when the town is
+  stored on the device or the session said "not now"; otherwise it sends
+  the cancelable `LOCALITY_REQUEST_EVENT` and answers whether a listener
+  already knew the town. The dialog cancels it for a signed-in reader whose
+  profile names a town, holds it while the session is still being read,
+  leaves it to the page where the page prints its own locality desk
+  (`[data-locality-gate]`), and otherwise opens.
+- **The switches.** The vote desk's scope, when it moves to the municipal
+  ballots, and its empty desk's way there; the desk tabs' local edition
+  (`useDeskTabs`); the mandate's municipal tab; the votes index, from the
+  nationwide edition into a town's; the proposal form's municipal scope.
+- **The answer.** Choosing a town stores it (`setStoredMunicipality`), which
+  broadcasts `LOCALITY_EVENT` to every surface that follows the town.
+  Escape, the overlay and "not now" stand the dialog down for the browser
+  session (`LOCALITY_DISMISS_KEY`), so it asks at most once a session.
+- **The sheet.** The press dialog's `ask` fit
+  (`components/uikit/dialog.module.css`): centred and as wide as it reads on
+  a desk, a sheet rising from the foot of the screen on a phone; the paper
+  box, the sheet's corner, a hairline and the float's lift; no entrance
+  under reduced motion. Inside, one column of the kit: a kicker and the
+  title in the display face, one line on why and where the answer is kept,
+  the locate (the one filled action), the town field with the towns as
+  suggestions, the largest towns as picks, and a quiet "not now". A located
+  town is never committed by itself: the sheet asks to confirm it, the yes
+  filled and the no quiet.
+- **Focus.** The dialog takes focus as it opens, holds it, and gives it back
+  to the control that asked; the page behind it is hidden from assistive
+  technology and holds still (`useLockPageScroll`).
+- **Words.** `packages/civic/src/press/GeoGate.copy.ts`; the words it shares
+  with the locality desk (locate, confirm, the field, the errors) are the
+  desk's, read from `LocalityDesk.copy.ts`.
+
 ## 4. Home
 
 The home prints its running order (`RUNNING_ORDERS.home`,
@@ -206,3 +248,4 @@ The report is docs/SITE_BENTO_GATE.md.
 | Reviewer            | Scope                    | Date       | Outcome |
 | ------------------- | ------------------------ | ---------- | ------- |
 | codex (gpt-6-astra) | §3 kit, §4.2, §5 pages, §8 | 2026-10-07 | incorporated |
+| codex               | §3.1 the locality request: the event, its cancel, a request during the session read | 2026-12-16 | incorporated |

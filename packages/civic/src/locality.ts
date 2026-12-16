@@ -1,7 +1,8 @@
 /**
  * Device-local municipality preference - geo-first entry without an account.
  * Stored in localStorage (+ mirror cookie for future SSR use); never sent
- * anywhere by itself. Components listen for LOCALITY_EVENT to react live.
+ * anywhere by itself. Components listen for LOCALITY_EVENT to react live;
+ * a municipal switch asks for the town through `requestLocality`.
  */
 
 import { MUNICIPALITIES, MUNICIPALITY_GEO, type MunicipalityGeo } from '@sync/shared';
@@ -94,4 +95,31 @@ export function isLocalityPromptDismissed(): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * A surface asking for the visitor's town: sent as they move into a
+ * municipal scope. The site's locality dialog (GeoGate) answers it by
+ * opening; a listener that knows the town some other way (a signed-in
+ * profile's municipality) cancels it instead.
+ */
+export const LOCALITY_REQUEST_EVENT = 'taruu:locality-request';
+
+/** Whether this device has answered the question for the session: a town stored, or "not now". */
+export const isLocalityAnswered = (): boolean =>
+  getStoredMunicipality() !== null || isLocalityPromptDismissed();
+
+/**
+ * Ask for the visitor's town on their way into a municipal scope. The
+ * switch never waits for the answer: the question is an offer, and the
+ * caller moves on either way.
+ *
+ * True when no question is needed: the town is stored, the session said
+ * "not now", or a listener already knew it. False when the request went
+ * out (or, on the server, when there is no one to ask).
+ */
+export function requestLocality(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (isLocalityAnswered()) return true;
+  return !window.dispatchEvent(new CustomEvent(LOCALITY_REQUEST_EVENT, { cancelable: true }));
 }

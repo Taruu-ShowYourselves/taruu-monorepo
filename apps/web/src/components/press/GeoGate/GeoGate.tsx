@@ -1,300 +1,324 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { MUNICIPALITY_GEO, municipalityFromCoords, municipalityFromText } from '@sync/shared';
+import { GEO_GATE_COPY } from '@sync/civic/press/GeoGate.copy';
+import { LOCALITY_DESK_COPY } from '@sync/civic/press/LocalityDesk.copy';
+import { Arrow, srOnlyClass } from '@/components/press/bento/parts';
 import {
-  MUNICIPALITY_GEO,
-  municipalityFromCoords,
-  municipalityFromText,
-} from '@sync/shared';
-import { isComposePath } from '@sync/civic/press/home-running-order';
-import { NewsButton } from '@/components/press/NewsButton';
-import { useAuth } from '@/providers/AuthProvider';
+  Action,
+  Actions,
+  ctaClass,
+  Kicker,
+  Lede,
+  pillClass,
+  pillsClass,
+  searchFieldClass,
+  searchRowClass,
+  titleClass,
+} from '@/components/press/bento/type';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+} from '@/components/uikit/dialog';
+import { useLockPageScroll } from '@/hooks';
+import { chime, primeChime } from '@/lib/feedback/chime';
 import type { Locale } from '@/lib/i18n';
 import {
+  LOCALITY_REQUEST_EVENT,
+  LOCATE_OPTIONS,
   dismissLocalityPrompt,
-  getStoredMunicipality,
-  isLocalityPromptDismissed,
+  isLocalityAnswered,
+  isTown,
+  quickPicksFor,
   setStoredMunicipality,
 } from '@/lib/locality';
+import { useAuth } from '@/providers/AuthProvider';
 import styles from './GeoGate.module.css';
 
-type GateState = 'closed' | 'open' | 'locating' | 'confirm';
-
-interface GeoGateCopy {
-  kicker: string;
-  headline: string;
-  why: string;
-  confirmLede: string;
-  confirmAsk: string;
-  confirmYes: string;
-  confirmYesGlyph: string;
-  confirmNo: string;
-  locateCta: string;
-  locating: string;
-  or: string;
-  townLabel: string;
-  townPlaceholder: string;
-  openBoard: string;
-  matchPrefix: string;
-  skip: string;
-  errNoGeoSupport: string;
-  errNoMatchNearby: string;
-  errNoPermission: string;
-  errNoTextMatch: string;
-}
-
-const COPY: Record<Locale, GeoGateCopy> = {
-  he: {
-    kicker: 'מקומי קודם · LOCAL FIRST',
-    headline: 'איפה אתם גרים?',
-    why: 'תַּרְאוּ עובדת יישוב-יישוב: כל נושא, כל הצבעה וכל קופה שייכים לרשות מקומית אחת. כדי לפתוח את הלוח של היישוב שלכם אנחנו צריכים לדעת איפה אתם גרים. המיקום נשאר במכשיר שלכם בלבד, לא נשלח לשרת ולא נשמר אצלנו.',
-    confirmLede: 'זיהינו אתכם ליד:',
-    confirmAsk: 'זה היישוב שלכם?',
-    confirmYes: 'כן, פתחו את הלוח',
-    confirmYesGlyph: '←',
-    confirmNo: 'לא, אכתוב בעצמי',
-    locateCta: 'אתרו אותי אוטומטית',
-    locating: 'מאתרים…',
-    or: 'או',
-    townLabel: 'שם היישוב',
-    townPlaceholder: 'כתבו את שם היישוב…',
-    openBoard: 'פתחו את הלוח',
-    matchPrefix: 'נמצא:',
-    skip: 'לא עכשיו, הראו לי את כל הרשויות',
-    errNoGeoSupport: 'הדפדפן לא תומך באיתור מיקום. כתבו את שם היישוב.',
-    errNoMatchNearby: 'לא זיהינו רשות נתמכת בקרבתכם. כתבו את שם היישוב.',
-    errNoPermission: 'לא קיבלנו הרשאת מיקום. כתבו את שם היישוב במקום.',
-    errNoTextMatch: 'לא מצאנו רשות תואמת. נסו שם עיר או מועצה מהרשימה.',
-  },
-  en: {
-    kicker: 'Local first',
-    headline: 'Where do you live?',
-    why: 'Taruu works municipality by municipality: every topic, every vote and every fund belongs to a single town, and voting is reserved for Israeli residents. To open your town’s board we need to know where you live. Your location stays on your device only - it is never sent to a server and never stored by us.',
-    confirmLede: 'We placed you near:',
-    confirmAsk: 'Is this your town?',
-    confirmYes: 'Yes, open the board',
-    confirmYesGlyph: '→',
-    confirmNo: 'No, I will type it myself',
-    locateCta: 'Detect my location',
-    locating: 'Locating…',
-    or: 'or',
-    townLabel: 'Town name',
-    townPlaceholder: 'Type the name of your town…',
-    openBoard: 'Open the board',
-    matchPrefix: 'Found:',
-    skip: 'Not now, show me all municipalities',
-    errNoGeoSupport:
-      'Your browser does not support location services. Type the name of your town instead.',
-    errNoMatchNearby:
-      'We could not find a supported municipality near you. Taruu serves residents of Israeli municipalities - if you live in Israel, type the name of your town.',
-    errNoPermission:
-      'Location permission was declined. Type the name of your town instead.',
-    errNoTextMatch:
-      'No matching municipality was found. Try a city or council name from the list.',
-  },
-};
-
-/* The auth desks (sign-in, sign-up, onboarding) already put a single ask in
-   front of the reader; a locality modal on top of them buries that CTA under a
-   second competing one. The locale prefix (/en) may or may not be present. */
-const AUTH_DESK_PATH = /^\/(?:[a-z]{2}\/)?(?:sign-in|sign-up|onboarding)(?:\/|$)/;
-
-/* The homepage A/B arms (/1../4) for the same reason, and a sharper one: each
-   arm exists to measure what a first-time reader does with the one ask it
-   puts in front of them, and a modal that lands on top of that ask is
-   measured instead of it. The control at / is not matched here: the gate
-   stands down there only where its running order prints LocalityDesk,
-   through [data-locality-gate] below. */
-const VARIANT_DOOR_PATH = /^\/(?:[a-z]{2}\/)?[1-9]$/;
-
-/* The home composer and its preview (docs/HOME_COMPOSER.md) are an editor's
-   tool, and whether the preview prints the locality desk changes with every
-   pick; the gate stands down there rather than follow the selection. */
+/**
+ * A page that asks the question in its own flow (LocalityDesk, wherever a
+ * running order prints it) asks it better: it shows what the answer changes
+ * and stays to be changed again. Where one is mounted, the dialog leaves the
+ * request to it.
+ */
+const PAGE_ASKS = '[data-locality-gate]';
 
 /**
- * GeoGate - the geo-first entry prompt. The platform is municipal: without
- * knowing the reader's town we can't open the right board. Shown once per
- * browser when there is no auth session and no stored locality; resolves via
- * GPS (nearest municipality centroid, on-device) or a typed town name.
+ * GeoGate - the site's locality dialog, mounted once inside the stage. It
+ * never opens by itself: a visitor moving into a municipal scope sends
+ * `requestLocality()`, and the dialog answers when the town is not known -
+ * not stored on the device, not on a signed-in profile - and the session has
+ * not said "not now". A profile's town cancels the request; a request that
+ * lands while the session is still being read waits for it.
+ *
+ * Choosing a town stores it (`setStoredMunicipality`, which broadcasts
+ * LOCALITY_EVENT to every desk that follows it) and closes. Escape, the
+ * overlay and "not now" close it for the session. Focus returns to the
+ * control that asked.
  */
 export function GeoGate({ locale = 'he' }: { locale?: Locale }) {
-  const { isAuthenticated, isLoading } = useAuth();
-  const pathname = usePathname();
-  const [state, setState] = useState<GateState>('closed');
-  const [town, setTown] = useState('');
-  const [detected, setDetected] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const t = COPY[locale];
+  const { user, isLoading } = useAuth();
+  const [open, setOpen] = useState(false);
+  /** A request that arrived while the session was still being read. */
+  const pending = useRef(false);
+  /** The control that had focus when the dialog took it. */
+  const opener = useRef<HTMLElement | null>(null);
+  const profileKnows = isTown(user?.municipality ?? null);
+  useLockPageScroll(open);
 
   useEffect(() => {
-    if (isLoading || isAuthenticated) return;
-    if (
-      AUTH_DESK_PATH.test(pathname ?? '') ||
-      VARIANT_DOOR_PATH.test(pathname ?? '') ||
-      isComposePath(pathname ?? '')
-    ) {
-      // The component outlives client navigations; an already-open gate must
-      // also stand down when a redirect lands the reader on an auth desk.
-      setState('closed');
-      return;
-    }
-    if (getStoredMunicipality() || isLocalityPromptDismissed()) return;
-    /* A page that asks the question in its own flow asks it better: it can
-       show what the answer changes, and it stays there to be changed again.
-       Where one is mounted (LocalityDesk, wherever a running order prints
-       it) this modal has nothing to add and would arrive on top of it. */
-    if (document.querySelector('[data-locality-gate]')) return;
-    setState((s) => (s === 'closed' ? 'open' : s));
-  }, [isLoading, isAuthenticated, pathname]);
+    const onRequest = (event: Event) => {
+      if (profileKnows) {
+        event.preventDefault();
+        return;
+      }
+      if (isLoading) {
+        pending.current = true;
+        return;
+      }
+      if (!document.querySelector(PAGE_ASKS)) setOpen(true);
+    };
+    window.addEventListener(LOCALITY_REQUEST_EVENT, onRequest);
+    return () => window.removeEventListener(LOCALITY_REQUEST_EVENT, onRequest);
+  }, [isLoading, profileKnows]);
+
+  /* The session resolved after a switch asked: answer it now, unless the
+     town arrived some other way in the meantime. */
+  useEffect(() => {
+    if (isLoading || !pending.current) return;
+    pending.current = false;
+    if (profileKnows || isLocalityAnswered() || document.querySelector(PAGE_ASKS)) return;
+    setOpen(true);
+  }, [isLoading, profileKnows]);
+
+  const choose = (name: string) => {
+    setStoredMunicipality(name);
+    setOpen(false);
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) return;
+        dismissLocalityPrompt();
+        setOpen(false);
+      }}
+    >
+      <DialogPortal>
+        <DialogOverlay data-fit="ask" />
+        <DialogContent
+          data-fit="ask"
+          data-lenis-prevent
+          onOpenAutoFocus={() => {
+            const active = document.activeElement;
+            opener.current = active instanceof HTMLElement ? active : null;
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
+            opener.current = null;
+          }}
+        >
+          <LocalityAsk locale={locale} onChoose={choose} />
+        </DialogContent>
+      </DialogPortal>
+    </Dialog>
+  );
+}
+
+type Face = 'ask' | 'confirm';
+
+/**
+ * The dialog's column. Mounted with each opening, so every question starts
+ * on the asking face with an empty field. One filled action per face: the
+ * locate on the ask, the yes on the confirm.
+ */
+function LocalityAsk({
+  locale,
+  onChoose,
+}: {
+  readonly locale: Locale;
+  readonly onChoose: (name: string) => void;
+}) {
+  const t = GEO_GATE_COPY[locale];
+  const desk = LOCALITY_DESK_COPY[locale];
+  const ids = useId();
+  const [town, setTown] = useState('');
+  const [locating, setLocating] = useState(false);
+  const [detected, setDetected] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const confirmYes = useRef<HTMLButtonElement>(null);
+  const face: Face = detected ? 'confirm' : 'ask';
 
   const textMatch = useMemo(
     () => (town.trim().length >= 2 ? municipalityFromText(town) : null),
     [town]
   );
+  const picks = useMemo(() => quickPicksFor(null), []);
 
-  if (state === 'closed') return null;
+  /* A face that swaps takes the focus with it: into the confirm, to its yes;
+     back from it, to the field, since the reader said they would type. The
+     first face is the dialog's to focus. */
+  const shownFace = useRef<Face>('ask');
+  useEffect(() => {
+    if (face === shownFace.current) return;
+    shownFace.current = face;
+    (face === 'confirm' ? confirmYes.current : field.current)?.focus();
+  }, [face]);
 
+  /* Every commit - a pick, the confirm's yes, the typed town - lands here. */
   const choose = (name: string) => {
-    setStoredMunicipality(name);
-    setState('closed');
+    chime('tick');
+    onChoose(name);
   };
 
   const locate = () => {
+    if (locating) return;
     if (!navigator.geolocation) {
-      setError(t.errNoGeoSupport);
+      setError(desk.errNoGeoSupport);
       return;
     }
+    /* The tick lands in the geolocation callback, not in a gesture, so the
+       sound is woken on the press. */
+    primeChime();
     setError(null);
-    setState('locating');
+    setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const muni = municipalityFromCoords(
-          pos.coords.latitude,
-          pos.coords.longitude
-        );
+        setLocating(false);
+        const muni = municipalityFromCoords(pos.coords.latitude, pos.coords.longitude);
         if (muni) {
           // Never auto-commit a GPS guess - show it and let the reader confirm.
+          chime('tick');
           setDetected(muni.name);
-          setState('confirm');
         } else {
-          setState('open');
-          setError(t.errNoMatchNearby);
+          setError(desk.errNoMatchNearby);
         }
       },
       () => {
-        setState('open');
-        setError(t.errNoPermission);
+        setLocating(false);
+        setError(desk.errNoPermission);
       },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 }
+      LOCATE_OPTIONS
     );
   };
 
-  const submitTown = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (textMatch) {
-      choose(textMatch.name);
-    } else {
-      setError(t.errNoTextMatch);
-    }
-  };
-
-  const dismiss = () => {
-    dismissLocalityPrompt();
-    setState('closed');
+  const submitTown = (event: FormEvent) => {
+    event.preventDefault();
+    if (textMatch) choose(textMatch.name);
+    else setError(desk.errNoTextMatch);
   };
 
   return (
-    <div className={styles.backdrop} role="dialog" aria-modal="true" aria-labelledby="geogate-headline">
-      <div className={styles.plate}>
-        <span className={styles.kicker}>
-          <span aria-hidden className={styles.kickerTick} />
-          {t.kicker}
-        </span>
+    <div className={styles.ask}>
+      <header className={styles.head}>
+        <Kicker>{t.kicker}</Kicker>
+        <DialogTitle className={titleClass}>{t.title}</DialogTitle>
+        <DialogDescription asChild>
+          <Lede>{t.why}</Lede>
+        </DialogDescription>
+      </header>
 
-        <h2 id="geogate-headline" className={styles.headline}>
-          {t.headline}
-        </h2>
-
-        <p className={styles.why}>{t.why}</p>
-
-        {state === 'confirm' && detected ? (
-          <div className={styles.confirm}>
-            <p className={styles.confirmLede}>
-              {t.confirmLede} <span className={styles.confirmName}>{detected}</span>
-            </p>
-            <p className={styles.confirmAsk}>{t.confirmAsk}</p>
-            <div className={styles.confirmActions}>
-              <NewsButton
-                variant="red"
-                size="md"
-                onClick={() => choose(detected)}
-                trailing={<span aria-hidden>{t.confirmYesGlyph}</span>}
-              >
-                {t.confirmYes}
-              </NewsButton>
-              <NewsButton
-                variant="outline"
-                size="md"
-                onClick={() => {
-                  setDetected(null);
-                  setState('open');
-                }}
-              >
-                {t.confirmNo}
-              </NewsButton>
-            </div>
-          </div>
-        ) : (
-        <div className={styles.actions}>
-          <NewsButton
-            variant="red"
-            size="md"
-            onClick={locate}
-            disabled={state === 'locating'}
-            trailing={<span aria-hidden>◎</span>}
-          >
-            {state === 'locating' ? t.locating : t.locateCta}
-          </NewsButton>
-          <span className={styles.or}>{t.or}</span>
-          <form className={styles.townForm} onSubmit={submitTown}>
-            <label className={styles.srOnly} htmlFor="geogate-town">
-              {t.townLabel}
-            </label>
-            <input
-              id="geogate-town"
-              type="text"
-              className={styles.input}
-              placeholder={t.townPlaceholder}
-              value={town}
-              onChange={(e) => {
-                setTown(e.target.value);
-                setError(null);
-              }}
-              list="geogate-towns"
-              autoComplete="off"
-            />
-            <datalist id="geogate-towns">
-              {MUNICIPALITY_GEO.map((m) => (
-                <option key={m.name} value={m.name} />
-              ))}
-            </datalist>
-            <NewsButton type="submit" variant="ink" size="md" disabled={!textMatch}>
-              {t.openBoard}
-            </NewsButton>
-          </form>
+      {face === 'confirm' && detected ? (
+        <div className={styles.confirm}>
+          <p id={`${ids}-found`} className={styles.found}>
+            {desk.confirmLede} <strong className={styles.town}>{detected}</strong>
+            <br />
+            {desk.confirmAsk}
+          </p>
+          <Actions>
+            <button
+              ref={confirmYes}
+              type="button"
+              className={ctaClass}
+              data-tone="primary"
+              aria-describedby={`${ids}-found`}
+              onClick={() => choose(detected)}
+            >
+              {desk.confirmYes}
+              <Arrow />
+            </button>
+            <Action tone="secondary" onClick={() => setDetected(null)}>
+              {desk.confirmNo}
+            </Action>
+          </Actions>
         </div>
-        )}
+      ) : (
+        <div className={styles.face}>
+          <Action
+            className={styles.locate}
+            onClick={locate}
+            aria-disabled={locating}
+            aria-busy={locating}
+          >
+            {locating ? desk.locating : desk.locateCta}
+          </Action>
 
-        {textMatch && town.trim() !== textMatch.name ? (
-          <p className={styles.match}>{t.matchPrefix} {textMatch.name}</p>
-        ) : null}
-        {error ? <p className={styles.error}>{error}</p> : null}
+          <div className={styles.field}>
+            <form className={searchRowClass} onSubmit={submitTown}>
+              <label className={srOnlyClass} htmlFor={`${ids}-town`}>
+                {desk.townLabel}
+              </label>
+              <input
+                ref={field}
+                id={`${ids}-town`}
+                type="text"
+                className={searchFieldClass}
+                placeholder={desk.townPlaceholder}
+                value={town}
+                onChange={(event) => {
+                  setTown(event.target.value);
+                  setError(null);
+                }}
+                list={`${ids}-towns`}
+                autoComplete="off"
+                enterKeyHint="go"
+              />
+              <datalist id={`${ids}-towns`}>
+                {MUNICIPALITY_GEO.map((m) => (
+                  <option key={m.name} value={m.name} />
+                ))}
+              </datalist>
+              <Action type="submit" tone="secondary" disabled={!textMatch}>
+                {t.choose}
+              </Action>
+            </form>
+            {textMatch && town.trim() !== textMatch.name ? (
+              <p className={styles.match}>
+                {desk.matchPrefix} {textMatch.name}
+              </p>
+            ) : null}
+            <p className={styles.status} role="status">
+              {error}
+            </p>
+          </div>
 
-        <button type="button" className={styles.skip} onClick={dismiss}>
-          {t.skip}
-        </button>
-      </div>
+          <div className={styles.picks}>
+            <Kicker id={`${ids}-picks`}>{t.picksKicker}</Kicker>
+            <ul className={pillsClass} aria-labelledby={`${ids}-picks`}>
+              {picks.map((m) => (
+                <li key={m.name}>
+                  <button type="button" className={pillClass} onClick={() => choose(m.name)}>
+                    {m.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      <footer className={styles.foot}>
+        <DialogClose className={styles.later}>{t.notNow}</DialogClose>
+      </footer>
     </div>
   );
 }

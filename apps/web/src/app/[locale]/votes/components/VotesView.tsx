@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/providers/AuthProvider';
 import { isMunicipality } from '@/components/uikit/municipality-link';
+import { requestLocality } from '@/lib/locality';
 import { VotesHero } from './VotesHero';
 import { VotesList } from './VotesList';
 import type { VoteFilter } from './types';
@@ -31,9 +32,12 @@ export function VotesView({ locale = 'he' }: VotesViewProps) {
     setScope(homeMunicipality);
   }, [homeMunicipality, scopeTouched]);
 
+  /* From the nationwide edition into a town's: the switch is a municipal
+     one, so it asks for the reader's own town. */
   const handleScopeChange = (next: string | null) => {
     setScopeTouched(true);
     setScope(next);
+    if (scope === null && next !== null) requestLocality();
   };
 
   return (

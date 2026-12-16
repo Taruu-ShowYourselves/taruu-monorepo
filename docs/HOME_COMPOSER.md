@@ -92,10 +92,11 @@ written to the database.
 - Copy (piece names, controls) lives in
   `packages/civic/src/press/Compose.copy.ts`, both editions.
 - The composer's routes are editorial, never readership: one predicate,
-  `isComposePath`, stands the GeoGate modal down there (whether the
-  preview prints the locality desk changes with every pick) and keeps
-  the GA instrumentation from recording them. The layout's external
-  beacon loads on every route and is not gated by it.
+  `isComposePath`, keeps the GA instrumentation from recording them. The
+  layout's external beacon loads on every route and is not gated by it.
+  The site's locality dialog opens only when a municipal switch asks
+  (docs/SITE_BENTO.md §3.1), and where the preview prints the locality
+  desk it leaves the request to the desk.
 
 ## 4. Acceptance
 
@@ -104,8 +105,8 @@ written to the database.
 - C1: the composer prints one frame per piece of its catalogue
   (`composerCatalogue`), in its order, the unplaced last; each frame
   holds its piece's census sections (`SECTIONS_OF`); the chips
-  match `appearancesOf`; no id repeats; no hydration warning. A preview
-  that does not print the locality desk shows no GeoGate modal.
+  match `appearancesOf`; no id repeats; no hydration warning. No
+  locality dialog opens over a preview by itself.
 - C2: selecting three pieces and opening the preview prints those three
   sections, in that order, in the second window.
 - C3: three moves faster than the preview prints converge on the last

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { Locale } from '@/lib/i18n';
 import { chime } from '@/lib/feedback/chime';
+import { requestLocality } from '@/lib/locality';
 import { useHydrated } from '@/hooks/useHydrated';
 import { DESK_TABS, type DeskTab } from './deskTabsModel';
 
@@ -16,8 +17,10 @@ export { DESK_TABS, deskPanelId, deskTabId, type DeskTab } from './deskTabsModel
  * arrows rove between the tabs and wrap, Home and End jump; the arrow keys
  * are physical, so RTL flips which one is "next" - a reader's right arrow
  * moves toward the tab printed to the right. The tick marks a change of
- * edition, never a press on the open one. `ready` is false until the tabs
- * answer; the tablist prints it as `aria-busy`.
+ * edition, never a press on the open one. Moving to the local edition asks
+ * for the reader's town (`requestLocality`), an offer that never holds the
+ * tab. `ready` is false until the tabs answer; the tablist prints it as
+ * `aria-busy`.
  */
 export function useDeskTabs(locale: Locale) {
   const [active, setActive] = useState<DeskTab>('local');
@@ -37,6 +40,7 @@ export function useDeskTabs(locale: Locale) {
     (tab: DeskTab) => {
       if (tab !== active) chime('tick');
       setActive(tab);
+      if (tab === 'local' && tab !== active) requestLocality();
     },
     [active]
   );

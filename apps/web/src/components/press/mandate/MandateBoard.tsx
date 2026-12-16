@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { MandateDecision } from '@/server/domain/mandate/mandate';
 import { localePrefix, type Locale } from '@/lib/i18n';
+import { requestLocality } from '@/lib/locality';
 import styles from './Mandate.module.css';
 
 export type MandateTab = 'national' | 'municipal';
@@ -86,7 +87,10 @@ export function MandateBoard({ national, municipal, copy, locale }: MandateBoard
           role="tab"
           className={styles.tab}
           aria-selected={tab === 'municipal'}
-          onClick={() => setTab('municipal')}
+          onClick={() => {
+            setTab('municipal');
+            if (tab !== 'municipal') requestLocality();
+          }}
         >
           {copy.tabMunicipal}
           <span className={styles.tabCount}>{municipal.length.toLocaleString(numberLocale)}</span>

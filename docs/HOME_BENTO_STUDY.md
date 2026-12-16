@@ -157,8 +157,9 @@ The page prints the composition, then `HomeDesks`, then the colophon.
 `HomeDesks` (`components/press/sections/HomeDesks.tsx`) is the front page's
 running order under its opening: the tabbed desk, the locality desk, the ask,
 the score chapter and the live map. The home and the study print that one
-order. Its locality desk also stands the site's GeoGate down, so the locality
-question is asked in the page's flow and not by a modal over the bento's CTAs.
+order. Its locality desk also answers the site's locality requests (the
+GeoGate dialog leaves them to it, docs/SITE_BENTO.md §3.1), so the locality
+question is asked in the page's flow and not by a dialog over the bento's CTAs.
 
 The local desk's gate choice (civic votes variant, Living Consensus, or the
 shipping desk) is `localPanelFor` (`components/press/sections/localPanel.tsx`),

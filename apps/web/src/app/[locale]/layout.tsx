@@ -365,9 +365,12 @@ export default async function LocaleLayout({
               ) : (
                 children
               )}
+              {/* The locality dialog: inside the stage, so it portals there
+                  and prints with it; it opens only when a municipal switch
+                  asks (docs/SITE_BENTO.md §3.1). */}
+              <GeoGate locale={locale} />
             </BentoChrome>
           </LenisProvider>
-          <GeoGate locale={locale} />
         </AuthProvider>
       </body>
     </html>
