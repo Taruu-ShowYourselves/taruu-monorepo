@@ -1,7 +1,7 @@
 const { colors } = require('@sync/design-tokens');
-// The Uxy house set (docs/DESIGN_TOKENS.md): plain numbers, dp on device. Static classes take
+// Taruu's Uxy set (uxy/taruu.seed.json over the house seed, docs/DESIGN_TOKENS.md §11): plain numbers, dp on device. Static classes take
 // the light, full-motion set; the app reads `dark.*` and `*.reduced` at runtime.
-const uxyNative = require('@sync/design-tokens/uxy.native');
+const uxyNative = require('@sync/design-tokens/taruu/uxy.native');
 const { kebabPath } = require('@sync/design-tokens/uxy');
 
 const uxy = uxyNative.light.full;

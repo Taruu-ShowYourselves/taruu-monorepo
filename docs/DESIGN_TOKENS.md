@@ -323,7 +323,7 @@ in its seed with its reason.
 | Shaya | keeps the 300 ms loader delay but not the 500 ms hold (the art stays still); 4.6:1 solve target for hex rounding is unnecessary here, since inks are checked on the 8-bit value |
 | AnyVet | every confirmation opens as a modal over the page (owner, 2026-11-28) |
 | Beneath | night step 1.15:1 per height (its own calibration), stagger 70 ms; rolling digits overshoot by 16 % (`--ease-roll`); press release on a spring curve |
-| Taruu | the press palette and Heebo/Assistant faces (brand seed); the legacy `colors`, `spacing`, `animations` exports remain until migrated |
+| Taruu | the press palette and Heebo/Assistant faces, a flat 1.3 type scale, untracked Hebrew headings, bold headings, a night ground at the press ink (`uxy/taruu.seed.json`, §11); the legacy `colors`, `spacing`, `animations` exports remain until migrated |
 
 ## 8. Acceptance
 
@@ -387,7 +387,100 @@ in its seed with its reason.
 - Publish `@sync/design-tokens` (or a house-named package) so other repos install rather
   than copy?
 - Which house name and CSS prefix should outlive Taruu's `@sync` scope?
-- Taruu's brand seed: the press palette is still moving on `feat/diffusion-civic-front`.
+- The vote tones (for, against, abstain) are data colours with no Uxy role; do they become a seeded data palette (derived to 3:1 on both grounds) or stay a product palette?
+
+## 11. Taruu
+
+### 11.1 The product seed
+
+`uxy/taruu.seed.json`, merged over the house seed; built by
+`pnpm --filter @sync/design-tokens tokens:taruu` to `products/taruu/` and exported as
+`@sync/design-tokens/taruu/uxy.css`, `/taruu/uxy.tailwind.css`, `/taruu/uxy.native` and
+`/taruu/uxy.tokens.json`. `generated/` stays the house set.
+
+| Input | Taruu | Why |
+|---|---|---|
+| `seed.color.ink` / `paper` / `ground` | press ink #191816, paper #FDFDFC, desk #EDEBE5 | the press palette |
+| `seed.color.accent` | press spot red #E0301E | Taruu's one accent (owner, 2026-12-16); derive solves its ink to 4.5:1 |
+| `seed.color.danger` | house red | the hue reserve moves it off the accent's hue |
+| `seed.night.groundL` | 0.21 | a region set `data-theme="dark"` reads as the press ink tile |
+| `seed.type.ratioMin` / `ratioMax` | 1.3 / 1.3 | owner, 2026-12-16: a 1.3 scale; a figure's unit two steps down reads 0.59 of it |
+| `seed.type.trackingHeading*` | 0 | Hebrew letters join when tightened |
+| `font.family.sans` / `display` | Assistant / Heebo, Hebrew fallbacks | the press faces; `display` is a Taruu token |
+| `font.weight.heading` | 700 | press headings are bold |
+
+D1 covers the product set: `pipeline.test.ts` builds every `uxy/<name>.seed.json` and compares it
+with `products/<name>/`. Mobile reads `taruu/uxy.native`.
+
+### 11.2 Web binding
+
+- `apps/web/src/styles/globals.css` imports `@sync/design-tokens/taruu/uxy.css` before the
+  legacy `tokens.css`; both stay loaded until the legacy names are gone.
+- Fonts: next/font renames a family (`__Assistant_…`), so the seed's family name does not reach
+  the loaded face. One rule after the import binds the loaded faces:
+  `--uxy-font-family-sans: var(--font-assistant), sans-serif` and the same for `display` with
+  Heebo. The seed's stack stays the truth for native and for any consumer with the face installed.
+- Dark tiles (the hero, the desk's ground) set `data-theme="dark"`; inside them every
+  `--uxy-color-*` resolves to the night set, so a component names its role once and reads on
+  either ground.
+- The Tailwind bridge is not imported: the site styles with CSS modules, and the bridge's
+  utility names (`text-body`, `rounded-card`) would sit beside the legacy Tailwind theme.
+
+### 11.3 Moving a stylesheet (the codemod)
+
+`apps/web/scripts/uxy-migrate.mjs <files…>` rewrites every legacy reference and raw literal in
+a declaration to a `--uxy-*` token. Nothing in it is a per-token table:
+
+1. Resolve: a legacy `var(--…)` is resolved through `tokens.css` (and the module's own custom
+   properties) to its value at the root.
+2. Family: the property picks the Uxy family it may take: `font-size` → `type.size`,
+   `line-height` → `type.leading`, `letter-spacing` → `type.tracking`, `font-weight` →
+   `font.weight`, `font-family` → `font.family`, `color` / `fill` / `stroke` → `color.text`,
+   `color.action.*.ink`, `color.action.*.mark`; `background*` → `color.surface`,
+   `color.action.*.fill`, `color.action.*.tint`; `border*-color` / `outline-color` →
+   `color.line`, `color.focus`; `border-radius` → `radius`; `box-shadow` → `shadow`;
+   `margin*` / `padding*` / `gap` / `inset*` → `space`; `transition*` / `animation*` durations
+   and easings → `motion`; `z-index` → `z`.
+3. Nearest: within the family, the token nearest in value wins: sizes by ratio
+   (log distance), colours by OKLCH ΔE, durations and lengths by absolute distance. A space
+   length that is a whole multiple of the 4 px base above the largest step is written as
+   `calc(var(--uxy-space-16) * n)` only when exact.
+4. Refuse: a value with no token within tolerance (type 8 %, length 2 px, colour ΔE 0.04,
+   duration 20 ms) is left as it was and listed; the list is the work a human decides.
+
+The tolerances are the codemod's only constants and sit at the top of the script with their
+reasons.
+
+### 11.4 The chrome's own stylesheet
+
+`Bento.module.css` holds two things: the chrome (the bar, its controls, the menu sheet, the
+colophon) and the Bento kit every page's sheets and tiles are built from. The chrome's rules
+move to `press/bento/Chrome.module.css`, which `BentoBar`, `BentoFoot` and the menu import, so the
+chrome can move to Uxy whole while the kit moves on the ratchet.
+
+### 11.5 The guard (a ratchet)
+
+`apps/web/src/styles/uxy-guard.test.ts` reads every `*.module.css` under `apps/web/src` with
+postcss and counts, per file, the declarations that name a legacy token family (`--text-`,
+`--space-`, `--radius-`, `--np-`, `--font-`, `--leading-`, `--shadow-`, …) or carry a raw
+length, time or colour (`px`, `rem`, `ms`, `s`, `#…`, `rgb()`, `hsl()`, `oklch()`). Exempt: `0`,
+unitless numbers, `%`, `fr`, `em`, viewport and container units, `1px` hairline borders, and
+at-rule preludes (a media query cannot read a custom property).
+
+- `uxy-baseline.json` holds each file's count. A count may only fall; a file not in the
+  baseline must be at 0. Moving a file lowers its line in the same commit.
+- The migrated scope (the home's modules, `Chrome.module.css`, `SubscribeForm.module.css`)
+  is pinned at 0.
+- Exempt by name: the desk's vote palette (`home/desk/Tones.module.css`), which keeps the press
+  data tones until §10's question is answered.
+
+### 11.6 Sequencing
+
+1. The seed, its build, exports, D1 and mobile (this section).
+2. The web binding, the codemod, the guard with its baseline.
+3. The home's modules and the chrome to 0.
+4. The Bento kit, then page by page, each lowering the baseline.
+5. Retire `tokens.css`'s legacy families when the baseline reaches 0.
 
 ## Second-opinion log
 

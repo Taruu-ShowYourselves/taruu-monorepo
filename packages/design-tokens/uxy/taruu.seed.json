@@ -1,0 +1,78 @@
+{
+  "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
+  "$description": "Taruu's product seed (docs/DESIGN_TOKENS.md §7, §11): the press palette and faces over the house seed. Build: pnpm --filter @sync/design-tokens tokens -- --seed uxy/taruu.seed.json --out products/taruu.",
+  "seed": {
+    "color": {
+      "ink": {
+        "$type": "color",
+        "$value": { "colorSpace": "oklch", "components": [0.2094, 0.0042, 84.59] },
+        "$description": "The press ink (#191816), a warm black."
+      },
+      "paper": {
+        "$type": "color",
+        "$value": { "colorSpace": "oklch", "components": [0.9938, 0.0013, 106.42] },
+        "$description": "The press paper (#FDFDFC): the sheet a card is printed on."
+      },
+      "ground": {
+        "$type": "color",
+        "$value": { "colorSpace": "oklch", "components": [0.94, 0.0083, 91.49] },
+        "$description": "The desk the sheets lie on (#EDEBE5)."
+      },
+      "accent": {
+        "$type": "color",
+        "$value": { "colorSpace": "oklch", "components": [0.5904, 0.2135, 30.25] },
+        "$description": "The press spot red (#E0301E): Taruu's one accent (owner, 2026-12-16). Derive solves its ink to 4.5:1."
+      }
+    },
+    "night": {
+      "groundL": {
+        "$type": "number",
+        "$value": 0.21,
+        "$description": "A dark region's ground at the press ink's lightness, so an ink tile set as data-theme=\"dark\" reads as the same black."
+      }
+    },
+    "type": {
+      "ratioMin": {
+        "$type": "number",
+        "$value": 1.3,
+        "$description": "Taruu's scale ratio at the narrow end (owner, 2026-12-16: a 1.3 scale). Departs from the house 1.2."
+      },
+      "ratioMax": {
+        "$type": "number",
+        "$value": 1.3,
+        "$description": "Taruu's scale ratio at the wide end: the same 1.3, a flat scale. Departs from the house 1.25."
+      },
+      "trackingHeadingFrom": {
+        "$type": "number",
+        "$value": 0,
+        "$description": "Hebrew headings keep their letter spacing: Heebo is drawn for it, and tightening joins the letters."
+      },
+      "trackingHeadingTo": {
+        "$type": "number",
+        "$value": 0,
+        "$description": "Hebrew headings keep their letter spacing at the largest role too."
+      }
+    }
+  },
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "sans": {
+        "$value": ["Assistant", "Noto Sans Hebrew", "Arial", "sans-serif"],
+        "$description": "Taruu's reading and interface face. The web binds the loaded face over it (next/font renames the family)."
+      },
+      "display": {
+        "$value": ["Heebo", "Noto Sans Hebrew", "Arial", "sans-serif"],
+        "$description": "Taruu's heading face, set from the subhead role up.",
+        "$extensions": { "il.co.taruu.uxy": { "reels": [], "basis": "taruu" } }
+      }
+    },
+    "weight": {
+      "heading": {
+        "$type": "fontWeight",
+        "$value": 700,
+        "$description": "Press headings are set bold."
+      }
+    }
+  }
+}

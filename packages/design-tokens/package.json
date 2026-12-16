@@ -23,13 +23,21 @@
     "./uxy.mjs": {
       "types": "./generated/uxy.d.mts",
       "default": "./generated/uxy.mjs"
-    }
+    },
+    "./taruu/uxy.css": "./products/taruu/uxy.css",
+    "./taruu/uxy.tailwind.css": "./products/taruu/uxy.tailwind.css",
+    "./taruu/uxy.native": {
+      "types": "./products/taruu/uxy.native.d.cts",
+      "default": "./products/taruu/uxy.native.cjs"
+    },
+    "./taruu/uxy.tokens.json": "./products/taruu/uxy.tokens.json"
   },
   "scripts": {
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "tokens": "tsx scripts/tokens.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "tokens:taruu": "tsx scripts/tokens.ts --seed uxy/taruu.seed.json --out products/taruu"
   },
   "devDependencies": {
     "@terrazzo/cli": "2.11.0",
