@@ -13,6 +13,7 @@ import { composite, contrast, leastContrast, oklchOf, paint } from './color.ts';
 import { CSS_PX_PER_REM, EXT } from './constants.ts';
 import { derive, FILES, type Derived } from './derive.ts';
 import { merge, tokensOf, type Token, type Tree } from './dtcg.ts';
+import { hueDistance } from './hue.ts';
 import { invariants } from './invariants.ts';
 import { unwrap } from './result.ts';
 import { fluidSize, nestedRadius } from './scale.ts';
@@ -88,6 +89,47 @@ describe.each([
         expect(Math.round(a * 255)).toBeCloseTo(a * 255, 9);
       }
     }
+  });
+});
+
+describe('C5 one accent, one meaning (reels 39, 43)', () => {
+  const redAccent = (h: number) =>
+    unwrap(
+      derive(
+        merge(houseSeed, {
+          seed: {
+            color: {
+              accent: {
+                $type: 'color',
+                $value: { colorSpace: 'oklch', components: [0.55, 0.2, h] },
+                $description: 'a red accent',
+              },
+            },
+          },
+        })
+      ),
+      'red accent'
+    );
+
+  it.each([20, 27.3, 35])('a red accent at %s° moves danger two reserves away', (h) => {
+    const d = redAccent(h);
+    const { accent, danger } = d.seed.color;
+    expect(hueDistance(accent[2], danger[2])).toBeCloseTo(2 * d.seed.hue.reserve, 6);
+    expect(invariants(d)).toEqual([]);
+  });
+
+  it('danger keeps its lightness and chroma, and leans the way it already leaned', () => {
+    const d = redAccent(20);
+    expect(d.seed.color.danger[0]).toBe(house.seed.color.danger[0]);
+    expect(d.seed.color.danger[1]).toBe(house.seed.color.danger[1]);
+    expect(d.seed.color.danger[2]).toBeCloseTo(20 + 2 * d.seed.hue.reserve, 6);
+  });
+
+  it('a danger already outside the reserve stays where the seed put it', () => {
+    expect(house.seed.color.danger).toEqual(
+      (houseSeed as { seed: { color: { danger: { $value: { components: number[] } } } } }).seed
+        .color.danger.$value.components
+    );
   });
 });
 

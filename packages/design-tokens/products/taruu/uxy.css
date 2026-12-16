@@ -4,16 +4,16 @@
 
 :root {
   color-scheme: light;
-  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
-  --uxy-color-action-danger-fill: #dc2626;
-  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As text. */
-  --uxy-color-action-danger-ink: #b80000;
-  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
-  --uxy-color-action-danger-mark: #dc2626;
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
+  --uxy-color-action-danger-fill: #d42374;
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As text. */
+  --uxy-color-action-danger-ink: #b20059;
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
+  --uxy-color-action-danger-mark: #d42374;
   /* Words on the fill. */
   --uxy-color-action-danger-on: #fdfdfc;
   /* Behind a lit row or chip. */
-  --uxy-color-action-danger-tint: #dc26261a;
+  --uxy-color-action-danger-tint: #d423741a;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
   --uxy-color-action-primary-fill: #df2f1d;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */
@@ -314,16 +314,16 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
-  --uxy-color-action-danger-fill: #dc2626;
-  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As text. */
-  --uxy-color-action-danger-ink: #b80000;
-  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
-  --uxy-color-action-danger-mark: #dc2626;
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
+  --uxy-color-action-danger-fill: #d42374;
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As text. */
+  --uxy-color-action-danger-ink: #b20059;
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
+  --uxy-color-action-danger-mark: #d42374;
   /* Words on the fill. */
   --uxy-color-action-danger-on: #fdfdfc;
   /* Behind a lit row or chip. */
-  --uxy-color-action-danger-tint: #dc26261a;
+  --uxy-color-action-danger-tint: #d423741a;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
   --uxy-color-action-primary-fill: #df2f1d;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */
@@ -372,16 +372,16 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
-  --uxy-color-action-danger-fill: #ee3c37;
-  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As text. */
-  --uxy-color-action-danger-ink: #ff8375;
-  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
-  --uxy-color-action-danger-mark: #ee3b36;
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
+  --uxy-color-action-danger-fill: #e73a83;
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As text. */
+  --uxy-color-action-danger-ink: #ff7cad;
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
+  --uxy-color-action-danger-mark: #e73982;
   /* Words on the fill. */
   --uxy-color-action-danger-on: #191816;
   /* Behind a lit row or chip. */
-  --uxy-color-action-danger-tint: #ee3b361a;
+  --uxy-color-action-danger-tint: #e739821a;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
   --uxy-color-action-primary-fill: #ed3f2c;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */
@@ -431,16 +431,16 @@
 @media (prefers-color-scheme: dark) {
   [data-theme="system"] {
     color-scheme: dark;
-    /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
-  --uxy-color-action-danger-fill: #ee3c37;
-  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As text. */
-  --uxy-color-action-danger-ink: #ff8375;
-  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
-  --uxy-color-action-danger-mark: #ee3b36;
+    /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
+  --uxy-color-action-danger-fill: #e73a83;
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As text. */
+  --uxy-color-action-danger-ink: #ff7cad;
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
+  --uxy-color-action-danger-mark: #e73982;
   /* Words on the fill. */
   --uxy-color-action-danger-on: #191816;
   /* Behind a lit row or chip. */
-  --uxy-color-action-danger-tint: #ee3b361a;
+  --uxy-color-action-danger-tint: #e739821a;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
   --uxy-color-action-primary-fill: #ed3f2c;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */

@@ -1963,13 +1963,13 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              0.8627,
-              0.149,
-              0.149
+              0.8314,
+              0.1373,
+              0.4549
             ],
-            "hex": "#dc2626"
+            "hex": "#d42374"
           },
-          "$description": "Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings.",
+          "$description": "Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings.",
           "$extensions": {
             "il.co.taruu.uxy": {
               "reels": [
@@ -1986,13 +1986,13 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              0.8627,
-              0.149,
-              0.149
+              0.8314,
+              0.1373,
+              0.4549
             ],
-            "hex": "#dc2626"
+            "hex": "#d42374"
           },
-          "$description": "Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a fill that carries words.",
+          "$description": "Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a fill that carries words.",
           "$extensions": {
             "il.co.taruu.uxy": {
               "reels": [
@@ -2031,13 +2031,13 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              0.7216,
+              0.698,
               0,
-              0
+              0.349
             ],
-            "hex": "#b80000"
+            "hex": "#b20059"
           },
-          "$description": "Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As text.",
+          "$description": "Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As text.",
           "$extensions": {
             "il.co.taruu.uxy": {
               "reels": [
@@ -2054,12 +2054,12 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              0.8627,
-              0.149,
-              0.149
+              0.8314,
+              0.1373,
+              0.4549
             ],
             "alpha": 0.102,
-            "hex": "#dc2626"
+            "hex": "#d42374"
           },
           "$description": "Behind a lit row or chip.",
           "$extensions": {

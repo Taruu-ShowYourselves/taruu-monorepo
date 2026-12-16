@@ -106,6 +106,7 @@ paints (k / 255), and every check reads the painted value.
 | `color.text.secondary` | the softest lightness of the ink's hue that still reads ≥ `contrast.text` (4.5:1) on every ground it can stand on (every surface, and every surface under each role's tint at its painted alpha), checked on the 8-bit value. An ink softens toward its grounds and never crosses them | 07, 12, 33, 43 |
 | `color.line.strong` | softest ink step reading ≥ `contrast.nonText` (3:1) on every surface: field edges, meaningful marks, icons that carry meaning. Never sets a word | 12, 43 |
 | `color.line.subtle` | the softest ink step reading ≥ `contrast.line` (1.3:1) on every surface a row stands on (cell, raised, float, top): dividers between rows only | 04 |
+| danger's hue | every seed colour with chroma ≥ `seed.hue.minChroma` (0.04) reserves its hue ± `seed.hue.reserve` (15°, bento-lab); danger keeps its lightness and chroma and moves to the nearest hue two reserves from the accent, on the side it already leans to. A red accent and a red danger seed land distinct: a destructive act never wears the accent | 39, 43 |
 | `color.action.<role>.mark` | the seed colour, moved along its lightness until ≥ 3:1 on every surface: charts, dots, rings | 39, 43 |
 | `color.action.<role>.fill` + `.on` | per theme: the lightness nearest the seed at which the fill stands apart from every surface a control sits on (≥ `contrast.nonText`) and paper, else the ink, reads ≥ `contrast.text` on it. By day the house fills keep their seed with paper; by night they lighten and take the ink | 17, 43 |
 | `color.action.<role>.ink` | the role's hue as text: the nearest lightness reading ≥ 4.5:1 on every surface | 22, 43 |
@@ -154,7 +155,8 @@ Values in the default seed. Basis: R = the reel states it, S = a standard, H = h
 | `seed.color.paper` | oklch(1 0 0) | day surfaces |
 | `seed.color.ground` | oklch(0.97 0.005 260) | the page behind the sheet |
 | `seed.color.accent` | oklch(0.546 0.215 262.9) | the one accent (reel 39) |
-| `seed.color.danger` | oklch(0.577 0.215 27.3) | destructive acts and error lines only (10, 15, 22, 43) |
+| `seed.color.danger` | oklch(0.577 0.215 27.3) | destructive acts and error lines only (10, 15, 22, 43); moved out of the accent's hue reserve by derive |
+| `seed.hue.reserve` / `.minChroma` | 15° / 0.04 | H (bento-lab hue reserve) |
 | `seed.night.groundL` | 0.25 | H (Beneath) |
 | `seed.night.inkL` | 0.95 | H (Beneath) |
 
@@ -355,6 +357,7 @@ in its seed with its reason.
   warm and cool; night grounds from 0.10 to 0.34; accents that fail 4.5:1 with white as
   given) derive, and every invariant holds for each.
 - C4 An ink never crosses to the other side of the grounds it stands on.
+- C5 The accent and danger never share a hue reserve (reels 39, 43).
 - R1 The runtime entry imports neither colorjs.io nor Terrazzo.
 - N1 `generated/uxy.native.cjs` loads with `require()` and gives one complete set per
   theme and motion, in numbers and painted colours.

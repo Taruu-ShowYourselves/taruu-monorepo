@@ -6,11 +6,11 @@ module.exports = {
       "color": {
         "action": {
           "danger": {
-            "fill": "#dc2626",
-            "ink": "#b80000",
-            "mark": "#dc2626",
+            "fill": "#d42374",
+            "ink": "#b20059",
+            "mark": "#d42374",
             "on": "#fdfdfc",
-            "tint": "#dc26261a"
+            "tint": "#d423741a"
           },
           "primary": {
             "fill": "#df2f1d",
@@ -312,11 +312,11 @@ module.exports = {
       "color": {
         "action": {
           "danger": {
-            "fill": "#dc2626",
-            "ink": "#b80000",
-            "mark": "#dc2626",
+            "fill": "#d42374",
+            "ink": "#b20059",
+            "mark": "#d42374",
             "on": "#fdfdfc",
-            "tint": "#dc26261a"
+            "tint": "#d423741a"
           },
           "primary": {
             "fill": "#df2f1d",
@@ -620,11 +620,11 @@ module.exports = {
       "color": {
         "action": {
           "danger": {
-            "fill": "#ee3c37",
-            "ink": "#ff8375",
-            "mark": "#ee3b36",
+            "fill": "#e73a83",
+            "ink": "#ff7cad",
+            "mark": "#e73982",
             "on": "#191816",
-            "tint": "#ee3b361a"
+            "tint": "#e739821a"
           },
           "primary": {
             "fill": "#ed3f2c",
@@ -926,11 +926,11 @@ module.exports = {
       "color": {
         "action": {
           "danger": {
-            "fill": "#ee3c37",
-            "ink": "#ff8375",
-            "mark": "#ee3b36",
+            "fill": "#e73a83",
+            "ink": "#ff7cad",
+            "mark": "#e73982",
             "on": "#191816",
-            "tint": "#ee3b361a"
+            "tint": "#e739821a"
           },
           "primary": {
             "fill": "#ed3f2c",

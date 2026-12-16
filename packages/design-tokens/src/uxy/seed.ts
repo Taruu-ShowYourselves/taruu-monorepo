@@ -31,6 +31,7 @@ export interface Seed {
     readonly danger: Oklch;
   };
   readonly night: { readonly groundL: number; readonly inkL: number };
+  readonly hue: { readonly reserve: number; readonly minChroma: number };
   readonly shadow: {
     readonly edge: { readonly y: number; readonly blur: number; readonly alpha: number };
     readonly lift: {
@@ -136,6 +137,8 @@ export const readSeed = (t: Tree): Result<Seed, readonly string[]> => {
     danger: color(t, 'seed.color.danger'),
     groundL: num(t, 'seed.night.groundL', lightness),
     inkL: num(t, 'seed.night.inkL', lightness),
+    hueReserve: num(t, 'seed.hue.reserve', within(0, 90, 'a hue reserve in [0, 90] degrees')),
+    minChroma: num(t, 'seed.hue.minChroma', within(0, 0.5, 'a chroma in [0, 0.5]')),
     edgeY: dim(t, 'seed.shadow.edge.y', 'px'),
     edgeBlur: dim(t, 'seed.shadow.edge.blur', 'px'),
     edgeAlpha: num(t, 'seed.shadow.edge.alpha', share),
@@ -188,6 +191,7 @@ export const readSeed = (t: Tree): Result<Seed, readonly string[]> => {
   return map(r, (v) => ({
     color: { ink: v.ink, paper: v.paper, ground: v.ground, accent: v.accent, danger: v.danger },
     night: { groundL: v.groundL, inkL: v.inkL },
+    hue: { reserve: v.hueReserve, minChroma: v.minChroma },
     shadow: {
       edge: { y: v.edgeY, blur: v.edgeBlur, alpha: v.edgeAlpha },
       lift: {

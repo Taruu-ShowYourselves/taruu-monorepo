@@ -5,6 +5,7 @@
  */
 import { composite, contrast, leastContrast, lightnessOf } from './color.ts';
 import { HEIGHTS, shadowLadder } from './depth.ts';
+import { sharesReserve } from './hue.ts';
 import type { Derived } from './derive.ts';
 import { ROLES, SURFACES, type Palette, type Surface } from './palette.ts';
 import type { Seed } from './seed.ts';
@@ -139,8 +140,14 @@ const shadowBreaks = (s: Seed): readonly string[] => {
   });
 };
 
+const hueBreaks = (s: Seed): readonly string[] =>
+  sharesReserve(s.color.accent, s.color.danger, s.hue.reserve, s.hue.minChroma)
+    ? ['danger shares the accent hue: a destructive act would wear the accent (C5, reels 39, 43)']
+    : [];
+
 /** Every broken rule in a derived set; empty when the set holds. */
 export const invariants = (d: Derived): readonly string[] => [
+  ...hueBreaks(d.seed),
   ...paletteBreaks(d.seed, d.light),
   ...paletteBreaks(d.seed, d.dark),
   ...dayBreaks(d.seed, d.light),

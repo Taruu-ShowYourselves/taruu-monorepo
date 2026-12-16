@@ -30,6 +30,7 @@ import {
 } from './palette.ts';
 import { chain, err, map, ok, type Result } from './result.ts';
 import { fluidSize, isHeading, leadingOf, trackingOf } from './scale.ts';
+import { distinctRoles } from './hue.ts';
 import { readSeed, type HolderPad, type Seed } from './seed.ts';
 
 export const FILES = {
@@ -64,7 +65,7 @@ const SURFACE_USE: Readonly<Record<Surface, string>> = {
 const ROLE_USE: Readonly<Record<Role, string>> = {
   primary: 'The one accent: the loud action, links, selection (reel 39: one accent, one meaning).',
   danger:
-    'Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22).',
+    "Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22).",
 };
 
 const color = (hex: Hex, does: string, prov: Provenance, alpha = 1) =>
@@ -492,7 +493,7 @@ const palettes = (seed: Seed): Result<{ light: Palette; dark: Palette }, readonl
 };
 
 export const derive = (seedTree: Tree): Result<Derived, readonly string[]> =>
-  chain(readSeed(seedTree), (seed) =>
+  chain(map(readSeed(seedTree), distinctRoles), (seed) =>
     map(palettes(seed), ({ light, dark }) => {
       const authored = explicitTypes(omit(seedTree, ['seed', '$schema', '$description']));
       const tokens = merge(
