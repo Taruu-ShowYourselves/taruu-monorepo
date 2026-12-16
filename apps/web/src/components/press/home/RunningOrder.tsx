@@ -8,6 +8,7 @@ import type { Locale } from '@/lib/i18n';
 import { bentoFigures } from '@/server/read/bento-figures';
 import { boothVotes } from '@/server/read/booth';
 import { mapReadings } from '@/server/read/map-readings';
+import { AppJoinSheet } from './app-join/AppJoinSheet';
 import { ConsensusSheet } from './ConsensusSheet';
 import { HomeFilm } from './HomeFilm';
 import { HomeOpening } from './HomeOpening';
@@ -16,6 +17,7 @@ import { NationalBoard } from './NationalBoard';
 import { ScoreSheet } from './ScoreSheet';
 import { OpeningSpotlight } from './spotlight/OpeningSpotlight';
 import { OpeningDesk } from '@/components/home/desk/OpeningDesk';
+import { OpeningHero } from '@/components/home/hero/OpeningHero';
 
 interface PieceProps {
   readonly locale: Locale;
@@ -29,6 +31,7 @@ interface PieceProps {
  * several pieces pays for each read once.
  */
 const PIECES: Readonly<Record<Piece, (props: PieceProps) => Promise<ReactNode> | ReactNode>> = {
+  'opening-hero': ({ locale }) => <OpeningHero locale={locale} />,
   'opening-desk': ({ locale }) => <OpeningDesk locale={locale} />,
   'opening-spotlight': ({ locale }) => <OpeningSpotlight locale={locale} />,
   'opening-triptych': async ({ locale }) => {
@@ -46,6 +49,7 @@ const PIECES: Readonly<Record<Piece, (props: PieceProps) => Promise<ReactNode> |
   claim: ({ locale }) => <ScoreSheet locale={locale} />,
   'map-desk': ({ locale }) => <IsraelMapDesk locale={locale} />,
   'national-board': ({ locale }) => <NationalBoard locale={locale} />,
+  'app-join': ({ locale }) => <AppJoinSheet locale={locale} />,
 };
 
 /** One piece, printed as its page prints it. */

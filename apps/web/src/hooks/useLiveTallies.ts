@@ -37,6 +37,11 @@ export interface LiveTallies {
 
 interface LiveTalliesOptions {
   /**
+   * The surface's name, in the stream's channel: two surfaces that print the
+   * same votes each hold their own channel (`openVoteOptionsStream`).
+   */
+  readonly surface?: string;
+  /**
    * These votes' option sets changed, or may have while the stream was down:
    * the surface re-reads them. No bar moves for it.
    */
@@ -57,7 +62,7 @@ async function readCounts(supabase: Client, voteIds: readonly string[]) {
 
 export function useLiveTallies(
   voteIds: readonly string[],
-  { onMembership }: LiveTalliesOptions = {}
+  { surface = 'tallies', onMembership }: LiveTalliesOptions = {}
 ): LiveTallies {
   const [counts, setCounts] = useState<ReadonlyMap<string, number>>(NO_COUNTS);
   const [status, setStatus] = useState<TallyStatus>('off');
@@ -86,7 +91,7 @@ export function useLiveTallies(
     ]).then(([{ openVoteOptionsStream }, { supabase }]) => {
       if (disposed) return;
       close = openVoteOptionsStream({
-        name: `tallies:${idsKey.length}:${idsKey.slice(0, 40)}`,
+        name: `${surface}:${idsKey.length}:${idsKey.slice(0, 40)}`,
         voteIds: ids,
         onChange: (payload) => {
           const change = toTallyChange(payload);
@@ -110,7 +115,7 @@ export function useLiveTallies(
       close?.();
       setCounts(NO_COUNTS);
     };
-  }, [idsKey]);
+  }, [idsKey, surface]);
 
   return { counts: useHeld(counts, idsKey), status };
 }

@@ -1,13 +1,22 @@
 # The vote desk
 
-The home's first screen is a ballot. A visitor reads one open question, Knesset
-or municipal, and answers it with one tap. The answer opens the background:
-how the public is voting, apportioned into the chamber that decides, and split
-by the populations behind it, all moving while the visitor watches.
+The home opens on its hero: the paper's reminder beside the two open ballots
+with the most voters, the Knesset's and a town's, seated live in their
+chambers. Under it is the vote desk. A visitor reads one open question,
+Knesset or municipal, and answers it with one tap. The answer opens the
+background: how the public is voting, apportioned into the chamber that
+decides, and split by the populations behind it, all moving while the visitor
+watches.
 
 Owner direction (2026-12-15): focus on Knesset and municipal votes; voting
 starts immediately; statistics sit below the vote, as its background, by
 population; dummy data so the page reads live.
+
+Owner direction (2026-12-16): a dark hero at the top of the home with the two
+hemicycles, Knesset and municipal, the house's own opening words, the support
+trend and the votes coming in. The hemicycles, the trend and the feed stay on
+the desk's ground as well; the hero shows them in its own composition. Its
+chambers print the leading open ballots, live, their split open.
 
 ## 1. Problem class
 
@@ -20,12 +29,14 @@ population, not a layout per ballot.
 
 ## 2. Layout
 
-The whole desk is one screen: at 1440×900 the ballot, its keys and the
-ground's three panels print without scrolling; on a phone the ballot and its
-keys print above the fold and the ground follows.
+The hero is the home's first screen; its action lands on the desk's question.
+The desk is one screen of its own: at 1440×900, from its question's landing,
+the ballot, its keys and the ground's three panels print without scrolling;
+on a phone the ballot and its keys fill that screen and the ground follows.
 
 ```
 ┌ quiet bar: wordmark ··························· menu · EN · sign in ┐
+│ ▓ hero (ink): the reminder · two leading chambers · votes coming in  │
 │ [כנסת ישראל | הרשויות המקומיות]          ● 110,529 קולות היום  הדגמה │
 │ ┌far┐ ┌back┐ ┌ ballot ───────────────────┐ ┌ahead┐ ┌far┐            │
 │ │   │ │    │ │ place  stage  closes  1/5 │ │     │ │   │            │
@@ -47,6 +58,55 @@ keys print above the fold and the ground follows.
   hairline, the pill, the display face. The desk's own line carries the live
   figure (the day's answers on the demo, the ballots open now from the
   chrome's live ledger on the record).
+- **Hero.** The home's first piece (`opening-hero`, `RUNNING_ORDERS.home`):
+  one ink tile in a `solo` sheet in the desk's measure (the container less
+  the page gutter each side, a phone's narrower inset under 720 px), so its
+  edges run on into the desk below.
+
+  ```
+  ┌ ink ─────────────────────────────────────────────────────────────────┐
+  │ tagline              │ the open votes with the most voters  demo     │
+  │ THE REMINDER, ITS    │ ◠ Knesset 120 ◠        ◠ council ◠            │
+  │ *STRESS* IN RED      │ the chamber's line     the chamber's line     │
+  │ standfirst           │ title · voters         title · town           │
+  │ [ show them ]        │ ● shares  ── trend    ● shares  ── trend      │
+  │ ● votes coming in  [answer · town, age · title] [ … ] [ … ] [ …      │
+  └──────────────────────────────────────────────────────────────────────┘
+  ```
+
+  At the reading side's start the masthead's tagline over the paper's
+  reminder (`OPENING_COPY`): its headline as the display line, an h2 (the
+  page's one h1 is the desk's question), its stress in the press accent; its
+  standfirst; and its call, the hero's one filled action, a link to the
+  desk's question (`DESK_QUESTION_ID`) that lands it under the desk's line
+  and moves the reading position there. Beside the reminder, side by side and
+  equal, each scope's leading ballot, the Knesset's first: seated in its
+  chamber (the Knesset's 120, the council's own size, or per hundred voters
+  where none is known) with its split open, under it the chamber's line, the
+  ballot's title, its town for a municipal ballot, its voters, its shares in
+  print order as tabular figures beside their tones, and on the demo its
+  trend as a thin line. Across the foot the votes coming in on the two,
+  newest first: a line of cards the newest steps into from the reading
+  side's start, its far end fading. The line is a picture of the stream and
+  is hidden from screen readers; each chamber's name carries its ballot and
+  its split. Under 1180 px the reminder stands over the chambers; on a phone
+  the chambers stack and the line is its three newest as a column. Reduced
+  motion steps nothing and fills the seats at once; the reader's pause on
+  what is live holds the hero's whole frame. With no open ballot in either
+  scope the reminder holds the tile alone.
+- **Leading ballot.** In each scope, the open ballot with the most voters
+  (its options' tallies summed); a tie goes to the one listed first, so the
+  lead never flickers between equals (`leadingByScope`, `lib/vote-desk.ts`,
+  one rule for both sources). On the demo every invented ballot competes on
+  the desk's clock, and the hero and the desk start on the page's one tick
+  (`deskEdition`, once per request). On the record the read chooses each
+  scope's leader against every open vote in the open index (`leadingVotes`),
+  the live stream moves its counts, and each edition of the page chooses
+  again.
+- **The hero on the record.** The record has no trend and no arrivals (§5),
+  so the hero prints neither: the chambers and their shares only. While the
+  leaders are read the board says the ballots are loading; the reminder
+  prints at once.
 - **Spotlight.** Five cards: the ballot in the middle, a near teaser and a
   darker far teaser to each side (slot shares 0.75 · 1 · 2.6 · 1 · 0.75;
   one teaser a side below a 1000 px row; a sliver a side on a phone),
@@ -83,6 +143,25 @@ keys print above the fold and the ground follows.
   visitor's recorded answer; "next" is the desk's one filled action.
 - RTL throughout; the hemicycle fills from the start side in print order:
   for, abstain, against.
+- **Before the colophon.** The home's last piece (`app-join`,
+  `RUNNING_ORDERS.home`) is one sheet in the desk's measure, a `column`:
+  the account's ask beside the app, stacked on a phone. Signed out, sign up
+  is the sheet's one filled action and sign in stands beside it, quiet;
+  signed in, one way on to the reader's board takes their place (auth
+  resolves on the client, so the server and the first paint print the way
+  in). The app tile prints a QR code of the site's own download page in the
+  edition (`SITE_URL` with `/download` or `/en/download`), named for what it
+  opens, and the stores' official badges for the edition, App Store first:
+  every visible badge one height, a quarter of it clear round each, each
+  file printed whole (never recoloured, cropped or redrawn), its measured
+  padding counted toward the clear space (`app-join.ts`).
+- **No store link until launch.** The app is in no store yet, so no store
+  URL prints anywhere on the home: the code and both badges open the
+  download page, and the download page's stamp
+  (`DOWNLOAD_HERO_COPY.storeStamp`, read through `wordsAt`) stands beside
+  the badges, each badge's link described by it. A badge links to its
+  store only once that store's page is live, and the stamp goes when the
+  download page's words drop it.
 
 ## 3. Behaviour
 
@@ -155,17 +234,35 @@ holds the page. The demo always prints a visible
 "נתוני הדגמה" mark.
 
 The option presentation rule (tone per position, print order for the chamber
-and every bar) has one owner: `components/home/desk/tones.ts`.
+and every bar) has one owner: `components/home/desk/tones.ts`. The colours
+by tone, and an ink ground's roles (abstain and the veil at a strength of
+paper, the ground's rules and quieter words), live in
+`desk/Tones.module.css`, read by every part that prints on more than the
+desk: the hemicycle, the trend, the arrivals and the hero's shares. Each role
+reads the ground's value and falls back to the desk's.
 
 ## 6. Copy
 
 `packages/civic/src/press/VoteDesk.copy.ts`, `Record<Locale, VoteDeskCopy>`;
 counted strings take a count. Answer labels are the ballot's own options.
 
+The hero reads `OpeningHero.copy.ts`: the paper's reminder, its standfirst
+and its call (`OPENING_COPY`), the masthead's tagline, and the desk's chamber
+lines, voters, trend, arrivals, demo mark and loading line, read from their
+modules; it adds only the line over the chambers and a chamber's spoken name
+(its line, the ballot and the split).
+
+The sheet before the colophon reads `AppJoin.copy.ts`: the sign-up desk's
+title and note, the bento's sign-up link, the bar's sign-in and board, and
+the ask's kicker, read from their own modules; it adds only the app tile's
+line, the code's name and each badge's own words as its alternative text.
+
 ## 7. Acceptance
 
-- D1 First screen: at 1440×900 the ballot, its keys, its neighbours and the
-  ground's three panels without scrolling; at 390×844 the ballot and its keys.
+- D1 First screen: the hero, its reminder and both chambers at 1440×900. The
+  desk from its question's landing: at 1440×900 the ballot, its keys, its
+  neighbours and the ground's three panels without scrolling; at 390×844 the
+  ballot and its keys.
 - D2 One tap on an answer latches it and unveils the split within one frame
   budget; no navigation.
 - D3 `apportion` sums to the chamber's seats for any tally, and an option with
@@ -185,6 +282,12 @@ counted strings take a count. Answer labels are the ballot's own options.
   municipal ballot offers no location tab.
 - D11 With the record unreachable, the demo desk paints and is interactive
   within the page's first second (measured 0.67s / 1.17s during a 522).
+- D12 The hero seats each scope's open ballot with the most voters, a tie to
+  the one listed first, the whole chamber filled in print order
+  (`desk/leading.test.ts`); on the demo the hero and the desk print one
+  tick's counts on the server.
+- D13 The hero's line of arrivals moves only as an answer lands, never under
+  reduced motion or the reader's pause, and no screen reader hears it.
 
 ## 8. Open questions
 
@@ -195,6 +298,16 @@ counted strings take a count. Answer labels are the ballot's own options.
   abstain tone; a categorical tone set would separate them.
 - Production source: `record` by default; `HOME_DESK_SOURCE=demo` shows the
   demo, stamped, on a deployment.
+- The hero prints its two ballots' split openly, while the desk veils a
+  ballot's split until the visitor answers it (§3): when the desk's ballot is
+  one of the two leaders, its split shows in the hero before it is answered.
+- One demo clock per surface after hydration: the hero and the desk start on
+  the page's tick and then step on their own intervals, so they can stand one
+  answer apart for part of a beat. A clock shared in `useDeskDemo` would hold
+  them in step.
+- The desk (`VoteDesk`) seats its chamber, reads its source and names its
+  question inline; `seatingOf` (`desk/leading.ts`), `useDeskSource` and
+  `DESK_QUESTION_ID` are the shared forms it can take.
 
 ## Second opinion
 
@@ -202,3 +315,4 @@ counted strings take a count. Answer labels are the ballot's own options.
 |---|---|---|---|
 | codex | §4–§5 shape and the built desk | 2026-12-15 | incorporated |
 | codex | §2 spotlight and quiet chrome | 2026-12-15 | incorporated |
+| codex | §2 hero: the page's edition, the palette, the leading read, the feed | 2026-12-16 | incorporated |

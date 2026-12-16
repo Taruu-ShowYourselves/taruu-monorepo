@@ -22,6 +22,56 @@
   },
   "sheets": [
     {
+      "section": "opening-hero",
+      "composition": "solo",
+      "label": "The hero over the vote desk: the paper's reminder beside the two leading open ballots, seated live in their chambers, and the votes coming in across the foot, one ink tile in the desk's measure (docs/HOME_VOTE_DESK.md §2)",
+      "regions": [
+        {
+          "area": "main",
+          "kind": "ink",
+          "mark": 1,
+          "primitive": 2,
+          "content": "at the reading side's start the masthead's tagline, the paper's reminder as the display line (an h2, its stress in the press accent), its standfirst and the one filled action down to the ballot; beside it the open votes with the most voters, the Knesset's and a town's, each seated in its chamber with its split open, under each its title, place, voters, shares and, on the demo, its trend; across the foot the votes coming in on the two, the newest stepping in from the start; with no open ballot, the reminder alone",
+          "parts": [
+            {
+              "t": "kicker"
+            },
+            {
+              "t": "headline",
+              "lines": 3,
+              "stress": true
+            },
+            {
+              "t": "lede",
+              "lines": 2
+            },
+            {
+              "t": "cta",
+              "tone": "primary",
+              "label": "show them"
+            },
+            {
+              "t": "plate",
+              "label": "the Knesset, seated"
+            },
+            {
+              "t": "plate",
+              "label": "the council, seated"
+            },
+            {
+              "t": "pills",
+              "labels": [
+                "for",
+                "against",
+                "for",
+                "abstain"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "section": "opening",
       "piece": "opening-spotlight",
       "composition": "spotlight",
@@ -1173,6 +1223,84 @@
                 "→",
                 "N towns · 30 days",
                 "←"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "app-join",
+      "composition": "column",
+      "label": "Before the colophon: the account's ask beside the app, in the desk's measure (docs/HOME_VOTE_DESK.md §2)",
+      "regions": [
+        {
+          "area": "head",
+          "kind": "bare",
+          "mark": 1,
+          "primitive": 2,
+          "content": "the ask's kicker; the sign-up desk's line as the headline; its note that taking part is free",
+          "parts": [
+            {
+              "t": "kicker"
+            },
+            {
+              "t": "headline",
+              "lines": 1,
+              "stress": false
+            },
+            {
+              "t": "lede",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "area": "foot",
+          "kind": "bare",
+          "mark": 2,
+          "primitive": 3,
+          "content": "sign up, the sheet's one filled action, and sign in beside it, quiet; signed in, one way on to the reader's board in their place",
+          "parts": [
+            {
+              "t": "cta",
+              "tone": "primary",
+              "label": "sign up"
+            },
+            {
+              "t": "cta",
+              "tone": "secondary",
+              "label": "sign in"
+            }
+          ]
+        },
+        {
+          "area": "tall",
+          "kind": "paper",
+          "mark": 3,
+          "primitive": 3,
+          "content": "the app: its kicker, title and line; a QR code of the edition's download page beside the stores' official badges, App Store first, one visible height, and the coming-soon stamp; the code and both badges open the download page until a store page is live",
+          "parts": [
+            {
+              "t": "kicker"
+            },
+            {
+              "t": "title"
+            },
+            {
+              "t": "lede",
+              "lines": 1
+            },
+            {
+              "t": "plate",
+              "label": "QR · the download page"
+            },
+            {
+              "t": "pills",
+              "labels": [
+                "App Store",
+                "Google Play",
+                "coming soon"
               ]
             }
           ]

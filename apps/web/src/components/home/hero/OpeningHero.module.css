@@ -1,0 +1,251 @@
+/*
+ * The hero (docs/HOME_VOTE_DESK.md §2 Hero): one ink tile in the desk's
+ * measure. The reminder at the reading side's start; beside it the two
+ * leading ballots seated in their chambers, equal; the votes coming in
+ * across the foot. Colour, face and size are the kit's and the press
+ * tokens'; the palette is the desk's (Tones.module.css), its roles on ink
+ * set on the tile (`.ink`).
+ */
+
+/* The desk's measure (`.desk`, VoteDesk.module.css): the page gutter each
+   side within the container, a phone's narrower inset under 720 px, so the
+   hero's edges run on into the desk below. */
+.sheet {
+  --hero-inset: var(--np-gutter);
+
+  max-inline-size: min(100% - 2 * var(--hero-inset), var(--np-container) - 2 * var(--hero-inset));
+}
+
+/* The reminder beside the board; the feed across the foot. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-areas:
+    'copy board'
+    'feed feed';
+  align-items: center;
+  gap: var(--space-8) var(--space-12);
+  min-inline-size: 0;
+  padding: var(--space-4);
+}
+
+/* With no open ballot to seat, the reminder holds the tile alone. */
+.layout:not(:has(.board)) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'copy'
+    'feed';
+}
+
+/* ---- the reminder --------------------------------------------------------- */
+
+.copy {
+  grid-area: copy;
+  display: grid;
+  justify-items: start;
+  gap: var(--space-5);
+  min-inline-size: 0;
+  /* A word longer than a phone's measure breaks rather than spill. */
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.stress {
+  font-style: normal;
+  color: var(--np-red);
+}
+
+/* ---- the chambers --------------------------------------------------------- */
+
+.board {
+  grid-area: board;
+  display: grid;
+  gap: var(--space-5);
+  min-inline-size: 0;
+}
+
+.boardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--ground-soft);
+}
+
+.demoMark {
+  padding: 0 var(--space-2);
+  border: var(--np-rule-hair) dashed var(--ground-soft);
+  border-radius: var(--radius-full);
+  font-weight: var(--font-weight-regular);
+}
+
+.waiting {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ground-soft);
+}
+
+/* One column per scope with a ballot, equal. */
+.chambers {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: start;
+  gap: var(--space-8);
+}
+
+.chamber {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.caption {
+  display: grid;
+  gap: var(--space-1-5);
+  min-inline-size: 0;
+}
+
+.chamberTitle {
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  color: var(--ground-soft);
+}
+
+.ballotTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--np-font-display);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-snug);
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-family: var(--np-font-meta);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--ground-soft);
+}
+
+.place {
+  font-weight: var(--font-weight-semibold);
+  color: var(--np-paper);
+}
+
+.shares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+}
+
+.share {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.shareDot {
+  flex: none;
+  inline-size: var(--space-2-5);
+  block-size: var(--space-2-5);
+  border-radius: var(--radius-full);
+  background: var(--tone);
+}
+
+.shareFigure {
+  font-family: var(--np-font-meta);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.trendRow {
+  display: grid;
+  gap: var(--space-1);
+  margin-block-start: var(--space-1);
+}
+
+.trendTitle {
+  font-size: var(--text-xs);
+  color: var(--ground-soft);
+}
+
+/* The trend as a thin line under the shares. */
+.caption .trend {
+  block-size: var(--space-6);
+  margin-block-end: 0;
+}
+
+/* ---- the feed -------------------------------------------------------------- */
+
+.feed {
+  grid-area: feed;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  min-inline-size: 0;
+  padding-block-start: var(--space-5);
+  border-block-start: var(--np-rule-hair) solid var(--ground-line);
+}
+
+.feedHead {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-family: var(--np-font-display);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
+/* ---- widths ---------------------------------------------------------------- */
+
+/* Under the desk's wide measure the reminder stands over the chambers. */
+@media (max-width: 1180px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'copy'
+      'board'
+      'feed';
+  }
+}
+
+/* Phones: the chambers one over the other, the feed a short column under its head. */
+@media (max-width: 720px) {
+  .sheet {
+    --hero-inset: var(--space-3);
+  }
+
+  .layout {
+    gap: var(--space-6);
+    padding: 0;
+  }
+
+  .chambers {
+    grid-auto-flow: row;
+    gap: var(--space-6);
+  }
+
+  .feed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

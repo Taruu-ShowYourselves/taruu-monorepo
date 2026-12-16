@@ -1,0 +1,30 @@
+/*
+ * The hemicycle (docs/HOME_VOTE_DESK.md §4): one dot per seat, filled in
+ * its tone (Tones.module.css). The fill eases seat by seat from the start
+ * side, so a reveal sweeps the chamber; reduced motion fills at once.
+ */
+
+.hemicycle,
+.hemicycleSmall {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.seat {
+  fill: var(--tone, var(--desk-veiled, var(--np-paper-edge)));
+  transition: fill var(--np-dur-reveal) var(--np-ease-reveal);
+  transition-delay: calc(var(--seat) * 5ms);
+}
+
+.seat[data-tone='absent'] {
+  fill: transparent;
+  stroke: var(--ground-line, var(--np-paper-edge));
+  stroke-width: 0.008;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seat {
+    transition: none;
+  }
+}

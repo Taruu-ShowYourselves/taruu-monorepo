@@ -63,15 +63,29 @@ describe("the home's running orders", () => {
     expect(appearancesOf('film', COMPOSE_SOURCES)).toEqual([]);
   });
 
-  it('opens the home on the vote desk and keeps the booth in the bento study', () => {
-    expect(RUNNING_ORDERS.home).toEqual(['opening-desk']);
-    expect(SECTIONS_OF['opening-desk']).toEqual(['opening']);
+  it('opens the home on the hero over the vote desk and keeps the booth in the bento study', () => {
+    expect(RUNNING_ORDERS.home.slice(0, 2)).toEqual(['opening-hero', 'opening-desk']);
+    expect(appearancesOf('opening-hero', PAGES)).toEqual([{ page: 'home', position: 1 }]);
+    expect(appearancesOf('opening-desk', PAGES)).toEqual([{ page: 'home', position: 2 }]);
     expect(appearancesOf('opening-notch', PAGES)).toEqual([{ page: 'bento-notch', position: 1 }]);
+  });
+
+  it("marks the home's opening once, at the vote desk: the hero over it is no census section", () => {
+    expect(SECTIONS_OF['opening-hero']).toEqual([]);
+    expect(SECTIONS_OF['opening-desk']).toEqual(['opening']);
+    expect(sectionsOf(['opening-hero', 'opening-desk'])).toEqual(['opening']);
+  });
+
+  it('closes the home on the account and the app, just before the colophon', () => {
+    expect(RUNNING_ORDERS.home).toEqual(['opening-hero', 'opening-desk', 'app-join']);
+    expect(RUNNING_ORDERS.home.at(-1)).toBe('app-join');
+    expect(SECTIONS_OF['app-join']).toEqual([]);
+    expect(appearancesOf('app-join', PAGES)).toEqual([{ page: 'home', position: 3 }]);
   });
 
   it('catalogues each piece once, grouped by the pages that print it', () => {
     expect(catalogueOf(COMPOSE_SOURCES)).toEqual([
-      { pages: ['home'], pieces: ['opening-desk'] },
+      { pages: ['home'], pieces: ['opening-hero', 'opening-desk', 'app-join'] },
       {
         pages: ['bento-notch'],
         pieces: ['opening-notch', 'consensus-desk', 'locality-desk', 'join', 'claim', 'map-desk'],

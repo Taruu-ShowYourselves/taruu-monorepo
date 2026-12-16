@@ -26,8 +26,11 @@ import { BREAKDOWN_COPY, valueLabel } from '@sync/civic/press/Breakdown.copy';
 import { VOTE_DESK_COPY } from '@sync/civic/press/VoteDesk.copy';
 import type { Locale } from '@/lib/i18n';
 import type { DeskBallot } from '@/lib/vote-desk';
+import { Arrivals } from './Arrivals';
 import { Hemicycle, type SeatTone } from './Hemicycle';
 import { inPrintOrder, toneOf } from './tones';
+import { Trend } from './Trend';
+import palette from './Tones.module.css';
 import styles from './VoteDesk.module.css';
 
 interface DeskGroundProps {
@@ -79,10 +82,9 @@ export function DeskGround(props: DeskGroundProps) {
   const shown =
     view && view !== 'location' ? (cuts?.find((table) => table.dimension === view) ?? null) : null;
   const ordered = inPrintOrder(tally.segments);
-  const find = (voteId: string) => props.ballots.find((item) => item.id === voteId);
 
   return (
-    <div className={styles.ground} data-revealed={revealed}>
+    <div className={`${styles.ground} ${palette.ink}`} data-revealed={revealed}>
       <section className={styles.chambers} aria-label={copy.publicChamber[ballot.chamber.kind]}>
         <figure className={styles.chamberFigure}>
           <Hemicycle
@@ -203,29 +205,12 @@ export function DeskGround(props: DeskGroundProps) {
                 <span className={styles.pulseDot} aria-hidden="true" />
                 {copy.arrivalsTitle}
               </h2>
-              <ol className={styles.arrivalList}>
-                {arrivals.map((arrival) => {
-                  const into = find(arrival.voteId);
-                  const veiled = props.answers[arrival.voteId] === undefined;
-                  return (
-                    <li key={arrival.tick} className={styles.arrival}>
-                      <span
-                        className={styles.arrivalAnswer}
-                        data-tone={veiled ? 'veiled' : toneOf(arrival.position)}
-                      >
-                        {veiled
-                          ? copy.arrivalVeiled
-                          : into?.options.find((option) => option.id === arrival.optionId)?.label}
-                      </span>
-                      <span className={styles.arrivalWho}>
-                        {arrival.town},{' '}
-                        {copy.arrivalAge(valueLabel(breakdownCopy, 'age', arrival.age))}
-                      </span>
-                      <span className={styles.arrivalWhat}>{into?.title ?? ''}</span>
-                    </li>
-                  );
-                })}
-              </ol>
+              <Arrivals
+                locale={locale}
+                arrivals={arrivals}
+                ballots={props.ballots}
+                revealed={(voteId) => props.answers[voteId] !== undefined}
+              />
             </>
           ) : null}
           {!revealed ? <p className={styles.veil}>{copy.veil}</p> : null}
@@ -396,43 +381,5 @@ function CutRows({
           })
         : null}
     </ul>
-  );
-}
-
-function Trend({
-  points,
-  rtl,
-  revealed,
-  aria,
-}: {
-  readonly points: readonly number[];
-  readonly rtl: boolean;
-  readonly revealed: boolean;
-  readonly aria: (first: number, last: number) => string;
-}) {
-  const width = 100;
-  const height = 24;
-  const xOf = (index: number) => {
-    const x = Math.round((index / Math.max(1, points.length - 1)) * width * 100) / 100;
-    return rtl ? width - x : x;
-  };
-  /* Two places is a hundredth of the chart: the server's and the browser's trig agree there. */
-  const yOf = (share: number) => Math.round((height - share * height) * 100) / 100;
-  const line = points.map((share, index) => `${xOf(index)},${yOf(share)}`).join(' ');
-  const last = points[points.length - 1] ?? 0;
-  const first = points[0] ?? 0;
-
-  return (
-    <svg
-      className={styles.trendChart}
-      viewBox={`0 -2 ${width} ${height + 4}`}
-      preserveAspectRatio="none"
-      role="img"
-      aria-label={revealed ? aria(Math.round(first * 100), Math.round(last * 100)) : undefined}
-      aria-hidden={revealed ? undefined : true}
-    >
-      <line className={styles.trendMid} x1="0" x2={width} y1={height / 2} y2={height / 2} />
-      <polyline className={styles.trendLine} points={line} />
-    </svg>
   );
 }

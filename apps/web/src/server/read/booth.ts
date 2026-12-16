@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import type { ResultAsync } from 'neverthrow';
 import { BENTO_LIMITS, boothChoiceOf, boothVoteOf, type BoothVote } from '@/lib/home-bento';
+import { leadingByScope, scopeOf } from '@/lib/vote-desk';
 import type { AppError } from '@/server/http/errors';
 import { openDetailsNow, openIndex, sceneVoteOf } from './open-record';
 
@@ -32,3 +33,22 @@ export const boothVotes = (): ResultAsync<BoothVote[], AppError> =>
  */
 export const spotlightVotes = (): ResultAsync<BoothVote[], AppError> =>
   rankedOpenVotes(BENTO_LIMITS.spotlight);
+
+/**
+ * The hero's votes (docs/HOME_VOTE_DESK.md §2 Hero): the open vote with the
+ * most voters in each scope, the Knesset first, chosen against every open
+ * vote in the open index and read now on the booth's path.
+ */
+export const leadingVotes = cache(
+  (): ResultAsync<BoothVote[], AppError> =>
+    openIndex()
+      .map((index) =>
+        leadingByScope(
+          index,
+          (row) => scopeOf(row.town),
+          (row) => row.ballots
+        ).map((row) => row.id)
+      )
+      .andThen(openDetailsNow)
+      .map((details) => details.map(boothVoteOf))
+);

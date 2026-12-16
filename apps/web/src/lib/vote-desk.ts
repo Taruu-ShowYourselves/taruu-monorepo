@@ -35,6 +35,34 @@ export interface DeskBallot {
 export const scopeOf = (place: string): DeskScope =>
   place === KNESSET_SCOPE ? 'knesset' : 'municipal';
 
+/** The desk's scopes, in the order every surface of it prints them. */
+export const DESK_SCOPES: readonly DeskScope[] = ['knesset', 'municipal'];
+
+/**
+ * The leading item of each scope (docs/HOME_VOTE_DESK.md §2 Hero): the one
+ * with the most voters, a tie going to the one listed first so the lead
+ * never flickers between equals; in `DESK_SCOPES` order, a scope with none
+ * left out. One rule for the record's open index and a surface's live
+ * tallies.
+ */
+export function leadingByScope<T>(
+  items: readonly T[],
+  scopeOfItem: (item: T) => DeskScope,
+  votersOf: (item: T) => number
+): T[] {
+  return DESK_SCOPES.flatMap((scope) => {
+    const lead = items.reduce<{ readonly item: T; readonly voters: number } | null>(
+      (held, item) => {
+        if (scopeOfItem(item) !== scope) return held;
+        const voters = votersOf(item);
+        return held === null || voters > held.voters ? { item, voters } : held;
+      },
+      null
+    );
+    return lead === null ? [] : [lead.item];
+  });
+}
+
 /** The invented ballots as the desk prints them at `tick`: their counts and closes from the one clock. */
 export const demoDeskBallots = (tick: number): DeskBallot[] =>
   DEMO_DESK.map((vote) => ({
@@ -82,3 +110,9 @@ export function deskSourceOf(
 }
 
 export const DESK_QUERY_FLAG = DEMO_QUERY_FLAG;
+
+/**
+ * The id of the question every desk prints, its page's one h1 (VoteDesk):
+ * where a link down to the ballot lands, and the desk's focus once there.
+ */
+export const DESK_QUESTION_ID = 'desk-question';

@@ -15,7 +15,7 @@ import {
   type DeskArrival,
 } from '@sync/civic/living-consensus/demo-desk';
 
-/** Arrivals kept: enough that a quieter scope's feed still fills after filtering. */
+/** Arrivals kept by default: enough that a quieter scope's feed still fills after filtering. */
 const ARRIVALS_KEPT = 40;
 
 export interface DeskDemoState {
@@ -24,26 +24,37 @@ export interface DeskDemoState {
   readonly arrivals: readonly DeskArrival[];
 }
 
-const at = (tick: number): DeskDemoState => ({
+const at = (tick: number, kept: number): DeskDemoState => ({
   tick,
-  arrivals: Array.from({ length: ARRIVALS_KEPT }, (_, back) => deskArrivalAt(tick - back)),
+  arrivals: Array.from({ length: kept }, (_, back) => deskArrivalAt(tick - back)),
 });
 
-const step = (state: DeskDemoState): DeskDemoState => ({
-  tick: state.tick + 1,
-  arrivals: [deskArrivalAt(state.tick + 1), ...state.arrivals].slice(0, ARRIVALS_KEPT),
-});
+const step =
+  (kept: number) =>
+  (state: DeskDemoState): DeskDemoState => ({
+    tick: state.tick + 1,
+    arrivals: [deskArrivalAt(state.tick + 1), ...state.arrivals].slice(0, kept),
+  });
 
-export function useDeskDemo(startTick: number, enabled: boolean): DeskDemoState {
-  const [state, setState] = useState<DeskDemoState>(() => at(startTick));
+/**
+ * The clock from `startTick`, while `enabled`, keeping the `kept` newest
+ * arrivals: a surface that prints the arrivals of a few ballots only keeps
+ * more, so its feed still fills.
+ */
+export function useDeskDemo(
+  startTick: number,
+  enabled: boolean,
+  kept: number = ARRIVALS_KEPT
+): DeskDemoState {
+  const [state, setState] = useState<DeskDemoState>(() => at(startTick, kept));
 
   useEffect(() => {
     if (!enabled) return undefined;
     let timer: number | undefined;
     const start = () => {
-      setState((current) => at(Math.max(current.tick, deskTickAt(Date.now()))));
+      setState((current) => at(Math.max(current.tick, deskTickAt(Date.now())), kept));
       timer = window.setInterval(() => {
-        setState(step);
+        setState(step(kept));
       }, DEMO_DESK_PACE.tickMs);
     };
     const stop = () => {
@@ -60,7 +71,7 @@ export function useDeskDemo(startTick: number, enabled: boolean): DeskDemoState 
       stop();
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [enabled]);
+  }, [enabled, kept]);
 
   return state;
 }

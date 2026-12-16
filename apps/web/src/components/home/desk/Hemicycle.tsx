@@ -1,11 +1,13 @@
 /**
  * A chamber drawn as a hemicycle (docs/HOME_VOTE_DESK.md §4): one dot per
  * seat, the owners' blocks laid from the reading side's start. Owners are
- * keys into the desk's palette; `null` is an empty seat. Pure SVG, no state.
+ * keys into the desk's palette (Tones.module.css), so it colours on any
+ * ground; `null` is an empty seat. Pure SVG, no state.
  */
 import { useMemo, type CSSProperties } from 'react';
 import { hemicycle } from '@sync/civic/living-consensus/chamber';
-import styles from './VoteDesk.module.css';
+import styles from './Hemicycle.module.css';
+import palette from './Tones.module.css';
 
 export type SeatTone = 'for' | 'against' | 'abstain' | 'absent' | 'veiled';
 
@@ -41,7 +43,7 @@ export function Hemicycle({ seats, tones, rtl, label, size = 'large' }: Hemicycl
       {layout.seats.map((seat, index) => (
         <circle
           key={`${seat.row}-${seat.angle}`}
-          className={styles.seat}
+          className={`${styles.seat} ${palette.tone}`}
           data-tone={tones[index] ?? 'veiled'}
           style={{ '--seat': index } as CSSProperties}
           cx={at(seat.x * flip) || 0}

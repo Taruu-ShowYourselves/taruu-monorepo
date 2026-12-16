@@ -44,6 +44,7 @@ export const COMPOSE_COPY: Record<Locale, ComposeCopy> = {
     title: 'מרכיב עמוד הבית',
     lede: 'כל מקטע ששני העמודים שבהשוואה מדפיסים, וכל מקטע שאף אחד מהם לא מדפיס, כל אחד פעם אחת, חי. בחרו מקטעים בסדר שתרצו, וחלון התצוגה ידפיס את העמוד בסדר הזה.',
     pieces: {
+      'opening-hero': 'פתיחה: התזכורת והמליאות החיות',
       'opening-desk': 'פתיחה: שולחן ההצבעה',
       'opening-spotlight': 'פתיחה: ההצבעות הפתוחות',
       'opening-triptych': 'פתיחה: טריפטיך',
@@ -55,6 +56,7 @@ export const COMPOSE_COPY: Record<Locale, ComposeCopy> = {
       claim: 'הציון',
       'map-desk': 'המפה החיה',
       'national-board': 'לוח מצב ארצי',
+      'app-join': 'הצטרפות והאפליקציה',
     },
     printedBy: 'מודפס ב',
     unplaced: 'לא מודפס באף אחד מהשניים',
@@ -79,6 +81,7 @@ export const COMPOSE_COPY: Record<Locale, ComposeCopy> = {
     title: 'The home composer',
     lede: 'Every section the two compared pages print, and every section neither of them prints, each once, live. Pick sections in the order you want, and the preview window prints that page.',
     pieces: {
+      'opening-hero': 'Opening: the reminder and the live chambers',
       'opening-desk': 'Opening: the vote desk',
       'opening-spotlight': 'Opening: the open votes',
       'opening-triptych': 'Opening: triptych',
@@ -90,6 +93,7 @@ export const COMPOSE_COPY: Record<Locale, ComposeCopy> = {
       claim: 'The score',
       'map-desk': 'The live map',
       'national-board': 'National status board',
+      'app-join': 'Join and the app',
     },
     printedBy: 'Printed by',
     unplaced: 'Printed by neither',

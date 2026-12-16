@@ -29,13 +29,16 @@ export const HOME_DESKS = [
 ] as const satisfies readonly HomeSection[];
 
 /**
- * Every piece a home page can print: the openings (the vote desk,
- * docs/HOME_VOTE_DESK.md; the spotlight on the
+ * Every piece a home page can print: the openings (the hero over the vote
+ * desk and the vote desk itself, docs/HOME_VOTE_DESK.md; the spotlight on the
  * open votes, docs/HOME_SPOTLIGHT.md, and the bento studies' two), the
- * film, the desks, and the national status board (docs/HOME_SHEETS.md
- * §3.6). A piece no page prints stays here, so the composer still offers it.
+ * film, the desks, the national status board (docs/HOME_SHEETS.md
+ * §3.6), and the account and app sheet that closes the home before the
+ * colophon (docs/HOME_VOTE_DESK.md §2). A piece no page prints stays here,
+ * so the composer still offers it.
  */
 export const HOME_PIECES = [
+  'opening-hero',
   'opening-desk',
   'opening-spotlight',
   'opening-triptych',
@@ -43,6 +46,7 @@ export const HOME_PIECES = [
   'film',
   ...HOME_DESKS,
   'national-board',
+  'app-join',
 ] as const;
 export type HomePiece = (typeof HOME_PIECES)[number];
 
@@ -51,10 +55,13 @@ export const isHomePiece = (name: string): name is HomePiece =>
 
 /**
  * The census sections each piece marks, in reading order: an opening is
- * its page's `opening`; the tabbed desk is its block and, inside it, its
- * national panel (`DESK_TABS`); the film is not a census section.
+ * its page's `opening`, and on the home that is the vote desk, the hero
+ * over it marking none; the tabbed desk is its block and, inside it, its
+ * national panel (`DESK_TABS`); the film and the account and app sheet
+ * are not census sections.
  */
 export const SECTIONS_OF: Readonly<Record<HomePiece, readonly HomeSection[]>> = {
+  'opening-hero': [],
   'opening-desk': ['opening'],
   'opening-spotlight': ['opening'],
   'opening-triptych': ['opening'],
@@ -66,6 +73,7 @@ export const SECTIONS_OF: Readonly<Record<HomePiece, readonly HomeSection[]>> = 
   claim: ['claim'],
   'map-desk': ['map-desk'],
   'national-board': ['national-board'],
+  'app-join': [],
 };
 
 /** The census a running order marks: its pieces' sections, in reading order. */
@@ -73,13 +81,16 @@ export const sectionsOf = (pieces: readonly HomePiece[]): readonly HomeSection[]
   pieces.flatMap((piece) => SECTIONS_OF[piece]);
 
 /**
- * Each page that prints the home, and its order. The home is the vote desk
- * alone (docs/HOME_VOTE_DESK.md, owner direction 2026-12-15): one open
+ * Each page that prints the home, and its order. The home opens on the
+ * hero (docs/HOME_VOTE_DESK.md §2, owner direction 2026-12-16): the paper's
+ * reminder beside the two leading open ballots, seated live in their
+ * chambers. Under it the vote desk (owner direction 2026-12-15): one open
  * Knesset or municipal ballot answered in one tap, its population picture
- * as its background. Each bento study prints its own opening over the desks.
+ * as its background; then, just before the colophon, the account's ask
+ * beside the app. Each bento study prints its own opening over the desks.
  */
 export const RUNNING_ORDERS = {
-  home: ['opening-desk'],
+  home: ['opening-hero', 'opening-desk', 'app-join'],
   'bento-triptych': ['opening-triptych', ...HOME_DESKS],
   'bento-notch': ['opening-notch', ...HOME_DESKS],
 } as const satisfies Record<string, readonly HomePiece[]>;
