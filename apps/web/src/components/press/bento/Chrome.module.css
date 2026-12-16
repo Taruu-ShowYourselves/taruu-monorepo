@@ -1,0 +1,359 @@
+/*
+ * The site's chrome (docs/DESIGN_TOKENS.md §11.4): the quiet bar, its
+ * controls, the account and the menu sheet, the logo, the colophon. Out of
+ * the Bento kit so the chrome names only Uxy tokens while the kit moves on
+ * the ratchet. The stage reads the bar's height from the same tokens
+ * (`--bento-bar` in Bento.module.css: the tap plus the bar's padding).
+ */
+
+/* A hover answers with the state tint of the ink over whatever it rests on. */
+.bar,
+.menuSheet,
+.quietFoot {
+  --chrome-hover: color-mix(
+    in oklch,
+    var(--uxy-color-text-primary) calc(var(--uxy-state-tint) * 100%),
+    transparent
+  );
+}
+
+/* ---- the bar ---------------------------------------------------------- */
+
+/* The quiet bar (docs/HOME_VOTE_DESK.md §2): no sheet, no pills, one slim
+   line, never wrapping to a tools row. */
+.bar {
+  inline-size: 100%;
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--uxy-space-2);
+  padding: var(--uxy-space-2) var(--uxy-space-3);
+}
+
+.barQuietNav {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.barTools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--uxy-space-2);
+}
+
+.logoLink {
+  display: inline-flex;
+  flex: none;
+  border-radius: var(--uxy-radius-field);
+}
+
+.logoLink:focus-visible,
+.control:focus-visible,
+.avatar:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
+}
+
+.logoMark {
+  display: block;
+  inline-size: var(--uxy-size-tap);
+  block-size: var(--uxy-size-tap);
+}
+
+/*
+ * The quiet bar's one control: the menu, the language and the way in share
+ * its height (the tap size), its hairline, its pill and its type; only the
+ * way in fills, as the bar's one primary action.
+ */
+.control {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--uxy-size-control-gap);
+  min-block-size: var(--uxy-size-tap);
+  min-inline-size: var(--uxy-size-tap);
+  padding-inline: var(--uxy-space-4);
+  border: 1px solid var(--uxy-color-text-primary);
+  border-radius: var(--uxy-radius-pill);
+  background: transparent;
+  color: var(--uxy-color-text-primary);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out),
+    color var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out);
+}
+
+.control:hover {
+  background: var(--chrome-hover);
+}
+
+.controlPrimary {
+  background: var(--uxy-color-text-primary);
+  color: var(--uxy-color-surface-raised);
+}
+
+.controlPrimary:hover {
+  background: color-mix(
+    in oklch,
+    var(--uxy-color-text-primary),
+    var(--uxy-color-surface-raised) calc(var(--uxy-state-tint) * 100%)
+  );
+}
+
+.controlCaret {
+  font-size: var(--uxy-type-size-caption);
+}
+
+/* A control holding only a glyph: the tap square. */
+.controlIcon {
+  padding: 0;
+}
+
+.controlIcon svg {
+  inline-size: var(--uxy-size-icon-default);
+  block-size: var(--uxy-size-icon-default);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--uxy-size-icon-stroke);
+}
+
+/* ---- the menu sheet ---------------------------------------------------- */
+
+/* A float over the page; its rows nest inside its corner at its padding. */
+.menuSheet {
+  z-index: var(--uxy-z-float);
+  display: grid;
+  min-inline-size: calc(var(--uxy-layout-measure-name) * 1ch);
+  padding: var(--uxy-space-2);
+  border: 1px solid var(--uxy-color-line-subtle);
+  border-radius: var(--uxy-radius-card);
+  background: var(--uxy-color-surface-float);
+  box-shadow: var(--uxy-shadow-float);
+  font-family: var(--uxy-font-family-sans);
+}
+
+.menuLabel {
+  padding: var(--uxy-space-2) var(--uxy-space-3) var(--uxy-space-1);
+  font-family: var(--uxy-font-family-meta);
+  font-size: var(--uxy-type-size-caption);
+  line-height: var(--uxy-type-leading-caption);
+  color: var(--uxy-color-text-secondary);
+}
+
+.menuItem {
+  display: block;
+  padding: var(--uxy-space-2) var(--uxy-space-3);
+  border: 0;
+  border-radius: max(var(--uxy-radius-chip), var(--uxy-radius-card) - var(--uxy-space-2));
+  background: transparent;
+  color: var(--uxy-color-text-primary);
+  font: inherit;
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menuItem:hover,
+.menuItem[data-highlighted] {
+  background: var(--chrome-hover);
+  outline: none;
+}
+
+.menuRule {
+  block-size: 0;
+  margin-block: var(--uxy-space-1);
+  border-block-start: 1px solid var(--uxy-color-line-subtle);
+}
+
+/* ---- the account ------------------------------------------------------- */
+
+.account {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--uxy-space-2);
+}
+
+.account > [role='menu'] {
+  position: absolute;
+  inset-block-start: calc(100% + var(--uxy-space-2));
+  inset-inline-end: 0;
+}
+
+.cityChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--uxy-space-1);
+  font-size: var(--uxy-type-size-caption);
+  line-height: var(--uxy-type-leading-caption);
+}
+
+.cityGlyph {
+  color: var(--uxy-color-action-primary-mark);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  inline-size: var(--uxy-size-tap);
+  block-size: var(--uxy-size-tap);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--uxy-color-text-primary);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-surface-well);
+  cursor: pointer;
+}
+
+.avatarImg {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.avatarInitials {
+  font-family: var(--uxy-font-family-display);
+  font-weight: var(--uxy-font-weight-heading);
+}
+
+/* ---- the quiet colophon (docs/HOME_VOTE_DESK.md §2) ---------------------- */
+
+.quietFoot {
+  display: grid;
+  gap: var(--uxy-space-6);
+  inline-size: 100%;
+  margin: var(--uxy-space-6) auto 0;
+  padding: var(--uxy-space-8) var(--uxy-space-3) var(--uxy-space-6);
+  border-block-start: 1px solid var(--uxy-color-line-subtle);
+  font-family: var(--uxy-font-family-sans);
+  color: var(--uxy-color-text-primary);
+}
+
+.quietFootTop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.5fr);
+  align-items: start;
+  gap: var(--uxy-space-8);
+}
+
+.quietFootBrand {
+  display: grid;
+  justify-items: start;
+  gap: var(--uxy-space-3);
+}
+
+.quietFootTagline {
+  max-inline-size: calc(var(--uxy-layout-measure-narrow) * 1ch);
+  margin: 0;
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  color: var(--uxy-color-text-secondary);
+}
+
+.quietFootLinks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--uxy-space-6);
+}
+
+.quietFootGroup {
+  display: grid;
+  align-content: start;
+  gap: var(--uxy-space-2);
+}
+
+.quietFootGroupHead {
+  font-family: var(--uxy-font-family-meta);
+  font-size: var(--uxy-type-size-caption);
+  line-height: var(--uxy-type-leading-caption);
+  color: var(--uxy-color-text-secondary);
+}
+
+.quietFootGroup ul {
+  display: grid;
+  gap: var(--uxy-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quietFootGroup a {
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  color: var(--uxy-color-text-primary);
+  text-decoration: none;
+}
+
+.quietFootGroup a:hover,
+.quietFootLine a:not(.control):hover {
+  text-decoration: underline;
+  text-underline-offset: var(--uxy-space-near);
+}
+
+.quietFootAsk {
+  display: grid;
+  gap: var(--uxy-space-3);
+}
+
+.quietFootHead {
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-lead);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-lead);
+}
+
+.quietFootLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--uxy-space-3) var(--uxy-space-6);
+  padding-block-start: var(--uxy-space-4);
+  border-block-start: 1px solid var(--uxy-color-line-subtle);
+  font-size: var(--uxy-type-size-caption);
+  line-height: var(--uxy-type-leading-caption);
+  color: var(--uxy-color-text-secondary);
+}
+
+.quietFootLine > a:not(.control) {
+  color: inherit;
+  text-decoration: none;
+}
+
+.quietFootLine > .control {
+  font-size: var(--uxy-type-size-caption);
+}
+
+.quietFootSocials {
+  display: flex;
+  gap: var(--uxy-space-2);
+  margin-inline-start: auto;
+}
+
+.footSocialFill {
+  fill: currentColor;
+  stroke: none;
+}
+
+@media (max-width: 60rem) {
+  .quietFootTop {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--uxy-space-6);
+  }
+
+  .quietFootSocials {
+    margin-inline-start: 0;
+  }
+}

@@ -88,11 +88,13 @@
   box-shadow: var(--np-focus-ring);
 }
 
+/* The page's live figure, carried into the bar's slot: it keeps the bar's
+   one line. */
 .pulse {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--uxy-space-2) var(--uxy-space-3);
   margin: 0;
   font-family: var(--np-font-meta);
   font-size: var(--text-sm);
@@ -108,6 +110,14 @@
   border-radius: var(--radius-full);
   background: var(--np-red);
   animation: beat 1.6s var(--np-ease) infinite;
+}
+
+/* On a phone's bar the stamp gives way: the hero under it carries the same
+   one for the same demo figures. */
+@media (max-width: 40rem) {
+  .pulse > .demoMark {
+    display: none;
+  }
 }
 
 .demoMark {

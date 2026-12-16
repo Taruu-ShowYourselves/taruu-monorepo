@@ -16,7 +16,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useBarSlotRef } from './BarSlot';
 import slotStyles from './BarSlot.module.css';
 import { LogoMark } from './LogoMark';
-import styles from './Bento.module.css';
+import styles from './Chrome.module.css';
 
 /** The menu: its trigger is the bar's one control, its sheet the menu's own. */
 const MORE_CLASSES: MoreMenuClasses = {
@@ -62,7 +62,7 @@ export function BentoBar({ locale }: { readonly locale: Locale }) {
   const slot = useBarSlotRef();
 
   return (
-    <header className={`${styles.bar} ${styles.barQuiet}`}>
+    <header className={styles.bar}>
       <LogoMark href={localePath(locale)} label={m.homeAriaLabel} priority />
       <div ref={slot} className={slotStyles.slot} />
       <nav className={styles.barQuietNav} aria-label={m.mainNavAriaLabel}>

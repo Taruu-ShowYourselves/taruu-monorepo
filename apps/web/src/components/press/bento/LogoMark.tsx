@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import styles from './Bento.module.css';
+import styles from './Chrome.module.css';
 
 /** The app icon (public/logo.png), the favicon's own picture: its file and intrinsic size, in pixels. */
 const LOGO = { src: '/logo.png', size: 300 } as const;

@@ -8,7 +8,7 @@ import { SocialMark } from '@/components/uikit/social-mark';
 import { hasLaunched } from '@/lib/launch';
 import { localePath, navHref, type Locale } from '@/lib/i18n';
 import { LogoMark } from './LogoMark';
-import styles from './Bento.module.css';
+import styles from './Chrome.module.css';
 
 /**
  * The colophon (docs/HOME_VOTE_DESK.md §2), on every page: the Colophon's
