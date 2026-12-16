@@ -1,0 +1,211 @@
+/* The thesis as four standing sections - one claim per screen, read at the
+   reader's own pace. Each chapter carries its own floor of a viewport and
+   centres its claim inside it, with its evidence (posts, desk, scores,
+   mandate) hung behind as a full-field layer. Every value is a Uxy token
+   (docs/DESIGN_TOKENS.md §11); the door's slab is ChapterCta's own. */
+
+.chapter {
+  /* The page's gutter (`layout.page`), growing with the viewport between its
+     two tokens, and the claim's column inside it. */
+  --chapter-inset: clamp(var(--uxy-layout-page-gutter-min), 4vw, var(--uxy-layout-page-gutter-max));
+  --chapter-measure: min(100% - 2 * var(--chapter-inset), calc(var(--uxy-space-16) * 13));
+  /* The entrance: one scene, its parts staggered at a sixth of it. */
+  --chapter-enter: var(--uxy-motion-duration-scene);
+  --chapter-step: calc(var(--chapter-enter) / 6);
+
+  position: relative;
+  isolation: isolate;
+  /* The claim carries its own floor, so it reads one per screen on any page
+     that prints it. */
+  min-block-size: 100svh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  overflow: hidden;
+  padding-block-end: clamp(var(--uxy-space-8), 8vh, var(--uxy-space-16));
+  border-block-start: 1px solid var(--uxy-color-line-subtle);
+}
+
+/* The paper, under everything the chapter paints. */
+.chapter::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--uxy-color-surface-raised);
+}
+
+/* ---- Evidence layer ------------------------------------------------------ */
+
+/* The backdrop fills the chapter and stays behind the claim: a layer of its
+   own over the paper, painted before the claim that follows it. BeatStages'
+   own .stage roots are position:absolute and expect exactly this: a
+   positioned, full-field parent. A live desk passed here is washed back
+   with the paper so the claim stays the loudest thing on the page. */
+.backdrop {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 74% 62% at 50% 46%,
+    rgb(from var(--uxy-color-surface-raised) r g b / 0.55) 30%,
+    rgb(from var(--uxy-color-surface-raised) r g b / 0.38) 64%,
+    rgb(from var(--uxy-color-surface-raised) r g b / 0.16) 100%
+  );
+}
+
+/* A real component pressed into scenery: pushed back a plane, blurred and
+   drained until the claim in front of it is the only thing at full ink. The
+   scale hides the blur's soft edge outside the frame. */
+.washInner {
+  block-size: 100%;
+  transform: scale(1.05);
+  transform-origin: center;
+  /* Lighter wash than a still would take: this desk drifts, and motion
+     carries legibility of its own - washed to mud it read as a smear. */
+  filter: blur(calc(var(--uxy-space-1) * 0.75)) saturate(0.55);
+  opacity: 0.5;
+}
+
+.washed::after {
+  background: radial-gradient(
+    ellipse 78% 66% at 50% 46%,
+    rgb(from var(--uxy-color-surface-raised) r g b / 0.82) 26%,
+    rgb(from var(--uxy-color-surface-raised) r g b / 0.6) 62%,
+    rgb(from var(--uxy-color-surface-raised) r g b / 0.3) 100%
+  );
+}
+
+/* ---- The claim ----------------------------------------------------------- */
+
+.copy {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--uxy-space-4);
+  inline-size: var(--chapter-measure);
+  margin-inline: auto;
+  text-align: center;
+}
+
+.head {
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-weight: var(--uxy-font-weight-display);
+  font-size: clamp(var(--uxy-type-size-subhead), 4.6vw, var(--uxy-type-size-title));
+  line-height: var(--uxy-type-leading-heading);
+  letter-spacing: var(--uxy-type-tracking-heading);
+  color: var(--uxy-color-text-primary);
+  text-wrap: balance;
+}
+
+.note {
+  margin: 0;
+  max-inline-size: calc(var(--uxy-layout-measure-tight) * 1ch);
+  font-family: var(--uxy-font-family-sans);
+  font-size: clamp(var(--uxy-type-size-body), 1.6vw, var(--uxy-type-size-lead));
+  line-height: var(--uxy-type-leading-body);
+  color: var(--uxy-color-text-primary);
+  text-wrap: balance;
+}
+
+.stress {
+  font-weight: inherit;
+  color: var(--uxy-color-action-primary-ink);
+}
+
+/* ---- Narrow window: evidence stops being a backdrop --------------------- */
+
+/* A surveyed field needs side gutters to hang in, and under ~1100px the
+   claim's own column takes them. Left as a backdrop the evidence docked to
+   the foot of a 100svh section: a screen of blank paper above the claim, and
+   a sheet sliding under the call to action below it.
+
+   Chapters whose evidence is a purpose-built field (the scores, the mandate
+   register) ask for `stacked`, and here that field comes into flow as the row
+   under the claim - one column, claim then evidence, with the section's own
+   gutters around it. Scenery stays scenery: a live desk or a wall of posts is
+   the room the claim stands in at every width, and keeps its full bleed. The
+   width is BeatStages' own narrow window, which sets the field in flow. */
+@media (max-width: 1100px) {
+  .chapterStacked {
+    align-content: center;
+    row-gap: clamp(var(--uxy-space-6), 5vh, var(--uxy-space-10));
+    padding-block-end: clamp(var(--uxy-space-8), 8vh, var(--uxy-space-12));
+  }
+
+  /* Source order is backdrop-then-copy, which is right for a layer behind and
+     wrong for a row below. */
+  .chapterStacked .copy {
+    order: 1;
+  }
+
+  .chapterStacked .backdrop {
+    order: 2;
+    position: relative;
+    inset: auto;
+    overflow: visible;
+    inline-size: var(--chapter-measure);
+    margin-inline: auto;
+  }
+
+  /* The paper wash exists to push a full-field layer behind the type. In flow
+     there is nothing behind to push. */
+  .chapterStacked .backdrop::after {
+    content: none;
+  }
+}
+
+/* ---- Entrance ------------------------------------------------------------ */
+
+/* Armed on mount, played on first sight (see Reveal): the claim rises, its
+   note after it, the door last, the evidence layer breathes in behind
+   everything. No JS, no attributes, everything prints. */
+.copy > *,
+.backdrop {
+  transition:
+    opacity var(--chapter-enter) var(--uxy-motion-ease-out),
+    transform var(--chapter-enter) var(--uxy-motion-ease-out);
+}
+
+.chapter[data-armed]:not([data-seen]) .copy > * {
+  opacity: 0;
+  transform: translateY(var(--uxy-space-4));
+}
+
+.chapter[data-armed]:not([data-seen]) .backdrop {
+  opacity: 0;
+}
+
+.chapter[data-seen] .copy > :nth-child(2) {
+  transition-delay: var(--chapter-step);
+}
+
+.chapter[data-seen] .copy > :nth-child(3) {
+  transition-delay: calc(var(--chapter-step) * 2);
+}
+
+.chapter[data-seen] .backdrop {
+  transition-delay: calc(var(--chapter-step) * 2 / 3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copy > *,
+  .backdrop {
+    transition: none;
+  }
+
+  .chapter[data-armed]:not([data-seen]) .copy > *,
+  .chapter[data-armed]:not([data-seen]) .backdrop {
+    opacity: 1;
+    transform: none;
+  }
+}

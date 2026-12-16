@@ -32,10 +32,11 @@ export const HOME_DESKS = [
  * Every piece a home page can print: the openings (the hero over the vote
  * desk and the vote desk itself, docs/HOME_VOTE_DESK.md; the spotlight on the
  * open votes, docs/HOME_SPOTLIGHT.md, and the bento studies' two), the
- * film, the desks, the national status board (docs/HOME_SHEETS.md
- * §3.6), and the account and app sheet that closes the home before the
- * colophon (docs/HOME_VOTE_DESK.md §2). A piece no page prints stays here,
- * so the composer still offers it.
+ * film, the desks, the four claims (`thesis`: the thesis's four standing
+ * chapters, each claim in front of its evidence), the national status board
+ * (docs/HOME_SHEETS.md §3.6), and the account and app sheet that closes the
+ * home before the colophon (docs/HOME_VOTE_DESK.md §2). A piece no page
+ * prints stays here, so the composer still offers it.
  */
 export const HOME_PIECES = [
   'opening-hero',
@@ -45,6 +46,7 @@ export const HOME_PIECES = [
   'opening-notch',
   'film',
   ...HOME_DESKS,
+  'thesis',
   'national-board',
   'app-join',
 ] as const;
@@ -57,8 +59,9 @@ export const isHomePiece = (name: string): name is HomePiece =>
  * The census sections each piece marks, in reading order: an opening is
  * its page's `opening`, and on the home that is the vote desk, the hero
  * over it marking none; the tabbed desk is its block and, inside it, its
- * national panel (`DESK_TABS`); the film and the account and app sheet
- * are not census sections.
+ * national panel (`DESK_TABS`); the film, the four claims and the account
+ * and app sheet are not census sections (the score's census name is the
+ * score sheet's, `claim`).
  */
 export const SECTIONS_OF: Readonly<Record<HomePiece, readonly HomeSection[]>> = {
   'opening-hero': [],
@@ -72,6 +75,7 @@ export const SECTIONS_OF: Readonly<Record<HomePiece, readonly HomeSection[]>> = 
   join: ['join'],
   claim: ['claim'],
   'map-desk': ['map-desk'],
+  thesis: [],
   'national-board': ['national-board'],
   'app-join': [],
 };
@@ -89,11 +93,14 @@ export const sectionsOf = (pieces: readonly HomePiece[]): readonly HomeSection[]
  * as its background; then the evidence of the whole country (owner
  * direction 2026-12-16): the live map, every open municipal topic at its
  * town, and the score, the house's measured reading and the busiest
- * authorities; then, just before the colophon, the account's ask beside
- * the app. Each bento study prints its own opening over the desks.
+ * authorities; after the score, the four claims as the production home
+ * printed them (owner direction 2026-12-17), each claim in front of its
+ * evidence - the posts listened to, the live river, the scores, the
+ * mandate; then, just before the colophon, the account's ask beside the
+ * app. Each bento study prints its own opening over the desks.
  */
 export const RUNNING_ORDERS = {
-  home: ['opening-hero', 'opening-desk', 'map-desk', 'claim', 'app-join'],
+  home: ['opening-hero', 'opening-desk', 'map-desk', 'claim', 'thesis', 'app-join'],
   'bento-triptych': ['opening-triptych', ...HOME_DESKS],
   'bento-notch': ['opening-notch', ...HOME_DESKS],
 } as const satisfies Record<string, readonly HomePiece[]>;

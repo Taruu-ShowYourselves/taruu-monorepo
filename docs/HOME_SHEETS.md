@@ -1,8 +1,9 @@
 # The home's sheets under the opening
 
 The home prints its running order (`RUNNING_ORDERS.home`,
-docs/HOME_COMPOSER.md): under the notched opening, the national status
-board, the score and the live map. The bento studies print five desks
+docs/HOME_COMPOSER.md): under the hero and the vote desk, the live map,
+the score, the four claims (§3.7) and the account's ask beside the app.
+The bento studies print five desks
 under their openings: the topics on the table, the reader's town, how to
 take part, the score, and the live map. This document sets each desk, and
 the board, as a bento sheet in its own composition, after the PillarCap
@@ -104,6 +105,14 @@ names its `piece` where the running order's id is not its census name
 `opening-notch`). The drawing collapses at the kit's own width, read from
 its stylesheet.
 
+Every piece a running order prints has exactly one row. A piece that
+prints no bento sheet - the vote desk (`opening-desk`) and the four
+claims (`thesis`) - has a row marked `"sheet": false`: its section, its
+piece where the id differs, and a label, with no composition or regions.
+The drawing leaves it out, and the oracle holds it only to the page's
+one rule for every piece: one `section` under `main[data-page]`, so a
+sheet's place on the page is its place in the running order (§6).
+
 A region's number is its place in reading order. Under 60rem a sheet
 releases its areas and its tiles stack in DOM order
 (docs/HOME_BENTO_STUDY.md §2.3), so a sheet renders its tiles in their
@@ -123,10 +132,16 @@ one:
 
 | # | Section | Composition | Status |
 | - | ------- | ----------- | ------ |
-| 1 | `opening` (`opening-spotlight`) | `spotlight` | built: the notched opening, the open votes standing on its plate, one in the spotlight, the head over the reminder in its side column (docs/HOME_SPOTLIGHT.md §3.1) |
-| 2 | `national-board` | `board` | built (§3.6) |
-| 3 | `claim` | `column` | recomposed |
-| 4 | `map-desk` | `notch` | recomposed |
+| 1 | `opening-hero` | `solo` | built: the reminder beside the two leading ballots in their chambers (docs/HOME_VOTE_DESK.md §2) |
+| 2 | `opening` (`opening-desk`) | no sheet (`"sheet": false`) | the vote desk, a plain section (docs/HOME_VOTE_DESK.md §2) |
+| 3 | `map-desk` | `notch` | recomposed (§3.5) |
+| 4 | `claim` | `column` | recomposed (§3.4) |
+| 5 | `thesis` | no sheet (`"sheet": false`) | the four claims as the production home printed them (§3.7) |
+| 6 | `app-join` | `solo` | built (docs/HOME_VOTE_DESK.md §2) |
+
+The spotlight opening (`opening-spotlight`, docs/HOME_SPOTLIGHT.md §3.1)
+and the national board (§3.6) print on no page; the composer offers
+both.
 
 The bento studies print the desks under their own openings, in this
 order; the film prints on no page, and the composer can place it:
@@ -459,6 +474,39 @@ The parts, by the layer that owns each:
   the piece's id is not its census name; H7 holds the pockets, the
   rails' focus and wheel, and the collapse.
 
+### 3.7 `thesis`: the four claims, no sheet
+
+The thesis's four claims as the production home printed them (owner
+direction 2026-12-17), after the score: `ThesisChapters`
+(`components/press/sections/`), one standing chapter per claim of
+`THESIS_BEATS`, each claim in front of the part of the product that makes
+it true, its door last (`CHAPTER_DOORS`). The piece (`HomeThesis`) holds
+the four chapters in one section, so it is one section of the page like
+every other piece; it is no bento sheet and has no composition.
+
+| Chapter | Claim | Evidence behind it | Read |
+| ------- | ----- | ------------------ | ---- |
+| 1 | we listen | the top-engagement posts in Facebook's own chrome (`FacebookWall`) | on the client, from the ledger's scanned sources; a cold ledger fills from demonstration posts, stamped |
+| 2 | the majority | the live river, drifting, washed back (`ConsensusDesk decorative drifting`) | `activeVotes`, the card art |
+| 3 | the score | the score cards on the surveyed field (`BeatScoresStage`) | `governmentStats`, `municipalityCivicStats` through `scoreCards`; an unmeasured card prints its demonstration value, stamped |
+| 4 | the court | the mandate sheet (`BeatMandateStage`) | `civicMandate`; an empty mandate prints its demonstration, stamped |
+
+- Each chapter is a viewport high at least, its claim centred, its
+  evidence a full-field layer behind it, inert and hidden from the
+  accessibility tree. Under 1100 px the scores and the mandate, fields
+  that need side gutters, set in flow under their claim (`stacked`), at
+  BeatStages' own narrow width; the posts and the river stay scenery at
+  every width.
+- The entrance plays once on first sight (`Reveal`): the claim rises, its
+  note after it, its door last, the evidence fading in behind; reduced
+  motion prints it still.
+- The chapters' stylesheet names only Uxy tokens (docs/DESIGN_TOKENS.md
+  §11); the door's slab is `ChapterCta`'s own.
+- It marks no census section (`SECTIONS_OF.thesis` is empty: `claim` is
+  the score sheet's name) and holds the nav while on screen
+  (`data-nav-reveal`, `hold`). It has no placeholder (`PENDING`): it
+  prints once its evidence is read.
+
 ## 4. Rules
 
 - Every figure comes from a read or is withheld (docs/SITE_BENTO_LIVE.md
@@ -519,7 +567,7 @@ next.
 
 | #  | Check |
 | -- | ----- |
-| H1 | The home's sheets follow its running order (`RUNNING_ORDERS.home`) and the table's compositions |
+| H1 | The home prints one section under `main[data-page]` per piece of its running order (`RUNNING_ORDERS.home`), and its sheets, the rows not marked `"sheet": false`, follow that order and the table's compositions |
 | H2 | Each recomposed sheet's tiles carry exactly the table's areas and kinds, and its notches the table's host, corner and number; in the wire print each shows its number. A sheet is held where it prints: on the home in its order, on the first page that prints it when the home does not, and on the composer's preview of it alone when no page does, here and in H3 |
 | H3 | At 390 px no sheet overflows, nothing is clipped inside a tile, and the tiles stack in the table's reading order |
 | H4 | No figure on the home is stamped as a demonstration |
@@ -555,10 +603,15 @@ next.
   river; when the reader's locality re-orders the river, the dial can name
   a different town than the one chosen. Holding the chosen town instead is
   a change to `ConsensusDeskClient`, outside the sheets.
-- The intro's stages (`CinematicIntro/stages/`: the mandate stage, the
-  opening mandate sheet, `MandateSheet`) have no reader on the site. The
-  mandate is legacy content the owner asked back; whether it returns as
-  a sheet of its own or the tree goes is the owner's call.
+- The four claims (§3.7) print the score chapter's and the mandate's
+  demonstrations, stamped, wherever the house has no reading, and the
+  listening chapter's demonstration posts on a cold ledger. H4 holds the
+  home to no stamped figure, so on a house without readings it fails
+  while the chapters print as the production home printed them. Whether
+  the chapters keep the demonstrations or print the unmeasured state as
+  the score sheet does is the owner's call.
+- The opening mandate sheet (`OpeningMandateSheet`) has no reader on the
+  site; the mandate stage is read again by the four claims.
 
 ## 8. Second opinion
 

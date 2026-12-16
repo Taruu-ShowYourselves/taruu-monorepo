@@ -73,6 +73,12 @@
     },
     {
       "section": "opening",
+      "piece": "opening-desk",
+      "sheet": false,
+      "label": "The vote desk under the hero: one open ballot answered in one tap, its population picture as its ground; a plain section, no bento sheet (docs/HOME_VOTE_DESK.md §2)"
+    },
+    {
+      "section": "opening",
       "piece": "opening-spotlight",
       "composition": "spotlight",
       "label": "The notched opening with the open votes standing on its plate: one in the spotlight with all its data, the rest cascading to each side, the head over the reminder in the side column (docs/HOME_SPOTLIGHT.md §3.1)",
@@ -875,6 +881,11 @@
           ]
         }
       ]
+    },
+    {
+      "section": "thesis",
+      "sheet": false,
+      "label": "The four claims after the score, as the production home printed them: four standing chapters, each claim in front of its evidence (the posts, the live river, the scores, the mandate); one section holding four, no bento sheet (docs/HOME_SHEETS.md §3)"
     },
     {
       "section": "map-desk",

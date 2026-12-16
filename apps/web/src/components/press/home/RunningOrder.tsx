@@ -14,6 +14,7 @@ import { AppJoinSheet } from './app-join/AppJoinSheet';
 import { ConsensusSheet } from './ConsensusSheet';
 import { HomeFilm } from './HomeFilm';
 import { HomeOpening } from './HomeOpening';
+import { HomeThesis } from './HomeThesis';
 import { JoinSheet } from './JoinSheet';
 import { NationalBoard } from './NationalBoard';
 import { ScoreSheet } from './ScoreSheet';
@@ -49,6 +50,7 @@ const PIECES: Readonly<Record<Piece, (props: PieceProps) => Promise<ReactNode> |
   'locality-desk': ({ locale }) => <LocalityDesk locale={locale} />,
   join: ({ locale }) => <JoinSheet locale={locale} />,
   claim: ({ locale }) => <ScoreSheet locale={locale} />,
+  thesis: ({ locale }) => <HomeThesis locale={locale} />,
   'map-desk': ({ locale }) => <IsraelMapDesk locale={locale} />,
   'national-board': ({ locale }) => <NationalBoard locale={locale} />,
   'app-join': ({ locale }) => <AppJoinSheet locale={locale} />,
@@ -58,7 +60,8 @@ const PIECES: Readonly<Record<Piece, (props: PieceProps) => Promise<ReactNode> |
  * The sheet each piece stands in while its reads are out: its own
  * composition, an opening high, so the page holds its place. The vote desk
  * is no sheet and never waits (it hands its read on in flight), so it has
- * none.
+ * none; nor have the four claims, which are no sheet and print once their
+ * evidence is read.
  */
 const PENDING: Readonly<Record<Piece, Composition | null>> = {
   'opening-hero': 'solo',
@@ -71,6 +74,7 @@ const PENDING: Readonly<Record<Piece, Composition | null>> = {
   'locality-desk': 'split',
   join: 'mosaic',
   claim: 'column',
+  thesis: null,
   'map-desk': 'notch',
   'national-board': 'board',
   'app-join': 'solo',

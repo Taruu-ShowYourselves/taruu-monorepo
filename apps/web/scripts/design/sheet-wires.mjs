@@ -26,7 +26,9 @@
  * kit's block does. A `proposed` row is a sheet drawn for review before the
  * kit has its composition: it carries its block in the kit's own syntax
  * (`grid`: columns, rows, areas and any floor), which moves into
- * Bento.module.css when it is built, and is captured on its own.
+ * Bento.module.css when it is built, and is captured on its own. A row with
+ * `sheet: false` names a piece that prints no bento sheet (the vote desk,
+ * the four claims) so every piece has its row; it has nothing to draw.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -37,6 +39,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../../../..');
 const outDir = resolve(repo, 'docs/home-bento/sheet-wires');
 const table = JSON.parse(readFileSync(resolve(outDir, 'sheets.json'), 'utf8'));
+/** The rows that draw a sheet, in the table's order. */
+const sheets = table.sheets.filter((row) => row.sheet !== false);
 const argOf = (flag) => {
   const at = process.argv.indexOf(flag);
   return at === -1 ? null : process.argv[at + 1];
@@ -519,7 +523,7 @@ const bodyOf = (
 <ol class="prims">${Object.entries(table.primitives)
   .map(([n, text]) => `<li><b>${n}</b>${esc(text)}</li>`)
   .join('')}</ol>
-${table.sheets.map((sheet, index) => sheetOf(sheet, index, withToday)).join('\n')}`;
+${sheets.map((sheet, index) => sheetOf(sheet, index, withToday)).join('\n')}`;
 
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -543,7 +547,7 @@ for (const width of VIEW.widths) {
   await page.goto(`file://${resolve(outDir, 'index.html')}`);
   await page.screenshot({ path: resolve(outDir, `home-sheets-${width}.png`), fullPage: true });
   // A proposed sheet is also captured on its own, for its review.
-  for (const sheet of table.sheets.filter((row) => row.proposed)) {
+  for (const sheet of sheets.filter((row) => row.proposed)) {
     await page
       .locator(`section.sheet-block[data-section="${sheet.section}"]`)
       .screenshot({ path: resolve(outDir, `proposed-${sheet.section}-${width}.png`) });

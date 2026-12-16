@@ -29,10 +29,20 @@ interface Region {
   readonly fill?: string;
 }
 
-interface SheetRow {
+/** A row of the table: every piece a running order prints has exactly one. */
+interface Row {
   readonly section: string;
   /** The running order's piece, where its id is not the census name. */
   readonly piece?: string;
+  /**
+   * `false`: the piece prints no bento sheet (the vote desk, the four
+   * claims), one plain section of the page; its row names it and carries
+   * no composition or regions, and no sheet check reads it.
+   */
+  readonly sheet?: boolean;
+}
+
+interface SheetRow extends Row {
   readonly composition: string;
   readonly unchanged?: boolean;
   /** Drawn for review before the kit has it; no page prints it yet. */
@@ -40,29 +50,31 @@ interface SheetRow {
   readonly regions: readonly Region[];
 }
 
+const isSheet = (row: Row): row is SheetRow => row.sheet !== false;
+
 const repo = path.join(__dirname, '..', '..', '..', '..');
 const table = JSON.parse(
   readFileSync(path.join(repo, 'docs/home-bento/sheet-wires/sheets.json'), 'utf8')
-) as { readonly sheets: readonly SheetRow[] };
+) as { readonly sheets: readonly Row[] };
 const kitCss = readFileSync(
   path.join(repo, 'apps/web/src/components/press/bento/Bento.module.css'),
   'utf8'
 );
 
-const pieceOf = (row: SheetRow): string => row.piece ?? row.section;
+const pieceOf = (row: Row): string => row.piece ?? row.section;
 
 /** The one row that draws a piece; none, or two, is the table's fault and fails loudly. */
-const rowOf = (piece: string): SheetRow => {
+const rowOf = (piece: string): Row => {
   const rows = table.sheets.filter((row) => pieceOf(row) === piece);
   if (rows.length !== 1) throw new Error(`sheets.json: ${rows.length} rows draw ${piece}`);
-  return rows[0] as SheetRow;
+  return rows[0] as Row;
 };
 
-/** The sheets the home prints, in its running order. */
+/** The pieces the home prints, in its running order, each one section of its page. */
 const onPage = RUNNING_ORDERS.home.map(rowOf);
 
 /** A row's piece as the running orders name it; a stranger is the table's fault and fails loudly. */
-const pieceIn = (row: SheetRow): HomePiece => {
+const pieceIn = (row: Row): HomePiece => {
   const piece = pieceOf(row);
   if (!isHomePiece(piece)) throw new Error(`sheets.json: no running order knows ${piece}`);
   return piece;
@@ -79,6 +91,7 @@ interface Placed {
 }
 
 const placed: readonly Placed[] = table.sheets
+  .filter(isSheet)
   .filter((sheet) => !sheet.proposed)
   .map((sheet) => ({ sheet, ...printedAt(pieceIn(sheet)) }));
 
@@ -168,12 +181,14 @@ test.describe('H1 the running order', () => {
     test(`${edition}: the sheets follow the table's order and compositions`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await open(page, edition);
+      /* One section per piece: a sheet's place on the page (printedAt) counts on it. */
+      await expect(page.locator('main[data-page] > section')).toHaveCount(onPage.length);
       const compositions = await page
-        .locator('main[data-page] > section')
+        .locator('main[data-page] > section[data-composition]')
         .evaluateAll((sections) =>
           sections.map((section) => section.getAttribute('data-composition'))
         );
-      expect(compositions).toEqual(onPage.map((sheet) => sheet.composition));
+      expect(compositions).toEqual(onPage.filter(isSheet).map((sheet) => sheet.composition));
     });
   }
 });

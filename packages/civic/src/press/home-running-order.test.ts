@@ -32,7 +32,9 @@ describe("the home's running orders", () => {
   });
 
   it("marks each page's census in its running order, the tabbed desk with its national panel", () => {
+    // The four claims mark no census section: the home's census is the same with them.
     expect(sectionsOf(RUNNING_ORDERS.home)).toEqual(['opening', 'map-desk', 'claim']);
+    expect(SECTIONS_OF.thesis).toEqual([]);
     expect(sectionsOf(RUNNING_ORDERS['bento-notch'])).toEqual([
       'opening',
       DESK_TABS.block,
@@ -87,22 +89,31 @@ describe("the home's running orders", () => {
     ]);
   });
 
+  it('prints the four claims after the score, on the home alone', () => {
+    const claimAt = RUNNING_ORDERS.home.indexOf('claim');
+    expect(claimAt).toBeGreaterThan(-1);
+    expect(RUNNING_ORDERS.home[claimAt + 1]).toBe('thesis');
+    expect(appearancesOf('thesis', PAGES)).toEqual([{ page: 'home', position: 5 }]);
+    expect(appearancesOf('claim', ['home'])).toEqual([{ page: 'home', position: 4 }]);
+  });
+
   it('closes the home on the account and the app, just before the colophon', () => {
     expect(RUNNING_ORDERS.home).toEqual([
       'opening-hero',
       'opening-desk',
       'map-desk',
       'claim',
+      'thesis',
       'app-join',
     ]);
     expect(RUNNING_ORDERS.home.at(-1)).toBe('app-join');
     expect(SECTIONS_OF['app-join']).toEqual([]);
-    expect(appearancesOf('app-join', PAGES)).toEqual([{ page: 'home', position: 5 }]);
+    expect(appearancesOf('app-join', PAGES)).toEqual([{ page: 'home', position: 6 }]);
   });
 
   it('catalogues each piece once, grouped by the pages that print it', () => {
     expect(catalogueOf(COMPOSE_SOURCES)).toEqual([
-      { pages: ['home'], pieces: ['opening-hero', 'opening-desk', 'app-join'] },
+      { pages: ['home'], pieces: ['opening-hero', 'opening-desk', 'thesis', 'app-join'] },
       { pages: ['home', 'bento-notch'], pieces: ['map-desk', 'claim'] },
       {
         pages: ['bento-notch'],

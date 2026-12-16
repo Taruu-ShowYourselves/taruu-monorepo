@@ -254,6 +254,14 @@ on a phone the ballot and its keys fill that screen and the ground follows.
   has voted; then the score (`claim`, §3.4), the house's measured reading on
   its axes and the busiest authorities, every figure read and an axis with
   no reading left unmeasured, never sampled.
+- **The four claims.** After the score the home prints the thesis's four
+  claims as the production home printed them (`thesis`,
+  `RUNNING_ORDERS.home`, owner direction 2026-12-17; docs/HOME_SHEETS.md
+  §3.7): four standing chapters, a viewport each, each claim in front of the
+  part of the product that makes it true - the posts listened to, the live
+  river, the scores, the mandate - its door last. They are no bento sheet:
+  one section holds the four, marks no census section, and prints once its
+  evidence is read.
 - **Before the colophon.** The home's last piece (`app-join`,
   `RUNNING_ORDERS.home`) is one paper sheet in the desk's measure, a calm
   column on the page's axis with nothing boxed inside it: the account's ask,
