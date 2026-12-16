@@ -1,81 +1,95 @@
 /*
- * The account and the app (docs/HOME_VOTE_DESK.md §2): the page's dark
- * close, run on from the vote desk's opened ground - one ink band to the
- * page's edges, its content in the desk's measure, two halves side by
- * side: the account's ask, and the app on a lifted panel. Stacked on a
- * narrow page. Colour, type, rules and radii are the kit's and the press
- * tokens'; the badges print as their owners ship them, sized only.
+ * The account and the app (docs/HOME_VOTE_DESK.md §2): one calm column on
+ * the page's axis in the vote desk's measure - the ask, then under a
+ * hairline the app on one line - nothing boxed inside the sheet. Colour,
+ * type, rules and radii are the kit's and the press tokens'; the badges
+ * print as their owners ship them, sized only.
  */
 
 /* The desk's measure (`.desk`, VoteDesk.module.css): the page gutter each
-   side within the container, so the band's edges run on from the desk's
-   ground above it. The kit's `column` areas, recomposed as two halves:
-   the ask (`head`) at the reading start, the app (`tall`) beside it. The
-   sheet's paper gives way to ink spread to the page's edges and up
-   through the gap between sheets, where the ground's ink meets it. */
-.sheet.sheet {
+   side within the container, so the sheet's edges run on from the desk's
+   ground above it. */
+.sheet {
   max-inline-size: min(100% - 2 * var(--np-gutter), var(--np-container) - 2 * var(--np-gutter));
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: auto;
-  grid-template-areas: 'head tall';
-  padding-block: var(--space-6) var(--space-16);
-  border-radius: 0;
-  background: var(--np-ink);
-  box-shadow: 0 0 0 100vmax var(--np-ink);
-  clip-path: inset(calc(-1 * var(--bento-stack)) -100vmax 0);
-  color: var(--np-paper);
 }
 
-/* The ask: its words and its actions held together, centred on the band. */
-.account.account {
-  justify-content: center;
+.main.main {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-10);
+  padding: var(--space-12) var(--bento-tile-pad) var(--space-8);
+  text-align: center;
+}
+
+/* The ask: the line, its note and the actions, centred and held to a reading measure. */
+.ask {
+  display: grid;
+  justify-items: center;
   gap: var(--space-4);
-  padding: var(--bento-tile-pad);
+  max-inline-size: var(--container-md);
 }
 
 .actions {
+  display: flex;
+  justify-content: center;
   margin-block-start: var(--space-2);
 }
 
-/* The app: the code beside its words and the badges, centred on a panel a
-   step up from the band - paper at a strength, a paper hairline. */
-.app.app {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+/* The app on one line under a hairline: the code, its name, the badges. */
+.app {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-8);
-  padding: var(--space-8);
-  background: color-mix(in srgb, var(--np-paper) 6%, var(--np-ink));
-  box-shadow: inset 0 0 0 var(--np-rule-hair) color-mix(in srgb, var(--np-paper) 14%, transparent);
+  justify-content: center;
+  gap: var(--space-4) var(--space-8);
+  inline-size: 100%;
+  padding-block-start: var(--space-8);
+  border-block-start: var(--np-rule-hair) solid var(--bento-hair);
 }
 
-/* The code in ink on paper - what a phone's camera reads best - its quiet
-   zone its own; the tile's inner radius, concentric with the ink. Named
-   past the ink tile's links, which print in the tile's paper. */
-.app.app .qr {
+/* The code in ink on paper, its quiet zone its own, in a hairline frame. */
+.qr {
   display: block;
+  flex: none;
   border-radius: var(--bento-radius-inner);
   background: var(--np-paper-box);
+  box-shadow: inset 0 0 0 var(--np-rule-hair) var(--bento-hair);
   color: var(--np-ink);
 }
 
 .code {
   display: block;
-  inline-size: var(--space-40);
-  block-size: var(--space-40);
+  inline-size: var(--space-24);
+  block-size: var(--space-24);
 }
 
-.appText {
+.appWords {
   display: grid;
-  gap: var(--space-3);
-  min-inline-size: 0;
+  gap: var(--space-1);
+  text-align: start;
 }
 
-.appHead {
+.appName {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  margin: 0;
+  font-family: var(--np-font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--np-ink);
+}
+
+.stamp {
+  display: inline-flex;
+  font-family: var(--np-font-meta);
+}
+
+.appLine {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--np-ink-soft);
 }
 
 /*
@@ -90,8 +104,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: calc(var(--badge) * var(--badge-clear));
-  margin: var(--space-2) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -108,24 +123,21 @@
   inline-size: auto;
 }
 
-/* A narrower page stacks the halves: the ask over the app. */
-@media (max-width: 60rem) {
-  .sheet.sheet {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'head'
-      'tall';
-  }
-}
-
-/* On a phone the code is the phone itself: only the badges print. */
+/* On a phone the code is the phone itself: its name and the badges print, stacked on the axis. */
 @media (max-width: 40rem) {
-  .app.app {
-    grid-template-columns: minmax(0, 1fr);
-    padding: var(--space-6);
+  .main.main {
+    padding-block: var(--space-8) var(--space-6);
   }
 
-  .app.app .qr {
+  .qr {
     display: none;
+  }
+
+  .appWords {
+    text-align: center;
+  }
+
+  .appName {
+    justify-content: center;
   }
 }

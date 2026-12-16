@@ -37,6 +37,7 @@ import {
 } from '@sync/civic/living-consensus/demo-desk';
 import { tallyOf, type Tally, type TallyOption } from '@sync/civic/living-consensus/tally';
 import { VOTE_DESK_COPY, type DeskScope } from '@sync/civic/press/VoteDesk.copy';
+import { BarSlotFill } from '@/components/press/bento/BarSlot';
 import { useLedger } from '@/components/press/home/LiveLedger';
 import { useDeskAnswers } from '@/hooks/useDeskAnswers';
 import { useDeskCast, type CastState } from '@/hooks/useDeskCast';
@@ -378,15 +379,17 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
             </button>
           ))}
         </div>
-        <p className={styles.pulse}>
-          <span className={styles.pulseDot} aria-hidden="true" />
-          {today !== null ? (
-            <span aria-hidden="true">{copy.pulse(countOf(today, locale))}</span>
-          ) : ledger ? (
-            <span>{copy.openNow(countOf(ledger.readout.votesOpen, locale))}</span>
-          ) : null}
-          {source === 'demo' ? <span className={styles.demoMark}>{copy.demoMark}</span> : null}
-        </p>
+        <BarSlotFill>
+          <p className={styles.pulse}>
+            <span className={styles.pulseDot} aria-hidden="true" />
+            {today !== null ? (
+              <span aria-hidden="true">{copy.pulse(countOf(today, locale))}</span>
+            ) : ledger ? (
+              <span>{copy.openNow(countOf(ledger.readout.votesOpen, locale))}</span>
+            ) : null}
+            {source === 'demo' ? <span className={styles.demoMark}>{copy.demoMark}</span> : null}
+          </p>
+        </BarSlotFill>
         {source === 'demo' ? (
           <p className={styles.srOnly} aria-live="polite">
             {copy.pulse(countOf(deskLandedToday(summaryTick), locale))}
@@ -403,6 +406,22 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
         onKeyDown={onKeyDown}
         {...spot.handlers}
       >
+        {/* Reserves the row's height: the tallest a ballot can stand at the ballot's width. */}
+        <div className={styles.sizer} aria-hidden="true" inert>
+          <div className={styles.ballot}>
+            <p className={styles.where}>&nbsp;</p>
+            <p className={styles.question}>&nbsp;</p>
+            <p className={styles.brief}>&nbsp;</p>
+            <div className={styles.console}>
+              {[0, 1, 2].map((key) => (
+                <span key={key} className={styles.key}>
+                  &nbsp;
+                </span>
+              ))}
+            </div>
+            <div className={styles.after} />
+          </div>
+        </div>
         {inScope.length > 0 ? (
           inScope.map(card)
         ) : (

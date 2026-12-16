@@ -13,6 +13,8 @@ import {
 } from '@/components/press/Masthead/navParts';
 import { localePath, localePrefix, localeSwitchPath, type Locale } from '@/lib/i18n';
 import { useAuth } from '@/providers/AuthProvider';
+import { useBarSlotRef } from './BarSlot';
+import slotStyles from './BarSlot.module.css';
 import { LogoMark } from './LogoMark';
 import styles from './Bento.module.css';
 
@@ -41,7 +43,8 @@ const ACCOUNT_CLASSES: AccountClasses = {
 
 /**
  * The site's bar (docs/HOME_VOTE_DESK.md §2, owner direction 2026-12-15):
- * one quiet line on every page - the app icon home, the masthead's
+ * one quiet line on every page - the app icon home with the page's live
+ * figure beside it (`BarSlot`), the masthead's
  * navigation under one menu, the other edition of this same page, and the
  * reader's account or the way in. Every control is the bar's one family
  * (`.control`); only the way in fills.
@@ -56,9 +59,12 @@ export function BentoBar({ locale }: { readonly locale: Locale }) {
   useEffect(() => setMounted(true), []);
   const other: Locale = locale === 'he' ? 'en' : 'he';
 
+  const slot = useBarSlotRef();
+
   return (
     <header className={`${styles.bar} ${styles.barQuiet}`}>
       <LogoMark href={localePath(locale)} label={m.homeAriaLabel} priority />
+      <div ref={slot} className={slotStyles.slot} />
       <nav className={styles.barQuietNav} aria-label={m.mainNavAriaLabel}>
         <MoreMenu locale={locale} classes={MORE_CLASSES} label={t.menu} lead={m.nav} />
       </nav>

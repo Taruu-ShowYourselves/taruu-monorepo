@@ -1,0 +1,22 @@
+/*
+ * The quiet bar's slot beside the app icon (docs/HOME_VOTE_DESK.md §2
+ * Chrome): the page's live figure, when it brings one, on the bar's one
+ * line. It gives way first when the line runs short.
+ */
+.slot {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  margin-inline-start: var(--space-2);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.slot:empty {
+  display: none;
+}
+
+/* What fills it keeps to the bar's one line. */
+.slot > * {
+  flex-wrap: nowrap;
+}

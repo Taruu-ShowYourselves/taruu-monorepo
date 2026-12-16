@@ -13,15 +13,13 @@
   --desk-veiled: var(--np-paper-edge);
   /* How far the ground rises under the spotlight. */
   --desk-overlap: var(--space-16);
-  /* The desk's foot, under the ground: the ground's ink runs through it once open. */
-  --desk-foot: var(--space-8);
 
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   max-inline-size: var(--np-container);
   margin-inline: auto;
-  padding: 0 var(--np-gutter) var(--desk-foot);
+  padding: 0 var(--np-gutter) var(--space-8);
   font-family: var(--np-font-body);
   color: var(--np-ink);
 }
@@ -156,6 +154,49 @@
 .spotlight[data-dragging] {
   cursor: grabbing;
   user-select: none;
+}
+
+/*
+ * The row's height is reserved, never driven by a card: the sizer is a
+ * ballot at the ballot's slot width with its question and brief at their
+ * full clamps, so every ballot fits it and landing on another changes
+ * nothing. Teasers always, and every card while the row moves, stand out of
+ * flow, stretched to the row and inset by depth as before; a card in flight
+ * clips what its narrowing width pushes past it. The ballot at rest stays in
+ * flow, so an answer that grows it still grows the row.
+ */
+.sizer {
+  grid-area: 1 / 1;
+  justify-self: center;
+  min-inline-size: 0;
+  inline-size: var(--ballot-w, calc(100% * 2.6 / 6.1));
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.sizer .question {
+  min-block-size: 3lh;
+}
+
+.sizer .brief {
+  min-block-size: 2lh;
+}
+
+.spot:not([data-current='true']),
+.spotlight[data-moving] .spot {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 0;
+  margin-inline: auto;
+}
+
+.spotlight[data-moving] .spot > * {
+  overflow: clip;
+}
+
+/* Settled on another ballot, the row eases to its height (useSpotlight's letGo). */
+.spotlight[data-settling] {
+  transition: block-size var(--np-dur) var(--np-ease);
 }
 
 .spot {
@@ -462,12 +503,11 @@
   /*
    * The ground opens to the page's edges (docs/HOME_VOTE_DESK.md §2): its
    * ink spreads past its box and the clip decides how much shows - the
-   * page's full width and on through the desk's foot to the band below, so
-   * the ground and the page's dark close read as one. Where the scroll
-   * drives it, it opens as it comes into view, from the inset panel.
+   * page's full width, no further down than the ground itself. Where the
+   * scroll drives it, it opens as it comes into view, from the inset panel.
    */
   box-shadow: 0 0 0 100vmax var(--np-ink);
-  clip-path: inset(0 -100vmax calc(-1 * var(--desk-foot)));
+  clip-path: inset(0 -100vmax);
 }
 
 @supports (animation-timeline: view()) {
@@ -486,7 +526,7 @@
   }
 
   to {
-    clip-path: inset(0 -100vmax calc(-1 * var(--desk-foot)) round 0);
+    clip-path: inset(0 -100vmax round 0);
   }
 }
 
@@ -801,7 +841,8 @@
   .splitPart,
   .cutVolume,
   .key,
-  .teaser {
+  .teaser,
+  .spotlight[data-settling] {
     transition: none;
   }
 }

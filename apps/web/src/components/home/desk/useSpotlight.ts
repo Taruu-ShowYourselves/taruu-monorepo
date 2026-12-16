@@ -87,6 +87,8 @@ export function useSpotlight(
   const drag = useRef<Drag | null>(null);
   /** Set by a drag: the click its release fires is not a press. */
   const dragged = useRef(false);
+  /** The row's height while it moves, held so the page under it stays put. */
+  const heldHeight = useRef<number | null>(null);
   const picked = useRef(onPick);
   picked.current = onPick;
   const [current, setCurrent] = useState(0);
@@ -117,13 +119,57 @@ export function useSpotlight(
     glide.current = null;
   };
 
+  /**
+   * Holds the row at its height while the cards move: a card reflows as it
+   * slides between slots, and a row that followed it would shake the page
+   * below on every frame.
+   */
+  const hold = () => {
+    const element = row.current;
+    if (!element || heldHeight.current !== null) return;
+    delete element.dataset.settling;
+    heldHeight.current = element.offsetHeight;
+    element.style.blockSize = `${heldHeight.current}px`;
+    // The cards leave the flow while they move (VoteDesk.module.css): one in
+    // flight rewraps every frame and must not stretch the others with it.
+    element.dataset.moving = 'true';
+  };
+
+  /**
+   * Lets the row take the settled ballot's height: one eased step (the
+   * row's `data-settling`), at once where motion is unwanted.
+   */
+  const letGo = useCallback(() => {
+    const element = row.current;
+    const from = heldHeight.current;
+    if (!element || from === null) return;
+    heldHeight.current = null;
+    delete element.dataset.moving;
+    element.style.blockSize = '';
+    const to = element.offsetHeight;
+    if (still || to === from) return;
+    element.style.blockSize = `${from}px`;
+    void element.offsetHeight;
+    element.dataset.settling = 'true';
+    element.style.blockSize = `${to}px`;
+    const done = (event: TransitionEvent) => {
+      if (event.target !== element) return;
+      element.removeEventListener('transitionend', done);
+      delete element.dataset.settling;
+      if (heldHeight.current === null) element.style.blockSize = '';
+    };
+    element.addEventListener('transitionend', done);
+  }, [still]);
+
   /** Moves the row's position to `target`, gliding unless motion is unwanted. */
   const settle = useCallback(
     (target: number) => {
       stop();
+      hold();
       if (still) {
         position.current = target;
         paint();
+        letGo();
         return;
       }
       const from = position.current;
@@ -133,10 +179,11 @@ export function useSpotlight(
         position.current = from + (target - from) * easeOut(t);
         paint();
         glide.current = t < 1 ? requestAnimationFrame(step) : null;
+        if (t >= 1) letGo();
       };
       glide.current = requestAnimationFrame(step);
     },
-    [paint, still]
+    [letGo, paint, still]
   );
 
   // Measured once mounted and again whenever the row's width changes.
@@ -145,7 +192,11 @@ export function useSpotlight(
     if (!element) return undefined;
     const measure = () => {
       const gap = parseFloat(getComputedStyle(element).columnGap) || 0;
-      frames.current = framesFor(element.clientWidth, gap);
+      const measured = framesFor(element.clientWidth, gap);
+      frames.current = measured;
+      // The sizer stands at the ballot's slot width (VoteDesk.module.css .sizer).
+      const ballot = measured.slots[measured.reach];
+      element.style.setProperty('--ballot-w', `${ballot ? ballot.width : element.clientWidth}px`);
       paint();
       setReady(true);
     };
@@ -155,9 +206,15 @@ export function useSpotlight(
     return () => observer.disconnect();
   }, [paint]);
 
-  // A new scope's ballots start at the first.
+  // A new scope's ballots start at the first, the row at its own height.
   useLayoutEffect(() => {
     stop();
+    heldHeight.current = null;
+    if (row.current) {
+      row.current.style.blockSize = '';
+      delete row.current.dataset.settling;
+      delete row.current.dataset.moving;
+    }
     position.current = 0;
     paint();
   }, [count, start, paint]);
@@ -226,6 +283,7 @@ export function useSpotlight(
         if (Math.abs(travelled) < DRAG_PX) return;
         held.held = true;
         stop();
+        hold();
         try {
           event.currentTarget.setPointerCapture(event.pointerId);
         } catch {
