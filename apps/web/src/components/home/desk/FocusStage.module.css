@@ -213,13 +213,20 @@
 
 /* ---- its arrival ---------------------------------------------------------- */
 
-/* Each block fades in as it enters; with motion reduced, or no timelines, it stands at once. */
+/*
+ * Each block rises into place as its leading edge comes into view: it has
+ * arrived once it has travelled its own rise, however tall it is, so a long
+ * block is never faint while it is read. With motion reduced, or no
+ * timelines, it stands at once.
+ */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .block {
+      --focus-rise: var(--uxy-space-12);
+
       animation: focus-enter var(--uxy-motion-ease-linear) both;
       animation-timeline: view();
-      animation-range: entry 0% entry 100%;
+      animation-range: entry 0% entry var(--focus-rise);
     }
   }
 }
@@ -227,6 +234,6 @@
 @keyframes focus-enter {
   from {
     opacity: 0;
-    translate: 0 var(--uxy-space-6);
+    translate: 0 var(--focus-rise);
   }
 }

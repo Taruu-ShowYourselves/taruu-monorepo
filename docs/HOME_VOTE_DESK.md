@@ -255,9 +255,11 @@ nears view), copy in
 - **Its ground.** The ground's ink goes on: the stage is a dark region
   (`data-theme="dark"`, DESIGN_TOKENS §11.2) set in the Uxy set only; vote
   tones come from `Tones.module.css`.
-- **Its motion.** Each block fades in as it enters (a `view()` timeline,
-  under `@supports` and `prefers-reduced-motion: no-preference`); with motion
-  reduced, or without timelines, it stands at once.
+- **Its motion.** Each block rises into place as its leading edge comes
+  into view, arriving once it has travelled its own rise whatever its
+  height, so a long block is never faint while it is read (a `view()`
+  timeline, under `@supports` and `prefers-reduced-motion: no-preference`);
+  with motion reduced, or without timelines, it stands at once.
 - **Wiring.** `VoteDesk.tsx` renders `<FocusStage>` after `<DeskGround>` with
   the ballot, its tally, whether the visitor answered, the source, the
   locale and the desk's clock.
