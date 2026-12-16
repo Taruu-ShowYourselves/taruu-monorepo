@@ -47,19 +47,21 @@ keys print above the fold and the ground follows.
   hairline, the pill, the display face. The desk's own line carries the live
   figure (the day's answers on the demo, the ballots open now from the
   chrome's live ledger on the record).
-- **Spotlight.** The ballot in the middle, two neighbours to each side
-  (wrapping round the open ballots of the scope, never one twice). Ahead lies
-  the reading direction: in Hebrew the next ballots stand to the left. A
-  neighbour is pressed, reached with the arrow keys or a sideways wheel (one
-  ballot a push), or dragged to: the row follows the pointer (a grab on
-  hover) once it has travelled past a press's wobble, and the release moves
-  as many ballots as its travel and speed carry (`desk/drag.ts`), at most
-  half way round the scope so a fling keeps its direction. The ballot that
-  comes to the middle enters from the side it stood on and takes focus at
-  its question. A drag never presses what it ends on, and the next press is
-  a press. The demo prints twelve ballots in each scope.
-  Below 1180px the far neighbours drop; on a phone the near ones peek at the
-  edges.
+- **Spotlight.** Every open ballot of the scope is a whole ballot on one
+  reel (Embla, the kit's carousel; `desk/useDeskReel.ts`): the one in the
+  middle live, its neighbours a little smaller and inert, their cards solid
+  paper with only their print softened, the reel's two ends fading out.
+  Ahead lies the reading direction: in Hebrew the next ballots stand to the
+  left. The reel is dragged with the pointer (a grab on hover) or swiped,
+  sliding as it is pulled, and a fling carries it past as many ballots as
+  its force does (`skipSnaps`), settling on the nearest; it loops round the
+  scope. A neighbour is also pressed, reached with the arrow keys, or pushed
+  to with a sideways wheel (one ballot a push). A ballot reached by a press,
+  a key or "next" takes focus at its question; a drag or a fling moves no
+  focus. A drag never presses what it ends on. Reduced motion settles at
+  once on the nearest ballot. Below 1180px a ballot takes more of the reel;
+  on a phone it nearly fills it and its neighbours peek at the edges. The
+  demo prints twelve ballots in each scope.
 - **Ground.** Ink, rising behind the spotlight's lower part: the public
   apportioned into the chamber beside how the chamber voted, with a legend
   table of both; the cuts; the trend over the newest arrivals (printed only
