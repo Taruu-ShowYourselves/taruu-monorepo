@@ -131,8 +131,13 @@ export interface Tokens {
   "space.6": Dimension;
   "space.7": Dimension;
   "space.8": Dimension;
+  "space.9": Dimension;
   "space.10": Dimension;
+  "space.11": Dimension;
   "space.12": Dimension;
+  "space.13": Dimension;
+  "space.14": Dimension;
+  "space.15": Dimension;
   "space.16": Dimension;
   "space.group": Dimension;
   "space.gutter": Dimension;

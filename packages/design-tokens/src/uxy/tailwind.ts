@@ -6,7 +6,7 @@
  */
 import type { Plugin, TokenNormalized } from '@terrazzo/parser';
 
-import { cssVariable, kebabPath } from './css';
+import { cssVariable, kebabPath } from './css.ts';
 
 /** Token path prefix → Tailwind v4 theme namespace (https://tailwindcss.com/docs/theme). */
 export const NAMESPACES: ReadonlyArray<readonly [prefix: string, namespace: string]> = [

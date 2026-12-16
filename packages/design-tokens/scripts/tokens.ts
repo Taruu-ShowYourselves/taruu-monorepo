@@ -10,9 +10,10 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { derive, FILES } from '../src/uxy/derive';
-import { merge, type Tree } from '../src/uxy/dtcg';
-import { unwrap } from '../src/uxy/result';
+import { derive, FILES } from '../src/uxy/derive.ts';
+import { merge, type Tree } from '../src/uxy/dtcg.ts';
+import { invariants } from '../src/uxy/invariants.ts';
+import { unwrap } from '../src/uxy/result.ts';
 
 const pkg = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -32,6 +33,12 @@ const seeds = [
 const out = values.out ? resolve(process.cwd(), values.out) : resolve(pkg, 'generated');
 
 const derived = unwrap(derive(merge(...seeds.map(read))), 'The seed does not derive');
+
+const broken = invariants(derived);
+if (broken.length > 0) {
+  process.stderr.write(`The seed derives a set that breaks the reels:\n  ${broken.join('\n  ')}\n`);
+  process.exit(1);
+}
 
 mkdirSync(out, { recursive: true });
 for (const key of Object.keys(FILES) as Array<keyof typeof FILES>) {

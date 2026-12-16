@@ -2,7 +2,7 @@
  * Shadows show height (reel 00): two layers in the ink's hue. Higher surfaces fall further
  * and softer at the same or a lower alpha; by night the alpha is 0 and lightness tells height.
  */
-import type { Seed } from './seed';
+import type { Seed } from './seed.ts';
 
 /** Heights that cast a shadow, lowest first; n is the index (zero-based). */
 export const HEIGHTS = ['cell', 'raised', 'float', 'top'] as const;

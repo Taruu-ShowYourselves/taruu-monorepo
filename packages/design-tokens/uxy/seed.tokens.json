@@ -173,6 +173,54 @@
         "$type": "number",
         "$value": -0.03,
         "$description": "Letter spacing (em) of the largest role."
+      },
+      "roles": {
+        "$description": "Type roles by scale step (reel 17: few sizes, each with a role).",
+        "caption": {
+          "$type": "number",
+          "$value": -2,
+          "$description": "Captions."
+        },
+        "small": {
+          "$type": "number",
+          "$value": -1,
+          "$description": "Small text, meta lines."
+        },
+        "body": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "Reading text."
+        },
+        "lead": {
+          "$type": "number",
+          "$value": 1,
+          "$description": "A lead paragraph."
+        },
+        "subhead": {
+          "$type": "number",
+          "$value": 2,
+          "$description": "The smallest heading."
+        },
+        "heading": {
+          "$type": "number",
+          "$value": 3,
+          "$description": "Section headings."
+        },
+        "title": {
+          "$type": "number",
+          "$value": 4,
+          "$description": "Page titles."
+        },
+        "display": {
+          "$type": "number",
+          "$value": 5,
+          "$description": "Display: the largest role."
+        }
+      },
+      "headingFrom": {
+        "$type": "number",
+        "$value": 2,
+        "$description": "The first heading step: from here leading and tracking tighten as the step grows."
       }
     },
     "space": {
@@ -183,6 +231,56 @@
           "unit": "rem"
         },
         "$description": "The 4 px grid every gap is a multiple of (reel 25)."
+      },
+      "maxStep": {
+        "$type": "number",
+        "$value": 16,
+        "$description": "Space steps emitted: every multiple of the base from 1 to this."
+      },
+      "roles": {
+        "$description": "Space roles name a step, never a length. Inside a group stays nearer than around it: near < row < group (reels 12, 17, 25); each holder one step inside the one that holds it: pad.row < pad.card < pad.tile; a dialog even on every side (reel 08).",
+        "near": {
+          "$type": "number",
+          "$value": 1,
+          "$description": "A label to its value (reel 12: 4 px)."
+        },
+        "row": {
+          "$type": "number",
+          "$value": 2,
+          "$description": "One row to the next (reel 12: 8 px or more)."
+        },
+        "gutter": {
+          "$type": "number",
+          "$value": 3,
+          "$description": "Between tiles on a sheet."
+        },
+        "group": {
+          "$type": "number",
+          "$value": 5,
+          "$description": "One group to the next: more space between groups than within (reel 17: 20 px)."
+        },
+        "pad": {
+          "row": {
+            "$type": "number",
+            "$value": 3,
+            "$description": "Inline edge a table head, its rows and its pager share."
+          },
+          "card": {
+            "$type": "number",
+            "$value": 4,
+            "$description": "Inset of a card (reel 12: 16 px)."
+          },
+          "tile": {
+            "$type": "number",
+            "$value": 5,
+            "$description": "Inset of a tile, the outermost holder."
+          },
+          "dialog": {
+            "$type": "number",
+            "$value": 6,
+            "$description": "A dialog, even on every side (reel 08: 24 px)."
+          }
+        }
       }
     }
   },
@@ -1013,6 +1111,19 @@
             "basis": "house",
             "source": "Beneath globals: three weights, 400/500/600"
           }
+        }
+      }
+    }
+  },
+  "type": {
+    "figurePart": {
+      "$type": "number",
+      "$value": 2,
+      "$description": "Steps a figure's unit or denominator stands under its value: same ink and weight, same line; about two thirds at a ratio of 1.2-1.25.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["35"],
+          "basis": "reel"
         }
       }
     }

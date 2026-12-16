@@ -21,6 +21,7 @@
               "00",
               "26"
             ],
+            "basis": "derived",
             "derived": "one contrast.well step under the ground"
           }
         }
@@ -43,7 +44,8 @@
               "00",
               "26"
             ],
-            "derived": "night ladder: ground at seed.night.groundL in the ink's hue; each height one equal OKLCH-lightness step (0.0302) up, the least step at which every adjacent pair reads >= contrast.well"
+            "basis": "derived",
+            "derived": "night ladder: ground at seed.night.groundL in the ink's hue; each height one equal OKLCH-lightness step (0.0255) up, the least step at which every adjacent pair reads >= contrast.well"
           }
         }
       },
@@ -52,11 +54,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.1451,
-            0.1608,
-            0.1882
+            0.1412,
+            0.1569,
+            0.1843
           ],
-          "hex": "#252930"
+          "hex": "#24282f"
         },
         "$description": "The sheet, and the columns beside the work that stand on it.",
         "$extensions": {
@@ -65,7 +67,8 @@
               "00",
               "26"
             ],
-            "derived": "night ladder: ground at seed.night.groundL in the ink's hue; each height one equal OKLCH-lightness step (0.0302) up, the least step at which every adjacent pair reads >= contrast.well"
+            "basis": "derived",
+            "derived": "night ladder: ground at seed.night.groundL in the ink's hue; each height one equal OKLCH-lightness step (0.0255) up, the least step at which every adjacent pair reads >= contrast.well"
           }
         }
       },
@@ -74,11 +77,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.1725,
-            0.1922,
-            0.2196
+            0.1647,
+            0.1804,
+            0.2118
           ],
-          "hex": "#2c3138"
+          "hex": "#2a2e36"
         },
         "$description": "A tile; a panel over a picture.",
         "$extensions": {
@@ -87,7 +90,8 @@
               "00",
               "26"
             ],
-            "derived": "night ladder: ground at seed.night.groundL in the ink's hue; each height one equal OKLCH-lightness step (0.0302) up, the least step at which every adjacent pair reads >= contrast.well"
+            "basis": "derived",
+            "derived": "night ladder: ground at seed.night.groundL in the ink's hue; each height one equal OKLCH-lightness step (0.0255) up, the least step at which every adjacent pair reads >= contrast.well"
           }
         }
       },
@@ -96,11 +100,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.2039,
-            0.2196,
-            0.251
+            0.1882,
+            0.2078,
+            0.2353
           ],
-          "hex": "#343840"
+          "hex": "#30353c"
         },
         "$description": "What is held over the page: held bars, the phone bottom bar.",
         "$extensions": {
@@ -109,7 +113,8 @@
               "00",
               "26"
             ],
-            "derived": "night ladder: ground at seed.night.groundL in the ink's hue; each height one equal OKLCH-lightness step (0.0302) up, the least step at which every adjacent pair reads >= contrast.well"
+            "basis": "derived",
+            "derived": "night ladder: ground at seed.night.groundL in the ink's hue; each height one equal OKLCH-lightness step (0.0255) up, the least step at which every adjacent pair reads >= contrast.well"
           }
         }
       },
@@ -118,11 +123,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
+            0.2157,
             0.2314,
-            0.251,
-            0.2824
+            0.2627
           ],
-          "hex": "#3b4048"
+          "hex": "#373b43"
         },
         "$description": "What opens over the interface: dialog, sheet, menu, popover, toast. Lightest by night.",
         "$extensions": {
@@ -131,7 +136,8 @@
               "00",
               "26"
             ],
-            "derived": "night ladder: ground at seed.night.groundL in the ink's hue; each height one equal OKLCH-lightness step (0.0302) up, the least step at which every adjacent pair reads >= contrast.well"
+            "basis": "derived",
+            "derived": "night ladder: ground at seed.night.groundL in the ink's hue; each height one equal OKLCH-lightness step (0.0255) up, the least step at which every adjacent pair reads >= contrast.well"
           }
         }
       }
@@ -155,6 +161,7 @@
               "07",
               "12"
             ],
+            "basis": "derived",
             "derived": "the ink hue at seed.night.inkL"
           }
         }
@@ -164,11 +171,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.6902,
-            0.7137,
-            0.749
+            0.6667,
+            0.6863,
+            0.7255
           ],
-          "hex": "#b0b6bf"
+          "hex": "#aaafb9"
         },
         "$description": "Quieter words: meta lines, captions, placeholders, the optional mark. Still a word.",
         "$extensions": {
@@ -179,6 +186,7 @@
               "33",
               "43"
             ],
+            "basis": "derived",
             "derived": "softest lightness of the ink reading >= contrast.text on every ground, tinted grounds included"
           }
         }
@@ -190,11 +198,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
+            0.5333,
             0.5569,
-            0.5804,
-            0.6157
+            0.5922
           ],
-          "hex": "#8e949d"
+          "hex": "#888e97"
         },
         "$description": "A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word.",
         "$extensions": {
@@ -203,6 +211,7 @@
               "12",
               "43"
             ],
+            "basis": "derived",
             "derived": "softest lightness of the ink reading >= contrast.nonText on every ground"
           }
         }
@@ -212,11 +221,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.2941,
-            0.3176,
-            0.349
+            0.2784,
+            0.298,
+            0.3333
           ],
-          "hex": "#4b5159"
+          "hex": "#474c55"
         },
         "$description": "A divider between rows only: none under a heading, none after the last row.",
         "$extensions": {
@@ -224,6 +233,7 @@
             "reels": [
               "04"
             ],
+            "basis": "derived",
             "derived": "softest lightness of the ink reading >= contrast.line on every surface"
           }
         }
@@ -236,11 +246,11 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              0.2667,
-              0.5216,
+              0.2392,
+              0.4941,
               1
             ],
-            "hex": "#4485ff"
+            "hex": "#3d7eff"
           },
           "$description": "The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a mark: charts, dots, rings.",
           "$extensions": {
@@ -249,6 +259,7 @@
                 "39",
                 "43"
               ],
+              "basis": "derived",
               "derived": "nearest lightness of the seed reading >= contrast.nonText on every surface"
             }
           }
@@ -258,11 +269,11 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              0.1451,
-              0.3882,
-              0.9216
+              0.2392,
+              0.4941,
+              1
             ],
-            "hex": "#2563eb"
+            "hex": "#3d7eff"
           },
           "$description": "The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words.",
           "$extensions": {
@@ -271,6 +282,7 @@
                 "17",
                 "43"
               ],
+              "basis": "derived",
               "derived": "the seed, moved along its lightness until paper reads >= contrast.text on it; else the ink"
             }
           }
@@ -280,11 +292,11 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              1,
-              1,
-              1
+              0.0902,
+              0.1059,
+              0.1333
             ],
-            "hex": "#ffffff"
+            "hex": "#171b22"
           },
           "$description": "Words on the fill.",
           "$extensions": {
@@ -292,6 +304,7 @@
               "reels": [
                 "43"
               ],
+              "basis": "derived",
               "derived": "paper if it reads >= contrast.text on the fill, else the ink"
             }
           }
@@ -301,11 +314,11 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              0.5412,
-              0.7176,
+              0.502,
+              0.6902,
               1
             ],
-            "hex": "#8ab7ff"
+            "hex": "#80b0ff"
           },
           "$description": "The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text.",
           "$extensions": {
@@ -314,6 +327,7 @@
                 "22",
                 "43"
               ],
+              "basis": "derived",
               "derived": "nearest lightness of the seed reading >= contrast.text on every ground, tinted grounds included"
             }
           }
@@ -323,12 +337,12 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              0.2667,
-              0.5216,
+              0.2392,
+              0.4941,
               1
             ],
-            "alpha": 0.12,
-            "hex": "#4485ff"
+            "alpha": 0.1216,
+            "hex": "#3d7eff"
           },
           "$description": "Behind a lit row or chip.",
           "$extensions": {
@@ -337,6 +351,7 @@
                 "26",
                 "43"
               ],
+              "basis": "derived",
               "derived": "mark at state.tint"
             }
           }
@@ -348,11 +363,11 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              0.9804,
-              0.2824,
-              0.2549
+              0.9529,
+              0.2549,
+              0.2314
             ],
-            "hex": "#fa4841"
+            "hex": "#f3413b"
           },
           "$description": "Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings.",
           "$extensions": {
@@ -361,6 +376,7 @@
                 "39",
                 "43"
               ],
+              "basis": "derived",
               "derived": "nearest lightness of the seed reading >= contrast.nonText on every surface"
             }
           }
@@ -370,11 +386,11 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              0.8627,
-              0.149,
-              0.149
+              0.9529,
+              0.2549,
+              0.2314
             ],
-            "hex": "#dc2626"
+            "hex": "#f3413b"
           },
           "$description": "Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a fill that carries words.",
           "$extensions": {
@@ -383,6 +399,7 @@
                 "17",
                 "43"
               ],
+              "basis": "derived",
               "derived": "the seed, moved along its lightness until paper reads >= contrast.text on it; else the ink"
             }
           }
@@ -392,11 +409,11 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              1,
-              1,
-              1
+              0.0902,
+              0.1059,
+              0.1333
             ],
-            "hex": "#ffffff"
+            "hex": "#171b22"
           },
           "$description": "Words on the fill.",
           "$extensions": {
@@ -404,6 +421,7 @@
               "reels": [
                 "43"
               ],
+              "basis": "derived",
               "derived": "paper if it reads >= contrast.text on the fill, else the ink"
             }
           }
@@ -414,10 +432,10 @@
             "colorSpace": "srgb",
             "components": [
               1,
-              0.6039,
-              0.5569
+              0.5647,
+              0.5098
             ],
-            "hex": "#ff9a8e"
+            "hex": "#ff9082"
           },
           "$description": "Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As text.",
           "$extensions": {
@@ -426,6 +444,7 @@
                 "22",
                 "43"
               ],
+              "basis": "derived",
               "derived": "nearest lightness of the seed reading >= contrast.text on every ground, tinted grounds included"
             }
           }
@@ -435,12 +454,12 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              0.9804,
-              0.2824,
-              0.2549
+              0.9529,
+              0.2549,
+              0.2314
             ],
-            "alpha": 0.1,
-            "hex": "#fa4841"
+            "alpha": 0.102,
+            "hex": "#f3413b"
           },
           "$description": "Behind a lit row or chip.",
           "$extensions": {
@@ -449,6 +468,7 @@
                 "26",
                 "43"
               ],
+              "basis": "derived",
               "derived": "mark at state.alertTint"
             }
           }
@@ -460,11 +480,11 @@
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.5412,
-          0.7176,
+          0.502,
+          0.6902,
           1
         ],
-        "hex": "#8ab7ff"
+        "hex": "#80b0ff"
       },
       "$description": "The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13).",
       "$extensions": {
@@ -484,7 +504,7 @@
           0.1059,
           0.1333
         ],
-        "alpha": 0.6591,
+        "alpha": 0.6275,
         "hex": "#161b22"
       },
       "$description": "Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays.",
@@ -493,6 +513,7 @@
           "reels": [
             "26"
           ],
+          "basis": "derived",
           "derived": "the well step at the least share at which a raised surface falls to the ground lightness"
         }
       }
@@ -507,7 +528,7 @@
             1,
             1
           ],
-          "alpha": 0.1,
+          "alpha": 0.102,
           "hex": "#ffffff"
         },
         "$description": "A veil around a picture: black by day, white by night, at opacity.outline.",
@@ -589,6 +610,7 @@
             "00",
             "26"
           ],
+          "basis": "derived",
           "derived": "edge (seed.shadow.edge) + lift: y = lift.y * lift.ratio^n, blur = y * lift.blur, alpha = lift.alpha * lift.fall^n"
         }
       }
@@ -660,6 +682,7 @@
             "00",
             "26"
           ],
+          "basis": "derived",
           "derived": "edge (seed.shadow.edge) + lift: y = lift.y * lift.ratio^n, blur = y * lift.blur, alpha = lift.alpha * lift.fall^n"
         }
       }
@@ -731,6 +754,7 @@
             "00",
             "26"
           ],
+          "basis": "derived",
           "derived": "edge (seed.shadow.edge) + lift: y = lift.y * lift.ratio^n, blur = y * lift.blur, alpha = lift.alpha * lift.fall^n"
         }
       }
@@ -802,6 +826,7 @@
             "00",
             "26"
           ],
+          "basis": "derived",
           "derived": "edge (seed.shadow.edge) + lift: y = lift.y * lift.ratio^n, blur = y * lift.blur, alpha = lift.alpha * lift.fall^n"
         }
       }

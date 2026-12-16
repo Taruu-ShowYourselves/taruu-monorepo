@@ -1,10 +1,8 @@
 /** How the set reads in CSS: the house prefix, and fluid type as clamp(). */
 import type { TokenNormalized } from '@terrazzo/parser';
 
-import { EXT } from './dtcg';
-import { fluidClamp } from './scale';
-
-export const PREFIX = 'uxy';
+import { EXT, PREFIX } from './constants.ts';
+import { fluidClamp } from './scale.ts';
 
 const kebab = (s: string): string => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 

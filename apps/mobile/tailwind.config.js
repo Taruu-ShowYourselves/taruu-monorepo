@@ -1,11 +1,14 @@
 const { colors } = require('@sync/design-tokens');
-// The Uxy house set (docs/DESIGN_TOKENS.md): plain numbers, dp on device.
-const { light: uxy } = require('@sync/design-tokens/uxy.native');
+// The Uxy house set (docs/DESIGN_TOKENS.md): plain numbers, dp on device. Static classes take
+// the light, full-motion set; the app reads `dark.*` and `*.reduced` at runtime.
+const uxyNative = require('@sync/design-tokens/uxy.native');
+const { kebabPath } = require('@sync/design-tokens/uxy');
 
+const uxy = uxyNative.light.full;
 const px = (n) => `${n}px`;
 const ms = (n) => `${n}ms`;
 const bezier = (b) => `cubic-bezier(${b.join(', ')})`;
-const mapValues = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
+const theme = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [kebabPath(k), f(v)]));
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
@@ -29,10 +32,16 @@ module.exports = {
       // Reel 42: the least hit area (min-h-tap, min-w-tap); reel 29/38: one radius family.
       minHeight: { tap: px(uxy.size.tap) },
       minWidth: { tap: px(uxy.size.tap) },
-      borderRadius: mapValues(uxy.radius, px),
-      // Reel 40: never a hand time; arrivals ease out.
-      transitionDuration: mapValues(uxy.motion.duration, ms),
-      transitionTimingFunction: mapValues(uxy.motion.ease, bezier),
+      borderRadius: theme(uxy.radius, px),
+      // Reel 40: never a hand time; arrivals ease out. Same defaults as the web bridge.
+      transitionDuration: {
+        DEFAULT: ms(uxy.motion.duration.hover),
+        ...theme(uxy.motion.duration, ms),
+      },
+      transitionTimingFunction: {
+        DEFAULT: bezier(uxy.motion.ease.out),
+        ...theme(uxy.motion.ease, bezier),
+      },
     },
   },
   plugins: [],

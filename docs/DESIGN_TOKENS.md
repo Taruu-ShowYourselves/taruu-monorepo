@@ -29,17 +29,20 @@ generated/uxy.tokens.json       THE complete token file: every public token, lig
 generated/uxy.dark.tokens.json  night overrides (surface ladder, inks, shadows, scrim)
 generated/uxy.reduced.tokens.json  reduced-motion overrides
 generated/uxy.resolver.json     DTCG resolver: set base + modifiers theme{light,dark}, motion{full,reduced}
-        │  Terrazzo 2.11 (terrazzo.config.ts)
+        │  invariants (src/uxy/invariants.ts): a set that breaks a reel rule is not written
+        │  Terrazzo 2.11 (terrazzo.config.mts)
         ▼
-generated/uxy.css               --uxy-* custom properties; light on :root, dark on
-                                [data-theme=dark] and on prefers-color-scheme: dark unless [data-theme=light];
-                                reduced on prefers-reduced-motion: reduce
+generated/uxy.css               --uxy-* custom properties. Light on :root and on [data-theme="light"]
+                                (a light region inside a dark one); dark on [data-theme="dark"], and on
+                                [data-theme="system"] when the OS prefers dark. A page opts into dark; it is
+                                never turned dark under it. Reduced on prefers-reduced-motion: reduce
 generated/uxy.tailwind.css      Tailwind v4 bridge: @theme inline onto --uxy-* (bg-surface-raised,
                                 rounded-card, shadow-float, p-pad-card, text-body, ease-out, thumb:);
                                 breakpoints literal, numbered spacing = multiples of the 4 px base
-generated/uxy.js + uxy.d.ts     typed tokens for JS/TS (every resolver permutation)
-generated/uxy.native.cjs        require()-able { light, dark, reduced }: React Native numbers
-                                (px at 16 px/rem, dp on device), #rrggbb(aa), RN 0.76 boxShadow
+generated/uxy.mjs + uxy.d.mts   typed tokens for JS/TS (every resolver permutation)
+generated/uxy.native.cjs        require()-able { light, dark } × { full, reduced }, each a complete set:
+                                React Native numbers (px at 16 px/rem, dp on device), #rrggbb(aa),
+                                RN 0.76 boxShadow. An unknown unit or colour stops the build
 ```
 
 Why the seed is separate from the deliverable: a DTCG resolver merges values and
@@ -48,12 +51,18 @@ its ink or its night ground, every solved ink, fill, ladder step, shadow tint an
 changes with it, so a product override is a seed, and derive runs again
 (`pnpm --filter @sync/design-tokens tokens --seed uxy/<product>.seed.json --out <dir>`).
 
-Code: `src/uxy/` — `color.ts` (OKLCH, 8-bit paint, WCAG contrast, lightness search),
+Code: `src/uxy/` — `constants.ts` (namespace, prefix, px per rem; dependency-free),
+`color.ts` (OKLCH, 8-bit paint and painted alpha, WCAG contrast, lightness search),
 `palette.ts` (surfaces, inks, roles, scrim), `depth.ts` (shadow ladder), `scale.ts`
 (space, type, nested radius), `derive.ts` (seed → DTCG trees + resolver), `css.ts`
 (prefix, fluid `clamp()`), `native.ts` (Terrazzo plugin for the native module),
-`tailwind.ts` (Terrazzo plugin for the v4 bridge), `policy.ts` (§5). `scripts/tokens.ts`
-runs derive then Terrazzo (`terrazzo.config.mts`).
+`tailwind.ts` (Terrazzo plugin for the v4 bridge), `invariants.ts` (§8), `policy.ts` (§5),
+`index.ts` (the runtime entry `@sync/design-tokens/uxy`: policy, `nestedRadius`,
+`fluidClamp`, `cssVariable`, `kebabPath`; it imports no colour maths and no build tool).
+`scripts/tokens.ts` runs derive, refuses a set that breaks an invariant, then Terrazzo.
+Every data table lives in the seed: space steps (`seed.space.maxStep`) and roles
+(`seed.space.roles`), type roles (`seed.type.roles`) and the first heading step
+(`seed.type.headingFrom`); every input is range-checked when read.
 
 Tooling choice: Terrazzo is DTCG 2025.10 native, documents the resolver to CSS
 workflow (permutations), and lints contrast pairs and descriptions. Style Dictionary 5.8
@@ -71,34 +80,36 @@ resolver workflow. Colour maths is colorjs.io (by editors of CSS Color 4).
 - Every token has an explicit `$type`, a `$description` (what it is for) and
   `$extensions["il.co.taruu.uxy"]`
   (provenance): `reels` (the reel numbers), `basis` (`reel` when the reel states the
-  value, `standard` for WCAG/platform numbers, `house` for a calibration the house chose),
-  and `derived` (the rule that computes it) where it is computed.
+  value, `standard` for WCAG/platform numbers, `house` for a calibration the house chose,
+  `derived` when a rule computes it from those), `derived` (the rule) and `source` (where a
+  house value comes from).
 
 ### Modes
 
 | Modifier | Contexts | What changes |
 |---|---|---|
-| `theme` | `light` (default), `dark` | surfaces, text, lines, action marks, inks and tints, shadows, scrim, image outline. A fill and its `on` ink are one solved pair and stay the same in both themes |
+| `theme` | `light` (default), `dark` | surfaces, text, lines, action marks, fills, `on` inks, inks and tints, shadows, scrim, image outline |
 | `motion` | `full` (default), `reduced` | moving durations, loops, the spinner and the stagger go to 0 ms (the spinner holds still; its words carry the wait), the press scale to 1 (the press layer shows instead); the loader's delay and hold stay (a loader must still not blink) |
 
 ## 3. Derivations
 
 Every value below is computed from the seed. A tuned literal in the generated file is a
-defect: change the seed or the rule, then run derive.
+defect: change the seed or the rule, then run derive. Every alpha is the one a browser
+paints (k / 255), and every check reads the painted value.
 
 | Token(s) | Rule | Reels |
 |---|---|---|
 | `color.surface.{ground,cell,raised,float,top}` (light) | ground = seed ground; cell = raised = float = top = seed paper. By day height is told by shadow, not by fill | 00, 26 |
-| `color.surface.*` (dark) | ground at `seed.night.groundL` with the ink's hue and chroma; each height one equal OKLCH-lightness step above the one below; the step is the least ΔL at which a step reads as a separate area (`contrast.well`, 1.08:1, a house calibration). `well` sits one step under ground | 26 |
-| `color.surface.well` | one well step darker than ground (light) or ground − step (dark) | 26 |
+| `color.surface.*` (dark) | ground at `seed.night.groundL` with the ink's hue and chroma; each height one equal OKLCH-lightness step above the one below; the step is the least ΔL at which a step reads as a separate area (`contrast.well`, 1.08:1, a house calibration). `well` is solved on its own (§ next row) | 26 |
+| `color.surface.well` | the nearest darker lightness of the ground's hue reading ≥ `contrast.well` against the ground; by night, when the ground sits too near black to sink a whole step, the darkest tint of the hue (never pure black) | 26 |
 | `color.text.primary` | seed ink by day; by night the ink's hue at `seed.night.inkL` | 07, 12 |
-| `color.text.secondary` | the softest lightness of the ink's hue that still reads ≥ `contrast.text` (4.5:1) on every surface it can stand on, `top` included, checked on the 8-bit value | 07, 12, 33, 43 |
+| `color.text.secondary` | the softest lightness of the ink's hue that still reads ≥ `contrast.text` (4.5:1) on every ground it can stand on (every surface, and every surface under each role's tint at its painted alpha), checked on the 8-bit value. An ink softens toward its grounds and never crosses them | 07, 12, 33, 43 |
 | `color.line.strong` | softest ink step reading ≥ `contrast.nonText` (3:1) on every surface: field edges, meaningful marks, icons that carry meaning. Never sets a word | 12, 43 |
-| `color.line.subtle` | ink step reading ≥ `contrast.line` (1.3:1) on cell: dividers between rows only | 04 |
+| `color.line.subtle` | the softest ink step reading ≥ `contrast.line` (1.3:1) on every surface a row stands on (cell, raised, float, top): dividers between rows only | 04 |
 | `color.action.<role>.mark` | the seed colour, moved along its lightness until ≥ 3:1 on every surface: charts, dots, rings | 39, 43 |
-| `color.action.<role>.fill` + `.on` | the seed colour moved along its lightness until its preferred word ink (paper) reads ≥ 4.5:1; if paper cannot, the ink is used | 43 |
+| `color.action.<role>.fill` + `.on` | per theme: the lightness nearest the seed at which the fill stands apart from every surface a control sits on (≥ `contrast.nonText`) and paper, else the ink, reads ≥ `contrast.text` on it. By day the house fills keep their seed with paper; by night they lighten and take the ink | 17, 43 |
 | `color.action.<role>.ink` | the role's hue as text: the nearest lightness reading ≥ 4.5:1 on every surface | 22, 43 |
-| `color.action.<role>.tint` | the role's mark at `state.tint` (0.12) alpha: a lit row, a selected chip | 26, 43 |
+| `color.action.<role>.tint` | the role's mark at `state.tint` (primary) or `state.alertTint` (danger), at the alpha a browser paints (k / 255): a lit row, a selected chip | 26, 43 |
 | `color.focus` | = `color.action.primary.ink` (≥ 4.5:1, past the 3:1 a focus indicator needs) | 03 |
 | `shadow.{cell,raised,float,top}` (light) | two layers, both in the ink's hue, never black. Edge: `0 edge.y edge.blur 0` at `edge.alpha`. Lift at height n (zero-based: cell 0 … top 3): y = `lift.y` × `lift.ratio`ⁿ, blur = `lift.blur` × y, alpha = `lift.alpha` × `lift.fall`ⁿ. The parameters are reel 00's drawn values: edge 2/4 at 10 %, a card (raised) 3/8 at 8 %, a menu (top) 12/32 at 8 %; so higher surfaces fall further and softer at the same alpha | 00 |
 | `shadow.*` (dark) | same geometry, alpha 0: by night lightness tells height | 26 |
@@ -109,8 +120,8 @@ defect: change the seed or the rule, then run derive.
 | `size.tapGap` | `size.tap` − `size.control.dense`: the total extent a dense control lacks; a centred hit area adds half on each side, so neighbours stand this far apart | 42 |
 | `size.scrollFade` | `size.tap` ÷ 2 | 22 |
 | `type.size.<role>` | fluid between two endpoints: step s at width w is base(w) × ratio(w)ˢ, base 1 → 1.125 rem, ratio 1.2 → 1.25, from 22.5 rem to 90 rem wide; never under `type.floor`. CSS gets `clamp()`; JS and native get the narrow endpoint and `$extensions` carries both | 17, 35, 41 |
-| `type.leading.<role>` | text roles `seed.type.leading.text`; headings run from `leading.headingFrom` at the smallest heading to `leading.headingTo` at display | 17 |
-| `type.tracking.<role>` | headings from `tracking.headingFrom` to `tracking.headingTo` em; text 0 | 17 |
+| `type.leading.<role>` | reading roles `seed.type.leadingText`; from `seed.type.headingFrom` the headings run from `leadingHeadingFrom` to `leadingHeadingTo` at the largest role (house) | |
+| `type.tracking.<role>` | headings from `trackingHeadingFrom` to `trackingHeadingTo` em; reading roles 0 (house) | |
 | `layout.measure.name` | `layout.measure.narrow` ÷ 2: the least room a cut name keeps | 11, 23, 41 |
 | `motion.stagger.cap` | = `motion.duration.enter`: an item's start delay is min(i × stagger, cap), so a group's last item starts within one enter and lands within two | 40 |
 
@@ -120,7 +131,7 @@ Not derivable as a static token, given as a rule with a helper:
   reaches half its height is a pill. The chip floor breaks exact concentricity when
   outer − inset < chip; that is accepted (a corner never goes square inside a round
   holder). CSS: `max(var(--uxy-radius-chip), calc(var(--outer) - var(--inset)))`;
-  JS: `nestedRadius(outer, inset)` from `@sync/design-tokens/uxy`.
+  JS: `nestedRadius(outer, inset, chip, height?)` from `@sync/design-tokens/uxy`.
 - A control's least height (reel 41): `min-height: var(--uxy-size-tap)` under a coarse
   pointer; padding-block `max(0px, calc((h - 1lh) / 2 - 1px))`; radius h ÷ 2. Never a fixed height.
 - Halo for words on a picture (reel 28): ring width `max(var(--uxy-image-halo-min), calc(var(--uxy-image-halo-ratio) * 1em))`.
@@ -190,6 +201,8 @@ No overshoot: a data mark never passes its value (house, bento-lab). Beneath's r
 | `size.tap` | 2.75rem | S (Apple 44 pt; Material 48 dp is larger) | 12, 42 |
 | `size.control.dense` | 2rem | H | 42 |
 | `size.tapGap` | derived (0.75rem) | | 42 |
+| `size.tapGapEdge` | derived: tapGap ÷ 2, the room a row of dense controls keeps past its end | | 42 |
+| `size.control.padInline` / `.padInlineDense` / `.gap` | 1.25rem / 0.75rem / 0.5rem | H (Beneath) | |
 | `size.icon.default` / `.small` | 1rem / 0.875rem | H | 37, 42 |
 | `size.icon.stroke` | 1.75 | H | 37 |
 | `size.icon.opticalMin` | 0.5px | H: an optical shift under half a pixel is not drawn | 37 |
@@ -211,7 +224,7 @@ No overshoot: a data mark never passes its value (house, bento-lab). Beneath's r
 
 ### Space
 
-Base 0.25rem; steps `space.1`…`space.8`, `space.10`, `space.12`, `space.16`. Roles:
+Base 0.25rem; steps `space.1`…`space.16` (`seed.space.maxStep`). Roles (`seed.space.roles`):
 `space.near` (label to value, step 1), `space.row` (2), `space.gutter` (3),
 `space.pad.row` (3), `space.pad.card` (4), `space.pad.tile` (5), `space.group` (5),
 `space.pad.dialog` (6, even on every side: reel 08).
@@ -233,6 +246,7 @@ consumer's figure class, since DTCG has no font-feature type.
 |---|---|---|
 | `layout.measure.text` / `.tight` / `.narrow` | 66 / 46 / 34 characters (house) | |
 | `layout.measure.name` | derived (17 characters) | 23, 41 |
+| `layout.measure.advance` | 0.45 em per character: converts a measure to a width; face-specific (brand seed) | 41 |
 | `layout.breakpoint.thumb` | 40rem: under it the frequent act sits in thumb reach | 09 |
 | `layout.breakpoint.desk` | 64rem | H |
 | `layout.aspect.picture` | 1.3333: a card's picture, first, nearly square (4:3 in the house) | 36 |
@@ -316,12 +330,14 @@ in its seed with its reason.
 `pnpm --filter @sync/design-tokens test` holds all of these; turbo runs it in CI.
 
 - D1 Drift: `generated/*` equals what derive and Terrazzo produce from the seed now.
-- D2 DTCG: every token is typed and described; Terrazzo builds with `core/required-type`,
+- D0 Generation: `pnpm tokens` runs every invariant below on the derived set (house or
+  product seed) and writes nothing when one breaks.
+- D2 DTCG: every token is typed, described and carries its provenance (`reels`, `basis`); Terrazzo builds with `core/required-type`,
   `core/descriptions` and `core/valid-*` at error (a lint error fails the build).
 - C1 Every text pair (text.primary, text.secondary, action inks, action fills with
   their `on`) reads ≥ 4.5:1 on every surface it can stand on, in both themes, on the
   8-bit value.
-- C2 line.strong, action marks and focus ≥ 3:1 on every surface, both themes.
+- C2 line.strong, action marks, action fills and focus ≥ 3:1 on every surface they sit on, both themes.
 - C3 Night ladder: each adjacent pair ≥ `contrast.well` after gamut mapping and
   rounding; lightness rises with height.
 - E1 Shadows: offset and blur rise with height, alpha never rises, no layer is black.
@@ -335,9 +351,13 @@ in its seed with its reason.
   their own padding (reel 12's 24/16/8); tap ≥ 44 px at 16 px/rem; tapGap = tap − dense.
 - T1 Type: ratio within [1.2, 1.25] at both endpoints; figurePart two steps under;
   every size ≥ floor.
-- B1 A second brand fixture (a different accent, ink hue and night ground) derives,
-  and C1-C3 and E1 hold for it.
-- N1 `generated/uxy.native.cjs` loads with `require()` and gives numbers.
+- B1 A second brand fixture and a population of 24 seeds (inks from near-black to slate,
+  warm and cool; night grounds from 0.10 to 0.34; accents that fail 4.5:1 with white as
+  given) derive, and every invariant holds for each.
+- C4 An ink never crosses to the other side of the grounds it stands on.
+- R1 The runtime entry imports neither colorjs.io nor Terrazzo.
+- N1 `generated/uxy.native.cjs` loads with `require()` and gives one complete set per
+  theme and motion, in numbers and painted colours.
 - W1 The Tailwind v4 bridge compiles with Tailwind's own `compile()`; every property it
   reads is defined by `uxy.css`; its utilities resolve to `--uxy-*`.
 
@@ -350,7 +370,8 @@ in its seed with its reason.
 3. Products on Tailwind v4 (Beneath, bento-lab) import `uxy.css` then
    `uxy.tailwind.css` after `tailwindcss` (this change ships the bridge; a compile test
    holds it).
-4. Taruu web: import `uxy.css` beside the current tokens; move components role by role
+4. Taruu web (light-only today): import `uxy.css` beside the current tokens (it stays light until a
+   page sets `data-theme`); move components role by role
    onto `--uxy-*`; then retire the legacy `colors`/`animations` exports (their `#000`
    shadows and bounce/elastic easings break reels 00 and 40).
 5. Other products: each adds a product seed and copies or installs the generated set;
@@ -358,6 +379,10 @@ in its seed with its reason.
    until it is published.
 
 ## 10. Open questions
+
+- Terrazzo's CSS plugin comments an alias with its target's description
+  (`--uxy-space-group` reads "5 x the 4 px base"); the DTCG and JS files carry the right one.
+  Upstream option, or a post-process in the CSS plugin step?
 
 - Publish `@sync/design-tokens` (or a house-named package) so other repos install rather
   than copy?
@@ -369,3 +394,5 @@ in its seed with its reason.
 | Reviewer | Scope | Date | Outcome |
 |---|---|---|---|
 | codex (codex-cli 0.173.0) | shape, tooling, naming, value conflicts, consumer wiring | 2026-12-16 | incorporated |
+| Claude agent, coverage audit | every reel 00-44 against the set | 2026-12-16 | incorporated |
+| Claude agent, architecture review | derive, colour solver, outputs, exports, tests | 2026-12-16 | incorporated |

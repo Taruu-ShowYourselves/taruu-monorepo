@@ -1,6 +1,7 @@
 /**
- * Acceptance of the Uxy set (docs/DESIGN_TOKENS.md §8). Each test states a reel's rule
- * as an invariant over what derive produces, for the house seed and a second brand.
+ * Acceptance of the Uxy set (docs/DESIGN_TOKENS.md §8) for the house seed and a second brand.
+ * The reels' colour, ladder, shadow and scrim rules run through `invariants` (the same checks
+ * `pnpm tokens` enforces); the rest are stated here.
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -8,22 +9,23 @@ import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { composite, contrast, leastContrast, lightnessOf, oklchOf, paint } from './color';
-import { HEIGHTS, shadowLadder } from './depth';
-import { derive, FILES, type Derived } from './derive';
-import { merge, tokensOf, type Token, type Tree } from './dtcg';
-import { ROLES, SURFACES, type Palette } from './palette';
-import { unwrap } from './result';
-import { fluidSize, nestedRadius, SPACE_ROLES, TYPE_ROLES } from './scale';
+import { composite, contrast, leastContrast, oklchOf, paint } from './color.ts';
+import { CSS_PX_PER_REM, EXT } from './constants.ts';
+import { derive, FILES, type Derived } from './derive.ts';
+import { merge, tokensOf, type Token, type Tree } from './dtcg.ts';
+import { invariants } from './invariants.ts';
+import { unwrap } from './result.ts';
+import { fluidSize, nestedRadius } from './scale.ts';
 
 const pkg = resolve(__dirname, '../..');
 const read = (path: string): Tree => JSON.parse(readFileSync(resolve(pkg, path), 'utf8')) as Tree;
 
 const houseSeed = read('uxy/seed.tokens.json');
-const brandB = merge(houseSeed, read('uxy/fixtures/brand-b.seed.json'));
-
 const house = unwrap(derive(houseSeed), 'house seed');
-const other = unwrap(derive(brandB), 'brand B seed');
+const other = unwrap(
+  derive(merge(houseSeed, read('uxy/fixtures/brand-b.seed.json'))),
+  'brand B seed'
+);
 
 const valueOf = (tree: Tree, path: string): unknown => {
   const found = tokensOf(tree).find(([p]) => p === path);
@@ -33,8 +35,7 @@ const valueOf = (tree: Tree, path: string): unknown => {
 const ms = (tree: Tree, path: string): number => (valueOf(tree, path) as { value: number }).value;
 const rem = (tree: Tree, path: string): number => {
   const v = valueOf(tree, path);
-  if (typeof v === 'string') return rem(tree, v.slice(1, -1));
-  return (v as { value: number }).value;
+  return typeof v === 'string' ? rem(tree, v.slice(1, -1)) : (v as { value: number }).value;
 };
 
 describe('D1 drift: the committed set is what the seed derives now', () => {
@@ -43,104 +44,59 @@ describe('D1 drift: the committed set is what the seed derives now', () => {
   });
 });
 
-describe('D2 every token is typed and described', () => {
+describe('D2 every token is typed, described and says where it comes from', () => {
+  const BASES = new Set(['reel', 'standard', 'house', 'derived']);
   it.each(['tokens', 'dark', 'reduced'] as const)('%s', (key) => {
-    const bare = tokensOf(house.files[key]).filter(([, t]) => !t.$type || !t.$description);
+    const bare = tokensOf(house.files[key]).filter(([, t]) => {
+      const ext = t.$extensions?.[EXT] as { reels?: unknown; basis?: string } | undefined;
+      return (
+        !t.$type || !t.$description || !Array.isArray(ext?.reels) || !BASES.has(ext?.basis ?? '')
+      );
+    });
     expect(bare.map(([p]) => p)).toEqual([]);
   });
 });
 
-const palettesOf = (d: Derived): ReadonlyArray<readonly [string, Palette]> => [
-  ['light', d.light],
-  ['dark', d.dark],
-];
-
 describe.each([
   ['house', house],
   ['brand B', other],
-])('%s seed', (_, d) => {
-  describe.each(palettesOf(d))('%s theme', (__, p) => {
-    const surfaces = SURFACES.map((s) => p.surface[s]);
+] as const)('%s seed', (_, d: Derived) => {
+  it('holds every reel rule (C1-C3, E1, E2)', () => {
+    expect(invariants(d)).toEqual([]);
+  });
 
-    it('C1 every word reads >= 4.5:1 on every ground it can stand on (reels 07, 12, 43)', () => {
-      const t = d.seed.contrast.text;
-      expect(leastContrast(p.text.primary, p.grounds)).toBeGreaterThanOrEqual(t);
-      expect(leastContrast(p.text.secondary, p.grounds)).toBeGreaterThanOrEqual(t);
-      for (const r of ROLES) {
-        expect(leastContrast(p.action[r].ink, p.grounds)).toBeGreaterThanOrEqual(t);
-        expect(contrast(p.action[r].fill, p.action[r].on)).toBeGreaterThanOrEqual(t);
-      }
-    });
-
-    it('C1 secondary is the softest ink that still reads: a hundredth softer fails', () => {
+  it.each(['light', 'dark'] as const)(
+    'C1 %s text.secondary is the softest ink that still reads: a hundredth softer fails',
+    (theme) => {
+      const p = d[theme];
       const [l, c, h] = oklchOf(p.text.secondary);
-      const softer = paint([l + (p.theme === 'light' ? 0.01 : -0.01), c, h]);
+      const softer = paint([l + (theme === 'light' ? 0.01 : -0.01), c, h]);
       expect(leastContrast(softer, p.grounds)).toBeLessThan(d.seed.contrast.text);
-    });
+    }
+  );
 
-    it('C2 edges, marks and focus read >= 3:1 on every surface (reels 12, 43)', () => {
-      const n = d.seed.contrast.nonText;
-      expect(leastContrast(p.line.strong, p.grounds)).toBeGreaterThanOrEqual(n);
-      expect(leastContrast(p.focus, surfaces)).toBeGreaterThanOrEqual(n);
-      for (const r of ROLES)
-        expect(leastContrast(p.action[r].mark, surfaces)).toBeGreaterThanOrEqual(n);
-    });
-
-    it('C2 a divider is present but quiet (reel 04)', () => {
-      expect(leastContrast(p.line.subtle, surfaces)).toBeGreaterThanOrEqual(d.seed.contrast.line);
-      expect(leastContrast(p.line.subtle, surfaces)).toBeLessThan(d.seed.contrast.nonText);
-    });
-
-    it('E1 no shadow is black (reel 00)', () => {
-      expect(p.shadowInk).not.toBe('#000000');
-      expect(p.scrim.hex).not.toBe('#000000');
-    });
-  });
-
-  it('C3 by night each height is lighter and reads as separate (reel 26)', () => {
-    const ladder = SURFACES.map((s) => d.dark.surface[s]);
-    ladder.slice(1).forEach((above, i) => {
-      const below = ladder[i] as string;
-      expect(lightnessOf(above)).toBeGreaterThan(lightnessOf(below));
-      expect(contrast(above, below)).toBeGreaterThanOrEqual(d.seed.contrast.well);
-    });
-  });
-
-  it('C3 by day height is told by shadow, so the held surfaces share the paper (reel 00)', () => {
-    const held = (['cell', 'raised', 'float', 'top'] as const).map((s) => d.light.surface[s]);
-    expect(new Set(held).size).toBe(1);
-  });
-
-  it('E1 higher surfaces fall further and softer, never darker (reel 00)', () => {
-    const ladder = shadowLadder(d.seed);
-    HEIGHTS.slice(1).forEach((h, i) => {
-      const [, lift] = ladder[h];
-      const [, below] = ladder[HEIGHTS[i] as (typeof HEIGHTS)[number]];
-      expect(lift.y).toBeGreaterThan(below.y);
-      expect(lift.blur).toBeGreaterThan(below.blur);
-      expect(lift.alpha).toBeLessThanOrEqual(below.alpha);
-    });
-  });
-
-  it('E1 by day the dimmed page reads as apart from the modal, at the least share (reel 26)', () => {
+  it('E2 the day scrim is the least that works: one painted step lighter fails', () => {
     const { surface, scrim } = d.light;
-    const dimmed = composite(surface.cell, scrim.hex, scrim.alpha);
-    expect(contrast(surface.top, dimmed)).toBeGreaterThanOrEqual(d.seed.contrast.nonText);
-    const lighter = composite(surface.cell, scrim.hex, scrim.alpha - 0.02);
+    const lighter = composite(surface.cell, scrim.hex, scrim.alpha - 1 / 255);
     expect(contrast(surface.top, lighter)).toBeLessThan(d.seed.contrast.nonText);
   });
 
-  it('E1 by night the scrim brings a raised surface to the ground (reel 26)', () => {
-    const { surface, scrim } = d.dark;
-    expect(scrim.hex).toBe(surface.well);
-    expect(lightnessOf(composite(surface.raised, scrim.hex, scrim.alpha))).toBeLessThanOrEqual(
-      lightnessOf(surface.ground)
-    );
+  it('C1 tints are composited at the alpha a browser paints (k / 255)', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      for (const role of ['primary', 'danger'] as const) {
+        const a = d[theme].action[role].tint.alpha;
+        expect(Math.round(a * 255)).toBeCloseTo(a * 255, 9);
+      }
+    }
   });
 });
 
 describe('M1 motion (reels 32, 40, 44)', () => {
   const t = house.files.tokens;
+  const durations = tokensOf(t)
+    .filter(([p]) => p.startsWith('motion.duration.'))
+    .map(([p]) => p);
+
   it("a control's answer sits in the 200-300 ms band", () => {
     for (const d of ['hover', 'swap', 'exit']) {
       expect(ms(t, `motion.duration.${d}`)).toBeGreaterThanOrEqual(200);
@@ -156,10 +112,10 @@ describe('M1 motion (reels 32, 40, 44)', () => {
   it('the stagger cap is one arrival', () => {
     expect(valueOf(t, 'motion.stagger.cap')).toBe('{motion.duration.enter}');
   });
-  it('reduced motion stops movement, loops and the spinner, and keeps the loader timing', () => {
+  it('reduced motion stops every duration, the stagger and the sink, and keeps the loader timing', () => {
     const r = house.files.reduced;
-    for (const d of ['press', 'hover', 'swap', 'exit', 'enter', 'scene', 'spin', 'loop'])
-      expect(ms(r, `motion.duration.${d}`)).toBe(0);
+    expect(durations.length).toBeGreaterThan(0);
+    for (const p of durations) expect(ms(r, p)).toBe(0);
     expect(ms(r, 'motion.stagger.step')).toBe(0);
     expect(valueOf(r, 'motion.press.scale')).toBe(1);
     expect(tokensOf(r).some(([p]) => p.startsWith('motion.loader'))).toBe(false);
@@ -179,8 +135,9 @@ describe('G geometry (reels 08, 12, 17, 25, 29, 38, 42)', () => {
     expect(rem(t, 'space.pad.card')).toBeLessThan(rem(t, 'space.pad.tile'));
   });
   it('G1 every role names a step of the 4 px grid', () => {
-    for (const { step } of Object.values(SPACE_ROLES))
-      expect((rem(t, `space.${step}`) * 16) % 4).toBe(0);
+    for (const path of Object.keys(house.seed.space.roles)) {
+      expect((rem(t, `space.${path}`) * CSS_PX_PER_REM) % 4).toBe(0);
+    }
   });
   it('G2 one radius family, ascending', () => {
     const family = ['mark', 'chip', 'field', 'card', 'tile'].map((r) => rem(t, `radius.${r}`));
@@ -199,11 +156,11 @@ describe('G geometry (reels 08, 12, 17, 25, 29, 38, 42)', () => {
     );
   });
   it("G2 reel 12's own case: 24 outer, 16 inset, 8 inner", () => {
-    expect(rem(t, 'radius.card') * 16).toBe(24);
+    expect(rem(t, 'radius.card') * CSS_PX_PER_REM).toBe(24);
     expect(nestedRadius(24, 16, 4)).toBe(8);
   });
-  it('G2 the tap is 44 px and the dense gap fills what a dense control lacks', () => {
-    expect(rem(t, 'size.tap') * 16).toBeGreaterThanOrEqual(44);
+  it('G2 the tap is at least 44 px and the dense gap fills what a dense control lacks', () => {
+    expect(rem(t, 'size.tap') * CSS_PX_PER_REM).toBeGreaterThanOrEqual(44);
     expect(rem(t, 'size.tapGap')).toBeCloseTo(rem(t, 'size.tap') - rem(t, 'size.control.dense'), 6);
   });
 });
@@ -216,29 +173,43 @@ describe('T1 type (reels 17, 35, 41)', () => {
       expect(r).toBeLessThanOrEqual(1.25);
     }
   });
-  it('no role is set under the floor, and sizes rise with the step', () => {
-    const sizes = TYPE_ROLES.map(([, step]) => fluidSize(s, step));
+  it('no role is set under the floor; both endpoints rise with the step', () => {
+    const sizes = [...s.type.roles]
+      .sort(([, a], [, b]) => a - b)
+      .map(([, step]) => fluidSize(s, step));
     for (const f of sizes) expect(f.min).toBeGreaterThanOrEqual(s.type.floor);
-    sizes
-      .slice(1)
-      .forEach((f, i) => expect(f.max).toBeGreaterThanOrEqual((sizes[i] as { max: number }).max));
+    sizes.slice(1).forEach((f, i) => {
+      const below = sizes[i] as { min: number; max: number };
+      expect(f.min).toBeGreaterThanOrEqual(below.min);
+      expect(f.max).toBeGreaterThanOrEqual(below.max);
+    });
   });
-  it("a figure's part is two steps under its value: about two thirds", () => {
-    const part = 1 / s.type.ratioMax ** 2;
-    expect(part).toBeGreaterThan(0.6);
-    expect(part).toBeLessThan(0.7);
+  it("a figure's part two steps under its value reads about two thirds", () => {
+    const steps = valueOf(house.files.tokens, 'type.figurePart') as number;
+    for (const r of [s.type.ratioMin, s.type.ratioMax]) {
+      expect(1 / r ** steps).toBeGreaterThan(0.6);
+      expect(1 / r ** steps).toBeLessThan(0.7);
+    }
   });
 });
 
 describe('N1 native entry', () => {
-  it('require() gives plain numbers per theme', () => {
-    const req = createRequire(import.meta.url);
-    const native = req(resolve(pkg, 'generated/uxy.native.cjs')) as Record<
-      string,
-      Record<string, Record<string, unknown>>
-    >;
-    expect(native.light?.size?.tap).toBe(44);
-    expect(native.reduced?.motion).toMatchObject({ duration: { swap: 0 } });
-    expect(native.dark?.color).toMatchObject({ surface: { top: house.dark.surface.top } });
+  const req = createRequire(import.meta.url);
+  type Group = Record<string, Record<string, Record<string, unknown>>>;
+  const native = req(resolve(pkg, 'generated/uxy.native.cjs')) as Record<
+    string,
+    Record<string, Group>
+  >;
+
+  it('require() gives one complete set per theme and motion', () => {
+    expect(Object.keys(native).sort()).toEqual(['dark', 'light']);
+    for (const theme of ['light', 'dark']) {
+      expect(Object.keys(native[theme] ?? {}).sort()).toEqual(['full', 'reduced']);
+    }
+  });
+  it('plain numbers and painted colours', () => {
+    expect(native.light?.full?.size?.tap).toBe(44);
+    expect(native.dark?.reduced?.motion).toMatchObject({ duration: { swap: 0 } });
+    expect(native.dark?.full?.color).toMatchObject({ surface: { top: house.dark.surface.top } });
   });
 });

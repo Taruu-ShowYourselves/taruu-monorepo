@@ -166,8 +166,13 @@ export interface UxyNativeTokens {
     readonly "6": number;
     readonly "7": number;
     readonly "8": number;
+    readonly "9": number;
     readonly "10": number;
+    readonly "11": number;
     readonly "12": number;
+    readonly "13": number;
+    readonly "14": number;
+    readonly "15": number;
     readonly "16": number;
     readonly group: number;
     readonly gutter: number;
@@ -248,5 +253,14 @@ export interface UxyNativeTokens {
     readonly top: number;
   };
 }
-declare const tokens: { readonly [K in "light" | "dark" | "reduced"]: UxyNativeTokens };
+declare const tokens: {
+  readonly light: {
+    readonly full: UxyNativeTokens;
+    readonly reduced: UxyNativeTokens;
+  };
+  readonly dark: {
+    readonly full: UxyNativeTokens;
+    readonly reduced: UxyNativeTokens;
+  };
+};
 export = tokens;

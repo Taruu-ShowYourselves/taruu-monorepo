@@ -7,7 +7,7 @@
   /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
   --uxy-color-action-danger-fill: #dc2626;
   /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As text. */
-  --uxy-color-action-danger-ink: #c5000d;
+  --uxy-color-action-danger-ink: #c4000b;
   /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
   --uxy-color-action-danger-mark: #dc2626;
   /* Words on the fill. */
@@ -17,7 +17,7 @@
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
   --uxy-color-action-primary-fill: #2563eb;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */
-  --uxy-color-action-primary-ink: #1955dc;
+  --uxy-color-action-primary-ink: #1854dc;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a mark: charts, dots, rings. */
   --uxy-color-action-primary-mark: #2563eb;
   /* Words on the fill. */
@@ -25,15 +25,15 @@
   /* Behind a lit row or chip. */
   --uxy-color-action-primary-tint: #2563eb1f;
   /* The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13). */
-  --uxy-color-focus: #1955dc;
+  --uxy-color-focus: #1854dc;
   /* A veil around a picture: black by day, white by night, at opacity.outline. */
   --uxy-color-image-outline: #0000001a;
   /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
-  --uxy-color-line-strong: #777d86;
+  --uxy-color-line-strong: #777c85;
   /* A divider between rows only: none under a heading, none after the last row. */
-  --uxy-color-line-subtle: #cad1da;
+  --uxy-color-line-subtle: #dce2ec;
   /* Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays. */
-  --uxy-color-scrim: #171b2276;
+  --uxy-color-scrim: #171b2277;
   /* The sheet, and the columns beside the work that stand on it. */
   --uxy-color-surface-cell: #fff;
   /* What is held over the page: held bars, the phone bottom bar. */
@@ -49,7 +49,7 @@
   /* Words. */
   --uxy-color-text-primary: #171b22;
   /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
-  --uxy-color-text-secondary: #5c616a;
+  --uxy-color-text-secondary: #5b6169;
   /* Least contrast of large text: 24 px, or 18.66 px at weight 600 (WCAG 1.4.3). */
   --uxy-contrast-large: 3;
   /* Contrast of a divider between rows: present, quiet. */
@@ -202,10 +202,20 @@
   --uxy-space-7: 1.75rem;
   /* 8 x the 4 px base. */
   --uxy-space-8: 2rem;
+  /* 9 x the 4 px base. */
+  --uxy-space-9: 2.25rem;
   /* 10 x the 4 px base. */
   --uxy-space-10: 2.5rem;
+  /* 11 x the 4 px base. */
+  --uxy-space-11: 2.75rem;
   /* 12 x the 4 px base. */
   --uxy-space-12: 3rem;
+  /* 13 x the 4 px base. */
+  --uxy-space-13: 3.25rem;
+  /* 14 x the 4 px base. */
+  --uxy-space-14: 3.5rem;
+  /* 15 x the 4 px base. */
+  --uxy-space-15: 3.75rem;
   /* 16 x the 4 px base. */
   --uxy-space-16: 4rem;
   /* 5 x the 4 px base. */
@@ -236,7 +246,7 @@
   --uxy-transition-exit: var(--uxy-motion-duration-exit) 0ms var(--uxy-motion-ease-out);
   /* A control's answer: an icon swap, a toggle, a tab. */
   --uxy-transition-swap: var(--uxy-motion-duration-swap) 0ms var(--uxy-motion-ease-out);
-  /* Steps a figure's unit or denominator stands under its value: same ink and weight, same line. */
+  /* Steps a figure's unit or denominator stands under its value: same ink and weight, same line; about two thirds at a ratio of 1.2-1.25. */
   --uxy-type-figure-part: 2;
   /* No role is set under this. */
   --uxy-type-floor: 0.75rem;
@@ -300,122 +310,180 @@
   --uxy-z-top: 30;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
-    --uxy-color-action-danger-fill: #dc2626;
-    /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As text. */
-    --uxy-color-action-danger-ink: #ff9a8e;
-    /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
-    --uxy-color-action-danger-mark: #fa4841;
-    /* Words on the fill. */
-    --uxy-color-action-danger-on: #fff;
-    /* Behind a lit row or chip. */
-    --uxy-color-action-danger-tint: #fa48411a;
-    /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
-    --uxy-color-action-primary-fill: #2563eb;
-    /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */
-    --uxy-color-action-primary-ink: #8ab7ff;
-    /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a mark: charts, dots, rings. */
-    --uxy-color-action-primary-mark: #4485ff;
-    /* Words on the fill. */
-    --uxy-color-action-primary-on: #fff;
-    /* Behind a lit row or chip. */
-    --uxy-color-action-primary-tint: #4485ff1f;
-    /* The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13). */
-    --uxy-color-focus: #8ab7ff;
-    /* A veil around a picture: black by day, white by night, at opacity.outline. */
-    --uxy-color-image-outline: #ffffff1a;
-    /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
-    --uxy-color-line-strong: #8e949d;
-    /* A divider between rows only: none under a heading, none after the last row. */
-    --uxy-color-line-subtle: #4b5159;
-    /* Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays. */
-    --uxy-color-scrim: #161b22a8;
-    /* The sheet, and the columns beside the work that stand on it. */
-    --uxy-color-surface-cell: #252930;
-    /* What is held over the page: held bars, the phone bottom bar. */
-    --uxy-color-surface-float: #343840;
-    /* The page behind the sheet. */
-    --uxy-color-surface-ground: #1d2229;
-    /* A tile; a panel over a picture. */
-    --uxy-color-surface-raised: #2c3138;
-    /* What opens over the interface: dialog, sheet, menu, popover, toast. Lightest by night. */
-    --uxy-color-surface-top: #3b4048;
-    /* A sunk area: a field, a well. One well step under the ground. */
-    --uxy-color-surface-well: #161b22;
-    /* Words. */
-    --uxy-color-text-primary: #e9eff9;
-    /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
-    --uxy-color-text-secondary: #b0b6bf;
-    /* Height 0 (cell): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
-    --uxy-shadow-cell: 0px 2px 4px #171b2200, 0px 1.5px 4px #171b2200;
-    /* Height 2 (float): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
-    --uxy-shadow-float: 0px 2px 4px #171b2200, 0px 6px 16px #171b2200;
-    /* Height 1 (raised): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
-    --uxy-shadow-raised: 0px 2px 4px #171b2200, 0px 3px 8px #171b2200;
-    /* Height 3 (top): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
-    --uxy-shadow-top: 0px 2px 4px #171b2200, 0px 12px 32px #171b2200;
-  }
+[data-theme="light"] {
+  color-scheme: light;
+  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
+  --uxy-color-action-danger-fill: #dc2626;
+  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As text. */
+  --uxy-color-action-danger-ink: #c4000b;
+  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
+  --uxy-color-action-danger-mark: #dc2626;
+  /* Words on the fill. */
+  --uxy-color-action-danger-on: #fff;
+  /* Behind a lit row or chip. */
+  --uxy-color-action-danger-tint: #dc26261a;
+  /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
+  --uxy-color-action-primary-fill: #2563eb;
+  /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */
+  --uxy-color-action-primary-ink: #1854dc;
+  /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a mark: charts, dots, rings. */
+  --uxy-color-action-primary-mark: #2563eb;
+  /* Words on the fill. */
+  --uxy-color-action-primary-on: #fff;
+  /* Behind a lit row or chip. */
+  --uxy-color-action-primary-tint: #2563eb1f;
+  /* The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13). */
+  --uxy-color-focus: #1854dc;
+  /* A veil around a picture: black by day, white by night, at opacity.outline. */
+  --uxy-color-image-outline: #0000001a;
+  /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
+  --uxy-color-line-strong: #777c85;
+  /* A divider between rows only: none under a heading, none after the last row. */
+  --uxy-color-line-subtle: #dce2ec;
+  /* Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays. */
+  --uxy-color-scrim: #171b2277;
+  /* The sheet, and the columns beside the work that stand on it. */
+  --uxy-color-surface-cell: #fff;
+  /* What is held over the page: held bars, the phone bottom bar. */
+  --uxy-color-surface-float: #fff;
+  /* The page behind the sheet. */
+  --uxy-color-surface-ground: #f3f5f9;
+  /* A tile; a panel over a picture. */
+  --uxy-color-surface-raised: #fff;
+  /* What opens over the interface: dialog, sheet, menu, popover, toast. Lightest by night. */
+  --uxy-color-surface-top: #fff;
+  /* A sunk area: a field, a well. One well step under the ground. */
+  --uxy-color-surface-well: #eaecf0;
+  /* Words. */
+  --uxy-color-text-primary: #171b22;
+  /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
+  --uxy-color-text-secondary: #5b6169;
+  /* Height 0 (cell): an edge layer and a lift layer in the ink's hue. */
+  --uxy-shadow-cell: 0px 2px 4px #171b221a, 0px 1.5px 4px #171b2214;
+  /* Height 2 (float): an edge layer and a lift layer in the ink's hue. */
+  --uxy-shadow-float: 0px 2px 4px #171b221a, 0px 6px 16px #171b2214;
+  /* Height 1 (raised): an edge layer and a lift layer in the ink's hue. */
+  --uxy-shadow-raised: 0px 2px 4px #171b221a, 0px 3px 8px #171b2214;
+  /* Height 3 (top): an edge layer and a lift layer in the ink's hue. */
+  --uxy-shadow-top: 0px 2px 4px #171b221a, 0px 12px 32px #171b2214;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
   /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
-    --uxy-color-action-danger-fill: #dc2626;
-    /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As text. */
-    --uxy-color-action-danger-ink: #ff9a8e;
-    /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
-    --uxy-color-action-danger-mark: #fa4841;
-    /* Words on the fill. */
-    --uxy-color-action-danger-on: #fff;
-    /* Behind a lit row or chip. */
-    --uxy-color-action-danger-tint: #fa48411a;
-    /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
-    --uxy-color-action-primary-fill: #2563eb;
-    /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */
-    --uxy-color-action-primary-ink: #8ab7ff;
-    /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a mark: charts, dots, rings. */
-    --uxy-color-action-primary-mark: #4485ff;
-    /* Words on the fill. */
-    --uxy-color-action-primary-on: #fff;
-    /* Behind a lit row or chip. */
-    --uxy-color-action-primary-tint: #4485ff1f;
-    /* The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13). */
-    --uxy-color-focus: #8ab7ff;
-    /* A veil around a picture: black by day, white by night, at opacity.outline. */
-    --uxy-color-image-outline: #ffffff1a;
-    /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
-    --uxy-color-line-strong: #8e949d;
-    /* A divider between rows only: none under a heading, none after the last row. */
-    --uxy-color-line-subtle: #4b5159;
-    /* Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays. */
-    --uxy-color-scrim: #161b22a8;
-    /* The sheet, and the columns beside the work that stand on it. */
-    --uxy-color-surface-cell: #252930;
-    /* What is held over the page: held bars, the phone bottom bar. */
-    --uxy-color-surface-float: #343840;
-    /* The page behind the sheet. */
-    --uxy-color-surface-ground: #1d2229;
-    /* A tile; a panel over a picture. */
-    --uxy-color-surface-raised: #2c3138;
-    /* What opens over the interface: dialog, sheet, menu, popover, toast. Lightest by night. */
-    --uxy-color-surface-top: #3b4048;
-    /* A sunk area: a field, a well. One well step under the ground. */
-    --uxy-color-surface-well: #161b22;
-    /* Words. */
-    --uxy-color-text-primary: #e9eff9;
-    /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
-    --uxy-color-text-secondary: #b0b6bf;
-    /* Height 0 (cell): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
-    --uxy-shadow-cell: 0px 2px 4px #171b2200, 0px 1.5px 4px #171b2200;
-    /* Height 2 (float): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
-    --uxy-shadow-float: 0px 2px 4px #171b2200, 0px 6px 16px #171b2200;
-    /* Height 1 (raised): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
-    --uxy-shadow-raised: 0px 2px 4px #171b2200, 0px 3px 8px #171b2200;
-    /* Height 3 (top): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
-    --uxy-shadow-top: 0px 2px 4px #171b2200, 0px 12px 32px #171b2200;
+  --uxy-color-action-danger-fill: #f3413b;
+  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As text. */
+  --uxy-color-action-danger-ink: #ff9082;
+  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
+  --uxy-color-action-danger-mark: #f3413b;
+  /* Words on the fill. */
+  --uxy-color-action-danger-on: #171b22;
+  /* Behind a lit row or chip. */
+  --uxy-color-action-danger-tint: #f3413b1a;
+  /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
+  --uxy-color-action-primary-fill: #3d7eff;
+  /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */
+  --uxy-color-action-primary-ink: #80b0ff;
+  /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a mark: charts, dots, rings. */
+  --uxy-color-action-primary-mark: #3d7eff;
+  /* Words on the fill. */
+  --uxy-color-action-primary-on: #171b22;
+  /* Behind a lit row or chip. */
+  --uxy-color-action-primary-tint: #3d7eff1f;
+  /* The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13). */
+  --uxy-color-focus: #80b0ff;
+  /* A veil around a picture: black by day, white by night, at opacity.outline. */
+  --uxy-color-image-outline: #ffffff1a;
+  /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
+  --uxy-color-line-strong: #888e97;
+  /* A divider between rows only: none under a heading, none after the last row. */
+  --uxy-color-line-subtle: #474c55;
+  /* Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays. */
+  --uxy-color-scrim: #161b22a0;
+  /* The sheet, and the columns beside the work that stand on it. */
+  --uxy-color-surface-cell: #24282f;
+  /* What is held over the page: held bars, the phone bottom bar. */
+  --uxy-color-surface-float: #30353c;
+  /* The page behind the sheet. */
+  --uxy-color-surface-ground: #1d2229;
+  /* A tile; a panel over a picture. */
+  --uxy-color-surface-raised: #2a2e36;
+  /* What opens over the interface: dialog, sheet, menu, popover, toast. Lightest by night. */
+  --uxy-color-surface-top: #373b43;
+  /* A sunk area: a field, a well. One well step under the ground. */
+  --uxy-color-surface-well: #161b22;
+  /* Words. */
+  --uxy-color-text-primary: #e9eff9;
+  /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
+  --uxy-color-text-secondary: #aaafb9;
+  /* Height 0 (cell): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
+  --uxy-shadow-cell: 0px 2px 4px #171b2200, 0px 1.5px 4px #171b2200;
+  /* Height 2 (float): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
+  --uxy-shadow-float: 0px 2px 4px #171b2200, 0px 6px 16px #171b2200;
+  /* Height 1 (raised): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
+  --uxy-shadow-raised: 0px 2px 4px #171b2200, 0px 3px 8px #171b2200;
+  /* Height 3 (top): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
+  --uxy-shadow-top: 0px 2px 4px #171b2200, 0px 12px 32px #171b2200;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] {
+    color-scheme: dark;
+    /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
+  --uxy-color-action-danger-fill: #f3413b;
+  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As text. */
+  --uxy-color-action-danger-ink: #ff9082;
+  /* Destructive acts and error lines only; direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
+  --uxy-color-action-danger-mark: #f3413b;
+  /* Words on the fill. */
+  --uxy-color-action-danger-on: #171b22;
+  /* Behind a lit row or chip. */
+  --uxy-color-action-danger-tint: #f3413b1a;
+  /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
+  --uxy-color-action-primary-fill: #3d7eff;
+  /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */
+  --uxy-color-action-primary-ink: #80b0ff;
+  /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a mark: charts, dots, rings. */
+  --uxy-color-action-primary-mark: #3d7eff;
+  /* Words on the fill. */
+  --uxy-color-action-primary-on: #171b22;
+  /* Behind a lit row or chip. */
+  --uxy-color-action-primary-tint: #3d7eff1f;
+  /* The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13). */
+  --uxy-color-focus: #80b0ff;
+  /* A veil around a picture: black by day, white by night, at opacity.outline. */
+  --uxy-color-image-outline: #ffffff1a;
+  /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
+  --uxy-color-line-strong: #888e97;
+  /* A divider between rows only: none under a heading, none after the last row. */
+  --uxy-color-line-subtle: #474c55;
+  /* Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays. */
+  --uxy-color-scrim: #161b22a0;
+  /* The sheet, and the columns beside the work that stand on it. */
+  --uxy-color-surface-cell: #24282f;
+  /* What is held over the page: held bars, the phone bottom bar. */
+  --uxy-color-surface-float: #30353c;
+  /* The page behind the sheet. */
+  --uxy-color-surface-ground: #1d2229;
+  /* A tile; a panel over a picture. */
+  --uxy-color-surface-raised: #2a2e36;
+  /* What opens over the interface: dialog, sheet, menu, popover, toast. Lightest by night. */
+  --uxy-color-surface-top: #373b43;
+  /* A sunk area: a field, a well. One well step under the ground. */
+  --uxy-color-surface-well: #161b22;
+  /* Words. */
+  --uxy-color-text-primary: #e9eff9;
+  /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
+  --uxy-color-text-secondary: #aaafb9;
+  /* Height 0 (cell): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
+  --uxy-shadow-cell: 0px 2px 4px #171b2200, 0px 1.5px 4px #171b2200;
+  /* Height 2 (float): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
+  --uxy-shadow-float: 0px 2px 4px #171b2200, 0px 6px 16px #171b2200;
+  /* Height 1 (raised): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
+  --uxy-shadow-raised: 0px 2px 4px #171b2200, 0px 3px 8px #171b2200;
+  /* Height 3 (top): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
+  --uxy-shadow-top: 0px 2px 4px #171b2200, 0px 12px 32px #171b2200;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -436,31 +504,9 @@
     --uxy-motion-duration-spin: 0ms;
     /* Reduced motion: no movement (swap). */
     --uxy-motion-duration-swap: 0ms;
-    /* Breathing loops only. */
-    --uxy-motion-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-    /* Scroll-driven, rotation and instant changes only. */
-    --uxy-motion-ease-linear: cubic-bezier(0, 0, 1, 1);
-    /* Every arrival and answer (ease-out quint). No overshoot: a data mark never passes its value (house, bento-lab DELIGHT). */
-    --uxy-motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-    /* No loader for a shorter wait: keep the label, the last answer, the frame. aria-busy at once anyway. */
-    --uxy-motion-loader-delay: 300ms;
-    /* A shown loader stays at least this long, so it never blinks. */
-    --uxy-motion-loader-hold: 500ms;
-    /* Share of the control's own ink laid over it while pressed: the press shown without movement. */
-    --uxy-motion-press-layer: 0.1;
     /* Reduced motion: the press shows by motion.press.layer, not by sinking. */
     --uxy-motion-press-scale: 1;
-    /* Reduced motion: no movement (enter). */
-    --uxy-motion-stagger-cap: var(--uxy-motion-duration-enter);
     /* Reduced motion: a group arrives together. */
     --uxy-motion-stagger-step: 0ms;
-    /* Reduced motion: no movement (hover). */
-    --uxy-transition-control: var(--uxy-motion-duration-hover) 0ms var(--uxy-motion-ease-out);
-    /* Reduced motion: no movement (enter). */
-    --uxy-transition-enter: var(--uxy-motion-duration-enter) 0ms var(--uxy-motion-ease-out);
-    /* Reduced motion: no movement (exit). */
-    --uxy-transition-exit: var(--uxy-motion-duration-exit) 0ms var(--uxy-motion-ease-out);
-    /* Reduced motion: no movement (swap). */
-    --uxy-transition-swap: var(--uxy-motion-duration-swap) 0ms var(--uxy-motion-ease-out);
   }
 }

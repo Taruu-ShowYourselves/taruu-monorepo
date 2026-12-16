@@ -2,16 +2,17 @@
  * W3C DTCG 2025.10 shapes, the builders derive writes with, and typed reads from a seed.
  * https://www.designtokens.org/tr/2025.10/format/
  */
-import { componentsOf, type Hex, type Oklch } from './color';
-import { err, ok, type Result } from './result';
+import { componentsOf, paintedAlpha, type Hex, type Oklch } from './color.ts';
+import { EXT } from './constants.ts';
+import { err, ok, type Result } from './result.ts';
+
+export { EXT };
 
 export const FORMAT_SCHEMA = 'https://www.designtokens.org/schemas/2025.10/format.json';
 export const RESOLVER_SCHEMA = 'https://www.designtokens.org/schemas/2025.10/resolver.json';
 
-/** The $extensions namespace this house writes (reverse domain, per the format). */
-export const EXT = 'il.co.taruu.uxy';
-
-export type Basis = 'reel' | 'standard' | 'house';
+/** reel: a reel states it; standard: WCAG or a platform; house: a calibration the house chose; derived: computed by a rule from those. */
+export type Basis = 'reel' | 'standard' | 'house' | 'derived';
 
 export interface Provenance {
   readonly reels: readonly string[];
@@ -58,7 +59,7 @@ export const duration = (ms: number): { value: number; unit: 'ms' } => ({
 export const colorValue = (hex: Hex, alpha = 1): Tree => ({
   colorSpace: 'srgb',
   components: componentsOf(hex),
-  ...(alpha < 1 ? { alpha: round(alpha) } : {}),
+  ...(alpha < 1 ? { alpha: round(paintedAlpha(alpha)) } : {}),
   hex,
 });
 
@@ -153,3 +154,25 @@ export const tokensOf = (tree: Tree, prefix = ''): ReadonlyArray<readonly [strin
     if (isToken(node)) return [[path, node] as const];
     return isTree(node) ? tokensOf(node, path) : [];
   });
+
+export interface NumberEntry {
+  readonly path: string;
+  readonly value: number;
+  readonly description: string;
+}
+
+/** Every number token under a group, in document order, with its path inside the group. */
+export const readNumberGroup = (tree: Tree, path: string): Result<readonly NumberEntry[]> => {
+  const node = nodeAt(tree, path);
+  if (!node.ok) return node;
+  if (!isTree(node.value) || isToken(node.value)) return err(`${path}: not a group`);
+  const entries = tokensOf(node.value).map(([p, t]) => ({
+    path: p,
+    value: t.$value,
+    description: t.$description,
+  }));
+  const bad = entries.filter((e) => typeof e.value !== 'number').map((e) => e.path);
+  return bad.length > 0
+    ? err(`${path}: ${bad.join(', ')} must be numbers`)
+    : ok(entries as readonly NumberEntry[]);
+};

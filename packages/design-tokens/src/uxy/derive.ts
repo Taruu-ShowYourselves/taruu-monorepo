@@ -2,13 +2,15 @@
  * Seed → the generated token set: the complete light file, the dark and reduced-motion
  * overrides, and the DTCG resolver that joins them. Pure: same seed, same files.
  */
-import type { Hex } from './color';
-import { HEIGHTS, shadowLadder } from './depth';
+import type { Hex } from './color.ts';
+import { HEIGHTS, shadowLadder } from './depth.ts';
 import {
   colorValue,
   dimension,
   duration,
+  EXT,
   explicitTypes,
+  tokensOf,
   FORMAT_SCHEMA,
   merge,
   omit,
@@ -16,7 +18,7 @@ import {
   token,
   type Provenance,
   type Tree,
-} from './dtcg';
+} from './dtcg.ts';
 import {
   palette,
   ROLES,
@@ -25,10 +27,10 @@ import {
   type Role,
   type Surface,
   type Wash,
-} from './palette';
-import { chain, err, map, ok, type Result } from './result';
-import { fluidSize, leadingOf, SPACE_ROLES, SPACE_STEPS, trackingOf, TYPE_ROLES } from './scale';
-import { readSeed, type Seed } from './seed';
+} from './palette.ts';
+import { chain, err, map, ok, type Result } from './result.ts';
+import { fluidSize, isHeading, leadingOf, trackingOf } from './scale.ts';
+import { readSeed, type HolderPad, type Seed } from './seed.ts';
 
 export const FILES = {
   tokens: 'uxy.tokens.json',
@@ -44,7 +46,11 @@ export interface Derived {
   readonly files: Readonly<Record<keyof typeof FILES, Tree>>;
 }
 
-const by = (reels: readonly string[], derived: string): Provenance => ({ reels, derived });
+const by = (reels: readonly string[], derived: string): Provenance => ({
+  reels,
+  basis: 'derived',
+  derived,
+});
 
 const SURFACE_USE: Readonly<Record<Surface, string>> = {
   well: 'A sunk area: a field, a well. One well step under the ground.',
@@ -216,7 +222,7 @@ const shadowTree = (s: Seed, p: Palette): Tree => {
 
 const spaceTree = (s: Seed): Tree => {
   const steps = Object.fromEntries(
-    SPACE_STEPS.map((n) => [
+    Array.from({ length: s.space.maxStep }, (_, i) => i + 1).map((n) => [
       String(n),
       token(
         'dimension',
@@ -226,7 +232,7 @@ const spaceTree = (s: Seed): Tree => {
       ),
     ])
   );
-  const roles = Object.entries(SPACE_ROLES).reduce<Tree>((acc, [path, { step, does }]) => {
+  const roles = Object.entries(s.space.roles).reduce<Tree>((acc, [path, { step, does }]) => {
     const keys = path.split('.');
     const leaf = token(
       'dimension',
@@ -245,10 +251,10 @@ const spaceTree = (s: Seed): Tree => {
  * field's plus the card's padding (reel 12: 24 = 8 + 16), a tile's the field's plus its own.
  */
 const radiusTree = (s: Seed): Tree => {
-  const holder = (role: 'pad.card' | 'pad.tile', does: string) =>
+  const holder = (role: HolderPad, does: string) =>
     token(
       'dimension',
-      dimension(s.radius.field + s.space.base * SPACE_ROLES[role].step, 'rem'),
+      dimension(s.radius.field + s.space.base * s.space.roles[role].step, 'rem'),
       does,
       by(['12', '29', '38'], `radius.field + space.${role}: a field inside is concentric`)
     );
@@ -262,7 +268,7 @@ const radiusTree = (s: Seed): Tree => {
 
 const typeTree = (s: Seed): Tree => {
   const size = Object.fromEntries(
-    TYPE_ROLES.map(([role, step]) => {
+    s.type.roles.map(([role, step]) => {
       const f = fluidSize(s, step);
       return [
         role,
@@ -277,8 +283,9 @@ const typeTree = (s: Seed): Tree => {
             )
           ),
           $extensions: {
-            'il.co.taruu.uxy': {
+            [EXT]: {
               reels: ['17', '35', '41'],
+              basis: 'derived',
               derived: 'base * ratio^step at each endpoint, never under seed.type.floor',
               step,
               fluid: {
@@ -295,15 +302,14 @@ const typeTree = (s: Seed): Tree => {
     })
   );
   const leading = Object.fromEntries([
-    ...TYPE_ROLES.map(([role, step]) => [
+    ...s.type.roles.map(([role, step]) => [
       role,
       token('number', leadingOf(s, step), `Line height of ${role}.`, {
         reels: [],
         basis: 'house',
-        derived:
-          step < 2
-            ? 'seed.type.leadingText'
-            : 'leadingHeadingFrom → leadingHeadingTo across the heading steps',
+        derived: !isHeading(s, step)
+          ? 'seed.type.leadingText'
+          : 'leadingHeadingFrom → leadingHeadingTo across the heading steps',
       }),
     ]),
     [
@@ -316,15 +322,14 @@ const typeTree = (s: Seed): Tree => {
     ],
   ]);
   const tracking = Object.fromEntries(
-    TYPE_ROLES.map(([role, step]) => [
+    s.type.roles.map(([role, step]) => [
       role,
       token('number', trackingOf(s, step), `Letter spacing of ${role}, in em.`, {
         reels: [],
         basis: 'house',
-        derived:
-          step < 2
-            ? 'reading roles 0'
-            : 'trackingHeadingFrom → trackingHeadingTo across the heading steps',
+        derived: !isHeading(s, step)
+          ? 'reading roles 0'
+          : 'trackingHeadingFrom → trackingHeadingTo across the heading steps',
       }),
     ])
   );
@@ -339,12 +344,6 @@ const typeTree = (s: Seed): Tree => {
         derived: 'seed.type.floor',
         source: 'bento-lab type floor',
       }),
-      figurePart: token(
-        'number',
-        2,
-        "Steps a figure's unit or denominator stands under its value: same ink and weight, same line.",
-        by(['35'], 'two scale steps: about two thirds at a ratio of 1.2-1.25')
-      ),
     },
   };
 };
@@ -414,49 +413,41 @@ const motionTree = (): Tree => {
   };
 };
 
-/** Under reduced motion nothing moves: loops and the spinner hold still (their words carry the wait). */
-const REDUCED_DURATIONS = [
-  'press',
-  'hover',
-  'swap',
-  'exit',
-  'enter',
-  'scene',
-  'spin',
-  'loop',
-] as const;
-
-const reducedTree = (): Tree => ({
-  motion: {
-    duration: Object.fromEntries(
-      REDUCED_DURATIONS.map((d) => [
-        d,
-        token(
-          'duration',
-          duration(0),
-          `Reduced motion: no movement (${d}).`,
-          by(['40'], 'prefers-reduced-motion: movement off')
+/**
+ * Under reduced motion nothing moves: every duration in motion.duration goes to 0 (loops and
+ * the spinner hold still; their words carry the wait), the stagger with them, and the press
+ * shows by its layer. motion.loader is not movement and stays.
+ */
+const reducedTree = (authored: Tree): Tree => {
+  const off = by(['40'], 'prefers-reduced-motion: movement off');
+  const durations = tokensOf(authored)
+    .filter(([path]) => path.startsWith('motion.duration.'))
+    .map(([path]) => path.slice('motion.duration.'.length));
+  return {
+    motion: {
+      duration: Object.fromEntries(
+        durations.map((d) => [
+          d,
+          token('duration', duration(0), `Reduced motion: no movement (${d}).`, off),
+        ])
+      ),
+      stagger: {
+        step: token('duration', duration(0), 'Reduced motion: a group arrives together.', off),
+      },
+      press: {
+        scale: token(
+          'number',
+          1,
+          'Reduced motion: the press shows by motion.press.layer, not by sinking.',
+          {
+            ...off,
+            reels: ['44'],
+          }
         ),
-      ])
-    ),
-    stagger: {
-      step: token(
-        'duration',
-        duration(0),
-        'Reduced motion: a group arrives together.',
-        by(['40'], 'prefers-reduced-motion: movement off')
-      ),
+      },
     },
-    press: {
-      scale: token(
-        'number',
-        1,
-        'Reduced motion: the press shows by motion.press.layer, not by sinking.',
-        by(['44'], 'prefers-reduced-motion: movement off')
-      ),
-    },
-  },
-});
+  };
+};
 
 const header = (description: string): Tree => ({
   $schema: FORMAT_SCHEMA,
@@ -526,7 +517,7 @@ export const derive = (seedTree: Tree): Result<Derived, readonly string[]> =>
             colorTree(dark),
             shadowTree(seed, dark)
           ),
-          reduced: merge(header(`Reduced-motion overrides. ${GENERATED}`), reducedTree()),
+          reduced: merge(header(`Reduced-motion overrides. ${GENERATED}`), reducedTree(authored)),
           resolver: resolverTree(),
         },
       };

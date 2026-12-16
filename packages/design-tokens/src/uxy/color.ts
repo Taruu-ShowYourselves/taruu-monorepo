@@ -5,7 +5,7 @@
  */
 import Color from 'colorjs.io';
 
-import { err, ok, type Result } from './result';
+import { err, ok, type Result } from './result.ts';
 
 /** OKLCH lightness 0-1, chroma, hue in degrees. */
 export type Oklch = readonly [l: number, c: number, h: number];
@@ -51,6 +51,14 @@ export const composite = (under: Hex, over: Hex, alpha: number): Hex => {
   const o = channels(over);
   return hexOfChannels(u.map((v, i) => (o[i] ?? 0) * alpha + v * (1 - alpha)));
 };
+
+/** The alpha a browser paints: an 8-bit share (k / 255), the nearest to `a`. */
+export const paintedAlpha = (a: number): number =>
+  Math.round(Math.min(1, Math.max(0, a)) * 255) / 255;
+
+/** The least painted alpha at or above `a`: a solved minimum stays satisfied once painted. */
+export const paintedAlphaAtLeast = (a: number): number =>
+  Math.ceil(Math.min(1, Math.max(0, a)) * 255 - 1e-9) / 255;
 
 /** sRGB components 0-1 of a painted colour, as DTCG stores them. */
 export const componentsOf = (hex: Hex): readonly [number, number, number] => {
@@ -111,6 +119,17 @@ export const leastShare = (holds: (share: number) => boolean): Result<number> =>
     else bad = mid;
   }
   return ok(good);
+};
+
+/** The darkest step of a hue that still paints as a tint, never pure black (reel 00). */
+export const darkestTint = (hueAt: (l: number) => Hex): Hex => {
+  let [black, tinted] = [0, 0.1];
+  for (let i = 0; i < STEPS; i += 1) {
+    const mid = (black + tinted) / 2;
+    if (hueAt(mid) === '#000000') black = mid;
+    else tinted = mid;
+  }
+  return hueAt(tinted);
 };
 
 /** A hue and chroma, painted at any lightness. */

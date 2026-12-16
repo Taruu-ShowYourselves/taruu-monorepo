@@ -12,17 +12,17 @@
     "./animations": "./src/animations.ts",
     "./uxy": "./src/uxy/index.ts",
     "./uxy.css": "./generated/uxy.css",
-    "./uxy.js": {
-      "types": "./generated/uxy.d.ts",
-      "default": "./generated/uxy.js"
-    },
     "./uxy.native": {
       "types": "./generated/uxy.native.d.cts",
       "default": "./generated/uxy.native.cjs"
     },
     "./uxy.tokens.json": "./generated/uxy.tokens.json",
     "./uxy.resolver.json": "./generated/uxy.resolver.json",
-    "./uxy.tailwind.css": "./generated/uxy.tailwind.css"
+    "./uxy.tailwind.css": "./generated/uxy.tailwind.css",
+    "./uxy.mjs": {
+      "types": "./generated/uxy.d.mts",
+      "default": "./generated/uxy.mjs"
+    }
   },
   "scripts": {
     "build": "tsc --noEmit",
@@ -37,9 +37,13 @@
     "@terrazzo/plugin-js": "2.11.0",
     "@types/node": "^22",
     "colorjs.io": "^0.7.1",
+    "esbuild": "^0.27",
     "tailwindcss": "4.3.3",
     "tsx": "^4",
     "typescript": "^5.7.0",
     "vitest": "^1.6.0"
+  },
+  "dependencies": {
+    "@terrazzo/token-types": "2.11.0"
   }
 }

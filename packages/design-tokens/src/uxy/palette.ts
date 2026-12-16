@@ -5,6 +5,7 @@
  */
 import {
   composite,
+  darkestTint,
   contrast,
   hueOf,
   leastContrast,
@@ -12,12 +13,14 @@ import {
   lightnessOf,
   nearest,
   paint,
+  paintedAlpha,
+  paintedAlphaAtLeast,
   softest,
   type Hex,
   type Oklch,
-} from './color';
-import { all, chain, err, map, ok, type Result } from './result';
-import type { Seed } from './seed';
+} from './color.ts';
+import { all, chain, err, map, ok, type Result } from './result.ts';
+import type { Seed } from './seed.ts';
 
 export type Theme = 'light' | 'dark';
 
@@ -61,6 +64,8 @@ export interface Palette {
   readonly grounds: readonly Hex[];
   /** OKLCH lightness step between heights (night only). */
   readonly step?: number;
+  /** The ground sits too near black to sink a whole step: the well is the darkest tint. */
+  readonly wellFloored: boolean;
 }
 
 /** Where contrast grows: darker by day (light grounds), lighter by night. */
@@ -80,39 +85,81 @@ const daySurfaces = (s: Seed): Result<Surfaces> => {
   );
 };
 
+/** The heights above the well, lowest first; the well is solved on its own (it has a floor). */
+const HELD: readonly Surface[] = SURFACES.slice(1);
+
+/** Surfaces a row, a divider or a filled control stands on. */
+const ROW_SURFACES: readonly Surface[] = ['cell', 'raised', 'float', 'top'];
+
 /** Ground at `night.groundL` in the ink's hue; each height one equal OKLCH-lightness step up. */
-export const nightLadder = (s: Seed, step: number): Surfaces => {
+const nightHeld = (s: Seed, step: number): ReadonlyArray<readonly [Surface, Hex]> => {
   const at = hueOf(s.color.ink);
-  const entries = SURFACES.map((name, i) => [name, at(s.night.groundL + (i - 1) * step)] as const);
-  return Object.fromEntries(entries) as Surfaces;
+  return HELD.map((name, i) => [name, at(s.night.groundL + i * step)] as const);
 };
 
-const ladderHolds = (ladder: Surfaces, least: number): boolean =>
-  SURFACES.slice(1).every((name, i) => {
-    const below = ladder[SURFACES[i] as Surface];
-    const above = ladder[name];
+const ladderHolds = (held: ReadonlyArray<readonly [Surface, Hex]>, least: number): boolean =>
+  held.slice(1).every(([, above], i) => {
+    const below = (held[i] as readonly [Surface, Hex])[1];
     return lightnessOf(above) > lightnessOf(below) && contrast(above, below) >= least;
   });
 
-/** The least step at which every adjacent pair reads as separate (contrast.well), checked on 8 bits. */
-const nightSurfaces = (s: Seed): Result<{ surface: Surfaces; step: number }> => {
-  const span = (1 - s.night.groundL) / (SURFACES.length - 1);
+/**
+ * The least step at which every adjacent held pair reads as separate (contrast.well), on 8
+ * bits. The well sinks one such step under the ground, or to the darkest of the hue when the
+ * ground sits too near black to sink a whole step.
+ */
+const nightSurfaces = (
+  s: Seed
+): Result<{ surface: Surfaces; step: number; wellFloored: boolean }> => {
+  const span = (1 - s.night.groundL) / (HELD.length - 1);
   return map(
-    leastShare((share) => ladderHolds(nightLadder(s, share * span), s.contrast.well)),
-    (share) => ({ surface: nightLadder(s, share * span), step: share * span })
+    leastShare((share) => ladderHolds(nightHeld(s, share * span), s.contrast.well)),
+    (share) => {
+      const step = share * span;
+      const held = Object.fromEntries(nightHeld(s, step)) as Omit<Surfaces, 'well'>;
+      const at = hueOf(s.color.ink);
+      const sunk = nearest(
+        at,
+        s.night.groundL,
+        0,
+        (hex) => contrast(hex, held.ground) >= s.contrast.well
+      );
+      const well = sunk.ok && sunk.value !== '#000000' ? sunk.value : darkestTint(at);
+      return {
+        surface: { well, ...held },
+        step,
+        wellFloored: well !== (sunk.ok ? sunk.value : undefined),
+      };
+    }
   );
 };
 
-const fillAndOn = (s: Seed, seed: Oklch): Result<{ fill: Hex; on: Hex }> => {
+/**
+ * A fill that carries words: the lightness nearest the seed at which the fill stands apart
+ * from every surface it sits on (contrast.nonText) and paper, else the ink, reads on it
+ * (contrast.text). Solved per theme: by night the fill lightens and takes the ink.
+ */
+const FILL_STEP = 1 / 500;
+
+const fillAndOn = (s: Seed, seed: Oklch, rows: readonly Hex[]): Result<{ fill: Hex; on: Hex }> => {
   const paper = paint(s.color.paper);
   const ink = paint(s.color.ink);
-  const own = paint(seed);
-  if (contrast(own, paper) >= s.contrast.text) return ok({ fill: own, on: paper });
-  if (contrast(own, ink) >= s.contrast.text) return ok({ fill: own, on: ink });
-  return map(
-    nearest(hueOf(seed), seed[0], 0, (hex) => contrast(hex, paper) >= s.contrast.text),
-    (fill) => ({ fill, on: paper })
-  );
+  const at = hueOf(seed);
+  const onFor = (fill: Hex): Hex | undefined =>
+    contrast(fill, paper) >= s.contrast.text
+      ? paper
+      : contrast(fill, ink) >= s.contrast.text
+        ? ink
+        : undefined;
+  for (let d = 0; d <= 1; d += FILL_STEP) {
+    for (const l of d === 0 ? [seed[0]] : [seed[0] - d, seed[0] + d]) {
+      if (l < 0 || l > 1) continue;
+      const fill = at(l);
+      const on = onFor(fill);
+      if (on && leastContrast(fill, rows) >= s.contrast.nonText) return ok({ fill, on });
+    }
+  }
+  return err('no fill of this hue stands apart from the surfaces and carries words');
 };
 
 const roleSeed = (s: Seed, role: Role): Oklch =>
@@ -138,28 +185,31 @@ export const scrim = (s: Seed, theme: Theme, surface: Surfaces): Result<Wash> =>
       leastShare(
         (a) => contrast(surface.top, composite(surface.cell, ink, a)) >= s.contrast.nonText
       ),
-      (alpha) => ({ hex: ink, alpha })
+      (alpha) => ({ hex: ink, alpha: paintedAlphaAtLeast(alpha) })
     );
   }
   const target = lightnessOf(surface.ground);
   return map(
     leastShare((a) => lightnessOf(composite(surface.raised, surface.well, a)) <= target),
-    (alpha) => ({ hex: surface.well, alpha })
+    (alpha) => ({ hex: surface.well, alpha: paintedAlphaAtLeast(alpha) })
   );
 };
 
 /** The veil around a picture: black by day, white by night (Beneath surface-depth). */
 const outlineOf = (s: Seed, theme: Theme): Wash => ({
   hex: theme === 'light' ? '#000000' : '#ffffff',
-  alpha: s.opacity.outline,
+  alpha: paintedAlpha(s.opacity.outline),
 });
 
 export const palette = (s: Seed, theme: Theme): Result<Palette, readonly string[]> => {
-  const surfaces: Result<{ surface: Surfaces; step?: number }> =
-    theme === 'light' ? map(daySurfaces(s), (surface) => ({ surface })) : nightSurfaces(s);
+  const surfaces: Result<{ surface: Surfaces; step?: number; wellFloored: boolean }> =
+    theme === 'light'
+      ? map(daySurfaces(s), (surface) => ({ surface, wellFloored: false }))
+      : nightSurfaces(s);
   if (!surfaces.ok) return err([`${theme} surfaces: ${surfaces.error}`]);
-  const { surface, step } = surfaces.value;
+  const { surface, step, wellFloored } = surfaces.value;
   const flat = SURFACES.map((n) => surface[n]);
+  const rows = ROW_SURFACES.map((n) => surface[n]);
   const end = contrastEnd(theme);
 
   const marks = all({
@@ -178,15 +228,22 @@ export const palette = (s: Seed, theme: Theme): Result<Palette, readonly string[
   });
   if (!marks.ok) return err(marks.error.map((e) => `${theme} marks: ${e}`));
   const washes = {
-    primary: { hex: marks.value.primary, alpha: roleShare(s, 'primary') },
-    danger: { hex: marks.value.danger, alpha: roleShare(s, 'danger') },
+    primary: { hex: marks.value.primary, alpha: paintedAlpha(roleShare(s, 'primary')) },
+    danger: { hex: marks.value.danger, alpha: paintedAlpha(roleShare(s, 'danger')) },
   };
   const grounds = [...flat, ...tintedGrounds(surface, washes)];
 
   const inkSeed: Oklch =
     theme === 'light' ? s.color.ink : [s.night.inkL, s.color.ink[1], s.color.ink[2]];
   const primaryText = paint(inkSeed);
-  const away = 1 - end;
+  /**
+   * How far an ink may soften: up to the nearest ground's lightness, never across it. Past the
+   * grounds contrast rises again on the other side, and a search would land there (black by night).
+   */
+  const towardGrounds = (grounds: readonly Hex[]): number => {
+    const ls = grounds.map(lightnessOf);
+    return theme === 'light' ? Math.min(...ls) : Math.max(...ls);
+  };
   const shadowInk = paint(s.color.ink);
 
   const solved = all({
@@ -199,20 +256,20 @@ export const palette = (s: Seed, theme: Theme): Result<Palette, readonly string[
     secondary: softest(
       hueOf(inkSeed),
       inkSeed[0],
-      away,
+      towardGrounds(grounds),
       (h) => leastContrast(h, grounds) >= s.contrast.text
     ),
     strong: softest(
       hueOf(inkSeed),
       inkSeed[0],
-      away,
+      towardGrounds(grounds),
       (h) => leastContrast(h, grounds) >= s.contrast.nonText
     ),
     subtle: softest(
       hueOf(inkSeed),
       inkSeed[0],
-      away,
-      (h) => leastContrast(h, flat) >= s.contrast.line
+      towardGrounds(rows),
+      (h) => leastContrast(h, rows) >= s.contrast.line
     ),
     primaryInk: nearest(
       hueOf(roleSeed(s, 'primary')),
@@ -226,8 +283,8 @@ export const palette = (s: Seed, theme: Theme): Result<Palette, readonly string[
       end,
       (h) => leastContrast(h, grounds) >= s.contrast.text
     ),
-    primaryFill: fillAndOn(s, roleSeed(s, 'primary')),
-    dangerFill: fillAndOn(s, roleSeed(s, 'danger')),
+    primaryFill: fillAndOn(s, roleSeed(s, 'primary'), rows),
+    dangerFill: fillAndOn(s, roleSeed(s, 'danger'), rows),
     scrim: scrim(s, theme, surface),
   });
   if (!solved.ok) return err(solved.error.map((e) => `${theme}: ${e}`));
@@ -252,6 +309,7 @@ export const palette = (s: Seed, theme: Theme): Result<Palette, readonly string[
     outline: outlineOf(s, theme),
     shadowInk,
     grounds,
+    wellFloored,
     ...(step === undefined ? {} : { step }),
   });
 };
