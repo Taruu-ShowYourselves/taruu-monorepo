@@ -210,9 +210,7 @@
 }
 
 .link:hover .linkLabel::after,
-.link:focus-visible .linkLabel::after,
-.signatureLink:hover .linkLabel::after,
-.signatureLink:focus-visible .linkLabel::after {
+.link:focus-visible .linkLabel::after {
   transform: scaleX(1);
   transform-origin: inline-start;
 }
@@ -235,11 +233,11 @@
   }
 }
 
-.copyright,
-.credit {
-  font-family: var(--font-secondary);
-  font-size: var(--text-sm);
-  color: rgba(255, 255, 255, 0.55);
+.copyright {
+  font-family: var(--uxy-font-family-sans);
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  color: color-mix(in srgb, currentColor 55%, transparent);
   margin: 0;
 }
 
@@ -259,25 +257,6 @@
 }
 
 .langSwitch:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-primary-light);
-  outline-offset: var(--focus-ring-offset);
-  border-radius: var(--radius-sm);
-}
-
-/* Signature Link */
-.signatureLink {
-  color: var(--color-primary-light);
-  text-decoration: none;
-  font-weight: var(--font-weight-medium);
-  transition: color var(--duration-fast) var(--lc-ease-brand);
-}
-
-.signatureLink:hover,
-.signatureLink:focus-visible {
-  color: #ffffff;
-}
-
-.signatureLink:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-primary-light);
   outline-offset: var(--focus-ring-offset);
   border-radius: var(--radius-sm);

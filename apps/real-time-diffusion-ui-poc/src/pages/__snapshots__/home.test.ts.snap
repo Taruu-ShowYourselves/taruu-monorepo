@@ -7,7 +7,7 @@ exports[`the homepage > lays out en at 720 as the golden says 1`] = `
     0,
     0,
     720,
-    26867,
+    26695,
   ],
   [
     "opening",
@@ -700,7 +700,7 @@ exports[`the homepage > lays out en at 720 as the golden says 1`] = `
     0,
     22851,
     720,
-    4016,
+    3844,
   ],
   [
     "colophon:head",
@@ -824,7 +824,7 @@ exports[`the homepage > lays out en at 1024 as the golden says 1`] = `
     0,
     0,
     1024,
-    20915,
+    20812,
   ],
   [
     "opening",
@@ -1517,7 +1517,7 @@ exports[`the homepage > lays out en at 1024 as the golden says 1`] = `
     0,
     17575,
     1024,
-    3340,
+    3237,
   ],
   [
     "colophon:head",
@@ -1641,7 +1641,7 @@ exports[`the homepage > lays out en at 1536 as the golden says 1`] = `
     0,
     0,
     1536,
-    19505,
+    19402,
   ],
   [
     "opening",
@@ -2334,7 +2334,7 @@ exports[`the homepage > lays out en at 1536 as the golden says 1`] = `
     0,
     16562,
     1536,
-    2943,
+    2840,
   ],
   [
     "colophon:head",
@@ -2458,7 +2458,7 @@ exports[`the homepage > lays out he at 720 as the golden says 1`] = `
     0,
     0,
     720,
-    24038,
+    23935,
   ],
   [
     "opening",
@@ -3151,7 +3151,7 @@ exports[`the homepage > lays out he at 720 as the golden says 1`] = `
     0,
     20333,
     720,
-    3705,
+    3602,
   ],
   [
     "colophon:head",
@@ -3275,7 +3275,7 @@ exports[`the homepage > lays out he at 1024 as the golden says 1`] = `
     0,
     0,
     1024,
-    19340,
+    19238,
   ],
   [
     "opening",
@@ -3968,7 +3968,7 @@ exports[`the homepage > lays out he at 1024 as the golden says 1`] = `
     0,
     16138,
     1024,
-    3202,
+    3100,
   ],
   [
     "colophon:head",

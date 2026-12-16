@@ -31,7 +31,6 @@ export interface ColophonCopy {
   terms: string;
   refund: string;
   copyright: string;
-  credit: string;
 }
 
 export const COLOPHON_COPY: Record<Locale, ColophonCopy> = {
@@ -61,7 +60,6 @@ export const COLOPHON_COPY: Record<Locale, ColophonCopy> = {
     terms: 'תנאי שימוש',
     refund: 'מדיניות החזרים',
     copyright: '© 2026 תַּרְאוּ · כל הזכויות שמורות',
-    credit: 'נבנה באהבה · saharbarak.dev',
   },
   en: {
     kicker: 'Stay updated · הישארו מעודכנים',
@@ -89,6 +87,5 @@ export const COLOPHON_COPY: Record<Locale, ColophonCopy> = {
     terms: 'Terms of use',
     refund: 'Refund policy',
     copyright: '© 2026 Taruu · All rights reserved',
-    credit: 'Built with love · saharbarak.dev',
   },
 };

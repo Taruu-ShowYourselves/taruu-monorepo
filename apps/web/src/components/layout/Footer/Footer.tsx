@@ -34,7 +34,6 @@ interface FooterCopy {
   support: { title: string; faq: string; pricing: string; contact: string };
   legal: { title: string; privacy: string; terms: string; refund: string };
   rights: string;
-  creditPrefix: string;
   langSwitch: string;
 }
 
@@ -63,7 +62,6 @@ const COPY: Record<Locale, FooterCopy> = {
       refund: 'מדיניות החזרים',
     },
     rights: 'תַּרְאוּ. כל הזכויות שמורות.',
-    creditPrefix: 'נבנה על ידי',
     langSwitch: 'EN',
   },
   en: {
@@ -90,7 +88,6 @@ const COPY: Record<Locale, FooterCopy> = {
       refund: 'Refund Policy',
     },
     rights: 'Taruu. All rights reserved.',
-    creditPrefix: 'Built by',
     langSwitch: 'עברית',
   },
 };
@@ -230,17 +227,6 @@ export function Footer({ locale = 'he' }: FooterProps) {
           <Link href={switchHref} className={styles.langSwitch}>
             {t.langSwitch}
           </Link>
-          <p className={styles.credit}>
-            {t.creditPrefix}{' '}
-            <a
-              href="https://saharbarak.dev"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={styles.signatureLink}
-            >
-              <span className={styles.linkLabel}>saharbarak.dev</span>
-            </a>
-          </p>
         </motion.div>
       </div>
     </footer>

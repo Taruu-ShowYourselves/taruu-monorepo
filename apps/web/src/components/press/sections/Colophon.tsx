@@ -98,7 +98,6 @@ export function Colophon({ locale = 'he' }: ColophonProps) {
       <div className={styles.ruleHair} />
       <div className={styles.bottom}>
         <span>{t.copyright}</span>
-        <span>{t.credit}</span>
       </div>
     </footer>
   );

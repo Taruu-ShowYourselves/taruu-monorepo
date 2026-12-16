@@ -325,7 +325,6 @@ export function colophon(t: Theme, locale: Locale, frame: FrameSize, now: number
       veil(COLOPHON.alpha.bottom, {}, [
         row({ justify: 'between', align: 'center', gap: t.space(3), wrap: true }, [
           paragraph(t, words.copyright, { step: COLOPHON.step.xs, role: 'meta' }),
-          paragraph(t, words.credit, { step: COLOPHON.step.xs, role: 'meta' }),
         ]),
       ]),
     ]

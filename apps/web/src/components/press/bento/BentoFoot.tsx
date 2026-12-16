@@ -104,7 +104,6 @@ export function BentoFoot({ locale }: { readonly locale: Locale }) {
             </a>
           ))}
         </nav>
-        <span>{t.credit}</span>
       </div>
     </footer>
   );
