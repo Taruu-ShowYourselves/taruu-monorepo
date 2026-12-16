@@ -47,6 +47,11 @@ One table, three readers.
    `RunningOrder` prints a list of ids in order. `/` and
    `/bento/[variant]` print `RUNNING_ORDERS[...]` through it; the
    reasons for the order are written on the table.
+   Each piece stands in its own Suspense boundary: while its reads are
+   out it prints its own composition, empty, an opening high and marked
+   busy (`PENDING`), so no piece's reads hold back the page's first byte
+   or another piece; the vote desk, which hands its read on in flight, has
+   no placeholder.
 3. **The composer** (`/[locale]/compose`, never indexed): every piece of
    the catalogue for `home` and `bento-notch`, printed once at full
    size inside a frame that names it, says where each page prints it

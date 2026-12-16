@@ -1,7 +1,9 @@
 import 'server-only';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
+import { COMPOSE_COPY } from '@sync/civic/press/Compose.copy';
 import type { HomePiece as Piece } from '@sync/civic/press/home-running-order';
 import { BentoNotch } from '@/components/press/bento/BentoNotch';
+import { Sheet, type Composition } from '@/components/press/bento/Sheet';
 import { LocalityDesk } from '@/components/press/GeoGate/LocalityDesk';
 import { IsraelMapDesk } from '@/components/press/sections/IsraelMapDesk';
 import type { Locale } from '@/lib/i18n';
@@ -52,9 +54,60 @@ const PIECES: Readonly<Record<Piece, (props: PieceProps) => Promise<ReactNode> |
   'app-join': ({ locale }) => <AppJoinSheet locale={locale} />,
 };
 
-/** One piece, printed as its page prints it. */
-export async function HomePiece({ piece, ...props }: PieceProps & { readonly piece: Piece }) {
+/**
+ * The sheet each piece stands in while its reads are out: its own
+ * composition, an opening high, so the page holds its place. The vote desk
+ * is no sheet and never waits (it hands its read on in flight), so it has
+ * none.
+ */
+const PENDING: Readonly<Record<Piece, Composition | null>> = {
+  'opening-hero': 'solo',
+  'opening-desk': null,
+  'opening-spotlight': 'spotlight',
+  'opening-triptych': 'triptych',
+  'opening-notch': 'notch',
+  film: 'notch',
+  'consensus-desk': 'ribbon',
+  'locality-desk': 'split',
+  join: 'mosaic',
+  claim: 'column',
+  'map-desk': 'notch',
+  'national-board': 'board',
+  'app-join': 'solo',
+};
+
+/** A piece whose reads are still out: its sheet, empty, named and marked busy. */
+function PendingPiece({ piece, locale }: { readonly piece: Piece; readonly locale: Locale }) {
+  const composition = PENDING[piece];
+  if (composition === null) return null;
+  return (
+    <Sheet
+      composition={composition}
+      height="opening"
+      label={COMPOSE_COPY[locale].pieces[piece]}
+      aria-busy="true"
+    >
+      {null}
+    </Sheet>
+  );
+}
+
+/** A piece's own print, its reads awaited inside the piece's boundary. */
+async function PieceBody({ piece, ...props }: PieceProps & { readonly piece: Piece }) {
   return PIECES[piece](props);
+}
+
+/**
+ * One piece, printed as its page prints it. Each stands in its own Suspense
+ * boundary, so no piece's reads hold back the page's first byte or another
+ * piece: a stalled read leaves its sheet pending, never the page.
+ */
+export function HomePiece({ piece, ...props }: PieceProps & { readonly piece: Piece }) {
+  return (
+    <Suspense fallback={<PendingPiece piece={piece} locale={props.locale} />}>
+      <PieceBody piece={piece} {...props} />
+    </Suspense>
+  );
 }
 
 /** A running order: its pieces, in order (`RUNNING_ORDERS`, or a composer's selection). */
