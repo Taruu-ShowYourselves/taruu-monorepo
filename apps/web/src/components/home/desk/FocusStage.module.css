@@ -1,0 +1,232 @@
+/*
+ * The desk's focus stage (docs/HOME_VOTE_DESK.md "The focus stage"). A dark
+ * region (data-theme="dark", DESIGN_TOKENS §11.2) in the Uxy set only; the
+ * vote tones are the palette's (Tones.module.css), which it takes with `.ink`.
+ */
+
+.stage {
+  /* A line of the narrow measure, in the sans face's advance. */
+  --focus-column: calc(var(--uxy-layout-measure-narrow) * var(--uxy-layout-measure-advance) * 1em);
+
+  display: grid;
+  /* Two columns where two narrow measures fit, one otherwise: no breakpoint to tune. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--focus-column)), 1fr));
+  align-content: center;
+  gap: var(--uxy-space-12) var(--uxy-space-16);
+  /* At least one small viewport; long Hebrew text grows it, never clips. */
+  min-block-size: 100svh;
+  padding-block: var(--uxy-space-16);
+  color-scheme: dark;
+  background: var(--uxy-color-surface-ground);
+  color: var(--uxy-color-text-primary);
+  font-family: var(--uxy-font-family-sans);
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-body);
+  /*
+   * The ground's ink goes on to the page's edges: it spreads past the box
+   * and the clip shows the page's full width, reaching up over the desk's
+   * row gap into the ground's own ink.
+   */
+  box-shadow: 0 0 0 100vmax var(--uxy-color-surface-ground);
+  clip-path: inset(calc(-1 * var(--uxy-space-group)) -100vmax 0);
+}
+
+.lead,
+.record {
+  display: grid;
+  align-content: start;
+  gap: var(--uxy-space-8);
+}
+
+.where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uxy-space-near) var(--uxy-space-3);
+  margin: 0;
+  color: var(--uxy-color-text-secondary);
+  font-family: var(--uxy-font-family-meta);
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+}
+
+.title {
+  margin: 0;
+  max-inline-size: var(--focus-column);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-title);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-title);
+  letter-spacing: var(--uxy-type-tracking-title);
+  text-wrap: balance;
+}
+
+.kicker {
+  margin: 0 0 var(--uxy-space-row);
+  color: var(--uxy-color-text-secondary);
+  font-family: var(--uxy-font-family-meta);
+  font-size: var(--uxy-type-size-caption);
+  font-weight: var(--uxy-font-weight-control);
+  line-height: var(--uxy-type-leading-caption);
+  letter-spacing: var(--uxy-type-tracking-caption);
+}
+
+.about {
+  margin: 0;
+  max-inline-size: calc(var(--uxy-layout-measure-text) * var(--uxy-layout-measure-advance) * 1em);
+  font-size: var(--uxy-type-size-lead);
+  line-height: var(--uxy-type-leading-lead);
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+
+.note {
+  margin: var(--uxy-space-row) 0 0;
+  color: var(--uxy-color-text-secondary);
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+}
+
+.onward {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--uxy-size-tap);
+  margin-block-start: var(--uxy-space-row);
+  padding-inline: var(--uxy-size-control-pad-inline);
+  border: 1px solid var(--uxy-color-line-strong);
+  border-radius: var(--uxy-radius-pill);
+  color: inherit;
+  font-weight: var(--uxy-font-weight-control);
+  line-height: var(--uxy-type-leading-control);
+  text-decoration: none;
+  transition: var(--uxy-transition-control);
+  transition-property: background-color, border-color;
+}
+
+.onward:hover {
+  border-color: var(--uxy-color-text-primary);
+}
+
+.onward:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
+}
+
+/* ---- the count ------------------------------------------------------------ */
+
+.figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--uxy-space-2);
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-weight: var(--uxy-font-weight-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.figureValue {
+  font-size: var(--uxy-type-size-display);
+  line-height: var(--uxy-type-leading-display);
+}
+
+/* A figure's unit stands `type.figurePart` steps under its value: display less two is title. */
+.figurePart {
+  font-size: var(--uxy-type-size-title);
+  line-height: var(--uxy-type-leading-title);
+}
+
+.split {
+  display: grid;
+  gap: var(--uxy-space-row);
+  margin: var(--uxy-space-6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'label percent answers'
+    'track track track';
+  gap: var(--uxy-space-near) var(--uxy-space-3);
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+.shareLabel {
+  grid-area: label;
+  font-weight: var(--uxy-font-weight-control);
+}
+
+.percent {
+  grid-area: percent;
+  font-weight: var(--uxy-font-weight-heading);
+}
+
+.answers {
+  grid-area: answers;
+  color: var(--uxy-color-text-secondary);
+  font-size: var(--uxy-type-size-small);
+}
+
+.track {
+  grid-area: track;
+  display: block;
+  overflow: hidden;
+  block-size: var(--uxy-space-2);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-surface-raised);
+}
+
+.fill {
+  display: block;
+  inline-size: calc(var(--share, 0) * 100%);
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--tone);
+}
+
+/* ---- the record's facts --------------------------------------------------- */
+
+.facts {
+  display: grid;
+  margin: var(--uxy-space-4) 0 0;
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: var(--uxy-space-4);
+  padding-block: var(--uxy-space-row);
+  border-block-end: 1px solid var(--uxy-color-line-subtle);
+}
+
+.fact dt {
+  color: var(--uxy-color-text-secondary);
+}
+
+.fact dd {
+  margin: 0;
+}
+
+/* ---- its arrival ---------------------------------------------------------- */
+
+/* Each block fades in as it enters; with motion reduced, or no timelines, it stands at once. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .block {
+      animation: focus-enter var(--uxy-motion-ease-linear) both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+  }
+}
+
+@keyframes focus-enter {
+  from {
+    opacity: 0;
+    translate: 0 var(--uxy-space-6);
+  }
+}

@@ -13,6 +13,7 @@ import { NewsButton } from '@/components/press/NewsButton';
 import { useLockPageScroll } from '@/hooks';
 import { isMunicipality, municipalityHref } from '@/components/uikit/municipality-link';
 import { ParticipationFlow, type FlowOption } from '@/app/[locale]/votes/[id]/flow/ParticipationFlow';
+import { useVoteDetail, type VoteDetail } from '@/hooks/useVoteDetail';
 import { localePrefix, type Locale } from '@/lib/i18n';
 import {
   formatCivicDate,
@@ -29,32 +30,6 @@ import {
 import { usePortalContainer } from '@/components/site-diffusion/SiteDiffusionContext';
 import { topicHeadline } from './deskData';
 import styles from './TopicDialog.module.css';
-
-/** Plenum background for Knesset-agenda topics (`GET /api/votes/[id]`). */
-interface KnessetContext {
-  knessetNum: number | null;
-  sessionNumber: number | null;
-  sessionDate: string | null;
-  ordinal: number | null;
-  itemType: string | null;
-  isDiscussion: boolean;
-  summary?: string | null;
-  docUrl?: string | null;
-  docGroup?: string | null;
-}
-
-/**
- * The slice of `GET /api/votes/[id]` the dialog prints on top of what the
- * tile already handed it. The tile's copy renders immediately; this only
- * fills in what a desk row cannot carry.
- */
-interface TopicDetail {
-  status: 'active' | 'ended' | 'pending';
-  startDate: string | null;
-  /** The signed-in reader's existing ballot, if they have one. */
-  userVote: string | null;
-  knesset: KnessetContext | null;
-}
 
 export interface DeskEntry {
   topic: DeskTopic;
@@ -186,47 +161,6 @@ const COPY: Record<Locale, DialogCopy> = {
   },
 };
 
-
-/**
- * Pull the parts of the record a desk tile does not carry. Failure is not an
- * error state here: the dialog is already complete without it, so a dead
- * fetch simply leaves the plenum block unprinted.
- */
-function useTopicDetail(voteId: string | null): TopicDetail | null {
-  const [detail, setDetail] = useState<TopicDetail | null>(null);
-
-  useEffect(() => {
-    setDetail(null);
-    if (!voteId) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`/api/votes/${voteId}`);
-        if (!res.ok) return;
-        const data = await res.json();
-        const vote = data.vote ?? data;
-        if (cancelled) return;
-        setDetail({
-          status: vote.status ?? 'active',
-          startDate: vote.startDate ?? null,
-          userVote:
-            typeof vote.userVote === 'string'
-              ? vote.userVote
-              : (vote.userVote?.optionId ?? null),
-          knesset: vote.knesset ?? null,
-        });
-      } catch {
-        /* The dialog stands without the extra record. */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [voteId]);
-
-  return detail;
-}
-
 /**
  * Where focus goes when the sheet closes: an element, or a function that
  * names one at close time - the control that opened the sheet may have been
@@ -270,7 +204,8 @@ export function TopicDialog({
   const portalContainer = usePortalContainer();
   const t = COPY[locale];
   const topic = entry?.topic ?? null;
-  const detail = useTopicDetail(topic?.id ?? null);
+  // The reader's own answer prints here, so each opening reads it afresh.
+  const detail = useVoteDetail(topic?.id ?? null, { fresh: true });
   /** Ballot recorded inside this dialog - flips the panel to results. */
   const [castOption, setCastOption] = useState<string | null>(null);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
@@ -331,7 +266,7 @@ export function TopicDialog({
 interface BodyProps {
   entry: DeskEntry;
   topic: DeskTopic;
-  detail: TopicDetail | null;
+  detail: VoteDetail | null;
   castOption: string | null;
   intentOptionId: string | null;
   onCast: (optionId: string) => void;

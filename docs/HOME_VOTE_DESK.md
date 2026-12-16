@@ -219,6 +219,55 @@ on a phone the ballot and its keys fill that screen and the ground follows.
   store only once that store's page is live, and the stamp goes when the
   download page's words drop it.
 
+### The focus stage
+
+Scrolled past the ground, the desk shows more of the ballot in focus (owner,
+2026-12-16): a stage at least one small viewport tall (`min-block-size:
+100svh`, so long Hebrew text still grows it), right after the ground, bound to
+the same ballot as the spotlight's middle. Code:
+`components/home/desk/FocusStage.tsx`, `focus.ts` (its view, pure),
+`hooks/useVoteDetail.ts` (the record read), `hooks/useNearView.ts` (when it
+nears view), copy in
+`@sync/civic/press/FocusStage.copy`, the record's fact labels from
+`VOTE_DETAIL_COPY`.
+
+- **What it adds.** Only what the home does not print yet: the place, the
+  stage and the close as a date; the question; the full description (the
+  record's description, the demo's brief); the count, the total always and
+  each option's votes and share only once the visitor has answered (the desk
+  veils the split until then, and the stage does not undo it); the record's
+  dates (opened, closes, time left); for a Knesset item, its background (the
+  official document's automated summary with its note, the item type, the
+  Knesset, the session and its date, the agenda line, the official
+  document); and the way on: the vote's own page for a ballot on the record,
+  and for the demo a line saying it is a demonstration, with no link (demo
+  ids are invented).
+- **Live parts come from the desk.** The ballot and its tally are the
+  desk's own, so the stage's count never drifts from the ground's.
+- **The record's extra read.** `GET /api/votes/[id]`, through the one
+  `useVoteDetail` the topic dialog reads with too: only for a ballot on the
+  record, only once the stage is within a viewport of view (so a drag of the
+  spotlight, which happens above it, reads nothing), each ballot once a
+  visit (the stage prints nothing of the reader's own, so a held record
+  never goes stale), an answer for another ballot never printed under the
+  current one. A failed read leaves the record's blocks unprinted; the
+  stage stands without them.
+- **Its ground.** The ground's ink goes on: the stage is a dark region
+  (`data-theme="dark"`, DESIGN_TOKENS §11.2) set in the Uxy set only; vote
+  tones come from `Tones.module.css`.
+- **Its motion.** Each block fades in as it enters (a `view()` timeline,
+  under `@supports` and `prefers-reduced-motion: no-preference`); with motion
+  reduced, or without timelines, it stands at once.
+- **Wiring.** `VoteDesk.tsx` renders `<FocusStage>` after `<DeskGround>` with
+  the ballot, its tally, whether the visitor answered, the source, the
+  locale and the desk's clock.
+
+Acceptance: F1 the stage prints the spotlight's ballot and a detail read for
+another ballot never prints under it; F2 no option's votes or share before
+the visitor answers; F3 no read for the demo, none before the stage nears
+view; F4 Uxy tokens only (the home's token guard); F5 at least `100svh`, its
+text never clipped.
+
 ## 3. Behaviour
 
 | Moment | What happens |

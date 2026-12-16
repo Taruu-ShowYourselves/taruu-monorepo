@@ -53,6 +53,7 @@ import {
   type DeskSource,
 } from '@/lib/vote-desk';
 import { DeskGround } from './DeskGround';
+import { FocusStage } from './FocusStage';
 import { inPrintOrder, printOrderOf, toneOf } from './tones';
 import { useSpotlight } from './useSpotlight';
 import styles from './VoteDesk.module.css';
@@ -455,30 +456,40 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
       </div>
 
       {ballot ? (
-        <DeskGround
-          locale={locale}
-          rtl={rtl}
-          ballot={ballot}
-          tally={tally}
-          revealed={revealed}
-          publicSeats={publicSeats}
-          publicTones={publicTones}
-          chamberTones={chamberTones}
-          cuts={cuts}
-          trend={trend}
-          places={places}
-          options={options}
-          trendHours={deskTrendHours()}
-          arrivals={
-            source === 'demo'
-              ? demo.arrivals
-                  .filter((arrival) => inScope.some((item) => item.id === arrival.voteId))
-                  .slice(0, ARRIVALS_SHOWN)
-              : []
-          }
-          ballots={inScope}
-          answers={choices}
-        />
+        <>
+          <DeskGround
+            locale={locale}
+            rtl={rtl}
+            ballot={ballot}
+            tally={tally}
+            revealed={revealed}
+            publicSeats={publicSeats}
+            publicTones={publicTones}
+            chamberTones={chamberTones}
+            cuts={cuts}
+            trend={trend}
+            places={places}
+            options={options}
+            trendHours={deskTrendHours()}
+            arrivals={
+              source === 'demo'
+                ? demo.arrivals
+                    .filter((arrival) => inScope.some((item) => item.id === arrival.voteId))
+                    .slice(0, ARRIVALS_SHOWN)
+                : []
+            }
+            ballots={inScope}
+            answers={choices}
+          />
+          <FocusStage
+            ballot={ballot}
+            tally={tally}
+            revealed={revealed}
+            source={source}
+            locale={locale}
+            now={now}
+          />
+        </>
       ) : null}
     </section>
   );

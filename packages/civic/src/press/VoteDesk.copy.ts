@@ -18,6 +18,7 @@ export interface VoteDeskCopy {
   readonly openNow: (count: Count) => string;
   readonly demoMark: string;
   readonly stages: Readonly<Record<DeskStage, string>>;
+  /** `left` arrives as the relative phrase itself ("in 4 days", `formatTimeLeft`). */
   readonly closes: (left: string) => string;
   readonly answersLabel: string;
   /** After answering: the answer given and the share of voters who gave it. */
@@ -84,7 +85,7 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
       first: 'קריאה ראשונה',
       committee: 'בדיון בוועדה',
     },
-    closes: (left) => `נסגרת בעוד ${left}`,
+    closes: (left) => `נסגרת ${left}`,
     answersLabel: 'ההצבעה שלך',
     answered: (label, percent) => `הצבעת ${label}. ${percent}% מהמצביעים הצביעו כמוך.`,
     chosen: (label) => `בחרת ${label}. ההצבעה עוד לא נספרה.`,
@@ -144,7 +145,7 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
       first: 'First reading',
       committee: 'In committee',
     },
-    closes: (left) => `Closes in ${left}`,
+    closes: (left) => `Closes ${left}`,
     answersLabel: 'Your vote',
     answered: (label, percent) => `You voted ${label}. ${percent}% of voters agree with you.`,
     chosen: (label) => `You chose ${label}. It is not counted yet.`,
