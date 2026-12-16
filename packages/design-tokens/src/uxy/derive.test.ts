@@ -8,13 +8,13 @@ import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { contrast, leastContrast, lightnessOf, oklchOf, paint } from './color';
+import { composite, contrast, leastContrast, lightnessOf, oklchOf, paint } from './color';
 import { HEIGHTS, shadowLadder } from './depth';
 import { derive, FILES, type Derived } from './derive';
 import { merge, tokensOf, type Token, type Tree } from './dtcg';
 import { ROLES, SURFACES, type Palette } from './palette';
 import { unwrap } from './result';
-import { fluidSize, SPACE_ROLES, TYPE_ROLES } from './scale';
+import { fluidSize, nestedRadius, SPACE_ROLES, TYPE_ROLES } from './scale';
 
 const pkg = resolve(__dirname, '../..');
 const read = (path: string): Tree => JSON.parse(readFileSync(resolve(pkg, path), 'utf8')) as Tree;
@@ -122,10 +122,20 @@ describe.each([
     });
   });
 
-  it('E1 the scrim brings a raised surface to the ground by night (reel 26)', () => {
-    expect(d.dark.scrim.alpha).toBeGreaterThan(0);
-    expect(d.dark.scrim.alpha).toBeLessThan(1);
-    expect(d.light.scrim.alpha).toBe(d.dark.scrim.alpha);
+  it('E1 by day the dimmed page reads as apart from the modal, at the least share (reel 26)', () => {
+    const { surface, scrim } = d.light;
+    const dimmed = composite(surface.cell, scrim.hex, scrim.alpha);
+    expect(contrast(surface.top, dimmed)).toBeGreaterThanOrEqual(d.seed.contrast.nonText);
+    const lighter = composite(surface.cell, scrim.hex, scrim.alpha - 0.02);
+    expect(contrast(surface.top, lighter)).toBeLessThan(d.seed.contrast.nonText);
+  });
+
+  it('E1 by night the scrim brings a raised surface to the ground (reel 26)', () => {
+    const { surface, scrim } = d.dark;
+    expect(scrim.hex).toBe(surface.well);
+    expect(lightnessOf(composite(surface.raised, scrim.hex, scrim.alpha))).toBeLessThanOrEqual(
+      lightnessOf(surface.ground)
+    );
   });
 });
 
@@ -146,9 +156,9 @@ describe('M1 motion (reels 32, 40, 44)', () => {
   it('the stagger cap is one arrival', () => {
     expect(valueOf(t, 'motion.stagger.cap')).toBe('{motion.duration.enter}');
   });
-  it('reduced motion stops movement and keeps the loader timing', () => {
+  it('reduced motion stops movement, loops and the spinner, and keeps the loader timing', () => {
     const r = house.files.reduced;
-    for (const d of ['press', 'hover', 'swap', 'exit', 'enter', 'scene'])
+    for (const d of ['press', 'hover', 'swap', 'exit', 'enter', 'scene', 'spin', 'loop'])
       expect(ms(r, `motion.duration.${d}`)).toBe(0);
     expect(ms(r, 'motion.stagger.step')).toBe(0);
     expect(valueOf(r, 'motion.press.scale')).toBe(1);
@@ -176,8 +186,21 @@ describe('G geometry (reels 08, 12, 17, 25, 29, 38, 42)', () => {
     const family = ['mark', 'chip', 'field', 'card', 'tile'].map((r) => rem(t, `radius.${r}`));
     family.slice(1).forEach((r, i) => expect(r).toBeGreaterThan(family[i] as number));
   });
-  it('G2 a card holds its contents concentrically: card - field = the inset (reel 29: 16 and 8)', () => {
-    expect((rem(t, 'radius.card') - rem(t, 'radius.field')) * 16).toBe(8);
+  it('G2 a card and a tile hold a field concentrically at their own padding (reels 12, 29, 38)', () => {
+    const chip = rem(t, 'radius.chip');
+    const field = rem(t, 'radius.field');
+    expect(nestedRadius(rem(t, 'radius.card'), rem(t, 'space.pad.card'), chip)).toBeCloseTo(
+      field,
+      6
+    );
+    expect(nestedRadius(rem(t, 'radius.tile'), rem(t, 'space.pad.tile'), chip)).toBeCloseTo(
+      field,
+      6
+    );
+  });
+  it("G2 reel 12's own case: 24 outer, 16 inset, 8 inner", () => {
+    expect(rem(t, 'radius.card') * 16).toBe(24);
+    expect(nestedRadius(24, 16, 4)).toBe(8);
   });
   it('G2 the tap is 44 px and the dense gap fills what a dense control lacks', () => {
     expect(rem(t, 'size.tap') * 16).toBeGreaterThanOrEqual(44);

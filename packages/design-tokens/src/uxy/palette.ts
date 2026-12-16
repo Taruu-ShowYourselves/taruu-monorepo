@@ -125,15 +125,34 @@ const tintedGrounds = (surface: Surfaces, marks: Readonly<Record<Role, Wash>>): 
     ROLES.map((role) => composite(surface[name], marks[role].hex, marks[role].alpha))
   );
 
-/** The least scrim share at which a raised surface falls to the ground's lightness by night (bento-lab). */
-export const scrimShare = (s: Seed): Result<number> =>
-  chain(nightSurfaces(s), ({ surface }) => {
-    const shadowInk = paint(s.color.ink);
-    const target = lightnessOf(surface.ground);
-    return lightnessOf(shadowInk) >= target
-      ? err('scrim: the ink is not darker than the night ground')
-      : leastShare((a) => lightnessOf(composite(surface.raised, shadowInk, a)) <= target);
-  });
+/**
+ * Under a modal the page steps back (reel 26). By day: the ink at the least share at which
+ * the dimmed page reads as a separate component from the modal's top surface
+ * (contrast.nonText). By night: the well step at the least share at which a raised surface
+ * falls to the ground's lightness, so the modal stands the whole ladder above it.
+ */
+export const scrim = (s: Seed, theme: Theme, surface: Surfaces): Result<Wash> => {
+  if (theme === 'light') {
+    const ink = paint(s.color.ink);
+    return map(
+      leastShare(
+        (a) => contrast(surface.top, composite(surface.cell, ink, a)) >= s.contrast.nonText
+      ),
+      (alpha) => ({ hex: ink, alpha })
+    );
+  }
+  const target = lightnessOf(surface.ground);
+  return map(
+    leastShare((a) => lightnessOf(composite(surface.raised, surface.well, a)) <= target),
+    (alpha) => ({ hex: surface.well, alpha })
+  );
+};
+
+/** The veil around a picture: black by day, white by night (Beneath surface-depth). */
+const outlineOf = (s: Seed, theme: Theme): Wash => ({
+  hex: theme === 'light' ? '#000000' : '#ffffff',
+  alpha: s.opacity.outline,
+});
 
 export const palette = (s: Seed, theme: Theme): Result<Palette, readonly string[]> => {
   const surfaces: Result<{ surface: Surfaces; step?: number }> =
@@ -209,7 +228,7 @@ export const palette = (s: Seed, theme: Theme): Result<Palette, readonly string[
     ),
     primaryFill: fillAndOn(s, roleSeed(s, 'primary')),
     dangerFill: fillAndOn(s, roleSeed(s, 'danger')),
-    scrim: scrimShare(s),
+    scrim: scrim(s, theme, surface),
   });
   if (!solved.ok) return err(solved.error.map((e) => `${theme}: ${e}`));
   const v = solved.value;
@@ -229,8 +248,8 @@ export const palette = (s: Seed, theme: Theme): Result<Palette, readonly string[
       danger: { mark: washes.danger.hex, ...v.dangerFill, ink: v.dangerInk, tint: washes.danger },
     },
     focus: v.primaryInk,
-    scrim: { hex: shadowInk, alpha: v.scrim },
-    outline: { hex: v.primaryText, alpha: s.opacity.outline },
+    scrim: v.scrim,
+    outline: outlineOf(s, theme),
     shadowInk,
     grounds,
     ...(step === undefined ? {} : { step }),

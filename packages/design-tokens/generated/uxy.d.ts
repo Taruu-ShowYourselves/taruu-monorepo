@@ -68,6 +68,7 @@ export interface Tokens {
   "image.halo.min": Dimension;
   "image.halo.ratio": Number;
   "image.halo.soft": Number;
+  "layout.aspect.picture": Number;
   "layout.breakpoint.desk": Dimension;
   "layout.breakpoint.thumb": Dimension;
   "layout.measure.advance": Number;
@@ -113,6 +114,7 @@ export interface Tokens {
   "size.focus.offset": Dimension;
   "size.focus.width": Dimension;
   "size.icon.default": Dimension;
+  "size.icon.opticalInset": Dimension;
   "size.icon.opticalMin": Dimension;
   "size.icon.small": Dimension;
   "size.icon.stroke": Number;

@@ -466,12 +466,11 @@
         ],
         "hex": "#8ab7ff"
       },
-      "$description": "The focus ring.",
+      "$description": "The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13).",
       "$extensions": {
         "il.co.taruu.uxy": {
-          "reels": [
-            "03"
-          ],
+          "reels": [],
+          "basis": "standard",
           "derived": "= color.action.primary.ink"
         }
       }
@@ -481,20 +480,20 @@
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.0902,
+          0.0863,
           0.1059,
           0.1333
         ],
-        "alpha": 0.6905,
-        "hex": "#171b22"
+        "alpha": 0.6591,
+        "hex": "#161b22"
       },
-      "$description": "Dims what a modal covers. Not under menus, popovers or toasts; may go over a picture or a map.",
+      "$description": "Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays.",
       "$extensions": {
         "il.co.taruu.uxy": {
           "reels": [
             "26"
           ],
-          "derived": "the ink at the least share at which a raised surface falls to the ground lightness by night; the same share by day"
+          "derived": "the well step at the least share at which a raised surface falls to the ground lightness"
         }
       }
     },
@@ -504,20 +503,19 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.9137,
-            0.9373,
-            0.9765
+            1,
+            1,
+            1
           ],
           "alpha": 0.1,
-          "hex": "#e9eff9"
+          "hex": "#ffffff"
         },
-        "$description": "A veil around a picture, never black.",
+        "$description": "A veil around a picture: black by day, white by night, at opacity.outline.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "00"
-            ],
-            "derived": "text.primary at opacity.outline"
+            "reels": [],
+            "basis": "house",
+            "source": "Beneath surface-depth.md, imagery outline"
           }
         }
       }
@@ -543,11 +541,11 @@
             "unit": "px"
           },
           "offsetY": {
-            "value": 1,
+            "value": 2,
             "unit": "px"
           },
           "blur": {
-            "value": 2,
+            "value": 4,
             "unit": "px"
           },
           "spread": {
@@ -571,11 +569,11 @@
             "unit": "px"
           },
           "offsetY": {
-            "value": 2,
+            "value": 1.5,
             "unit": "px"
           },
           "blur": {
-            "value": 6,
+            "value": 4,
             "unit": "px"
           },
           "spread": {
@@ -614,11 +612,11 @@
             "unit": "px"
           },
           "offsetY": {
-            "value": 1,
+            "value": 2,
             "unit": "px"
           },
           "blur": {
-            "value": 2,
+            "value": 4,
             "unit": "px"
           },
           "spread": {
@@ -642,11 +640,11 @@
             "unit": "px"
           },
           "offsetY": {
-            "value": 5.2,
+            "value": 3,
             "unit": "px"
           },
           "blur": {
-            "value": 15.6,
+            "value": 8,
             "unit": "px"
           },
           "spread": {
@@ -685,11 +683,11 @@
             "unit": "px"
           },
           "offsetY": {
-            "value": 1,
+            "value": 2,
             "unit": "px"
           },
           "blur": {
-            "value": 2,
+            "value": 4,
             "unit": "px"
           },
           "spread": {
@@ -713,11 +711,11 @@
             "unit": "px"
           },
           "offsetY": {
-            "value": 13.52,
+            "value": 6,
             "unit": "px"
           },
           "blur": {
-            "value": 40.56,
+            "value": 16,
             "unit": "px"
           },
           "spread": {
@@ -756,11 +754,11 @@
             "unit": "px"
           },
           "offsetY": {
-            "value": 1,
+            "value": 2,
             "unit": "px"
           },
           "blur": {
-            "value": 2,
+            "value": 4,
             "unit": "px"
           },
           "spread": {
@@ -784,11 +782,11 @@
             "unit": "px"
           },
           "offsetY": {
-            "value": 35.15,
+            "value": 12,
             "unit": "px"
           },
           "blur": {
-            "value": 105.46,
+            "value": 32,
             "unit": "px"
           },
           "spread": {

@@ -78,8 +78,8 @@ resolver workflow. Colour maths is colorjs.io (by editors of CSS Color 4).
 
 | Modifier | Contexts | What changes |
 |---|---|---|
-| `theme` | `light` (default), `dark` | surfaces, text, lines, action inks and fills, shadows, scrim, image outline |
-| `motion` | `full` (default), `reduced` | moving durations and stagger go to 0 ms, the press scale to 1 (the press layer shows instead); the loader's delay and hold stay (a loader must still not blink) |
+| `theme` | `light` (default), `dark` | surfaces, text, lines, action marks, inks and tints, shadows, scrim, image outline. A fill and its `on` ink are one solved pair and stay the same in both themes |
+| `motion` | `full` (default), `reduced` | moving durations, loops, the spinner and the stagger go to 0 ms (the spinner holds still; its words carry the wait), the press scale to 1 (the press layer shows instead); the loader's delay and hold stay (a loader must still not blink) |
 
 ## 3. Derivations
 
@@ -100,10 +100,11 @@ defect: change the seed or the rule, then run derive.
 | `color.action.<role>.ink` | the role's hue as text: the nearest lightness reading ≥ 4.5:1 on every surface | 22, 43 |
 | `color.action.<role>.tint` | the role's mark at `state.tint` (0.12) alpha: a lit row, a selected chip | 26, 43 |
 | `color.focus` | = `color.action.primary.ink` (≥ 4.5:1, past the 3:1 a focus indicator needs) | 03 |
-| `shadow.{cell,raised,float,top}` (light) | two layers, both in the ink's hue, never black. Edge: `0 edge.y edge.blur 0` at `edge.alpha`. Lift at height n (zero-based: cell 0 … top 3): y = `lift.y` × `lift.ratio`ⁿ, blur = `lift.blur` × y, alpha = `lift.alpha` × `lift.fall`ⁿ. So higher surfaces fall further and softer at the same or a lower alpha | 00 |
+| `shadow.{cell,raised,float,top}` (light) | two layers, both in the ink's hue, never black. Edge: `0 edge.y edge.blur 0` at `edge.alpha`. Lift at height n (zero-based: cell 0 … top 3): y = `lift.y` × `lift.ratio`ⁿ, blur = `lift.blur` × y, alpha = `lift.alpha` × `lift.fall`ⁿ. The parameters are reel 00's drawn values: edge 2/4 at 10 %, a card (raised) 3/8 at 8 %, a menu (top) 12/32 at 8 %; so higher surfaces fall further and softer at the same alpha | 00 |
 | `shadow.*` (dark) | same geometry, alpha 0: by night lightness tells height | 26 |
-| `color.scrim` | the ink's hue at the least alpha at which a raised surface under it falls to the ground's lightness by night; the same alpha by day. The darker the ink sits under the night ground, the lighter the scrim: the house seed gives 0.69 | 26 |
-| `color.image.outline` | ink at `opacity.outline` (0.1) by day, night ink at 0.1 by night: a veil around pictures, never black | 00 |
+| `color.scrim` | under a modal the page steps back. By day: the ink at the least share at which the dimmed page reads ≥ `contrast.nonText` (3:1) against the modal's top surface, as a separate component (house seed: 0.46). By night: the well step at the least share at which a raised surface falls to the ground's lightness, so the modal stands the whole ladder above it (0.66). Dialogs and modal sheets only; over a map the dim goes and the lift stays | 26 |
+| `color.image.outline` | black by day, white by night, at `opacity.outline` (0.1): a veil around pictures (house, Beneath surface-depth) | |
+| `radius.card`, `radius.tile` | `radius.field` + `space.pad.card` (24 px), `radius.field` + `space.pad.tile` (28 px): a holder is concentric with the field it holds at its own padding; reel 12's own case is 24 outer, 16 inset, 8 inner | 12, 29, 38 |
 | `space.*` | `seed.space.base` × step; roles name a step: label to value (1) < row to row (2) < group to group (5); pad row (3) < pad card (4) < pad tile (5): each holder one step inside the one that holds it | 12, 17, 25 |
 | `size.tapGap` | `size.tap` − `size.control.dense`: the total extent a dense control lacks; a centred hit area adds half on each side, so neighbours stand this far apart | 42 |
 | `size.scrollFade` | `size.tap` ÷ 2 | 22 |
@@ -123,6 +124,12 @@ Not derivable as a static token, given as a rule with a helper:
 - A control's least height (reel 41): `min-height: var(--uxy-size-tap)` under a coarse
   pointer; padding-block `max(0px, calc((h - 1lh) / 2 - 1px))`; radius h ÷ 2. Never a fixed height.
 - Halo for words on a picture (reel 28): ring width `max(var(--uxy-image-halo-min), calc(var(--uxy-image-halo-ratio) * 1em))`.
+- Wash under words on a picture (reel 28): the register's own ground, at the least
+  strength that holds `contrast.text` on the brightest picture the place can hold, read
+  on the pixels under the glyphs at the 5th percentile, fading away from the words. Solved
+  per place by the product's imagery audit, never a fixed black gradient.
+- A divider's start (reel 04): the line starts at the text: inset = the lead mark's column
+  + the row gap; none under a heading, none after the last row.
 
 ## 4. Catalogue (seed inputs and house defaults)
 
@@ -174,7 +181,7 @@ Values in the default seed. Basis: R = the reel states it, S = a standard, H = h
 Transitions (DTCG `transition`): `transition.control` (hover, ease.out), `transition.swap`,
 `transition.enter`, `transition.exit`.
 
-No overshoot: a data mark never passes its value (reels 02, 40).
+No overshoot: a data mark never passes its value (house, bento-lab). Beneath's rolling digits overshoot by 16 % (§7).
 
 ### Size, targets, icons, focus
 
@@ -186,8 +193,9 @@ No overshoot: a data mark never passes its value (reels 02, 40).
 | `size.icon.default` / `.small` | 1rem / 0.875rem | H | 37, 42 |
 | `size.icon.stroke` | 1.75 | H | 37 |
 | `size.icon.opticalMin` | 0.5px | H: an optical shift under half a pixel is not drawn | 37 |
-| `size.focus.width` / `.offset` | 2px / 2px | S (WCAG 2.4.13: at least 2 px) | 03 |
-| `size.input.text` | 1rem | S (iOS zooms typed text under 16 px) | 15, 33 |
+| `size.icon.opticalInset` | 2px | H: the icon side of a control pads this much less than the label side | 37 |
+| `size.focus.width` / `.offset` | 2px / 3px | S (WCAG 2.4.13: at least 2 px); H offset (Beneath); inward where the box clips | 22 |
+| `size.input.text` | 1rem | S (iOS zooms typed text under 16 px) | |
 | `size.scrollFade` | derived | | 22 |
 
 ### Radius family (reel 29: one family; reel 38: concentric)
@@ -196,9 +204,9 @@ No overshoot: a data mark never passes its value (reels 02, 40).
 |---|---|
 | `radius.mark` | 0.125rem |
 | `radius.chip` | 0.25rem (also the floor of a nested radius) |
-| `radius.field` | 0.5rem |
-| `radius.card` | 1rem (reel 29: card 16, its contents 8) |
-| `radius.tile` | 1.25rem |
+| `radius.field` | 0.5rem: the innermost corner the holders derive from (reel 29: a card's contents 8) |
+| `radius.card` | derived: field + pad.card = 1.5rem (24 px) |
+| `radius.tile` | derived: field + pad.tile = 1.75rem (28 px) |
 | `radius.pill` | 9999px |
 
 ### Space
@@ -212,8 +220,9 @@ Base 0.25rem; steps `space.1`…`space.8`, `space.10`, `space.12`, `space.16`. R
 
 Roles and steps: caption −2, small −1, body 0, lead 1, subhead 2, heading 3, title 4,
 display 5. A figure's unit or denominator stands two steps under its value (reel 35):
-`type.figurePart` = 2. Weights `font.weight.text` 400, `.control` 500, `.heading` 600
-(three weights, reel 17). Families: `font.family.sans`, `font.family.mono` (brand seeds;
+`type.figurePart` = 2. Weights `font.weight.text` 400, `.control` 500 (a card's name told
+apart by weight, reel 36), `.heading` 600 (a sum's total, reel 30): three weights (house).
+Leading, tracking and the floor are house values (Beneath, bento-lab). Families: `font.family.sans`, `font.family.mono` (brand seeds;
 system stacks by default). Changing figures and columns of figures use tabular digits
 (reel 02): `font-variant-numeric: tabular-nums` on the figure role, given in CSS by the
 consumer's figure class, since DTCG has no font-feature type.
@@ -222,10 +231,11 @@ consumer's figure class, since DTCG has no font-feature type.
 
 | Token | Value | Reels |
 |---|---|---|
-| `layout.measure.text` / `.tight` / `.narrow` | 66 / 46 / 34 characters | 11, 41 |
+| `layout.measure.text` / `.tight` / `.narrow` | 66 / 46 / 34 characters (house) | |
 | `layout.measure.name` | derived (17 characters) | 23, 41 |
 | `layout.breakpoint.thumb` | 40rem: under it the frequent act sits in thumb reach | 09 |
 | `layout.breakpoint.desk` | 64rem | H |
+| `layout.aspect.picture` | 1.3333: a card's picture, first, nearly square (4:3 in the house) | 36 |
 | `layout.viewport.fluidMin` / `.fluidMax` | 22.5rem / 90rem | 17 |
 
 ### Elevation and layers
@@ -283,6 +293,11 @@ Counts are component policy and audit fixtures, not design values. They live in
 | 27, 44 | A committing button answers at once, says its wait in place, confirms on itself | product Button |
 | 33 | Placeholder is an example; rules go in a hint; no stars | product forms |
 | 34 | The person's own message lands at once, idempotent by client id | product messaging |
+| 06 | An exact figure (money, a balance, a depth) is never cut: it keeps its width and the name beside it wraps or takes the ellipsis; a rough figure (counts, views) goes compact (1.2M) | product figures, checked at 360 px |
+| 11, 41 | Words that can grow (translation, input, place names) stack or wrap; only fixed short words sit side by side; controls take a least height, never a fixed one | product controls; the 1.7 × and 200 % fixtures (§5) |
+| 22 | An error line: the danger ink and an icon, the field's weight, no larger than the field's text, sentence case | product forms |
+| 39 | A figure outranks its label: larger; or as large and heavier; or as large, as heavy and inkier. Equal fails | product figures |
+| 02 | A figure that changes in place keeps the room of its final width (99 → 100 does not reflow) | product figures |
 
 ## 7. Product defaults that differ
 
@@ -293,7 +308,7 @@ in its seed with its reason.
 |---|---|
 | Shaya | keeps the 300 ms loader delay but not the 500 ms hold (the art stays still); 4.6:1 solve target for hex rounding is unnecessary here, since inks are checked on the 8-bit value |
 | AnyVet | every confirmation opens as a modal over the page (owner, 2026-11-28) |
-| Beneath | night step 1.15:1 per height (its own calibration), stagger 70 ms |
+| Beneath | night step 1.15:1 per height (its own calibration), stagger 70 ms; rolling digits overshoot by 16 % (`--ease-roll`); press release on a spring curve |
 | Taruu | the press palette and Heebo/Assistant faces (brand seed); the legacy `colors`, `spacing`, `animations` exports remain until migrated |
 
 ## 8. Acceptance
@@ -311,9 +326,13 @@ in its seed with its reason.
   rounding; lightness rises with height.
 - E1 Shadows: offset and blur rise with height, alpha never rises, no layer is black.
 - M1 Every moving duration of a control's answer sits in 200–300 ms; press ≤ 100 ms;
-  loader delay < hold; reduced mode zeroes movement and keeps delay and hold.
+  loader delay < hold; reduced mode zeroes movement, loops and the spinner and keeps
+  delay and hold.
+- E2 Scrim: by day the dimmed page reads ≥ 3:1 against the modal at the least share; by
+  night a raised surface under it falls to the ground.
 - G1 Space roles: near < row < group; pad.row < pad.card < pad.tile.
-- G2 Radius family strictly ascending; tap ≥ 44 px at 16 px/rem; tapGap = tap − dense.
+- G2 Radius family strictly ascending; a card and a tile hold a field concentrically at
+  their own padding (reel 12's 24/16/8); tap ≥ 44 px at 16 px/rem; tapGap = tap − dense.
 - T1 Type: ratio within [1.2, 1.25] at both endpoints; figurePart two steps under;
   every size ≥ floor.
 - B1 A second brand fixture (a different accent, ink hue and night ground) derives,

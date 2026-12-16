@@ -98,6 +98,38 @@
             "derived": "prefers-reduced-motion: movement off"
           }
         }
+      },
+      "spin": {
+        "$type": "duration",
+        "$value": {
+          "value": 0,
+          "unit": "ms"
+        },
+        "$description": "Reduced motion: no movement (spin).",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [
+              "40"
+            ],
+            "derived": "prefers-reduced-motion: movement off"
+          }
+        }
+      },
+      "loop": {
+        "$type": "duration",
+        "$value": {
+          "value": 0,
+          "unit": "ms"
+        },
+        "$description": "Reduced motion: no movement (loop).",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [
+              "40"
+            ],
+            "derived": "prefers-reduced-motion: movement off"
+          }
+        }
       }
     },
     "stagger": {

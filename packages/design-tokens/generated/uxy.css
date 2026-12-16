@@ -24,16 +24,16 @@
   --uxy-color-action-primary-on: #fff;
   /* Behind a lit row or chip. */
   --uxy-color-action-primary-tint: #2563eb1f;
-  /* The focus ring. */
+  /* The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13). */
   --uxy-color-focus: #1955dc;
-  /* A veil around a picture, never black. */
-  --uxy-color-image-outline: #171b221a;
+  /* A veil around a picture: black by day, white by night, at opacity.outline. */
+  --uxy-color-image-outline: #0000001a;
   /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
   --uxy-color-line-strong: #777d86;
   /* A divider between rows only: none under a heading, none after the last row. */
   --uxy-color-line-subtle: #cad1da;
-  /* Dims what a modal covers. Not under menus, popovers or toasts; may go over a picture or a map. */
-  --uxy-color-scrim: #171b22b0;
+  /* Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays. */
+  --uxy-color-scrim: #171b2276;
   /* The sheet, and the columns beside the work that stand on it. */
   --uxy-color-surface-cell: #fff;
   /* What is held over the page: held bars, the phone bottom bar. */
@@ -76,6 +76,8 @@
   --uxy-image-halo-ratio: 0.125;
   /* Blur of the one soft ring layer, in em. */
   --uxy-image-halo-soft: 0.3;
+  /* A card's picture, width over height: picture first, nearly square (reel 36); 4:3 in the house. */
+  --uxy-layout-aspect-picture: 1.3333;
   /* Desk layouts from this width. */
   --uxy-layout-breakpoint-desk: 64rem;
   /* Under this width the frequent act sits at the bottom in thumb reach; rare acts may stay top. */
@@ -114,7 +116,7 @@
   --uxy-motion-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   /* Scroll-driven, rotation and instant changes only. */
   --uxy-motion-ease-linear: cubic-bezier(0, 0, 1, 1);
-  /* Every arrival and answer (ease-out quint). No overshoot: a data mark never passes its value. */
+  /* Every arrival and answer (ease-out quint). No overshoot: a data mark never passes its value (house, bento-lab DELIGHT). */
   --uxy-motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   /* No loader for a shorter wait: keep the label, the last answer, the frame. aria-busy at once anyway. */
   --uxy-motion-loader-delay: 300ms;
@@ -130,28 +132,28 @@
   --uxy-motion-stagger-step: 45ms;
   /* Only a control that truly cannot run. Work in flight stays at full strength (busy, never disabled). */
   --uxy-opacity-disabled: 0.5;
-  /* Share of ink in the veil around a picture. */
+  /* Share of the veil around a picture: black by day, white by night. */
   --uxy-opacity-outline: 0.1;
   /* Cards. */
-  --uxy-radius-card: 1rem;
+  --uxy-radius-card: 1.5rem;
   /* Chips; and the floor of every nested radius. */
   --uxy-radius-chip: 0.25rem;
-  /* Fields and what stands inside a card (card 16, contents 8). */
+  /* Fields, and the innermost corner the holders are derived from (reel 29: the contents of a card). */
   --uxy-radius-field: 0.5rem;
   /* Data marks. */
   --uxy-radius-mark: 0.125rem;
   /* Fully round ends. */
   --uxy-radius-pill: 9999px;
-  /* Tiles and plates: the outermost container. */
-  --uxy-radius-tile: 1.25rem;
+  /* Tiles and plates: the outermost holder. */
+  --uxy-radius-tile: 1.75rem;
   /* Height 0 (cell): an edge layer and a lift layer in the ink's hue. */
-  --uxy-shadow-cell: 0px 1px 2px #171b2214, 0px 2px 6px #171b2229;
+  --uxy-shadow-cell: 0px 2px 4px #171b221a, 0px 1.5px 4px #171b2214;
   /* Height 2 (float): an edge layer and a lift layer in the ink's hue. */
-  --uxy-shadow-float: 0px 1px 2px #171b2214, 0px 13.52px 40.56px #171b221a;
+  --uxy-shadow-float: 0px 2px 4px #171b221a, 0px 6px 16px #171b2214;
   /* Height 1 (raised): an edge layer and a lift layer in the ink's hue. */
-  --uxy-shadow-raised: 0px 1px 2px #171b2214, 0px 5.2px 15.6px #171b2221;
+  --uxy-shadow-raised: 0px 2px 4px #171b221a, 0px 3px 8px #171b2214;
   /* Height 3 (top): an edge layer and a lift layer in the ink's hue. */
-  --uxy-shadow-top: 0px 1px 2px #171b2214, 0px 35.15px 105.46px #171b2215;
+  --uxy-shadow-top: 0px 2px 4px #171b221a, 0px 12px 32px #171b2214;
   /* A dense control's drawn height; it always carries the tap expander. */
   --uxy-size-control-dense: 2rem;
   /* Icon to label inside a control. */
@@ -161,11 +163,13 @@
   /* Inline padding of a dense control. */
   --uxy-size-control-pad-inline-dense: 0.75rem;
   /* Focus ring offset; inward (negative width) where the box clips. */
-  --uxy-size-focus-offset: 2px;
+  --uxy-size-focus-offset: 3px;
   /* Focus ring width (WCAG 2.4.13: at least 2 px). */
   --uxy-size-focus-width: 2px;
   /* Icon beside a label. */
   --uxy-size-icon-default: 1rem;
+  /* The icon side of a control pads this much less than the label side, so the pair reads centred. */
+  --uxy-size-icon-optical-inset: 2px;
   /* An optical-centre shift under this is not drawn; above it the glyph stands on its ink centroid. */
   --uxy-size-icon-optical-min: 0.5px;
   /* Icon beside a caption. */
@@ -319,16 +323,16 @@
     --uxy-color-action-primary-on: #fff;
     /* Behind a lit row or chip. */
     --uxy-color-action-primary-tint: #4485ff1f;
-    /* The focus ring. */
+    /* The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13). */
     --uxy-color-focus: #8ab7ff;
-    /* A veil around a picture, never black. */
-    --uxy-color-image-outline: #e9eff91a;
+    /* A veil around a picture: black by day, white by night, at opacity.outline. */
+    --uxy-color-image-outline: #ffffff1a;
     /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
     --uxy-color-line-strong: #8e949d;
     /* A divider between rows only: none under a heading, none after the last row. */
     --uxy-color-line-subtle: #4b5159;
-    /* Dims what a modal covers. Not under menus, popovers or toasts; may go over a picture or a map. */
-    --uxy-color-scrim: #171b22b0;
+    /* Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays. */
+    --uxy-color-scrim: #161b22a8;
     /* The sheet, and the columns beside the work that stand on it. */
     --uxy-color-surface-cell: #252930;
     /* What is held over the page: held bars, the phone bottom bar. */
@@ -346,13 +350,13 @@
     /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
     --uxy-color-text-secondary: #b0b6bf;
     /* Height 0 (cell): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
-    --uxy-shadow-cell: 0px 1px 2px #171b2200, 0px 2px 6px #171b2200;
+    --uxy-shadow-cell: 0px 2px 4px #171b2200, 0px 1.5px 4px #171b2200;
     /* Height 2 (float): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
-    --uxy-shadow-float: 0px 1px 2px #171b2200, 0px 13.52px 40.56px #171b2200;
+    --uxy-shadow-float: 0px 2px 4px #171b2200, 0px 6px 16px #171b2200;
     /* Height 1 (raised): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
-    --uxy-shadow-raised: 0px 1px 2px #171b2200, 0px 5.2px 15.6px #171b2200;
+    --uxy-shadow-raised: 0px 2px 4px #171b2200, 0px 3px 8px #171b2200;
     /* Height 3 (top): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
-    --uxy-shadow-top: 0px 1px 2px #171b2200, 0px 35.15px 105.46px #171b2200;
+    --uxy-shadow-top: 0px 2px 4px #171b2200, 0px 12px 32px #171b2200;
   }
 }
 
@@ -378,16 +382,16 @@
     --uxy-color-action-primary-on: #fff;
     /* Behind a lit row or chip. */
     --uxy-color-action-primary-tint: #4485ff1f;
-    /* The focus ring. */
+    /* The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13). */
     --uxy-color-focus: #8ab7ff;
-    /* A veil around a picture, never black. */
-    --uxy-color-image-outline: #e9eff91a;
+    /* A veil around a picture: black by day, white by night, at opacity.outline. */
+    --uxy-color-image-outline: #ffffff1a;
     /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
     --uxy-color-line-strong: #8e949d;
     /* A divider between rows only: none under a heading, none after the last row. */
     --uxy-color-line-subtle: #4b5159;
-    /* Dims what a modal covers. Not under menus, popovers or toasts; may go over a picture or a map. */
-    --uxy-color-scrim: #171b22b0;
+    /* Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays. */
+    --uxy-color-scrim: #161b22a8;
     /* The sheet, and the columns beside the work that stand on it. */
     --uxy-color-surface-cell: #252930;
     /* What is held over the page: held bars, the phone bottom bar. */
@@ -405,13 +409,13 @@
     /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
     --uxy-color-text-secondary: #b0b6bf;
     /* Height 0 (cell): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
-    --uxy-shadow-cell: 0px 1px 2px #171b2200, 0px 2px 6px #171b2200;
+    --uxy-shadow-cell: 0px 2px 4px #171b2200, 0px 1.5px 4px #171b2200;
     /* Height 2 (float): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
-    --uxy-shadow-float: 0px 1px 2px #171b2200, 0px 13.52px 40.56px #171b2200;
+    --uxy-shadow-float: 0px 2px 4px #171b2200, 0px 6px 16px #171b2200;
     /* Height 1 (raised): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
-    --uxy-shadow-raised: 0px 1px 2px #171b2200, 0px 5.2px 15.6px #171b2200;
+    --uxy-shadow-raised: 0px 2px 4px #171b2200, 0px 3px 8px #171b2200;
     /* Height 3 (top): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
-    --uxy-shadow-top: 0px 1px 2px #171b2200, 0px 35.15px 105.46px #171b2200;
+    --uxy-shadow-top: 0px 2px 4px #171b2200, 0px 12px 32px #171b2200;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -422,21 +426,21 @@
     --uxy-motion-duration-exit: 0ms;
     /* Reduced motion: no movement (hover). */
     --uxy-motion-duration-hover: 0ms;
-    /* The one period of every breathing loop. */
-    --uxy-motion-duration-loop: 2600ms;
+    /* Reduced motion: no movement (loop). */
+    --uxy-motion-duration-loop: 0ms;
     /* Reduced motion: no movement (press). */
     --uxy-motion-duration-press: 0ms;
     /* Reduced motion: no movement (scene). */
     --uxy-motion-duration-scene: 0ms;
-    /* One spinner turn. */
-    --uxy-motion-duration-spin: 1000ms;
+    /* Reduced motion: no movement (spin). */
+    --uxy-motion-duration-spin: 0ms;
     /* Reduced motion: no movement (swap). */
     --uxy-motion-duration-swap: 0ms;
     /* Breathing loops only. */
     --uxy-motion-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
     /* Scroll-driven, rotation and instant changes only. */
     --uxy-motion-ease-linear: cubic-bezier(0, 0, 1, 1);
-    /* Every arrival and answer (ease-out quint). No overshoot: a data mark never passes its value. */
+    /* Every arrival and answer (ease-out quint). No overshoot: a data mark never passes its value (house, bento-lab DELIGHT). */
     --uxy-motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     /* No loader for a shorter wait: keep the label, the last answer, the frame. aria-busy at once anyway. */
     --uxy-motion-loader-delay: 300ms;

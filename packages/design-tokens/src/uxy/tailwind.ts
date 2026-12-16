@@ -54,7 +54,9 @@ export interface TailwindBridgeOptions {
   readonly filename?: string;
 }
 
-export function tailwindBridge({ filename = 'uxy.tailwind.css' }: TailwindBridgeOptions = {}): Plugin {
+export function tailwindBridge({
+  filename = 'uxy.tailwind.css',
+}: TailwindBridgeOptions = {}): Plugin {
   return {
     name: 'uxy-tailwind',
     build({ tokens, outputFile }) {

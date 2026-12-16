@@ -36,6 +36,7 @@ export interface Seed {
     readonly trackingHeadingTo: number;
   };
   readonly space: { readonly base: number };
+  readonly radius: { readonly chip: number; readonly field: number };
   readonly contrast: {
     readonly text: number;
     readonly nonText: number;
@@ -82,6 +83,8 @@ export const readSeed = (t: Tree): Result<Seed, readonly string[]> => {
     trackingHeadingFrom: readNumber(t, 'seed.type.trackingHeadingFrom'),
     trackingHeadingTo: readNumber(t, 'seed.type.trackingHeadingTo'),
     spaceBase: readDimension(t, 'seed.space.base', 'rem'),
+    chip: readDimension(t, 'radius.chip', 'rem'),
+    field: readDimension(t, 'radius.field', 'rem'),
     cText: readNumber(t, 'contrast.text'),
     cNonText: readNumber(t, 'contrast.nonText'),
     cLine: readNumber(t, 'contrast.line'),
@@ -122,6 +125,7 @@ export const readSeed = (t: Tree): Result<Seed, readonly string[]> => {
       trackingHeadingTo: v.trackingHeadingTo,
     },
     space: { base: v.spaceBase },
+    radius: { chip: v.chip, field: v.field },
     contrast: { text: v.cText, nonText: v.cNonText, line: v.cLine, well: v.cWell },
     size: { tap: v.tap, dense: v.dense },
     layout: { narrow: v.narrow, fluidMin: v.fluidMin, fluidMax: v.fluidMax },

@@ -18,6 +18,8 @@ export interface Provenance {
   readonly basis?: Basis;
   /** The rule that computes the value (docs/DESIGN_TOKENS.md §3). */
   readonly derived?: string;
+  /** Where a house value comes from, when no reel states it. */
+  readonly source?: string;
   readonly [key: string]: unknown;
 }
 

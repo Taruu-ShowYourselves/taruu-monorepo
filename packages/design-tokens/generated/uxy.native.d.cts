@@ -65,6 +65,9 @@ export interface UxyNativeTokens {
     };
   };
   readonly layout: {
+    readonly aspect: {
+      readonly picture: number;
+    };
     readonly breakpoint: {
       readonly desk: number;
       readonly thumb: number;
@@ -141,6 +144,7 @@ export interface UxyNativeTokens {
     };
     readonly icon: {
       readonly default: number;
+      readonly opticalInset: number;
       readonly opticalMin: number;
       readonly small: number;
       readonly stroke: number;

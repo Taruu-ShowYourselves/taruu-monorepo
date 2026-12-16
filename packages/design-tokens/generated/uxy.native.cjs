@@ -21,13 +21,13 @@ module.exports = {
       },
       "focus": "#1955dc",
       "image": {
-        "outline": "#171b221a"
+        "outline": "#0000001a"
       },
       "line": {
         "strong": "#777d86",
         "subtle": "#cad1da"
       },
-      "scrim": "#171b22b0",
+      "scrim": "#171b2276",
       "surface": {
         "cell": "#ffffff",
         "float": "#ffffff",
@@ -82,6 +82,9 @@ module.exports = {
       }
     },
     "layout": {
+      "aspect": {
+        "picture": 1.3333
+      },
       "breakpoint": {
         "desk": 1024,
         "thumb": 640
@@ -147,18 +150,18 @@ module.exports = {
       "outline": 0.1
     },
     "radius": {
-      "card": 16,
+      "card": 24,
       "chip": 4,
       "field": 8,
       "mark": 2,
       "pill": 9999,
-      "tile": 20
+      "tile": 28
     },
     "shadow": {
-      "cell": "0px 1px 2px 0px #171b2214, 0px 2px 6px 0px #171b2229",
-      "float": "0px 1px 2px 0px #171b2214, 0px 13.52px 40.56px 0px #171b221a",
-      "raised": "0px 1px 2px 0px #171b2214, 0px 5.2px 15.6px 0px #171b2221",
-      "top": "0px 1px 2px 0px #171b2214, 0px 35.15px 105.46px 0px #171b2215"
+      "cell": "0px 2px 4px 0px #171b221a, 0px 1.5px 4px 0px #171b2214",
+      "float": "0px 2px 4px 0px #171b221a, 0px 6px 16px 0px #171b2214",
+      "raised": "0px 2px 4px 0px #171b221a, 0px 3px 8px 0px #171b2214",
+      "top": "0px 2px 4px 0px #171b221a, 0px 12px 32px 0px #171b2214"
     },
     "size": {
       "control": {
@@ -168,11 +171,12 @@ module.exports = {
         "padInlineDense": 12
       },
       "focus": {
-        "offset": 2,
+        "offset": 3,
         "width": 2
       },
       "icon": {
         "default": 16,
+        "opticalInset": 2,
         "opticalMin": 0.5,
         "small": 14,
         "stroke": 1.75
@@ -316,13 +320,13 @@ module.exports = {
       },
       "focus": "#8ab7ff",
       "image": {
-        "outline": "#e9eff91a"
+        "outline": "#ffffff1a"
       },
       "line": {
         "strong": "#8e949d",
         "subtle": "#4b5159"
       },
-      "scrim": "#171b22b0",
+      "scrim": "#161b22a8",
       "surface": {
         "cell": "#252930",
         "float": "#343840",
@@ -377,6 +381,9 @@ module.exports = {
       }
     },
     "layout": {
+      "aspect": {
+        "picture": 1.3333
+      },
       "breakpoint": {
         "desk": 1024,
         "thumb": 640
@@ -442,18 +449,18 @@ module.exports = {
       "outline": 0.1
     },
     "radius": {
-      "card": 16,
+      "card": 24,
       "chip": 4,
       "field": 8,
       "mark": 2,
       "pill": 9999,
-      "tile": 20
+      "tile": 28
     },
     "shadow": {
-      "cell": "0px 1px 2px 0px #171b2200, 0px 2px 6px 0px #171b2200",
-      "float": "0px 1px 2px 0px #171b2200, 0px 13.52px 40.56px 0px #171b2200",
-      "raised": "0px 1px 2px 0px #171b2200, 0px 5.2px 15.6px 0px #171b2200",
-      "top": "0px 1px 2px 0px #171b2200, 0px 35.15px 105.46px 0px #171b2200"
+      "cell": "0px 2px 4px 0px #171b2200, 0px 1.5px 4px 0px #171b2200",
+      "float": "0px 2px 4px 0px #171b2200, 0px 6px 16px 0px #171b2200",
+      "raised": "0px 2px 4px 0px #171b2200, 0px 3px 8px 0px #171b2200",
+      "top": "0px 2px 4px 0px #171b2200, 0px 12px 32px 0px #171b2200"
     },
     "size": {
       "control": {
@@ -463,11 +470,12 @@ module.exports = {
         "padInlineDense": 12
       },
       "focus": {
-        "offset": 2,
+        "offset": 3,
         "width": 2
       },
       "icon": {
         "default": 16,
+        "opticalInset": 2,
         "opticalMin": 0.5,
         "small": 14,
         "stroke": 1.75
@@ -611,13 +619,13 @@ module.exports = {
       },
       "focus": "#1955dc",
       "image": {
-        "outline": "#171b221a"
+        "outline": "#0000001a"
       },
       "line": {
         "strong": "#777d86",
         "subtle": "#cad1da"
       },
-      "scrim": "#171b22b0",
+      "scrim": "#171b2276",
       "surface": {
         "cell": "#ffffff",
         "float": "#ffffff",
@@ -672,6 +680,9 @@ module.exports = {
       }
     },
     "layout": {
+      "aspect": {
+        "picture": 1.3333
+      },
       "breakpoint": {
         "desk": 1024,
         "thumb": 640
@@ -693,10 +704,10 @@ module.exports = {
         "enter": 0,
         "exit": 0,
         "hover": 0,
-        "loop": 2600,
+        "loop": 0,
         "press": 0,
         "scene": 0,
-        "spin": 1000,
+        "spin": 0,
         "swap": 0
       },
       "ease": {
@@ -737,18 +748,18 @@ module.exports = {
       "outline": 0.1
     },
     "radius": {
-      "card": 16,
+      "card": 24,
       "chip": 4,
       "field": 8,
       "mark": 2,
       "pill": 9999,
-      "tile": 20
+      "tile": 28
     },
     "shadow": {
-      "cell": "0px 1px 2px 0px #171b2214, 0px 2px 6px 0px #171b2229",
-      "float": "0px 1px 2px 0px #171b2214, 0px 13.52px 40.56px 0px #171b221a",
-      "raised": "0px 1px 2px 0px #171b2214, 0px 5.2px 15.6px 0px #171b2221",
-      "top": "0px 1px 2px 0px #171b2214, 0px 35.15px 105.46px 0px #171b2215"
+      "cell": "0px 2px 4px 0px #171b221a, 0px 1.5px 4px 0px #171b2214",
+      "float": "0px 2px 4px 0px #171b221a, 0px 6px 16px 0px #171b2214",
+      "raised": "0px 2px 4px 0px #171b221a, 0px 3px 8px 0px #171b2214",
+      "top": "0px 2px 4px 0px #171b221a, 0px 12px 32px 0px #171b2214"
     },
     "size": {
       "control": {
@@ -758,11 +769,12 @@ module.exports = {
         "padInlineDense": 12
       },
       "focus": {
-        "offset": 2,
+        "offset": 3,
         "width": 2
       },
       "icon": {
         "default": 16,
+        "opticalInset": 2,
         "opticalMin": 0.5,
         "small": 14,
         "stroke": 1.75

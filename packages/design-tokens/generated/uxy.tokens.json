@@ -168,10 +168,10 @@
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [
-              "02",
               "40"
             ],
-            "basis": "house"
+            "basis": "house",
+            "source": "Beneath hig-audit M1"
           }
         }
       },
@@ -184,10 +184,9 @@
         "$description": "One spinner turn.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "32"
-            ],
-            "basis": "house"
+            "reels": [],
+            "basis": "house",
+            "source": "Beneath hig-audit M1"
           }
         }
       },
@@ -203,7 +202,8 @@
             "reels": [
               "40"
             ],
-            "basis": "house"
+            "basis": "house",
+            "source": "Beneath hig-audit M1"
           }
         }
       }
@@ -220,7 +220,6 @@
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [
-              "24",
               "32",
               "34"
             ],
@@ -287,7 +286,7 @@
           0.36,
           1
         ],
-        "$description": "Every arrival and answer (ease-out quint). No overshoot: a data mark never passes its value.",
+        "$description": "Every arrival and answer (ease-out quint). No overshoot: a data mark never passes its value (house, bento-lab DELIGHT).",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [
@@ -410,11 +409,9 @@
         "$description": "Inline padding of a control's label side.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "03",
-              "41"
-            ],
-            "basis": "house"
+            "reels": [],
+            "basis": "house",
+            "source": "Beneath hig-audit §3.4"
           }
         }
       },
@@ -427,11 +424,9 @@
         "$description": "Inline padding of a dense control.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "03",
-              "41"
-            ],
-            "basis": "house"
+            "reels": [],
+            "basis": "house",
+            "source": "Beneath hig-audit §3.4"
           }
         }
       },
@@ -444,10 +439,9 @@
         "$description": "Icon to label inside a control.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "03"
-            ],
-            "basis": "house"
+            "reels": [],
+            "basis": "house",
+            "source": "Beneath hig-audit §3.4"
           }
         }
       }
@@ -514,6 +508,23 @@
             "basis": "house"
           }
         }
+      },
+      "opticalInset": {
+        "$type": "dimension",
+        "$value": {
+          "value": 2,
+          "unit": "px"
+        },
+        "$description": "The icon side of a control pads this much less than the label side, so the pair reads centred.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [
+              "37"
+            ],
+            "basis": "house",
+            "source": "Beneath surface-depth.md, Optical pair"
+          }
+        }
       }
     },
     "focus": {
@@ -526,27 +537,26 @@
         "$description": "Focus ring width (WCAG 2.4.13: at least 2 px).",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "03"
-            ],
-            "basis": "standard"
+            "reels": [],
+            "basis": "standard",
+            "source": "WCAG 2.4.13; Beneath hig-audit §3.4"
           }
         }
       },
       "offset": {
         "$type": "dimension",
         "$value": {
-          "value": 2,
+          "value": 3,
           "unit": "px"
         },
         "$description": "Focus ring offset; inward (negative width) where the box clips.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [
-              "03",
               "22"
             ],
-            "basis": "house"
+            "basis": "house",
+            "source": "Beneath hig-audit §3.4: 2 px ring, 3 px offset; inward where the box clips (reel 22)"
           }
         }
       }
@@ -561,11 +571,9 @@
         "$description": "Least size of typed text under a coarse pointer (iOS zooms under 16 px).",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "15",
-              "33"
-            ],
-            "basis": "standard"
+            "reels": [],
+            "basis": "standard",
+            "source": "iOS Safari zooms a focused field set under 16 px (bento-lab REEL-PASS P328)"
           }
         }
       }
@@ -621,7 +629,7 @@
   },
   "radius": {
     "$type": "dimension",
-    "$description": "One radius family (reel 29). Nested: max(chip, outer - inset); a pill once it reaches half the height (reel 38).",
+    "$description": "One radius family (reel 29). card and tile are derived: radius.field + their padding, so a field inside them is concentric (reels 12, 38). Nested elsewhere: max(chip, outer - inset); a pill once it reaches half the height.",
     "mark": {
       "$type": "dimension",
       "$value": {
@@ -661,45 +669,14 @@
         "value": 0.5,
         "unit": "rem"
       },
-      "$description": "Fields and what stands inside a card (card 16, contents 8).",
+      "$description": "Fields, and the innermost corner the holders are derived from (reel 29: the contents of a card).",
       "$extensions": {
         "il.co.taruu.uxy": {
           "reels": [
+            "12",
             "29"
           ],
           "basis": "reel"
-        }
-      }
-    },
-    "card": {
-      "$type": "dimension",
-      "$value": {
-        "value": 1,
-        "unit": "rem"
-      },
-      "$description": "Cards.",
-      "$extensions": {
-        "il.co.taruu.uxy": {
-          "reels": [
-            "29"
-          ],
-          "basis": "reel"
-        }
-      }
-    },
-    "tile": {
-      "$type": "dimension",
-      "$value": {
-        "value": 1.25,
-        "unit": "rem"
-      },
-      "$description": "Tiles and plates: the outermost container.",
-      "$extensions": {
-        "il.co.taruu.uxy": {
-          "reels": [
-            "29"
-          ],
-          "basis": "house"
         }
       }
     },
@@ -719,6 +696,42 @@
           "basis": "house"
         }
       }
+    },
+    "card": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1.5,
+        "unit": "rem"
+      },
+      "$description": "Cards.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": [
+            "12",
+            "29",
+            "38"
+          ],
+          "derived": "radius.field + space.pad.card: a field inside is concentric"
+        }
+      }
+    },
+    "tile": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1.75,
+        "unit": "rem"
+      },
+      "$description": "Tiles and plates: the outermost holder.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": [
+            "12",
+            "29",
+            "38"
+          ],
+          "derived": "radius.field + space.pad.tile: a field inside is concentric"
+        }
+      }
     }
   },
   "layout": {
@@ -730,10 +743,9 @@
         "$description": "Reading measure in characters.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "11"
-            ],
-            "basis": "house"
+            "reels": [],
+            "basis": "house",
+            "source": "Beneath hig-audit §3.1 measures"
           }
         }
       },
@@ -743,10 +755,9 @@
         "$description": "Tight measure in characters.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "11"
-            ],
-            "basis": "house"
+            "reels": [],
+            "basis": "house",
+            "source": "Beneath hig-audit §3.1 measures"
           }
         }
       },
@@ -757,10 +768,10 @@
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [
-              "11",
               "23"
             ],
-            "basis": "house"
+            "basis": "house",
+            "source": "Beneath hig-audit §3.1; a cut name keeps half of it (reel 23)"
           }
         }
       },
@@ -773,7 +784,8 @@
             "reels": [
               "41"
             ],
-            "basis": "house"
+            "basis": "house",
+            "source": "measured on the brand face"
           }
         }
       },
@@ -784,7 +796,6 @@
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [
-              "11",
               "23",
               "41"
             ],
@@ -820,10 +831,9 @@
         "$description": "Desk layouts from this width.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "09"
-            ],
-            "basis": "house"
+            "reels": [],
+            "basis": "house",
+            "source": "bento-lab desktop min-width"
           }
         }
       }
@@ -860,6 +870,22 @@
               "17"
             ],
             "basis": "house"
+          }
+        }
+      }
+    },
+    "aspect": {
+      "picture": {
+        "$type": "number",
+        "$value": 1.3333,
+        "$description": "A card's picture, width over height: picture first, nearly square (reel 36); 4:3 in the house.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [
+              "36"
+            ],
+            "basis": "house",
+            "source": "Beneath edges.md E8"
           }
         }
       }
@@ -940,13 +966,12 @@
     "outline": {
       "$type": "number",
       "$value": 0.1,
-      "$description": "Share of ink in the veil around a picture.",
+      "$description": "Share of the veil around a picture: black by day, white by night.",
       "$extensions": {
         "il.co.taruu.uxy": {
-          "reels": [
-            "00"
-          ],
-          "basis": "house"
+          "reels": [],
+          "basis": "house",
+          "source": "Beneath surface-depth.md, imagery outline"
         }
       }
     }
@@ -973,10 +998,9 @@
       "$description": "Share of the danger mark behind an alert surface.",
       "$extensions": {
         "il.co.taruu.uxy": {
-          "reels": [
-            "43"
-          ],
-          "basis": "house"
+          "reels": [],
+          "basis": "house",
+          "source": "Beneath bento.css --bo-tint-alert"
         }
       }
     }
@@ -1045,9 +1069,7 @@
         "$description": "Interface and reading face. A brand seed sets it.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
+            "reels": [],
             "basis": "house"
           }
         }
@@ -1080,10 +1102,9 @@
         "$description": "Reading text.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
-            "basis": "house"
+            "reels": [],
+            "basis": "house",
+            "source": "Beneath globals: three weights, 400/500/600"
           }
         }
       },
@@ -1094,10 +1115,10 @@
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [
-              "17",
               "36"
             ],
-            "basis": "house"
+            "basis": "house",
+            "source": "Beneath globals: three weights, 400/500/600"
           }
         }
       },
@@ -1108,10 +1129,10 @@
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [
-              "17",
               "30"
             ],
-            "basis": "house"
+            "basis": "house",
+            "source": "Beneath globals: three weights, 400/500/600"
           }
         }
       }
@@ -1582,12 +1603,11 @@
         ],
         "hex": "#1955dc"
       },
-      "$description": "The focus ring.",
+      "$description": "The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13).",
       "$extensions": {
         "il.co.taruu.uxy": {
-          "reels": [
-            "03"
-          ],
+          "reels": [],
+          "basis": "standard",
           "derived": "= color.action.primary.ink"
         }
       }
@@ -1601,16 +1621,16 @@
           0.1059,
           0.1333
         ],
-        "alpha": 0.6905,
+        "alpha": 0.4634,
         "hex": "#171b22"
       },
-      "$description": "Dims what a modal covers. Not under menus, popovers or toasts; may go over a picture or a map.",
+      "$description": "Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays.",
       "$extensions": {
         "il.co.taruu.uxy": {
           "reels": [
             "26"
           ],
-          "derived": "the ink at the least share at which a raised surface falls to the ground lightness by night; the same share by day"
+          "derived": "the ink at the least share at which the dimmed page reads >= contrast.nonText against the top surface"
         }
       }
     },
@@ -1620,20 +1640,19 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.0902,
-            0.1059,
-            0.1333
+            0,
+            0,
+            0
           ],
           "alpha": 0.1,
-          "hex": "#171b22"
+          "hex": "#000000"
         },
-        "$description": "A veil around a picture, never black.",
+        "$description": "A veil around a picture: black by day, white by night, at opacity.outline.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "00"
-            ],
-            "derived": "text.primary at opacity.outline"
+            "reels": [],
+            "basis": "house",
+            "source": "Beneath surface-depth.md, imagery outline"
           }
         }
       }
@@ -1651,7 +1670,7 @@
               0.1059,
               0.1333
             ],
-            "alpha": 0.08,
+            "alpha": 0.1,
             "hex": "#171b22"
           },
           "offsetX": {
@@ -1659,11 +1678,11 @@
             "unit": "px"
           },
           "offsetY": {
-            "value": 1,
+            "value": 2,
             "unit": "px"
           },
           "blur": {
-            "value": 2,
+            "value": 4,
             "unit": "px"
           },
           "spread": {
@@ -1679,7 +1698,7 @@
               0.1059,
               0.1333
             ],
-            "alpha": 0.16,
+            "alpha": 0.08,
             "hex": "#171b22"
           },
           "offsetX": {
@@ -1687,11 +1706,11 @@
             "unit": "px"
           },
           "offsetY": {
-            "value": 2,
+            "value": 1.5,
             "unit": "px"
           },
           "blur": {
-            "value": 6,
+            "value": 4,
             "unit": "px"
           },
           "spread": {
@@ -1721,7 +1740,7 @@
               0.1059,
               0.1333
             ],
-            "alpha": 0.08,
+            "alpha": 0.1,
             "hex": "#171b22"
           },
           "offsetX": {
@@ -1729,11 +1748,11 @@
             "unit": "px"
           },
           "offsetY": {
-            "value": 1,
+            "value": 2,
             "unit": "px"
           },
           "blur": {
-            "value": 2,
+            "value": 4,
             "unit": "px"
           },
           "spread": {
@@ -1749,7 +1768,7 @@
               0.1059,
               0.1333
             ],
-            "alpha": 0.128,
+            "alpha": 0.08,
             "hex": "#171b22"
           },
           "offsetX": {
@@ -1757,11 +1776,11 @@
             "unit": "px"
           },
           "offsetY": {
-            "value": 5.2,
+            "value": 3,
             "unit": "px"
           },
           "blur": {
-            "value": 15.6,
+            "value": 8,
             "unit": "px"
           },
           "spread": {
@@ -1791,7 +1810,7 @@
               0.1059,
               0.1333
             ],
-            "alpha": 0.08,
+            "alpha": 0.1,
             "hex": "#171b22"
           },
           "offsetX": {
@@ -1799,11 +1818,11 @@
             "unit": "px"
           },
           "offsetY": {
-            "value": 1,
+            "value": 2,
             "unit": "px"
           },
           "blur": {
-            "value": 2,
+            "value": 4,
             "unit": "px"
           },
           "spread": {
@@ -1819,7 +1838,7 @@
               0.1059,
               0.1333
             ],
-            "alpha": 0.1024,
+            "alpha": 0.08,
             "hex": "#171b22"
           },
           "offsetX": {
@@ -1827,11 +1846,11 @@
             "unit": "px"
           },
           "offsetY": {
-            "value": 13.52,
+            "value": 6,
             "unit": "px"
           },
           "blur": {
-            "value": 40.56,
+            "value": 16,
             "unit": "px"
           },
           "spread": {
@@ -1861,7 +1880,7 @@
               0.1059,
               0.1333
             ],
-            "alpha": 0.08,
+            "alpha": 0.1,
             "hex": "#171b22"
           },
           "offsetX": {
@@ -1869,11 +1888,11 @@
             "unit": "px"
           },
           "offsetY": {
-            "value": 1,
+            "value": 2,
             "unit": "px"
           },
           "blur": {
-            "value": 2,
+            "value": 4,
             "unit": "px"
           },
           "spread": {
@@ -1889,7 +1908,7 @@
               0.1059,
               0.1333
             ],
-            "alpha": 0.0819,
+            "alpha": 0.08,
             "hex": "#171b22"
           },
           "offsetX": {
@@ -1897,11 +1916,11 @@
             "unit": "px"
           },
           "offsetY": {
-            "value": 35.15,
+            "value": 12,
             "unit": "px"
           },
           "blur": {
-            "value": 105.46,
+            "value": 32,
             "unit": "px"
           },
           "spread": {
@@ -2447,9 +2466,8 @@
         "$description": "Line height of caption.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
+            "reels": [],
+            "basis": "house",
             "derived": "seed.type.leadingText"
           }
         }
@@ -2460,9 +2478,8 @@
         "$description": "Line height of small.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
+            "reels": [],
+            "basis": "house",
             "derived": "seed.type.leadingText"
           }
         }
@@ -2473,9 +2490,8 @@
         "$description": "Line height of body.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
+            "reels": [],
+            "basis": "house",
             "derived": "seed.type.leadingText"
           }
         }
@@ -2486,9 +2502,8 @@
         "$description": "Line height of lead.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
+            "reels": [],
+            "basis": "house",
             "derived": "seed.type.leadingText"
           }
         }
@@ -2499,9 +2514,8 @@
         "$description": "Line height of subhead.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
+            "reels": [],
+            "basis": "house",
             "derived": "leadingHeadingFrom → leadingHeadingTo across the heading steps"
           }
         }
@@ -2512,9 +2526,8 @@
         "$description": "Line height of heading.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
+            "reels": [],
+            "basis": "house",
             "derived": "leadingHeadingFrom → leadingHeadingTo across the heading steps"
           }
         }
@@ -2525,9 +2538,8 @@
         "$description": "Line height of title.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
+            "reels": [],
+            "basis": "house",
             "derived": "leadingHeadingFrom → leadingHeadingTo across the heading steps"
           }
         }
@@ -2538,9 +2550,8 @@
         "$description": "Line height of display.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
+            "reels": [],
+            "basis": "house",
             "derived": "leadingHeadingFrom → leadingHeadingTo across the heading steps"
           }
         }
@@ -2554,6 +2565,7 @@
             "reels": [
               "41"
             ],
+            "basis": "house",
             "derived": "seed.type.leadingControl"
           }
         }
@@ -2566,9 +2578,8 @@
         "$description": "Letter spacing of caption, in em.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
+            "reels": [],
+            "basis": "house",
             "derived": "reading roles 0"
           }
         }
@@ -2579,9 +2590,8 @@
         "$description": "Letter spacing of small, in em.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
+            "reels": [],
+            "basis": "house",
             "derived": "reading roles 0"
           }
         }
@@ -2592,9 +2602,8 @@
         "$description": "Letter spacing of body, in em.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
+            "reels": [],
+            "basis": "house",
             "derived": "reading roles 0"
           }
         }
@@ -2605,9 +2614,8 @@
         "$description": "Letter spacing of lead, in em.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
+            "reels": [],
+            "basis": "house",
             "derived": "reading roles 0"
           }
         }
@@ -2618,9 +2626,8 @@
         "$description": "Letter spacing of subhead, in em.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
+            "reels": [],
+            "basis": "house",
             "derived": "trackingHeadingFrom → trackingHeadingTo across the heading steps"
           }
         }
@@ -2631,9 +2638,8 @@
         "$description": "Letter spacing of heading, in em.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
+            "reels": [],
+            "basis": "house",
             "derived": "trackingHeadingFrom → trackingHeadingTo across the heading steps"
           }
         }
@@ -2644,9 +2650,8 @@
         "$description": "Letter spacing of title, in em.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
+            "reels": [],
+            "basis": "house",
             "derived": "trackingHeadingFrom → trackingHeadingTo across the heading steps"
           }
         }
@@ -2657,9 +2662,8 @@
         "$description": "Letter spacing of display, in em.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "17"
-            ],
+            "reels": [],
+            "basis": "house",
             "derived": "trackingHeadingFrom → trackingHeadingTo across the heading steps"
           }
         }
@@ -2674,10 +2678,10 @@
       "$description": "No role is set under this.",
       "$extensions": {
         "il.co.taruu.uxy": {
-          "reels": [
-            "17"
-          ],
-          "derived": "seed.type.floor"
+          "reels": [],
+          "basis": "house",
+          "derived": "seed.type.floor",
+          "source": "bento-lab type floor"
         }
       }
     },

@@ -159,20 +159,26 @@ const colorTree = (p: Palette): Tree => {
         ),
       },
       action: Object.fromEntries(ROLES.map((r) => [r, role(r)])),
-      focus: color(p.focus, 'The focus ring.', by(['03'], '= color.action.primary.ink')),
+      focus: color(p.focus, 'The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13).', {
+        reels: [],
+        basis: 'standard',
+        derived: '= color.action.primary.ink',
+      }),
       scrim: wash(
         p.scrim,
-        'Dims what a modal covers. Not under menus, popovers or toasts; may go over a picture or a map.',
+        'Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays.',
         by(
           ['26'],
-          'the ink at the least share at which a raised surface falls to the ground lightness by night; the same share by day'
+          night
+            ? 'the well step at the least share at which a raised surface falls to the ground lightness'
+            : 'the ink at the least share at which the dimmed page reads >= contrast.nonText against the top surface'
         )
       ),
       image: {
         outline: wash(
           p.outline,
-          'A veil around a picture, never black.',
-          by(['00'], 'text.primary at opacity.outline')
+          'A veil around a picture: black by day, white by night, at opacity.outline.',
+          { reels: [], basis: 'house', source: 'Beneath surface-depth.md, imagery outline' }
         ),
       },
     },
@@ -234,6 +240,26 @@ const spaceTree = (s: Seed): Tree => {
   return { space: merge(steps, roles) };
 };
 
+/**
+ * Holders are concentric with the field they hold (reels 12, 29, 38): a card's radius is the
+ * field's plus the card's padding (reel 12: 24 = 8 + 16), a tile's the field's plus its own.
+ */
+const radiusTree = (s: Seed): Tree => {
+  const holder = (role: 'pad.card' | 'pad.tile', does: string) =>
+    token(
+      'dimension',
+      dimension(s.radius.field + s.space.base * SPACE_ROLES[role].step, 'rem'),
+      does,
+      by(['12', '29', '38'], `radius.field + space.${role}: a field inside is concentric`)
+    );
+  return {
+    radius: {
+      card: holder('pad.card', 'Cards.'),
+      tile: holder('pad.tile', 'Tiles and plates: the outermost holder.'),
+    },
+  };
+};
+
 const typeTree = (s: Seed): Tree => {
   const size = Object.fromEntries(
     TYPE_ROLES.map(([role, step]) => {
@@ -271,42 +297,35 @@ const typeTree = (s: Seed): Tree => {
   const leading = Object.fromEntries([
     ...TYPE_ROLES.map(([role, step]) => [
       role,
-      token(
-        'number',
-        leadingOf(s, step),
-        `Line height of ${role}.`,
-        by(
-          ['17'],
+      token('number', leadingOf(s, step), `Line height of ${role}.`, {
+        reels: [],
+        basis: 'house',
+        derived:
           step < 2
             ? 'seed.type.leadingText'
-            : 'leadingHeadingFrom → leadingHeadingTo across the heading steps'
-        )
-      ),
+            : 'leadingHeadingFrom → leadingHeadingTo across the heading steps',
+      }),
     ]),
     [
       'control',
-      token(
-        'number',
-        s.type.leadingControl,
-        'Line height inside controls.',
-        by(['41'], 'seed.type.leadingControl')
-      ),
+      token('number', s.type.leadingControl, 'Line height inside controls.', {
+        reels: ['41'],
+        basis: 'house',
+        derived: 'seed.type.leadingControl',
+      }),
     ],
   ]);
   const tracking = Object.fromEntries(
     TYPE_ROLES.map(([role, step]) => [
       role,
-      token(
-        'number',
-        trackingOf(s, step),
-        `Letter spacing of ${role}, in em.`,
-        by(
-          ['17'],
+      token('number', trackingOf(s, step), `Letter spacing of ${role}, in em.`, {
+        reels: [],
+        basis: 'house',
+        derived:
           step < 2
             ? 'reading roles 0'
-            : 'trackingHeadingFrom → trackingHeadingTo across the heading steps'
-        )
-      ),
+            : 'trackingHeadingFrom → trackingHeadingTo across the heading steps',
+      }),
     ])
   );
   return {
@@ -314,12 +333,12 @@ const typeTree = (s: Seed): Tree => {
       size,
       leading,
       tracking,
-      floor: token(
-        'dimension',
-        dimension(s.type.floor, 'rem'),
-        'No role is set under this.',
-        by(['17'], 'seed.type.floor')
-      ),
+      floor: token('dimension', dimension(s.type.floor, 'rem'), 'No role is set under this.', {
+        reels: [],
+        basis: 'house',
+        derived: 'seed.type.floor',
+        source: 'bento-lab type floor',
+      }),
       figurePart: token(
         'number',
         2,
@@ -357,7 +376,7 @@ const sizeTree = (s: Seed): Tree => ({
         'number',
         s.layout.narrow / 2,
         'Least room, in characters, a cut name keeps.',
-        by(['11', '23', '41'], 'layout.measure.narrow / 2')
+        by(['23', '41'], 'layout.measure.narrow / 2')
       ),
     },
   },
@@ -395,7 +414,17 @@ const motionTree = (): Tree => {
   };
 };
 
-const REDUCED_DURATIONS = ['press', 'hover', 'swap', 'exit', 'enter', 'scene'] as const;
+/** Under reduced motion nothing moves: loops and the spinner hold still (their words carry the wait). */
+const REDUCED_DURATIONS = [
+  'press',
+  'hover',
+  'swap',
+  'exit',
+  'enter',
+  'scene',
+  'spin',
+  'loop',
+] as const;
 
 const reducedTree = (): Tree => ({
   motion: {
@@ -481,6 +510,7 @@ export const derive = (seedTree: Tree): Result<Derived, readonly string[]> =>
         colorTree(light),
         shadowTree(seed, light),
         spaceTree(seed),
+        radiusTree(seed),
         typeTree(seed),
         sizeTree(seed),
         motionTree()
