@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * The vote desk (docs/HOME_VOTE_DESK.md): a reel of the open ballots - the
- * one in the middle answered with one tap, its neighbours dragged or swiped to -
+ * The vote desk (docs/HOME_VOTE_DESK.md): a spotlight of the open ballots -
+ * one in the middle, answered with one tap, its neighbours sliding to it -
  * standing on its background: the public seated in the chamber, the
  * populations behind the answers, the trend and the answers coming in.
  *
@@ -51,8 +51,8 @@ import {
   type DeskSource,
 } from '@/lib/vote-desk';
 import { DeskGround } from './DeskGround';
-import { printOrderOf, toneOf } from './tones';
-import { useDeskReel } from './useDeskReel';
+import { inPrintOrder, printOrderOf, toneOf } from './tones';
+import { useSpotlight } from './useSpotlight';
 import styles from './VoteDesk.module.css';
 
 interface VoteDeskProps {
@@ -162,10 +162,10 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
     () => ballots.filter((ballot) => ballot.scope === shownScope),
     [ballots, shownScope]
   );
-  const reel = useDeskReel(locale, inScope.length, () => {
+  const spot = useSpotlight(Math.max(1, inScope.length), rtl, shownScope, () => {
     focusArriving.current = true;
   });
-  const current = Math.min(reel.selected, Math.max(0, inScope.length - 1));
+  const current = Math.min(spot.current, Math.max(0, inScope.length - 1));
   const ballot = inScope[current];
   const choices = source === 'demo' ? device.answers : record.choices;
 
@@ -193,12 +193,12 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
 
   const goTo = (index: number) => {
     focusArriving.current = true;
-    reel.scrollTo(index);
+    spot.goTo(index);
   };
   const move = (step: 1 | -1) => {
     if (inScope.length < 2) return;
     focusArriving.current = true;
-    reel.move(step);
+    spot.move(step);
   };
 
   // The ballot a press, a key or "next" brings to the middle takes the focus
@@ -218,7 +218,7 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
     else move(1);
   };
 
-  /** Arrow keys move the reel the way the page reads. */
+  /** Arrow keys move the spotlight the way the page reads. */
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     const forward = (event.key === 'ArrowLeft') === rtl;
@@ -271,31 +271,42 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
   const elsewhere = SCOPES.find(
     (item) => item !== shownScope && ballots.some((ballot) => ballot.scope === item)
   );
-  /** One ballot on the reel: whole and live in the middle, inert beside it. */
-  const slide = (item: DeskBallot, index: number) => {
-    const isLive = index === current;
-    const itemTally = isLive ? tally : tallyFor(item);
+  /**
+   * One card in the spotlight: the ballot in the middle, a teaser beside it
+   * (display only: a press reaches it through the row, a key through the
+   * arrows). `useSpotlight` places and shades it.
+   */
+  const card = (item: DeskBallot, index: number) => {
+    if (index !== current) {
+      return (
+        <div key={item.id} className={styles.spot} data-spot={index} aria-hidden="true">
+          <Teaser
+            ballot={item}
+            tally={tallyFor(item)}
+            answered={choices[item.id] !== undefined}
+            locale={locale}
+          />
+        </div>
+      );
+    }
+    const itemTally = tally;
     const itemMine = choices[item.id];
     const itemChosen = itemTally.segments.find((segment) => segment.id === itemMine);
     const itemCast: CastState | null =
       source === 'record' ? (record.states[item.id] ?? null) : null;
     const itemLeft = formatTimeLeft(item.endDate, now, locale);
     return (
-      <div key={item.id} className={styles.slide} data-reel-slide data-live={isLive}>
-        <article className={styles.ballot} data-revealed={itemMine !== undefined} inert={!isLive}>
+      <div key={item.id} className={styles.spot} data-spot={index} data-current="true">
+        <article className={styles.ballot} data-revealed={itemMine !== undefined}>
           <p className={styles.where}>
             <span className={styles.place}>{item.place}</span>
             {item.stage ? <span>{copy.stages[item.stage]}</span> : null}
             {itemLeft ? <span>{copy.closes(itemLeft)}</span> : null}
             <span className={styles.whereAt}>{copy.position(index + 1, inScope.length)}</span>
           </p>
-          {isLive ? (
-            <h1 id="desk-question" ref={question} tabIndex={-1} className={styles.question}>
-              {item.title}
-            </h1>
-          ) : (
-            <p className={styles.question}>{item.title}</p>
-          )}
+          <h1 id="desk-question" ref={question} tabIndex={-1} className={styles.question}>
+            {item.title}
+          </h1>
           {item.brief ? <p className={styles.brief}>{item.brief}</p> : null}
 
           <div className={styles.console} role="group" aria-label={copy.answersLabel}>
@@ -321,7 +332,7 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
           </div>
 
           <div className={styles.after}>
-            <div className={styles.afterText} aria-live={isLive ? 'polite' : undefined}>
+            <div className={styles.afterText} aria-live="polite">
               {itemChosen ? (
                 <AfterAnswer
                   source={source}
@@ -335,7 +346,7 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
                 />
               ) : null}
             </div>
-            {isLive && itemChosen && inScope.length > 1 ? (
+            {itemChosen && inScope.length > 1 ? (
               <button type="button" className={styles.next} onClick={nextUnanswered}>
                 {copy.next}
                 <span aria-hidden="true">{rtl ? '←' : '→'}</span>
@@ -381,44 +392,45 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
         ) : null}
       </div>
 
-      {inScope.length > 0 ? (
-        <div
-          key={shownScope}
-          ref={reel.viewport}
-          className={styles.spotlight}
-          role="group"
-          aria-label={copy.spotlightLabel}
-          onKeyDown={onKeyDown}
-        >
-          <div className={styles.reel}>{inScope.map(slide)}</div>
-        </div>
-      ) : (
-        <div className={styles.spotlightEmpty}>
-          <article className={styles.ballot}>
-            <h1 id="desk-question" className={styles.question}>
-              {copy.empty(copy.scopes[shownScope])}
-            </h1>
-            <p className={styles.brief}>{copy.emptyHelp}</p>
-            <div className={styles.after}>
-              {elsewhere ? (
-                <button
-                  type="button"
-                  className={styles.next}
-                  onClick={() => {
-                    setScope(elsewhere);
-                  }}
-                >
-                  {copy.emptySwitch(copy.scopes[elsewhere])}
-                </button>
-              ) : (
-                <Link className={styles.next} href={`${localePrefix(locale)}/votes`}>
-                  {copy.emptyArchive}
-                </Link>
-              )}
-            </div>
-          </article>
-        </div>
-      )}
+      <div
+        ref={spot.row}
+        className={styles.spotlight}
+        data-ready={spot.ready || undefined}
+        role="group"
+        aria-label={copy.spotlightLabel}
+        onKeyDown={onKeyDown}
+        {...spot.handlers}
+      >
+        {inScope.length > 0 ? (
+          inScope.map(card)
+        ) : (
+          <div className={styles.spot} data-spot={0} data-current="true">
+            <article className={styles.ballot}>
+              <h1 id="desk-question" className={styles.question}>
+                {copy.empty(copy.scopes[shownScope])}
+              </h1>
+              <p className={styles.brief}>{copy.emptyHelp}</p>
+              <div className={styles.after}>
+                {elsewhere ? (
+                  <button
+                    type="button"
+                    className={styles.next}
+                    onClick={() => {
+                      setScope(elsewhere);
+                    }}
+                  >
+                    {copy.emptySwitch(copy.scopes[elsewhere])}
+                  </button>
+                ) : (
+                  <Link className={styles.next} href={`${localePrefix(locale)}/votes`}>
+                    {copy.emptyArchive}
+                  </Link>
+                )}
+              </div>
+            </article>
+          </div>
+        )}
+      </div>
 
       {ballot ? (
         <DeskGround
@@ -447,6 +459,43 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
         />
       ) : null}
     </section>
+  );
+}
+
+/** A neighbour in the spotlight: enough to recognise it; the row brings it to the middle. */
+function Teaser({
+  ballot,
+  tally,
+  answered,
+  locale,
+}: {
+  readonly ballot: DeskBallot;
+  readonly tally: Tally;
+  readonly answered: boolean;
+  readonly locale: Locale;
+}) {
+  const copy = VOTE_DESK_COPY[locale];
+  return (
+    <div className={styles.teaser}>
+      <span className={styles.teaserPlace}>{ballot.place}</span>
+      <span className={styles.teaserTitle}>{ballot.title}</span>
+      <span className={styles.teaserMeta}>
+        {answered ? <span className={styles.teaserDone}>{copy.teaserAnswered}</span> : null}
+        {copy.voters(countOf(tally.total, locale))}
+      </span>
+      <span className={styles.teaserBar} aria-hidden="true">
+        {answered
+          ? inPrintOrder(tally.segments).map((segment) => (
+              <span
+                key={segment.id}
+                className={styles.splitPart}
+                data-tone={toneOf(segment.position)}
+                style={{ inlineSize: `${segment.share * 100}%` }}
+              />
+            ))
+          : null}
+      </span>
+    </div>
   );
 }
 

@@ -47,21 +47,23 @@ keys print above the fold and the ground follows.
   hairline, the pill, the display face. The desk's own line carries the live
   figure (the day's answers on the demo, the ballots open now from the
   chrome's live ledger on the record).
-- **Spotlight.** Every open ballot of the scope is a whole ballot on one
-  reel (Embla, the kit's carousel; `desk/useDeskReel.ts`): the one in the
-  middle live, its neighbours a little smaller and inert, their cards solid
-  paper with only their print softened, the reel's two ends fading out.
-  Ahead lies the reading direction: in Hebrew the next ballots stand to the
-  left. The reel is dragged with the pointer (a grab on hover) or swiped,
-  sliding as it is pulled, and a fling carries it past as many ballots as
-  its force does (`skipSnaps`), settling on the nearest; it loops round the
-  scope. A neighbour is also pressed, reached with the arrow keys, or pushed
-  to with a sideways wheel (one ballot a push). A ballot reached by a press,
-  a key or "next" takes focus at its question; a drag or a fling moves no
-  focus. A drag never presses what it ends on. Reduced motion settles at
-  once on the nearest ballot. Below 1180px a ballot takes more of the reel;
-  on a phone it nearly fills it and its neighbours peek at the edges. The
-  demo prints twelve ballots in each scope.
+- **Spotlight.** Five cards: the ballot in the middle, a near teaser and a
+  darker far teaser to each side (slot shares 0.75 · 1 · 2.6 · 1 · 0.75;
+  one teaser a side below a 1000 px row; a sliver a side on a phone),
+  wrapping round the open ballots of the scope. Ahead lies the reading
+  direction: in Hebrew the next ballots stand to the left. The row slides
+  like a carousel: its position is a continuous index, and every card's
+  place, width, inset and shade follow its distance from the middle
+  (`desk/spotlight.ts`, `useSpotlight`), so a drag (a grab on hover) or a
+  swipe slides each card from slot to slot, and a release settles on the
+  nearest ballot its speed carries, at most half way round the scope. A
+  press on a teaser, the arrow keys, a sideways wheel (one ballot a push)
+  and "next" glide there. Only the middle card is live: the teasers are
+  display, reached by a press through the row or by the keys. A ballot
+  reached by a press, a key or "next" takes focus at its question; a drag
+  moves no focus. A drag never presses what it ends on, and the next press
+  is a press. Reduced motion lands every move at once. The demo prints
+  twelve ballots in each scope.
 - **Ground.** Ink, rising behind the spotlight's lower part: the public
   apportioned into the chamber beside how the chamber voted, with a legend
   table of both; the cuts; the trend over the newest arrivals (printed only
