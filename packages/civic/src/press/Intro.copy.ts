@@ -174,7 +174,7 @@ export const INTRO_COPY: Record<Locale, IntroCopy> = {
     thesisLede:
       "מאפשרת לאזרחים לבנות ריבונות אזרחית סביב נושאים שבהם הרשות או הממשלה *לא מבצעות את המנדט הציבורי* שהוטל עליהן.",
     thesisAskLead: "ואומרת לכם",
-    thesisAskQuote: "תראו להם מה אתם *באמת* רוצים",
+    thesisAskQuote: "הקול שלכם *נספר*",
     openingHeadline: OPENING_COPY.he.headline,
     openingStandfirst: OPENING_COPY.he.standfirst,
     thesisBeats: THESIS_BEATS.he,
@@ -241,7 +241,7 @@ export const INTRO_COPY: Record<Locale, IntroCopy> = {
     thesisLede:
       "lets citizens build civic sovereignty around the issues where the authority or the government *is not delivering the public mandate* it was given.",
     thesisAskLead: "and says to you",
-    thesisAskQuote: "show them what you *really* want",
+    thesisAskQuote: "your voice *counts*",
     openingHeadline: OPENING_COPY.en.headline,
     openingStandfirst: OPENING_COPY.en.standfirst,
     thesisBeats: THESIS_BEATS.en,

@@ -74,13 +74,13 @@ export const OPENING_COPY: Record<Locale, OpeningCopy> = {
     headline: 'אנחנו כאן כדי להזכיר לרשויות שהן *בשירות הציבור*.',
     standfirst:
       'אזרחים מצביעים על נושאים שעל הפרק, יוצרים רוב אזרחי ובונים מנדט - מנדט שהרשויות מחויבות לכבד, או לאבד את הלגיטימציה שלהן.',
-    cta: 'תראו להם',
+    cta: 'להצביע עכשיו',
   },
   en: {
     headline: 'We are here to remind the authorities that they are *in the service of the public*.',
     standfirst:
       'Civilians vote on the topics that concern them, form civilian majorities, and build a mandate - one the authorities must honour, or lose their legitimacy.',
-    cta: 'Show them',
+    cta: 'Vote now',
   },
 };
 
