@@ -13,15 +13,15 @@
   --desk-veiled: var(--np-paper-edge);
   /* How far the ground rises under the spotlight. */
   --desk-overlap: var(--space-16);
+  /* The desk's foot, under the ground: the ground's ink runs through it once open. */
+  --desk-foot: var(--space-8);
 
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   max-inline-size: var(--np-container);
   margin-inline: auto;
-  /* A dragged row never widens the page. */
-  overflow-x: clip;
-  padding: 0 var(--np-gutter) var(--space-8);
+  padding: 0 var(--np-gutter) var(--desk-foot);
   font-family: var(--np-font-body);
   color: var(--np-ink);
 }
@@ -459,6 +459,35 @@
   border-radius: var(--radius-3xl);
   background: var(--np-ink);
   color: var(--np-paper);
+  /*
+   * The ground opens to the page's edges (docs/HOME_VOTE_DESK.md §2): its
+   * ink spreads past its box and the clip decides how much shows - the
+   * page's full width and on through the desk's foot to the band below, so
+   * the ground and the page's dark close read as one. Where the scroll
+   * drives it, it opens as it comes into view, from the inset panel.
+   */
+  box-shadow: 0 0 0 100vmax var(--np-ink);
+  clip-path: inset(0 -100vmax calc(-1 * var(--desk-foot)));
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .ground {
+      animation: ground-open linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+  }
+}
+
+@keyframes ground-open {
+  from {
+    clip-path: inset(0 0 0 round var(--radius-3xl));
+  }
+
+  to {
+    clip-path: inset(0 -100vmax calc(-1 * var(--desk-foot)) round 0);
+  }
 }
 
 .chambers {

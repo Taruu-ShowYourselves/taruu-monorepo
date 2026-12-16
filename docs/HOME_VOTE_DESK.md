@@ -143,10 +143,20 @@ on a phone the ballot and its keys fill that screen and the ground follows.
   visitor's recorded answer; "next" is the desk's one filled action.
 - RTL throughout; the hemicycle fills from the start side in print order:
   for, abstain, against.
+- **The ground opens.** As the ground comes into view it opens from the
+  inset panel to the page's edges, its corners squaring, and its ink runs
+  on through the desk's foot into the band below, so the ground and the
+  page's dark close read as one ink field under the spotlight. The ground's
+  ink spreads past its box and a clip decides how much shows, so the page
+  never widens; the scroll drives the opening where the browser supports
+  scroll-driven animation and motion is welcome, and elsewhere the ground
+  prints open.
 - **Before the colophon.** The home's last piece (`app-join`,
-  `RUNNING_ORDERS.home`) is one sheet in the desk's measure, a `column`:
-  the account's ask beside the app, stacked on a phone. Signed out, sign up
-  is the sheet's one filled action and sign in stands beside it, quiet;
+  `RUNNING_ORDERS.home`) is the page's dark close: an ink band to the page's
+  edges, meeting the opened ground, its content in the desk's measure - the
+  account's ask beside the app on a panel a step up from the band, stacked
+  on a phone. Signed out, sign up is the band's one filled action, in the
+  press red as the hero's call, and sign in stands beside it, quiet;
   signed in, one way on to the reader's board takes their place (auth
   resolves on the client, so the server and the first paint print the way
   in). The app tile prints a QR code of the site's own download page in the

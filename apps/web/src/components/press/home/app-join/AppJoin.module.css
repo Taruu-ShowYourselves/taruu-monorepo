@@ -1,20 +1,29 @@
 /*
- * The account and the app (docs/HOME_VOTE_DESK.md §2): one band in the
- * vote desk's measure, two halves side by side - the account's ask on
- * paper, the app on an ink tile as the hero prints - stacked on a narrow
- * page. Colour, type, rules and radii are the kit's and the press tokens';
- * the badges print as their owners ship them, sized only.
+ * The account and the app (docs/HOME_VOTE_DESK.md §2): the page's dark
+ * close, run on from the vote desk's opened ground - one ink band to the
+ * page's edges, its content in the desk's measure, two halves side by
+ * side: the account's ask, and the app on a lifted panel. Stacked on a
+ * narrow page. Colour, type, rules and radii are the kit's and the press
+ * tokens'; the badges print as their owners ship them, sized only.
  */
 
 /* The desk's measure (`.desk`, VoteDesk.module.css): the page gutter each
    side within the container, so the band's edges run on from the desk's
    ground above it. The kit's `column` areas, recomposed as two halves:
-   the ask (`head`) at the reading start, the app (`tall`) beside it. */
+   the ask (`head`) at the reading start, the app (`tall`) beside it. The
+   sheet's paper gives way to ink spread to the page's edges and up
+   through the gap between sheets, where the ground's ink meets it. */
 .sheet.sheet {
   max-inline-size: min(100% - 2 * var(--np-gutter), var(--np-container) - 2 * var(--np-gutter));
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-rows: auto;
   grid-template-areas: 'head tall';
+  padding-block: var(--space-6) var(--space-16);
+  border-radius: 0;
+  background: var(--np-ink);
+  box-shadow: 0 0 0 100vmax var(--np-ink);
+  clip-path: inset(calc(-1 * var(--bento-stack)) -100vmax 0);
+  color: var(--np-paper);
 }
 
 /* The ask: its words and its actions held together, centred on the band. */
@@ -28,13 +37,16 @@
   margin-block-start: var(--space-2);
 }
 
-/* The app: the code beside its words and the badges, centred on the tile. */
+/* The app: the code beside its words and the badges, centred on a panel a
+   step up from the band - paper at a strength, a paper hairline. */
 .app.app {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-8);
   padding: var(--space-8);
+  background: color-mix(in srgb, var(--np-paper) 6%, var(--np-ink));
+  box-shadow: inset 0 0 0 var(--np-rule-hair) color-mix(in srgb, var(--np-paper) 14%, transparent);
 }
 
 /* The code in ink on paper - what a phone's camera reads best - its quiet

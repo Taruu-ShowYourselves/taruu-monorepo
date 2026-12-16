@@ -50,7 +50,7 @@ export function AppJoinSheet({ locale }: { readonly locale: Locale }) {
 
   return (
     <Sheet composition="column" label={t.title} className={styles.sheet}>
-      <Tile area="head" kind="bare" mark={1} className={styles.account}>
+      <Tile area="head" kind="ink" mark={1} className={styles.account}>
         <Kicker>{t.kicker}</Kicker>
         <Title>{t.title}</Title>
         <Lede>{t.lede}</Lede>
