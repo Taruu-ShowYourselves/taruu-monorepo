@@ -1,0 +1,15 @@
+{
+  "$comment": "The Uxy guard's migrated scope (docs/DESIGN_TOKENS.md §11.5, §11.6 step 3): repository paths or globs whose stylesheets, and TSX style objects and SVG presentation props, reach 0. Files here may hold baseline entries while they move; set enforced to true and src/styles/uxy-guard.test.ts fails on any violation left in them.",
+  "enforced": false,
+  "include": [
+    "apps/web/src/components/home/**",
+    "apps/web/src/components/press/bento/Chrome.module.css",
+    "apps/web/src/components/press/sections/SubscribeForm.module.css",
+    "apps/web/src/components/press/bento/LogoMark.tsx",
+    "apps/web/src/components/press/home/app-join/**",
+    "apps/web/src/components/press/bento/BarSlot.module.css"
+  ],
+  "exempt": {
+    "apps/web/src/components/home/desk/Tones.module.css": "DESIGN_TOKENS §10 and §11.5: the desk's vote palette keeps the press data tones until the open question on a seeded data palette (paired fills and foregrounds) is answered; it stays in the baseline meanwhile."
+  }
+}

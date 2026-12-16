@@ -475,12 +475,16 @@ migrated scope, its TSX:
   `-1` of a flip, and at-rule preludes (a media query cannot read a custom property).
 - TSX in scope: `style={{…}}` objects and SVG presentation props (`fill`, `stroke`,
   `strokeWidth`, `fontSize`) carry no literal colour or length.
-- The baseline (`uxy-baseline.json`) lists each violation by identity, file plus property plus
-  value, not a count: one removal never pays for an addition. A violation not in the baseline
+- The baseline (`uxy-baseline.json`) lists each violation by identity, file plus selector plus
+  property plus the offending piece of the value, not a count: one removal never pays for an
+  addition, and a partial fix of a value is not a new entry. A violation not in the baseline
   fails; a baseline entry no longer present fails too, so the baseline falls with the code.
   `pnpm --filter @sync/web uxy:baseline` rewrites it and refuses to add entries.
-- The migrated scope (the home's modules, `Chrome.module.css`, `SubscribeForm.module.css`,
-  `LogoMark`) has no baseline entries.
+- The migrated scope is data (`src/styles/uxy-scope.json`): the home's modules, the app-join
+  band, `Chrome.module.css`, `BarSlot.module.css`, `SubscribeForm.module.css` and `LogoMark`. With
+  `enforced` set, a scope file with any violation fails.
+- next/font's own variables (`--font-heebo`, …, read from the `next/font` calls) are the binding of
+  §11.2, not a legacy family, and pass.
 - The desk's vote palette (`home/desk/Tones.module.css`) keeps the press data tones until
   §10's question is answered: vote tones fill pressed keys that carry text, so the answer is
   paired fills and foregrounds, not one 3:1 target.

@@ -21,7 +21,9 @@
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "node scripts/assert-real-env.mjs && NEXT_PUBLIC_APP_URL=https://taruu.co.il opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "cf:typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
-    "spike:gi": "tsx --env-file=.dev.vars scripts/gi-spike.ts"
+    "spike:gi": "tsx --env-file=.dev.vars scripts/gi-spike.ts",
+    "uxy:baseline": "node scripts/uxy-baseline.mjs",
+    "uxy:migrate": "node scripts/uxy-migrate.mjs"
   },
   "dependencies": {
     "@emotion/cache": "^11.14.0",

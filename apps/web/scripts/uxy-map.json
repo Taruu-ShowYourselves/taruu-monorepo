@@ -1,0 +1,135 @@
+{
+  "$comment": "The reviewed role map of the Uxy codemod (docs/DESIGN_TOKENS.md §11.3): each legacy token of tokens.css, by the family of the property it stands in (color: color, fill, stroke; background: background*; border: border*, outline*; any: wherever it stands), to the Uxy token that plays its role. A new entry is a review: it names the role, not the nearest value. Space steps and the line-height that follows a mapped font-size are derived by scripts/uxy-migrate.mjs, not listed here.",
+  "--text-xs": {
+    "any": "--uxy-type-size-caption"
+  },
+  "--text-sm": {
+    "any": "--uxy-type-size-small"
+  },
+  "--text-base": {
+    "any": "--uxy-type-size-body"
+  },
+  "--text-lg": {
+    "any": "--uxy-type-size-lead"
+  },
+  "--text-xl": {
+    "any": "--uxy-type-size-lead"
+  },
+  "--text-2xl": {
+    "any": "--uxy-type-size-subhead"
+  },
+  "--text-3xl": {
+    "any": "--uxy-type-size-heading"
+  },
+  "--text-4xl": {
+    "any": "--uxy-type-size-heading"
+  },
+  "--text-5xl": {
+    "any": "--uxy-type-size-title"
+  },
+  "--text-6xl": {
+    "any": "--uxy-type-size-display"
+  },
+  "--text-7xl": {
+    "any": "--uxy-type-size-display"
+  },
+  "--text-8xl": {
+    "any": "--uxy-type-size-display"
+  },
+  "--text-9xl": {
+    "any": "--uxy-type-size-display"
+  },
+  "--font-weight-regular": {
+    "any": "--uxy-font-weight-text"
+  },
+  "--font-weight-medium": {
+    "any": "--uxy-font-weight-control"
+  },
+  "--font-weight-semibold": {
+    "any": "--uxy-font-weight-heading"
+  },
+  "--font-weight-bold": {
+    "any": "--uxy-font-weight-heading"
+  },
+  "--np-ink": {
+    "color": "--uxy-color-text-primary"
+  },
+  "--np-ink-soft": {
+    "color": "--uxy-color-text-primary"
+  },
+  "--np-ink-faint": {
+    "color": "--uxy-color-text-secondary",
+    "border": "--uxy-color-line-strong"
+  },
+  "--np-paper": {
+    "background": "--uxy-color-surface-raised"
+  },
+  "--np-paper-box": {
+    "background": "--uxy-color-surface-raised"
+  },
+  "--np-paper-2": {
+    "background": "--uxy-color-surface-raised"
+  },
+  "--np-desk": {
+    "background": "--uxy-color-surface-ground"
+  },
+  "--np-paper-edge": {
+    "border": "--uxy-color-line-subtle"
+  },
+  "--np-red": {
+    "color": "--uxy-color-action-primary-mark",
+    "border": "--uxy-color-action-primary-mark",
+    "background": "--uxy-color-action-primary-fill"
+  },
+  "--np-red-dark": {
+    "color": "--uxy-color-action-primary-ink"
+  },
+  "--focus-ring-color": {
+    "any": "--uxy-color-focus"
+  },
+  "--radius-sm": {
+    "any": "--uxy-radius-mark"
+  },
+  "--radius-default": {
+    "any": "--uxy-radius-chip"
+  },
+  "--radius-lg": {
+    "any": "--uxy-radius-field"
+  },
+  "--radius-3xl": {
+    "any": "--uxy-radius-card"
+  },
+  "--radius-full": {
+    "any": "--uxy-radius-pill"
+  },
+  "--np-ease": {
+    "any": "--uxy-motion-ease-out"
+  },
+  "--ease-out": {
+    "any": "--uxy-motion-ease-out"
+  },
+  "--ease-in-out": {
+    "any": "--uxy-motion-ease-in-out"
+  },
+  "--ease-default": {
+    "any": "--uxy-motion-ease-in-out"
+  },
+  "--np-dur": {
+    "any": "--uxy-motion-duration-hover"
+  },
+  "--np-shadow-soft": {
+    "any": "--uxy-shadow-raised"
+  },
+  "--np-shadow-float": {
+    "any": "--uxy-shadow-float"
+  },
+  "--np-red-text": {
+    "color": "--uxy-color-action-primary-ink"
+  },
+  "--np-radius-pill": {
+    "any": "--uxy-radius-pill"
+  },
+  "--font-weight-extrabold": {
+    "any": "--uxy-font-weight-display"
+  }
+}
