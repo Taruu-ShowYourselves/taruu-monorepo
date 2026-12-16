@@ -68,6 +68,13 @@ on a phone the ballot and its keys fill that screen and the ground follows.
   tile's foot. Under the kit's narrow width the floor lifts and the tile is
   as tall as its content.
 
+  Live text never moves the layout: every line that carries a changing
+  figure or a cycling title keeps a fixed number of lines (`--lines`) and
+  reserves them whether or not it fills them. The one-line holders (the
+  chamber's line, the figures, the shares, the trend's label, the heads)
+  never wrap; the minute's rate gives way first, cut with an ellipsis. A
+  ballot's title is clamped to two lines and always holds two.
+
   ```
   ┌ ink ─────────────────────────────────────────────────────────────────┐
   │ tagline              │ the open votes with the most voters  demo     │
@@ -75,7 +82,7 @@ on a phone the ballot and its keys fill that screen and the ground follows.
   │ THE REMINDER, ITS    │ ◠ Knesset 120 ◠        ◠ council ◠            │
   │ *STRESS* IN RED      │ the chamber's line     the chamber's line     │
   │ standfirst           │ title · voters         title · town           │
-  │ [ show them ]        │ ● shares  ── trend    ● shares  ── trend      │
+  │ [ vote now ↓ ]       │ ● shares  ── trend    ● shares  ── trend      │
   │ ● votes coming in  [answer · town, age · title] [ … ] [ … ] [ …      │
   └──────────────────────────────────────────────────────────────────────┘
   ```

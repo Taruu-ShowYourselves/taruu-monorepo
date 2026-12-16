@@ -101,6 +101,30 @@
 
 /* ---- the chambers --------------------------------------------------------- */
 
+/* Live text never moves the layout (docs/HOME_VOTE_DESK.md §2 Hero): every
+   line that carries a changing figure or a cycling title keeps a fixed
+   number of lines (`--lines`) and reserves them whether or not it fills
+   them. A one-line holder never wraps; what runs past its end is cut with
+   an ellipsis. */
+.chamberTitle,
+.meta,
+.shares,
+.trendTitle,
+.scopeHead,
+.boardHead,
+.feedHead {
+  --lines: 1;
+
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ballotTitle {
+  --lines: 2;
+}
+
 .board {
   grid-area: board;
   display: grid;
@@ -110,7 +134,7 @@
 
 .boardHead {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--uxy-space-2) var(--uxy-space-4);
@@ -184,18 +208,32 @@
   line-height: var(--uxy-type-leading-control);
   text-wrap: balance;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: var(--lines);
+  min-block-size: calc(var(--lines) * 1lh);
 }
 
 .meta {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--uxy-space-1) var(--uxy-space-3);
   font-family: var(--uxy-font-family-meta);
   font-size: var(--uxy-type-size-caption);
   line-height: var(--uxy-type-leading-caption);
   font-variant-numeric: tabular-nums;
   color: var(--uxy-color-text-secondary);
+}
+
+/* The figures keep their width; the last item (the minute's rate) gives way
+   first when the line runs short. */
+.meta > * {
+  flex: none;
+}
+
+.meta > :last-child {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .place {
@@ -205,7 +243,7 @@
 
 .shares {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--uxy-space-1) var(--uxy-space-4);
   margin: var(--uxy-space-1) 0 0;
   padding: 0;
@@ -216,6 +254,7 @@
 
 .share {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--uxy-space-near);
 }
