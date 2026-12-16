@@ -1231,15 +1231,15 @@
     },
     {
       "section": "app-join",
-      "composition": "column",
-      "label": "Before the colophon: the account's ask beside the app, in the desk's measure (docs/HOME_VOTE_DESK.md §2)",
+      "composition": "solo",
+      "label": "Before the colophon: one calm column on the page's axis in the desk's measure, nothing boxed inside - the account's ask, then under a hairline the app on one line (docs/HOME_VOTE_DESK.md §2)",
       "regions": [
         {
-          "area": "head",
+          "area": "main",
           "kind": "bare",
           "mark": 1,
           "primitive": 2,
-          "content": "the ask's kicker; the sign-up desk's line as the headline; its note that taking part is free",
+          "content": "the ask's kicker; the sign-up desk's line as the headline; its note that taking part is free; sign up, the sheet's one filled action, and sign in beside it, quiet (signed in, one way on to the reader's board in their place); under a hairline the app on one line: a QR code of the edition's download page, the app's name with the coming-soon stamp and its line, and the stores' official badges, App Store first, one visible height; the code and both badges open the download page until a store page is live, and the code drops out on a phone",
           "parts": [
             {
               "t": "kicker"
@@ -1252,16 +1252,7 @@
             {
               "t": "lede",
               "lines": 1
-            }
-          ]
-        },
-        {
-          "area": "foot",
-          "kind": "bare",
-          "mark": 2,
-          "primitive": 3,
-          "content": "sign up, the sheet's one filled action, and sign in beside it, quiet; signed in, one way on to the reader's board in their place",
-          "parts": [
+            },
             {
               "t": "cta",
               "tone": "primary",
@@ -1271,36 +1262,19 @@
               "t": "cta",
               "tone": "secondary",
               "label": "sign in"
-            }
-          ]
-        },
-        {
-          "area": "tall",
-          "kind": "paper",
-          "mark": 3,
-          "primitive": 3,
-          "content": "the app: its kicker, title and line; a QR code of the edition's download page beside the stores' official badges, App Store first, one visible height, and the coming-soon stamp; the code and both badges open the download page until a store page is live",
-          "parts": [
-            {
-              "t": "kicker"
-            },
-            {
-              "t": "title"
-            },
-            {
-              "t": "lede",
-              "lines": 1
             },
             {
               "t": "plate",
               "label": "QR · the download page"
             },
             {
+              "t": "title"
+            },
+            {
               "t": "pills",
               "labels": [
                 "App Store",
-                "Google Play",
-                "coming soon"
+                "Google Play"
               ]
             }
           ]

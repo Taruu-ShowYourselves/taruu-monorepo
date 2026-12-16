@@ -204,6 +204,13 @@ on a phone the ballot and its keys fill that screen and the ground follows.
   chrome holds the slot, the bar mounts it, the desk fills it), and the
   desk's top line is the scope switch alone. The figure's spoken summary
   stays with the desk.
+- **The country's evidence.** Between the desk and the account's ask the
+  home prints the whole country (owner direction 2026-12-16): the live map
+  (`map-desk`, docs/HOME_SHEETS.md §3.5), every open municipal topic pinned
+  at its town, the answer to "and where is everyone else" once the visitor
+  has voted; then the score (`claim`, §3.4), the house's measured reading on
+  its axes and the busiest authorities, every figure read and an axis with
+  no reading left unmeasured, never sampled.
 - **Before the colophon.** The home's last piece (`app-join`,
   `RUNNING_ORDERS.home`) is one paper sheet in the desk's measure, a calm
   column on the page's axis with nothing boxed inside it: the account's ask,

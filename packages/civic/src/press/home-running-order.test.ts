@@ -32,7 +32,7 @@ describe("the home's running orders", () => {
   });
 
   it("marks each page's census in its running order, the tabbed desk with its national panel", () => {
-    expect(sectionsOf(RUNNING_ORDERS.home)).toEqual(['opening']);
+    expect(sectionsOf(RUNNING_ORDERS.home)).toEqual(['opening', 'map-desk', 'claim']);
     expect(sectionsOf(RUNNING_ORDERS['bento-notch'])).toEqual([
       'opening',
       DESK_TABS.block,
@@ -56,7 +56,10 @@ describe("the home's running orders", () => {
   });
 
   it('finds where each page prints a piece, counted from 1', () => {
-    expect(appearancesOf('claim', COMPOSE_SOURCES)).toEqual([{ page: 'bento-notch', position: 5 }]);
+    expect(appearancesOf('claim', COMPOSE_SOURCES)).toEqual([
+      { page: 'home', position: 4 },
+      { page: 'bento-notch', position: 5 },
+    ]);
     expect(appearancesOf('consensus-desk', COMPOSE_SOURCES)).toEqual([
       { page: 'bento-notch', position: 2 },
     ]);
@@ -76,19 +79,34 @@ describe("the home's running orders", () => {
     expect(sectionsOf(['opening-hero', 'opening-desk'])).toEqual(['opening']);
   });
 
+  it("prints the country's evidence after the desk: the live map, then the score", () => {
+    expect(RUNNING_ORDERS.home.slice(2, 4)).toEqual(['map-desk', 'claim']);
+    expect(appearancesOf('map-desk', COMPOSE_SOURCES)).toEqual([
+      { page: 'home', position: 3 },
+      { page: 'bento-notch', position: 6 },
+    ]);
+  });
+
   it('closes the home on the account and the app, just before the colophon', () => {
-    expect(RUNNING_ORDERS.home).toEqual(['opening-hero', 'opening-desk', 'app-join']);
+    expect(RUNNING_ORDERS.home).toEqual([
+      'opening-hero',
+      'opening-desk',
+      'map-desk',
+      'claim',
+      'app-join',
+    ]);
     expect(RUNNING_ORDERS.home.at(-1)).toBe('app-join');
     expect(SECTIONS_OF['app-join']).toEqual([]);
-    expect(appearancesOf('app-join', PAGES)).toEqual([{ page: 'home', position: 3 }]);
+    expect(appearancesOf('app-join', PAGES)).toEqual([{ page: 'home', position: 5 }]);
   });
 
   it('catalogues each piece once, grouped by the pages that print it', () => {
     expect(catalogueOf(COMPOSE_SOURCES)).toEqual([
       { pages: ['home'], pieces: ['opening-hero', 'opening-desk', 'app-join'] },
+      { pages: ['home', 'bento-notch'], pieces: ['map-desk', 'claim'] },
       {
         pages: ['bento-notch'],
-        pieces: ['opening-notch', 'consensus-desk', 'locality-desk', 'join', 'claim', 'map-desk'],
+        pieces: ['opening-notch', 'consensus-desk', 'locality-desk', 'join'],
       },
     ]);
   });

@@ -86,11 +86,14 @@ export const sectionsOf = (pieces: readonly HomePiece[]): readonly HomeSection[]
  * reminder beside the two leading open ballots, seated live in their
  * chambers. Under it the vote desk (owner direction 2026-12-15): one open
  * Knesset or municipal ballot answered in one tap, its population picture
- * as its background; then, just before the colophon, the account's ask
- * beside the app. Each bento study prints its own opening over the desks.
+ * as its background; then the evidence of the whole country (owner
+ * direction 2026-12-16): the live map, every open municipal topic at its
+ * town, and the score, the house's measured reading and the busiest
+ * authorities; then, just before the colophon, the account's ask beside
+ * the app. Each bento study prints its own opening over the desks.
  */
 export const RUNNING_ORDERS = {
-  home: ['opening-hero', 'opening-desk', 'app-join'],
+  home: ['opening-hero', 'opening-desk', 'map-desk', 'claim', 'app-join'],
   'bento-triptych': ['opening-triptych', ...HOME_DESKS],
   'bento-notch': ['opening-notch', ...HOME_DESKS],
 } as const satisfies Record<string, readonly HomePiece[]>;
