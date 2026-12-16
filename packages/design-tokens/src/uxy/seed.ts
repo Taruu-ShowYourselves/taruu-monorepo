@@ -37,6 +37,9 @@ export interface Seed {
     /** The night's hue and chroma: the ink's unless the seed names its own (`seed.night.hue`). */
     readonly hue: number;
     readonly chroma: number;
+    /** The night ink's hue and chroma: the night's unless the seed names its own (`seed.night.inkHue`). */
+    readonly inkHue: number;
+    readonly inkChroma: number;
   };
   readonly hue: { readonly reserve: number; readonly minChroma: number };
   readonly shadow: {
@@ -154,6 +157,12 @@ export const readSeed = (t: Tree): Result<Seed, readonly string[]> => {
     nightChroma: optional(t, 'seed.night.chroma', () =>
       num(t, 'seed.night.chroma', within(0, 0.5, 'a chroma in [0, 0.5]'))
     ),
+    nightInkHue: optional(t, 'seed.night.inkHue', () =>
+      num(t, 'seed.night.inkHue', within(0, 360, 'a hue in [0, 360] degrees'))
+    ),
+    nightInkChroma: optional(t, 'seed.night.inkChroma', () =>
+      num(t, 'seed.night.inkChroma', within(0, 0.5, 'a chroma in [0, 0.5]'))
+    ),
     hueReserve: num(t, 'seed.hue.reserve', within(0, 90, 'a hue reserve in [0, 90] degrees')),
     minChroma: num(t, 'seed.hue.minChroma', within(0, 0.5, 'a chroma in [0, 0.5]')),
     edgeY: dim(t, 'seed.shadow.edge.y', 'px'),
@@ -212,6 +221,8 @@ export const readSeed = (t: Tree): Result<Seed, readonly string[]> => {
       inkL: v.inkL,
       hue: v.nightHue ?? v.ink[2],
       chroma: v.nightChroma ?? v.ink[1],
+      inkHue: v.nightInkHue ?? v.nightHue ?? v.ink[2],
+      inkChroma: v.nightInkChroma ?? v.nightChroma ?? v.ink[1],
     },
     hue: { reserve: v.hueReserve, minChroma: v.minChroma },
     shadow: {

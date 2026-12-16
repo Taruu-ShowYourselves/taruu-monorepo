@@ -102,7 +102,7 @@ paints (k / 255), and every check reads the painted value.
 | `color.surface.{ground,cell,raised,float,top}` (light) | ground = seed ground; cell = raised = float = top = seed paper. By day height is told by shadow, not by fill | 00, 26 |
 | `color.surface.*` (dark) | ground at `seed.night.groundL` in the night's hue and chroma (`seed.night.hue` / `.chroma`, the ink's unless a product names its own); each height one equal OKLCH-lightness step above the one below; the step is the least ΔL at which a step reads as a separate area (`contrast.well`, 1.08:1, a house calibration). `well` is solved on its own (§ next row) | 26 |
 | `color.surface.well` | the nearest darker lightness of the ground's hue reading ≥ `contrast.well` against the ground; by night, when the ground sits too near black to sink a whole step, the darkest tint of the hue (never pure black) | 26 |
-| `color.text.primary` | seed ink by day; by night the night's hue and chroma at `seed.night.inkL` | 07, 12 |
+| `color.text.primary` | seed ink by day; by night `seed.night.inkL` in the night ink's hue and chroma (`seed.night.inkHue` / `.inkChroma`, the night's unless a product names its own) | 07, 12 |
 | `color.text.secondary` | the softest lightness of the ink's hue that still reads ≥ `contrast.text` (4.5:1) on every ground it can stand on (every surface, and every surface under each role's tint at its painted alpha), checked on the 8-bit value. An ink softens toward its grounds and never crosses them | 07, 12, 33, 43 |
 | `color.line.strong` | softest ink step reading ≥ `contrast.nonText` (3:1) on every surface: field edges, meaningful marks, icons that carry meaning. Never sets a word | 12, 43 |
 | `color.line.subtle` | the softest ink step reading ≥ `contrast.line` (1.3:1) on every surface a row stands on (cell, raised, float, top): dividers between rows only | 04 |
@@ -160,6 +160,7 @@ Values in the default seed. Basis: R = the reel states it, S = a standard, H = h
 | `seed.night.groundL` | 0.25 | H (Beneath) |
 | `seed.night.inkL` | 0.95 | H (Beneath) |
 | `seed.night.hue` / `.chroma` | optional; the ink's when absent | H: a night that stands in another hue than the day's ink (Beneath's water under a warm ink) |
+| `seed.night.inkHue` / `.inkChroma` | optional; the night's when absent | H: a night ink whiter or warmer than its surfaces (Beneath: 220 / 0.008 over 232 / 0.022) |
 
 ### Contrast (number, ratio)
 

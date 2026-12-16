@@ -237,7 +237,7 @@ export const palette = (s: Seed, theme: Theme): Result<Palette, readonly string[
   const grounds = [...flat, ...tintedGrounds(surface, washes)];
 
   const inkSeed: Oklch =
-    theme === 'light' ? s.color.ink : [s.night.inkL, s.night.chroma, s.night.hue];
+    theme === 'light' ? s.color.ink : [s.night.inkL, s.night.inkChroma, s.night.inkHue];
   const primaryText = paint(inkSeed);
   /**
    * How far an ink may soften: up to the nearest ground's lightness, never across it. Past the
