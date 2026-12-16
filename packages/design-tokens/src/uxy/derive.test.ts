@@ -320,6 +320,29 @@ describe('product seeds: a fixed base and a night of its own (Beneath)', () => {
     expect(Math.abs(oklchOf(water.light.text.primary)[2] - 53)).toBeLessThan(12);
   });
 
+  it("C the night ink takes its own hue and chroma when the seed names them, the surfaces the night's", () => {
+    const water = unwrap(
+      derive(
+        merge(houseSeed, {
+          seed: {
+            night: {
+              hue: number(232),
+              chroma: number(0.022),
+              inkHue: number(220),
+              inkChroma: number(0.008),
+            },
+          },
+        })
+      ),
+      'night-ink seed'
+    );
+    expect(invariants(water)).toEqual([]);
+    expect(Math.abs(oklchOf(water.dark.surface.ground)[2] - 232)).toBeLessThan(12);
+    const [, chroma, hue] = oklchOf(water.dark.text.primary);
+    expect(Math.abs(chroma - 0.008)).toBeLessThan(0.004);
+    expect(Math.abs(hue - 220)).toBeLessThan(15);
+  });
+
   it('a night hue outside the circle is refused', () => {
     const bad = derive(merge(houseSeed, { seed: { night: { hue: number(400) } } }));
     expect(bad.ok ? [] : bad.error).toEqual([expect.stringContaining('seed.night.hue')]);
