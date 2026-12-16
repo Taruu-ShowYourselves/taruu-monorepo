@@ -1,0 +1,1131 @@
+{
+  "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
+  "$description": "Uxy house seed: brand seeds and derivation parameters (group `seed`, not emitted) and the authored house defaults. `pnpm tokens` derives generated/uxy.tokens.json from this file. Spec: docs/DESIGN_TOKENS.md.",
+  "seed": {
+    "$description": "Inputs to derive. A product overrides these in its own seed file; every solved colour, ladder, shadow and scrim follows.",
+    "color": {
+      "$type": "color",
+      "ink": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.22, 0.015, 260]
+        },
+        "$description": "Day ink. Also the hue of every shadow and of the scrim (reel 00: never black)."
+      },
+      "paper": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [1, 0, 0]
+        },
+        "$description": "Day surfaces (cell, raised, float, top), and the preferred word ink on a fill."
+      },
+      "ground": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.97, 0.005, 260]
+        },
+        "$description": "The page behind the sheet, by day."
+      },
+      "accent": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.546, 0.215, 262.9]
+        },
+        "$description": "The one accent (reel 39: one accent, one meaning)."
+      },
+      "danger": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.577, 0.215, 27.3]
+        },
+        "$description": "Destructive acts and error lines only (reels 10, 15, 22, 43)."
+      }
+    },
+    "night": {
+      "$type": "number",
+      "groundL": {
+        "$value": 0.25,
+        "$description": "OKLCH lightness of the night ground; the ladder is solved up from it (reel 26). House anchor (Beneath)."
+      },
+      "inkL": {
+        "$value": 0.95,
+        "$description": "OKLCH lightness of the night ink. House (Beneath)."
+      }
+    },
+    "shadow": {
+      "$description": "Two-layer shadow ladder, from reel 00's drawn values: edge 2/4 at 10%; a card (raised) 3/8 at 8%; a menu (top) 12/32 at 8%. Height n is zero-based: cell 0, raised 1, float 2, top 3.",
+      "edge": {
+        "y": {
+          "$type": "dimension",
+          "$value": {
+            "value": 2,
+            "unit": "px"
+          },
+          "$description": "Edge layer offset: draws a surface's edge."
+        },
+        "blur": {
+          "$type": "dimension",
+          "$value": {
+            "value": 4,
+            "unit": "px"
+          },
+          "$description": "Edge layer blur."
+        },
+        "alpha": {
+          "$type": "number",
+          "$value": 0.1,
+          "$description": "Edge layer alpha of the ink (reel 00: 10%)."
+        }
+      },
+      "lift": {
+        "y": {
+          "$type": "dimension",
+          "$value": {
+            "value": 1.5,
+            "unit": "px"
+          },
+          "$description": "Lift offset at height 0 (cell): half the card's 3 px, so raised lands on the reel's 3/8."
+        },
+        "ratio": {
+          "$type": "number",
+          "$value": 2,
+          "$description": "Each height falls twice as far as the one below: the reel's card 3 to menu 12 over two heights."
+        },
+        "blur": {
+          "$type": "number",
+          "$value": 2.6667,
+          "$description": "Blur as a multiple of the lift offset: 8/3, the reel's 3/8 and 12/32."
+        },
+        "alpha": {
+          "$type": "number",
+          "$value": 0.08,
+          "$description": "Lift alpha (reel 00: 8% at every height)."
+        },
+        "fall": {
+          "$type": "number",
+          "$value": 1,
+          "$description": "Alpha multiplier per height: the same alpha higher up, never darker (reel 00)."
+        }
+      }
+    },
+    "type": {
+      "$description": "Fluid type scale endpoints (Utopia method). Step s at width w = base(w) * ratio(w)^s.",
+      "baseMin": {
+        "$type": "dimension",
+        "$value": {
+          "value": 1,
+          "unit": "rem"
+        },
+        "$description": "Body size at the narrow endpoint."
+      },
+      "baseMax": {
+        "$type": "dimension",
+        "$value": {
+          "value": 1.125,
+          "unit": "rem"
+        },
+        "$description": "Body size at the wide endpoint."
+      },
+      "ratioMin": {
+        "$type": "number",
+        "$value": 1.2,
+        "$description": "Scale ratio at the narrow endpoint. Within [1.2, 1.25] so two steps down reads about two thirds (reel 35)."
+      },
+      "ratioMax": {
+        "$type": "number",
+        "$value": 1.25,
+        "$description": "Scale ratio at the wide endpoint."
+      },
+      "floor": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0.75,
+          "unit": "rem"
+        },
+        "$description": "No role is set under this size. House (bento)."
+      },
+      "leadingText": {
+        "$type": "number",
+        "$value": 1.6,
+        "$description": "Line height of reading roles (caption to lead). House (Beneath 1.65, bento 1.58)."
+      },
+      "leadingControl": {
+        "$type": "number",
+        "$value": 1.3,
+        "$description": "Line height inside controls. House (bento)."
+      },
+      "leadingHeadingFrom": {
+        "$type": "number",
+        "$value": 1.2,
+        "$description": "Line height of the smallest heading role (subhead)."
+      },
+      "leadingHeadingTo": {
+        "$type": "number",
+        "$value": 1,
+        "$description": "Line height of the largest role (display)."
+      },
+      "trackingHeadingFrom": {
+        "$type": "number",
+        "$value": -0.018,
+        "$description": "Letter spacing (em) of the smallest heading role."
+      },
+      "trackingHeadingTo": {
+        "$type": "number",
+        "$value": -0.03,
+        "$description": "Letter spacing (em) of the largest role."
+      },
+      "roles": {
+        "$description": "Type roles by scale step (reel 17: few sizes, each with a role).",
+        "caption": {
+          "$type": "number",
+          "$value": -2,
+          "$description": "Captions."
+        },
+        "small": {
+          "$type": "number",
+          "$value": -1,
+          "$description": "Small text, meta lines."
+        },
+        "body": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "Reading text."
+        },
+        "lead": {
+          "$type": "number",
+          "$value": 1,
+          "$description": "A lead paragraph."
+        },
+        "subhead": {
+          "$type": "number",
+          "$value": 2,
+          "$description": "The smallest heading."
+        },
+        "heading": {
+          "$type": "number",
+          "$value": 3,
+          "$description": "Section headings."
+        },
+        "title": {
+          "$type": "number",
+          "$value": 4,
+          "$description": "Page titles."
+        },
+        "display": {
+          "$type": "number",
+          "$value": 5,
+          "$description": "Display: the largest role."
+        }
+      },
+      "headingFrom": {
+        "$type": "number",
+        "$value": 2,
+        "$description": "The first heading step: from here leading and tracking tighten as the step grows."
+      }
+    },
+    "space": {
+      "base": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0.25,
+          "unit": "rem"
+        },
+        "$description": "The 4 px grid every gap is a multiple of (reel 25)."
+      },
+      "maxStep": {
+        "$type": "number",
+        "$value": 16,
+        "$description": "Space steps emitted: every multiple of the base from 1 to this."
+      },
+      "roles": {
+        "$description": "Space roles name a step, never a length. Inside a group stays nearer than around it: near < row < group (reels 12, 17, 25); each holder one step inside the one that holds it: pad.row < pad.card < pad.tile; a dialog even on every side (reel 08).",
+        "near": {
+          "$type": "number",
+          "$value": 1,
+          "$description": "A label to its value (reel 12: 4 px)."
+        },
+        "row": {
+          "$type": "number",
+          "$value": 2,
+          "$description": "One row to the next (reel 12: 8 px or more)."
+        },
+        "gutter": {
+          "$type": "number",
+          "$value": 3,
+          "$description": "Between tiles on a sheet."
+        },
+        "group": {
+          "$type": "number",
+          "$value": 5,
+          "$description": "One group to the next: more space between groups than within (reel 17: 20 px)."
+        },
+        "pad": {
+          "row": {
+            "$type": "number",
+            "$value": 3,
+            "$description": "Inline edge a table head, its rows and its pager share."
+          },
+          "card": {
+            "$type": "number",
+            "$value": 4,
+            "$description": "Inset of a card (reel 12: 16 px)."
+          },
+          "tile": {
+            "$type": "number",
+            "$value": 5,
+            "$description": "Inset of a tile, the outermost holder."
+          },
+          "dialog": {
+            "$type": "number",
+            "$value": 6,
+            "$description": "A dialog, even on every side (reel 08: 24 px)."
+          }
+        }
+      }
+    }
+  },
+  "contrast": {
+    "$type": "number",
+    "text": {
+      "$value": 4.5,
+      "$description": "Least contrast of a word on what it stands on, judged as it lands (WCAG 1.4.3).",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["07", "12", "28", "43"],
+          "basis": "standard"
+        }
+      }
+    },
+    "large": {
+      "$value": 3,
+      "$description": "Least contrast of large text: 24 px, or 18.66 px at weight 600 (WCAG 1.4.3).",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["28", "43"],
+          "basis": "standard"
+        }
+      }
+    },
+    "nonText": {
+      "$value": 3,
+      "$description": "Least contrast of a field's edge, a meaningful mark, a focus ring (WCAG 1.4.11). Faint ink never sets a word.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["12", "43"],
+          "basis": "standard"
+        }
+      }
+    },
+    "line": {
+      "$value": 1.3,
+      "$description": "Contrast of a divider between rows: present, quiet.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["04"],
+          "basis": "house"
+        }
+      }
+    },
+    "well": {
+      "$value": 1.08,
+      "$description": "The least step at which an area reads as separate; sizes the night ladder and the well.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["26"],
+          "basis": "house"
+        }
+      }
+    }
+  },
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "press": {
+        "$value": {
+          "value": 100,
+          "unit": "ms"
+        },
+        "$description": "The press is answered on the control within this (Nielsen's 0.1 s).",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["27", "44"],
+            "basis": "reel"
+          }
+        }
+      },
+      "hover": {
+        "$value": {
+          "value": 200,
+          "unit": "ms"
+        },
+        "$description": "Hover and small state changes; the floor of a control's 200-300 ms band.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["40"],
+            "basis": "reel"
+          }
+        }
+      },
+      "swap": {
+        "$value": {
+          "value": 240,
+          "unit": "ms"
+        },
+        "$description": "A control's answer: an icon swap, a toggle, a tab.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["40"],
+            "basis": "reel"
+          }
+        }
+      },
+      "exit": {
+        "$value": {
+          "value": 300,
+          "unit": "ms"
+        },
+        "$description": "Leaving: quicker than arriving, inside the band.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["40"],
+            "basis": "reel"
+          }
+        }
+      },
+      "enter": {
+        "$value": {
+          "value": 480,
+          "unit": "ms"
+        },
+        "$description": "An arrival; also the cap on a group's start delay.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["40"],
+            "basis": "house"
+          }
+        }
+      },
+      "scene": {
+        "$value": {
+          "value": 720,
+          "unit": "ms"
+        },
+        "$description": "A camera move, a count-up, a headline rise.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["40"],
+            "basis": "house",
+            "source": "Beneath hig-audit M1"
+          }
+        }
+      },
+      "spin": {
+        "$value": {
+          "value": 1000,
+          "unit": "ms"
+        },
+        "$description": "One spinner turn.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "house",
+            "source": "Beneath hig-audit M1"
+          }
+        }
+      },
+      "loop": {
+        "$value": {
+          "value": 2600,
+          "unit": "ms"
+        },
+        "$description": "The one period of every breathing loop.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["40"],
+            "basis": "house",
+            "source": "Beneath hig-audit M1"
+          }
+        }
+      }
+    },
+    "loader": {
+      "$type": "duration",
+      "delay": {
+        "$value": {
+          "value": 300,
+          "unit": "ms"
+        },
+        "$description": "No loader for a shorter wait: keep the label, the last answer, the frame. aria-busy at once anyway.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["32", "34"],
+            "basis": "reel"
+          }
+        }
+      },
+      "hold": {
+        "$value": {
+          "value": 500,
+          "unit": "ms"
+        },
+        "$description": "A shown loader stays at least this long, so it never blinks.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["32", "44"],
+            "basis": "reel"
+          }
+        }
+      }
+    },
+    "stagger": {
+      "step": {
+        "$type": "duration",
+        "$value": {
+          "value": 45,
+          "unit": "ms"
+        },
+        "$description": "Between the items of a group; item i starts at min(i * step, cap).",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["40"],
+            "basis": "reel"
+          }
+        }
+      }
+    },
+    "ease": {
+      "$type": "cubicBezier",
+      "out": {
+        "$value": [0.22, 1, 0.36, 1],
+        "$description": "Every arrival and answer (ease-out quint). No overshoot: a data mark never passes its value (house, bento-lab DELIGHT).",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["40"],
+            "basis": "reel"
+          }
+        }
+      },
+      "inOut": {
+        "$value": [0.65, 0, 0.35, 1],
+        "$description": "Breathing loops only.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["40"],
+            "basis": "reel"
+          }
+        }
+      },
+      "linear": {
+        "$value": [0, 0, 1, 1],
+        "$description": "Scroll-driven, rotation and instant changes only.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["40"],
+            "basis": "reel"
+          }
+        }
+      }
+    },
+    "press": {
+      "$type": "number",
+      "scale": {
+        "$value": 0.96,
+        "$description": "How far a pressed control sinks; never under 0.95.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["27", "44"],
+            "basis": "house"
+          }
+        }
+      },
+      "layer": {
+        "$value": 0.1,
+        "$description": "Share of the control's own ink laid over it while pressed: the press shown without movement.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["44"],
+            "basis": "house"
+          }
+        }
+      }
+    }
+  },
+  "size": {
+    "$type": "dimension",
+    "tap": {
+      "$value": {
+        "value": 2.75,
+        "unit": "rem"
+      },
+      "$description": "Least hit area under a coarse pointer (44 px at 16 px/rem; grows with the reader's text size). The glyph stays small.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["12", "42"],
+          "basis": "standard"
+        }
+      }
+    },
+    "control": {
+      "dense": {
+        "$value": {
+          "value": 2,
+          "unit": "rem"
+        },
+        "$description": "A dense control's drawn height; it always carries the tap expander.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["42"],
+            "basis": "house"
+          }
+        }
+      },
+      "padInline": {
+        "$value": {
+          "value": 1.25,
+          "unit": "rem"
+        },
+        "$description": "Inline padding of a control's label side.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "house",
+            "source": "Beneath hig-audit §3.4"
+          }
+        }
+      },
+      "padInlineDense": {
+        "$value": {
+          "value": 0.75,
+          "unit": "rem"
+        },
+        "$description": "Inline padding of a dense control.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "house",
+            "source": "Beneath hig-audit §3.4"
+          }
+        }
+      },
+      "gap": {
+        "$value": {
+          "value": 0.5,
+          "unit": "rem"
+        },
+        "$description": "Icon to label inside a control.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "house",
+            "source": "Beneath hig-audit §3.4"
+          }
+        }
+      }
+    },
+    "icon": {
+      "default": {
+        "$value": {
+          "value": 1,
+          "unit": "rem"
+        },
+        "$description": "Icon beside a label.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["37", "42"],
+            "basis": "house"
+          }
+        }
+      },
+      "small": {
+        "$value": {
+          "value": 0.875,
+          "unit": "rem"
+        },
+        "$description": "Icon beside a caption.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["37"],
+            "basis": "house"
+          }
+        }
+      },
+      "stroke": {
+        "$type": "number",
+        "$value": 1.75,
+        "$description": "One stroke width for every icon.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["37"],
+            "basis": "house"
+          }
+        }
+      },
+      "opticalMin": {
+        "$value": {
+          "value": 0.5,
+          "unit": "px"
+        },
+        "$description": "An optical-centre shift under this is not drawn; above it the glyph stands on its ink centroid.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["37"],
+            "basis": "house"
+          }
+        }
+      },
+      "opticalInset": {
+        "$value": {
+          "value": 2,
+          "unit": "px"
+        },
+        "$description": "The icon side of a control pads this much less than the label side, so the pair reads centred.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["37"],
+            "basis": "house",
+            "source": "Beneath surface-depth.md, Optical pair"
+          }
+        }
+      }
+    },
+    "focus": {
+      "width": {
+        "$value": {
+          "value": 2,
+          "unit": "px"
+        },
+        "$description": "Focus ring width (WCAG 2.4.13: at least 2 px).",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "standard",
+            "source": "WCAG 2.4.13; Beneath hig-audit §3.4"
+          }
+        }
+      },
+      "offset": {
+        "$value": {
+          "value": 3,
+          "unit": "px"
+        },
+        "$description": "Focus ring offset; inward (negative width) where the box clips.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["22"],
+            "basis": "house",
+            "source": "Beneath hig-audit §3.4: 2 px ring, 3 px offset; inward where the box clips (reel 22)"
+          }
+        }
+      }
+    },
+    "input": {
+      "text": {
+        "$value": {
+          "value": 1,
+          "unit": "rem"
+        },
+        "$description": "Least size of typed text under a coarse pointer (iOS zooms under 16 px).",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "standard",
+            "source": "iOS Safari zooms a focused field set under 16 px (bento-lab REEL-PASS P328)"
+          }
+        }
+      }
+    }
+  },
+  "radius": {
+    "$type": "dimension",
+    "$description": "One radius family (reel 29). card and tile are derived: radius.field + their padding, so a field inside them is concentric (reels 12, 38). Nested elsewhere: max(chip, outer - inset); a pill once it reaches half the height.",
+    "mark": {
+      "$value": {
+        "value": 0.125,
+        "unit": "rem"
+      },
+      "$description": "Data marks.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["29"],
+          "basis": "house"
+        }
+      }
+    },
+    "chip": {
+      "$value": {
+        "value": 0.25,
+        "unit": "rem"
+      },
+      "$description": "Chips; and the floor of every nested radius.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["29", "38"],
+          "basis": "house"
+        }
+      }
+    },
+    "field": {
+      "$value": {
+        "value": 0.5,
+        "unit": "rem"
+      },
+      "$description": "Fields, and the innermost corner the holders are derived from (reel 29: the contents of a card).",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["12", "29"],
+          "basis": "reel"
+        }
+      }
+    },
+    "pill": {
+      "$value": {
+        "value": 9999,
+        "unit": "px"
+      },
+      "$description": "Fully round ends.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["38", "41"],
+          "basis": "house"
+        }
+      }
+    }
+  },
+  "layout": {
+    "measure": {
+      "$type": "number",
+      "text": {
+        "$value": 66,
+        "$description": "Reading measure in characters.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "house",
+            "source": "Beneath hig-audit §3.1 measures"
+          }
+        }
+      },
+      "tight": {
+        "$value": 46,
+        "$description": "Tight measure in characters.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "house",
+            "source": "Beneath hig-audit §3.1 measures"
+          }
+        }
+      },
+      "narrow": {
+        "$value": 34,
+        "$description": "Narrow measure in characters.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["23"],
+            "basis": "house",
+            "source": "Beneath hig-audit §3.1; a cut name keeps half of it (reel 23)"
+          }
+        }
+      },
+      "advance": {
+        "$value": 0.45,
+        "$description": "Average character advance of the sans face, in em; converts a measure in characters to a width. Face-specific: a brand seed sets it.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["41"],
+            "basis": "house",
+            "source": "measured on the brand face"
+          }
+        }
+      }
+    },
+    "breakpoint": {
+      "$type": "dimension",
+      "thumb": {
+        "$value": {
+          "value": 40,
+          "unit": "rem"
+        },
+        "$description": "Under this width the frequent act sits at the bottom in thumb reach; rare acts may stay top.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["09"],
+            "basis": "house"
+          }
+        }
+      },
+      "desk": {
+        "$value": {
+          "value": 64,
+          "unit": "rem"
+        },
+        "$description": "Desk layouts from this width.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "house",
+            "source": "bento-lab desktop min-width"
+          }
+        }
+      }
+    },
+    "viewport": {
+      "$type": "dimension",
+      "fluidMin": {
+        "$value": {
+          "value": 22.5,
+          "unit": "rem"
+        },
+        "$description": "Narrow endpoint of fluid type (360 px): the smallest common phone.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["06", "17"],
+            "basis": "house"
+          }
+        }
+      },
+      "fluidMax": {
+        "$value": {
+          "value": 90,
+          "unit": "rem"
+        },
+        "$description": "Wide endpoint of fluid type (1440 px).",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["17"],
+            "basis": "house"
+          }
+        }
+      }
+    },
+    "aspect": {
+      "picture": {
+        "$type": "number",
+        "$value": 1.3333,
+        "$description": "A card's picture, width over height: picture first, nearly square (reel 36); 4:3 in the house.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["36"],
+            "basis": "house",
+            "source": "Beneath edges.md E8"
+          }
+        }
+      }
+    }
+  },
+  "z": {
+    "$type": "number",
+    "$description": "Layers follow the height ladder: ground < cell < raised < float < top (reels 00, 26).",
+    "raised": {
+      "$value": 1,
+      "$description": "A raised surface over its neighbours.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["26"],
+          "basis": "house"
+        }
+      }
+    },
+    "shield": {
+      "$value": 10,
+      "$description": "A cover over a map or a picture; the controls it covers stand at shield + 1.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["42"],
+          "basis": "house"
+        }
+      }
+    },
+    "float": {
+      "$value": 20,
+      "$description": "What is held over the page: held bars, the phone's bottom bar.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["09", "26"],
+          "basis": "house"
+        }
+      }
+    },
+    "top": {
+      "$value": 30,
+      "$description": "What opens over the interface: dialogs, sheets, menus, popovers, toasts.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["26"],
+          "basis": "house"
+        }
+      }
+    }
+  },
+  "opacity": {
+    "$type": "number",
+    "disabled": {
+      "$value": 0.5,
+      "$description": "Only a control that truly cannot run. Work in flight stays at full strength (busy, never disabled).",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["27"],
+          "basis": "house"
+        }
+      }
+    },
+    "outline": {
+      "$value": 0.1,
+      "$description": "Share of the veil around a picture: black by day, white by night.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": [],
+          "basis": "house",
+          "source": "Beneath surface-depth.md, imagery outline"
+        }
+      }
+    }
+  },
+  "state": {
+    "$type": "number",
+    "tint": {
+      "$value": 0.12,
+      "$description": "Share of a role's mark behind a lit (selected or hovered) row or chip.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["26", "43"],
+          "basis": "house"
+        }
+      }
+    },
+    "alertTint": {
+      "$value": 0.1,
+      "$description": "Share of the danger mark behind an alert surface.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": [],
+          "basis": "house",
+          "source": "Beneath bento.css --bo-tint-alert"
+        }
+      }
+    }
+  },
+  "image": {
+    "halo": {
+      "ratio": {
+        "$type": "number",
+        "$value": 0.125,
+        "$description": "Ring width around words on a picture, in em: max(min, ratio * 1em). A ring, never a blur glow.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["28"],
+            "basis": "house"
+          }
+        }
+      },
+      "min": {
+        "$type": "dimension",
+        "$value": {
+          "value": 1,
+          "unit": "px"
+        },
+        "$description": "Least ring width.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["28"],
+            "basis": "house"
+          }
+        }
+      },
+      "soft": {
+        "$type": "number",
+        "$value": 0.3,
+        "$description": "Blur of the one soft ring layer, in em.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["28"],
+            "basis": "house"
+          }
+        }
+      }
+    }
+  },
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "sans": {
+        "$value": [
+          "system-ui",
+          "-apple-system",
+          "Segoe UI",
+          "Roboto",
+          "Noto Sans",
+          "Noto Sans Hebrew",
+          "Arial",
+          "sans-serif"
+        ],
+        "$description": "Interface and reading face. A brand seed sets it.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "house"
+          }
+        }
+      },
+      "mono": {
+        "$value": ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
+        "$description": "Ids and code; an id titles a row only for operators.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["01"],
+            "basis": "house"
+          }
+        }
+      }
+    },
+    "weight": {
+      "$type": "fontWeight",
+      "text": {
+        "$value": 400,
+        "$description": "Reading text.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "house",
+            "source": "Beneath globals: three weights, 400/500/600"
+          }
+        }
+      },
+      "control": {
+        "$value": 500,
+        "$description": "Control labels; a name told apart by weight in a card.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["36"],
+            "basis": "house",
+            "source": "Beneath globals: three weights, 400/500/600"
+          }
+        }
+      },
+      "heading": {
+        "$value": 600,
+        "$description": "Headings; a sum's total (only the total is bold).",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": ["30"],
+            "basis": "house",
+            "source": "Beneath globals: three weights, 400/500/600"
+          }
+        }
+      }
+    }
+  },
+  "type": {
+    "figurePart": {
+      "$type": "number",
+      "$value": 2,
+      "$description": "Steps a figure's unit or denominator stands under its value: same ink and weight, same line; about two thirds at a ratio of 1.2-1.25.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": ["35"],
+          "basis": "reel"
+        }
+      }
+    }
+  }
+}

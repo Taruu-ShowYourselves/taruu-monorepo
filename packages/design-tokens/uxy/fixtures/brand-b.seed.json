@@ -1,0 +1,15 @@
+{
+  "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
+  "$description": "Test fixture (acceptance B1): a second brand with a warm ink, a hard accent (orange) and a darker night ground. Derive must hold every invariant for it too.",
+  "seed": {
+    "color": {
+      "ink": { "$type": "color", "$value": { "colorSpace": "oklch", "components": [0.18, 0.03, 55] }, "$description": "Warm brown ink." },
+      "ground": { "$type": "color", "$value": { "colorSpace": "oklch", "components": [0.95, 0.015, 80] }, "$description": "Warm paper ground." },
+      "accent": { "$type": "color", "$value": { "colorSpace": "oklch", "components": [0.72, 0.17, 55] }, "$description": "Orange: fails 4.5:1 with white as given." },
+      "danger": { "$type": "color", "$value": { "colorSpace": "oklch", "components": [0.63, 0.2, 25] }, "$description": "Red." }
+    },
+    "night": {
+      "groundL": { "$type": "number", "$value": 0.2, "$description": "A darker night." }
+    }
+  }
+}
