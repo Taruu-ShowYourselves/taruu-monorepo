@@ -282,6 +282,19 @@
           }
         }
       }
+    },
+    "hue": {
+      "$description": "Hue reserve (reels 39, 43; bento-lab): every seed colour with chroma at or above minChroma reserves its hue ± reserve; danger moves out of the accent's reserve, so a destructive act never wears the accent's hue.",
+      "reserve": {
+        "$type": "number",
+        "$value": 15,
+        "$description": "Degrees each colourful seed reserves on either side of its hue."
+      },
+      "minChroma": {
+        "$type": "number",
+        "$value": 0.04,
+        "$description": "Below this chroma a colour is a near-neutral and reserves nothing."
+      }
     }
   },
   "contrast": {
