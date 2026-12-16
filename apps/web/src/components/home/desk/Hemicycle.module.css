@@ -1,7 +1,9 @@
 /*
  * The hemicycle (docs/HOME_VOTE_DESK.md §4): one dot per seat, filled in
- * its tone (Tones.module.css). The fill eases seat by seat from the start
- * side, so a reveal sweeps the chamber; reduced motion fills at once.
+ * its tone (Tones.module.css). A seat changing tone is a swap; the fill
+ * eases seat by seat from the start side, the sweep one scene long whatever
+ * the seat count (`--seats`, set on the chamber), so a reveal sweeps a
+ * Knesset as it sweeps a council; reduced motion fills at once.
  */
 
 .hemicycle,
@@ -12,14 +14,14 @@
 }
 
 .seat {
-  fill: var(--tone, var(--desk-veiled, var(--np-paper-edge)));
-  transition: fill var(--np-dur-reveal) var(--np-ease-reveal);
-  transition-delay: calc(var(--seat) * 5ms);
+  fill: var(--tone, var(--uxy-color-line-subtle));
+  transition: fill var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out);
+  transition-delay: calc(var(--seat) * var(--uxy-motion-duration-scene) / var(--seats));
 }
 
 .seat[data-tone='absent'] {
   fill: transparent;
-  stroke: var(--ground-line, var(--np-paper-edge));
+  stroke: var(--ground-line, var(--uxy-color-line-subtle));
   stroke-width: 0.008;
 }
 

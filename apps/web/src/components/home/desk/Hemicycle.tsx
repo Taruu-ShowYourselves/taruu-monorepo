@@ -54,7 +54,9 @@ export function Hemicycle({
       viewBox={`${-1 - PAD} ${-1 - PAD} ${2 + 2 * PAD} ${1 + 2 * PAD}`}
       role="img"
       aria-label={label}
-      style={glimmer ? GLIMMER_VARS : undefined}
+      style={
+        { '--seats': layout.seats.length, ...(glimmer ? GLIMMER_VARS : null) } as CSSProperties
+      }
     >
       {layout.seats.map((seat, index) => (
         <circle

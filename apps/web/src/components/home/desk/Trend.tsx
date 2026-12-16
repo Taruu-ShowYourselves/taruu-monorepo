@@ -7,6 +7,8 @@
  */
 import { GLIMMER_VARS } from './glimmer';
 import glimmerStyles from './Glimmer.module.css';
+import { toneOf } from './tones';
+import palette from './Tones.module.css';
 import styles from './Trend.module.css';
 
 interface TrendProps {
@@ -51,7 +53,13 @@ export function Trend({ points, rtl, revealed, aria, className, glimmer = false 
       style={glimmer ? GLIMMER_VARS : undefined}
     >
       <line className={styles.mid} x1="0" x2={WIDTH} y1={HEIGHT / 2} y2={HEIGHT / 2} />
-      <g className={glimmer ? `${styles.trace} ${glimmerStyles.glimmer}` : styles.trace}>
+      {/* The first option's tone, the veil's until the visitor answers. */}
+      <g
+        className={[styles.trace, palette.tone, glimmer ? glimmerStyles.glimmer : null]
+          .filter(Boolean)
+          .join(' ')}
+        data-tone={revealed ? toneOf(0) : 'veiled'}
+      >
         <polyline className={styles.line} points={line} />
         {/* A zero-length run with round caps: a dot the stretched chart never squashes. */}
         {glimmer && points.length > 0 ? <path className={styles.head} d={head} /> : null}
