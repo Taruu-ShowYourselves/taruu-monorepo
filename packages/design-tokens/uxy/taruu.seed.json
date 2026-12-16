@@ -1,26 +1,38 @@
 {
   "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
-  "$description": "Taruu's product seed (docs/DESIGN_TOKENS.md §7, §11): the press palette and faces over the house seed. Build: pnpm --filter @sync/design-tokens tokens -- --seed uxy/taruu.seed.json --out products/taruu.",
+  "$description": "Taruu's product seed (docs/DESIGN_TOKENS.md §7, §11): the press palette and faces over the house seed. Build: pnpm --filter @sync/design-tokens tokens:taruu.",
   "seed": {
     "color": {
       "ink": {
         "$type": "color",
-        "$value": { "colorSpace": "oklch", "components": [0.2094, 0.0042, 84.59] },
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.2094, 0.0042, 84.59]
+        },
         "$description": "The press ink (#191816), a warm black."
       },
       "paper": {
         "$type": "color",
-        "$value": { "colorSpace": "oklch", "components": [0.9938, 0.0013, 106.42] },
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.9938, 0.0013, 106.42]
+        },
         "$description": "The press paper (#FDFDFC): the sheet a card is printed on."
       },
       "ground": {
         "$type": "color",
-        "$value": { "colorSpace": "oklch", "components": [0.94, 0.0083, 91.49] },
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.94, 0.0083, 91.49]
+        },
         "$description": "The desk the sheets lie on (#EDEBE5)."
       },
       "accent": {
         "$type": "color",
-        "$value": { "colorSpace": "oklch", "components": [0.5904, 0.2135, 30.25] },
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.5904, 0.2135, 30.25]
+        },
         "$description": "The press spot red (#E0301E): Taruu's one accent (owner, 2026-12-16). Derive solves its ink to 4.5:1."
       }
     },
@@ -64,7 +76,22 @@
       "display": {
         "$value": ["Heebo", "Noto Sans Hebrew", "Arial", "sans-serif"],
         "$description": "Taruu's heading face, set from the subhead role up.",
-        "$extensions": { "il.co.taruu.uxy": { "reels": [], "basis": "taruu" } }
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "taruu"
+          }
+        }
+      },
+      "meta": {
+        "$value": ["IBM Plex Sans Hebrew", "Assistant", "Noto Sans Hebrew", "Arial", "sans-serif"],
+        "$description": "Taruu's meta face: kickers, labels and figures. The web binds the loaded face over it.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "taruu"
+          }
+        }
       }
     },
     "weight": {
@@ -72,6 +99,61 @@
         "$type": "fontWeight",
         "$value": 700,
         "$description": "Press headings are set bold."
+      },
+      "display": {
+        "$type": "fontWeight",
+        "$value": 800,
+        "$description": "The display role is set extrabold, a step over the headings.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "taruu"
+          }
+        }
+      }
+    }
+  },
+  "layout": {
+    "page": {
+      "$type": "dimension",
+      "max": {
+        "$value": {
+          "value": 100,
+          "unit": "rem"
+        },
+        "$description": "The page's measure: the widest a sheet, the hero and the desk run (1600 px).",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "taruu"
+          }
+        }
+      },
+      "gutterMin": {
+        "$value": {
+          "value": 1.5,
+          "unit": "rem"
+        },
+        "$description": "The page gutter on a phone; it grows with the viewport to gutterMax.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "taruu"
+          }
+        }
+      },
+      "gutterMax": {
+        "$value": {
+          "value": 4,
+          "unit": "rem"
+        },
+        "$description": "The page gutter at its widest.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "taruu"
+          }
+        }
       }
     }
   }

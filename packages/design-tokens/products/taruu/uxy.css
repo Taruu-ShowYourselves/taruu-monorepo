@@ -62,12 +62,16 @@
   --uxy-contrast-well: 1.08;
   /* Taruu's heading face, set from the subhead role up. */
   --uxy-font-family-display: "Heebo", "Noto Sans Hebrew", "Arial", sans-serif;
+  /* Taruu's meta face: kickers, labels and figures. The web binds the loaded face over it. */
+  --uxy-font-family-meta: "IBM Plex Sans Hebrew", "Assistant", "Noto Sans Hebrew", "Arial", sans-serif;
   /* Ids and code; an id titles a row only for operators. */
   --uxy-font-family-mono: ui-monospace, "SFMono-Regular", "Menlo", "Consolas", monospace;
   /* Taruu's reading and interface face. The web binds the loaded face over it (next/font renames the family). */
   --uxy-font-family-sans: "Assistant", "Noto Sans Hebrew", "Arial", sans-serif;
   /* Control labels; a name told apart by weight in a card. */
   --uxy-font-weight-control: 500;
+  /* The display role is set extrabold, a step over the headings. */
+  --uxy-font-weight-display: 800;
   /* Press headings are set bold. */
   --uxy-font-weight-heading: 700;
   /* Reading text. */
@@ -94,6 +98,12 @@
   --uxy-layout-measure-text: 66;
   /* Tight measure in characters. */
   --uxy-layout-measure-tight: 46;
+  /* The page gutter at its widest. */
+  --uxy-layout-page-gutter-max: 4rem;
+  /* The page gutter on a phone; it grows with the viewport to gutterMax. */
+  --uxy-layout-page-gutter-min: 1.5rem;
+  /* The page's measure: the widest a sheet, the hero and the desk run (1600 px). */
+  --uxy-layout-page-max: 100rem;
   /* Wide endpoint of fluid type (1440 px). */
   --uxy-layout-viewport-fluid-max: 90rem;
   /* Narrow endpoint of fluid type (360 px): the smallest common phone. */

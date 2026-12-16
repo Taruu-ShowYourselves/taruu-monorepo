@@ -56,26 +56,39 @@ export type CtaTone = 'primary' | 'secondary' | 'spot';
 interface CtaProps {
   readonly href: string;
   readonly tone?: CtaTone;
-  /** A trailing arrow, for an action that goes somewhere next; not for every button. */
-  readonly onward?: boolean;
+  /**
+   * A trailing arrow, for an action that goes somewhere next; not for every
+   * button. `'down'` points it down the page, for an action that goes to a
+   * place further down this one.
+   */
+  readonly onward?: boolean | 'down';
   readonly external?: boolean;
+  readonly className?: string;
   readonly children: ReactNode;
 }
 
 /** An action that goes somewhere: the kit's link button. */
-export function Cta({ href, tone = 'primary', onward = false, external = false, children }: CtaProps) {
+export function Cta({
+  href,
+  tone = 'primary',
+  onward = false,
+  external = false,
+  className,
+  children,
+}: CtaProps) {
   const body = (
     <>
       {children}
-      {onward ? <Arrow /> : null}
+      {onward === false ? null : <Arrow className={onward === 'down' ? styles.arrowDown : undefined} />}
     </>
   );
+  const classes = className ? `${styles.cta} ${className}` : styles.cta;
   return external ? (
-    <a href={href} className={styles.cta} data-tone={tone} target="_blank" rel="noopener noreferrer">
+    <a href={href} className={classes} data-tone={tone} target="_blank" rel="noopener noreferrer">
       {body}
     </a>
   ) : (
-    <Link href={href} className={styles.cta} data-tone={tone}>
+    <Link href={href} className={classes} data-tone={tone}>
       {body}
     </Link>
   );

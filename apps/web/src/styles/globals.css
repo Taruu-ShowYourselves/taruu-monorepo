@@ -3,8 +3,23 @@
  * Hebrew RTL-first design
  */
 
+/* Taruu's Uxy set (docs/DESIGN_TOKENS.md §11): the tokens every migrated
+ * stylesheet names. The legacy tokens load beside it until the ratchet
+ * (src/styles/uxy-guard.test.ts) reaches 0. */
+@import '@sync/design-tokens/taruu/uxy.css';
 @import './tokens.css';
 @import './tailwind.css';
+
+/* next/font renames a family and exposes the loaded face on <html>
+ * (`--font-assistant`, `--font-heebo`, `--font-plex-hebrew`): bind those over the set's stacks
+ * (§11.2). `html:root` outranks the set's `:root` and `[data-theme]` blocks
+ * whatever the order; the seed's family and Hebrew stack stay the fallback. */
+html:root {
+  --uxy-font-family-sans: var(--font-assistant, 'Assistant'), 'Noto Sans Hebrew', Arial, sans-serif;
+  --uxy-font-family-display: var(--font-heebo, 'Heebo'), 'Noto Sans Hebrew', Arial, sans-serif;
+  --uxy-font-family-meta: var(--font-plex-hebrew, 'IBM Plex Sans Hebrew'), var(--font-assistant, 'Assistant'),
+    'Noto Sans Hebrew', Arial, sans-serif;
+}
 
 /* Element resets and base type live in @layer base so that Tailwind's
  * utilities - @layer utilities, declared after base in tailwind.css - can win

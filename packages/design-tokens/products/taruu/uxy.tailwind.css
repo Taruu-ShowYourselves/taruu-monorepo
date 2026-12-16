@@ -29,9 +29,11 @@
   --color-text-primary: var(--uxy-color-text-primary);
   --color-text-secondary: var(--uxy-color-text-secondary);
   --font-display: var(--uxy-font-family-display);
+  --font-meta: var(--uxy-font-family-meta);
   --font-mono: var(--uxy-font-family-mono);
   --font-sans: var(--uxy-font-family-sans);
   --font-weight-control: var(--uxy-font-weight-control);
+  --font-weight-display: var(--uxy-font-weight-display);
   --font-weight-heading: var(--uxy-font-weight-heading);
   --font-weight-text: var(--uxy-font-weight-text);
   --breakpoint-desk: 64rem;

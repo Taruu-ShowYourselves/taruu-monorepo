@@ -3,7 +3,8 @@ import 'server-only';
  * The home's hero (docs/HOME_VOTE_DESK.md §2 Hero): one ink tile over the
  * vote desk, in its measure and an opening's height. At the reading side's
  * start the paper's reminder (`OPENING_COPY`) under the masthead's tagline,
- * its stress in the press accent, and one action down to the ballot; beside
+ * its stress in the accent, and one action down to the ballot (its arrow
+ * pointing there); beside
  * it the two leading open ballots seated live in their chambers
  * (`HeroLive`), and the votes coming in along the foot. The page's one h1 is
  * the desk's question, so the reminder is an h2 set as display.
@@ -46,13 +47,17 @@ export function OpeningHero({ locale }: { readonly locale: Locale }) {
   return (
     <Sheet composition="solo" height="opening" label={t.kicker} className={styles.sheet}>
       <Tile area="main" kind="ink" mark={1} className={palette.ink}>
-        <div className={styles.layout}>
+        {/* A night region (docs/DESIGN_TOKENS.md §11.2): its Uxy colour
+            roles resolve to the night set, the ink's own black. */}
+        <div className={styles.layout} data-theme="dark">
           <div className={styles.copy}>
-            <Kicker>{t.kicker}</Kicker>
-            <Display as="h2">{stressed(t.headline)}</Display>
-            <Lede>{t.standfirst}</Lede>
+            <Kicker className={styles.kicker}>{t.kicker}</Kicker>
+            <Display as="h2" className={styles.display}>
+              {stressed(t.headline)}
+            </Display>
+            <Lede className={styles.lede}>{t.standfirst}</Lede>
             <Actions>
-              <Cta href={`#${DESK_QUESTION_ID}`} tone="spot">
+              <Cta href={`#${DESK_QUESTION_ID}`} tone="spot" onward="down" className={styles.cta}>
                 {t.cta}
               </Cta>
             </Actions>

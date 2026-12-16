@@ -57,6 +57,13 @@ module.exports = {
             "Arial",
             "sans-serif"
           ],
+          "meta": [
+            "IBM Plex Sans Hebrew",
+            "Assistant",
+            "Noto Sans Hebrew",
+            "Arial",
+            "sans-serif"
+          ],
           "mono": [
             "ui-monospace",
             "SFMono-Regular",
@@ -73,6 +80,7 @@ module.exports = {
         },
         "weight": {
           "control": 500,
+          "display": 800,
           "heading": 700,
           "text": 400
         }
@@ -98,6 +106,11 @@ module.exports = {
           "narrow": 34,
           "text": 66,
           "tight": 46
+        },
+        "page": {
+          "gutterMax": 64,
+          "gutterMin": 24,
+          "max": 1600
         },
         "viewport": {
           "fluidMax": 1440,
@@ -363,6 +376,13 @@ module.exports = {
             "Arial",
             "sans-serif"
           ],
+          "meta": [
+            "IBM Plex Sans Hebrew",
+            "Assistant",
+            "Noto Sans Hebrew",
+            "Arial",
+            "sans-serif"
+          ],
           "mono": [
             "ui-monospace",
             "SFMono-Regular",
@@ -379,6 +399,7 @@ module.exports = {
         },
         "weight": {
           "control": 500,
+          "display": 800,
           "heading": 700,
           "text": 400
         }
@@ -404,6 +425,11 @@ module.exports = {
           "narrow": 34,
           "text": 66,
           "tight": 46
+        },
+        "page": {
+          "gutterMax": 64,
+          "gutterMin": 24,
+          "max": 1600
         },
         "viewport": {
           "fluidMax": 1440,
@@ -671,6 +697,13 @@ module.exports = {
             "Arial",
             "sans-serif"
           ],
+          "meta": [
+            "IBM Plex Sans Hebrew",
+            "Assistant",
+            "Noto Sans Hebrew",
+            "Arial",
+            "sans-serif"
+          ],
           "mono": [
             "ui-monospace",
             "SFMono-Regular",
@@ -687,6 +720,7 @@ module.exports = {
         },
         "weight": {
           "control": 500,
+          "display": 800,
           "heading": 700,
           "text": 400
         }
@@ -712,6 +746,11 @@ module.exports = {
           "narrow": 34,
           "text": 66,
           "tight": 46
+        },
+        "page": {
+          "gutterMax": 64,
+          "gutterMin": 24,
+          "max": 1600
         },
         "viewport": {
           "fluidMax": 1440,
@@ -977,6 +1016,13 @@ module.exports = {
             "Arial",
             "sans-serif"
           ],
+          "meta": [
+            "IBM Plex Sans Hebrew",
+            "Assistant",
+            "Noto Sans Hebrew",
+            "Arial",
+            "sans-serif"
+          ],
           "mono": [
             "ui-monospace",
             "SFMono-Regular",
@@ -993,6 +1039,7 @@ module.exports = {
         },
         "weight": {
           "control": 500,
+          "display": 800,
           "heading": 700,
           "text": 400
         }
@@ -1018,6 +1065,11 @@ module.exports = {
           "narrow": 34,
           "text": 66,
           "tight": 46
+        },
+        "page": {
+          "gutterMax": 64,
+          "gutterMin": 24,
+          "max": 1600
         },
         "viewport": {
           "fluidMax": 1440,

@@ -61,9 +61,11 @@ export interface Tokens {
   "contrast.text": Number;
   "contrast.well": Number;
   "font.family.display": FontFamily;
+  "font.family.meta": FontFamily;
   "font.family.mono": FontFamily;
   "font.family.sans": FontFamily;
   "font.weight.control": FontWeight;
+  "font.weight.display": FontWeight;
   "font.weight.heading": FontWeight;
   "font.weight.text": FontWeight;
   "image.halo.min": Dimension;
@@ -77,6 +79,9 @@ export interface Tokens {
   "layout.measure.narrow": Number;
   "layout.measure.text": Number;
   "layout.measure.tight": Number;
+  "layout.page.gutterMax": Dimension;
+  "layout.page.gutterMin": Dimension;
+  "layout.page.max": Dimension;
   "layout.viewport.fluidMax": Dimension;
   "layout.viewport.fluidMin": Dimension;
   "motion.duration.enter": Duration;

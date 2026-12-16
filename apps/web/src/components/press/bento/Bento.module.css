@@ -1622,6 +1622,26 @@
   transform: scaleX(-1);
 }
 
+/* Down the page: the onward arrow turned, in either direction, nudged a
+   step further down while its action is hovered or focused. */
+.arrow.arrowDown,
+.arrow.arrowDown:dir(rtl) {
+  transform: rotate(90deg);
+  transition: translate var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out);
+}
+
+.cta:hover .arrowDown,
+.cta:focus-visible .arrowDown {
+  translate: 0 var(--uxy-space-near);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta:hover .arrowDown,
+  .cta:focus-visible .arrowDown {
+    translate: none;
+  }
+}
+
 .dotColumns {
   inline-size: 100%;
   block-size: 100%;

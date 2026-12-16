@@ -49,11 +49,13 @@ export interface UxyNativeTokens {
   readonly font: {
     readonly family: {
       readonly display: readonly string[];
+      readonly meta: readonly string[];
       readonly mono: readonly string[];
       readonly sans: readonly string[];
     };
     readonly weight: {
       readonly control: number;
+      readonly display: number;
       readonly heading: number;
       readonly text: number;
     };
@@ -79,6 +81,11 @@ export interface UxyNativeTokens {
       readonly narrow: number;
       readonly text: number;
       readonly tight: number;
+    };
+    readonly page: {
+      readonly gutterMax: number;
+      readonly gutterMin: number;
+      readonly max: number;
     };
     readonly viewport: {
       readonly fluidMax: number;

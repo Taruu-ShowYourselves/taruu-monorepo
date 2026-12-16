@@ -411,6 +411,9 @@ in its seed with its reason.
 | `seed.type.trackingHeading*` | 0 | Hebrew letters join when tightened |
 | `font.family.sans` / `display` | Assistant / Heebo, Hebrew fallbacks | the press faces; `display` is a Taruu token |
 | `font.weight.heading` | 700 | press headings are bold |
+| `font.family.meta` | IBM Plex Sans Hebrew | the press's third face: kickers, labels, figures |
+| `font.weight.display` | 800 | the display role sits a step over the headings |
+| `layout.page.max` / `gutterMin` / `gutterMax` | 100 rem / 1.5 rem / 4 rem | the page's measure and its gutter, shared by every sheet, the hero and the desk; the gutter grows between them with the viewport |
 
 D1 covers the product set: `pipeline.test.ts` builds every `uxy/<name>.seed.json` and compares it
 with `products/<name>/`. Mobile reads `taruu/uxy.native`.
@@ -419,63 +422,68 @@ with `products/<name>/`. Mobile reads `taruu/uxy.native`.
 
 - `apps/web/src/styles/globals.css` imports `@sync/design-tokens/taruu/uxy.css` before the
   legacy `tokens.css`; both stay loaded until the legacy names are gone.
-- Fonts: next/font renames a family (`__Assistant_…`), so the seed's family name does not reach
-  the loaded face. One rule after the import binds the loaded faces:
-  `--uxy-font-family-sans: var(--font-assistant), sans-serif` and the same for `display` with
-  Heebo. The seed's stack stays the truth for native and for any consumer with the face installed.
-- Dark tiles (the hero, the desk's ground) set `data-theme="dark"`; inside them every
-  `--uxy-color-*` resolves to the night set, so a component names its role once and reads on
-  either ground.
+- Fonts: next/font renames a family and exposes the loaded face as `--font-assistant` and
+  `--font-heebo` on `<html>`. One unlayered rule on `html:root` (it outranks the set's
+  `:root` and `[data-theme]` blocks whatever the order) binds `--uxy-font-family-sans`,
+  `--uxy-font-family-display` and `--uxy-font-family-meta` to those variables, with the seed's family name as the `var()`
+  fallback and the Hebrew stack after it.
+- Dark tiles set `data-theme="dark"` as a whole boundary: the region states its own
+  `color-scheme`, foreground and background from `--uxy-color-*`, and its links, focus and
+  states move with it. Night surfaces carry no lift (`--uxy-shadow-*` falls to the ground
+  tone), a paper cut inside an ink tile sets `data-theme="light"`, and a portalled menu
+  takes the theme of the node it mounts in, not of its trigger.
 - The Tailwind bridge is not imported: the site styles with CSS modules, and the bridge's
   utility names (`text-body`, `rounded-card`) would sit beside the legacy Tailwind theme.
 
 ### 11.3 Moving a stylesheet (the codemod)
 
-`apps/web/scripts/uxy-migrate.mjs <files…>` rewrites every legacy reference and raw literal in
-a declaration to a `--uxy-*` token. Nothing in it is a per-token table:
+`apps/web/scripts/uxy-migrate.mjs` writes only what is certain and reports the rest:
 
-1. Resolve: a legacy `var(--…)` is resolved through `tokens.css` (and the module's own custom
-   properties) to its value at the root.
-2. Family: the property picks the Uxy family it may take: `font-size` → `type.size`,
-   `line-height` → `type.leading`, `letter-spacing` → `type.tracking`, `font-weight` →
-   `font.weight`, `font-family` → `font.family`, `color` / `fill` / `stroke` → `color.text`,
-   `color.action.*.ink`, `color.action.*.mark`; `background*` → `color.surface`,
-   `color.action.*.fill`, `color.action.*.tint`; `border*-color` / `outline-color` →
-   `color.line`, `color.focus`; `border-radius` → `radius`; `box-shadow` → `shadow`;
-   `margin*` / `padding*` / `gap` / `inset*` → `space`; `transition*` / `animation*` durations
-   and easings → `motion`; `z-index` → `z`.
-3. Nearest: within the family, the token nearest in value wins: sizes by ratio
-   (log distance), colours by OKLCH ΔE, durations and lengths by absolute distance. A space
-   length that is a whole multiple of the 4 px base above the largest step is written as
-   `calc(var(--uxy-space-16) * n)` only when exact.
-4. Refuse: a value with no token within tolerance (type 8 %, length 2 px, colour ΔE 0.04,
-   duration 20 ms) is left as it was and listed; the list is the work a human decides.
-
-The tolerances are the codemod's only constants and sit at the top of the script with their
-reasons.
+- Writes: a legacy reference named in `apps/web/scripts/uxy-map.json`, the reviewed map from
+  each legacy token to the Uxy token that plays its role (surfaces, inks, lines, type roles,
+  radii, motion, weights); and a space length equal to a Uxy space step (`--space-N` and
+  `N × 4 px` lengths up to the largest step, whole multiples above it as
+  `calc(var(--uxy-space-16) * n)`).
+- Suggests (`--suggest`): for anything else, the nearest tokens in the property's family
+  (size by log distance, colour by OKLCH ΔE, length and time by absolute distance), never
+  written. Several light surfaces share a value and part in the night set, and two lengths
+  can round to one step, so value alone cannot choose a role.
+- A new map entry is a review: it names the role, not the nearest value.
 
 ### 11.4 The chrome's own stylesheet
 
-`Bento.module.css` holds two things: the chrome (the bar, its controls, the menu sheet, the
-colophon) and the Bento kit every page's sheets and tiles are built from. The chrome's rules
-move to `press/bento/Chrome.module.css`, which `BentoBar`, `BentoFoot` and the menu import, so the
-chrome can move to Uxy whole while the kit moves on the ratchet.
+`Bento.module.css` holds two things: the chrome and the Bento kit every page's sheets and tiles
+are built from. The bar, the account and menu, and the colophon move to
+`press/bento/Chrome.module.css` with their responsive and state selectors; `BentoBar`,
+`BentoFoot`, the menu and `LogoMark` import it. The pulse and readout styles the kit shares
+stay in the kit. The stage geometry the bar feeds (`--bento-bar` into `--bento-above`, the
+opening's floor) moves in the same pass, so the chrome reaches 0 without inheriting legacy
+values through an alias.
 
 ### 11.5 The guard (a ratchet)
 
-`apps/web/src/styles/uxy-guard.test.ts` reads every `*.module.css` under `apps/web/src` with
-postcss and counts, per file, the declarations that name a legacy token family (`--text-`,
-`--space-`, `--radius-`, `--np-`, `--font-`, `--leading-`, `--shadow-`, …) or carry a raw
-length, time or colour (`px`, `rem`, `ms`, `s`, `#…`, `rgb()`, `hsl()`, `oklch()`). Exempt: `0`,
-unitless numbers, `%`, `fr`, `em`, viewport and container units, `1px` hairline borders, and
-at-rule preludes (a media query cannot read a custom property).
+`apps/web/src/styles/uxy-guard.test.ts` holds every stylesheet under `apps/web/src` (modules,
+`globals.css`, `tokens.css` excepted as the legacy source, `tailwind.css`) and, for the
+migrated scope, its TSX:
 
-- `uxy-baseline.json` holds each file's count. A count may only fall; a file not in the
-  baseline must be at 0. Moving a file lowers its line in the same commit.
-- The migrated scope (the home's modules, `Chrome.module.css`, `SubscribeForm.module.css`)
-  is pinned at 0.
-- Exempt by name: the desk's vote palette (`home/desk/Tones.module.css`), which keeps the press
-  data tones until §10's question is answered.
+- CSS is parsed with postcss: every declaration, custom-property definitions, declarations in
+  `@keyframes`, and the arguments of `calc()` and of `var()` fallbacks. A violation is a
+  legacy token family (`--text-`, `--space-`, `--radius-`, `--np-`, `--font-`, `--leading-`,
+  `--shadow-`, `--bento-` lengths, …), a raw length, time or colour, or a bare number where a
+  family is tokened (`font-weight`, `line-height`, `letter-spacing`, `z-index`, durations).
+  Exempt: `0`, `%`, `fr`, viewport and container units, `1px` hairline borders, the `1` and
+  `-1` of a flip, and at-rule preludes (a media query cannot read a custom property).
+- TSX in scope: `style={{…}}` objects and SVG presentation props (`fill`, `stroke`,
+  `strokeWidth`, `fontSize`) carry no literal colour or length.
+- The baseline (`uxy-baseline.json`) lists each violation by identity, file plus property plus
+  value, not a count: one removal never pays for an addition. A violation not in the baseline
+  fails; a baseline entry no longer present fails too, so the baseline falls with the code.
+  `pnpm --filter @sync/web uxy:baseline` rewrites it and refuses to add entries.
+- The migrated scope (the home's modules, `Chrome.module.css`, `SubscribeForm.module.css`,
+  `LogoMark`) has no baseline entries.
+- The desk's vote palette (`home/desk/Tones.module.css`) keeps the press data tones until
+  §10's question is answered: vote tones fill pressed keys that carry text, so the answer is
+  paired fills and foregrounds, not one 3:1 target.
 
 ### 11.6 Sequencing
 
@@ -483,7 +491,8 @@ at-rule preludes (a media query cannot read a custom property).
 2. The web binding, the codemod, the guard with its baseline.
 3. The home's modules and the chrome to 0.
 4. The Bento kit, then page by page, each lowering the baseline.
-5. Retire `tokens.css`'s legacy families when the baseline reaches 0.
+5. Retire `tokens.css`'s legacy families when the baseline reaches 0 and a repository-wide
+   search finds no consumer, the exempt palette included.
 
 ## Second-opinion log
 
@@ -492,3 +501,4 @@ at-rule preludes (a media query cannot read a custom property).
 | codex (codex-cli 0.173.0) | shape, tooling, naming, value conflicts, consumer wiring | 2026-12-16 | incorporated |
 | Claude agent, coverage audit | every reel 00-44 against the set | 2026-12-16 | incorporated |
 | Claude agent, architecture review | derive, colour solver, outputs, exports, tests | 2026-12-16 | incorporated |
+| codex (codex-cli) | §11: web binding, codemod, chrome split, guard | 2026-12-16 | incorporated |
