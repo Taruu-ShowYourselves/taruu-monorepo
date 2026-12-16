@@ -111,6 +111,9 @@ const nodeAt = (tree: Tree, path: string): Result<unknown> => {
   return node === undefined ? err(`${path}: missing`) : ok(node);
 };
 
+/** Whether `path` names anything: an optional input that is absent takes its default. */
+export const hasPath = (tree: Tree, path: string): boolean => nodeAt(tree, path).ok;
+
 const valueAt = (tree: Tree, path: string): Result<unknown> => {
   const node = nodeAt(tree, path);
   if (!node.ok) return node;

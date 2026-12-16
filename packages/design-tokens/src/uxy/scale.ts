@@ -47,7 +47,10 @@ export const fluidClamp = (size: FluidSize, fromRem: number, toRem: number): str
   const slope = (size.max - size.min) / (toRem - fromRem);
   const intercept = size.min - slope * fromRem;
   const fmt = (n: number): string => String(Math.round(n * 1e4) / 1e4);
-  return `clamp(${fmt(size.min)}rem, ${fmt(intercept)}rem + ${fmt(slope * 100)}vw, ${fmt(size.max)}rem)`;
+  // A step may shrink as the viewport grows (a fixed base under a growing ratio): the slope
+  // then falls, and clamp's bounds still go lower first, or the browser holds the lower one.
+  const [lower, upper] = size.min <= size.max ? [size.min, size.max] : [size.max, size.min];
+  return `clamp(${fmt(lower)}rem, ${fmt(intercept)}rem + ${fmt(slope * 100)}vw, ${fmt(upper)}rem)`;
 };
 
 /** px of a rem length at the initial root size. */

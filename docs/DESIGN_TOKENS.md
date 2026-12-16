@@ -100,9 +100,9 @@ paints (k / 255), and every check reads the painted value.
 | Token(s) | Rule | Reels |
 |---|---|---|
 | `color.surface.{ground,cell,raised,float,top}` (light) | ground = seed ground; cell = raised = float = top = seed paper. By day height is told by shadow, not by fill | 00, 26 |
-| `color.surface.*` (dark) | ground at `seed.night.groundL` with the ink's hue and chroma; each height one equal OKLCH-lightness step above the one below; the step is the least ΔL at which a step reads as a separate area (`contrast.well`, 1.08:1, a house calibration). `well` is solved on its own (§ next row) | 26 |
+| `color.surface.*` (dark) | ground at `seed.night.groundL` in the night's hue and chroma (`seed.night.hue` / `.chroma`, the ink's unless a product names its own); each height one equal OKLCH-lightness step above the one below; the step is the least ΔL at which a step reads as a separate area (`contrast.well`, 1.08:1, a house calibration). `well` is solved on its own (§ next row) | 26 |
 | `color.surface.well` | the nearest darker lightness of the ground's hue reading ≥ `contrast.well` against the ground; by night, when the ground sits too near black to sink a whole step, the darkest tint of the hue (never pure black) | 26 |
-| `color.text.primary` | seed ink by day; by night the ink's hue at `seed.night.inkL` | 07, 12 |
+| `color.text.primary` | seed ink by day; by night the night's hue and chroma at `seed.night.inkL` | 07, 12 |
 | `color.text.secondary` | the softest lightness of the ink's hue that still reads ≥ `contrast.text` (4.5:1) on every ground it can stand on (every surface, and every surface under each role's tint at its painted alpha), checked on the 8-bit value. An ink softens toward its grounds and never crosses them | 07, 12, 33, 43 |
 | `color.line.strong` | softest ink step reading ≥ `contrast.nonText` (3:1) on every surface: field edges, meaningful marks, icons that carry meaning. Never sets a word | 12, 43 |
 | `color.line.subtle` | the softest ink step reading ≥ `contrast.line` (1.3:1) on every surface a row stands on (cell, raised, float, top): dividers between rows only | 04 |
@@ -120,7 +120,7 @@ paints (k / 255), and every check reads the painted value.
 | `space.*` | `seed.space.base` × step; roles name a step: label to value (1) < row to row (2) < group to group (5); pad row (3) < pad card (4) < pad tile (5): each holder one step inside the one that holds it | 12, 17, 25 |
 | `size.tapGap` | `size.tap` − `size.control.dense`: the total extent a dense control lacks; a centred hit area adds half on each side, so neighbours stand this far apart | 42 |
 | `size.scrollFade` | `size.tap` ÷ 2 | 22 |
-| `type.size.<role>` | fluid between two endpoints: step s at width w is base(w) × ratio(w)ˢ, base 1 → 1.125 rem, ratio 1.2 → 1.25, from 22.5 rem to 90 rem wide; never under `type.floor`. CSS gets `clamp()`; JS and native get the narrow endpoint and `$extensions` carries both | 17, 35, 41 |
+| `type.size.<role>` | fluid between two endpoints: step s at width w is base(w) × ratio(w)ˢ, base 1 → 1.125 rem, ratio 1.2 → 1.25, from 22.5 rem to 90 rem wide; never under `type.floor`. CSS gets `clamp()`, its lower bound first even where a step shrinks as the viewport grows (a fixed base under a growing ratio); JS and native get the narrow endpoint and `$extensions` carries both | 17, 35, 41 |
 | `type.leading.<role>` | reading roles `seed.type.leadingText`; from `seed.type.headingFrom` the headings run from `leadingHeadingFrom` to `leadingHeadingTo` at the largest role (house) | |
 | `type.tracking.<role>` | headings from `trackingHeadingFrom` to `trackingHeadingTo` em; reading roles 0 (house) | |
 | `layout.measure.name` | `layout.measure.narrow` ÷ 2: the least room a cut name keeps | 11, 23, 41 |
@@ -159,6 +159,7 @@ Values in the default seed. Basis: R = the reel states it, S = a standard, H = h
 | `seed.hue.reserve` / `.minChroma` | 15° / 0.04 | H (bento-lab hue reserve) |
 | `seed.night.groundL` | 0.25 | H (Beneath) |
 | `seed.night.inkL` | 0.95 | H (Beneath) |
+| `seed.night.hue` / `.chroma` | optional; the ink's when absent | H: a night that stands in another hue than the day's ink (Beneath's water under a warm ink) |
 
 ### Contrast (number, ratio)
 
@@ -324,7 +325,7 @@ in its seed with its reason.
 |---|---|
 | Shaya | keeps the 300 ms loader delay but not the 500 ms hold (the art stays still); 4.6:1 solve target for hex rounding is unnecessary here, since inks are checked on the 8-bit value |
 | AnyVet | every confirmation opens as a modal over the page (owner, 2026-11-28) |
-| Beneath | night step 1.15:1 per height (its own calibration), stagger 70 ms; rolling digits overshoot by 16 % (`--ease-roll`); press release on a spring curve |
+| Beneath | night step 1.15:1 per height (`contrast.well`, its own calibration); a fixed base, `type.baseMax` 1 rem (the workbench's height budget); its night in the water's hue under a warm ink (`seed.night.hue`); rolling digits overshoot by 16 % (`--ease-roll`); press release on a spring curve |
 | Taruu | the press palette and Heebo/Assistant faces, a flat 1.3 type scale, untracked Hebrew headings, bold headings, a night ground at the press ink (`uxy/taruu.seed.json`, §11); the legacy `colors`, `spacing`, `animations` exports remain until migrated |
 
 ## 8. Acceptance

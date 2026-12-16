@@ -4,6 +4,7 @@
  */
 import type { Oklch } from './color.ts';
 import {
+  hasPath,
   readDimension,
   readNumber,
   readNumberGroup,
@@ -30,7 +31,13 @@ export interface Seed {
     readonly accent: Oklch;
     readonly danger: Oklch;
   };
-  readonly night: { readonly groundL: number; readonly inkL: number };
+  readonly night: {
+    readonly groundL: number;
+    readonly inkL: number;
+    /** The night's hue and chroma: the ink's unless the seed names its own (`seed.night.hue`). */
+    readonly hue: number;
+    readonly chroma: number;
+  };
   readonly hue: { readonly reserve: number; readonly minChroma: number };
   readonly shadow: {
     readonly edge: { readonly y: number; readonly blur: number; readonly alpha: number };
@@ -100,6 +107,10 @@ const num = (
 const dim = (t: Tree, path: string, unit: 'px' | 'rem') =>
   positive(path)(readDimension(t, path, unit));
 
+/** An optional input: absent, it reads as null (its default is the reader's); present, it is checked. */
+const optional = <T>(t: Tree, path: string, read: () => Result<T>): Result<T | null> =>
+  hasPath(t, path) ? read() : ok(null);
+
 const color = (t: Tree, path: string): Result<Oklch> =>
   chain(readOklch(t, path), ([l, c, h]) =>
     l < 0 || l > 1
@@ -137,6 +148,12 @@ export const readSeed = (t: Tree): Result<Seed, readonly string[]> => {
     danger: color(t, 'seed.color.danger'),
     groundL: num(t, 'seed.night.groundL', lightness),
     inkL: num(t, 'seed.night.inkL', lightness),
+    nightHue: optional(t, 'seed.night.hue', () =>
+      num(t, 'seed.night.hue', within(0, 360, 'a hue in [0, 360] degrees'))
+    ),
+    nightChroma: optional(t, 'seed.night.chroma', () =>
+      num(t, 'seed.night.chroma', within(0, 0.5, 'a chroma in [0, 0.5]'))
+    ),
     hueReserve: num(t, 'seed.hue.reserve', within(0, 90, 'a hue reserve in [0, 90] degrees')),
     minChroma: num(t, 'seed.hue.minChroma', within(0, 0.5, 'a chroma in [0, 0.5]')),
     edgeY: dim(t, 'seed.shadow.edge.y', 'px'),
@@ -190,7 +207,12 @@ export const readSeed = (t: Tree): Result<Seed, readonly string[]> => {
   });
   return map(r, (v) => ({
     color: { ink: v.ink, paper: v.paper, ground: v.ground, accent: v.accent, danger: v.danger },
-    night: { groundL: v.groundL, inkL: v.inkL },
+    night: {
+      groundL: v.groundL,
+      inkL: v.inkL,
+      hue: v.nightHue ?? v.ink[2],
+      chroma: v.nightChroma ?? v.ink[1],
+    },
     hue: { reserve: v.hueReserve, minChroma: v.minChroma },
     shadow: {
       edge: { y: v.edgeY, blur: v.edgeBlur, alpha: v.edgeAlpha },
