@@ -41,3 +41,17 @@
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
+
+/* A running trend glides from one reading to the next where the browser
+   eases a path's shape; elsewhere it steps. */
+.line,
+.head {
+  transition: d var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line,
+  .head {
+    transition: none;
+  }
+}

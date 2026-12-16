@@ -115,15 +115,33 @@ on a phone the ballot and its keys fill that screen and the ground follows.
     `ledger-marks.ts`, the canvas's too): a seat's opacity falls to the
     table's trough and back over one loop, the seats the table's cascade
     names (every 2nd, 3rd, 5th) later by its delays as shares of its loop,
-    so the chamber shimmers unevenly, as a room does. A trend dims as one
-    stroke (a trace's strokes carry the reading, so no part of the line
-    dims alone), and its newest point is a dot that glimmers with it. The
-    loop is the motion tokens' (`--uxy-motion-duration-loop`; the table's
-    own until the Uxy layer loads); the pattern and the trough are the
-    table's.
+    so the chamber shimmers unevenly, as a room does. Under it the caption
+    glimmers on the same table, each part its own place in the cascade and
+    the words around a figure steady: the shares' dots and figures dim and
+    return; the quieter figures (voters, the minute's answers) glint up to
+    the primary text and back instead, since dimming them would take them
+    under their contrast. A trend dims as one stroke (a trace's strokes
+    carry the reading, so no part of the line dims alone), and its newest
+    point is a dot that glimmers with it. The loop is the motion tokens'
+    (`--uxy-motion-duration-loop`; the table's own until the Uxy layer
+    loads); the pattern and the trough are the table's.
   - *Figures count.* Voters, shares and the minute's answers count on from
     what the reader saw to each new reading (`CountUp`), from zero the
     first time they come into view.
+  - *The trend runs.* A settled stretch never moves: its point is sampled
+    on the clock's own grid (`deskTrendOf`), so the history holds still.
+    The newest point is the stretch still filling: it runs from the point
+    before it to the share it will settle at, as far as it has run,
+    wandering on the way most where it is half full and not at all at
+    either end, so it lands on its settled point without a jump. Between
+    settled points the line slides toward the past by how far the filling
+    stretch has run (`deskTrendDriftAt`), the newest point held at the
+    reading side's end, and from one reading to the next the line glides
+    where the browser eases a path's shape. The scale is centred on the
+    even mark and opens in steps of a twentieth either side, as far as the
+    settled points stray, the filling point held inside it: the line fills
+    its height, the even mark stays the middle, the scale changes at most
+    once a stretch, and noise under a step never reads as a swing.
   - *Flow.* On the demo the line across the foot carries every answer the
     desk takes, one a tick, so the strip moves as the platform does: on
     the two leaders the answer in its tone, on any other ballot a new vote
@@ -328,7 +346,10 @@ answer veiled with the rest.
     residents the cuts split by, the town by population (`MUNICIPALITY_GEO`)
     for Knesset ballots and the ballot's own town otherwise.
   - `deskLandedToday(tick)` — answers since midnight in `CIVIC_TIME_ZONE`.
-  - `deskTrendOf(vote, tick)` — the for-share history from the same drift.
+  - `deskTrendOf(vote, tick)` — the for-share history from the same drift:
+    the settled stretches on the clock's grid, oldest first, then the
+    stretch still filling, on its way to the share it settles at;
+    `deskTrendDriftAt(tick)` — how far that stretch has run, 0-1.
   - `deskPlacesOf(vote, counts)` — a national ballot's answers over the
     largest towns (`DEMO_DESK_PLACES.reach`): each its population's share,
     split by the vote's lean with the town's own fixed stray, signed and

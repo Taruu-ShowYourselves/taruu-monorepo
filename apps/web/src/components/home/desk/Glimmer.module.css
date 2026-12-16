@@ -3,18 +3,27 @@
  * stroke's opacity falls to the table's trough and back over one loop,
  * starting at its phase of the loop. The loop is the motion tokens' when the
  * Uxy layer is loaded, the table's (`--glimmer-loop`, set on the instrument)
- * until then. The trough sits halfway, as `SHIMMER.trough.at` has it. The
- * stage's pause holds it where it stands; reduced motion stills it.
+ * until then. The trough sits halfway, as `SHIMMER.trough.at` has it. A
+ * quiet figure glints instead (`.glint`): on the same loop it brightens to
+ * the primary text and back, since dimming a secondary figure would drop it
+ * under its contrast. The stage's pause holds both where they stand;
+ * reduced motion stills them.
  */
 
-.glimmer {
+.glimmer,
+.glint {
   --glimmer-duration: var(--uxy-motion-duration-loop, var(--glimmer-loop));
 
   animation: glimmer var(--glimmer-duration) var(--uxy-motion-ease-in-out, ease-in-out) infinite;
   animation-delay: calc(var(--glimmer-phase, 0) * var(--glimmer-duration));
 }
 
-[data-live='held'] .glimmer {
+.glint {
+  animation-name: glint;
+}
+
+[data-live='held'] .glimmer,
+[data-live='held'] .glint {
   animation-play-state: paused;
 }
 
@@ -24,8 +33,15 @@
   }
 }
 
+@keyframes glint {
+  50% {
+    color: var(--uxy-color-text-primary);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .glimmer {
+  .glimmer,
+  .glint {
     animation: none;
   }
 }

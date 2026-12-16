@@ -12,6 +12,7 @@ import {
   deskPlacesOf,
   DEMO_DESK_PLACES,
   deskTickAt,
+  deskTrendDriftAt,
   deskTrendOf,
   isDemoDeskId,
 } from './demo-desk';
@@ -108,6 +109,40 @@ describe('deskTrendOf', () => {
         expect(point).toBeLessThanOrEqual(1);
       }
     }
+  });
+
+  it('holds every settled point still within a step, and moves only the stretch filling', () => {
+    const { trendStepTicks } = DEMO_DESK_PACE;
+    const start = TICK - (TICK % trendStepTicks);
+    for (const vote of DEMO_DESK) {
+      const early = deskTrendOf(vote, start + 1);
+      const late = deskTrendOf(vote, start + trendStepTicks - 1);
+      expect(late.slice(0, -1)).toEqual(early.slice(0, -1));
+    }
+  });
+
+  it('settles the filling stretch into the history when the step comes round', () => {
+    const { trendStepTicks } = DEMO_DESK_PACE;
+    const next = TICK - (TICK % trendStepTicks) + trendStepTicks;
+    for (const vote of DEMO_DESK) {
+      const before = deskTrendOf(vote, next - 1);
+      const after = deskTrendOf(vote, next);
+      expect(after.slice(0, -2)).toEqual(before.slice(1, -1));
+      expect(after.at(-1)).toBe(after.at(-2));
+      // The filling stretch arrives where it settles: no jump at the step.
+      expect(Math.abs((before.at(-1) ?? 0) - (after.at(-2) ?? 0))).toBeLessThan(0.01);
+    }
+  });
+});
+
+describe('deskTrendDriftAt', () => {
+  it('runs from 0 at a settled point up to under 1 before the next', () => {
+    const { trendStepTicks } = DEMO_DESK_PACE;
+    const start = TICK - (TICK % trendStepTicks);
+    expect(deskTrendDriftAt(start)).toBe(0);
+    expect(deskTrendDriftAt(start + trendStepTicks / 2)).toBeCloseTo(0.5);
+    expect(deskTrendDriftAt(start + trendStepTicks - 1)).toBeLessThan(1);
+    expect(deskTrendDriftAt(start + trendStepTicks)).toBe(0);
   });
 });
 

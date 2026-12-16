@@ -4,19 +4,20 @@
  * The hero's live half (docs/HOME_VOTE_DESK.md §2 Hero, The hero is live):
  * each scope's leading open ballot (`leadingBallots`) seated in its chamber
  * with its split open, its seats glimmering as the answers land; under each
- * its figures counting on, its shares and, where the source has one, its
- * trend and the minute's answers on it; along the foot every answer the
- * desk takes. The desk's source and clock (`useDeskSource`, `useDeskDemo`
+ * its figures counting on and its caption glimmering with the seats, its
+ * shares and, where the source has one, its running trend and the minute's
+ * answers on it; along the foot every answer the desk takes. The desk's source and clock (`useDeskSource`, `useDeskDemo`
  * from the page's tick), so the hero and the desk print the same counts;
  * held while the reader pauses what is live (`useHeld`). The record has no
  * trend and no arrivals, so it prints neither.
  */
-import { Fragment, Suspense, use, useId, useMemo } from 'react';
+import { Fragment, Suspense, use, useId, useMemo, type CSSProperties } from 'react';
 import { countOf, figureRuns } from '@sync/civic/living-consensus/civic-format';
 import {
   DEMO_DESK,
   DEMO_DESK_PACE,
   deskTrendHours,
+  deskTrendDriftAt,
   deskTrendOf,
   type DeskArrival,
   type DeskDemoVote,
@@ -31,6 +32,8 @@ import { useLiveTallies } from '@/hooks/useLiveTallies';
 import type { Locale } from '@/lib/i18n';
 import { demoDeskBallots, type DeskBallot, type DeskSource } from '@/lib/vote-desk';
 import { Arrivals } from '../desk/Arrivals';
+import { GLIMMER_VARS, glimmerPhase } from '../desk/glimmer';
+import glimmerStyles from '../desk/Glimmer.module.css';
 import { Hemicycle } from '../desk/Hemicycle';
 import { leadingBallots, type Leading } from '../desk/leading';
 import { inPrintOrder, toneOf } from '../desk/tones';
@@ -58,6 +61,16 @@ const ARRIVALS_KEPT = Math.round(60_000 / DEMO_DESK_PACE.tickMs);
 const ARRIVALS_SHOWN = 8;
 const NO_ARRIVALS: readonly DeskArrival[] = [];
 const NO_TREND = (): null => null;
+
+/** A running trend: its points, the last still filling, and how far that stretch has run. */
+interface LiveTrend {
+  readonly points: readonly number[];
+  readonly drift: number;
+}
+
+/** A caption part's place in the glimmer's cascade, read by the glimmering parts inside it. */
+const glimmerAt = (place: number): CSSProperties =>
+  ({ '--glimmer-phase': glimmerPhase('dots', place) }) as CSSProperties;
 const NO_RATE = (): null => null;
 
 export function HeroLive({ locale, configured, recordLeaders, startTick }: HeroLiveProps) {
@@ -84,9 +97,11 @@ function DemoBoard({ locale, startTick }: { readonly locale: Locale; readonly st
     [ballots]
   );
   const arrivals = useMemo(() => demo.arrivals.slice(0, ARRIVALS_SHOWN), [demo.arrivals]);
-  const trendOf = (ballot: DeskBallot): readonly number[] | null => {
+  const trendOf = (ballot: DeskBallot): LiveTrend | null => {
     const invented = DEMO_BY_ID.get(ballot.id);
-    return invented ? deskTrendOf(invented, demo.tick) : null;
+    return invented
+      ? { points: deskTrendOf(invented, demo.tick), drift: deskTrendDriftAt(demo.tick) }
+      : null;
   };
   const rateOf = (ballot: DeskBallot): number =>
     demo.arrivals.filter((arrival) => arrival.voteId === ballot.id).length;
@@ -127,7 +142,7 @@ interface BoardProps {
   readonly locale: Locale;
   /** The leaders, Knesset first; null while the record's ballots are being read. */
   readonly leaders: readonly Leading[] | null;
-  readonly trendOf?: (ballot: DeskBallot) => readonly number[] | null;
+  readonly trendOf?: (ballot: DeskBallot) => LiveTrend | null;
   /** The answers on a leader in the last minute; null where the source keeps none. */
   readonly rateOf?: (ballot: DeskBallot) => number | null;
   /** Newest first, on any ballot: a leader's prints its answer, any other's is veiled. */
@@ -206,8 +221,9 @@ function Board({
 }
 
 /**
- * A line of copy whose figure counts on (`CountUp`): the first figure run
- * (`figureRuns`) is the value; the words around it stay put.
+ * A line of copy whose figure counts on (`CountUp`) and glints, a quiet
+ * figure brightening rather than dimming: the first figure run
+ * (`figureRuns`) is the value; the words around it stay put and steady.
  */
 function Counted({
   text,
@@ -224,7 +240,13 @@ function Counted({
     <>
       {runs.map((run, index) =>
         index === at ? (
-          <CountUp key={index} value={value} locale={locale} withheld={run.text} />
+          <CountUp
+            key={index}
+            className={glimmerStyles.glint}
+            value={value}
+            locale={locale}
+            withheld={run.text}
+          />
         ) : (
           <Fragment key={index}>{run.text}</Fragment>
         )
@@ -236,7 +258,9 @@ function Counted({
 /**
  * One leading ballot: the house it stands for over its chamber seated by
  * the public and glimmering, then its title, place, voters and the
- * minute's answers counting on, its shares and its live trend.
+ * minute's answers counting on, its shares, and its running trend; the
+ * caption's figures and dots glimmer with the seats, each its own place in
+ * the cascade (a share's dot and figure one place).
  */
 function Chamber({
   lead,
@@ -246,7 +270,7 @@ function Chamber({
   rtl,
 }: {
   readonly lead: Leading;
-  readonly trend: readonly number[] | null;
+  readonly trend: LiveTrend | null;
   readonly rate: number | null;
   readonly locale: Locale;
   readonly rtl: boolean;
@@ -267,14 +291,14 @@ function Chamber({
         label={copy.chamberAria(chamber, ballot.title, split)}
         glimmer
       />
-      <figcaption className={styles.caption}>
+      <figcaption className={styles.caption} style={GLIMMER_VARS}>
         <span className={styles.chamberTitle}>{chamber}</span>
         <span className={styles.ballotTitle}>{ballot.title}</span>
         <span className={styles.meta}>
           {ballot.scope === 'municipal' ? (
             <span className={styles.place}>{ballot.place}</span>
           ) : null}
-          <span>
+          <span style={glimmerAt(0)}>
             <Counted
               text={copy.voters(countOf(tally.total, locale))}
               value={tally.total}
@@ -282,7 +306,7 @@ function Chamber({
             />
           </span>
           {rate !== null ? (
-            <span>
+            <span style={glimmerAt(1)}>
               <Counted
                 text={copy.arrivalsSummary(countOf(rate, locale))}
                 value={rate}
@@ -292,16 +316,17 @@ function Chamber({
           ) : null}
         </span>
         <ul className={styles.shares}>
-          {ordered.map((segment) => (
+          {ordered.map((segment, place) => (
             <li
               key={segment.id}
               className={`${styles.share} ${palette.tone}`}
               data-tone={toneOf(segment.position)}
+              style={glimmerAt(2 + place)}
             >
-              <span className={styles.shareDot} aria-hidden="true" />
+              <span className={`${styles.shareDot} ${glimmerStyles.glimmer}`} aria-hidden="true" />
               {segment.label}
               <CountUp
-                className={styles.shareFigure}
+                className={`${styles.shareFigure} ${glimmerStyles.glimmer}`}
                 value={segment.percent}
                 locale={locale}
                 withheld=""
@@ -316,12 +341,13 @@ function Chamber({
               {copy.trendTitle(countOf(deskTrendHours(), locale))}
             </span>
             <Trend
-              points={trend}
+              points={trend.points}
+              drift={trend.drift}
               rtl={rtl}
               revealed
               aria={copy.trendAria}
               className={styles.trend}
-              glimmer
+              live
             />
           </span>
         ) : null}

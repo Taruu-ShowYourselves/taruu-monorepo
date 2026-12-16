@@ -530,18 +530,37 @@ export function deskArrivalAt(tick: number): DeskArrival {
 
 /**
  * The first option's share of each stretch's new answers, oldest first:
- * the drift sampled every `trendStepTicks`, each point straying by a little
- * noise, as a stretch's answers do.
+ * the drift sampled on the clock's own grid every `trendStepTicks`, each
+ * point straying by a little noise, as a stretch's answers do; last, the
+ * stretch still filling. A settled point is a pure function of its grid
+ * tick, so it never moves. The filling stretch runs from the point before
+ * it to the share it will settle at, as far as it has run, wandering on the
+ * way most where it is half full and not at all at either end, so it never
+ * jumps, and lands on its settled point when the step comes round.
  */
 export function deskTrendOf(vote: DeskDemoVote, tick: number): number[] {
   const index = DEMO_DESK.indexOf(vote);
   const { trendPoints, trendStepTicks, trendNoise } = DEMO_DESK_PACE;
-  return Array.from({ length: trendPoints }, (_, step) => {
-    const at = tick - (trendPoints - 1 - step) * trendStepTicks;
+  const shareAt = (at: number): number => {
     const stray = (drawAt(at * 7 + index) - 0.5) * 2 * trendNoise;
     return Math.min(1, Math.max(0, (leanAt(vote, index, at, DESK_CYCLE)[0] ?? 0) + stray));
-  });
+  };
+  const settled = tick - modulo(tick, trendStepTicks);
+  const run = deskTrendDriftAt(tick);
+  const from = shareAt(settled);
+  const toward = shareAt(settled + trendStepTicks);
+  const wander = (drawAt(tick * 7 + index) - 0.5) * 2 * trendNoise * 4 * run * (1 - run);
+  return [
+    ...Array.from({ length: trendPoints - 1 }, (_, step) =>
+      shareAt(settled - (trendPoints - 2 - step) * trendStepTicks)
+    ),
+    Math.min(1, Math.max(0, from + (toward - from) * run + wander)),
+  ];
 }
+
+/** How far the stretch still filling has run at `tick`, 0-1: the trend slides by it. */
+export const deskTrendDriftAt = (tick: number): number =>
+  modulo(tick, DEMO_DESK_PACE.trendStepTicks) / DEMO_DESK_PACE.trendStepTicks;
 
 /**
  * How the desk splits a national ballot by place: the largest towns it
