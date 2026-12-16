@@ -1,9 +1,11 @@
 /*
  * The answers coming in (docs/HOME_VOTE_DESK.md §2): an answer pill in its
- * tone (Tones.module.css), the voter and the ballot. Roles read the
- * ground's value, the desk's otherwise. The column is the desk's ground's;
- * the line is the hero's: fixed cards, the newest stepping in from the
- * reading side's start, the far end fading out.
+ * tone (Tones.module.css), the voter and the ballot. The arrivals print only
+ * on ink - the desk's ground and the hero, both `data-theme="dark"` regions
+ * (docs/DESIGN_TOKENS.md §11.2) - so every role here resolves to the night
+ * set. The column is the desk's ground's; the line is the hero's: fixed
+ * cards, the newest stepping in from the reading side's start, the far end
+ * fading out.
  */
 
 .list {
@@ -17,29 +19,32 @@
 .arrival {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  column-gap: var(--space-2);
-  padding-block: var(--space-1);
-  border-block-end: var(--np-rule-hair) solid var(--ground-line, var(--np-paper-edge));
-  font-size: var(--text-xs);
+  column-gap: var(--uxy-space-2);
+  padding-block: var(--uxy-space-1);
+  border-block-end: 1px solid var(--uxy-color-line-subtle);
+  font-size: var(--uxy-type-size-caption);
+  line-height: var(--uxy-type-leading-caption);
 }
 
 .list > .arrival:first-child {
-  animation: arrive var(--np-dur-reveal) var(--np-ease);
+  animation: arrive var(--uxy-motion-duration-enter) var(--uxy-motion-ease-out);
 }
 
+/* The answer in its tone, its words on the fill in the ink's paper. */
 .answer {
   grid-row: span 2;
   align-self: center;
-  min-inline-size: var(--space-12);
-  padding: var(--space-0-5) var(--space-2);
-  border: var(--np-rule-hair) solid var(--tone);
-  border-radius: var(--radius-full);
+  min-inline-size: var(--uxy-space-12);
+  padding: var(--uxy-space-near) var(--uxy-space-2);
+  border: 1px solid var(--tone);
+  border-radius: var(--uxy-radius-pill);
   background: var(--tone);
-  font-family: var(--np-font-display);
-  font-size: var(--text-xs);
-  font-weight: var(--font-weight-bold);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-caption);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
   text-align: center;
-  color: var(--np-paper);
+  color: var(--uxy-color-text-primary);
 }
 
 .answer[data-tone='abstain'],
@@ -48,9 +53,9 @@
 }
 
 .answer[data-tone='veiled'] {
-  border-color: var(--ground-line, var(--np-paper-edge));
-  font-weight: var(--font-weight-medium);
-  color: var(--ground-soft, var(--np-ink-soft));
+  border-color: var(--uxy-color-line-subtle);
+  font-weight: var(--uxy-font-weight-control);
+  color: var(--uxy-color-text-secondary);
 }
 
 .who {
@@ -61,7 +66,7 @@
 
 .what {
   overflow: hidden;
-  color: var(--ground-soft, var(--np-ink-soft));
+  color: var(--uxy-color-text-secondary);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -69,8 +74,8 @@
 /* ---- the line ------------------------------------------------------------ */
 
 .line {
-  --arrival-card: var(--space-56);
-  --arrival-gap: var(--space-2);
+  --arrival-card: calc(var(--uxy-space-16) * 3.5);
+  --arrival-gap: var(--uxy-space-2);
   /* Which way "back" is: toward the start, so left in a left-to-right page. */
   --arrival-back: -1;
 
@@ -80,28 +85,29 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  mask-image: linear-gradient(to right, var(--np-ink) 78%, transparent);
+  /* The mask reads only alpha: any opaque role draws it. */
+  mask-image: linear-gradient(to right, var(--uxy-color-text-primary) 78%, transparent);
 }
 
 .line:dir(rtl) {
   --arrival-back: 1;
 
-  mask-image: linear-gradient(to left, var(--np-ink) 78%, transparent);
+  mask-image: linear-gradient(to left, var(--uxy-color-text-primary) 78%, transparent);
 }
 
 .line > .arrival {
   flex: none;
   inline-size: var(--arrival-card);
-  padding: var(--space-2) var(--space-3);
-  border: var(--np-rule-hair) solid var(--ground-line, var(--np-paper-edge));
-  border-radius: var(--radius-xl);
-  animation: step var(--np-dur-reveal) var(--np-ease);
+  padding: var(--uxy-space-2) var(--uxy-space-3);
+  border: 1px solid var(--uxy-color-line-subtle);
+  border-radius: var(--uxy-radius-field);
+  animation: step var(--uxy-motion-duration-enter) var(--uxy-motion-ease-out);
 }
 
 .line > .arrival:first-child {
   animation:
-    step var(--np-dur-reveal) var(--np-ease),
-    arrive var(--np-dur-reveal) var(--np-ease);
+    step var(--uxy-motion-duration-enter) var(--uxy-motion-ease-out),
+    arrive var(--uxy-motion-duration-enter) var(--uxy-motion-ease-out);
 }
 
 /* Phones: the line is a short column, the newest on top. */
@@ -117,7 +123,7 @@
   }
 
   .line > .arrival:first-child {
-    animation: arrive var(--np-dur-reveal) var(--np-ease);
+    animation: arrive var(--uxy-motion-duration-enter) var(--uxy-motion-ease-out);
   }
 
   .line > .arrival:nth-child(n + 4) {

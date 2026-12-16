@@ -1,23 +1,28 @@
 /*
  * The account and the app (docs/HOME_VOTE_DESK.md §2): one calm column on
  * the page's axis in the vote desk's measure - the ask, then under a
- * hairline the app on one line - nothing boxed inside the sheet. Colour,
- * type, rules and radii are the kit's and the press tokens'; the badges
- * print as their owners ship them, sized only.
+ * hairline the app on one line - nothing boxed inside the sheet. Every value
+ * is a Uxy token (docs/DESIGN_TOKENS.md §11); the badges print as their
+ * owners ship them, sized only.
  */
 
-/* The desk's measure (`.desk`, VoteDesk.module.css): the page gutter each
-   side within the container, so the sheet's edges run on from the desk's
-   ground above it. */
+/* The desk's measure (`layout.page`, as `.desk` in VoteDesk.module.css): the
+   page gutter each side within the page's width, so the sheet's edges run on
+   from the desk's ground above it. */
 .sheet {
-  max-inline-size: min(100% - 2 * var(--np-gutter), var(--np-container) - 2 * var(--np-gutter));
+  --join-inset: clamp(var(--uxy-layout-page-gutter-min), 4vw, var(--uxy-layout-page-gutter-max));
+
+  max-inline-size: min(
+    100% - 2 * var(--join-inset),
+    var(--uxy-layout-page-max) - 2 * var(--join-inset)
+  );
 }
 
 .main.main {
   display: grid;
   justify-items: center;
-  gap: var(--space-10);
-  padding: var(--space-12) var(--bento-tile-pad) var(--space-8);
+  gap: var(--uxy-space-10);
+  padding: var(--uxy-space-12) var(--uxy-space-pad-tile) var(--uxy-space-8);
   text-align: center;
 }
 
@@ -25,14 +30,14 @@
 .ask {
   display: grid;
   justify-items: center;
-  gap: var(--space-4);
-  max-inline-size: var(--container-md);
+  gap: var(--uxy-space-4);
+  max-inline-size: calc(var(--uxy-layout-measure-text) * 1ch);
 }
 
 .actions {
   display: flex;
   justify-content: center;
-  margin-block-start: var(--space-2);
+  margin-block-start: var(--uxy-space-2);
 }
 
 /* The app on one line under a hairline: the code, its name, the badges. */
@@ -41,31 +46,31 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: var(--space-4) var(--space-8);
+  gap: var(--uxy-space-4) var(--uxy-space-8);
   inline-size: 100%;
-  padding-block-start: var(--space-8);
-  border-block-start: var(--np-rule-hair) solid var(--bento-hair);
+  padding-block-start: var(--uxy-space-8);
+  border-block-start: 1px solid var(--uxy-color-line-subtle);
 }
 
 /* The code in ink on paper, its quiet zone its own, in a hairline frame. */
 .qr {
   display: block;
   flex: none;
-  border-radius: var(--bento-radius-inner);
-  background: var(--np-paper-box);
-  box-shadow: inset 0 0 0 var(--np-rule-hair) var(--bento-hair);
-  color: var(--np-ink);
+  border-radius: var(--uxy-radius-field);
+  background: var(--uxy-color-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--uxy-color-line-subtle);
+  color: var(--uxy-color-text-primary);
 }
 
 .code {
   display: block;
-  inline-size: var(--space-24);
-  block-size: var(--space-24);
+  inline-size: calc(var(--uxy-space-16) * 1.5);
+  block-size: calc(var(--uxy-space-16) * 1.5);
 }
 
 .appWords {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--uxy-space-1);
   text-align: start;
 }
 
@@ -73,34 +78,36 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--uxy-space-2);
   margin: 0;
-  font-family: var(--np-font-display);
-  font-size: var(--text-lg);
-  font-weight: var(--font-weight-bold);
-  color: var(--np-ink);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-lead);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-lead);
+  color: var(--uxy-color-text-primary);
 }
 
 .stamp {
   display: inline-flex;
-  font-family: var(--np-font-meta);
+  font-family: var(--uxy-font-family-meta);
 }
 
 .appLine {
   margin: 0;
-  font-size: var(--text-sm);
-  color: var(--np-ink-soft);
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  color: var(--uxy-color-text-primary);
 }
 
 /*
  * The badges in one row, App Store first. Every visible badge is one
- * height (`--badge`, over Apple's 40 px floor and Google Play's 28 px),
- * each file scaled so its own padding does not shrink the badge it holds,
- * and padded only by the clear space it lacks (`fitOf`); the row's gap
- * keeps the stores' clear space between them.
+ * height (`--badge`, the tap size: over Apple's 40 px floor and Google
+ * Play's 28 px), each file scaled so its own padding does not shrink the
+ * badge it holds, and padded only by the clear space it lacks (`fitOf`);
+ * the row's gap keeps the stores' clear space between them.
  */
 .badges {
-  --badge: var(--space-11);
+  --badge: var(--uxy-size-tap);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -114,7 +121,7 @@
 .badgeLink {
   display: block;
   padding: calc(var(--badge) * var(--badge-pad));
-  border-radius: var(--bento-radius-inner);
+  border-radius: var(--uxy-radius-field);
 }
 
 .badge {
@@ -126,7 +133,7 @@
 /* On a phone the code is the phone itself: its name and the badges print, stacked on the axis. */
 @media (max-width: 40rem) {
   .main.main {
-    padding-block: var(--space-8) var(--space-6);
+    padding-block: var(--uxy-space-8) var(--uxy-space-6);
   }
 
   .qr {

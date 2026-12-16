@@ -84,7 +84,9 @@ export function DeskGround(props: DeskGroundProps) {
   const ordered = inPrintOrder(tally.segments);
 
   return (
-    <div className={`${styles.ground} ${palette.ink}`} data-revealed={revealed}>
+    // A night region (docs/DESIGN_TOKENS.md §11.2): its Uxy colour roles
+    // resolve to the night set, the ink's own black.
+    <div className={`${styles.ground} ${palette.ink}`} data-theme="dark" data-revealed={revealed}>
       <section className={styles.chambers} aria-label={copy.publicChamber[ballot.chamber.kind]}>
         <figure className={styles.chamberFigure}>
           <Hemicycle
@@ -124,7 +126,7 @@ export function DeskGround(props: DeskGroundProps) {
           </thead>
           <tbody>
             {ordered.map((segment) => (
-              <tr key={segment.id} data-tone={toneOf(segment.position)}>
+              <tr key={segment.id} className={palette.tone} data-tone={toneOf(segment.position)}>
                 <th scope="row">
                   <span className={styles.legendSwatch} aria-hidden="true" />
                   {segment.label}
@@ -269,7 +271,7 @@ function Places({
           return (
             <circle
               key={row.town}
-              className={styles.placeDot}
+              className={`${styles.placeDot} ${palette.tone}`}
               data-tone={revealed ? (first >= second ? 'for' : 'against') : 'veiled'}
               style={{ '--margin': at4(margin) } as CSSProperties}
               cx={at4(row.point.x)}
@@ -316,7 +318,7 @@ function SplitBar({ tally }: { readonly tally: Tally }) {
       {inPrintOrder(tally.segments).map((segment) => (
         <span
           key={segment.id}
-          className={styles.splitPart}
+          className={`${styles.splitPart} ${palette.tone}`}
           data-tone={toneOf(segment.position)}
           style={{ inlineSize: `${segment.share * 100}%` }}
         />

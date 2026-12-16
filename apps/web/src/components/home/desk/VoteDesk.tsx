@@ -56,6 +56,7 @@ import { DeskGround } from './DeskGround';
 import { FocusStage } from './FocusStage';
 import { inPrintOrder, printOrderOf, toneOf } from './tones';
 import { useSpotlight } from './useSpotlight';
+import palette from './Tones.module.css';
 import styles from './VoteDesk.module.css';
 
 interface VoteDeskProps {
@@ -317,7 +318,7 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
               <button
                 key={segment.id}
                 type="button"
-                className={styles.key}
+                className={`${styles.key} ${palette.tone}`}
                 data-tone={toneOf(segment.position)}
                 aria-pressed={itemMine === segment.id}
                 disabled={itemCast === 'casting' || itemCast === 'recorded'}
@@ -392,7 +393,7 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
           </p>
         </BarSlotFill>
         {source === 'demo' ? (
-          <p className={styles.srOnly} aria-live="polite">
+          <p className="sr-only" aria-live="polite">
             {copy.pulse(countOf(deskLandedToday(summaryTick), locale))}
           </p>
         ) : null}
@@ -521,7 +522,7 @@ function Teaser({
           ? inPrintOrder(tally.segments).map((segment) => (
               <span
                 key={segment.id}
-                className={styles.splitPart}
+                className={`${styles.splitPart} ${palette.tone}`}
                 data-tone={toneOf(segment.position)}
                 style={{ inlineSize: `${segment.share * 100}%` }}
               />
