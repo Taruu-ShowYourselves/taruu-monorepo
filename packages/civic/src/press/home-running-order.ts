@@ -32,8 +32,10 @@ export const HOME_DESKS = [
  * Every piece a home page can print: the openings (the hero over the vote
  * desk and the vote desk itself, docs/HOME_VOTE_DESK.md; the spotlight on the
  * open votes, docs/HOME_SPOTLIGHT.md, and the bento studies' two), the
- * film, the desks, the four claims (`thesis`: the thesis's four standing
- * chapters, each claim in front of its evidence), the national status board
+ * film, the desks, the claims, each a band of its own (`claim-listen`,
+ * `claim-majority`, `claim-score`: docs/HOME_VOTE_DESK.md "The claims"), the
+ * four claims as standing chapters (`thesis`, each claim in front of its
+ * evidence), the national status board
  * (docs/HOME_SHEETS.md §3.6), and the account and app sheet that closes the
  * home before the colophon (docs/HOME_VOTE_DESK.md §2). A piece no page
  * prints stays here, so the composer still offers it.
@@ -46,6 +48,10 @@ export const HOME_PIECES = [
   'opening-notch',
   'film',
   ...HOME_DESKS,
+  'claim-listen',
+  'claim-majority',
+  'claim-score',
+  'people',
   'thesis',
   'national-board',
   'app-join',
@@ -59,9 +65,9 @@ export const isHomePiece = (name: string): name is HomePiece =>
  * The census sections each piece marks, in reading order: an opening is
  * its page's `opening`, and on the home that is the vote desk, the hero
  * over it marking none; the tabbed desk is its block and, inside it, its
- * national panel (`DESK_TABS`); the film, the four claims and the account
- * and app sheet are not census sections (the score's census name is the
- * score sheet's, `claim`).
+ * national panel (`DESK_TABS`); the score is `claim`, as the score sheet or
+ * as the home's score claim; the film, the other claims, the standing
+ * chapters and the account and app sheet are not census sections.
  */
 export const SECTIONS_OF: Readonly<Record<HomePiece, readonly HomeSection[]>> = {
   'opening-hero': [],
@@ -75,9 +81,13 @@ export const SECTIONS_OF: Readonly<Record<HomePiece, readonly HomeSection[]>> = 
   join: ['join'],
   claim: ['claim'],
   'map-desk': ['map-desk'],
+  'claim-listen': [],
+  'claim-majority': [],
+  'claim-score': ['claim'],
+  people: [],
   thesis: [],
   'national-board': ['national-board'],
-  'app-join': [],
+  'app-join': ['join'],
 };
 
 /** The census a running order marks: its pieces' sections, in reading order. */
@@ -90,17 +100,15 @@ export const sectionsOf = (pieces: readonly HomePiece[]): readonly HomeSection[]
  * reminder beside the two leading open ballots, seated live in their
  * chambers. Under it the vote desk (owner direction 2026-12-15): one open
  * Knesset or municipal ballot answered in one tap, its population picture
- * as its background; then the evidence of the whole country (owner
- * direction 2026-12-16): the live map, every open municipal topic at its
- * town, and the score, the house's measured reading and the busiest
- * authorities; after the score, the four claims as the production home
- * printed them (owner direction 2026-12-17), each claim in front of its
- * evidence - the posts listened to, the live river, the scores, the
- * mandate; then, just before the colophon, the account's ask beside the
- * app. Each bento study prints its own opening over the desks.
+ * as its background; under the desk the page the design canvas draws
+ * (owner direction 2026-12-23, docs/HOME_CANVAS_BUILD.md): we listen, the
+ * score, the people behind every score, then, just before the colophon,
+ * the account's ask beside the app. The civic majority stays a piece the
+ * composer offers. Each bento study prints its own opening
+ * over the desks.
  */
 export const RUNNING_ORDERS = {
-  home: ['opening-hero', 'opening-desk', 'map-desk', 'claim', 'thesis', 'app-join'],
+  home: ['opening-hero', 'opening-desk', 'claim-listen', 'claim-score', 'people', 'app-join'],
   'bento-triptych': ['opening-triptych', ...HOME_DESKS],
   'bento-notch': ['opening-notch', ...HOME_DESKS],
 } as const satisfies Record<string, readonly HomePiece[]>;

@@ -32,8 +32,13 @@ describe("the home's running orders", () => {
   });
 
   it("marks each page's census in its running order, the tabbed desk with its national panel", () => {
-    // The four claims mark no census section: the home's census is the same with them.
-    expect(sectionsOf(RUNNING_ORDERS.home)).toEqual(['opening', 'map-desk', 'claim']);
+    // Of the claims only the score marks a census section: `claim`, as the score sheet does;
+    // the account's ask beside the app is the home's `join`.
+    expect(sectionsOf(RUNNING_ORDERS.home)).toEqual(['opening', 'claim', 'join']);
+    expect(SECTIONS_OF['app-join']).toEqual(['join']);
+    expect(SECTIONS_OF['claim-score']).toEqual(['claim']);
+    expect(SECTIONS_OF['claim-listen']).toEqual([]);
+    expect(SECTIONS_OF['claim-majority']).toEqual([]);
     expect(SECTIONS_OF.thesis).toEqual([]);
     expect(sectionsOf(RUNNING_ORDERS['bento-notch'])).toEqual([
       'opening',
@@ -58,10 +63,10 @@ describe("the home's running orders", () => {
   });
 
   it('finds where each page prints a piece, counted from 1', () => {
-    expect(appearancesOf('claim', COMPOSE_SOURCES)).toEqual([
-      { page: 'home', position: 4 },
-      { page: 'bento-notch', position: 5 },
-    ]);
+    expect(appearancesOf('claim', COMPOSE_SOURCES)).toEqual([{ page: 'bento-notch', position: 5 }]);
+    expect(appearancesOf('claim-score', COMPOSE_SOURCES)).toEqual([{ page: 'home', position: 4 }]);
+    expect(appearancesOf('people', COMPOSE_SOURCES)).toEqual([{ page: 'home', position: 5 }]);
+    expect(appearancesOf('claim-majority', COMPOSE_SOURCES)).toEqual([]);
     expect(appearancesOf('consensus-desk', COMPOSE_SOURCES)).toEqual([
       { page: 'bento-notch', position: 2 },
     ]);
@@ -81,43 +86,48 @@ describe("the home's running orders", () => {
     expect(sectionsOf(['opening-hero', 'opening-desk'])).toEqual(['opening']);
   });
 
-  it("prints the country's evidence after the desk: the live map, then the score", () => {
-    expect(RUNNING_ORDERS.home.slice(2, 4)).toEqual(['map-desk', 'claim']);
+  it('prints the canvas page under the desk: we listen, the score, the people behind it', () => {
+    expect(RUNNING_ORDERS.home.slice(2, 5)).toEqual(['claim-listen', 'claim-score', 'people']);
+    expect(SECTIONS_OF.people).toEqual([]);
+    // The live map and the score sheet print on the bento study, not on the home.
+    expect(appearancesOf('map-desk', ['home'])).toEqual([]);
+    expect(appearancesOf('claim', ['home'])).toEqual([]);
     expect(appearancesOf('map-desk', COMPOSE_SOURCES)).toEqual([
-      { page: 'home', position: 3 },
       { page: 'bento-notch', position: 6 },
     ]);
-  });
-
-  it('prints the four claims after the score, on the home alone', () => {
-    const claimAt = RUNNING_ORDERS.home.indexOf('claim');
-    expect(claimAt).toBeGreaterThan(-1);
-    expect(RUNNING_ORDERS.home[claimAt + 1]).toBe('thesis');
-    expect(appearancesOf('thesis', PAGES)).toEqual([{ page: 'home', position: 5 }]);
-    expect(appearancesOf('claim', ['home'])).toEqual([{ page: 'home', position: 4 }]);
+    expect(appearancesOf('thesis', PAGES)).toEqual([]);
   });
 
   it('closes the home on the account and the app, just before the colophon', () => {
     expect(RUNNING_ORDERS.home).toEqual([
       'opening-hero',
       'opening-desk',
-      'map-desk',
-      'claim',
-      'thesis',
+      'claim-listen',
+      'claim-score',
+      'people',
       'app-join',
     ]);
     expect(RUNNING_ORDERS.home.at(-1)).toBe('app-join');
-    expect(SECTIONS_OF['app-join']).toEqual([]);
+    expect(SECTIONS_OF['app-join']).toEqual(['join']);
     expect(appearancesOf('app-join', PAGES)).toEqual([{ page: 'home', position: 6 }]);
   });
 
   it('catalogues each piece once, grouped by the pages that print it', () => {
     expect(catalogueOf(COMPOSE_SOURCES)).toEqual([
-      { pages: ['home'], pieces: ['opening-hero', 'opening-desk', 'thesis', 'app-join'] },
-      { pages: ['home', 'bento-notch'], pieces: ['map-desk', 'claim'] },
+      {
+        pages: ['home'],
+        pieces: [
+          'opening-hero',
+          'opening-desk',
+          'claim-listen',
+          'claim-score',
+          'people',
+          'app-join',
+        ],
+      },
       {
         pages: ['bento-notch'],
-        pieces: ['opening-notch', 'consensus-desk', 'locality-desk', 'join'],
+        pieces: ['opening-notch', 'consensus-desk', 'locality-desk', 'join', 'claim', 'map-desk'],
       },
     ]);
   });
@@ -127,6 +137,8 @@ describe("the home's running orders", () => {
       'opening-spotlight',
       'opening-triptych',
       'film',
+      'claim-majority',
+      'thesis',
       'national-board',
     ]);
     const printed: ReadonlySet<string> = new Set(PAGES.flatMap((page) => RUNNING_ORDERS[page]));
@@ -136,7 +148,17 @@ describe("the home's running orders", () => {
   it("ends the composer's catalogue with the unplaced, so it offers every piece once", () => {
     expect(composerCatalogue(COMPOSE_SOURCES)).toEqual([
       ...catalogueOf(COMPOSE_SOURCES),
-      { pages: [], pieces: ['opening-spotlight', 'opening-triptych', 'film', 'national-board'] },
+      {
+        pages: [],
+        pieces: [
+          'opening-spotlight',
+          'opening-triptych',
+          'film',
+          'claim-majority',
+          'thesis',
+          'national-board',
+        ],
+      },
     ]);
     const offered = composerCatalogue(COMPOSE_SOURCES).flatMap((group) => group.pieces);
     expect([...offered].sort()).toEqual([...HOME_PIECES].sort());

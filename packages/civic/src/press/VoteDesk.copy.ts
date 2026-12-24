@@ -11,6 +11,11 @@ import type { DeskStage } from '../living-consensus/demo-desk';
 export type DeskScope = 'knesset' | 'municipal';
 
 export interface VoteDeskCopy {
+  /** The desk's title, and its way to every vote. */
+  readonly title: string;
+  readonly allVotes: string;
+  /** The card's cue: a press scrolls on to the ballot's data, under the desk. */
+  readonly cue: string;
   readonly scopes: Readonly<Record<DeskScope, string>>;
   readonly scopesLabel: string;
   readonly pulse: (count: Count) => string;
@@ -21,8 +26,10 @@ export interface VoteDeskCopy {
   /** `left` arrives as the relative phrase itself ("in 4 days", `formatTimeLeft`). */
   readonly closes: (left: string) => string;
   readonly answersLabel: string;
-  /** After answering: the answer given and the share of voters who gave it. */
-  readonly answered: (label: string, percent: number) => string;
+  /** After answering: the answer given, said once when it lands. */
+  readonly answered: (label: string) => string;
+  /** The share of voters who gave the same answer: live, so it is shown, not announced. */
+  readonly agreed: (percent: number) => string;
   /** A choice on the record that is not counted yet. */
   readonly chosen: (label: string) => string;
   /** What it takes for a choice on the record to count. */
@@ -32,6 +39,10 @@ export interface VoteDeskCopy {
   readonly kept: Readonly<Record<'demo' | 'record', string>>;
   readonly signIn: string;
   readonly next: string;
+  /** The run's end (docs/UI_DELIGHT.md §5.4): every ballot in the scope answered. */
+  readonly runDone: (count: number) => string;
+  /** The end's way onward: the briefing, open at the results. */
+  readonly toGround: string;
   readonly previous: string;
   readonly position: (at: number, of: number) => string;
   readonly empty: (scope: string) => string;
@@ -74,6 +85,9 @@ export interface VoteDeskCopy {
 
 export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
   he: {
+    title: 'על השולחן עכשיו',
+    allVotes: 'לכל ההצבעות',
+    cue: 'גללו לנתוני ההצבעה',
     scopes: { knesset: 'כנסת ישראל', municipal: 'הרשויות המקומיות' },
     scopesLabel: 'איזה הצבעות להציג',
     pulse: (count) => `${count.text} ${agree('he', count, { one: 'קול', other: 'קולות' })} היום`,
@@ -87,7 +101,8 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
     },
     closes: (left) => `נסגרת ${left}`,
     answersLabel: 'ההצבעה שלך',
-    answered: (label, percent) => `הצבעת ${label}. ${percent}% מהמצביעים הצביעו כמוך.`,
+    answered: (label) => `הצבעת ${label}.`,
+    agreed: (percent) => `${percent}% מהמצביעים הצביעו כמוך.`,
     chosen: (label) => `בחרת ${label}. ההצבעה עוד לא נספרה.`,
     toCount: 'כדי שההצבעה תיספר צריך להתחבר ולאמת תושבות.',
     casting: 'ההצבעה נשלחת…',
@@ -97,6 +112,8 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
     },
     signIn: 'להתחברות',
     next: 'להצבעה הבאה',
+    runDone: (count) => `ענית על כל ${count} ההצבעות.`,
+    toGround: 'לתמונה המלאה',
     previous: 'להצבעה הקודמת',
     position: (at, of) => `${at} מתוך ${of}`,
     empty: (scope) => `אין כרגע הצבעות פתוחות ב${scope}`,
@@ -134,6 +151,9 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
     queueTitle: 'עוד הצבעות פתוחות',
   },
   en: {
+    title: 'On the table now',
+    allVotes: 'All votes',
+    cue: 'Scroll to the vote’s data',
     scopes: { knesset: 'Knesset', municipal: 'Local authorities' },
     scopesLabel: 'Which votes to show',
     pulse: (count) => `${count.text} ${agree('en', count, { one: 'vote', other: 'votes' })} today`,
@@ -147,7 +167,8 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
     },
     closes: (left) => `Closes ${left}`,
     answersLabel: 'Your vote',
-    answered: (label, percent) => `You voted ${label}. ${percent}% of voters agree with you.`,
+    answered: (label) => `You voted ${label}.`,
+    agreed: (percent) => `${percent}% of voters agree with you.`,
     chosen: (label) => `You chose ${label}. It is not counted yet.`,
     toCount: 'To count your vote, sign in and verify your residency.',
     casting: 'Sending your vote…',
@@ -157,6 +178,8 @@ export const VOTE_DESK_COPY: Record<Locale, VoteDeskCopy> = {
     },
     signIn: 'Sign in',
     next: 'Next vote',
+    runDone: (count) => `You answered all ${count}.`,
+    toGround: 'See the full picture',
     previous: 'Previous vote',
     position: (at, of) => `${at} of ${of}`,
     empty: (scope) => `No open votes in ${scope} right now`,

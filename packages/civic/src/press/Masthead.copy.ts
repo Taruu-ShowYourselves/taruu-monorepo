@@ -21,13 +21,17 @@ export interface MastheadCopy {
   livePulse: string;
   nav: NavItem[];
   more: string;
-  navMore: { label: string; items: NavItem[] }[];
+  /** The menu's rest, under the primary row: one flat list, no headings. */
+  navMore: NavItem[];
   accountMenuAriaLabel: string;
   accountRows: { dashboard: string; profile: string; socialConnections: string };
   signOut: string;
   foundersGroup: string;
   signIn: string;
-  /** Label of the OTHER edition - what the switcher link shows. */
+  /**
+   * The OTHER edition's name, in its own language: the language control's
+   * accessible name (the control itself shows the language glyph).
+   */
   switchLabel: string;
 }
 
@@ -36,9 +40,11 @@ export interface MastheadCopy {
  * has already decided, the national desk. The mandate register stands where
  * the ballot list used to: an open ballot is reachable from every desk and
  * every feed card, while the register of decisions had no door of its own.
- * The full list keeps one, in "more" beside the agenda. Everything
- * explanatory, financial or institutional stays a click away there rather
- * than competing for the same glance.
+ * The menu's rest is the three doors a reader still comes looking for: every
+ * open ballot, the agenda, and how it works. What is explanatory, financial,
+ * institutional or legal belongs to the colophon (`BentoFoot`) or to a door
+ * on the page it belongs to - the roster from the Knesset desk, the case from
+ * how-it-works, the coin from the agenda's money desk - not to the menu.
  */
 export const MASTHEAD_COPY: Record<Locale, MastheadCopy> = {
   he: {
@@ -56,34 +62,10 @@ export const MASTHEAD_COPY: Record<Locale, MastheadCopy> = {
       { label: 'כנסת ישראל', href: 'knesset' },
     ],
     more: 'עוד',
-    // Secondary destinations, grouped so nine links read as three decisions.
     navMore: [
-      {
-        label: 'להבין',
-        items: [
-          { label: 'מהי תַּרְאוּ?', href: 'what-is-taruu' },
-          { label: 'איך זה עובד?', href: 'how-it-works' },
-          { label: 'מצבת הכנסת', href: 'government' },
-          { label: 'שאלות נפוצות', href: 'faq' },
-        ],
-      },
-      {
-        label: 'הכלכלה',
-        items: [
-          { label: 'כלכלה אזרחית', href: 'economics' },
-          { label: 'שקיפות הקרן', href: 'treasury' },
-          { label: 'BAGS', href: 'coin' },
-        ],
-      },
-      {
-        label: 'בעיתון',
-        items: [
-          { label: 'סדר היום', href: 'explore' },
-          { label: 'כל ההצבעות', href: 'votes' },
-          { label: 'חנות', href: 'store' },
-          { label: 'אודות', href: 'about' },
-        ],
-      },
+      { label: 'כל ההצבעות', href: 'votes' },
+      { label: 'סדר היום', href: 'explore' },
+      { label: 'איך זה עובד?', href: 'how-it-works' },
     ],
     accountMenuAriaLabel: 'תפריט חשבון',
     accountRows: {
@@ -94,7 +76,7 @@ export const MASTHEAD_COPY: Record<Locale, MastheadCopy> = {
     signOut: 'התנתקות',
     foundersGroup: 'קבוצת המייסדים',
     signIn: 'התחברות',
-    switchLabel: 'EN',
+    switchLabel: 'English',
   },
   en: {
     edition: 'Pilot edition · Issue 04',
@@ -112,32 +94,9 @@ export const MASTHEAD_COPY: Record<Locale, MastheadCopy> = {
     ],
     more: 'More',
     navMore: [
-      {
-        label: 'Understand',
-        items: [
-          { label: 'What is Taruu?', href: 'what-is-taruu' },
-          { label: 'How does it work?', href: 'how-it-works' },
-          { label: 'The roster', href: 'government' },
-          { label: 'FAQ', href: 'faq' },
-        ],
-      },
-      {
-        label: 'The economy',
-        items: [
-          { label: 'Civic economics', href: 'economics' },
-          { label: 'Treasury transparency', href: 'treasury' },
-          { label: 'BAGS', href: 'coin' },
-        ],
-      },
-      {
-        label: 'In the paper',
-        items: [
-          { label: 'The agenda', href: 'explore' },
-          { label: 'All votes', href: 'votes' },
-          { label: 'Store', href: 'store' },
-          { label: 'About', href: 'about' },
-        ],
-      },
+      { label: 'All votes', href: 'votes' },
+      { label: 'The agenda', href: 'explore' },
+      { label: 'How does it work?', href: 'how-it-works' },
     ],
     accountMenuAriaLabel: 'Account menu',
     accountRows: {

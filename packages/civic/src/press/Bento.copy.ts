@@ -26,7 +26,6 @@ export interface BentoCopy {
   readonly printToggle: string;
   /** The pause on everything live: its one name, what pressing it does. */
   readonly liveToggle: string;
-  readonly menu: string;
   readonly search: string;
   readonly searchHref: string;
   readonly primaryCta: BentoLink;
@@ -86,8 +85,7 @@ export interface BentoCopy {
 export const BENTO_COPY: Record<Locale, BentoCopy> = {
   he: {
     printToggle: 'שלד העמוד',
-    liveToggle: 'השהיית העדכונים החיים',
-    menu: 'תפריט',
+    liveToggle: 'עצירה של העדכונים החיים',
     search: 'חפשו רשות',
     searchHref: 'explore',
     primaryCta: { label: 'להצבעות הפתוחות', href: 'votes' },
@@ -174,7 +172,6 @@ export const BENTO_COPY: Record<Locale, BentoCopy> = {
   en: {
     printToggle: 'Page wireframe',
     liveToggle: 'Pause live updates',
-    menu: 'Menu',
     search: 'Find an authority',
     searchHref: 'explore',
     primaryCta: { label: 'Open votes', href: 'votes' },
