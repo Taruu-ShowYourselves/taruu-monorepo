@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>כותרת תחתונה C</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;700;800;900&amp;family=Assistant:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+footer a{color:#ffffff}footer a:hover{color:var(--tr-white, #ffd84d)}
+footer button:focus-visible,footer a:focus-visible,footer input:focus-visible{outline:3px solid var(--tr-white, #ffd84d);outline-offset:3px}
+/* Themed: the hero's dark card. Ink ground, night fields, white titles, grey meta, red only on the one action. */
+[data-tr-theme="taruu"] footer a:hover{text-decoration:underline;text-underline-offset:4px}
+[data-tr-theme="taruu"] footer input::placeholder{color:var(--tr-ink-4)}
+</style>
+</helmet>
+<div dir="rtl" data-tr-device="{{device}}" style="width: {{L.width}}; min-height: {{L.minH}}; box-sizing: border-box; background: var(--tr-ink, #191816); color: var(--tr-white, #ffffff); font-family: Assistant, sans-serif">
+  <footer style="padding: {{L.pad}}; display: flex; flex-direction: column; gap: {{L.gap}}">
+    <h2 style="margin: 0; text-align: {{headlineAlign}}; font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 900); font-size: var(--tr-size-display, 92px); line-height: var(--tr-leading-display, 0.95); letter-spacing: var(--tr-track-display, -2.5px); color: var(--tr-white, #ffd84d); text-wrap: balance">{{headline}}</h2>
+    <div style="display: grid; grid-template-columns: {{L.cols}}; gap: {{L.colGap}}; align-items: start">
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <sc-if value="{{byEmail}}" hint-placeholder-val="{{true}}"><div style="display: flex; gap: 10px">
+          <input id="mail-c" type="email" aria-label="כתובת מייל לעדכונים על הצבעות" placeholder="כתובת המייל שלכם" style="flex: 1; min-width: 0; box-sizing: border-box; height: 56px; border-radius: 12px; border: 2px solid var(--tr-night, #ffd84d); background: var(--tr-night, transparent); color: var(--tr-white, #ffffff); padding: 0 18px; font: inherit; font-size: var(--tr-size-body, 18px)">
+          <button style="all: unset; cursor: pointer; background: var(--tr-brand, #ffd84d); color: var(--tr-on-brand, #191816); font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 900); font-size: var(--tr-size-body, 19px); padding: 0 28px; height: 56px; border-radius: 12px; display: grid; place-items: center">הרשמה</button>
+        </div></sc-if>
+        <sc-if value="{{byApp}}" hint-placeholder-val="{{false}}"><dc-import name="AppGet" tone="dark" embedded="yes" device="{{device}}" hint-size="520px,92px"></dc-import></sc-if>
+        <span style="font-size: var(--tr-size-body, 17px); color: var(--tr-ink-4, #d6d2ca)">פלטפורמה אזרחית. מודדים, מאמתים, מנגישים.</span>
+      </div>
+      <nav aria-label="ניווט תחתון" style="display: grid; grid-template-columns: {{L.nav}}; gap: 24px">
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <span style="font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 900); font-size: var(--tr-size-strong, 22px); color: var(--tr-white, #ffd84d)">המוצר</span>
+          <a href="#" style="text-decoration: none; font-size: var(--tr-size-body, 17px); color: var(--tr-line-strong, #ffffff)">אודות</a><a href="#" style="text-decoration: none; font-size: var(--tr-size-body, 17px); color: var(--tr-line-strong, #ffffff)">הצבעות</a><a href="#" style="text-decoration: none; font-size: var(--tr-size-body, 17px); color: var(--tr-line-strong, #ffffff)">כלכלה אזרחית</a><a href="#" style="text-decoration: none; font-size: var(--tr-size-body, 17px); color: var(--tr-line-strong, #ffffff)">שקיפות הקרן</a>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <span style="font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 900); font-size: var(--tr-size-strong, 22px); color: var(--tr-white, #ffd84d)">תמיכה</span>
+          <a href="#" style="text-decoration: none; font-size: var(--tr-size-body, 17px); color: var(--tr-line-strong, #ffffff)">שאלות נפוצות</a><a href="#" style="text-decoration: none; font-size: var(--tr-size-body, 17px); color: var(--tr-line-strong, #ffffff)">תמחור</a><a href="#" style="text-decoration: none; font-size: var(--tr-size-body, 17px); color: var(--tr-line-strong, #ffffff)">יצירת קשר</a>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <span style="font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 900); font-size: var(--tr-size-strong, 22px); color: var(--tr-white, #ffd84d)">משפטי</span>
+          <a href="#" style="text-decoration: none; font-size: var(--tr-size-body, 17px); color: var(--tr-line-strong, #ffffff)">מדיניות פרטיות</a><a href="#" style="text-decoration: none; font-size: var(--tr-size-body, 17px); color: var(--tr-line-strong, #ffffff)">תנאי שימוש</a><a href="#" style="text-decoration: none; font-size: var(--tr-size-body, 17px); color: var(--tr-line-strong, #ffffff)">מדיניות החזרים</a>
+        </div>
+      </nav>
+    </div>
+    <div style="display: flex; flex-direction: {{L.baseDir}}; justify-content: space-between; align-items: {{L.baseAlign}}; gap: 20px; border-top: 2px solid var(--tr-night-line, #3a3936); padding-top: 22px">
+      <div style="display: flex; align-items: center; gap: 16px">
+        <img src="{{logo}}" alt="תַּרְאוּ" style="display: block; width: 52px; height: 52px">
+        <span style="font-size: var(--tr-size-label, 15px); color: var(--tr-ink-4, #d6d2ca)">© 2026 תַּרְאוּ · כל הזכויות שמורות</span>
+      </div>
+      <div style="display: flex; gap: 10px">
+        <a href="#" style="text-decoration: none; background: var(--tr-white, #ffffff); color: var(--tr-ink, #191816); border-radius: 10px; padding: 10px 18px; font-weight: 800; font-size: var(--tr-size-label, 16px)">קבוצת המייסדים</a>
+        <a href="#" style="text-decoration: none; color: var(--tr-white, #ffffff); border: 2px solid var(--tr-white, #ffffff); border-radius: 10px; padding: 8px 18px; font-weight: 800; font-size: var(--tr-size-label, 16px)">כתבו לנו</a>
+      </div>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"headline":{"editor":"text","default":"אל תפספסו את ההצבעה הבאה."},"logo":{"editor":"text","default":"/_blob/b157c4ed1dd2311e067ef230c9462429"},"signup":{"editor":"enum","options":["email","app"],"default":"email"},"align":{"editor":"enum","options":["start","center"],"default":"start"},"device":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"$preview":{"width":1440,"height":660}}'>
+// The two layouts. On a phone the call to action and the links stack, the links in two columns.
+const LAYOUT = {
+  desktop: { width: '1440px', minH: '660px', pad: '64px 80px 32px', gap: '44px', cols: 'minmax(0, 1fr) minmax(0, 1.2fr)', colGap: '64px', nav: 'repeat(3, minmax(0, 1fr))', baseDir: 'row', baseAlign: 'center' },
+  mobile: { width: '100%', minH: '0', pad: '48px var(--tr-gutter, 24px) 28px', gap: '36px', cols: 'minmax(0, 1fr)', colGap: '40px', nav: 'repeat(2, minmax(0, 1fr))', baseDir: 'column', baseAlign: 'flex-start' }
+};
+class Component extends DCLogic {
+  renderVals() { const mobile = this.props.device === 'mobile'; return { device: mobile ? 'mobile' : 'desktop', L: LAYOUT[mobile ? 'mobile' : 'desktop'], headline: this.props.headline ?? 'אל תפספסו את ההצבעה הבאה.', logo: this.props.logo ?? '/_blob/b157c4ed1dd2311e067ef230c9462429', headlineAlign: this.props.align === 'center' ? 'center' : 'start', byEmail: this.props.signup !== 'app', byApp: this.props.signup === 'app' }; }
+}
+</script>
+</body>
+</html>

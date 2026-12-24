@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>להורדת האפליקציה</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@700;800&amp;family=Assistant:wght@400;600&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ds/taruu/tokens.css">
+<style>
+.ag-cta{transition:background-color .2s ease}
+.ag-cta:hover{background-color:color-mix(in oklab, var(--tr-brand, #e0301e) 86%, var(--tr-ink, #191816)) !important}
+.ag-cta:focus-visible{outline:3px solid var(--tr-info, #2563eb);outline-offset:3px}
+@media (prefers-reduced-motion: reduce){.ag-cta{transition:none}}
+</style>
+</helmet>
+<div dir="rtl" data-tr-theme="taruu" data-tr-device="{{device}}" style="display: flex; align-items: center; justify-content: {{justify}}; gap: 24px; flex-wrap: wrap; font-family: Assistant, sans-serif; padding: {{pad}}; background: {{ground}}">
+  <a class="ag-cta" href="https://taruu.co.il/download" style="display: inline-flex; align-items: center; gap: 12px; background-color: var(--tr-brand, #e0301e); color: var(--tr-white, #ffffff); text-decoration: none; white-space: nowrap; font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--tr-size-strong, 21px); padding: 14px 30px 16px; border-radius: 999px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="6" y="2.5" width="12" height="19" rx="2.5"></rect><path d="M10.5 18.5h3"></path></svg>{{label}}</a><sc-if value="{{code}}" hint-placeholder-val="{{true}}"><div style="display: flex; align-items: center; gap: 12px">
+    <span style="box-sizing: border-box; display: block; padding: 6px; border-radius: 10px; background: var(--tr-white, #ffffff); box-shadow: {{ring}}"><svg width="80" height="80" viewBox="0 0 29 29" aria-hidden="true" style="display: block"><path fill="var(--tr-white, #ffffff)" d="M0,0 h29v29H0z" shape-rendering="crispEdges"></path><path fill="var(--tr-ink, #191816)" d="M0 0h7v1H0zM9 0h1v1H9zM11 0h1v1H11zM13 0h4v1H13zM18 0h3v1H18zM22,0 h7v1H22zM0 1h1v1H0zM6 1h1v1H6zM8 1h1v1H8zM10 1h4v1H10zM16 1h1v1H16zM22 1h1v1H22zM28,1 h1v1H28zM0 2h1v1H0zM2 2h3v1H2zM6 2h1v1H6zM8 2h2v1H8zM13 2h3v1H13zM19 2h1v1H19zM22 2h1v1H22zM24 2h3v1H24zM28,2 h1v1H28zM0 3h1v1H0zM2 3h3v1H2zM6 3h1v1H6zM9 3h1v1H9zM12 3h3v1H12zM17 3h1v1H17zM20 3h1v1H20zM22 3h1v1H22zM24 3h3v1H24zM28,3 h1v1H28zM0 4h1v1H0zM2 4h3v1H2zM6 4h1v1H6zM10 4h1v1H10zM13 4h2v1H13zM17 4h3v1H17zM22 4h1v1H22zM24 4h3v1H24zM28,4 h1v1H28zM0 5h1v1H0zM6 5h1v1H6zM9 5h6v1H9zM18 5h3v1H18zM22 5h1v1H22zM28,5 h1v1H28zM0 6h7v1H0zM8 6h1v1H8zM10 6h1v1H10zM12 6h1v1H12zM14 6h1v1H14zM16 6h1v1H16zM18 6h1v1H18zM20 6h1v1H20zM22,6 h7v1H22zM10 7h3v1H10zM15 7h1v1H15zM17 7h1v1H17zM20 7h1v1H20zM1 8h3v1H1zM5 8h2v1H5zM9 8h1v1H9zM11 8h2v1H11zM16 8h1v1H16zM19 8h1v1H19zM26 8h2v1H26zM0 9h4v1H0zM5 9h1v1H5zM7 9h2v1H7zM12 9h4v1H12zM18 9h3v1H18zM22 9h3v1H22zM26 9h1v1H26zM28,9 h1v1H28zM3 10h1v1H3zM5 10h2v1H5zM10 10h2v1H10zM15 10h1v1H15zM17 10h2v1H17zM22 10h1v1H22zM24 10h4v1H24zM0 11h2v1H0zM4 11h2v1H4zM7 11h1v1H7zM10 11h1v1H10zM14 11h1v1H14zM16 11h1v1H16zM18 11h1v1H18zM20 11h1v1H20zM23 11h2v1H23zM28,11 h1v1H28zM2 12h1v1H2zM4 12h3v1H4zM8 12h1v1H8zM11 12h1v1H11zM17 12h1v1H17zM19 12h1v1H19zM21 12h1v1H21zM23 12h1v1H23zM26,12 h3v1H26zM1 13h2v1H1zM4 13h2v1H4zM8 13h1v1H8zM10 13h4v1H10zM15 13h1v1H15zM18 13h2v1H18zM22 13h2v1H22zM25 13h2v1H25zM28,13 h1v1H28zM1 14h1v1H1zM3 14h2v1H3zM6 14h3v1H6zM10 14h1v1H10zM12 14h1v1H12zM17 14h3v1H17zM21 14h5v1H21zM27,14 h2v1H27zM9 15h1v1H9zM12 15h1v1H12zM14 15h1v1H14zM16 15h3v1H16zM20 15h1v1H20zM22 15h1v1H22zM24 15h2v1H24zM27,15 h2v1H27zM2 16h2v1H2zM6 16h1v1H6zM9 16h1v1H9zM11 16h3v1H11zM15 16h4v1H15zM20 16h2v1H20zM23 16h3v1H23zM27,16 h2v1H27zM3 17h3v1H3zM8 17h2v1H8zM11 17h1v1H11zM14 17h1v1H14zM16 17h1v1H16zM20 17h1v1H20zM23 17h1v1H23zM26 17h1v1H26zM0 18h1v1H0zM2 18h1v1H2zM6 18h6v1H6zM13 18h4v1H13zM22 18h1v1H22zM24 18h1v1H24zM3 19h2v1H3zM7 19h2v1H7zM17 19h2v1H17zM21 19h2v1H21zM26 19h1v1H26zM1 20h1v1H1zM4 20h1v1H4zM6 20h1v1H6zM9 20h6v1H9zM16 20h2v1H16zM20 20h8v1H20zM8 21h1v1H8zM12 21h1v1H12zM16 21h1v1H16zM18 21h3v1H18zM24 21h2v1H24zM27,21 h2v1H27zM0 22h7v1H0zM9 22h2v1H9zM16 22h2v1H16zM19 22h2v1H19zM22 22h1v1H22zM24 22h1v1H24zM26 22h1v1H26zM0 23h1v1H0zM6 23h1v1H6zM8 23h6v1H8zM15 23h2v1H15zM18 23h1v1H18zM20 23h1v1H20zM24 23h1v1H24zM27 23h1v1H27zM0 24h1v1H0zM2 24h3v1H2zM6 24h1v1H6zM9 24h2v1H9zM12 24h2v1H12zM15 24h1v1H15zM18 24h1v1H18zM20 24h7v1H20zM28,24 h1v1H28zM0 25h1v1H0zM2 25h3v1H2zM6 25h1v1H6zM8 25h2v1H8zM11 25h2v1H11zM16 25h1v1H16zM18 25h2v1H18zM24 25h2v1H24zM27 25h1v1H27zM0 26h1v1H0zM2 26h3v1H2zM6 26h1v1H6zM8 26h5v1H8zM15 26h4v1H15zM20 26h1v1H20zM23 26h1v1H23zM26 26h1v1H26zM28,26 h1v1H28zM0 27h1v1H0zM6 27h1v1H6zM8 27h1v1H8zM10 27h1v1H10zM12 27h2v1H12zM16 27h1v1H16zM18 27h1v1H18zM20 27h1v1H20zM22 27h1v1H22zM24 27h2v1H24zM27 27h1v1H27zM0 28h7v1H0zM9 28h2v1H9zM15 28h1v1H15zM18 28h3v1H18zM22 28h2v1H22zM27 28h1v1H27z" shape-rendering="crispEdges"></path></svg></span>
+    
+  </div></sc-if>
+  
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tone":{"editor":"enum","options":["light","dark"],"default":"light"},"label":{"editor":"text","default":"להורדת האפליקציה"},"caption":{"editor":"text","default":"או סורקים מהטלפון"},"align":{"editor":"enum","options":["start","center"],"default":"start"},"device":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"$preview":{"width":640,"height":132}}'>
+// One app call to action: the button for this device, the code for the phone in your pocket. Both open the download page.
+// On a phone the code goes: the phone that would scan it is the one showing it.
+const TONES = {
+  light: { muted: 'var(--tr-ink-2, #5b5a58)', ring: '0 0 0 1px color-mix(in oklab, var(--tr-ink, #191816) 14%, transparent)' },
+  dark: { muted: 'var(--tr-ink-4, #a8a7a4)', ring: 'none' }
+};
+class Component extends DCLogic {
+  renderVals() {
+    const P = this.props, tone = TONES[P.tone] || TONES.light, standalone = !P.embedded;
+    return {
+      ...tone, device: P.device === 'mobile' ? 'mobile' : 'desktop', code: P.device !== 'mobile',
+      justify: P.align === 'center' ? 'center' : 'flex-start',
+      label: P.label ?? 'להורדת האפליקציה', caption: P.caption ?? 'או סורקים מהטלפון',
+      pad: standalone ? '20px' : '0', ground: standalone ? (P.tone === 'dark' ? 'var(--tr-ink, #191816)' : 'var(--tr-stone, #e4e2dd)') : 'transparent'
+    };
+  }
+}
+</script>
+</body>
+</html>

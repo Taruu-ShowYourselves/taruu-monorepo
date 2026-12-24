@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>1D · מהמשפטים למפה</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<dc-import name="Listen-B" first="phrases" headline="{{headline}}" device="{{device}}" hint-size="100%,1000px"></dc-import>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"device":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"headline":{"editor":"enum","options":["show","hide"],"default":"show"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return { headline: this.props.headline === 'hide' ? 'hide' : 'show', device: this.props.device === 'mobile' ? 'mobile' : 'desktop' }; }
+}
+</script>
+</body>
+</html>

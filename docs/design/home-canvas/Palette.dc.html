@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>הפלטה: הכול מגיע מהפתיחה</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="ds/taruu/tokens.css">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;700;800;900&amp;family=Assistant:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.pal{--t-hero:64px;--t-title:44px;--t-figure:32px;--t-heading:22px;--t-body:18px;--t-meta:16px;--t-note:14px;font-variant-numeric:tabular-nums}
+.pal h2{margin:0;font-family:Heebo,sans-serif;font-weight:800;font-size:var(--t-heading);line-height:1.25}
+.pal code{font-family:ui-monospace,Menlo,monospace;font-size:13px;direction:ltr;unicode-bidi:isolate}
+</style>
+</helmet>
+<div dir="rtl" class="pal" data-tr-theme="taruu" style="width: 1440px; box-sizing: border-box; padding: 72px 80px 88px; background: var(--tr-paper); color: var(--tr-ink); font-family: Assistant, sans-serif; display: flex; flex-direction: column; gap: 56px">
+  <header style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: end">
+    <div style="display: flex; flex-direction: column; gap: 16px">
+      <h1 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 900; font-size: var(--t-hero); line-height: 1.02; letter-spacing: -1.6px">הפלטה מגיעה מהפתיחה.</h1>
+      <p style="margin: 0; font-size: var(--t-body); line-height: 1.55; color: var(--tr-ink-2); max-width: 560px">כל צבע בדף נלקח מהמקטע הראשון, או נגזר ממנו בכלל אחד. הצבעים חיים בקובץ אחד, <code>ds/taruu/tokens.css</code>, וכל מקטע קורא אותם משם.</p>
+    </div>
+    <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: var(--t-meta); line-height: 1.5">
+      <sc-for list="{{rules}}" as="r" hint-placeholder-count="6"><li style="display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px"><b style="font-family: Heebo, sans-serif">{{r.n}}</b><span>{{r.text}}</span></li></sc-for>
+    </ol>
+  </header>
+
+  <section style="display: flex; flex-direction: column; gap: 18px">
+    <h2>ניטרליים: משפחה חמה אחת, רק הבהירות זזה</h2>
+    <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); border: 1px solid var(--tr-line); border-radius: 16px; overflow: hidden">
+      <sc-for list="{{neutrals}}" as="c" hint-placeholder-count="12"><div style="display: flex; flex-direction: column; min-height: 210px; background: {{c.hex}}; color: {{c.ink}}; padding: 14px 12px; gap: 4px; box-sizing: border-box">
+        <b style="font-family: Heebo, sans-serif; font-size: var(--t-meta)">{{c.name}}</b><code style="opacity: .85">{{c.hex}}</code>
+        <span style="margin-top: auto; font-size: 13px; line-height: 1.35">{{c.use}}</span><span style="font-size: 13px; font-weight: 700">{{c.ratio}}</span>
+      </div></sc-for>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); gap: 48px">
+    <div style="display: flex; flex-direction: column; gap: 18px">
+      <h2>מותג ומידע</h2>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="border-radius: 999px; background: var(--tr-brand); color: var(--tr-white); padding: 16px 24px; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-body); display: flex; justify-content: space-between"><span>להצביע עכשיו</span><code>{{brand}}</code></div>
+        <span style="font-size: var(--t-note); color: var(--tr-ink-2)">אדום המותג: לכפתורי פעולה ולסימני "חי" בלבד. טקסט לבן עליו {{brandRatio}}:1. כטקסט על נייר הוא רק 4.47:1, ולכן לא לטקסט קטן.</span>
+        <div style="display: flex; align-items: center; gap: 12px; margin-top: 8px"><span style="width: 120px; height: 12px; border-radius: 99px; background: var(--tr-info)"></span><code>{{info}}</code><span style="font-size: var(--t-note); color: var(--tr-ink-2)">מידע: קישורים, פוקוס, הנושא הפעיל</span></div>
+      </div>
+      <h2 style="margin-top: 16px">משמעות</h2>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <sc-for list="{{sem}}" as="s" hint-placeholder-count="5"><div style="display: grid; grid-template-columns: 84px 1fr auto auto; gap: 12px; align-items: center; font-size: var(--t-meta)">
+          <b>{{s.name}}</b><code style="color: var(--tr-ink-2)">{{s.token}}</code>
+          <span style="width: 40px; height: 24px; border-radius: 6px; background: {{s.hex}}"></span>
+          <span style="width: 40px; height: 24px; border-radius: 6px; background: var(--tr-night); display: grid; place-items: center"><sc-if value="{{s.hasBright}}" hint-placeholder-val="{{true}}"><span style="width: 12px; height: 12px; border-radius: 99px; background: {{s.bright}}"></span></sc-if></span>
+        </div></sc-for>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 18px">
+      <h2>משפחות הגוון: רצועת טקסט ורצועה בהירה</h2>
+      <div style="display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 10px">
+        <sc-for list="{{fams}}" as="f" hint-placeholder-count="9"><div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px">
+          <div style="height: 92px; border-radius: 12px; background: {{f.text}}; color: var(--tr-white); padding: 10px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between"><b style="font-family: Heebo, sans-serif; font-size: var(--t-meta)">{{f.name}}</b><code>{{f.text}}</code></div>
+          <div style="height: 56px; border-radius: 12px; background: var(--tr-night); padding: 10px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; color: {{f.bright}}"><span style="flex: none; width: 16px; height: 16px; border-radius: 99px; background: {{f.bright}}"></span><code>{{f.bright}}</code></div>
+          <span>על נייר {{f.onPaper}}, על אבן {{f.onStone}}</span><span>לבן עליו {{f.white}}, בהיר על לילה {{f.onNight}}</span>
+        </div></sc-for>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px">
+    <div style="display: flex; flex-direction: column; gap: 18px">
+      <h2>הנושאים: טבלה אחת לכל הדף</h2>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+        <sc-for list="{{topics}}" as="t" hint-placeholder-count="8"><div style="display: grid; grid-template-columns: 14px minmax(0, 1fr); column-gap: 12px; row-gap: 4px; align-items: center; padding: 12px 14px; border-radius: 12px; background: {{t.tint}}">
+          <span style="width: 14px; height: 14px; border-radius: 99px; background: {{t.hex}}"></span><b style="font-family: Heebo, sans-serif; font-size: var(--t-body); color: {{t.hex}}">{{t.name}}</b><span></span><code style="color: var(--tr-ink-2); justify-self: start">{{t.token}}</code>
+        </div></sc-for>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 18px">
+      <h2>פרקי הדסק: כל פרק במשפחה משלו</h2>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <sc-for list="{{chapters}}" as="c" hint-placeholder-count="7"><div style="display: grid; grid-template-columns: 176px minmax(0, 1fr); align-items: stretch">
+          <span style="background: {{c.tab}}; color: {{c.ink}}; border-radius: 16px 0 0 16px; padding: 12px 16px; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-meta)">{{c.name}}</span>
+          <span style="background: {{c.tint}}; color: {{c.deep}}; padding: 12px 16px; font-size: var(--t-meta); display: flex; justify-content: space-between; gap: 12px"><span>הגוון: {{c.from}}</span><code>{{c.token}}</code></span>
+        </div></sc-for>
+      </div>
+    </div>
+  </section>
+  <section style="display: flex; flex-direction: column; gap: 18px">
+    <h2>סולם הטיפוגרפיה: הגדלים של הפתיחה, ויחס אחד ביניהם</h2>
+    <p style="margin: 0; max-width: 820px; color: var(--tr-ink-2)">הגדלים של הפתיחה הם מדרגות הסולם. בין פסקת הפתיחה (23.4) לכותרת (66.8) יש חמש מדרגות של יחס אחד, {{ratio}}, והן ממלאות את הרמות שאין להן טקסט בפתיחה. כל מקטע נצמד למדרגה הקרובה. כל כותרת מקטע היא "כותרת מקטע", והפתיחה והסיום הם "כותרת הדף". גדלים שמייצגים נתונים, כמו ענן המשפטים והבועות במפה, נשארים לנתונים. כל המקטעים מתחילים באותו קו, 80 פיקסלים מהקצה (<code dir="ltr" style="unicode-bidi: isolate; white-space: nowrap">--tr-gutter</code>).</p>
+    <div style="display: flex; flex-direction: column">
+      <sc-for list="{{type}}" as="r" hint-placeholder-count="12"><div style="display: grid; grid-template-columns: minmax(0, 1fr) 170px 90px 300px; gap: 24px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--tr-line)">
+        <span style="font-family: {{r.family}}; font-weight: {{r.weight}}; font-size: {{r.size}}; line-height: 1.05; letter-spacing: {{r.track}}; white-space: nowrap; overflow: hidden; text-overflow: clip">{{r.sample}}</span>
+        <span style="display: flex; flex-direction: column; gap: 2px"><b style="font-family: Heebo, sans-serif">{{r.name}}</b><code style="color: var(--tr-ink-2)">{{r.token}}</code></span>
+        <span style="font-variant-numeric: tabular-nums; color: var(--tr-ink-2)">{{r.px}}<br><span style="font-size: var(--t-meta)">{{r.from}}</span></span>
+        <span style="color: var(--tr-ink-2); font-size: var(--t-meta); line-height: 1.45">{{r.use}}</span>
+      </div></sc-for>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2949}}'>
+// Generated from the token sheet: every swatch shows the token itself, so this board is the palette as the page uses it.
+const DATA = {"neutrals": [{"name": "דיו", "token": "--tr-ink", "hex": "#191816", "use": "טקסט וכותרות", "ink": "#ffffff", "ratio": "17.4 על נייר"}, {"name": "לילה", "token": "--tr-night", "hex": "#26251f", "use": "פאנלים כהים", "ink": "#ffffff", "ratio": ""}, {"name": "דיו 2", "token": "--tr-ink-2", "hex": "#5b5a58", "use": "טקסט משני", "ink": "#ffffff", "ratio": "6.8 על נייר"}, {"name": "דיו 3", "token": "--tr-ink-3", "hex": "#777573", "use": "פרטים קטנים, רק על נייר ולבן", "ink": "#ffffff", "ratio": "4.5 על נייר"}, {"name": "דיו 4", "token": "--tr-ink-4", "hex": "#a8a7a4", "use": "סימנים, לא טקסט", "ink": "#191816", "ratio": ""}, {"name": "קו חזק", "token": "--tr-line-strong", "hex": "#bebbb3", "use": "קווים חזקים, נקודות ריקות", "ink": "#191816", "ratio": ""}, {"name": "קו", "token": "--tr-line", "hex": "#d6d2ca", "use": "קווים ומסגרות", "ink": "#191816", "ratio": ""}, {"name": "אבן", "token": "--tr-stone", "hex": "#e4e2dd", "use": "כרטיס הפתיחה", "ink": "#191816", "ratio": ""}, {"name": "אבן 2", "token": "--tr-stone-2", "hex": "#efede8", "use": "רקע של מקטע, מסילות", "ink": "#191816", "ratio": ""}, {"name": "ערפל", "token": "--tr-mist", "hex": "#f0eeeb", "use": "טקסט על לילה", "ink": "#191816", "ratio": "13.3 על לילה"}, {"name": "נייר", "token": "--tr-paper", "hex": "#fdfdfc", "use": "רקע הדף", "ink": "#191816", "ratio": ""}, {"name": "לבן", "token": "--tr-white", "hex": "#ffffff", "use": "כרטיסים", "ink": "#191816", "ratio": ""}], "fams": [{"name": "אדום", "token": "--tr-red", "text": "#c4250f", "bright": "#ff5a45", "onPaper": "5.7", "onStone": "4.5", "white": "5.8", "onNight": "5.0"}, {"name": "ענבר", "token": "--tr-amber", "text": "#7d4a00", "bright": "#c38b50", "onPaper": "7.2", "onStone": "5.7", "white": "7.4", "onNight": "5.2"}, {"name": "חום", "token": "--tr-brown", "text": "#874410", "bright": "#cd8456", "onPaper": "7.2", "onStone": "5.7", "white": "7.3", "onNight": "5.1"}, {"name": "ירוק", "token": "--tr-green", "text": "#286b25", "bright": "#68ac63", "onPaper": "6.4", "onStone": "5.0", "white": "6.5", "onNight": "5.6"}, {"name": "ירוק הצבעה", "token": "--tr-vote", "text": "#0a724e", "bright": "#19b07a", "onPaper": "5.8", "onStone": "4.6", "white": "5.9", "onNight": "5.5"}, {"name": "טורקיז", "token": "--tr-teal", "text": "#0a6b5e", "bright": "#58a99a", "onPaper": "6.3", "onStone": "4.9", "white": "6.4", "onNight": "5.5"}, {"name": "כחול", "token": "--tr-blue", "text": "#2459b8", "bright": "#5d96fa", "onPaper": "6.5", "onStone": "5.1", "white": "6.6", "onNight": "5.3"}, {"name": "סגול", "token": "--tr-purple", "text": "#6a3fc0", "bright": "#9f7dfc", "onPaper": "6.7", "onStone": "5.3", "white": "6.8", "onNight": "5.0"}, {"name": "מג׳נטה", "token": "--tr-magenta", "text": "#a82f71", "bright": "#e366a4", "onPaper": "6.2", "onStone": "4.9", "white": "6.3", "onNight": "4.9"}], "sem": [{"name": "בעד", "token": "--tr-for", "hex": "#0a724e", "bright": "#19b07a", "hasBright": true}, {"name": "נגד", "token": "--tr-against", "hex": "#c4250f", "bright": "#ff5a45", "hasBright": true}, {"name": "נמנע", "token": "--tr-abstain", "hex": "#777573", "bright": "#a8a7a4", "hasBright": true}, {"name": "ציון טוב", "token": "--tr-good", "hex": "#0a724e", "bright": "", "hasBright": false}, {"name": "ציון באמצע", "token": "--tr-mid", "hex": "#7d4a00", "bright": "", "hasBright": false}, {"name": "ציון רע", "token": "--tr-bad", "hex": "#c4250f", "bright": "", "hasBright": false}], "topics": [{"name": "ביטחון ובטיחות", "token": "--tr-topic-security", "hex": "#c4250f", "tint": "#fbebe7"}, {"name": "תשתיות", "token": "--tr-topic-infra", "hex": "#2459b8", "tint": "#e8eef7"}, {"name": "ממשל ושקיפות", "token": "--tr-topic-governance", "hex": "#6a3fc0", "tint": "#eeecf8"}, {"name": "תברואה וניקיון", "token": "--tr-topic-sanitation", "hex": "#0a6b5e", "tint": "#e8efed"}, {"name": "תחבורה ותנועה", "token": "--tr-topic-transport", "hex": "#7d4a00", "tint": "#f1ece6"}, {"name": "חינוך", "token": "--tr-topic-education", "hex": "#a82f71", "tint": "#f7ebef"}, {"name": "שטחים ירוקים", "token": "--tr-topic-greenery", "hex": "#286b25", "tint": "#e9efe8"}, {"name": "דיור", "token": "--tr-topic-housing", "hex": "#874410", "tint": "#f3ece6"}], "chapters": [{"name": "ההצעה בקצרה", "token": "--tr-chapter-brief", "tab": "var(--tr-chapter-brief)", "ink": "var(--tr-chapter-brief-ink)", "tint": "var(--tr-chapter-brief-tint)", "deep": "var(--tr-chapter-brief-deep)", "from": "הפתיחה עצמה"}, {"name": "מי כבר ניסה", "token": "--tr-chapter-history", "tab": "var(--tr-chapter-history)", "ink": "var(--tr-chapter-history-ink)", "tint": "var(--tr-chapter-history-tint)", "deep": "var(--tr-chapter-history-deep)", "from": "ענבר"}, {"name": "על מי זה ישפיע", "token": "--tr-chapter-impact", "tab": "var(--tr-chapter-impact)", "ink": "var(--tr-chapter-impact-ink)", "tint": "var(--tr-chapter-impact-tint)", "deep": "var(--tr-chapter-impact-deep)", "from": "אדום"}, {"name": "מי מציע", "token": "--tr-chapter-proposers", "tab": "var(--tr-chapter-proposers)", "ink": "var(--tr-chapter-proposers-ink)", "tint": "var(--tr-chapter-proposers-tint)", "deep": "var(--tr-chapter-proposers-deep)", "from": "סגול"}, {"name": "התוצאות", "token": "--tr-chapter-gap", "tab": "var(--tr-chapter-gap)", "ink": "var(--tr-chapter-gap-ink)", "tint": "var(--tr-chapter-gap-tint)", "deep": "var(--tr-chapter-gap-deep)", "from": "כחול"}, {"name": "ממש עכשיו", "token": "--tr-chapter-live", "tab": "var(--tr-chapter-live)", "ink": "var(--tr-chapter-live-ink)", "tint": "var(--tr-chapter-live-tint)", "deep": "var(--tr-chapter-live-deep)", "from": "מג׳נטה"}, {"name": "המפה", "token": "--tr-chapter-map", "tab": "var(--tr-chapter-map)", "ink": "var(--tr-chapter-map-ink)", "tint": "var(--tr-chapter-map-tint)", "deep": "var(--tr-chapter-map-deep)", "from": "טורקיז"}], "brandRatio": "4.6", "brand": "#e0301e", "info": "#2563eb", "type": [{"name": "זעיר", "token": "--tr-size-micro", "px": "12px", "use": "תוויות זעירות, כמו \"נתוני הדגמה\"", "from": "מהפתיחה", "heavy": false, "sample": "עושים דמוקרטיה", "size": "var(--tr-size-micro)"}, {"name": "קטן", "token": "--tr-size-small", "px": "14px", "use": "מקרא, כיתובים, שורות משניות", "from": "מהפתיחה", "heavy": false, "sample": "עושים דמוקרטיה", "size": "var(--tr-size-small)"}, {"name": "תווית", "token": "--tr-size-label", "px": "15px", "use": "תוויות ושורות מטא", "from": "מהפתיחה", "heavy": false, "sample": "עושים דמוקרטיה", "size": "var(--tr-size-label)"}, {"name": "גוף", "token": "--tr-size-body", "px": "18px", "use": "טקסט רץ ופריטי רשימה", "from": "מהפתיחה", "heavy": false, "sample": "עושים דמוקרטיה", "size": "var(--tr-size-body)"}, {"name": "מודגש", "token": "--tr-size-strong", "px": "21px", "use": "כפתורים וכותרות קטנות", "from": "מהפתיחה", "heavy": false, "sample": "עושים דמוקרטיה", "size": "var(--tr-size-strong)"}, {"name": "פתיח", "token": "--tr-size-lead", "px": "23.4px", "use": "פסקת פתיחה של מקטע", "from": "מהפתיחה", "heavy": false, "sample": "עושים דמוקרטיה", "size": "var(--tr-size-lead)"}, {"name": "כותרת כרטיס", "token": "--tr-size-title", "px": "28.9px", "use": "כותרות של כרטיסים ותתי־מקטעים", "from": "צעד של היחס", "heavy": true, "sample": "עושים דמוקרטיה", "size": "var(--tr-size-title)"}, {"name": "כותרת משנה", "token": "--tr-size-subhead", "px": "35.6px", "use": "כותרות משנה גדולות", "from": "צעד של היחס", "heavy": true, "sample": "עושים דמוקרטיה", "size": "var(--tr-size-subhead)"}, {"name": "מספר", "token": "--tr-size-figure", "px": "43.9px", "use": "מספרים בתוך כרטיסים", "from": "צעד של היחס", "heavy": true, "sample": "4,158", "size": "var(--tr-size-figure)"}, {"name": "כותרת מקטע", "token": "--tr-size-headline", "px": "54.2px", "use": "הכותרת של כל מקטע", "from": "צעד של היחס", "heavy": true, "sample": "עושים דמוקרטיה", "size": "var(--tr-size-headline)"}, {"name": "כותרת הדף", "token": "--tr-size-display", "px": "66.8px", "use": "כותרת הפתיחה ומשפטי הסיום של הדף", "from": "מהפתיחה", "heavy": true, "sample": "עושים דמוקרטיה", "size": "var(--tr-size-display)"}, {"name": "מספר ענק", "token": "--tr-size-mega", "px": "125.3px", "use": "מספר ענק יחיד, כמו 4,158", "from": "צעד של היחס", "heavy": true, "sample": "4,158", "size": "var(--tr-size-mega)"}], "ratio": "1.2334"};
+const RULES = [
+  'הניטרליים הם משפחה חמה אחת (גוון 85, כמעט בלי רוויה). זזה רק הבהירות: דיו, דיו 2, דיו 3, קווים, אבן, נייר.',
+  'רקעים של מקטעים תמיד ניטרליים. צבע נושא משמעות: נושא, פרק, הצבעה.',
+  'רצועת הטקסט, בהירות 0.49: כל גוון קריא כטקסט על נייר, לבן ואבן (4.5:1 ומעלה), ונושא טקסט לבן.',
+  'הרצועה הבהירה, בהירות 0.68, רק על הפאנל הכהה, כמו נקודות ההצבעה בפתיחה.',
+  'גוון רקע הוא תערובת של הגוון בנייר (9%), ולא צבע חדש.',
+  'בעד ירוק, נגד אדום, נמנע אפור. הירוק שליד ירוק ההצבעה לא משמש לפרקים, כדי שאף לשונית לא תיקרא כהצבעה.'
+];
+class Component extends DCLogic {
+  renderVals() { return { ...DATA, rules: RULES.map((text, k) => ({ n: String(k + 1), text })), type: DATA.type.map((r) => ({ ...r, family: r.heavy ? 'Heebo, sans-serif' : 'Assistant, sans-serif', weight: r.heavy ? 'var(--tr-weight-heavy)' : '400', track: r.heavy ? 'var(--tr-track-headline)' : 'normal' })) }; }
+}
+</script>
+</body>
+</html>

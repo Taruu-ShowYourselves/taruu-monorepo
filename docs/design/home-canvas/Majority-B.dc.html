@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>2B · המסלול</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;700;800;900&amp;family=Assistant:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#191816}a:hover{color:#e0301e}
+@keyframes flow{0%{right:11%;opacity:0}12%{opacity:1}85%{opacity:1}100%{right:35%;opacity:0}}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(224,48,30,.55)}100%{box-shadow:0 0 0 22px rgba(224,48,30,0)}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important}}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2a64cc;outline-offset:3px}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; min-height: 1000px; box-sizing: border-box; padding: 72px 80px; background: #eef3ff; color: #191816; font-family: Assistant, sans-serif; display: flex; flex-direction: column; gap: 44px">
+
+  <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 48px">
+    <h1 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 800; font-size: 56px; line-height: 1.03; letter-spacing: -1.3px; max-width: 760px">סביב כל נושא נפתחת הצבעה אזרחית. והקולות נעשים רוב אזרחי.</h1>
+    <p style="margin: 0; font-size: 20px; line-height: 1.5; color: #3e4a63; max-width: 400px">ככה נושא הופך למנדט. בכל שלב, המספר האמיתי של היום. לחצו על שלב כדי לראות מה קורה בו.</p>
+  </div>
+
+  <div style="position: relative; height: 260px">
+    <div style="position: absolute; top: 62px; right: 11%; width: 25%; height: 6px; background: #2a64cc; border-radius: 99px"></div>
+    <div style="position: absolute; top: 64px; right: 36%; width: 53%; height: 0; border-top: 3px dashed #a9b6d3"></div>
+    <sc-for list="{{particles}}" as="p" hint-placeholder-count="9">
+      <span style="position: absolute; top: 57px; right: 11%; width: 16px; height: 16px; border-radius: 99px; background: #2a64cc; animation: flow 3.6s linear {{p.delay}} infinite"></span>
+    </sc-for>
+    <sc-for list="{{stages}}" as="s" hint-placeholder-count="4">
+      <button onClick="{{s.pick}}" style="all: unset; cursor: pointer; position: absolute; top: 0; right: {{s.at}}; transform: translateX(50%); width: 240px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+        <span style="width: 128px; height: 128px; border-radius: 99px; background: {{s.bg}}; color: {{s.ink}}; border: 4px solid {{s.border}}; display: grid; place-items: center; font-family: Heebo, sans-serif; font-weight: 900; font-size: 44px; box-sizing: border-box; animation: {{s.anim}}; outline: {{s.ring}}; outline-offset: 6px">{{s.value}}</span>
+        <span style="font-family: Heebo, sans-serif; font-weight: 800; font-size: 22px; line-height: 1.2">{{s.title}}</span>
+        <span style="font-size: 16px; line-height: 1.4; color: #3e4a63">{{s.unit}}</span>
+      </button>
+    </sc-for>
+  </div>
+
+  <div style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 32px; align-items: stretch">
+    <div style="background: #ffffff; border-radius: 28px; padding: 32px; display: flex; flex-direction: column; gap: 12px">
+      <span style="font-size: 16px; font-weight: 700; color: {{activeColor}}">שלב {{activeIndex}} מתוך 4</span>
+      <span style="font-family: Heebo, sans-serif; font-weight: 800; font-size: 34px; line-height: 1.15">{{activeTitle}}</span>
+      <span style="font-size: 20px; line-height: 1.55; color: #3e4a63">{{activeBody}}</span>
+    </div>
+    <div style="background: #e0301e; color: #ffffff; border-radius: 28px; padding: 32px; display: flex; flex-direction: column; gap: 16px; justify-content: space-between">
+      <span style="font-family: Heebo, sans-serif; font-weight: 800; font-size: 32px; line-height: 1.15">הדרך נעצרת בשלב 2. שם אתם נכנסים.</span>
+      <a href="#" style="align-self: flex-start; background: #ffffff; color: #e0301e; text-decoration: none; font-family: Heebo, sans-serif; font-weight: 800; font-size: 20px; padding: 15px 26px; border-radius: 999px">להצביע עכשיו</a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { i: 1 }; }
+  renderVals() {
+    const S = [
+      ['207', 'נפתחת הצבעה', 'הצעות פתוחות עכשיו', '#2a64cc', 'על כל הצעת חוק שעולה בכנסת, ועל נושאים שתושבים מעלים ברשות, נפתחת הצבעה אזרחית. כרגע 207 פתוחות, כולן בכנסת, ונסגרות ב־30 בדצמבר.'],
+      ['0', 'אזרחים מצביעים', 'קולות עד עכשיו', '#c4250f', 'כאן הדרך נעצרת היום: עוד לא נספר קול באף אחת מההצבעות הפתוחות. קול נספר אחרי אימות, אחד לאדם.'],
+      ['5', 'נוצר רוב אזרחי', 'קולות לפחות', '#7448cc', 'הצבעה שאספה 5 קולות ומעלה ונסגרה עם רוב, נחשבת להכרעה של הציבור. רוב אזרחי.'],
+      ['0', 'הרוב נכנס למנדט', 'החלטות במנדט', '#047857', 'כל הכרעה כזו נכנסת למנדט האזרחי: רשימת ההוראות שהרשות או הממשלה נדרשות לכבד, ושעליה הן מקבלות ציון.']
+    ];
+    const at = ['11%', '36%', '61%', '86%'];
+    const i = this.state.i;
+    const stages = S.map((s, k) => ({
+      value: s[0], title: s[1], unit: s[2], at: at[k],
+      bg: k === 0 ? s[3] : '#ffffff', ink: k === 0 ? '#ffffff' : s[3], border: k <= 1 ? s[3] : '#c9d2e6',
+      anim: k === 1 ? 'ping 1.6s ease-out infinite' : 'none', ring: k === i ? '3px solid #191816' : 'none',
+      pick: () => this.setState({ i: k })
+    }));
+    const a = S[i];
+    return {
+      stages, particles: Array.from({ length: 9 }, (_, k) => ({ delay: (-k * 0.4).toFixed(1) + 's' })),
+      activeIndex: String(i + 1), activeTitle: a[1], activeBody: a[4], activeColor: a[3]
+    };
+  }
+}
+</script>
+</body>
+</html>

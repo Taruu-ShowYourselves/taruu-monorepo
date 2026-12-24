@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>פרופילים · נבחרי הציבור</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;700;800&amp;family=Assistant:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:var(--tr-ink, #191816)}a:hover{color:var(--tr-bad, #c4250f)}
+.pf-row{transition:background-color .15s ease}
+.pf-row:hover{background:var(--tr-mist, #f3f2ee) !important}
+.pf-tab:hover{color:var(--tr-ink, #191816) !important}
+.pf-tip{appearance:none;border:0;margin:0;padding:0;background:transparent;font:inherit;position:relative;flex:none;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:99px;color:var(--tr-ink-2, #5c5a56);cursor:help;vertical-align:middle}
+.pf-tip:hover,.pf-tip:focus-visible{color:var(--tr-ink, #191816);background:var(--tr-mist, #f3f2ee)}
+.pf-tip-text{width:auto;height:auto;display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:6px;font-size:var(--tr-size-small, 14px);font-weight:700}
+.pf-tip-body{position:absolute;z-index:5;top:calc(100% + 8px);right:-6px;width:300px;padding:12px 14px;border-radius:8px;background:var(--tr-ink, #191816);color:var(--tr-paper, #fdfdfc);font-family:Assistant,sans-serif;font-size:var(--tr-size-small, 14px);font-weight:400;line-height:1.55;text-align:right;letter-spacing:0;white-space:normal;box-shadow:0 8px 24px color-mix(in oklab, var(--tr-ink, #191816) 20%, transparent);opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .15s ease,transform .15s ease,visibility .15s;pointer-events:none}
+.pf-tip-end .pf-tip-body{right:auto;left:-6px}
+.pf-tip:hover .pf-tip-body,.pf-tip:focus-visible .pf-tip-body,.pf-tip[aria-expanded="true"] .pf-tip-body{opacity:1;visibility:visible;transform:none}
+.pf-strip{scrollbar-width:none}.pf-strip::-webkit-scrollbar{display:none}
+/* The phone: a tip opens on tap only (a tap leaves :hover stuck), full width under its row; a small link gets a full tap target. */
+[data-tr-device="mobile"] .pf-tip{position:static;width:var(--pf-touch);height:var(--pf-touch)}
+[data-tr-device="mobile"] .pf-tip-anchor{position:relative}
+[data-tr-device="mobile"] .pf-tip-body{right:0;left:0;width:auto}
+[data-tr-device="mobile"] .pf-tip:not([aria-expanded="true"]) .pf-tip-body{opacity:0;visibility:hidden;transform:translateY(-4px)}
+[data-tr-device="mobile"] .pf-hit{position:relative}
+[data-tr-device="mobile"] .pf-hit::after{content:"";position:absolute;inset:min(0px, calc((100% - var(--pf-touch)) / 2)) 0}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--tr-blue, #2a64cc);outline-offset:3px}
+</style>
+</helmet>
+<div dir="rtl" data-tr-theme="taruu" data-tr-device="{{device}}" style="--pf-touch: {{L.touch}}; min-height: 100%; box-sizing: border-box; background: var(--tr-paper, #fdfdfc); color: var(--tr-ink, #191816); font-family: Assistant, sans-serif; font-size: var(--tr-size-body, 18px); line-height: 1.5; padding: {{L.pad}}">
+<div style="max-width: var(--tr-content-max, 1200px); margin: 0 auto; display: flex; flex-direction: column; gap: {{L.gap}}">
+
+<sc-if value="{{isList}}" hint-placeholder-val="{{true}}">
+  <header style="display: flex; flex-direction: column; gap: 16px">
+    <h1 style="margin: 0; font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 800); font-size: var(--tr-size-headline, 64px); line-height: var(--tr-leading-headline, 1.05); letter-spacing: var(--tr-track-headline, -0.5px); text-wrap: balance">מי מייצג אתכם?</h1>
+    <p style="margin: 0; max-width: 640px; font-size: var(--tr-size-strong, 22px); line-height: 1.45; color: var(--tr-ink-2, #5c5a56)">לכל נבחר ציבור, לכל כנסת ולכל רשות יש דף משלהם: מי הם, מה הם עשו, איך הם הצביעו והציון שלהם.</p>
+  </header>
+
+  <div style="display: flex; flex-direction: {{L.barDir}}; flex-wrap: wrap; justify-content: space-between; align-items: {{L.barAlign}}; gap: 16px 32px; border-bottom: {{L.barRule}}">
+    <div role="group" aria-label="מה לחפש" class="pf-strip" style="display: flex; flex-wrap: {{L.stripWrap}}; gap: {{L.tabsGap}}; overflow-x: {{L.stripScroll}}; scroll-snap-type: {{L.stripSnap}}; box-shadow: {{L.tabsRule}}">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button class="pf-tab" onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="all: unset; cursor: pointer; display: inline-flex; flex-shrink: {{L.stripShrink}}; scroll-snap-align: {{L.snapAlign}}; align-items: baseline; gap: 8px; padding: 12px 0 13px; margin-bottom: {{L.tabSink}}; border-bottom: 3px solid {{t.edge}}; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-strong, 22px); line-height: 1.3; color: {{t.ink}}">{{t.label}}<sc-if value="{{L.tabCounts}}" hint-placeholder-val="{{true}}"><span style="font-family: Assistant, sans-serif; font-weight: 400; font-size: var(--tr-size-label, 16px); color: var(--tr-ink-2, #5c5a56)">{{t.count}}</span></sc-if></button></sc-for>
+    </div>
+    <div style="position: relative; width: {{L.searchWidth}}; max-width: 100%; margin-bottom: {{L.searchSink}}">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--tr-ink-2, #5c5a56)" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; right: 14px; top: 14px"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+      <input aria-label="{{searchLabel}}" placeholder="{{searchLabel}}" value="{{query}}" onChange="{{search}}" style="box-sizing: border-box; width: 100%; height: 48px; border: 1px solid var(--tr-ink-4, #a8a5a0); border-radius: 8px; padding: 0 44px 0 14px; background: var(--tr-white, #ffffff); color: var(--tr-ink, #191816); font-family: Assistant, sans-serif; font-size: {{L.inputSize}}">
+    </div>
+  </div>
+
+  <sc-if value="{{isMembers}}" hint-placeholder-val="{{true}}">
+    <section aria-label="הכנסת ה־26 לפי סיעות" style="display: grid; grid-template-columns: {{L.split}}; gap: {{L.splitGap}}; align-items: center">
+      <figure class="pf-tip-anchor" style="margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px">
+        <svg viewBox="0 0 440 236" width="100%" role="img" aria-label="{{hemiAria}}" style="max-width: 480px"><sc-for list="{{seatDots}}" as="d" hint-placeholder-count="120"><circle cx="{{d.x}}" cy="{{d.y}}" r="{{d.r}}" fill="{{d.fill}}" style="transition: fill .25s ease"></circle></sc-for></svg>
+        <figcaption style="display: flex; align-items: center; gap: 10px"><bdi style="font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--tr-size-figure, 44px); line-height: 1">{{hemiCount}}</bdi><span style="font-size: var(--tr-size-label, 16px); color: var(--tr-ink-2, #5c5a56)">{{hemiLabel}}</span><button type="button" class="pf-tip" onClick="{{tipHemi.toggle}}" aria-expanded="{{tipHemi.open}}" aria-label="כל עיגול הוא מושב אחד מתוך 120. הסיעות מסודרות לפי הרשימה, מימין לשמאל. לחיצה על סיעה ברשימה שליד מסננת את החברים שלמטה."><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><span class="pf-tip-body" aria-hidden="true">כל עיגול הוא מושב אחד מתוך 120. הסיעות מסודרות לפי הרשימה, מימין לשמאל. לחיצה על סיעה ברשימה שליד מסננת את החברים שלמטה.</span></button></figcaption>
+      </figure>
+      <div role="group" aria-label="סינון לפי סיעה" class="pf-strip" style="display: grid; grid-template-columns: {{L.facCols}}; grid-auto-flow: {{L.facFlow}}; grid-auto-columns: {{L.facAuto}}; column-gap: {{L.facGap}}; overflow-x: {{L.stripScroll}}; scroll-snap-type: {{L.stripSnap}}; border-top: 1px solid var(--tr-ink, #191816)">
+        <sc-for list="{{factions}}" as="f" hint-placeholder-count="15"><button class="pf-row" onClick="{{f.pick}}" aria-pressed="{{f.on}}" style="all: unset; cursor: pointer; box-sizing: border-box; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: {{L.touch}}; scroll-snap-align: {{L.snapAlign}}; white-space: {{L.facWhite}}; padding: {{L.facPad}}; border-bottom: 1px solid var(--tr-stone, #e1dfdd); background: {{f.bg}}; font-size: var(--tr-size-label, 16px); line-height: 1.4; font-weight: {{f.weight}}"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 99px; background: {{f.dot}}"></span><span>{{f.label}}</span><bdi style="font-family: Heebo, sans-serif; font-weight: 700">{{f.count}}</bdi></button></sc-for>
+      </div>
+    </section>
+  </sc-if>
+
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px"><span aria-live="polite" style="font-size: var(--tr-size-label, 16px); color: var(--tr-ink-2, #5c5a56)">{{countLine}}</span><sc-if value="{{isMembers}}" hint-placeholder-val="{{true}}"><span style="display: inline-flex; align-items: center; gap: 20px"><button type="button" onClick="{{toggleDemo}}" aria-pressed="{{demoScores}}" style="all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-size: var(--tr-size-small, 14px); font-weight: 700; min-height: {{L.touch}}; padding: 6px 0"><span aria-hidden="true" style="position: relative; width: 34px; height: 20px; border-radius: 99px; background: {{demoTrack}}; transition: background .2s ease"><span style="position: absolute; top: 3px; inset-inline-start: {{demoKnob}}; width: 14px; height: 14px; border-radius: 99px; background: var(--tr-white, #ffffff); transition: inset-inline-start .2s ease"></span></span>ציונים לדוגמה</button><sc-if value="{{L.tipsInBar}}" hint-placeholder-val="{{true}}"><button type="button" class="pf-tip pf-tip-text pf-tip-end" onClick="{{hintDial.toggle}}" aria-expanded="{{hintDial.open}}" aria-label="{{hintDial.text}}"><svg width="22" height="14" viewBox="0 0 48 30" aria-hidden="true"><path d="M4 26A20 20 0 0 1 44 26" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"></path></svg>{{hintDial.label}}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><span class="pf-tip-body" aria-hidden="true">{{hintDial.text}}</span></button><button type="button" class="pf-tip pf-tip-text pf-tip-end" onClick="{{hintFull.toggle}}" aria-expanded="{{hintFull.open}}" aria-label="{{hintFull.aria}}"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 99px; background: var(--tr-amber-bright, #f2b632)"></span>{{hintFull.label}}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><span class="pf-tip-body" aria-hidden="true">{{hintFull.text}}</span></button></sc-if></span></sc-if></div>
+    <div style="display: grid; grid-template-columns: {{L.grid}}; column-gap: 24px; border-top: 1px solid var(--tr-ink, #191816)">
+      <sc-for list="{{cards}}" as="c" hint-placeholder-count="24">
+        <button class="pf-row" onClick="{{c.open}}" style="all: unset; cursor: pointer; box-sizing: border-box; display: grid; grid-template-columns: {{c.cols}}; gap: 14px; align-items: center; min-height: 64px; padding: 12px 8px; border-bottom: 1px solid var(--tr-stone, #e1dfdd)">
+          <sc-if value="{{c.hasNum}}" hint-placeholder-val="{{false}}"><bdi style="font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--tr-size-title, 32px); line-height: 1; text-align: center">{{c.num}}</bdi></sc-if>
+          <sc-if value="{{c.hasThumb}}" hint-placeholder-val="{{false}}"><svg width="48" height="30" viewBox="0 0 48 30" role="img" aria-label="{{c.thumb.aria}}" style="display: block; flex: none"><path d="M4 26A20 20 0 0 1 44 26" fill="none" stroke="var(--tr-stone, #e6e3dc)" stroke-width="4" stroke-linecap="round"></path><path d="{{c.thumb.arc}}" fill="none" stroke="{{c.thumb.stroke}}" stroke-width="4" stroke-linecap="round"></path><line x1="24" y1="3" x2="24" y2="9" stroke="var(--tr-line-strong, #b9b4aa)" stroke-width="1.5"></line><text x="24" y="27" text-anchor="middle" font-family="Heebo, sans-serif" font-weight="800" font-size="{{c.thumb.size}}" fill="{{c.thumb.ink}}" direction="ltr">{{c.thumb.text}}</text></svg></sc-if>
+          <span style="min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-body, 18px); line-height: 1.3">{{c.name}}</span><span style="font-size: var(--tr-size-small, 14px); line-height: 1.4; color: var(--tr-ink-2, #5c5a56)">{{c.line}}</span></span>
+          <span style="display: inline-flex; align-items: center; gap: 10px">
+            <sc-if value="{{c.full}}" hint-placeholder-val="{{false}}"><span style="display: inline-flex; align-items: center; gap: 6px; font-size: var(--tr-size-small, 14px); font-weight: 700; white-space: nowrap"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 99px; background: var(--tr-amber-bright, #f2b632)"></span>פרופיל מלא</span></sc-if>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--tr-ink-2, #5c5a56)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+          </span>
+        </button>
+      </sc-for>
+    </div>
+  </div>
+  <sc-if value="{{hasMore}}" hint-placeholder-val="{{true}}"><button onClick="{{showAll}}" style="all: unset; cursor: pointer; align-self: center; box-sizing: border-box; height: 48px; padding: 0 28px; display: inline-flex; align-items: center; border-radius: 8px; background: var(--tr-ink, #191816); color: var(--tr-white, #ffffff); font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-label, 16px)">{{moreLabel}}</button></sc-if>
+  <sc-if value="{{hintsBelow}}" hint-placeholder-val="{{false}}">
+    <div style="border-top: 1px solid var(--tr-ink, #191816)">
+      <sc-for list="{{hints}}" as="h" hint-placeholder-count="2">
+        <div style="border-bottom: 1px solid var(--tr-stone, #e1dfdd)">
+          <button type="button" onClick="{{h.toggle}}" aria-expanded="{{h.open}}" style="all: unset; cursor: pointer; box-sizing: border-box; width: 100%; min-height: {{L.touch}}; padding: 8px 0; display: grid; grid-template-columns: 22px minmax(0, 1fr) 24px; gap: 10px; align-items: center; font-size: var(--tr-size-label, 16px); font-weight: 700; line-height: 1.4">
+            <span aria-hidden="true" style="display: grid; place-items: center"><sc-if value="{{h.dial}}" hint-placeholder-val="{{true}}"><svg width="22" height="14" viewBox="0 0 48 30"><path d="M4 26A20 20 0 0 1 44 26" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"></path></svg></sc-if><sc-if value="{{h.dot}}" hint-placeholder-val="{{false}}"><span style="width: 8px; height: 8px; border-radius: 99px; background: var(--tr-amber-bright, #f2b632)"></span></sc-if></span>
+            <span>{{h.label}}</span>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{h.turn}}); transition: transform .2s ease"><path d="M6 9l6 6 6-6"></path></svg>
+          </button>
+          <sc-if value="{{h.open}}" hint-placeholder-val="{{false}}"><p style="margin: 0; padding: 0 32px 16px 0; font-size: var(--tr-size-small, 14px); line-height: 1.55; color: var(--tr-ink-2, #5c5a56)">{{h.text}}</p></sc-if>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{hasBanner}}" hint-placeholder-val="{{true}}">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; padding: 24px 0; border-top: {{L.bannerRule}}; border-bottom: 1px solid var(--tr-stone, #e1dfdd)">
+      <div style="display: flex; flex-direction: column; gap: 4px; max-width: 720px"><span style="font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-strong, 22px); line-height: 1.3">{{banner.title}}</span><span style="font-size: var(--tr-size-label, 16px); color: var(--tr-ink-2, #5c5a56)">{{banner.text}}</span></div>
+      <button onClick="{{openExample}}" style="all: unset; cursor: pointer; box-sizing: border-box; height: 48px; padding: 0 20px; display: inline-flex; align-items: center; gap: 10px; border-radius: 8px; border: 1px solid var(--tr-ink, #191816); font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-label, 16px)">{{banner.button}}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
+    </div>
+  </sc-if>
+  <p style="margin: 0; font-size: var(--tr-size-small, 14px); line-height: 1.6; color: var(--tr-ink-2, #5c5a56)">{{sourceNote}} <sc-for list="{{sourceLinks}}" as="u" hint-placeholder-count="2"><a href="{{u.href}}" target="_blank" rel="noopener" class="pf-hit" style="display: inline-block; margin-left: 12px">{{u.label}}</a></sc-for></p>
+</sc-if>
+
+<sc-if value="{{isProfile}}" hint-placeholder-val="{{false}}">
+  <button onClick="{{back}}" style="all: unset; cursor: pointer; align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; min-height: {{L.touch}}; padding: 10px 0; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-label, 16px)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>{{backLabel}}</button>
+
+  <header style="display: grid; grid-template-columns: {{L.headCols}}; gap: {{L.headGap}}; align-items: end; padding-bottom: 32px; border-bottom: 1px solid var(--tr-ink, #191816)">
+    <div style="min-width: 0; display: flex; flex-direction: column; gap: 12px">
+      <sc-if value="{{p.demo}}" hint-placeholder-val="{{false}}"><span style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: var(--tr-size-small, 14px); font-weight: 700; color: var(--tr-ink-2, #5c5a56)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>{{p.demoLabel}}</span></sc-if>
+      <h1 style="margin: 0; font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 800); font-size: var(--tr-size-headline, 64px); line-height: var(--tr-leading-headline, 1.05); letter-spacing: var(--tr-track-headline, -0.5px); text-wrap: balance">{{p.name}}</h1>
+      <p style="margin: 0; font-size: var(--tr-size-strong, 22px); line-height: 1.45; color: var(--tr-ink-2, #5c5a56)">{{p.line}}</p>
+      <sc-if value="{{p.hasLink}}" hint-placeholder-val="{{true}}"><a href="{{p.href}}" target="_blank" rel="noopener" class="pf-hit" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: var(--tr-size-label, 16px); text-underline-offset: 4px">{{p.linkLabel}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 17L7 7M7 15V7h8"></path></svg></a></sc-if>
+    </div>
+    <div style="min-width: {{L.scoreMin}}; display: flex; flex-direction: column; gap: 6px; padding-right: {{L.scoreSide}}; padding-top: {{L.scoreTop}}; border-right: {{L.scoreRuleSide}}; border-top: {{L.scoreRuleTop}}">
+      <span class="pf-tip-anchor" style="display: flex; align-items: center; gap: 4px; font-size: var(--tr-size-small, 14px); font-weight: 700; color: var(--tr-ink-2, #5c5a56)">הציון הכולל<button type="button" class="pf-tip pf-tip-end" onClick="{{tipScore.toggle}}" aria-expanded="{{tipScore.open}}" aria-label="{{p.scoreHint}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><span class="pf-tip-body" aria-hidden="true">{{p.scoreHint}}</span></button></span>
+      <bdi dir="ltr" style="text-align: right; font-family: Heebo, sans-serif; font-weight: 800; font-size: {{p.scoreSize}}; line-height: 1; color: {{p.scoreInk}}">{{p.score}}</bdi>
+      <span style="font-size: var(--tr-size-small, 14px); color: var(--tr-ink-2, #5c5a56)">{{p.scoreNote}}</span>
+    </div>
+  </header>
+
+  <section aria-label="ממה בנוי הציון" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px 48px">
+    <sc-for list="{{p.subjects}}" as="x" hint-placeholder-count="3">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div class="pf-tip-anchor" style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span style="display: flex; align-items: center; gap: 4px"><h2 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-strong, 22px); line-height: 1.3">{{x.name}}</h2><button type="button" class="pf-tip" onClick="{{x.tip.toggle}}" aria-expanded="{{x.tip.open}}" aria-label="{{x.hint}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><span class="pf-tip-body" aria-hidden="true">{{x.hint}}</span></button></span><bdi dir="ltr" style="font-family: Heebo, sans-serif; font-weight: 800; font-size: {{x.size}}; line-height: 1; color: {{x.ink}}">{{x.grade}}</bdi></div>
+        <p style="margin: 0; font-size: var(--tr-size-label, 16px); line-height: 1.5; color: var(--tr-ink-2, #5c5a56)">{{x.text}}</p>
+      </div>
+    </sc-for>
+  </section>
+
+  <sc-if value="{{p.hasSeats}}" hint-placeholder-val="{{false}}">
+    <section style="display: flex; flex-direction: column; gap: 16px">
+      <div class="pf-tip-anchor" style="display: flex; align-items: center; gap: 6px"><h2 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--tr-size-title, 32px); line-height: 1.2">הסיעות</h2><button type="button" class="pf-tip" onClick="{{tipSeats.toggle}}" aria-expanded="{{tipSeats.open}}" aria-label="כל עיגול הוא מושב אחד מתוך 120, והסיעות מסודרות לפי הרשימה מימין לשמאל. לחיצה על סיעה פותחת את החברים שלה."><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><span class="pf-tip-body" aria-hidden="true">כל עיגול הוא מושב אחד מתוך 120, והסיעות מסודרות לפי הרשימה מימין לשמאל. לחיצה על סיעה פותחת את החברים שלה.</span></button></div>
+      <div style="display: grid; grid-template-columns: {{L.split}}; gap: {{L.splitGap}}; align-items: center">
+        <svg viewBox="0 0 440 236" width="100%" role="img" aria-label="הכנסת ה־26: 120 מושבים, לפי סיעות" style="max-width: 480px; justify-self: center"><sc-for list="{{p.seatDots}}" as="d" hint-placeholder-count="120"><circle cx="{{d.x}}" cy="{{d.y}}" r="{{d.r}}" fill="{{d.fill}}"></circle></sc-for></svg>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; border-top: 1px solid var(--tr-ink, #191816)">
+          <sc-for list="{{p.seats}}" as="f" hint-placeholder-count="12"><button class="pf-row" onClick="{{f.pick}}" style="all: unset; cursor: pointer; box-sizing: border-box; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: {{L.touch}}; padding: 10px 8px; border-bottom: 1px solid var(--tr-stone, #e1dfdd); font-size: var(--tr-size-label, 16px); line-height: 1.4"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 99px; background: {{f.dot}}"></span><span>{{f.name}}</span><bdi style="font-family: Heebo, sans-serif; font-weight: 700">{{f.count}}</bdi></button></sc-for>
+        </div>
+      </div>
+      <span style="font-size: var(--tr-size-small, 14px); color: var(--tr-ink-2, #5c5a56)">לחיצה על סיעה פותחת את החברים שלה.</span>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{p.hasPeople}}" hint-placeholder-val="{{false}}">
+    <section style="display: flex; flex-direction: column; gap: 16px">
+      <div class="pf-tip-anchor" style="display: flex; align-items: center; gap: 6px"><h2 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--tr-size-title, 32px); line-height: 1.2">חברי המועצה</h2><button type="button" class="pf-tip" onClick="{{tipPeople.toggle}}" aria-expanded="{{tipPeople.open}}" aria-label="הציון של כל חבר וחברת מועצה: 65% מהייצוגיות, כלומר כמה פעמים הצביעו כמו החלטת התושבים, ו־35% מהאמון שהתושבים נותנים להם. לחיצה פותחת את הפרופיל."><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><span class="pf-tip-body" aria-hidden="true">הציון של כל חבר וחברת מועצה: 65% מהייצוגיות, כלומר כמה פעמים הצביעו כמו החלטת התושבים, ו־35% מהאמון שהתושבים נותנים להם. לחיצה פותחת את הפרופיל.</span></button></div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); column-gap: 24px; border-top: 1px solid var(--tr-ink, #191816)"><sc-for list="{{p.people}}" as="c" hint-placeholder-count="4"><button class="pf-row" onClick="{{c.open}}" style="all: unset; cursor: pointer; box-sizing: border-box; display: grid; grid-template-columns: 48px minmax(0, 1fr) 18px; gap: 14px; align-items: center; min-height: 64px; padding: 12px 8px; border-bottom: 1px solid var(--tr-stone, #e1dfdd)"><svg width="48" height="30" viewBox="0 0 48 30" role="img" aria-label="{{c.thumb.aria}}" style="display: block; flex: none"><path d="M4 26A20 20 0 0 1 44 26" fill="none" stroke="var(--tr-stone, #e6e3dc)" stroke-width="4" stroke-linecap="round"></path><path d="{{c.thumb.arc}}" fill="none" stroke="{{c.thumb.stroke}}" stroke-width="4" stroke-linecap="round"></path><line x1="24" y1="3" x2="24" y2="9" stroke="var(--tr-line-strong, #b9b4aa)" stroke-width="1.5"></line><text x="24" y="27" text-anchor="middle" font-family="Heebo, sans-serif" font-weight="800" font-size="{{c.thumb.size}}" fill="{{c.thumb.ink}}" direction="ltr">{{c.thumb.text}}</text></svg><span style="min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-body, 18px); line-height: 1.3">{{c.name}}</span><span style="font-size: var(--tr-size-small, 14px); line-height: 1.4; color: var(--tr-ink-2, #5c5a56)">{{c.line}}</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--tr-ink-2, #5c5a56)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-for></div>
+    </section>
+  </sc-if>
+
+  <div style="border-top: 1px solid var(--tr-ink, #191816)">
+    <sc-for list="{{p.sections}}" as="s" hint-placeholder-count="3">
+      <section style="border-bottom: 1px solid var(--tr-stone, #e1dfdd)">
+        <h2 style="margin: 0"><button onClick="{{s.toggle}}" aria-expanded="{{s.open}}" style="all: unset; cursor: pointer; box-sizing: border-box; width: 100%; padding: 24px 0; display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 24px; align-items: center"><span style="display: flex; flex-direction: column; gap: 4px"><span style="font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-title, 32px); line-height: 1.2">{{s.title}}</span><span style="font-family: Assistant, sans-serif; font-weight: 400; font-size: var(--tr-size-label, 16px); line-height: 1.5; color: var(--tr-ink-2, #5c5a56)">{{s.hint}}</span></span><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{s.turn}}); transition: transform .2s ease"><path d="M6 9l6 6 6-6"></path></svg></button></h2>
+        <sc-if value="{{s.open}}" hint-placeholder-val="{{true}}">
+          <div style="padding-bottom: 32px; display: flex; flex-direction: column">
+            <sc-for list="{{s.rows}}" as="r" hint-placeholder-count="3">
+              <div style="display: grid; grid-template-columns: {{L.rowCols}}; gap: {{L.rowGap}}; align-items: baseline; padding: 14px 0; border-top: 1px solid var(--tr-stone, #e1dfdd)"><span style="grid-column: {{L.keySpan}}; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-label, 16px); line-height: 1.5">{{r.key}}</span><span style="font-size: var(--tr-size-body, 18px); line-height: 1.5">{{r.text}}</span><span style="display: inline-flex; align-items: center; gap: 8px; font-size: var(--tr-size-small, 14px); font-weight: 700; color: var(--tr-ink-2, #5c5a56); white-space: nowrap"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 99px; background: {{r.dot}}"></span>{{r.tag}}</span></div>
+            </sc-for>
+            <sc-if value="{{s.empty}}" hint-placeholder-val="{{false}}"><p style="margin: 0; padding: 14px 0; display: flex; align-items: flex-start; gap: 10px; border-top: 1px solid var(--tr-stone, #e1dfdd); font-size: var(--tr-size-label, 16px); line-height: 1.5; color: var(--tr-ink-2, #5c5a56)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>{{s.emptyText}}</p></sc-if>
+          </div>
+        </sc-if>
+      </section>
+    </sc-for>
+  </div>
+  <sc-if value="{{p.hasSources}}" hint-placeholder-val="{{false}}"><p style="margin: 0; font-size: var(--tr-size-small, 14px); line-height: 1.6; color: var(--tr-ink-2, #5c5a56)">{{p.sourceNote}} <sc-for list="{{p.sources}}" as="u" hint-placeholder-count="2"><a href="{{u.href}}" target="_blank" rel="noopener" class="pf-hit" style="display: inline-block; margin-left: 12px">{{u.label}}</a></sc-for></p></sc-if>
+  <sc-if value="{{p.offerExample}}" hint-placeholder-val="{{true}}"><button onClick="{{openExample}}" style="all: unset; cursor: pointer; align-self: flex-start; box-sizing: border-box; height: 48px; padding: 0 20px; display: inline-flex; align-items: center; gap: 10px; border-radius: 8px; border: 1px solid var(--tr-ink, #191816); font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-label, 16px)">{{banner.button}}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button></sc-if>
+</sc-if>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"device":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"$preview":{"width":1440,"height":1600}}'>
+// ---- Layout: every difference between the desktop board and the phone lives in this one table. ----
+const TOUCH = '44px'; // the smallest tap target on a phone
+const PHONE_FIRST = 8; // rows a phone lists before "show all": about one screen of 64px rows
+const LAYOUT = {
+  desktop: {
+    pad: '64px var(--tr-gutter, 32px) 96px', gap: '32px', touch: 'auto',
+    // Tabs beside the search, on one rule; on the phone the tabs are a strip above the search, on their own rule.
+    barDir: 'row', barAlign: 'flex-end', barRule: '1px solid var(--tr-stone, #e1dfdd)', tabsRule: 'none', tabsGap: '0 32px', tabSink: '-1px', tabCounts: true,
+    stripWrap: 'wrap', stripScroll: 'visible', stripSnap: 'none', stripShrink: '1', snapAlign: 'none',
+    searchWidth: '320px', searchSink: '12px', inputSize: 'var(--tr-size-label, 16px)',
+    // The hemicycle beside the faction list (two columns of rows).
+    split: 'repeat(auto-fit, minmax(360px, 1fr))', splitGap: '32px 48px',
+    facCols: 'repeat(2, minmax(0, 1fr))', facFlow: 'row', facAuto: 'auto', facGap: '24px', facPad: '10px 8px', facWhite: 'normal',
+    // Members: six rows of the four-column grid before "show all"; the other tabs list everything.
+    grid: 'repeat(auto-fill, minmax(280px, 1fr))', first: { members: 24 }, tipsInBar: true, hintsBelow: false, bannerRule: '1px solid var(--tr-stone, #e1dfdd)',
+    // A profile: the score beside the name; a record row is key, text, tag on one line.
+    headCols: 'minmax(0, 1fr) auto', headGap: '24px 48px', scoreMin: '200px', scoreSide: '32px', scoreTop: '0px', scoreRuleSide: '1px solid var(--tr-stone, #e1dfdd)', scoreRuleTop: 'none',
+    rowCols: '160px minmax(0, 1fr) auto', rowGap: '24px', keySpan: 'auto'
+  },
+  mobile: {
+    pad: '48px var(--tr-gutter, 32px) 64px', gap: '24px', touch: TOUCH,
+    // The hemicycle's caption already says how many sit in the Knesset, so the tabs drop their counts and fit the width.
+    barDir: 'column', barAlign: 'stretch', barRule: 'none', tabsRule: 'inset 0 -1px 0 var(--tr-stone, #e1dfdd)', tabsGap: '0 24px', tabSink: '0', tabCounts: false,
+    stripWrap: 'nowrap', stripScroll: 'auto', stripSnap: 'x proximity', stripShrink: '0', snapAlign: 'start',
+    // iOS zooms into any field set under 16px.
+    searchWidth: '100%', searchSink: '0', inputSize: 'max(16px, var(--tr-size-label, 16px))',
+    // The hemicycle at full width, the factions under it as one scrolling strip.
+    split: 'minmax(0, 1fr)', splitGap: '16px',
+    facCols: 'none', facFlow: 'column', facAuto: 'max-content', facGap: '0', facPad: '10px 12px', facWhite: 'nowrap',
+    // One column: about one screen of rows before "show all", on every tab. The two hints move under the list,
+    // and the banner under them drops its top rule: the rows or the button above already close the list.
+    grid: 'minmax(0, 1fr)', first: { members: PHONE_FIRST, knessets: PHONE_FIRST, cities: PHONE_FIRST }, tipsInBar: false, hintsBelow: true, bannerRule: 'none',
+    // A profile: the score under the name; a record row puts its key above the text and the tag.
+    headCols: 'minmax(0, 1fr)', headGap: '24px', scoreMin: '0', scoreSide: '0', scoreTop: '24px', scoreRuleSide: 'none', scoreRuleTop: '1px solid var(--tr-stone, #e1dfdd)',
+    rowCols: 'minmax(0, 1fr) auto', rowGap: '4px 16px', keySpan: '1 / -1'
+  }
+};
+
+// ---- Real people. Only sourced facts go here: name, faction, role. Never a score or a vote that was not measured. ----
+// Current members of the 26th Knesset as listed by knesset-tracker.co.il on 22 December 2026: name|record id.
+const MEMBERS = {
+  'הליכוד': 'אופיר כץ|30701,אלי גולדשמידט|860,אלי כהן|30083,אלישע מדן|30938,אלמוג כהן|30833,אמיר אוחנה|30300,ארז תדמור|30941,בועז ביסמוט|30835,בנימין נתניהו|965,גדעון סער|1027,גילה גמליאל|1025,דוד אמסלם|23564,דוד ביטן|23558,דוד פטר|30939,אתי עטייה|30702,חיים כץ|556,טליק גואילי|30935,יואב קיש|30057,יעקב ברדוגו|30936,יריב לוין|12951,ישראל כץ|468,מירי רגב|12959,מיקי זוהר|30058,משה סעדה|30853,ניר ברקת|30700,עמיחי שיקלי|30786,שלמה קרעי|30704',
+  'ישר!': 'אורית פרקש הכהן|30685,אושרת גני גונן|30961,אליסף פרץ|30970,אלעזר שטרן|23591,אלקס ריף|30966,גדי איזנקוט|30836,דבורה שריפיאן בכר|30965,טל אוחנה|30969,יורם כהן|30957,יפה טבג׳ה|30971,ישראל זרי|30968,כמיל אבו רוקן|30964,מתן כהנא|30662,ניר חג׳בי|31000,ענבר הרוש גיטי|30963,ענבר יחזקאלי|30967,רון ברקאי|31004,רועי פולקמן|30084,שאול מרידור|30959,שירה שפירא|30962,תאיר איפרגן|30960',
+  'ביחד': 'איתן גינזבורג|30693,ברוריה נעים ארמן|30990,ולדימיר בליאק|30776,יונתן שלו|30928,מיכל הירש נגרי|30927,מירב בן ארי|30102,מירב כהן|30686,נאור שירי|30854,ניסן זאבי|31006,נפתלי בנט|23511,רם בן ברק|30691,אמיר סטרוגו|31005',
+  'הרשימה המשותפת': 'אחמד דראושה|30991,אחמד טיבי|560,בכר עואודה|30950,האיתם זחאלקה|30994,חסן אלנסאסרה|30993,יוסף ג׳בארין|30069,יוסף עטאונה|30558,מהא כרכבי סבאח|30951,נהאיה ושאחי|30992,עופר כסיף|30719,פאתן גטאס|30949',
+  'הדמוקרטים': 'גבי לסקי|30818,יאיא פינק|30929,יאיר גולן|30743,מיכל רוזין|23653,משה רדמן|31001,נמרוד שפר|31003,סומייה בשיר|31002,עמרי רונן|30930',
+  'רע״ם': 'איברהים אל טורי|30995,אימאן ח׳טיב יאסין|30758,ואליד אלהואשלה|30840,ווליד טאהא|30752,יאסר חוג׳יראת|30843,יואב סגלוביץ׳|30695,מנסור עבאס|30713,עבד אלכרים מסרי|30996',
+  'ישראל ביתנו': 'אביגדור ליברמן|427,חמד עמאר|12938,טליה לנקרי|30974,יבגני סובה|30722,יוליה מלינובסקי|23560,רפי בן שטרית|30997,שרון שרעבי|30975',
+  'עוצמה יהודית': 'איתמר בן גביר|30811,חנמאל דורפמן|30981,טלי גוטליב|30860,יצחק קרויזר|30867,יצחק וסרלאוף|30847,לימור סון הר מלך|30849,עמיחי אליהו|30857',
+  'יהדות התורה': 'אליקים שטארק|30954,יהודה וויספיש|30955,יעקב אשר|23641,יעקב טסלר|30671,יצחק פינדרוס|30672,מאיר פרוש|563,משה רוזנטל|30953',
+  'ש״ס': 'אוריאל בוסו|30765,חיים ביטון|30804,יואב בן צור|28513,יוסף טייב|30770,ינון אזולאי|30601,מיכאל מלכיאלי|30470',
+  'הציונות הדתית': 'אורית סטרוק|23551,איתמר איתם|30948,בצלאל סמוטריץ׳|30055,צביקה מור|30947,שמחה רוטמן|30812',
+  'זהות': 'משה פייגלין|23556'
+};
+const LEFT = { 'הדמוקרטים': 'אפרת רייטן|30808,גלעד קריב|30807,נעמה לזימי|30106', 'ישר!': 'חילי טרופר|30683,עדי אלטשולר|30958', 'ביחד': 'יאיר לפיד|23594,לירן אבישר בן חורין|30925,נעם תיבון|30926,קרן טרנר|30924', 'יהדות התורה': 'יצחק גולדקנופף|30846', 'ישראל ביתנו': 'עודד פורר|30121' };
+// Roles by record id. Ministers: the Israel Democracy Institute, 14 December 2026. Speaker: Hebrew Wikipedia.
+const ROLES = {
+  30836: 'ראש הממשלה ושר הפנים', 30925: 'שרת האוצר', 427: 'שר הביטחון', 23594: 'שר החוץ', 30743: 'השר לביטחון פנים', 30121: 'שר המשפטים', 30958: 'שרת החינוך', 30846: 'שר הבינוי והשיכון', 30106: 'שרת העבודה והרווחה',
+  30959: 'שר הכלכלה', 30924: 'שרת התחבורה', 30807: 'שר התרבות והספורט', 30685: 'שרת האנרגיה', 30808: 'שרת התקשורת', 30693: 'שר הבריאות', 30926: 'השר להגנת הסביבה', 30102: 'שרת התיירות', 23591: 'שר החקלאות',
+  30960: 'שרת החדשנות, המדע והטכנולוגיה', 30961: 'שרת ההתיישבות והמשימות הלאומיות', 30962: 'שרת המורשת והחוסן הלאומי', 30957: 'שר במשרד ראש הממשלה', 23641: 'סגן שר', 30662: 'יושב ראש הכנסת', 560: 'סגן יושב ראש הכנסת'
+};
+const parse = (groups, left) => Object.entries(groups).flatMap(([faction, names]) => names.split(',').map((entry) => { const [name, id] = entry.split('|'); return { name, id: Number(id), faction, left, role: ROLES[id] || '' }; }));
+const PEOPLE = [...parse(MEMBERS, false), ...parse(LEFT, true)].sort((a, b) => a.name.localeCompare(b.name, 'he'));
+const SEATS = Object.entries(MEMBERS).map(([name, list]) => ({ name, count: list.split(',').length }));
+// The 26th Knesset as a hemicycle: seven rows, seats in proportion to each row's length, factions in list order from the right.
+const HEMI = (() => {
+  const rows = 7, inner = 92, outer = 212, cx = 220, cy = 224, seatsTotal = SEATS.reduce((n, f) => n + f.count, 0);
+  const radii = Array.from({ length: rows }, (_, i) => inner + i * (outer - inner) / (rows - 1));
+  const sum = radii.reduce((n, r) => n + r, 0);
+  const counts = radii.map((r) => Math.round(seatsTotal * r / sum));
+  counts[rows - 1] += seatsTotal - counts.reduce((n, c) => n + c, 0);
+  const seats = radii.flatMap((r, i) => Array.from({ length: counts[i] }, (_, j) => { const t = Math.PI * j / (counts[i] - 1); return { t, r, x: +(cx + r * Math.cos(t)).toFixed(1), y: +(cy - r * Math.sin(t)).toFixed(1) }; }));
+  seats.sort((p, q) => p.t - q.t || p.r - q.r);
+  const owner = SEATS.flatMap((f, k) => Array(f.count).fill(k));
+  return seats.map((s, k) => ({ x: s.x, y: s.y, r: 8, f: owner[k] }));
+})();
+const INK = 'var(--tr-ink, #191816)', MUTED = 'var(--tr-ink-2, #5c5a56)', DIM = 'var(--tr-line, #d9d6cf)', YELLOW = 'var(--tr-amber-bright, #f2b632)';
+
+// ---- Every Knesset: [years, lists that won seats]. The number is the position in the list. ----
+const KNESSETS = [['1949–1951', 12], ['1951–1955', 15], ['1955–1959', 12], ['1959–1961', 12], ['1961–1965', 11], ['1965–1969', 13], ['1969–1974', 13], ['1974–1977', 10], ['1977–1981', 13], ['1981–1984', 10], ['1984–1988', 15], ['1988–1992', 15], ['1992–1996', 10], ['1996–1999', 11], ['1999–2003', 15], ['2003–2006', 13], ['2006–2009', 12], ['2009–2013', 12], ['2013–2015', 12], ['2015–2019', 10], ['2019', 11], ['2019–2020', 9], ['2020–2021', 8], ['2021–2022', 13], ['2022–2026', null], ['מ־2026', null]];
+const ORDINALS = 'first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth twenty-first twenty-second twenty-third twenty-fourth twenty-fifth'.split(' ');
+const KNESSET_FACTS = {
+  25: [['1 בנובמבר 2022', 'יום הבחירות'], ['15 בנובמבר 2022', 'השבעת הכנסת'], ['אמיר אוחנה', 'יושב ראש הכנסת מ־29 בדצמבר 2022'], ['10 בנובמבר 2026', 'סוף הכהונה, אחרי ארבע שנים']],
+  26: [['27 באוקטובר 2026', 'יום הבחירות'], ['10 בנובמבר 2026', 'השבעת הכנסת'], ['17 בנובמבר 2026', 'מתן כהנא נבחר ליושב ראש הכנסת'], ['10 בדצמבר 2026', 'הממשלה ה־38, בראשות גדי איזנקוט, קיבלה את אמון הכנסת']]
+};
+// ---- Municipalities. Mayors: results of the 2024 local elections. An empty name means no source was found yet. ----
+const CITIES = [['תל אביב-יפו', 'רון חולדאי'], ['חיפה', 'יונה יהב'], ['ירושלים', 'משה ליאון'], ['באר שבע', 'רוביק דנילוביץ׳'], ['ראשון לציון', 'רז קינסטליך'], ['נתניה', ''], ['פתח תקווה', ''], ['אשדוד', 'יחיאל לסרי'], ['חולון', 'שי קינן'], ['רמת גן', 'כרמל שאמה הכהן'], ['כפר סבא', ''], ['הרצליה', 'יריב פישר']];
+
+// ---- Scores ----
+const GREEN = 'var(--tr-good, #167a40)', RED = 'var(--tr-bad, #c4250f)', GREY = 'var(--tr-ink-4, #a8a39a)';
+const WEIGHTS = [0.65, 0.35]; // main subject, trust
+const signed = (n) => (n > 0 ? '+' : '') + n;
+const GOOD = 33, AMBER = 'var(--tr-mid, #8a5f00)'; // the score board's bands (3A): above +33 close to the public, below -33 far, between is mid
+const bandInk = (score) => score > GOOD ? GREEN : score < -GOOD ? RED : AMBER;
+const chip = (score) => score === null ? { grade: 'טרם', ink: MUTED, size: 'var(--tr-size-body, 18px)' } : { grade: signed(score), ink: bandInk(score), size: 'var(--tr-size-title, 32px)' };
+const shown = (grade) => ({ grade, ink: INK, size: 'var(--tr-size-title, 32px)' });
+// What each part of the score measures, in the same terms as likePublic, trustScore and the 90-day rule below.
+const SUBJECT_HINTS = {
+  'ייצוגיות': 'בכל הצבעה בודקים אם הנבחר הצביע כמו הכרעת הציבור. הצבעה כמו הציבור מעלה את הציון, והצבעה אחרת מורידה אותו. 100 פירושו תמיד כמו הציבור, 0 פירושו חצי־חצי, ומינוס 100 פירושו תמיד אחרת.',
+  'אמון': 'ממוצע הדירוגים של אזרחים מאומתים, מ־1 עד 5. ממוצע 3 שווה 0, ממוצע 5 שווה 100, וממוצע 1 שווה מינוס 100.',
+  'נוכחות': 'באיזה חלק מההצבעות או מהישיבות הנבחר השתתף. מוצג לידיעה בלבד, ולא נכנס לציון.',
+  'ביצוע': 'מתוך החלטות התושבים שעברו להן 90 יום: מספר ההחלטות שבוצעו פחות מספר אלה שלא בוצעו, חלקי כולן. החלטה בתהליך לא משנה את הציון.'
+};
+const NOT_YET = ' ״טרם״ פירושו שעוד אין נתונים לחשב.';
+const subjectHint = (x) => (SUBJECT_HINTS[x.name] || '') + (x.grade === 'טרם' ? NOT_YET : '');
+const scoreHint = (raw) => 'הציון הכולל בנוי מ־65% ' + raw.subjects[0].name + ' ו־35% אמון. ' + (raw.subjects.length > 2 ? raw.subjects[2].name + ' מוצגת לידיעה ולא נכנסת לציון. ' : '') + 'הסולם הוא ממינוס 100 עד פלוס 100, ו־0 באמצע.' + (raw.score === 'טרם' ? NOT_YET : '');
+const subject = (name, score, text) => ({ name, text, ...chip(score) });
+const overallOf = (score) => ({ score: signed(score), scoreSize: 'var(--tr-size-display, 64px)', scoreInk: bandInk(score), scoreNote: 'בסולם ממינוס 100 עד פלוס 100' });
+const total = (main, trust) => main === null || trust === null ? { value: null, score: 'טרם', scoreSize: 'var(--tr-size-figure, 44px)', scoreInk: MUTED, scoreNote: 'עוד אין נתונים לציון' } : { value: Math.round(main * WEIGHTS[0] + trust * WEIGHTS[1]), ...overallOf(Math.round(main * WEIGHTS[0] + trust * WEIGHTS[1])) };
+// A person's score as a small dial: the half circle runs from -100 on the left to +100 on the right, 0 at the top,
+// and the colour runs from 0 to the score. With no score yet the dial is empty and says so.
+const DIAL = { cx: 24, cy: 26, r: 20 };
+const dialPoint = (value) => { const a = Math.PI * (1 - (value + 100) / 200); return [DIAL.cx + DIAL.r * Math.cos(a), DIAL.cy - DIAL.r * Math.sin(a)].map((v) => v.toFixed(2)).join(' '); };
+const thumbOf = (value, demo = false) => value === null
+  ? { arc: '', stroke: 'none', text: 'טרם', ink: MUTED, size: '11px', aria: 'הציון הכולל: טרם, עוד אין נתונים' }
+  : { arc: value === 0 ? '' : 'M' + dialPoint(0) + 'A' + DIAL.r + ' ' + DIAL.r + ' 0 0 ' + (value > 0 ? 1 : 0) + ' ' + dialPoint(value), stroke: bandInk(value), text: signed(value), ink: INK, size: '13px', aria: 'הציון הכולל: ' + signed(value) + ', בסולם ממינוס 100 עד פלוס 100' + (demo ? '. ציון לדוגמה' : '') };
+const row = (key, text, tag = '', dot = 'transparent') => ({ key, text, tag, dot });
+const initials = (name) => name.replace(/[״׳!]/g, '').split(/[ -]/).slice(0, 2).map((w) => w[0]).join('');
+const PERSON = '99px', PLACE = '22px';
+
+// ---- Researched members, by record id: the heads of the four largest lists. Offices, votes and bills only, all sourced. ----
+const TRACKER = 'https://knesset-tracker.co.il/member/';
+const PMO = ['משרד ראש הממשלה, ראשי הממשלה', 'https://www.gov.il/apps/pmo/history/historyPrimeMinisters.html'];
+const FULL = {
+  965: {
+    votes: [29, 10, 18], asOf: '22 בדצמבר 2026', bills: [0, 0], role: 'ראש האופוזיציה',
+    history: [['מ־2026', 'ראש האופוזיציה, מ־15 בדצמבר'], ['2022–2026', 'ראש הממשלה'], ['2009–2021', 'ראש הממשלה'], ['2003–2005', 'שר האוצר'], ['2002–2003', 'שר החוץ'], ['1996–1999', 'ראש הממשלה'], ['1991–1992', 'סגן שר במשרד ראש הממשלה'], ['1988–1991', 'סגן שר החוץ']],
+    terms: 'כנסות 12 עד 26', sources: [['קורות חיים, משרד ראש הממשלה', 'https://www.gov.il/BlobFolder/roleholder/netanyahu-b/he/benjamin%20netanyahu.pdf'], PMO]
+  },
+  30836: {
+    votes: [null, 15, 6], asOf: '15 בדצמבר 2026', bills: [0, 0],
+    history: [['מ־2026', 'ראש הממשלה, מ־10 בדצמבר'], ['2025', 'התפטרות מהכנסת ה־25, ב־2 ביולי'], ['2023–2024', 'שר בלי תיק, מאוקטובר עד יוני'], ['2022', 'נבחר לכנסת ה־25, במחנה הממלכתי'], ['2015–2019', 'הרמטכ״ל']],
+    terms: 'כנסות 25 ו־26', sources: [['ויקיפדיה באנגלית', 'https://en.wikipedia.org/wiki/Gadi_Eisenkot'], ['המכון הישראלי לדמוקרטיה, הממשלה ה־38', 'https://www.idi.org.il/articles/67587']]
+  },
+  23511: {
+    votes: [14, 10, 1], asOf: '22 בדצמבר 2026', bills: [0, 1], billRows: [['הצעה משותפת', 'הקמת ועדת חקירה ממלכתית לאירועי 7 באוקטובר.', 'לדיון מוקדם']],
+    history: [['מ־2026', 'חבר הכנסת, בראש רשימת ביחד'], ['2021–2022', 'ראש הממשלה'], ['2019–2020', 'שר הביטחון'], ['2015–2019', 'שר החינוך'], ['2013–2015', 'שר הכלכלה']],
+    terms: 'כנסות 19, 20, 22, 23, 24 ו־26', sources: [['המכלול', 'https://www.hamichlol.org.il/נפתלי_בנט'], PMO]
+  },
+  30069: {
+    votes: [30, 22, 6], asOf: '22 בדצמבר 2026', bills: [13, 13],
+    billRows: [['ביוזמתו', 'ביטול חוק יסוד: ישראל, מדינת הלאום של העם היהודי.', 'לדיון מוקדם'], ['ביוזמתו', 'חלוקה שוויונית של תקציבי תרבות ואמנות לחברה הערבית.', 'לדיון מוקדם'], ['ביוזמתו', 'קישור העלאת שכר המינימום לפריון העבודה.', 'לדיון מוקדם']],
+    history: [['מ־2026', 'חבר הכנסת, בראש הרשימה המשותפת'], ['2020–2021', 'יושב ראש הוועדה לזכויות הילד, בכנסת ה־23'], ['2015–2021', 'חבר הכנסת']],
+    terms: 'כנסות 20 עד 23, ו־26', sources: [['וואלה', 'https://news.walla.co.il/item/3838499'], ['ויקיפדיה באנגלית', 'https://en.wikipedia.org/wiki/Yousef_Jabareen']]
+  }
+};
+const voteRows = ([all, pro, con]) => [row('בעד', 'הצבעות במליאה', String(pro), GREEN), row('נגד', 'הצבעות במליאה', String(con), RED), all && row('בלי צד', 'הצבעות שנרשמו בלי בעד או נגד', String(all - pro - con), GREY)].filter(Boolean);
+// The three sections of a researched member replace the empty ones.
+const researched = (m, f) => ({
+  sections: [
+    { title: 'הצבעות בכנסת ה־26', hint: (f.votes[0] || f.votes[1] + f.votes[2]) + ' הצבעות. ההשוואה לציבור תתחיל כשיהיו הכרעות של הציבור.', rows: voteRows(f.votes) },
+    { title: 'העבודה בכנסת ה־26', hint: f.bills[0] + f.bills[1] === 0 ? 'עוד לא נרשמו הצעות חוק' : 'הצעות חוק: ' + f.bills[0] + ' ביוזמתו, ' + f.bills[1] + ' משותפות', rows: [...(f.billRows || []).map(([key, text, tag]) => row(key, text, tag, GREY)), ...(m.role || f.role ? [row('תפקיד', m.role || f.role, 'נוכחי', GREEN)] : [])], emptyText: 'עוד לא נרשמו הצעות חוק בכנסת הזו.' },
+    { title: 'היסטוריה', hint: f.terms, rows: f.history.map(([key, text], k) => row(key, text, k ? '' : 'היום', k ? 'transparent' : GREEN)) }
+  ],
+  sourceNote: 'ההצבעות והצעות החוק נכונות ל־' + f.asOf + '. מקורות:', sources: [['מעקב כנסת', TRACKER + m.id], ...f.sources]
+});
+
+// Demo scores for the real members: invented, the same every time for the same member (from the record id), and always labelled.
+// FNV-1a over the seed, then murmur3's finaliser so seeds that differ by one letter land far apart.
+const unit = (seed) => {
+  let h = 2166136261; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+};
+const demoOf = (m) => {
+  const u = (k) => unit(m.id + ':' + k), all = 100;
+  const same = Math.round(all * (0.15 + 0.75 * u(1))), mean = Math.round((1.6 + 3.1 * u(2)) * 10) / 10; // spread over the whole plausible range, so every band shows
+  return { same, all, mean, main: likePublic(same, all), trust: trustScore(mean) };
+};
+// Each builder returns one profile in the same shape, so a single page can show a person, a Knesset or a city.
+const demoScoring = (d) => ({
+  ...total(d.main, d.trust), demo: true, demoNote: 'ציון לדוגמה, לא ציון אמיתי',
+  subjects: [subject('ייצוגיות', d.main, 'לדוגמה: ' + d.same + ' מתוך ' + d.all + ' הצבעות היו כמו הכרעת הציבור.'), subject('אמון', d.trust, 'לדוגמה: ציון ממוצע ' + d.mean.toFixed(1) + ' מתוך 5.'), subject('נוכחות', null, 'בכמה מההצבעות במליאה השתתפו. מוצג לידיעה, ולא נכנס לציון.')]
+});
+const memberProfile = (m, demo = false) => ({
+  name: m.name, mark: initials(m.name), radius: PERSON, line: [m.role, m.faction, m.left ? 'עזבו את הכנסת ה־26 במהלך הכהונה' : 'הכנסת ה־26'].filter(Boolean).join(', '),
+  href: TRACKER + m.id, linkLabel: 'ההצבעות, הצעות החוק והתפקידים, באתר מעקב כנסת',
+  ...(demo ? demoScoring(demoOf(m)) : { ...total(null, null), offerExample: true,
+  subjects: [subject('ייצוגיות', null, 'כמה פעמים ההצבעה בכנסת הייתה כמו הכרעת הציבור. עוד אין הכרעות להשוות אליהן.'), subject('אמון', null, 'ממוצע הדירוגים של אזרחים, מ־1 עד 5. עוד לא ניתן אף דירוג.'), subject('נוכחות', null, 'בכמה מההצבעות במליאה השתתפו. מוצג לידיעה, ולא נכנס לציון.')] }),
+  sections: [
+    { title: 'הצבעות מול הציבור', hint: 'כל הצבעה בכנסת, ליד מה שהציבור הכריע', emptyText: 'ההצבעות יוצגו כאן כשיחובר המאגר הפתוח של הכנסת.' },
+    { title: 'העבודה בכנסת', hint: 'הצעות חוק, ועדות ותפקידים', rows: m.role ? [row('תפקיד', m.role, 'נכון לדצמבר 2026', GREEN)] : [], emptyText: 'הצעות החוק והוועדות יוצגו כאן כשיחובר המאגר הפתוח של הכנסת.' },
+    { title: 'היסטוריה', hint: 'כהונות קודמות, סיעות ותפקידים', emptyText: 'הכהונות הקודמות יוצגו כאן כשיחובר המאגר הפתוח של הכנסת.' }
+  ],
+  ...(FULL[m.id] ? researched(m, FULL[m.id]) : {})
+});
+const EXAMPLE = {
+  name: 'ח״כ לדוגמה', mark: 'לד', radius: PERSON, demo: true, line: 'סיעה א׳, כהונה שלישית', ...total(42, 25),
+  subjects: [subject('ייצוגיות', 42, '71 מתוך 100 הצבעות היו כמו הכרעת הציבור.'), subject('אמון', 25, 'ציון ממוצע 3.5 מתוך 5, מ־1,240 אזרחים.'), subject('נוכחות', null, 'השתתפות ב־82% מההצבעות במליאה. מוצג לידיעה, ולא נכנס לציון.')].map((x, k) => k === 2 ? { ...x, ...shown('82%') } : x),
+  sections: [
+    { title: 'הצבעות מול הציבור', hint: '71 כמו הציבור, 29 אחרת', rows: [row('בעד', 'שכר התחלתי של 12,000 ₪ למורים חדשים. הציבור: 74% בעד.', 'כמו הציבור', GREEN), row('נגד', 'תחבורה ציבורית בסופי שבוע ברשויות שיבקשו זאת. הציבור: 55% בעד.', 'אחרת', RED), row('בעד', 'פרסום יומני השרים בתוך שבוע. הציבור: 66% בעד.', 'כמו הציבור', GREEN), row('לא השתתפו', 'מס על דירות ריקות מעל שנה. הציבור: 51% בעד.', 'לא נספר', GREY)] },
+    { title: 'העבודה בכנסת', hint: '14 הצעות חוק, 2 ועדות', rows: [row('הצעות חוק', '14 הוגשו, 3 עברו קריאה טרומית, אחת התקבלה.', '14'), row('ועדות', 'ועדת החינוך, ועדת הכספים.', '2'), row('שאילתות', 'שאלות רשמיות לשרים, ו־19 מהן נענו.', '23')] },
+    { title: 'היסטוריה', hint: 'שלוש כהונות', rows: [row('כהונה 3', 'סיעה א׳, חברות בשתי ועדות.', 'נוכחית', GREEN), row('כהונה 2', 'סיעה א׳, סגן שר במשך שנה.', '+18'), row('כהונה 1', 'סיעה ב׳, ומעבר לסיעה א׳ באמצע הכהונה.', '-6')] }
+  ]
+};
+// ---- An invented city and council, for the demo ----
+// Representativeness: +1 for a vote like the residents, -1 otherwise. Trust: a 1 to 5 average, where 3 is zero.
+const likePublic = (same, all) => Math.round((2 * same - all) / all * 100);
+const trustScore = (mean) => Math.round((mean - 3) * 50);
+const COUNCIL = [
+  { name: 'ראש העיר לדוגמה', list: 'רשימה א׳', job: 'ראש העיר', same: 22, all: 30, trust: 3.6, came: 93 },
+  { name: 'חברת מועצה לדוגמה', list: 'רשימה א׳', job: 'יושבת ראש ועדת החינוך', same: 24, all: 30, trust: 3.4, came: 88 },
+  { name: 'חבר מועצה לדוגמה', list: 'רשימה ב׳', job: 'חבר ועדת הכספים', same: 17, all: 30, trust: 3.1, came: 71 },
+  { name: 'חברת אופוזיציה לדוגמה', list: 'רשימה ג׳', job: 'חברת ועדת הביקורת', same: 12, all: 30, trust: 2.8, came: 96 }
+];
+const councilScore = (c) => Math.round(likePublic(c.same, c.all) * WEIGHTS[0] + trustScore(c.trust) * WEIGHTS[1]);
+const councilProfile = (c) => ({
+  name: c.name, mark: initials(c.name), radius: PERSON, demo: true, line: c.job + ', ' + c.list + ', עיר לדוגמה', ...total(likePublic(c.same, c.all), trustScore(c.trust)),
+  subjects: [subject('ייצוגיות', likePublic(c.same, c.all), c.same + ' מתוך ' + c.all + ' הצבעות במועצה היו כמו החלטת התושבים.'), subject('אמון', trustScore(c.trust), 'ציון ממוצע ' + c.trust.toFixed(1) + ' מתוך 5, מתושבים מאומתים.'), { ...subject('נוכחות', null, 'השתתפות בישיבות המועצה. מוצג לידיעה, ולא נכנס לציון.'), ...shown(c.came + '%') }],
+  sections: [
+    { title: 'הצבעות מול התושבים', hint: c.same + ' כמו התושבים, ' + (c.all - c.same) + ' אחרת', rows: [row('בעד', 'גני ילדים עירוניים פתוחים עד 16:00. התושבים: 72% בעד.', 'כמו התושבים', GREEN), row('נגד', 'קו לילה עירוני בכל השכונות. התושבים: 68% בעד.', 'אחרת', RED), row('בעד', 'הכפלת עצי הרחוב בעשור הקרוב. התושבים: 82% בעד.', 'כמו התושבים', GREEN)] },
+    { title: 'העבודה במועצה', hint: 'תפקיד, הצעות ושאילתות', rows: [row('תפקיד', c.job, 'נוכחי', GREEN), row('הצעות', 'הצעות לסדר היום שהוגשו השנה.', '5'), row('שאילתות', 'שאלות רשמיות לעירייה.', '9')] },
+    { title: 'היסטוריה', hint: 'כהונות במועצה', rows: [row('כהונה 2', c.list + ', ' + c.job + '.', 'נוכחית', GREEN), row('כהונה 1', c.list + ', חברות בוועדה אחת.')] }
+  ]
+});
+const EXAMPLE_CITY = {
+  name: 'עיר לדוגמה', mark: 'עי', radius: PLACE, demo: true, line: '120,000 תושבים. 4 מתוך 27 חברי המועצה מוצגים כאן', ...total(50, 30),
+  subjects: [subject('ביצוע', 50, '18 החלטות בוצעו, 6 בתהליך ו־4 לא בוצעו, מתוך 28 שעברו להן 90 יום.'), subject('אמון', 30, 'ציון ממוצע 3.6 מתוך 5, מ־2,180 תושבים מאומתים.')],
+  people: COUNCIL.map((c, k) => ({ key: k, name: c.name, line: c.job, mark: initials(c.name), score: councilScore(c) })),
+  sections: [
+    { title: 'החלטות של תושבים', hint: '40 החלטות: 28 נבדקו, ול־12 עוד לא עברו 90 יום', rows: [row('72% בעד', 'גני ילדים עירוניים פתוחים עד 16:00.', 'בוצע', GREEN), row('82% בעד', 'הכפלת עצי הרחוב בעשור הקרוב.', 'בתהליך', 'var(--tr-amber-bright, #f2b632)'), row('68% בעד', 'קו לילה עירוני שעובר בכל השכונות.', 'לא בוצע', RED), row('60% בעד', 'רחובות בית ספר סגורים לרכב בשעות הפתיחה.', 'עוד 41 יום', GREY)] },
+    { title: 'היסטוריה', hint: 'הציון בכל כהונה', rows: [row('2024–היום', 'הכהונה הנוכחית.', '+43', GREEN), row('2018–2024', 'הכהונה הקודמת.', '+12', GREEN)] }
+  ]
+};
+const knessetProfile = (n) => {
+  const [years, lists] = KNESSETS[n - 1], now = n === 26;
+  return {
+    name: 'הכנסת ה־' + n, mark: String(n), radius: PLACE, line: years + (now ? ', הכנסת המכהנת' : ''), ...total(null, null),
+    href: now ? 'https://knesset-tracker.co.il/members' : 'https://en.wikipedia.org/wiki/List_of_members_of_the_' + ORDINALS[n - 1] + '_Knesset', linkLabel: now ? 'רשימת החברים, באתר מעקב כנסת' : 'רשימת החברים, בוויקיפדיה באנגלית',
+    subjects: [subject('ייצוגיות', null, n < 25 ? 'הציבור לא הצביע אז באתר, ולכן אין למה להשוות.' : 'עוד אין הכרעות של הציבור להשוות אליהן.'), subject('אמון', null, n < 25 ? 'אין דירוגים מהתקופה הזו.' : 'עוד לא ניתן אף דירוג.')],
+    seats: now ? SEATS : null,
+    sections: [
+      { title: 'ציר הזמן', hint: 'בחירות, השבעה ותפקידים', rows: (KNESSET_FACTS[n] || [[years, 'שנות הכהונה'], lists && [String(lists), 'רשימות שנכנסו לכנסת']].filter(Boolean)).map(([key, text]) => row(key, text)) },
+      { title: 'ההחלטות', hint: 'חוקים והצבעות מהכהונה', emptyText: 'ההחלטות יוצגו כאן כשיחובר המאגר הפתוח של הכנסת.' }
+    ]
+  };
+};
+const cityProfile = ([name, mayor]) => ({
+  name, mark: initials(name), radius: PLACE, line: mayor ? 'בראשות ' + mayor + ', לפי תוצאות הבחירות ב־2024' : 'ראש או ראשת העיר: עוד לא הוזן', ...total(null, null), offerExample: true,
+  subjects: [subject('ביצוע', null, 'כמה מההחלטות של התושבים העירייה ביצעה בתוך 90 יום. עוד אין החלטות.'), subject('אמון', null, 'איך תושבים מאומתים מדרגים את ראש העיר והמועצה. עוד אין דירוגים.')],
+  sections: [
+    { title: 'חברי המועצה', hint: 'לכל אחד ואחת יהיה פרופיל כמו לחבר כנסת', rows: [row('ראש העיר', mayor || '[שם ראש או ראשת העיר]', mayor ? 'נבחר ב־2024' : ''), ...[1, 2, 3].map(() => row('מועצה', '[שם חבר או חברת מועצה] · [סיעה]'))] },
+    { title: 'החלטות של תושבים', hint: 'מה הוחלט, ומה העירייה עשתה', emptyText: 'עוד אין החלטה של תושבים בעיר הזו.' }
+  ]
+});
+
+const BANNERS = {
+  members: { title: 'איך ייראה פרופיל עם ציון?', text: 'חבר כנסת מומצא, עם ציון, הצבעות מול הציבור ועבודה בכנסת. נתוני הדגמה.', button: 'לפרופיל לדוגמה', profile: { kind: 'example' } },
+  cities: { title: 'איך ייראה דף מלא של עיר?', text: 'עיר מומצאת, עם ציון, החלטות של תושבים וארבעה חברי מועצה. נתוני הדגמה.', button: 'לעיר לדוגמה', profile: { kind: 'exampleCity' } }
+};
+const TABS = { members: ['חברי הכנסת', 'חיפוש לפי שם או תפקיד'], knessets: ['כל הכנסות', 'חיפוש לפי מספר או שנה'], cities: ['הרשויות', 'חיפוש לפי עיר או ראש עיר'] };
+// The two hints about the member list. On the desktop they sit above the list as tips, on the phone under it as rows that open.
+const HINTS = {
+  dial: { label: 'מה הציון ליד השם?', dial: true, dot: false },
+  full: { label: 'מה זה פרופיל מלא?', dial: false, dot: true, text: 'בפרופיל מלא ריכזנו ממקורות פתוחים את ההצבעות במליאה, הצעות החוק והתפקידים הקודמים, עם קישור לכל מקור. אצל השאר יש בינתיים שם, סיעה ותפקיד, וקישור לרשומה המלאה.' }
+};
+const NOTES = {
+  members: ['הרשימה נכונה ל־22 בדצמבר 2026. מקורות:', [['מעקב כנסת', 'https://knesset-tracker.co.il/members'], ['המכון הישראלי לדמוקרטיה, הממשלה ה־38', 'https://www.idi.org.il/articles/67587']]],
+  knessets: ['מקורות:', [['ויקיפדיה, שנות הכהונה', 'https://en.wikipedia.org/wiki/List_of_Knesset_members'], ['מספר הרשימות בכל בחירות', 'https://jewishvirtuallibrary.org/parties-running-and-winning-knesset-seats']]],
+  cities: ['12 הערים שיש בהן הצבעה לדוגמה באתר. מקורות לראשי הערים:', [['N12, תוצאות 2024', 'https://www.mako.co.il/news-specials/data_n12/Article-e9c7d719db6ed81026.htm'], ['כאן, הסיבוב השני', 'https://www.kan.org.il/content/kan-news/politic/718601/']]]
+};
+
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'members', faction: 'all', query: '', all: false, profile: null, open: { 0: true }, demoScores: true, tip: null }; }
+  cardsFor(tab) {
+    const show = (kind, key) => () => this.setState({ profile: { kind, key }, tip: null, open: kind === 'member' && FULL[key] ? { 0: true, 1: true, 2: true } : { 0: true } });
+    const { faction } = this.state;
+    if (tab === 'knessets') return KNESSETS.map(([years, lists], k) => ({ name: 'הכנסת ה־' + (k + 1), line: years + (lists ? ', ' + lists + ' רשימות' : ''), mark: String(k + 1), radius: PLACE, open: show('knesset', k + 1) })).reverse();
+    if (tab === 'cities') return CITIES.map(([name, mayor], k) => ({ name, line: mayor || 'ראש העיר עוד לא הוזן', mark: initials(name), radius: PLACE, open: show('city', k) }));
+    return PEOPLE.filter((m) => faction === 'left' ? m.left : !m.left && (faction === 'all' || (faction === 'full' ? !!FULL[m.id] : m.faction === faction))).map((m) => ({ name: m.name, line: m.role ? m.role + ', ' + m.faction : m.faction, mark: initials(m.name), radius: PERSON, full: !!FULL[m.id], thumb: thumbOf(memberProfile(m, this.state.demoScores).value, this.state.demoScores), open: show('member', m.id) }));
+  }
+  profileFor({ kind, key }) {
+    return kind === 'member' ? memberProfile(PEOPLE.find((m) => m.id === key), this.state.demoScores) : kind === 'knesset' ? knessetProfile(key) : kind === 'city' ? cityProfile(CITIES[key]) : kind === 'exampleCity' ? EXAMPLE_CITY : kind === 'council' ? councilProfile(COUNCIL[key]) : EXAMPLE;
+  }
+  renderVals() {
+    const s = this.state, toFaction = (faction) => () => this.setState({ tab: 'members', faction, all: false, query: '', profile: null });
+    const mobile = this.props.device === 'mobile', L = LAYOUT[mobile ? 'mobile' : 'desktop'];
+    // A tip opens on hover and also on a tap, so a touch screen reaches it; one tip is open at a time.
+    const tip = (id) => ({ open: s.tip === id, toggle: () => this.setState({ tip: s.tip === id ? null : id }) });
+    const found = this.cardsFor(s.tab).filter((c) => (c.name + ' ' + c.line).includes(s.query.trim()));
+    const first = L.first[s.tab], cards = s.all || !first ? found : found.slice(0, first);
+    const raw = s.profile && this.profileFor(s.profile), [note, links] = NOTES[s.tab];
+    const under = (on) => ({ on, edge: on ? INK : 'transparent', ink: on ? INK : MUTED });
+    const rowOn = (on) => ({ on, bg: on ? 'var(--tr-mist, #f3f2ee)' : 'transparent', weight: on ? 700 : 400 });
+    const fi = SEATS.findIndex((f) => f.name === s.faction);
+    const seatFill = (d) => s.faction === 'all' || d.f === fi ? INK : DIM;
+    const tabCount = { members: PEOPLE.filter((m) => !m.left).length, knessets: KNESSETS.length, cities: CITIES.length };
+    const hemi = s.faction === 'all' ? [SEATS.reduce((n, f) => n + f.count, 0), 'מושבים בכנסת ה־26'] : fi >= 0 ? [SEATS[fi].count, 'מושבים לסיעת ' + s.faction] : s.faction === 'full' ? [Object.keys(FULL).length, 'פרופילים מלאים'] : [PEOPLE.filter((m) => m.left).length, 'עזבו את הכנסת בכהונה הזו'];
+    const dialHint = 'הציון ליד כל שם: הציון הכולל של חבר הכנסת, ממינוס 100 משמאל עד פלוס 100 מימין, ו־0 למעלה. ירוק מעל פלוס 33, ענבר באמצע, אדום מתחת למינוס 33, כמו בלוח הציון. ' + (s.demoScores ? 'כרגע מוצגים ציונים לדוגמה, שהמצאנו כדי להראות איך זה ייראה. הם לא אומרים דבר על חברי הכנסת. כבו את "ציונים לדוגמה" כדי לראות את המצב האמיתי.' : 'טרם: עוד אין הכרעות של הציבור להשוות אליהן, ולכן עוד אין ציון אמיתי לאף חבר כנסת.');
+    const hints = Object.entries({ ...HINTS, dial: { ...HINTS.dial, text: dialHint } }).map(([id, h]) => ({ ...h, ...tip(id), aria: h.label + ' ' + h.text, turn: s.tip === id ? '180deg' : '0deg' }));
+    return {
+      device: mobile ? 'mobile' : 'desktop', L, isList: !raw, isProfile: !!raw, isMembers: s.tab === 'members',
+      tipHemi: tip('hemi'), tipScore: tip('score'), tipSeats: tip('seats'), tipPeople: tip('people'),
+      hints, hintDial: hints[0], hintFull: hints[1], hintsBelow: L.hintsBelow && s.tab === 'members',
+      tabs: Object.entries(TABS).map(([id, [label]]) => ({ label, count: tabCount[id], ...under(s.tab === id), pick: () => this.setState({ tab: id, query: '', all: false }) })),
+      searchLabel: TABS[s.tab][1], query: s.query, search: (e) => this.setState({ query: e.target.value }),
+      factions: [['all', 'כולם', tabCount.members], ...SEATS.map((f) => [f.name, f.name, f.count]), ['full', 'פרופיל מלא', Object.keys(FULL).length], ['left', 'עזבו בכהונה הזו', PEOPLE.filter((m) => m.left).length]].map(([id, label, count]) => ({ label, count, ...rowOn(s.faction === id), dot: id === 'full' ? YELLOW : id === 'left' ? 'var(--tr-ink-4, #a8a5a0)' : s.faction === 'all' || s.faction === id ? INK : DIM, pick: toFaction(id) })),
+      seatDots: HEMI.map((d) => ({ x: d.x, y: d.y, r: d.r, fill: seatFill(d) })), hemiCount: hemi[0], hemiLabel: hemi[1], hemiAria: 'הכנסת ה־26: ' + hemi[0] + ' ' + hemi[1],
+      demoScores: s.demoScores, demoTrack: s.demoScores ? INK : 'var(--tr-line-strong, #c9c4ba)', demoKnob: s.demoScores ? '17px' : '3px',
+      toggleDemo: () => this.setState({ demoScores: !s.demoScores }),
+      cards: cards.map((c) => ({ ...c, hasNum: s.tab === 'knessets', num: c.mark, hasThumb: !!c.thumb, cols: s.tab === 'knessets' ? '56px minmax(0, 1fr) auto' : c.thumb ? '48px minmax(0, 1fr) auto' : 'minmax(0, 1fr) auto' })), countLine: found.length ? 'מוצגים ' + cards.length + ' מתוך ' + found.length : 'לא נמצאו תוצאות.',
+      hasMore: found.length > cards.length, showAll: () => this.setState({ all: true }), moreLabel: 'להציג את כל ה־' + found.length,
+      sourceNote: note, sourceLinks: links.map(([label, href]) => ({ label, href })),
+      hasBanner: !!BANNERS[s.tab], banner: BANNERS[s.tab] || BANNERS.members,
+      openExample: () => this.setState({ profile: (BANNERS[s.tab] || BANNERS.members).profile, tip: null, open: { 0: true, 1: true, 2: true } }),
+      // A council member goes back to the city, everything else to the list.
+      back: () => this.setState({ profile: s.profile && s.profile.kind === 'council' ? { kind: 'exampleCity' } : null, tip: null, open: { 0: true, 1: true, 2: true } }), backLabel: s.profile && s.profile.kind === 'council' ? 'חזרה לעיר לדוגמה' : 'חזרה לרשימה',
+      p: raw ? {
+        ...raw, subjects: raw.subjects.map((x, k) => ({ ...x, hint: subjectHint(x), tip: tip('subject' + k) })), scoreHint: scoreHint(raw), demoLabel: raw.demoNote || (raw.people ? 'עיר מומצאת, נתוני הדגמה' : 'דמות מומצאת, נתוני הדגמה'), hasLink: !!raw.href, hasPeople: !!raw.people, people: (raw.people || []).map((c) => ({ ...c, thumb: thumbOf(c.score), open: () => this.setState({ profile: { kind: 'council', key: c.key }, tip: null, open: { 0: true, 1: true, 2: true } }) })),
+        hasSources: !!raw.sources, sources: (raw.sources || []).map(([label, href]) => ({ label, href })), hasSeats: !!raw.seats, seats: (raw.seats || []).map((f) => ({ ...f, dot: INK, pick: toFaction(f.name) })), seatDots: raw.seats ? HEMI.map((d) => ({ x: d.x, y: d.y, r: d.r, fill: INK })) : [],
+        sections: raw.sections.map((x, k) => { const open = !!s.open[k], rows = x.rows || []; return { ...x, rows, empty: !rows.length, open, turn: open ? '180deg' : '0deg', toggle: () => this.setState({ open: { ...s.open, [k]: !open } }) }; })
+      } : { subjects: [], seats: [], seatDots: [], sections: [], people: [], sources: [] }
+    };
+  }
+}
+</script>
+</body>
+</html>

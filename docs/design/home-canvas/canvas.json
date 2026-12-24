@@ -1,0 +1,355 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "AppGet.dc.html": {
+      "h": 132,
+      "is_interactive": true,
+      "title": "להורדת האפליקציה (רכיב)",
+      "w": 640,
+      "x": -6809,
+      "y": 2257
+    },
+    "Desk-A.dc.html": {
+      "expand": "fill",
+      "h": 2680,
+      "is_interactive": true,
+      "page": "options",
+      "title": "הדסק A",
+      "w": 1440,
+      "x": 6905,
+      "y": -3635
+    },
+    "Desk-B.dc.html": {
+      "h": 920,
+      "is_interactive": true,
+      "page": "options",
+      "title": "הדסק B",
+      "w": 1440,
+      "x": 3735,
+      "y": -3235
+    },
+    "Desk-C.dc.html": {
+      "h": 860,
+      "is_interactive": true,
+      "page": "options",
+      "title": "הדסק C",
+      "w": 1440,
+      "x": 5255,
+      "y": -2895
+    },
+    "Footer-A.dc.html": {
+      "h": 560,
+      "page": "options",
+      "title": "כותרת תחתונה A",
+      "w": 1440,
+      "x": -139,
+      "y": 5208
+    },
+    "Footer-C.dc.html": {
+      "h": 660,
+      "page": "options",
+      "title": "כותרת תחתונה C",
+      "w": 1440,
+      "x": -1684,
+      "y": 5208
+    },
+    "Ground-A.dc.html": {
+      "h": 1500,
+      "is_interactive": true,
+      "page": "options",
+      "title": "מתחת לדסק A",
+      "w": 1440,
+      "x": -11049,
+      "y": -1242
+    },
+    "Ground-B.dc.html": {
+      "h": 1880,
+      "is_interactive": true,
+      "page": "options",
+      "title": "מתחת לדסק B",
+      "w": 1440,
+      "x": 3745,
+      "y": -2097
+    },
+    "Ground-C.dc.html": {
+      "h": 1600,
+      "is_interactive": true,
+      "page": "options",
+      "title": "מתחת לדסק C",
+      "w": 1440,
+      "x": 5275,
+      "y": -1817
+    },
+    "Join.dc.html": {
+      "h": 954,
+      "is_interactive": true,
+      "title": "הצטרפות: יחד, נראה לעולם איך עושים דמוקרטיה באמת",
+      "w": 1440,
+      "x": -6809,
+      "y": 877
+    },
+    "Line-A.dc.html": {
+      "h": 6820,
+      "is_interactive": true,
+      "page": "lines",
+      "title": "קו A · הפיד, הקול הראשון, המד",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Line-B.dc.html": {
+      "h": 7010,
+      "is_interactive": true,
+      "page": "lines",
+      "title": "קו B · מפת הקולות, המסלול, התעודה",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Line-C.dc.html": {
+      "h": 7520,
+      "is_interactive": true,
+      "page": "lines",
+      "title": "קו C · על מה מדברים, לוח ההצעות, המראה",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "Listen-B.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "title": "1B · מפת הקולות",
+      "w": 1440,
+      "x": -1684,
+      "y": 2725
+    },
+    "Listen-D.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "title": "1D · מהמשפטים למפה",
+      "w": 1440,
+      "x": -1703,
+      "y": -94
+    },
+    "Main.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "title": "1A · הפיד החי",
+      "w": 1440,
+      "x": -3543,
+      "y": -1461
+    },
+    "Majority-B.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "title": "2B · המסלול",
+      "w": 1440,
+      "x": 3745,
+      "y": -85
+    },
+    "Majority-C.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "title": "2C · לוח ההצעות",
+      "w": 1440,
+      "x": 5275,
+      "y": -85
+    },
+    "Opening-A.dc.html": {
+      "h": 780,
+      "is_interactive": true,
+      "page": "options",
+      "title": "פתיחה A · חי",
+      "w": 1440,
+      "x": 6905,
+      "y": -4535
+    },
+    "Opening-B.dc.html": {
+      "h": 1210,
+      "is_interactive": true,
+      "page": "options",
+      "title": "פתיחה B · עיגולים",
+      "w": 1440,
+      "x": 3735,
+      "y": -4565
+    },
+    "Opening-C.dc.html": {
+      "h": 1400,
+      "is_interactive": true,
+      "page": "options",
+      "title": "פתיחה C · פוסטר",
+      "w": 1440,
+      "x": 5255,
+      "y": -4415
+    },
+    "Palette.dc.html": {
+      "h": 2949,
+      "is_interactive": true,
+      "title": "הפלטה: הכול מגיע מהפתיחה",
+      "w": 1440,
+      "x": -6809,
+      "y": -2552
+    },
+    "Profiles.dc.html": {
+      "expand": "fill",
+      "h": 1622,
+      "is_interactive": true,
+      "title": "3E · פרופילים: חברי הכנסת, הכנסות והרשויות",
+      "w": 1440,
+      "x": 93,
+      "y": 105
+    },
+    "Score-A.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "title": "3A · המד",
+      "w": 1440,
+      "x": 142,
+      "y": 2215
+    },
+    "Score-B.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "title": "3B · התעודה",
+      "w": 1440,
+      "x": 3745,
+      "y": 986
+    },
+    "Score-C.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "title": "3C · המראה",
+      "w": 1440,
+      "x": 5275,
+      "y": 1110
+    },
+    "Score-D-s6q3.dc.html": {
+      "h": 1240,
+      "is_interactive": true,
+      "title": "3D · התעודה והמראה copy",
+      "w": 1440,
+      "x": -1684,
+      "y": 1110
+    },
+    "Seam.dc.html": {
+      "h": 240,
+      "is_interactive": true,
+      "title": "מעבר נוזלי בין מקטעים",
+      "w": 1440,
+      "x": -6809,
+      "y": 517
+    },
+    "Today-Live-Member.dc.html": {
+      "h": 7204,
+      "is_interactive": true,
+      "title": "היום באתר · מחוברים (הדשבורד)",
+      "w": 1440,
+      "x": -8369,
+      "y": -2552
+    },
+    "Today-Live-k2e0.dc.html": {
+      "expand": "fill",
+      "h": 7204,
+      "is_interactive": true,
+      "title": "היום באתר · לכידה מדויקת מהאתר החי copy",
+      "w": 1440,
+      "x": -5249,
+      "y": -2552
+    },
+    "Today-Live.dc.html": {
+      "expand": "fill",
+      "h": 3570,
+      "is_interactive": true,
+      "page": "options",
+      "title": "היום באתר · לכידה מדויקת מהאתר החי",
+      "w": 1440,
+      "x": -1731,
+      "y": -3819
+    },
+    "Today-Live-Mobile.dc.html": {
+      "h": 10231,
+      "is_interactive": true,
+      "title": "היום באתר · בטלפון",
+      "w": 390,
+      "x": -8919,
+      "y": -2552
+    },
+    "Today-Live-Mobile-Member.dc.html": {
+      "h": 10291,
+      "is_interactive": true,
+      "title": "היום באתר · בטלפון, מחוברים",
+      "w": 390,
+      "x": -9469,
+      "y": -2552
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-17T12:40:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "lines"
+  ],
+  "notes": {
+    "lines": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "lines",
+      "text": "קווים מלאים: פתיחה, ואז 1, 2, 3 של אותה אות",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    }
+  },
+  "order": [
+    "Line-A.dc.html",
+    "Line-B.dc.html",
+    "Line-C.dc.html",
+    "Opening-A.dc.html",
+    "Opening-B.dc.html",
+    "Opening-C.dc.html",
+    "Main.dc.html",
+    "Listen-B.dc.html",
+    "Listen-D.dc.html",
+    "Majority-B.dc.html",
+    "Majority-C.dc.html",
+    "Score-A.dc.html",
+    "Score-B.dc.html",
+    "Score-C.dc.html",
+    "Footer-A.dc.html",
+    "Footer-C.dc.html",
+    "Ground-A.dc.html",
+    "Ground-B.dc.html",
+    "Ground-C.dc.html",
+    "Desk-A.dc.html",
+    "Desk-B.dc.html",
+    "Desk-C.dc.html",
+    "Score-D-s6q3.dc.html",
+    "Today-Live.dc.html",
+    "Profiles.dc.html",
+    "Today-Live-k2e0.dc.html",
+    "Palette.dc.html",
+    "Seam.dc.html",
+    "Join.dc.html",
+    "Today-Live-Member.dc.html",
+    "AppGet.dc.html",
+    "Today-Live-Mobile.dc.html",
+    "Today-Live-Mobile-Member.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "options",
+      "name": "האפשרויות"
+    },
+    {
+      "id": "lines",
+      "name": "קווים מלאים"
+    }
+  ],
+  "title": "Taruu home claims: design options"
+}

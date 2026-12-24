@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>1A · הפיד החי</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;700;800;900&amp;family=Assistant:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.feed1a a{color:var(--tr-ink, #191816)}.feed1a a:hover{color:var(--tr-brand, #e0301e)}
+@keyframes feedA{from{transform:translateY(-18px);opacity:0;background:color-mix(in oklab, var(--tr-amber, #fff4d6) 5%, var(--tr-paper, #fff4d6))}to{transform:none;opacity:1;background:var(--tr-white, #ffffff)}}
+@keyframes feedB{from{transform:translateY(-18px);opacity:0;background:color-mix(in oklab, var(--tr-amber, #fff4d6) 5%, var(--tr-paper, #fff4d6))}to{transform:none;opacity:1;background:var(--tr-white, #ffffff)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important}}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--tr-info, #2a64cc);outline-offset:3px}
+</style>
+</helmet>
+<div dir="rtl" class="feed1a" style="width: {{rootWidth}}; min-height: {{rootMin}}; height: {{rootHeight}}; box-sizing: border-box; padding: {{rootPad}}; background: {{rootGround}}; color: var(--tr-ink, #191816); font-family: Assistant, sans-serif; display: {{rootDisplay}}; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: {{rowGap}} 72px; align-items: start">
+
+  <sc-if value="{{headOnTop}}" hint-placeholder-val="{{false}}"><div style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 16px; max-width: 900px"><h1 style="margin: 0; font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 800); font-size: var(--tr-size-headline, 60px); line-height: var(--tr-leading-headline, 1.02); letter-spacing: var(--tr-track-headline, -1.5px); text-wrap: balance">אנחנו מאזינים לאזרחים בפייסבוק. בכל רשות, ובכנסת.</h1>
+    <p style="margin: 0; font-size: var(--tr-size-strong, 22px); line-height: 1.5; color: var(--tr-ink-2, #4b4945); max-width: 520px">ופותחים להצבעה את הנושאים שראוי שיוכרעו בציבור. ככה זה נראה ברגע זה:</p></div></sc-if>
+  <sc-if value="{{full}}" hint-placeholder-val="{{true}}"><div style="display: flex; flex-direction: column; gap: 28px">
+    <sc-if value="{{headInColumn}}" hint-placeholder-val="{{true}}"><h1 style="margin: 0; font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 800); font-size: var(--tr-size-headline, 60px); line-height: var(--tr-leading-headline, 1.02); letter-spacing: var(--tr-track-headline, -1.5px); text-wrap: balance">אנחנו מאזינים לאזרחים בפייסבוק. בכל רשות, ובכנסת.</h1>
+    <p style="margin: 0; font-size: var(--tr-size-strong, 22px); line-height: 1.5; color: var(--tr-ink-2, #4b4945); max-width: 520px">ופותחים להצבעה את הנושאים שראוי שיוכרעו בציבור. ככה זה נראה ברגע זה:</p></sc-if>
+
+    <div style="display: flex; align-items: baseline; gap: 16px; margin-top: 8px">
+      <span style="font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 900); font-size: var(--tr-size-mega, 128px); line-height: .9; letter-spacing: -4px; font-variant-numeric: tabular-nums">{{countText}}</span>
+      <span style="font-size: var(--tr-size-strong, 20px); line-height: 1.35; color: var(--tr-ink-2, #4b4945)">נושאים נשמעו<br>מאז 19 ביולי</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 4px">
+      <sc-for list="{{cats}}" as="c" hint-placeholder-count="6">
+        <button onClick="{{c.pick}}" style="all: unset; cursor: pointer; display: grid; grid-template-columns: 150px minmax(0, 1fr) 64px; align-items: center; gap: 14px; font-size: var(--tr-size-body, 17px)">
+          <span style="font-weight: 700; opacity: {{c.labelOpacity}}">{{c.label}}</span>
+          <span style="height: 16px; border-radius: 99px; background: var(--tr-stone, #e7e2d6); overflow: hidden; display: block">
+            <span style="display: block; height: 100%; width: {{c.width}}; background: {{c.color}}; border-radius: 99px; opacity: {{c.barOpacity}}; animation: {{c.anim}}"></span>
+          </span>
+          <span style="text-align: left; font-variant-numeric: tabular-nums; color: var(--tr-ink-2, #4b4945)">{{c.countText}}</span>
+        </button>
+      </sc-for>
+    </div>
+
+    <a href="#" style="align-self: flex-start; margin-top: 8px; background: var(--tr-brand, #e0301e); color: var(--tr-white, #ffffff); text-decoration: none; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-strong, 20px); padding: 16px 28px; border-radius: 999px">לקרוא את כל הארץ</a>
+  </div></sc-if>
+
+  <div style="background: var(--tr-ink, #191816); border-radius: 32px; padding: 28px; color: var(--tr-mist, #f0eeeb); display: flex; flex-direction: column; gap: 18px; min-height: {{cardMin}}; height: {{cardHeight}}; overflow: hidden; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; align-items: center; gap: 12px">
+        <span style="width: 12px; height: 12px; border-radius: 99px; background: var(--tr-brand-bright, #ff4b39); animation: pulse 1.6s ease-in-out infinite"></span>
+        <span style="font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-strong, 20px)">נשמע בקבוצות, עכשיו</span>
+      </div>
+      <button onClick="{{toggle}}" style="all: unset; cursor: pointer; border: 1px solid var(--tr-ink-2, #5c5a56); color: var(--tr-mist, #f0eeeb); border-radius: 999px; padding: 10px 18px; font-size: var(--tr-size-label, 15px); font-weight: 600">{{toggleLabel}}</button>
+    </div>
+    <sc-if value="{{filtered}}" hint-placeholder-val="{{false}}">
+      <button onClick="{{clear}}" style="all: unset; cursor: pointer; align-self: flex-start; font-size: var(--tr-size-label, 15px); color: var(--tr-line, #d6d2ca); text-decoration: underline">רק {{filterLabel}} · להציג הכל</button>
+    </sc-if>
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <sc-for list="{{feed}}" as="f" hint-placeholder-count="6">
+        <article style="background: var(--tr-white, #ffffff); color: var(--tr-ink, #191816); border-radius: 20px; padding: 18px 22px; display: grid; gap: 8px; animation: {{f.anim}}">
+          <div style="display: flex; align-items: center; gap: 10px; font-size: var(--tr-size-label, 15px)">
+            <span style="background: {{f.color}}; color: {{f.ink}}; font-weight: 700; padding: 4px 12px; border-radius: 999px">{{f.catLabel}}</span>
+            <span style="font-weight: 700">{{f.town}}</span>
+            <span style="color: var(--tr-ink-3, #77746f); margin-right: auto">{{f.when}}</span>
+          </div>
+          <div style="font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-strong, 22px); line-height: 1.25">{{f.title}}</div>
+        </article>
+      </sc-for>
+    </div>
+    <p style="margin: auto 0 0; font-size: var(--tr-size-label, 15px); line-height: 1.5; color: var(--tr-ink-4, #a8a7a4)">כל כרטיס הוא נושא אמיתי שתושבים העלו בקבוצה ציבורית, בסיכום אוטומטי. זו עוד לא הצבעה.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"header":{"editor":"enum","options":["column","top"],"default":"column"},"part":{"editor":"enum","options":["all","feed"],"default":"all"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tick: 0, playing: true, filter: null, count: 0 };
+  }
+  componentDidMount() {
+    this.reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const total = 4158;
+    if (this.reduce.matches) { this.setState({ count: total, playing: false }); return; }
+    const start = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - start) / 1400);
+      this.setState({ count: Math.round(total * (1 - Math.pow(1 - k, 3))) });
+      if (k < 1) this.raf = requestAnimationFrame(step);
+    };
+    this.raf = requestAnimationFrame(step);
+    this.timer = setInterval(() => { if (this.state.playing) this.setState({ tick: this.state.tick + 1 }); }, 2600);
+  }
+  componentWillUnmount() { clearInterval(this.timer); cancelAnimationFrame(this.raf); }
+  renderVals() {
+    const C = {
+      safety: ['ביטחון ובטיחות', 'var(--tr-topic-security, #c4250f)', 'var(--tr-white, #ffffff)', 1013], infrastructure: ['תשתיות', 'var(--tr-topic-infra, #2f6fdb)', 'var(--tr-white, #ffffff)', 760],
+      governance: ['ממשל ושקיפות', 'var(--tr-topic-governance, #7a4fd1)', 'var(--tr-white, #ffffff)', 552], sanitation: ['תברואה וניקיון', 'var(--tr-topic-sanitation, #0b7d6d)', 'var(--tr-white, #ffffff)', 520],
+      traffic: ['תחבורה ותנועה', 'var(--tr-topic-transport, #f2a51f)', 'var(--tr-white, #191816)', 405], education: ['חינוך', 'var(--tr-topic-education, #b83a7f)', 'var(--tr-white, #ffffff)', 315],
+      green_space: ['שטחים ירוקים', 'var(--tr-topic-greenery, #2f7d2b)', 'var(--tr-white, #ffffff)', 244], housing: ['דיור', 'var(--tr-topic-housing, #a85a1c)', 'var(--tr-white, #ffffff)', 118]
+    };
+    const T = [
+      ['בעיית בטיחות - פעילות סמים בשכונה', 'חיפה', 'safety', 'היום'], ['תקלה במערכת מיזוג אוויר בקליניקת מאוחדת בטבריה', 'טבריה', 'infrastructure', 'היום'],
+      ['סכסוכים על חניה מובילים לסכנה', 'כפר סבא', 'traffic', 'היום'], ['משבר דיור - גירעון קשה בדירות בהנחה להשכרה', 'כפר סבא', 'housing', 'אתמול'],
+      ['הטלת דמי תיווך בחוקיות על שוכרים', 'גבעתיים', 'governance', 'אתמול'], ['נזקי עצים וחוסר טיפול עירוני', 'רעננה', 'green_space', 'אתמול'],
+      ['כשלים בהקמת בית ספר ממ״ד חדש', 'רעננה', 'education', 'אתמול'], ['סימני דרך מכוסים בצמחיה בלתי מטופלת', 'רעננה', 'infrastructure', 'אתמול'],
+      ['חדרים ללא חלונות בדירה להשכרה', 'ירושלים', 'housing', 'אתמול'], ['זיהום חמור בחופים ובטיילת העיר', 'בת ים', 'sanitation', 'לפני יומיים'],
+      ['קשיש נפגע מאוטובוס בעיר', 'בת ים', 'traffic', 'לפני יומיים'], ['אי-הספקת מקלטים ציבוריים בשכונות', 'גבעתיים', 'safety', 'לפני יומיים'],
+      ['חוסר נגישות וממ״ד בבנייני קומות גבוהות', 'הרצליה', 'safety', 'לפני יומיים'], ['בעיה של בעלי חיים תועים ברחובות העיר', 'בת ים', 'sanitation', 'לפני יומיים']
+    ];
+    const s = this.state;
+    const pool = s.filter ? T.filter((t) => t[2] === s.filter) : T;
+    const n = Math.min(this.props.part === 'feed' ? 4 : 5, pool.length);
+    const feed = Array.from({ length: n }, (_, i) => {
+      const t = pool[(s.tick + n * 10 - i + pool.length * 10) % pool.length];
+      const c = C[t[2]];
+      return { title: t[0], town: t[1], catLabel: c[0], color: c[1], ink: c[2], when: t[3],
+        anim: i === 0 ? ((s.tick % 2) ? 'feedA' : 'feedB') + ' .7s ease-out' : 'none' };
+    });
+    const fresh = pool[(s.tick + n * 10 + pool.length * 10) % pool.length][2];
+    const max = 1013;
+    const cats = Object.entries(C).map(([k, c]) => ({
+      label: c[0], color: c[1], countText: c[3].toLocaleString('he-IL'), width: Math.round(c[3] / max * 100) + '%',
+      labelOpacity: !s.filter || s.filter === k ? 1 : .4, barOpacity: !s.filter || s.filter === k ? 1 : .25,
+      anim: k === fresh && s.playing ? 'pulse .7s ease-out' : 'none',
+      pick: () => this.setState({ filter: s.filter === k ? null : k, tick: 0 })
+    }));
+    return {
+      ...(this.props.part === 'feed'
+        ? { full: false, rootWidth: '100%', rootMin: '0', rootHeight: '100%', rootPad: '0', rootGround: 'transparent', rootDisplay: 'block', cardMin: '0', cardHeight: '100%' }
+        : { full: true, rootWidth: '1440px', rootMin: '1000px', rootHeight: 'auto', rootPad: '72px 80px', rootGround: 'var(--tr-paper, #f6f3ec)', rootDisplay: 'grid', cardMin: '740px', cardHeight: 'auto' }),
+      headInColumn: this.props.header !== 'top', headOnTop: this.props.header === 'top', rowGap: this.props.header === 'top' ? '40px' : '72px',
+      countText: s.count.toLocaleString('he-IL'), cats, feed,
+      toggle: () => this.setState({ playing: !s.playing }), toggleLabel: s.playing ? 'עצירה' : 'המשך',
+      filtered: !!s.filter, filterLabel: s.filter ? C[s.filter][0] : '', clear: () => this.setState({ filter: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

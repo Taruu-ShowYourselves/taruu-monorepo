@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>2C · לוח ההצעות</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;700;800;900&amp;family=Assistant:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#191816}a:hover{color:#e0301e}
+@keyframes tick{from{transform:translateY(-100%)}to{transform:none}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2a64cc;outline-offset:3px}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; min-height: 1000px; box-sizing: border-box; padding: 64px 80px; background: #fff7e6; color: #191816; font-family: Assistant, sans-serif; display: flex; flex-direction: column; gap: 32px">
+
+  <div style="display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 56px; align-items: end">
+    <h1 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 800; font-size: 54px; line-height: 1.04; letter-spacing: -1.3px">סביב כל נושא נפתחת הצבעה אזרחית. והקולות נעשים רוב אזרחי.</h1>
+    <div style="display: flex; gap: 14px; justify-content: flex-start">
+      <div style="background: #191816; color: #ffffff; border-radius: 22px; padding: 18px 22px; display: flex; flex-direction: column; gap: 2px; min-width: 130px">
+        <span style="font-family: Heebo, sans-serif; font-weight: 900; font-size: 52px; line-height: 1">207</span>
+        <span style="font-size: 15px; color: #d6d2ca">הצעות פתוחות</span>
+      </div>
+      <div style="background: #e0301e; color: #ffffff; border-radius: 22px; padding: 18px 22px; display: flex; flex-direction: column; gap: 2px; min-width: 130px">
+        <span style="font-family: Heebo, sans-serif; font-weight: 900; font-size: 52px; line-height: 1">13</span>
+        <span style="font-size: 15px">ימים עד שנסגרות</span>
+      </div>
+      <div style="background: #ffffff; border: 2px solid #191816; border-radius: 22px; padding: 16px 22px; display: flex; flex-direction: column; gap: 2px; min-width: 130px">
+        <span style="font-family: Heebo, sans-serif; font-weight: 900; font-size: 52px; line-height: 1">{{castTotal}}</span>
+        <span style="font-size: 15px; color: #4b4945">קולות נספרו</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 10px">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+      <button onClick="{{t.pick}}" style="all: unset; cursor: pointer; padding: 11px 20px; border-radius: 999px; font-weight: 700; font-size: 17px; background: {{t.bg}}; color: {{t.ink}}; border: 2px solid #191816">{{t.label}}</button>
+    </sc-for>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px">
+    <sc-for list="{{bills}}" as="b" hint-placeholder-count="6">
+      <article style="background: #ffffff; border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 14px; border: 2px solid {{b.edge}}">
+        <span style="align-self: flex-start; background: {{b.tone}}; color: #ffffff; font-weight: 700; font-size: 14px; padding: 4px 12px; border-radius: 999px">{{b.theme}}</span>
+        <span style="font-family: Heebo, sans-serif; font-weight: 700; font-size: 21px; line-height: 1.25; min-height: 78px">{{b.title}}</span>
+        <div style="display: flex; gap: 6px; align-items: center">
+          <sc-for list="{{b.pips}}" as="p" hint-placeholder-count="5">
+            <span style="flex: 1; height: 10px; border-radius: 99px; background: {{p.fill}}"></span>
+          </sc-for>
+          <span style="font-size: 14px; font-weight: 700; color: #4b4945; margin-right: 8px; white-space: nowrap">{{b.castText}}</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+          <button onClick="{{b.yes}}" style="all: unset; cursor: pointer; text-align: center; padding: 12px 0; border-radius: 14px; font-weight: 800; font-size: 17px; background: {{b.yesBg}}; color: {{b.yesInk}}; border: 2px solid #059669">בעד</button>
+          <button onClick="{{b.no}}" style="all: unset; cursor: pointer; text-align: center; padding: 12px 0; border-radius: 14px; font-weight: 800; font-size: 17px; background: {{b.noBg}}; color: {{b.noInk}}; border: 2px solid #c4250f">נגד</button>
+        </div>
+      </article>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'all', votes: {} }; }
+  renderVals() {
+    const TH = { work: ['עבודה ושכר', '#2a64cc'], welfare: ['ביטוח לאומי', '#7448cc'], health: ['בריאות', '#0b7d6d'], prices: ['יוקר המחיה', '#9a5b00'] };
+    const B = [
+      ['b1', 'work', 'עבודת נשים: חישוב ימי מחלה בזמן היריון'],
+      ['b2', 'welfare', 'מענק לעצמאים ששירתו במילואים במלחמת חרבות ברזל'],
+      ['b3', 'prices', 'פיקוח על מחירי מוצרי מזון לתינוקות'],
+      ['b4', 'health', 'תעריף חשמל מופחת לבתי חולים בפריפריה'],
+      ['b5', 'work', 'הגנה על עובדת מפני הליכי פיטורים'],
+      ['b6', 'welfare', 'הגדרת ילד נכה בביטוח הלאומי'],
+      ['b7', 'health', 'הגנה על חולים במחלה ממארת בזמן הטיפולים'],
+      ['b8', 'prices', 'קידום הביטחון התזונתי בישראל'],
+      ['b9', 'work', 'דמי מחלה בשל מחלת בן זוג: הרחבת הזכאויות']
+    ];
+    const s = this.state;
+    const vote = (id, v) => () => this.setState({ votes: { ...s.votes, [id]: s.votes[id] === v ? undefined : v } });
+    const list = B.filter((b) => s.tab === 'all' || b[1] === s.tab).slice(0, 6);
+    const bills = list.map(([id, th, title]) => {
+      const v = s.votes[id]; const cast = v ? 1 : 0;
+      return {
+        title, theme: TH[th][0], tone: TH[th][1], edge: v ? TH[th][1] : 'transparent',
+        pips: [0, 1, 2, 3, 4].map((k) => ({ fill: k < cast ? '#e0301e' : '#ece6d8' })),
+        castText: cast ? '1 מתוך 5' : 'עוד אין קולות',
+        yes: vote(id, 'yes'), no: vote(id, 'no'),
+        yesBg: v === 'yes' ? '#059669' : '#ffffff', yesInk: v === 'yes' ? '#ffffff' : '#065f46',
+        noBg: v === 'no' ? '#c4250f' : '#ffffff', noInk: v === 'no' ? '#ffffff' : '#9a1c0b'
+      };
+    });
+    const tabs = [['all', 'הכל']].concat(Object.entries(TH).map(([k, t]) => [k, t[0]])).map(([k, label]) => ({
+      label, bg: s.tab === k ? '#191816' : 'transparent', ink: s.tab === k ? '#ffffff' : '#191816', pick: () => this.setState({ tab: k })
+    }));
+    return { bills, tabs, castTotal: String(Object.values(s.votes).filter(Boolean).length) };
+  }
+}
+</script>
+</body>
+</html>

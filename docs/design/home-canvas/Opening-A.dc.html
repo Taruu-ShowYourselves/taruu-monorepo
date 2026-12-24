@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>פתיחה A · חי</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;700;800;900&amp;family=Assistant:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#191816}a:hover{color:#c4250f}
+button:focus-visible,a:focus-visible{outline:3px solid #2a64cc;outline-offset:3px}
+@keyframes arriveA{from{transform:translateY(-16px);opacity:0}to{transform:none;opacity:1}}
+@keyframes arriveB{from{transform:translateY(-16px);opacity:0}to{transform:none;opacity:1}}
+@keyframes beat{50%{opacity:.3}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; min-height: 780px; box-sizing: border-box; background: #f6f3ec; color: #191816; font-family: Assistant, sans-serif; padding-bottom: 72px">
+
+  <header style="display: flex; justify-content: space-between; align-items: center; padding: 18px 40px">
+    <div style="display: flex; align-items: center; gap: 18px">
+      <a href="#" aria-label="תַּרְאוּ, לדף הבית" style="display: block; width: 52px"><img src="/_blob/b88e2322c7700775d21d86935e7c3836" alt="" style="display: block; width: 52px; height: 52px"></a>
+      <span style="display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600"><span style="width: 9px; height: 9px; border-radius: 99px; background: #e0301e; animation: beat 1.6s ease-in-out infinite"></span>105,416 קולות היום</span>
+      <span style="font-size: 13px; color: #5c5a56; border: 1px dashed #9a958b; border-radius: 999px; padding: 3px 10px">נתוני הדגמה</span>
+    </div>
+    <nav style="display: flex; align-items: center; gap: 10px">
+      <a href="#" style="text-decoration: none; font-weight: 700; font-size: 16px; border: 2px solid #191816; border-radius: 999px; padding: 9px 18px">תפריט</a>
+      <a href="#" aria-label="שפה" style="width: 44px; height: 44px; border: 2px solid #191816; border-radius: 999px; display: grid; place-items: center; box-sizing: border-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg></a>
+      <a href="#" style="text-decoration: none; font-weight: 700; font-size: 16px; background: #191816; color: #ffffff; border-radius: 999px; padding: 11px 20px">התחברות</a>
+    </nav>
+  </header>
+
+  <section style="display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 56px; padding: 32px 80px 0; align-items: start">
+    <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 20px">
+      <h1 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 900; font-size: 84px; line-height: 1; letter-spacing: -2.5px">אנחנו כאן כדי להזכיר לרשויות שהן בשירות הציבור.</h1>
+      <p style="margin: 0; font-size: 23px; line-height: 1.5; color: #4b4945; max-width: 560px">אזרחים מצביעים על נושאים שעל הפרק, יוצרים רוב אזרחי ובונים מנדט: מנדט שהרשויות מחויבות לכבד, או לאבד את הלגיטימציה שלהן.</p>
+      <div style="display: flex; gap: 22px; align-items: center">
+        <a href="#desk-a" style="background: #e0301e; color: #ffffff; text-decoration: none; font-family: Heebo, sans-serif; font-weight: 800; font-size: 21px; padding: 17px 32px; border-radius: 999px">להצביע עכשיו</a>
+        <a href="#" style="font-weight: 700; font-size: 18px">איך זה עובד</a>
+      </div>
+    </div>
+    <div style="background: #191816; color: #f0eeeb; border-radius: 32px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 0 4px">
+        <span style="font-family: Heebo, sans-serif; font-weight: 700; font-size: 18px">ההצבעות הפתוחות עם הכי הרבה מצביעים</span>
+        <span style="font-size: 13px; color: #a8a7a4; border: 1px dashed #77746f; border-radius: 999px; padding: 3px 10px">נתוני הדגמה</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <sc-for list="{{leaders}}" as="L" hint-placeholder-count="2">
+          <article style="background: #26251f; border-radius: 22px; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 16px; align-items: center">
+            <div style="display: flex; flex-direction: column; gap: 7px; min-width: 0">
+            <span style="font-weight: 700; font-size: 15px">{{L.label}}</span>
+            <span style="font-size: 13px; color: #a8a7a4">{{L.note}}</span>
+            <span style="font-family: Heebo, sans-serif; font-weight: 700; font-size: 17px; line-height: 1.3; min-height: 44px">{{L.title}}</span>
+            <span style="font-size: 13px; color: #d6d2ca">{{L.meta}}</span>
+            <div style="display: flex; gap: 12px; font-size: 14px; font-weight: 700">
+              <sc-for list="{{L.parts}}" as="g" hint-placeholder-count="3"><span style="display: inline-flex; align-items: center; gap: 5px"><span style="width: 9px; height: 9px; border-radius: 99px; background: {{g.c}}"></span>{{g.label}} {{g.pct}}</span></sc-for>
+            </div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 7px; min-width: 0">
+            <svg viewBox="0 0 420 222" width="100%" role="img" aria-label="{{L.aria}}">
+              <sc-for list="{{L.seats}}" as="p" hint-placeholder-count="120"><circle cx="{{p.x}}" cy="{{p.y}}" r="{{p.r}}" fill="{{p.fill}}"></circle></sc-for>
+            </svg>
+            <svg viewBox="0 0 200 36" width="100%" height="32" aria-hidden="true"><polyline points="{{L.spark}}" fill="none" stroke="#19b07a" stroke-width="2"></polyline></svg>
+            <span style="font-size: 12px; color: #a8a7a4">התמיכה ב־2 השעות האחרונות</span>
+            </div>
+          </article>
+        </sc-for>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; background: #ffffff; color: #191816; border-radius: 999px; padding: 6px 16px 6px 6px">
+        <span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; white-space: nowrap"><span style="width: 9px; height: 9px; border-radius: 99px; background: #e0301e; animation: beat 1.6s ease-in-out infinite"></span>קולות נכנסים</span>
+        <span style="flex: 1; min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: {{tick.anim}}"><b>{{tick.who}}</b> · {{tick.bill}}</span>
+        <button onClick="{{toggle}}" style="all: unset; cursor: pointer; background: #191816; color: #ffffff; border-radius: 999px; padding: 8px 16px; font-size: 14px; font-weight: 700">{{toggleLabel}}</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":780}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tick: 0, playing: true, scope: 'k', ki: 0, ti: 0, votes: {} }; }
+  componentDidMount() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { this.setState({ playing: false }); return; }
+    this.timer = setInterval(() => { if (this.state.playing) this.setState({ tick: this.state.tick + 1 }); }, 2400);
+  }
+  componentWillUnmount() { clearInterval(this.timer); }
+  data() {
+    const ST = { first: 'קריאה ראשונה', preliminary: 'קריאה טרומית', committee: 'בוועדה' };
+    const closes = (d) => d < 1 ? 'נסגרת היום' : Math.ceil(d) === 1 ? 'נסגרת מחר' : 'נסגרת בעוד ' + Math.ceil(d) + ' ימים';
+    const KN = [
+      ['שכר התחלתי של 12,000 ₪ למורים חדשים', 'מורה בשנתו הראשונה יקבל לפחות 12,000 ₪ ברוטו, במימון תקציב החינוך.', 'first', 2.4, 0.18, [74, 20, 6], [61, 40, 9]],
+      ['תחבורה ציבורית בסופי שבוע ברשויות שיבקשו זאת', 'כל רשות מקומית תוכל להפעיל קווי אוטובוס בשישי ובשבת לפי החלטת המועצה שלה.', 'preliminary', 0.7, 0.18, [55, 42, 3], [44, 58, 2]],
+      ['שבוע עבודה בן ארבעה ימים בשירות הציבורי, כפיילוט לשנתיים', 'משרדי הממשלה יעבדו ארבעה ימים ארוכים בשבוע, בלי פגיעה בשכר, ויפרסמו דוח בסוף הפיילוט.', 'preliminary', 5, 0.13, [58, 36, 6], [52, 47, 6]],
+      ['דירות להשכרה ארוכת טווח בכל פרויקט התחדשות עירונית', 'חמישית מהדירות החדשות בכל פרויקט פינוי-בינוי יוקצו להשכרה לעשר שנים לפחות.', 'committee', 9, 0.09, [60, 31, 9], [38, 33, 12]],
+      ['בחירות מקדימות פתוחות לכל המפלגות', '', 'preliminary', 12, 0.09, [47, 43, 10], [21, 64, 5]],
+      ['מעונות יום חינם מגיל שלושה חודשים', 'כל מעון מוכר יהיה חינם להורים עובדים, במימון משרד העבודה ובפיקוח משרד החינוך.', 'first', 6, 0.14, [69, 25, 6], [58, 49, 7]],
+      ['הצמדת קצבת הזקנה לשכר הממוצע', 'קצבת הזקנה תתעדכן מדי שנה לפי השכר הממוצע במשק ולא לפי מדד המחירים.', 'preliminary', 3.5, 0.12, [81, 14, 5], [63, 41, 8]],
+      ['הטבות מס למשרתי מילואים פעילים', 'משרת מילואים שעשה יותר משלושים ימים בשנה יקבל נקודת זיכוי נוספת במס הכנסה.', 'committee', 11, 0.11, [77, 17, 6], [88, 19, 4]],
+      ['פרסום יומני השרים בתוך שבוע', 'כל שר יפרסם את יומן הפגישות שלו באתר הממשלה לא יאוחר משבעה ימים אחרי הפגישה.', 'first', 4, 0.10, [66, 28, 6], [54, 52, 3]],
+      ['חובת לוחות סולאריים על כל גג ציבורי', 'כל מבנה ציבורי חדש או משופץ יותקן עם מערכת סולארית שתכסה לפחות מחצית מצריכת החשמל שלו.', 'preliminary', 9, 0.08, [62, 30, 8], [47, 45, 11]],
+      ['מס על דירות ריקות מעל שנה', 'דירה שעומדת ריקה יותר משנה תחויב בארנונה כפולה, וההכנסות יועברו לדיור ציבורי.', 'preliminary', 1.6, 0.09, [51, 42, 7], [39, 66, 6]],
+      ['שיעור אזרחות מעשי בכל בתי הספר', 'כל תלמיד בכיתות ט׳ עד י״ב ישתתף בפרויקט שנתי בוועדה או במועצה של הרשות שלו.', 'committee', 15, 0.07, [70, 22, 8], [71, 30, 8]]
+    ];
+    const TW = [
+      ['תל אביב-יפו', 'סגירת רחוב אלנבי לרכב פרטי והפיכתו למדרחוב', 'תחבורה ציבורית, אופניים ורכבי חירום בלבד, בין כיכר מגדל שלום לשדרות רוטשילד.', 3, 0.05, [63, 32, 5], 31, 66],
+      ['חיפה', 'רכבל מהעיר התחתית לכרמל במחיר של נסיעה באוטובוס', 'העירייה תסבסד את הכרטיס כך שנסיעה ברכבל תעלה כמו נסיעה רגילה בתחבורה ציבורית.', 6, 0.03, [71, 23, 6], 31, null],
+      ['ירושלים', 'גני ילדים עירוניים פתוחים עד 16:00 בכל השכונות', 'צהרון עירוני בכל גן, בתעריף מדורג לפי הכנסה, במקום שעת הסיום של 14:00.', 1.2, 0.05, [72, 22, 6], 31, 29],
+      ['באר שבע', 'שביל אופניים רציף מהאוניברסיטה לתחנת הרכבת', 'נתיב אופניים מופרד לאורך שדרות רגר, על חשבון נתיב חניה אחד.', 8, 0.02, [52, 43, 5], 27, null],
+      ['ראשון לציון', 'טיילת חוף פתוחה לציבור לאורך כל קו החוף של העיר', 'כל בנייה חדשה על החוף תשאיר מעבר ציבורי רציף ברוחב 20 מטר לפחות.', 4, 0.02, [78, 17, 5], 27, 76],
+      ['נתניה', 'תוכנית חיזוק המצוק לאורך הטיילת הצפונית', 'העירייה תממן חיזוק של קילומטר מצוק, וחניון הטיילת ייסגר בזמן העבודות.', 5, 0.03, [74, 20, 6], 29, 38],
+      ['פתח תקווה', 'קו לילה עירוני שעובר בכל השכונות', 'קו אוטובוס עירוני שיפעל מחצות עד חמש בבוקר בכל ימות השבוע.', 2, 0.03, [68, 26, 6], 31, 38],
+      ['אשדוד', 'פארק ציבורי במקום מגרש המכולות הישן ליד הנמל', 'שטח של שמונים דונם יהפוך לפארק עם מסלול ריצה, מגרשי ספורט ונגישות לים.', 7, 0.02, [79, 15, 6], 31, null],
+      ['חולון', 'ספריות עירוניות פתוחות עד חצות בתקופת מבחנים', 'שלוש ספריות יפעלו עד חצות בחודשי המבחנים, עם אבטחה ותחבורה הלוך חזור.', 4.5, 0.02, [76, 18, 6], 27, 290],
+      ['רמת גן', 'הכפלת עצי הרחוב בעשור הקרוב', 'העירייה תשתול עשרים אלף עצים במדרכות ותחייב כל פרויקט בנייה בהצללה.', 10, 0.02, [82, 13, 5], 31, 82],
+      ['כפר סבא', 'רחובות בית ספר סגורים לרכב בשעות הפתיחה', 'רחובות ליד בתי ספר יסגרו לתנועה חצי שעה לפני ואחרי תחילת הלימודים.', 6.5, 0.02, [60, 34, 6], 27, 149],
+      ['הרצליה', 'דמי כניסה לחוף המרינה לתושבי חוץ בשבתות', 'מי שאינו תושב העיר ישלם עשרים שקלים בכניסה לחוף בסופי שבוע בקיץ.', 3, 0.02, [41, 53, 6], 25, 57]
+    ];
+    const HEARD = {
+      'ירושלים': ['מבנה אחסון בלתי מורשה בנכס', 'חדרים ללא חלונות בדירה להשכרה'],
+      'כפר סבא': ['סכסוכים על חניה מובילים לסכנה', 'משבר דיור - גירעון קשה בדירות בהנחה להשכרה'],
+      'הרצליה': ['בעיות בבידוד אקוסטי בבנייה', 'חוסר נגישות וממ״ד בדירות בבנייני קומות גבוהות'],
+      'חיפה': ['בעיית בטיחות - פעילות סמים בשכונה']
+    };
+    const voters = (pull, i) => Math.round(pull * 600000 + (i * 7919) % 4000);
+    return {
+      kn: KN.map((k, i) => ({ id: 'k' + i, place: 'כנסת ישראל', title: 'הצעת חוק ' + k[0], brief: k[1], stage: ST[k[2]], closes: closes(k[3]), voters: voters(k[4], i), split: k[5], house: k[6] })),
+      tw: TW.map((t, i) => ({ id: 't' + i, place: t[0], title: t[1], brief: t[2], stage: 'מועצת העיר', closes: closes(t[3]), voters: voters(t[4], i), split: t[5], council: t[6], heardCount: t[7], heard: HEARD[t[0]] || [] }))
+    };
+  }
+  seats(n, split, r0, r1, rows, tones, on) {
+    const radii = Array.from({ length: rows }, (_, i) => r0 + (r1 - r0) * i / (rows - 1));
+    const sum = radii.reduce((a, b) => a + b, 0);
+    const per = radii.map((r) => Math.round(n * r / sum));
+    per[rows - 1] += n - per.reduce((a, b) => a + b, 0);
+    const out = [];
+    radii.forEach((r, i) => { for (let j = 0; j < per[i]; j++) { const t = per[i] === 1 ? Math.PI / 2 : Math.PI * j / (per[i] - 1); out.push({ t, x: 210 + r * Math.cos(t), y: 212 - r * Math.sin(t) }); } });
+    out.sort((a, b) => a.t - b.t);
+    const rad = Math.min((r1 - r0) / (rows - 1), Math.PI * r1 / (per[rows - 1] - 1)) * 0.42;
+    const counts = [split[0], split[2], split[1]].map((s) => Math.round(n * s / 100)); counts[0] += n - counts.reduce((a, b) => a + b, 0);
+    return out.map((p, i) => {
+      const side = i < counts[0] ? 0 : i < counts[0] + counts[1] ? 1 : 2;
+      return { x: p.x.toFixed(1), y: p.y.toFixed(1), r: rad.toFixed(1), fill: on ? tones[side] : '#3a3936', delay: (i * 5) + 'ms' };
+    });
+  }
+  renderVals() {
+    const D = this.data();
+    const A = [
+      ['ירושלים, גילאי 18 עד 24', 'הצעת חוק פרסום יומני השרים בתוך שבוע'],
+      ['מעלה אדומים, גילאי 35 עד 44', 'הצעת חוק הטבות מס למשרתי מילואים פעילים'],
+      ['טורען, גילאי 65 ומעלה', 'הצעת חוק תחבורה ציבורית בסופי שבוע ברשויות שיבקשו זאת'],
+      ['ירושלים, גילאי 25 עד 34', 'הצעת חוק שכר התחלתי של 12,000 ₪ למורים חדשים'],
+      ['שדרות, גילאי 45 עד 54', 'הצעת חוק חובת לוחות סולאריים על כל גג ציבורי'],
+      ['קרית שמונה, גילאי 65 ומעלה', 'הצעת חוק דירות להשכרה ארוכת טווח בכל פרויקט התחדשות עירונית'],
+      ['אלעד, גילאי 25 עד 34', 'הצעת חוק הצמדת קצבת הזקנה לשכר הממוצע']
+    ];
+    const LEAD = [
+      { label: 'כנסת ישראל', note: 'אם הציבור היה הכנסת', title: 'הצעת חוק הטבות מס למשרתי מילואים פעילים', meta: '217,763 מצביעים · 4 קולות חדשים בדקה האחרונה', split: [77, 17, 6], n: 120, house: [88, 4, 19] },
+      { label: 'מועצות מקומיות', note: 'אם המועצה הייתה מצביעה כמו התושבים', title: 'פארק ציבורי במקום מגרש המכולות הישן ליד הנמל', meta: 'אשדוד · 32,375 מצביעים · קול חדש אחד בדקה האחרונה', split: [79, 15, 6], n: 31, house: null }
+    ];
+    const toCounts = (n, sp) => { const c = [sp[0], sp[2], sp[1]].map((x) => Math.round(n * x / 100)); c[0] += n - c.reduce((a, b) => a + b, 0); return c; };
+    const s = this.state;
+    const national = s.scope === 'k';
+    const list = national ? D.kn : D.tw;
+    const i = national ? s.ki : s.ti;
+    const n = list.length;
+    const b = { ...list[i], votersText: list[i].voters.toLocaleString('he-IL') };
+    const mine = s.votes[b.id];
+    const on = !!mine;
+    const tones = ['#19b07a', '#8a8782', '#ff5a45'];
+    const go = (j) => () => this.setState(national ? { ki: (j + n) % n } : { ti: (j + n) % n });
+    const K = [['for', 'בעד', '#047857'], ['against', 'נגד', '#c4250f'], ['abstain', 'נמנע', '#57534e']];
+    const labels = ['בעד', 'נגד', 'נמנע'];
+    const colors = ['#19b07a', '#ff5a45', '#8a8782'];
+    let rail, railTitle;
+    if (national) {
+      railTitle = 'הבאות בתור';
+      rail = [1, 2, 3, 4].map((d) => { const x = list[(i + d) % n]; return { tag: s.votes[x.id] ? 'הצבעתם' : x.stage, tagInk: s.votes[x.id] ? '#047857' : '#5c5a56', title: x.title, meta: x.closes + ' · ' + x.voters.toLocaleString('he-IL') + ' מצביעים', bg: '#ffffff', edge: 'solid', cursor: 'pointer', pick: go((i + d) % n) }; });
+    } else if (b.heard.length) {
+      railTitle = 'נשמע לאחרונה ב' + b.place + ', ועוד לא עלה להצבעה';
+      rail = b.heard.map((h) => ({ tag: 'נשמע בקבוצות התושבים', tagInk: '#5c5a56', title: h, meta: 'יכול להפוך להצבעה הבאה בעיר', bg: 'transparent', edge: 'dashed', cursor: 'default', pick: () => {} }))
+        .concat([1, 2].map((d) => { const x = list[(i + d) % n]; return { tag: 'ברשות אחרת: ' + x.place, tagInk: '#5c5a56', title: x.title, meta: x.closes, bg: '#ffffff', edge: 'solid', cursor: 'pointer', pick: go((i + d) % n) }; })).slice(0, 4);
+    } else {
+      railTitle = 'ברשויות אחרות';
+      rail = [1, 2, 3, 4].map((d) => { const x = list[(i + d) % n]; return { tag: x.place, tagInk: '#191816', title: x.title, meta: x.closes + ' · ' + x.voters.toLocaleString('he-IL') + ' מצביעים', bg: '#ffffff', edge: 'solid', cursor: 'pointer', pick: go((i + d) % n) }; });
+    }
+    return {
+      b, national, local: !national, revealed: on, veiled: !on,
+      arrivals: Array.from({ length: 5 }, (_, j) => { const a = A[(s.tick - j + A.length * 50) % A.length]; return { who: a[0], bill: a[1], anim: j === 0 && s.tick ? ((s.tick % 2) ? 'arriveA' : 'arriveB') + ' .6s ease-out' : 'none' }; }),
+      toggle: () => this.setState({ playing: !s.playing }), toggleLabel: s.playing ? 'עצירה' : 'המשך',
+      scopes: [['k', 'כנסת ישראל', D.kn.length], ['l', 'הרשויות המקומיות', D.tw.length]].map(([id, label, c]) => ({
+        label, count: c, on: s.scope === id, bg: s.scope === id ? '#191816' : 'transparent', ink: s.scope === id ? '#ffffff' : '#191816', pick: () => this.setState({ scope: id })
+      })),
+      towns: D.tw.map((t, j) => ({ label: t.place, on: j === s.ti, bg: j === s.ti ? '#191816' : '#ffffff', ink: j === s.ti ? '#ffffff' : '#191816', pick: () => this.setState({ ti: j }) })),
+      counter: national ? (i + 1) + ' מתוך ' + n : (b.heardCount ? b.heardCount + ' נושאים נשמעו בעיר' : 'ההצבעה הפתוחה בעיר'),
+      dots: list.map((x, j) => ({ w: j === i ? '22px' : '8px', bg: j === i ? '#191816' : s.votes[x.id] ? '#047857' : '#d9d4c9' })),
+      prev: go(i - 1), next: go(i + 1),
+      keys: K.map(([id, label, tone]) => ({
+        label, tone, on: mine === id, bg: mine === id ? tone : '#ffffff', ink: mine === id ? '#ffffff' : '#191816',
+        pick: () => this.setState({ votes: { ...s.votes, [b.id]: mine === id ? null : id } })
+      })),
+      after: on ? 'נספר. אפשר לשנות עד שההצבעה נסגרת.' : 'בחרו, ותראו איך הציבור הצביע.',
+      chamber: national ? 'הכנסת' : 'מועצת העיר',
+      seatsLabel: national ? '120 מושבים' : b.council + ' מושבים במועצה',
+      seats: national ? this.seats(120, b.split, 92, 200, 5, tones, on) : this.seats(b.council, b.split, 110, 196, 3, tones, on),
+      seatsAria: on ? 'אם הציבור היה ' + (national ? 'הכנסת' : 'מועצת העיר') + ': ' + b.split[0] + '% בעד' : 'המושבים מוסתרים עד שמצביעים',
+      bar: [0, 2, 1].map((k) => ({ w: b.split[k] + '%', c: colors[k], label: labels[k], pct: b.split[k] + '%' })),
+      houseLine: national ? 'איך הצביעה הכנסת: ' + b.house[0] + ' בעד, ' + b.house[1] + ' נגד, ' + b.house[2] + ' נמנעו' : 'מועצת ' + b.place + ' עוד לא הצביעה על ההצעה הזו',
+      railTitle, rail,
+      leaders: LEAD.map((L, j) => ({ ...L, seats: L.n === 120 ? this.seats(120, L.split, 92, 200, 5, tones, true) : this.seats(L.n, L.split, 110, 196, 3, tones, true), aria: L.note + ': ' + L.split[0] + '% בעד', parts: [['בעד', 0, '#19b07a'], ['נמנע', 2, '#8a8782'], ['נגד', 1, '#ff5a45']].map(([label, k, c]) => ({ label, pct: L.split[k] + '%', c })), spark: Array.from({ length: 25 }, (_, t) => (t * 200 / 24).toFixed(1) + ',' + (18 + Math.sin(t * 1.1 + j) * 3 + Math.cos(t * 0.45) * 2).toFixed(1)).join(' ') })),
+      tick: (() => { const a = A[(s.tick + A.length * 50) % A.length]; return { who: a[0], bill: a[1], anim: s.tick ? ((s.tick % 2) ? 'arriveA' : 'arriveB') + ' .6s ease-out' : 'none' }; })()
+    };
+  }
+}
+</script>
+</body>
+</html>

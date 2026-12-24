@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>3D · התעודה והמראה</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;700;800;900&amp;family=Assistant:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:var(--tr-ink, #191816)}a:hover{color:var(--tr-blue, #1f4fb8)}
+input[type=range]{width:100%;height:32px}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--tr-blue, #2a64cc);outline-offset:3px}
+</style>
+</helmet>
+<div dir="rtl" data-tr-theme="taruu" data-tr-device="{{device}}" style="width: {{L.width}}; min-height: {{L.minHeight}}; box-sizing: border-box; padding: {{L.pad}}; background: var(--tr-stone-2, #f3efff); color: var(--tr-ink, #191816); font-family: Assistant, sans-serif; display: grid; grid-template-columns: {{L.cols}}; grid-template-rows: {{L.rows}}; grid-template-areas: {{L.areas}}; gap: {{L.gap}}; align-items: start">
+
+  <h1 style="grid-area: head; margin: 0; font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 800); font-size: var(--tr-size-headline, 56px); line-height: var(--tr-leading-headline, 1.03); letter-spacing: var(--tr-track-headline, -1.4px); text-wrap: balance">הרשויות מקבלות ציון, וצוברות ניקוד לאורך כהונתן</h1>
+
+  <div role="group" aria-label="את מי מודדים" style="grid-area: tabs; justify-self: start; max-width: {{L.strip.max}}; overflow-x: {{L.strip.scroll}}; scroll-snap-type: {{L.strip.snap}}; scrollbar-width: none; display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: var(--tr-white, #ffffff)">
+    <sc-for list="{{bodies}}" as="o" hint-placeholder-count="2"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="all: unset; flex: none; scroll-snap-align: start; cursor: pointer; padding: 11px 24px; border-radius: 999px; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-body, 18px); background: {{o.bg}}; color: {{o.ink}}">{{o.label}}</button></sc-for>
+  </div>
+
+  <div style="grid-area: overall; background: var(--tr-ink, #191816); color: var(--tr-white, #ffffff); border-radius: 26px; padding: {{L.card}}; display: flex; flex-direction: column; gap: 10px">
+    <span style="font-size: var(--tr-size-body, 17px); color: var(--tr-line, #d6d2ca)">הציון הכולל</span>
+    <span style="font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 900); font-size: var(--tr-size-figure, 44px); line-height: 1.1">{{overallText}}</span>
+    <div style="display: flex; gap: 6px; margin-top: 6px" aria-hidden="true">
+      <span style="flex: 65; height: 12px; border-radius: 999px; box-sizing: border-box; background: {{repBar}}; border: 1.5px solid {{repBarEdge}}; transition: background .35s ease"></span>
+      <span style="flex: 35; height: 12px; border-radius: 999px; box-sizing: border-box; background: {{trustBar}}; border: 1.5px solid {{trustBarEdge}}; transition: background .35s ease"></span>
+    </div>
+    <div style="display: flex; gap: 6px; font-size: var(--tr-size-label, 15px); color: var(--tr-line, #d6d2ca)" aria-hidden="true">
+      <span style="flex: 65">{{repName}}</span>
+      <span style="flex: 35">אמון</span>
+    </div>
+    <span style="font-size: var(--tr-size-body, 17px); line-height: 1.5; color: var(--tr-line, #d6d2ca)">{{overallNote}}</span>
+  </div>
+
+  <div style="grid-area: axes; background: var(--tr-white, #ffffff); border-radius: {{L.sheet.radius}}; padding: {{L.sheet.pad}}; margin: {{L.sheet.bleed}}; display: flex; flex-direction: column">
+
+    <div style="border-bottom: 1px solid color-mix(in oklab, var(--tr-purple, #e6e1f2) 15%, var(--tr-paper, #e6e1f2)); padding: {{L.row.pad}}; display: flex; flex-direction: column; gap: 14px">
+      <button onClick="{{rep.pick}}" aria-expanded="{{rep.open}}" style="all: unset; cursor: pointer; display: grid; grid-template-columns: {{L.row.cols}}; align-items: center; gap: {{L.row.gap}}">
+        <span style="width: {{rep.chipBox}}; height: {{rep.chipBox}}; border-radius: {{rep.chipRadius}}; background: {{rep.chipBg}}; color: {{rep.chipInk}}; display: grid; place-items: center; font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 900); font-size: {{rep.chipSize}}; border: 2px dashed {{rep.chipEdge}}; box-sizing: border-box"><bdi dir="ltr">{{rep.grade}}</bdi></span>
+        <span style="display: flex; flex-direction: column; gap: 4px">
+          <span style="font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--tr-size-lead, 26px)">{{repName}}</span>
+          <span style="font-size: var(--tr-size-body, 17px); color: var(--tr-ink-2, #4b4945)">{{repQuestion}}</span>
+        </span>
+        <span style="font-size: var(--tr-size-title, 28px); font-weight: 700; text-align: center">{{rep.sign}}</span>
+      </button>
+
+      <sc-if value="{{rep.open}}" hint-placeholder-val="{{true}}">
+        <div style="background: var(--tr-blue, #1f4fb8); color: var(--tr-white, #ffffff); border-radius: 22px; padding: {{L.panel.pad}}; display: flex; flex-direction: column; gap: 16px">
+          <p style="margin: 0; font-size: var(--tr-size-body, 17px); line-height: 1.5; color: color-mix(in oklab, var(--tr-blue, #dde6fb) 14%, var(--tr-paper, #dde6fb))">{{repIntro}}</p>
+
+          <svg viewBox="0 0 600 308" width="560" role="img" aria-label="{{gridAria}}" style="display: block; align-self: center; max-width: 100%">
+            <sc-for list="{{seats}}" as="t" hint-placeholder-count="301">
+              <circle cx="{{t.x}}" cy="{{t.y}}" r="{{t.r}}" fill="{{t.fill}}" stroke="{{t.edge}}" stroke-width="1.5" style="transition: fill .35s ease {{t.delay}}, stroke .35s ease {{t.delay}}"></circle>
+            </sc-for>
+          </svg>
+
+          <div style="display: grid; grid-template-columns: {{L.panel.numbers}}; gap: 16px; align-items: end">
+            <div style="display: flex; flex-direction: column; gap: 2px">
+              <span style="font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 900); font-size: var(--tr-size-figure, 44px); line-height: 1">{{total}}</span>
+              <span style="font-size: var(--tr-size-label, 16px); color: color-mix(in oklab, var(--tr-blue, #dde6fb) 14%, var(--tr-paper, #dde6fb))">{{totalLabel}}</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 2px">
+              <span style="font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 900); font-size: var(--tr-size-figure, 44px); line-height: 1">{{publicText}}</span>
+              <span style="font-size: var(--tr-size-label, 16px); color: color-mix(in oklab, var(--tr-blue, #dde6fb) 14%, var(--tr-paper, #dde6fb))">{{publicLabel}}</span>
+            </div>
+            <button onClick="{{toggle}}" style="all: unset; grid-column: {{L.panel.toggleSpan}}; text-align: center; cursor: pointer; padding: {{L.panel.togglePad}}; border-radius: 999px; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-label, 16px); background: var(--tr-white, #ffffff); color: var(--tr-blue, #1f4fb8)">{{toggleLabel}}</button>
+          </div>
+
+          <sc-if value="{{demo}}" hint-placeholder-val="{{false}}">
+            <label style="display: flex; flex-direction: column; gap: 2px; font-size: var(--tr-size-label, 16px); font-weight: 600"><span>{{sliderLabel}}</span>
+              <input type="range" min="0" max="{{total}}" value="{{n}}" onChange="{{setN}}" style="height: {{L.panel.range}}; accent-color: var(--tr-white, #ffffff)">
+            </label>
+          </sc-if>
+
+          <p style="margin: 0; font-size: var(--tr-size-body, 17px); line-height: 1.5">{{repStatus}}</p>
+        </div>
+      </sc-if>
+    </div>
+
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+      <div style="border-bottom: {{r.rule}}; padding: {{L.row.pad}}; display: flex; flex-direction: column; gap: 10px">
+        <button onClick="{{r.pick}}" aria-expanded="{{r.open}}" style="all: unset; cursor: pointer; display: grid; grid-template-columns: {{L.row.cols}}; align-items: center; gap: {{L.row.gap}}">
+          <span style="width: {{r.chipBox}}; height: {{r.chipBox}}; border-radius: {{r.chipRadius}}; background: {{r.chipBg}}; color: {{r.chipInk}}; display: grid; place-items: center; font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 900); font-size: {{r.chipSize}}; border: 2px dashed {{r.chipEdge}}; box-sizing: border-box"><bdi dir="ltr">{{r.grade}}</bdi></span>
+          <span style="display: flex; flex-direction: column; gap: 4px">
+            <span style="font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--tr-size-lead, 26px)">{{r.name}}</span>
+            <span style="font-size: var(--tr-size-body, 17px); color: var(--tr-ink-2, #4b4945)">{{r.question}}</span>
+          </span>
+          <span style="font-size: var(--tr-size-title, 28px); font-weight: 700; text-align: center">{{r.sign}}</span>
+        </button>
+        <sc-if value="{{r.open}}" hint-placeholder-val="{{false}}">
+          <div style="background: {{r.panel}}; color: var(--tr-white, #ffffff); border-radius: 22px; padding: {{L.panel.pad}}; display: flex; flex-direction: column; gap: 20px">
+            <p style="margin: 0; font-size: var(--tr-size-body, 17px); line-height: 1.5">{{r.intro}}</p>
+
+            <sc-if value="{{r.isTrust}}" hint-placeholder-val="{{true}}">
+              <div role="img" aria-label="{{r.aria}}" style="display: flex; align-items: flex-end; gap: {{L.panel.columnsGap}}; height: 190px">
+                <sc-for list="{{r.columns}}" as="c" hint-placeholder-count="5"><div style="flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 7px"><span style="font-weight: 700; font-size: var(--tr-size-label, 16px); min-height: 22px">{{c.pct}}</span><span style="width: 100%; box-sizing: border-box; height: {{c.h}}; border-radius: 6px 6px 0 0; background: {{c.fill}}; border: 1.5px solid {{c.edge}}; transition: height .35s ease"></span><span style="font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--tr-size-strong, 20px); line-height: 1.2">{{c.label}}</span></div></sc-for>
+              </div>
+              <div style="margin-top: -14px; display: flex; justify-content: space-between; font-size: var(--tr-size-label, 15px)"><span>לא סומכים</span><span>סומכים מאוד</span></div>
+            </sc-if>
+
+            <sc-if value="{{r.isEngagement}}" hint-placeholder-val="{{false}}">
+              <svg viewBox="0 0 600 152" width="100%" role="img" aria-label="{{r.aria}}" style="display: block">
+                <sc-for list="{{r.people}}" as="d" hint-placeholder-count="100"><circle cx="{{d.x}}" cy="{{d.y}}" r="11" fill="{{d.fill}}" stroke="{{d.edge}}" stroke-width="1.5" style="transition: fill .3s ease"></circle></sc-for>
+              </svg>
+            </sc-if>
+
+            <sc-if value="{{r.isAgreement}}" hint-placeholder-val="{{false}}">
+              <div role="img" aria-label="{{r.aria}}" style="display: flex; flex-direction: column; gap: 9px">
+                <div style="display: flex; justify-content: space-between; font-size: var(--tr-size-label, 15px)"><span>בעד</span><span>תיקו</span><span>נגד</span></div>
+                <div style="position: relative; display: flex; flex-direction: column; gap: 7px">
+                  <sc-for list="{{r.splits}}" as="q" hint-placeholder-count="6"><div style="height: 19px; box-sizing: border-box; border: 1.5px solid {{q.edge}}; border-radius: 6px; overflow: hidden; display: flex; gap: 2px"><span style="width: {{q.pro}}; background: {{q.proFill}}; transition: width .35s ease"></span><span style="flex: 1; background: {{q.conFill}}"></span></div></sc-for>
+                  <span aria-hidden="true" style="position: absolute; top: -5px; bottom: -5px; right: 50%; width: 3px; margin-right: -1.5px; border-radius: 2px; background: var(--tr-white, #ffffff)"></span>
+                </div>
+              </div>
+            </sc-if>
+
+            <div style="display: grid; grid-template-columns: {{L.panel.numbers}}; gap: 16px; align-items: end">
+              <sc-for list="{{r.numbers}}" as="k" hint-placeholder-count="2"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 900); font-size: var(--tr-size-figure, 44px); line-height: 1">{{k.value}}</span><span style="font-size: var(--tr-size-label, 16px)">{{k.label}}</span></div></sc-for>
+              <button onClick="{{toggle}}" style="all: unset; grid-column: {{L.panel.toggleSpan}}; text-align: center; cursor: pointer; padding: {{L.panel.togglePad}}; border-radius: 999px; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-label, 16px); background: var(--tr-white, #ffffff); color: {{r.panel}}">{{toggleLabel}}</button>
+            </div>
+
+            <sc-if value="{{demo}}" hint-placeholder-val="{{false}}">
+              <label style="display: flex; flex-direction: column; gap: 2px; font-size: var(--tr-size-label, 16px); font-weight: 600"><span>{{r.sliderLabel}}</span>
+                <input type="range" min="{{r.min}}" max="{{r.max}}" step="{{r.step}}" value="{{r.value}}" onChange="{{r.set}}" style="height: {{L.panel.range}}; accent-color: var(--tr-white, #ffffff)">
+              </label>
+            </sc-if>
+
+            <p style="margin: 0; font-size: var(--tr-size-body, 17px); line-height: 1.5">{{r.status}}</p>
+            <p style="margin: 0; border-top: 1px solid color-mix(in oklab, var(--tr-white, #ffffff) 35%, transparent); padding-top: 14px; font-size: var(--tr-size-label, 16px); line-height: 1.5">{{r.scale}}</p>
+          </div>
+        </sc-if>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="grid-area: how; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><h2 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--tr-size-strong, 22px); line-height: 1.25">{{howTitle}}</h2><sc-if value="{{city}}" hint-placeholder-val="{{false}}"><span style="font-size: var(--tr-size-small, 14px); color: var(--tr-ink-2, #4b4945); border: 1px dashed var(--tr-ink-3, #77746f); border-radius: 999px; padding: 3px 11px">הצעה לשיטה</span></sc-if></div>
+    <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px">
+      <sc-for list="{{how}}" as="h" hint-placeholder-count="3"><li style="display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: start; font-size: var(--tr-size-body, 18px); line-height: 1.45"><span style="width: 30px; height: 30px; border-radius: 99px; background: var(--tr-ink, #191816); color: var(--tr-white, #ffffff); display: grid; place-items: center; font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--tr-size-label, 16px)">{{h.n}}</span><span>{{h.text}}</span></li></sc-for>
+    </ol>
+  </div>
+
+  <a href="#" style="grid-area: cta; justify-self: {{L.ctaSelf}}; text-align: center; background: var(--tr-blue, #1f4fb8); color: var(--tr-white, #ffffff); text-decoration: none; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--tr-size-body, 19px); padding: 15px 26px; border-radius: 999px">להכריע ולהתחיל את הציון</a>
+
+  <a href="Profiles.dc.html" style="grid-area: profiles; background: var(--tr-white, #ffffff); color: var(--tr-ink, #191816); text-decoration: none; border-radius: 26px; padding: {{L.profiles.pad}}; display: flex; justify-content: space-between; align-items: center; gap: {{L.profiles.gap}}">
+    <span style="display: flex; flex-direction: column; gap: 4px"><span style="font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--tr-size-strong, 22px); line-height: 1.25">{{profilesTitle}}</span><span style="font-size: var(--tr-size-body, 17px); line-height: 1.45; color: var(--tr-ink-2, #4b4945)">{{profilesText}}</span></span>
+    <span aria-hidden="true" style="flex: none; width: 46px; height: 46px; border-radius: 99px; background: var(--tr-ink, #191816); color: var(--tr-white, #ffffff); display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4.5"></path><path d="M11 5l-7 7 7 7"></path></svg></span>
+  </a>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"device":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"$preview":{"width":1440,"height":1240}}'>
+// Every way the phone differs from the desktop. Desktop values are the board's own literals.
+// Desktop: two columns; the axes fill the second, and the last row of the first takes whatever height they add.
+// Phone: one column in reading order (= DOM order): the score, its axes, then how it is earned and where to go next.
+const LAYOUT = {
+  desktop: {
+    width: '1440px', minHeight: '1200px', pad: '64px 80px', gap: '26px 64px',
+    cols: 'minmax(0, 0.85fr) minmax(0, 1.3fr)', rows: 'auto auto auto auto auto 1fr',
+    areas: '"head axes" "tabs axes" "how axes" "overall axes" "cta axes" "profiles axes"',
+    strip: { max: 'none', scroll: 'visible', snap: 'none' },
+    card: '26px 28px', ctaSelf: 'start', profiles: { pad: '22px 26px', gap: '20px' },
+    sheet: { pad: '14px 32px', radius: '32px', bleed: '0' },
+    row: { chip: 76, sign: '40px', gap: '20px', pad: '20px 0' },
+    panel: { pad: '22px 24px', numbers: 'minmax(0, 1fr) minmax(0, 1fr) auto', toggleSpan: 'auto', togglePad: '12px 20px', columnsGap: '14px', range: '32px' }
+  },
+  mobile: {
+    width: '100%', minHeight: '0', pad: '40px var(--tr-gutter, 24px) 48px', gap: '24px',
+    cols: 'minmax(0, 1fr)', rows: 'none',
+    areas: '"head" "tabs" "overall" "axes" "how" "cta" "profiles"',
+    strip: { max: '100%', scroll: 'auto', snap: 'x mandatory' },
+    card: '22px 20px', ctaSelf: 'stretch', profiles: { pad: '18px 20px', gap: '14px' },
+    sheet: { pad: '4px var(--tr-gutter, 24px)', radius: '0', bleed: '0 calc(-1 * var(--tr-gutter, 24px))' }, // edge to edge: its rows and panels sit on the page's own gutter
+    row: { chip: 60, sign: '28px', gap: '14px', pad: '16px 0' },
+    panel: { pad: '20px 18px', numbers: 'minmax(0, 1fr) minmax(0, 1fr)', toggleSpan: '1 / -1', togglePad: '14px 20px', columnsGap: '8px', range: '44px' }
+  }
+};
+// How each body earns its score. The Knesset has recorded votes to compare; a city has actions, so it is judged on what it did.
+const HOW = {
+  gov: ['הכנסת מצביעה על הצעה.', 'הציבור מצביע על אותה הצעה ומכריע.', 'משווים. הצביעו אותו דבר: הציון עולה. הצביעו אחרת: הציון יורד.'],
+  city: ['תושבים מעלים נושא ומצביעים. רוב הופך אותו להחלטה.', 'לעירייה יש 90 יום לפעול. עד אז ההחלטה לא נספרת.', 'בודקים מה קרה. בוצע: הציון עולה. לא בוצע: הציון יורד. בתהליך: לא מזיז לשום צד.']
+};
+// Seats on concentric half circles, sorted from the right end of the chamber to the left.
+const hemicycle = (count, { cx, cy, inner, outer, rows }) => {
+  const step = (outer - inner) / (rows - 1);
+  const radii = Array.from({ length: rows }, (_, i) => inner + step * i);
+  const total = radii.reduce((a, b) => a + b, 0);
+  const perRow = radii.map((r) => Math.round(count * r / total));
+  perRow[rows - 1] += count - perRow.reduce((a, b) => a + b, 0);
+  const pitch = Math.min(step, ...radii.map((r, i) => Math.PI * r / (perRow[i] - 1)));
+  return radii.flatMap((r, i) => Array.from({ length: perRow[i] }, (_, j) => {
+    const angle = Math.PI * j / (perRow[i] - 1);
+    return { angle, x: (cx + r * Math.cos(angle)).toFixed(1), y: (cy - r * Math.sin(angle)).toFixed(1), r: (pitch * 0.4).toFixed(1) };
+  })).sort((a, b) => a.angle - b.angle);
+};
+const MIX = (i, step, of) => (i * step) % of; // a fixed shuffle, so the demo always looks the same
+// Everything that differs between the two bodies. outcome: how a decided topic turned out in the demo.
+const BODY = {
+  gov: {
+    total: 301, start: 120, chamber: hemicycle(301, { cx: 300, cy: 298, inner: 122, outer: 288, rows: 9 }),
+    outcome: (i) => MIX(i, 37, 100) < 64 ? 'up' : 'down',
+    name: 'ייצוגיות', question: 'האם הכנסת הצביעה כמו הציבור?',
+    intro: 'כל עיגול הוא נושא שהכנסת ה־25 כבר הכריעה בו. כשגם הציבור מכריע, העיגול נצבע: ירוק כשהכנסת הצביעה כמו הציבור, אדום כשלא. הציון הוא היחס ביניהם.',
+    totalLabel: 'נושאים שהכנסת הכריעה', decidedLabel: ['מהם הכריע גם הציבור', 'הכריע הציבור (הדגמה)'],
+    slider: (n) => 'הדגמה: הציבור הכריע ב־' + n + ' נושאים',
+    empty: 'היום 0 מתוך 0: אף הצבעה אזרחית עוד לא הגיעה להכרעה מול הכנסת.',
+    status: ({ up, decided }) => 'בהדגמה: ב־' + up + ' מתוך ' + decided + ' נושאים הכנסת הצביעה כמו הציבור.',
+    note: 'נשען רק על שני המקצועות שעוסקים בכנסת עצמה: ייצוגיות (65%) ואמון (35%). שניהם עוד לא נמדדו.',
+    people: 'הציבור', rated: 'חברי הכנסת',
+    subjects: {
+      trust: ['איך הציבור מדרג את חברי הכנסת?', 'אזרחים נותנים לחברי הכנסת ציון מ־1 עד 5. כל עמודה היא חלק המדרגים שבחרו בציון הזה.', 'עוד לא פורסם אף דירוג.'],
+      engagement: ['כמה מהרשומים הצביעו?', 'כל עיגול הוא אחוז אחד מהאזרחים הרשומים. הוא נצבע כשהם מצביעים בשאלה ארצית.', 'המקצוע היחיד שכבר נמדד, והוא בתחתית. כל מי שמצביע מזיז אותו.'],
+      agreement: ['עד כמה הציבור מסכים בינו לבין עצמו?', 'כל פס הוא שאלה שהציבור הצביע עליה. ככל שהפס נוטה יותר לצד אחד, הציבור מסכים יותר.', 'בלי קולות, אין מה למדוד.']
+    },
+    registered: 3, voted: 0
+  },
+  city: {
+    total: 40, start: 28, chamber: hemicycle(40, { cx: 300, cy: 286, inner: 130, outer: 268, rows: 4 }),
+    outcome: (i) => MIX(i, 7, 10) < 6 ? 'up' : MIX(i, 7, 10) < 8 ? 'mid' : 'down',
+    name: 'ביצוע', question: 'האם העירייה ביצעה את מה שהתושבים החליטו?',
+    intro: 'כל עיגול הוא החלטה של תושבים, 40 בדוגמה הזו. אחרי 90 יום הוא נצבע: ירוק כשהעירייה ביצעה, צהוב כשזה בתהליך, אדום כשלא קרה כלום. צהוב לא מזיז את הציון.',
+    totalLabel: 'החלטות של תושבים (דוגמה)', decidedLabel: ['מהן עברו 90 יום', 'עברו 90 יום (הדגמה)'],
+    slider: (n) => 'הדגמה: ב־' + n + ' החלטות עברו 90 הימים',
+    empty: 'היום אין מה למדוד: כל ההצבעות הפתוחות כרגע הן בכנסת, ועוד אין החלטה של תושבים באף עיר.',
+    status: ({ up, mid, down, decided }) => 'בהדגמה: מתוך ' + decided + ' החלטות, ' + up + ' בוצעו, ' + mid + ' בתהליך ו־' + down + ' לא בוצעו.',
+    note: 'נשען רק על שני המקצועות שעוסקים בעירייה עצמה: ביצוע (65%) ואמון (35%). שניהם עוד לא נמדדו.',
+    people: 'התושבים', rated: 'ראש העיר והמועצה',
+    subjects: {
+      trust: ['איך התושבים מדרגים את ראש העיר והמועצה?', 'תושבים מאומתים של העיר נותנים לראש העיר ולמועצה ציון מ־1 עד 5. כל עמודה היא חלק המדרגים שבחרו בציון הזה.', 'עוד לא פורסם אף דירוג.'],
+      engagement: ['כמה מהתושבים הרשומים הצביעו?', 'כל עיגול הוא אחוז אחד מהתושבים הרשומים בעיר. הוא נצבע כשהם מצביעים בשאלה עירונית.', 'עוד לא נפתחה הצבעה עירונית, ולכן אין מה למדוד.'],
+      agreement: ['עד כמה התושבים מסכימים ביניהם?', 'כל פס הוא שאלה שהתושבים הצביעו עליה. ככל שהפס נוטה יותר לצד אחד, התושבים מסכימים יותר.', 'בלי קולות, אין מה למדוד.']
+    },
+    registered: null, voted: null
+  }
+};
+const TONES = { up: 'var(--tr-vote-bright, #6fe0a0)', mid: 'var(--tr-amber-bright, #ffd36b)', down: 'var(--tr-red-bright, #ff8a7a)' };
+
+const EMPTY_EDGE = 'color-mix(in oklab, var(--tr-white, #ffffff) 50%, transparent)';
+const signed = (score) => (score > 0 ? '+' : '') + score;
+const quoted = (score) => '\u2066' + signed(score) + '\u2069'; // keeps the sign on the left inside Hebrew text
+// How people split between 1 and 5 when their average is `mean`.
+const ratingShares = (mean) => { const q = (mean - 1) / 4; return [1, 4, 6, 4, 1].map((ways, k) => ways * q ** k * (1 - q) ** (4 - k)); };
+// Six questions around one average majority; every second one leans to the other side.
+const majorities = (mean) => { const room = Math.min(mean - 50, 100 - mean, 12); return [1, -0.4, 0.5, -1, 0.3, -0.4].map((d, k) => k % 3 === 1 ? 100 - (mean + d * room) : mean + d * room); };
+
+// The three subjects besides the main one. `v` is the demo value, or null for today.
+// score: from the measured value to the shared -100..100 scale. draw: what the panel shows.
+const SUBJECTS = [
+  {
+    id: 'trust', flag: 'isTrust', name: 'אמון', panel: 'var(--tr-purple, #5b3fa8)', start: 3.6, min: 1, max: 5, step: 0.1,
+    score: (v) => (v - 3) * 50,
+    slider: (v) => 'הדגמה: הציון הממוצע הוא ' + v.toFixed(1),
+    scale: 'ציון ממוצע 1 הוא \u2066-100\u2069, 3 הוא 0, ו־5 הוא \u2066+100\u2069.',
+    draw: (v, B) => {
+      const shares = v === null ? null : ratingShares(v), top = shares && Math.max(...shares);
+      return {
+        columns: [1, 2, 3, 4, 5].map((label, k) => ({ label, pct: shares ? Math.round(shares[k] * 100) + '%' : '', h: shares ? Math.max(4, shares[k] / top * 120).toFixed(0) + 'px' : '34px', fill: shares ? (label < 3 ? TONES.down : label > 3 ? TONES.up : TONES.mid) : 'transparent', edge: shares ? 'transparent' : EMPTY_EDGE })),
+        numbers: [[shares ? v.toFixed(1) : '—', 'ציון ממוצע, מתוך 5'], [shares ? Math.round((shares[3] + shares[4]) * 100) + '%' : '0', shares ? 'נתנו 4 או 5' : 'דירוגים עד היום']],
+        status: shares && 'בהדגמה: ' + B.people + (B.people === 'הציבור' ? ' נותן' : ' נותנים') + ' ל' + (B.people === 'הציבור' ? 'חברי הכנסת' : 'ראש העיר ולמועצה') + ' ' + v.toFixed(1) + ' בממוצע.'
+      };
+    }
+  },
+  {
+    id: 'engagement', flag: 'isEngagement', name: 'מעורבות', panel: 'var(--tr-red, #9a3b1f)', start: 62, min: 0, max: 100, step: 1,
+    score: (v) => v * 2 - 100,
+    today: (B) => B.registered ? B.voted / B.registered * 100 : null,
+    slider: (v) => 'הדגמה: ' + v + '% מהרשומים הצביעו',
+    scale: 'אף אחד לא הצביע הוא \u2066-100\u2069, חצי מהרשומים הוא 0, וכולם הוא \u2066+100\u2069.',
+    draw: (v, B) => ({
+      people: Array.from({ length: 100 }, (_, k) => ({ x: 585 - (k % 20) * 30, y: 16 + Math.floor(k / 20) * 30, fill: k < v ? TONES.up : 'transparent', edge: k < v ? TONES.up : EMPTY_EDGE })),
+      numbers: v !== null ? [[v + '%', 'מהרשומים הצביעו'], [100 - v + '%', 'עוד לא הצביעו']] : [[B.registered ?? '—', 'רשומים'], [B.voted ?? '—', 'מהם הצביעו']],
+      status: v !== null && 'בהדגמה: ' + v + ' מכל 100 רשומים הצביעו.'
+    })
+  },
+  {
+    id: 'agreement', flag: 'isAgreement', name: 'הסכמה', panel: 'var(--tr-amber, #7a5200)', start: 74, min: 50, max: 100, step: 1,
+    score: (v) => (v - 75) * 4,
+    slider: (v) => 'הדגמה: הרוב הממוצע הוא ' + v + '%',
+    scale: 'תיקו בכל השאלות הוא \u2066-100\u2069, רוב של 75% הוא 0, והסכמה מלאה היא \u2066+100\u2069.',
+    draw: (v, B) => ({
+      splits: (v === null ? Array(6).fill(null) : majorities(v)).map((pro) => ({ pro: (pro ?? 50) + '%', proFill: pro === null ? 'transparent' : TONES.up, conFill: pro === null ? 'transparent' : TONES.down, edge: pro === null ? EMPTY_EDGE : 'transparent' })),
+      numbers: [[v === null ? '—' : v + '%', 'הרוב הממוצע'], [v === null ? '0' : '6', v === null ? 'שאלות שהוכרעו' : 'שאלות בהדגמה']],
+      status: v !== null && 'בהדגמה: ב־6 שאלות, הצד הגדול קיבל ' + v + '% בממוצע. לא משנה אם זה בעד או נגד.'
+    })
+  }
+];
+const START = Object.fromEntries(SUBJECTS.map((x) => [x.id, x.start]));
+const WEIGHTS = { main: 0.65, trust: 0.35 };
+// The coloured square beside every subject. Its corner and type keep the desktop proportions (in a 76px square) at any size.
+const CHIP = { size: 76, radius: 22, grade: 24, pending: 18 };
+const ofChip = (size, px) => size * px / CHIP.size + 'px';
+const chipOf = (score, size) => {
+  const tone = score === null ? null : score >= 0 ? 'var(--tr-good, #167a40)' : 'var(--tr-bad, #c4250f)';
+  return { grade: tone ? signed(score) : 'טרם', chipBox: size + 'px', chipRadius: ofChip(size, CHIP.radius), chipSize: ofChip(size, tone ? CHIP.grade : CHIP.pending), chipBg: tone || 'var(--tr-white, #ffffff)', chipInk: tone ? 'var(--tr-white, #ffffff)' : 'var(--tr-ink-3, #77746f)', chipEdge: tone || 'var(--tr-line-strong, #b9b4aa)' };
+};
+const barOf = (score) => score === null ? ['transparent', 'var(--tr-ink-3, #77746f)'] : score >= 0 ? [TONES.up, TONES.up] : [TONES.down, TONES.down];
+
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { open: 'representation', body: 'gov', demo: false, n: BODY.gov.start, values: START }; }
+  renderVals() {
+    const s = this.state;
+    const mobile = this.props.device === 'mobile';
+    const base = LAYOUT[mobile ? 'mobile' : 'desktop'];
+    const L = { ...base, row: { ...base.row, cols: base.row.chip + 'px minmax(0, 1fr) ' + base.row.sign } };
+    const city = s.body === 'city', B = BODY[s.body];
+    const n = s.demo ? s.n : 0;
+    // The first n topics, in a fixed shuffled order, are the ones that count so far.
+    const outcomes = Array.from({ length: B.total }, (_, i) => i).filter((i) => MIX(i, 97, B.total) < n).map(B.outcome);
+    const decided = outcomes.length;
+    const [up, mid, down] = ['up', 'mid', 'down'].map((kind) => outcomes.filter((o) => o === kind).length);
+    // Good outcomes fill the chamber from the right, bad ones from the left; whatever is still open stays in the middle.
+    const seats = B.chamber.map((seat, i) => {
+      const fromLeft = B.total - 1 - i;
+      const tone = i < up ? TONES.up : i < up + mid ? TONES.mid : fromLeft < down ? TONES.down : null;
+      return { ...seat, fill: tone || 'transparent', edge: tone || 'color-mix(in oklab, var(--tr-white, #ffffff) 45%, transparent)', delay: Math.round(Math.min(i, fromLeft) * 900 / B.total) + 'ms' };
+    });
+    const score = decided ? Math.round((up - down) / decided * 100) : null;
+    const measured = score !== null;
+    const toggleOpen = (id) => () => this.setState({ open: s.open === id ? null : id });
+
+    const repOpen = s.open === 'representation';
+    const rep = { ...chipOf(score, L.row.chip), open: repOpen, sign: repOpen ? '−' : '+', pick: toggleOpen('representation') };
+
+    const rows = SUBJECTS.map((x, i) => {
+      const [question, intro, empty] = B.subjects[x.id];
+      const v = s.demo ? s.values[x.id] : null, open = s.open === x.id;
+      const measuredValue = v ?? (x.today ? x.today(B) : null);
+      const { numbers, status, ...drawing } = x.draw(v, B);
+      const rowScore = measuredValue === null ? null : Math.round(x.score(measuredValue));
+      return {
+        ...chipOf(rowScore, L.row.chip), ...drawing, [x.flag]: true, score: rowScore, name: x.name, panel: x.panel, question, intro, scale: 'איך זה הופך לציון: ' + x.scale,
+        numbers: numbers.map(([value, label]) => ({ value: String(value), label })), status: status || empty, aria: question + ' ' + (status || empty),
+        min: x.min, max: x.max, step: x.step, value: s.values[x.id], sliderLabel: x.slider(s.values[x.id]),
+        set: (e) => this.setState({ values: { ...this.state.values, [x.id]: Number(e.target.value) } }),
+        open, sign: open ? '−' : '+', rule: i < SUBJECTS.length - 1 ? '1px solid color-mix(in oklab, var(--tr-purple, #e6e1f2) 15%, var(--tr-paper, #e6e1f2))' : 'none', pick: toggleOpen(x.id)
+      };
+    });
+    const trust = rows[0].score;
+    const overall = measured && trust !== null ? Math.round(score * WEIGHTS.main + trust * WEIGHTS.trust) : null;
+    const [repBar, repBarEdge] = barOf(score), [trustBar, trustBarEdge] = barOf(trust);
+
+    return {
+      device: mobile ? 'mobile' : 'desktop', L,
+      bodies: [['gov', 'הממשלה והכנסת'], ['city', 'העירייה']].map(([id, label]) => ({ label, on: s.body === id, bg: s.body === id ? 'var(--tr-ink, #191816)' : 'transparent', ink: s.body === id ? 'var(--tr-white, #ffffff)' : 'var(--tr-ink, #191816)', pick: () => this.setState({ body: id, n: BODY[id].start }) })),
+      profilesTitle: city ? 'הכירו את העירייה והמועצה' : 'הכירו כל חבר וחברת כנסת', profilesText: city ? 'לכל עירייה יש דף משלה, ובהמשך גם לכל חבר מועצה.' : 'דף לכל אחד ואחת: התפקיד, הסיעה והציון. וגם דף לכל כנסת, מהראשונה עד ה־26.',
+      city, howTitle: city ? 'איך עירייה מקבלת ציון' : 'איך הממשלה מקבלת ציון', how: HOW[s.body].map((text, k) => ({ n: String(k + 1), text })),
+      repName: B.name, repQuestion: B.question, repIntro: B.intro, total: B.total, totalLabel: B.totalLabel, sliderLabel: B.slider(s.n),
+      rep, rows, seats, demo: s.demo, n: s.n,
+      setN: (e) => this.setState({ n: Number(e.target.value) }),
+      toggle: () => this.setState({ demo: !s.demo, open: s.open || 'representation' }),
+      toggleLabel: s.demo ? 'חזרה להיום' : 'נסו בעצמכם',
+      publicText: String(decided),
+      publicLabel: B.decidedLabel[s.demo ? 1 : 0],
+      repStatus: measured ? B.status({ up, mid, down, decided }) : B.empty,
+      repBar, repBarEdge, trustBar, trustBarEdge,
+      overallText: overall === null ? 'עוד לא ניתן' : quoted(overall),
+      overallNote: overall !== null ? 'בהדגמה: ' + B.name + ' ' + quoted(score) + ' (65%) ואמון ' + quoted(trust) + ' (35%). מעורבות והסכמה מודדות את ' + B.people + ', ולכן לא נכנסות לציון.'
+        : s.demo ? 'הזיזו את המחוון של ' + B.name + ' מעל 0 כדי לקבל ציון כולל.' : B.note,
+      gridAria: B.total + ' ' + B.totalLabel + '; ' + decided + ' ' + B.decidedLabel[s.demo ? 1 : 0]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>3A · המד</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;700;800;900&amp;family=Assistant:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#191816}a:hover{color:#e0301e}
+input[type=range]{width:100%;accent-color:#191816;height:32px}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2a64cc;outline-offset:3px}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; min-height: 1000px; box-sizing: border-box; padding: 72px 80px; background: #f1f6ef; color: #191816; font-family: Assistant, sans-serif; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 64px; align-items: center">
+
+  <div style="display: flex; flex-direction: column; gap: 26px">
+    <h1 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 800; font-size: 56px; line-height: 1.03; letter-spacing: -1.4px">הרשויות מקבלות ציון, וצוברות ניקוד לאורך הכהונה.</h1>
+    <div role="group" aria-label="את מי מודדים" style="align-self: flex-start; display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: #ffffff">
+      <sc-for list="{{bodies}}" as="o" hint-placeholder-count="2"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="all: unset; cursor: pointer; padding: 11px 24px; border-radius: 999px; font-family: Heebo, sans-serif; font-weight: 700; font-size: 18px; background: {{o.bg}}; color: {{o.ink}}">{{o.label}}</button></sc-for>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; align-items: center; gap: 12px"><h2 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 800; font-size: 22px; line-height: 1.25">{{howTitle}}</h2><sc-if value="{{city}}" hint-placeholder-val="{{false}}"><span style="font-size: 14px; color: #4b4945; border: 1px dashed #77746f; border-radius: 999px; padding: 3px 11px">הצעה לשיטה</span></sc-if></div>
+      <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px">
+        <sc-for list="{{how}}" as="h" hint-placeholder-count="3"><li style="display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: start; font-size: 18px; line-height: 1.45"><span style="width: 30px; height: 30px; border-radius: 99px; background: #191816; color: #ffffff; display: grid; place-items: center; font-family: Heebo, sans-serif; font-weight: 800; font-size: 16px">{{h.n}}</span><span>{{h.text}}</span></li></sc-for>
+      </ol>
+    </div>
+
+    <div style="background: #ffffff; border-radius: 28px; padding: 28px; display: flex; flex-direction: column; gap: 18px">
+      <div style="display: flex; gap: 8px">
+        <button onClick="{{showReal}}" aria-pressed="{{real}}" style="all: unset; cursor: pointer; padding: 10px 18px; border-radius: 999px; font-weight: 700; font-size: 16px; background: {{realBg}}; color: {{realInk}}; border: 2px solid #191816">{{todayLabel}}</button>
+        <button onClick="{{showDemo}}" aria-pressed="{{demo}}" style="all: unset; cursor: pointer; padding: 10px 18px; border-radius: 999px; font-weight: 700; font-size: 16px; background: {{demoBg}}; color: {{demoInk}}; border: 2px solid #191816">נסו בעצמכם</button>
+      </div>
+      <sc-if value="{{demo}}" hint-placeholder-val="{{true}}">
+        <sc-for list="{{sliders}}" as="v" hint-placeholder-count="2">
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 17px; font-weight: 600"><span>{{v.label}}: {{v.value}}</span>
+            <input type="range" min="0" max="{{v.max}}" value="{{v.value}}" onChange="{{v.set}}">
+          </label>
+        </sc-for>
+      </sc-if>
+      <sc-if value="{{real}}" hint-placeholder-val="{{false}}">
+        <span style="font-size: 19px; line-height: 1.5">{{todayText}}</span>
+      </sc-if>
+    </div>
+  </div>
+
+  <div style="background: #ffffff; border-radius: 32px; padding: 32px; display: flex; flex-direction: column; gap: 26px">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px">
+      <h2 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 800; font-size: 24px; line-height: 1.25">{{boardTitle}}</h2>
+      <sc-if value="{{demo}}" hint-placeholder-val="{{true}}"><span style="flex: none; font-size: 14px; color: #5c5a56; border: 1px dashed #77746f; border-radius: 999px; padding: 3px 11px">נתוני הדגמה</span></sc-if>
+    </div>
+
+    <div style="display: flex; justify-content: center">
+      <svg viewBox="0 0 300 300" width="{{pieSize}}" height="{{pieSize}}" role="img" aria-label="{{pieAria}}" style="display: block; overflow: visible">
+        <sc-for list="{{slices}}" as="p" hint-placeholder-count="3">
+          <path d="{{p.d}}" fill="{{p.fill}}" stroke="#ffffff" stroke-width="{{p.gap}}" stroke-linejoin="round" opacity="{{p.opacity}}" onMouseEnter="{{p.enter}}" onMouseLeave="{{leave}}" style="transition: opacity .2s ease"><title>{{p.tip}}</title></path>
+        </sc-for>
+        <sc-for list="{{sliceLabels}}" as="t" hint-placeholder-count="3">
+          <text x="{{t.x}}" y="{{t.y}}" text-anchor="middle" fill="{{t.ink}}" opacity="{{t.opacity}}" font-family="Heebo, sans-serif" pointer-events="none" style="transition: opacity .2s ease">
+            <sc-for list="{{t.lines}}" as="l" hint-placeholder-count="3"><tspan x="{{t.x}}" dy="{{l.dy}}" font-size="{{l.size}}" font-weight="{{l.weight}}" font-family="{{l.face}}" opacity="{{l.fade}}">{{l.text}}</tspan></sc-for>
+          </text>
+        </sc-for>
+      </svg>
+    </div>
+
+    <div style="border-top: 1px solid #dfe5dc; padding-top: 22px; display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 28px; align-items: center">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 16px; font-weight: 600; color: #5c5a56">{{scoreName}}</span>
+        <bdi dir="ltr" style="text-align: right; font-family: Heebo, sans-serif; font-weight: 900; font-size: 76px; line-height: 1; color: {{scoreColor}}">{{scoreText}}</bdi>
+        <span style="font-size: 17px; font-weight: 700">{{verdict}}</span>
+      </div>
+      <div dir="ltr" role="img" aria-label="{{scaleAria}}" style="display: flex; flex-direction: column; gap: 8px">
+        <div style="position: relative; height: 34px">
+          <div style="position: absolute; inset: 11px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px">
+            <span style="border-radius: 6px 0 0 6px; background: #e0301e"></span><span style="background: #f2b632"></span><span style="border-radius: 0 6px 6px 0; background: #167a40"></span>
+          </div>
+          <span style="position: absolute; top: 0; left: {{markerLeft}}; width: 8px; height: 34px; margin-left: -4px; box-sizing: border-box; border-radius: 4px; background: #191816; box-shadow: 0 0 0 2px #ffffff; opacity: {{markerOpacity}}; transition: left .5s ease"></span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: 15px; font-weight: 600; text-align: center"><span dir="rtl">{{scaleLow}}</span><span dir="rtl">חצי־חצי</span><span dir="rtl">{{scaleHigh}}</span></div>
+        <div style="display: flex; justify-content: space-between; font-size: 14px; color: #5c5a56"><span>-100</span><span>0</span><span>+100</span></div>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+      <sc-for list="{{facts}}" as="f" hint-placeholder-count="3">
+        <div style="background: #f1f6ef; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 3px">
+          <span style="font-family: Heebo, sans-serif; font-weight: 800; font-size: 21px; line-height: 1.25; white-space: nowrap">{{f.value}}</span>
+          <span style="font-size: 15px; line-height: 1.35; color: #3d4a3a">{{f.label}}</span>
+        </div>
+      </sc-for>
+    </div>
+
+    <a href="Profiles.dc.html" style="align-self: flex-start; background: #191816; color: #ffffff; text-decoration: none; font-family: Heebo, sans-serif; font-weight: 700; font-size: 19px; padding: 15px 26px; border-radius: 999px">{{linkLabel}}</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+// How each body earns its score. The Knesset has recorded votes to compare; a city has actions, so it is judged on what it did.
+const HOW = {
+  gov: ['הכנסת מצביעה על הצעה.', 'הציבור מצביע על אותה הצעה ומכריע.', 'משווים. הצביעו אותו דבר: הציון עולה. הצביעו אחרת: הציון יורד.'],
+  city: ['תושבים מעלים נושא ומצביעים. רוב הופך אותו להחלטה.', 'לעירייה יש 90 יום לפעול. עד אז ההחלטה לא נספרת.', 'בודקים מה קרה. בוצע: הציון עולה. לא בוצע: הציון יורד. בתהליך: לא מזיז לשום צד.']
+};
+const CENTER = 150;
+const RADIUS = 146;
+const GOOD = 33; // a score above this is "close to the public", below -33 is "far"
+
+// One scale for both bodies: every counted decision is worth +1, 0 or -1, and the score is their average times 100.
+const scoreOf = (up, down, counted) => counted ? Math.round((up - down) / counted * 100) : null;
+const percent = (n, of) => of ? Math.round(n / of * 100) + '%' : '—';
+// The lines a slice can carry, most important first, in the pie's own units. A line goes in only if it fits the slice.
+const LINES = [
+  { key: 'pct', size: 24, weight: 800, face: 'Heebo, sans-serif', fade: 1 },
+  { key: 'label', size: 12, weight: 700, face: 'Heebo, sans-serif', fade: 1 },
+  { key: 'count', size: 11, weight: 700, face: 'Assistant, sans-serif', fade: 1 },
+  { key: 'hint', size: 10.5, weight: 600, face: 'Assistant, sans-serif', fade: 0.8 }
+];
+const decisions = (n) => n === 1 ? 'החלטה אחת' : n + ' החלטות';
+const LABEL_AT = 0.6;  // how far out from the centre the words sit, as a share of the radius
+const GLYPH = 0.56;    // the average width of a Hebrew letter, as a share of its size
+// The width a slice offers at the words' radius: its chord there, or most of the pie when it is the whole of it.
+const roomOf = (share) => share >= 0.5 ? RADIUS * 1.1 : 2 * RADIUS * LABEL_AT * Math.sin(Math.PI * share) * 0.86;
+const linesFor = (texts, share) => {
+  const room = roomOf(share), fit = LINES.filter((l, k) => k === 0 || texts[l.key].length * l.size * GLYPH <= room);
+  const height = fit.reduce((h, l) => h + l.size * 1.15, 0);
+  return fit.map((l, k) => ({ ...l, text: texts[l.key], dy: (k === 0 ? -height / 2 + l.size * 0.85 : l.size * 1.15).toFixed(1) }));
+};
+const signed = (n) => (n > 0 ? '+' : '') + n;
+const pointAt = (turn, r) => {
+  const a = turn * 2 * Math.PI - Math.PI / 2;
+  return [CENTER + r * Math.cos(a), CENTER + r * Math.sin(a)].map((v) => v.toFixed(2));
+};
+const slicePath = (from, to) => {
+  if (to - from > 0.9999) return `M${CENTER} ${CENTER - RADIUS}a${RADIUS} ${RADIUS} 0 1 1 0 ${2 * RADIUS}a${RADIUS} ${RADIUS} 0 1 1 0 ${-2 * RADIUS}z`;
+  return `M${CENTER} ${CENTER}L${pointAt(from, RADIUS).join(' ')}A${RADIUS} ${RADIUS} 0 ${to - from > 0.5 ? 1 : 0} 1 ${pointAt(to, RADIUS).join(' ')}z`;
+};
+// Running start and end of each part, as fractions of a full turn.
+const withAngles = (parts, total) => parts.reduce((out, p) => {
+  const from = out.length ? out[out.length - 1].to : 0;
+  return [...out, { ...p, from, to: from + (total ? p.count / total : 0) }];
+}, []);
+// How many more good decisions in a row bring the score into the green band.
+const stepsToGood = ({ up, down, counted, total }) => {
+  for (let x = 0; counted + x <= total; x++) if (scoreOf(up + x, down, counted + x) > GOOD) return x;
+  return null;
+};
+const readingOf = (score, [low, high]) => score === null ? { color: '#6b6863', verdict: 'עוד אין ציון' }
+  : score < -GOOD ? { color: '#c4250f', verdict: low }
+  : score > GOOD ? { color: '#167a40', verdict: high }
+  : { color: '#8a5f00', verdict: 'חצי־חצי' };
+
+const GREEN = '#167a40', RED = '#e0301e', AMBER = '#f2b632', WAIT = '#d3d8cf';
+const part = (id, label, hint, count, fill, ink = '#ffffff') => ({ id, label, hint, count, fill, ink });
+// Everything that differs between the two bodies. `on` is false for "today", where nothing has been decided yet.
+const BODY = {
+  gov: {
+    scale: ['רחוקה מהציבור', 'קרובה לציבור'],
+    text: { todayLabel: 'היום, הכנסת ה־25', boardTitle: '301 החלטות של הכנסת, מול הכרעת הציבור', scoreName: 'ציון הייצוגיות', linkLabel: 'לפרופילים של חברי הכנסת',
+      todayText: 'עוד אין אף פריט שהציבור הכריע בו, ולכן אין מה להשוות. 301 החלטות של הכנסת מחכות להכרעת הציבור. הקול שלכם הוא מה שמתחיל את הציון.' },
+    facts: ['החלטות שגם הציבור הכריע בהן', 'הסכמה, מתוך מה שהציבור הכריע', 'הכנסת מצביעה לרוב כמו הציבור', ['הסכמה אחת', 'הסכמות'], 'ברצף, והציון נכנס לאזור הירוק'],
+    read: (s, on) => {
+      const counted = on ? s.matched : 0, up = Math.min(on ? s.agreed : 0, counted), down = counted - up;
+      return { counted, up, down, total: 301, parts: [part('up', 'הצביעה כמו הציבור', 'מעלה את הציון', up, GREEN), part('down', 'הצביעה אחרת', 'מוריד את הציון', down, RED), part('wait', 'מחכות לציבור', 'עוד לא נספרות בציון', 301 - counted, WAIT, '#191816')] };
+    },
+    sliders: (s) => [['matched', 'פריטים שגם הציבור וגם הכנסת הכריעו', 301], ['agreed', 'מתוכם, הכנסת הצביעה כמו הציבור', s.matched]]
+  },
+  city: {
+    scale: ['לא מבצעת', 'מבצעת'],
+    text: { todayLabel: 'היום, ברשויות', boardTitle: 'החלטות של תושבים: מה עשתה העירייה?', scoreName: 'ציון הביצוע', linkLabel: 'לפרופילים של הרשויות',
+      todayText: 'עוד אין החלטה של תושבים שאפשר לבדוק: כל ההצבעות הפתוחות כרגע הן בכנסת. הנושא הראשון שתעלו בעיר שלכם הוא מה שמתחיל את הציון.' },
+    facts: ['החלטות שעברו להן 90 הימים', 'בוצעו, מתוך מה שהגיע זמנו', 'העירייה מבצעת לרוב את מה שהוחלט', ['החלטה אחת', 'החלטות'], 'שיבוצעו ברצף, והציון נכנס לאזור הירוק'],
+    read: (s, on) => {
+      const counted = on ? s.due : 0, up = Math.min(on ? s.done : 0, counted), mid = Math.min(on ? s.moving : 0, counted - up), down = counted - up - mid;
+      return { counted, up, down, total: on ? 40 : 0, parts: [part('up', 'בוצעו', 'מעלות את הציון', up, GREEN), part('mid', 'בתהליך', 'לא מזיזות לשום צד', mid, AMBER, '#191816'), part('down', 'לא בוצעו', 'מורידות את הציון', down, RED), part('wait', 'עוד לא עברו 90 יום', 'עוד לא נספרות בציון', on ? 40 - counted : 0, WAIT, '#191816')] };
+    },
+    sliders: (s) => [['due', 'החלטות שעברו להן 90 יום', 40], ['done', 'מתוכן, בוצעו', s.due], ['moving', 'מתוכן, בתהליך', Math.max(0, s.due - s.done)]]
+  }
+};
+
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { body: 'gov', demo: true, hover: null, matched: 180, agreed: 117, due: 28, done: 17, moving: 5 }; }
+  renderVals() {
+    const s = this.state, city = s.body === 'city';
+    const { scale, text, facts, read, sliders } = BODY[s.body];
+    const { counted, up, down, total, parts: counts } = read(s, s.demo);
+    const score = scoreOf(up, down, counted);
+    const { color, verdict } = readingOf(score, scale);
+    const steps = stepsToGood({ up, down, counted, total });
+    const parts = withAngles(counts, total).map((p) => ({ ...p, opacity: s.hover && s.hover !== p.id ? 0.35 : 1, enter: () => this.setState({ hover: p.id }) }));
+    const visible = parts.filter((p) => p.count > 0);
+    return {
+      bodies: [['gov', 'הממשלה והכנסת'], ['city', 'העירייה']].map(([id, label]) => ({ label, on: s.body === id, bg: s.body === id ? '#191816' : 'transparent', ink: s.body === id ? '#ffffff' : '#191816', pick: () => this.setState({ body: id, hover: null }) })),
+      city, howTitle: city ? 'איך עירייה מקבלת ציון' : 'איך הממשלה מקבלת ציון', how: HOW[s.body].map((text, k) => ({ n: String(k + 1), text })),
+      ...text, scaleLow: scale[0], scaleHigh: scale[1],
+      sliders: sliders(s).map(([key, label, max]) => ({ label, max, value: Math.min(s[key], max), set: (e) => this.setState({ [key]: Number(e.target.value) }) })),
+      demo: s.demo, real: !s.demo,
+      showReal: () => this.setState({ demo: false, hover: null }), showDemo: () => this.setState({ demo: true, hover: null }),
+      realBg: s.demo ? '#ffffff' : '#191816', realInk: s.demo ? '#191816' : '#ffffff',
+      demoBg: s.demo ? '#191816' : '#ffffff', demoInk: s.demo ? '#ffffff' : '#191816',
+      leave: () => this.setState({ hover: null }),
+      // With nothing to show yet, the pie is one quiet empty disc.
+      slices: visible.length ? visible.map((p) => ({ ...p, d: slicePath(p.from, p.to), gap: visible.length > 1 ? 3 : 0, tip: p.label + ': ' + p.count + ' (' + percent(p.count, total) + '). ' + p.hint + '.' })) : [{ d: slicePath(0, 1), fill: '#eef1ec', gap: 0, opacity: 1, enter: () => {}, tip: '' }],
+      // Each slice says what it is in its own words: share, name, count and what it does to the score, as much as fits.
+      // A slice too thin for its share still names itself on hover.
+      sliceLabels: visible.filter((p) => p.count / total >= 0.06).map((p) => {
+        const share = p.count / total, [x, y] = visible.length > 1 ? pointAt((p.from + p.to) / 2, RADIUS * LABEL_AT) : [CENTER, CENTER];
+        return { x, y, ink: p.ink, opacity: p.opacity, lines: linesFor({ pct: percent(p.count, total), label: p.label, count: decisions(p.count), hint: p.hint }, visible.length > 1 ? share : 1) };
+      }),
+      pieSize: 350,
+      scoreText: score === null ? '—' : signed(score), scoreColor: color, verdict,
+      markerLeft: (score === null ? 50 : (score + 100) / 2) + '%', markerOpacity: score === null ? 0 : 1,
+      facts: [
+        { value: counted + ' מתוך ' + total, label: facts[0] },
+        { value: percent(up, counted), label: facts[1] },
+        steps === 0 ? { value: 'באזור הירוק', label: facts[2] }
+          : steps === null ? { value: '—', label: total ? 'לא נשארו מספיק החלטות כדי להגיע לירוק' : 'הציון מתחיל מההחלטה הראשונה' }
+          : { value: steps === 1 ? facts[3][0] : 'עוד ' + steps + ' ' + facts[3][1], label: facts[4] }
+      ],
+      pieAria: parts.map((p) => p.label + ': ' + p.count + ' (' + percent(p.count, total) + ')').join(', '),
+      scaleAria: score === null ? 'סולם הציון, עוד אין ציון' : 'הציון ' + signed(score) + ' בסולם ממינוס 100 עד 100: ' + verdict
+    };
+  }
+}
+</script>
+</body>
+</html>

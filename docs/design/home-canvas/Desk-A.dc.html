@@ -1,0 +1,1423 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>הדסק A · חי</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;700;800;900&amp;family=Assistant:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+/* Every size on this board comes from here. */
+.desk{--t-hero:var(--tr-size-display, 64px);--t-title:var(--tr-size-figure, 44px);--t-figure:var(--tr-size-title, 32px);--t-heading:var(--tr-size-strong, 22px);--t-body:var(--tr-size-body, 18px);--t-meta:var(--tr-size-label, 16px);--t-note:var(--tr-size-small, 14px);--r-panel:28px;--r-card:16px;--r-small:8px;font-variant-numeric:tabular-nums}
+@media (max-width:1330px){.desk{--t-hero:var(--tr-size-headline, 52px);--t-title:var(--tr-size-subhead, 36px);--t-figure:var(--tr-size-title, 28px)}}
+/* The phone: the same roles, two steps down the phone's own scale. The device prop decides, not the window. */
+.desk[data-tr-device=mobile]{--t-hero:var(--tr-size-subhead, 32px);--t-title:var(--tr-size-title, 26px);--t-figure:var(--tr-size-lead, 21px)}
+a{color:var(--tr-ink, #191816)}a:hover{color:var(--tr-red, #c4250f)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--tr-info, #2a64cc);outline-offset:3px}
+@keyframes glow{0%,60%,100%{opacity:.4}30%{opacity:1}}
+@keyframes spread{0%{transform:scale(1);opacity:.9}80%,100%{transform:scale(1.7);opacity:0}}
+@keyframes ping{0%{r:4px;opacity:.7}80%,100%{r:15px;opacity:0}}
+@keyframes sayA{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes riseA{from{transform:scaleY(0)}to{transform:none}}
+@keyframes fillA{from{transform:scaleX(0)}to{transform:none}}
+@keyframes sayB{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes riseB{from{transform:scaleY(0)}to{transform:none}}
+@keyframes fillB{from{transform:scaleX(0)}to{transform:none}}
+@keyframes beat{50%{opacity:.3}}
+@keyframes drawA{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes drawB{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes popA{from{transform:scale(0)}to{transform:none}}
+@keyframes popB{from{transform:scale(0)}to{transform:none}}
+@keyframes enterA{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}
+@keyframes enterB{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}
+@keyframes nudge{0%,55%,100%{transform:none}75%{transform:translateY(6px)}}
+@keyframes swipe{0%{transform:translateY(9px);opacity:0}20%{opacity:1}70%{transform:translateY(-9px);opacity:1}100%{transform:translateY(-13px);opacity:0}}
+.pins{position:absolute;top:34px;bottom:34px;right:-204px;width:204px;z-index:4;pointer-events:none}
+.pins>div{position:sticky;top:96px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.pin{all:unset;position:relative;pointer-events:auto;cursor:pointer;box-sizing:border-box;width:176px;min-height:54px;padding:9px 18px 9px 12px;border-radius:var(--r-card) 0 0 var(--r-card);display:flex;align-items:center;gap:12px;font-weight:700;font-size: var(--t-meta);line-height:1.25;transition:width .28s cubic-bezier(.3,.7,.2,1),background .5s ease,color .3s ease,box-shadow .28s ease}
+.pin:hover,.pin:focus-visible{width:236px;box-shadow:0 10px 26px color-mix(in oklab, var(--tr-ink, #191816) 24%, transparent)}
+.pin[aria-pressed=true]{width:205px;border-radius:0;box-shadow:none;font-weight:800;margin:14px 0}
+.pin[aria-pressed=true]>svg{color:var(--deep)}
+.pin[aria-pressed=true]::before,.pin[aria-pressed=true]::after{content:"";position:absolute;left:0;width:24px;height:24px}
+.pin[aria-pressed=true]::before{top:-23.5px;background:radial-gradient(circle at 100% 0,transparent 23.5px,var(--tint) 24px)}
+.pin[aria-pressed=true]::after{bottom:-23.5px;background:radial-gradient(circle at 100% 100%,transparent 23.5px,var(--tint) 24px)}
+.pin-all[aria-pressed=true]{width:196px;border-radius:var(--r-card) 0 0 var(--r-card);margin:0}
+.pin-all[aria-pressed=true]::before,.pin-all[aria-pressed=true]::after{display:none}
+.pin-text{min-width:0;display:flex;flex-direction:column;white-space:nowrap}
+.pin small{max-height:0;opacity:0;overflow:hidden;white-space:normal;font-weight:400;font-size: var(--t-note);line-height:1.3;transition:max-height .26s ease,opacity .2s ease}
+.pin:not([aria-pressed=true]):hover small,.pin:not([aria-pressed=true]):focus-visible small{max-height:56px;opacity:1}
+@media (max-width:1330px){.pins{right:-76px;width:76px}.pin{width:54px;padding:9px 15px}.pin[aria-pressed=true]{width:77px}.pin-text{opacity:0;transition:opacity .2s ease}.pin:not([aria-pressed=true]):hover .pin-text,.pin:not([aria-pressed=true]):focus-visible .pin-text{opacity:1}.briefing-sheet{padding-right:76px !important;padding-left:28px !important}}
+/* A row that does not fit the phone scrolls sideways from edge to edge, snapping to its items. */
+.desk-strip{overflow-x:auto;white-space:nowrap;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding-inline:var(--tr-gutter, 24px)}
+.desk-strip::-webkit-scrollbar,.desk-tabs::-webkit-scrollbar{display:none}
+.desk-strip>*{flex:none !important;scroll-snap-align:start !important} /* its buttons reset every property inline */
+/* The phone: the chapter tabs stand on top of the folder in one sticky strip; the open tab takes the folder's tint. */
+.desk-tabs{position:sticky;top:0;z-index:4;display:flex;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding-inline:var(--tr-gutter, 24px);padding:12px var(--tr-gutter, 24px) 0;background:var(--desk-ground)}
+.desk-tabs>div{display:flex;gap:6px}
+.desk-tab{all:unset;flex:none;scroll-snap-align:start;cursor:pointer;box-sizing:border-box;min-height:48px;padding:0 16px;border-radius:var(--r-card) var(--r-card) 0 0;display:flex;align-items:center;gap:8px;font-weight:700;font-size:var(--t-meta);line-height:1.25;white-space:nowrap;transition:background .5s ease,color .3s ease}
+.desk-tab>svg{width:20px;height:20px}
+.desk-tab small{display:none}
+.desk-tab[aria-pressed=true]{font-weight:800}
+.desk-tab[aria-pressed=true]>svg{color:var(--deep)}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important}}
+</style>
+</helmet>
+<div dir="rtl" class="desk" data-tr-device="{{device}}" ref="{{rootRef}}" onWheel="{{wheel}}" style="position: relative; width: 100%; background: {{ground}}; --desk-ground: {{ground}}; color: var(--tr-ink, #191816); font-family: Assistant, sans-serif; overflow: clip">
+<div style="min-height: {{deskMin}}; box-sizing: border-box; padding: {{L.desk.top}} 0 {{deskPad}}; display: flex; flex-direction: column; gap: {{L.desk.gap}}">
+
+  <div style="display: flex; flex-direction: {{L.head.dir}}; justify-content: space-between; align-items: {{L.head.align}}; gap: {{L.head.gap}}; padding: {{L.edge}}">
+    <div style="display: flex; justify-content: {{L.head.justify}}; align-items: {{L.head.base}}; gap: 16px">
+      <h2 style="margin: 0; font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 800); font-size: var(--tr-size-headline, var(--t-figure)); line-height: var(--tr-leading-headline, normal); letter-spacing: var(--tr-track-headline, normal); text-wrap: balance">על השולחן עכשיו</h2>
+      <a href="#" style="font-weight: 700; font-size: var(--t-meta); white-space: nowrap; padding: {{L.tap.link}}">לכל ההצבעות</a>
+    </div>
+    <div role="group" aria-label="איפה מצביעים" style="display: flex; gap: 6px; background: {{track}}; padding: 6px; border-radius: 999px">
+      <sc-for list="{{scopes}}" as="s" hint-placeholder-count="2">
+        <button onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="all: unset; cursor: pointer; padding: {{L.scope.pad}}; flex: {{L.scope.flex}}; text-align: center; border-radius: 999px; font-weight: 700; font-size: var(--t-meta); background: {{s.bg}}; color: {{s.ink}}">{{s.label}} <span style="opacity: .7">{{s.count}}</span></button>
+      </sc-for>
+    </div>
+  </div>
+
+  <sc-if value="{{local}}" hint-placeholder-val="{{false}}">
+    <div class="{{L.towns.strip}}" style="display: flex; flex-wrap: {{L.towns.wrap}}; align-items: center; gap: 8px; padding: {{L.edge}}">
+      <span style="font-weight: 700; font-size: var(--t-meta); margin-left: 6px">הרשות שלכם</span>
+      <sc-for list="{{towns}}" as="t" hint-placeholder-count="12">
+        <button onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="all: unset; cursor: pointer; padding: {{L.towns.chip}}; border-radius: 999px; font-weight: 700; font-size: var(--t-meta); border: 2px solid var(--tr-ink, #191816); background: {{t.bg}}; color: {{t.ink}}">{{t.label}}</button>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <div data-deck style="display: flex; justify-content: center; align-items: {{L.deck.align}}; gap: {{L.deck.gap}}; min-height: {{deckMin}}">
+    <sc-for list="{{deck}}" as="c" hint-placeholder-count="5">
+      <sc-if value="{{c.side}}" hint-placeholder-val="{{true}}">
+        <button onClick="{{c.pick}}" aria-label="{{c.aria}}" style="all: unset; cursor: pointer; flex: none; box-sizing: border-box; width: {{c.w}}; min-height: {{c.h}}; background: var(--tr-white, #ffffff); border-radius: var(--r-card); padding: 22px; display: flex; flex-direction: column; gap: 10px; opacity: {{c.fade}}; transform: rotate({{c.tilt}}); box-shadow: 0 18px 40px -28px color-mix(in oklab, var(--tr-ink, #191816) 40%, transparent); transition: transform .4s ease">
+          <span style="font-size: var(--t-note); font-weight: 700; color: var(--tr-ink-2, #4b4945)">{{c.place}}</span>
+          <span style="font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--t-heading); line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden">{{c.title}}</span>
+          <span style="margin-top: auto; font-size: var(--t-note); color: var(--tr-ink-2, #4b4945)">{{c.voters}} מצביעים</span>
+          <span style="font-size: var(--t-note); font-weight: 700; color: {{c.markInk}}">{{c.mark}}</span>
+        </button>
+      </sc-if>
+      <sc-if value="{{c.center}}" hint-placeholder-val="{{false}}">
+        <article ref="{{cardRef}}" onPointerDown="{{cardDown}}" onPointerMove="{{cardMove}}" onPointerUp="{{cardUp}}" onPointerCancel="{{cardUp}}" style="flex: none; box-sizing: border-box; width: {{L.deck.width}}; cursor: {{cardGrab}}; user-select: {{cardSelect}}; -webkit-user-select: {{cardSelect}}; background: var(--tr-white, #ffffff); border-radius: var(--r-panel); padding: {{L.deck.pad}}; box-shadow: 0 34px 70px -34px color-mix(in oklab, var(--tr-ink, #191816) 50%, transparent); display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; justify-content: space-between; gap: 16px; font-size: var(--t-meta); font-weight: 600; color: var(--tr-ink-2, #4b4945)">
+            <span><b style="color: var(--tr-ink, #191816)">{{b.place}}</b> · {{b.stage}} · {{b.closes}}</span><span style="display: {{L.deck.counter}}">{{counter}}</span>
+          </div>
+          <h3 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--t-figure); line-height: 1.15">{{b.title}}</h3>
+          <p style="margin: 0; font-size: var(--t-body); line-height: 1.5; color: var(--tr-ink-2, #4b4945)">{{b.brief}}</p>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 4px">
+            <sc-for list="{{keys}}" as="k" hint-placeholder-count="3">
+              <button onClick="{{k.pick}}" aria-pressed="{{k.on}}" style="all: unset; cursor: pointer; text-align: center; padding: 17px 0; border-radius: 999px; font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--t-heading); border: 2px solid {{k.tone}}; background: {{k.bg}}; color: {{k.ink}}"><span style="display: inline-flex; align-items: center; gap: 10px"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none; color: {{k.mark}}"><path d="{{k.icon}}"></path></svg>{{k.label}}</span></button>
+            </sc-for>
+          </div>
+          <sc-if value="{{voted}}" hint-placeholder-val="{{false}}">
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <div style="display: flex; height: 12px; border-radius: 999px; overflow: hidden"><sc-for list="{{bar}}" as="g" hint-placeholder-count="3"><span style="width: {{g.w}}; background: {{g.c}}"></span></sc-for></div>
+              <span style="font-size: var(--t-meta); color: var(--tr-ink-2, #4b4945)">{{b.votersText}} מצביעים. {{split}}</span>
+            </div>
+          </sc-if>
+          <sc-if value="{{open}}" hint-placeholder-val="{{true}}">
+            <span style="font-size: var(--t-meta); color: var(--tr-ink-2, #4b4945)">התוצאות נפתחות אחרי שמצביעים, כדי שלא ישפיעו על ההחלטה.</span>
+          </sc-if>
+          <sc-if value="{{cardCue}}" hint-placeholder-val="{{false}}">
+            <button ref="{{hintRef}}" onClick="{{toData}}" style="all: unset; cursor: pointer; align-self: center; margin-top: 4px; display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px; font-weight: 700; font-size: var(--t-meta); color: var(--tr-ink, #191816)"><span aria-hidden="true" style="position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px"><svg width="36" height="36" viewBox="0 0 36 36" style="position: absolute; inset: 0; transform: rotate(-90deg)"><circle cx="18" cy="18" r="16" fill="none" stroke="color-mix(in oklab, var(--tr-ink, #191816) 14%, transparent)" stroke-width="2"></circle><circle ref="{{cueRingRef}}" cx="18" cy="18" r="16" fill="none" stroke="var(--tr-ink, #191816)" stroke-width="2.5" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"></circle></svg><span style="display: grid; place-items: center; width: 22px; height: 26px; overflow: hidden"><svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor" style="animation: swipe 1.9s ease-in-out infinite"><path d="M224,104v50.93c0,46.2-36.85,84.55-83,85.06A83.71,83.71,0,0,1,80.6,215.4C58.79,192.33,34.15,136,34.15,136a16,16,0,0,1,6.53-22.23c7.66-4,17.1-.84,21.4,6.62l21,36.44a6.09,6.09,0,0,0,6,3.09l.12,0A8.19,8.19,0,0,0,96,151.74V32a16,16,0,0,1,16.77-16c8.61.4,15.23,7.82,15.23,16.43V104a8,8,0,0,0,8.53,8,8.17,8.17,0,0,0,7.47-8.25V88a16,16,0,0,1,16.77-16c8.61.4,15.23,7.82,15.23,16.43V112a8,8,0,0,0,8.53,8,8.17,8.17,0,0,0,7.47-8.25v-7.28c0-8.61,6.62-16,15.23-16.43A16,16,0,0,1,224,104Z"></path></svg></span></span><span ref="{{cueTextRef}}">{{cueSay}}</span></button>
+          </sc-if>
+        </article>
+      </sc-if>
+    </sc-for>
+  </div>
+
+  <div ref="{{navRef}}" style="display: flex; justify-content: center; align-items: center; gap: 14px">
+    <button onClick="{{prev}}" aria-label="ההצבעה הקודמת" style="all: unset; cursor: pointer; width: 48px; height: 48px; box-sizing: border-box; border-radius: 999px; border: 2px solid var(--tr-ink, #191816); display: grid; place-items: center; font-weight: 800; font-size: var(--t-heading)"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M184.49,136.49l-80,80a12,12,0,0,1-17-17L159,128,87.51,56.49a12,12,0,1,1,17-17l80,80A12,12,0,0,1,184.49,136.49Z"></path></svg></button>
+    <div style="display: flex; gap: 6px" aria-hidden="true">
+      <sc-for list="{{dots}}" as="d" hint-placeholder-count="12"><span style="width: {{d.w}}; height: 9px; border-radius: 999px; background: {{d.bg}}"></span></sc-for>
+    </div>
+    <button onClick="{{next}}" aria-label="ההצבעה הבאה" style="all: unset; cursor: pointer; width: 48px; height: 48px; border-radius: 999px; background: var(--tr-ink, #191816); color: var(--tr-white, #ffffff); display: grid; place-items: center; font-weight: 800; font-size: var(--t-heading)"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M168.49,199.51a12,12,0,0,1-17,17l-80-80a12,12,0,0,1,0-17l80-80a12,12,0,0,1,17,17L97,128Z"></path></svg></button>
+  </div>
+
+  <sc-if value="{{hasHeard}}" hint-placeholder-val="{{false}}">
+    <div style="display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px; padding: {{L.edge}}">
+      <span style="font-weight: 700; font-size: var(--t-meta)">נשמע לאחרונה ב{{b.place}}, ועוד לא עלה להצבעה:</span>
+      <sc-for list="{{heard}}" as="h" hint-placeholder-count="2"><span style="border: 2px dashed var(--tr-line-strong, #b9b2a3); border-radius: 999px; padding: 7px 14px; font-size: var(--t-meta)">{{h.t}}</span></sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{belowCue}}" hint-placeholder-val="{{true}}">
+    <button ref="{{hintRef}}" onClick="{{toData}}" style="all: unset; cursor: pointer; align-self: center; box-sizing: border-box; height: 44px; display: inline-flex; align-items: center; gap: 10px; padding: 0 20px; border-radius: 999px; background: var(--tr-ink, #191816); color: var(--tr-white, #ffffff); font-weight: 700; font-size: var(--t-meta)">גללו למטה לנתוני ההצבעה<svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none; animation: nudge 1.8s ease-in-out infinite"><path d="M208.49,152.49l-72,72a12,12,0,0,1-17,0l-72-72a12,12,0,0,1,17-17L116,187V40a12,12,0,0,1,24,0V187l51.51-51.52a12,12,0,0,1,17,17Z"></path></svg></button>
+  </sc-if>
+</div>
+
+<sc-if value="{{showData}}" hint-placeholder-val="{{true}}">
+  <section ref="{{dataRef}}" aria-label="הנתונים של ההצבעה" style="position: relative">
+    <!-- The strip between the two panels. The path is the panels' surface; its hole is the strip. -->
+    <div ref="{{stripRef}}" style="position: absolute; left: 0; right: 0; top: -72px; height: 304px; min-height: 304px; background: var(--tr-ink, #191816)">
+      <div ref="{{teaserRef}}" style="position: absolute; left: 0; right: 0; top: 72px; height: 160px; box-sizing: border-box; padding: 0 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--tr-mist, #f0eeeb)">
+        <span style="max-width: 900px; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-heading); line-height: 1.25; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">הנתונים של {{b.title}}</span>
+        <div style="display: {{L.teaserFacts}}; gap: 32px; font-size: var(--t-body)">
+          <span style="display: inline-flex; align-items: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M248,208a8,8,0,0,1-8,8H16a8,8,0,0,1,0-16H240A8,8,0,0,1,248,208ZM16.3,98.18a8,8,0,0,1,3.51-9l104-64a8,8,0,0,1,8.38,0l104,64A8,8,0,0,1,232,104H208v64h16a8,8,0,0,1,0,16H32a8,8,0,0,1,0-16H48V104H24A8,8,0,0,1,16.3,98.18ZM144,160a8,8,0,0,0,16,0V112a8,8,0,0,0-16,0Zm-48,0a8,8,0,0,0,16,0V112a8,8,0,0,0-16,0Z"></path></svg>{{b.place}}</span>
+          <span style="display: inline-flex; align-items: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M164.47,195.63a8,8,0,0,1-6.7,12.37H10.23a8,8,0,0,1-6.7-12.37,95.83,95.83,0,0,1,47.22-37.71,60,60,0,1,1,66.5,0A95.83,95.83,0,0,1,164.47,195.63Zm87.91-.15a95.87,95.87,0,0,0-47.13-37.56A60,60,0,0,0,144.7,54.59a4,4,0,0,0-1.33,6A75.83,75.83,0,0,1,147,150.53a4,4,0,0,0,1.07,5.53,112.32,112.32,0,0,1,29.85,30.83,23.92,23.92,0,0,1,3.65,16.47,4,4,0,0,0,3.95,4.64h60.3a8,8,0,0,0,7.73-5.93A8.22,8.22,0,0,0,252.38,195.48Z"></path></svg>{{b.votersText}} מצביעים</span>
+          <span style="display: inline-flex; align-items: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm0,48H48V48H72v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24Z"></path></svg>{{b.closes}}</span>
+        </div>
+      </div>
+      <svg width="100%" height="304" aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; height: 304px; min-height: 304px; overflow: visible"><path ref="{{surfaceRef}}" d="{{restSurface}}" fill="{{ground}}" fill-rule="evenodd"></path></svg>
+    </div>
+
+    <div ref="{{sheetRef}}" class="{{L.sheet.cls}}" style="position: relative; min-height: {{L.sheet.min}}; box-sizing: border-box; padding: {{L.sheet.pad}}; transform: translateY(160px); display: flex; flex-direction: column; gap: {{L.sheet.gap}}">
+      <header style="display: flex; flex-direction: column; gap: 24px">
+        <div style="display: flex; flex-direction: column; gap: 12px"><span style="font-size: var(--t-body); font-weight: 600; color: var(--tr-ink-2, #4b4945)">{{b.place}} · {{b.stage}}</span>
+        <h2 style="margin: 0; font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 900); font-size: var(--t-hero); line-height: 1.05; letter-spacing: -1.6px; text-wrap: balance">{{b.title}}</h2></div>
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px 60px"><sc-if value="{{hasBrief}}" hint-placeholder-val="{{true}}"><p style="margin: 0; max-width: 640px; font-size: var(--t-heading); line-height: 1.45">{{b.brief}}</p></sc-if>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: var(--t-meta); color: var(--tr-ink-2, #4b4945)"><span style="display: inline-flex; align-items: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M164.47,195.63a8,8,0,0,1-6.7,12.37H10.23a8,8,0,0,1-6.7-12.37,95.83,95.83,0,0,1,47.22-37.71,60,60,0,1,1,66.5,0A95.83,95.83,0,0,1,164.47,195.63Zm87.91-.15a95.87,95.87,0,0,0-47.13-37.56A60,60,0,0,0,144.7,54.59a4,4,0,0,0-1.33,6A75.83,75.83,0,0,1,147,150.53a4,4,0,0,0,1.07,5.53,112.32,112.32,0,0,1,29.85,30.83,23.92,23.92,0,0,1,3.65,16.47,4,4,0,0,0,3.95,4.64h60.3a8,8,0,0,0,7.73-5.93A8.22,8.22,0,0,0,252.38,195.48Z"></path></svg><span><b style="color: var(--tr-ink, #191816)">{{b.votersText}}</b> מצביעים</span></span><span style="display: inline-flex; align-items: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm0,48H48V48H72v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24Z"></path></svg><span>ההצבעה נסגרת ב־<b style="color: var(--tr-ink, #191816)">{{closeDate}}</b></span></span><sc-if value="{{voted}}" hint-placeholder-val="{{false}}"><span style="color: var(--tr-for, #047857); font-weight: 700">הקול שלכם נספר, ואפשר לשנות אותו עד הסגירה</span></sc-if></div></div>
+      </header>
+
+      <div ref="{{viewRef}}" style="position: relative; min-height: {{L.folder.min}}; box-sizing: border-box; display: flex; flex-direction: column; background: {{folder.tint}}; border-radius: {{L.folder.radius}}; margin: {{L.folder.margin}}; padding: {{folder.pad}}; transition: background .5s ease">
+      <nav class="{{L.tabs.nav}}" aria-label="פרקי ההצעה"><div>
+      <button class="{{L.tabs.tab}}" onClick="{{pins.brief.pick}}" aria-pressed="{{pins.brief.on}}" style="background: {{pins.brief.color}}; color: {{pins.brief.ink}}; --tint: {{pins.brief.color}}; --deep: {{pins.brief.deep}}"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,176H96a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Zm0-32H96a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Zm-8-56V44l44,44Z"></path></svg><span class="{{L.tabs.text}}"><span>{{pins.brief.label}}</span><small>{{pins.brief.hint}}</small></span></button>
+      <button class="{{L.tabs.tab}}" onClick="{{pins.history.pick}}" aria-pressed="{{pins.history.on}}" style="background: {{pins.history.color}}; color: {{pins.history.ink}}; --tint: {{pins.history.color}}; --deep: {{pins.history.deep}}"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M224,128A96,96,0,0,1,62.11,197.82a8,8,0,1,1,11-11.64A80,80,0,1,0,71.43,71.43C67.9,75,64.58,78.51,61.35,82L77.66,98.34A8,8,0,0,1,72,112H32a8,8,0,0,1-8-8V64a8,8,0,0,1,13.66-5.66L50,70.7c3.22-3.49,6.54-7,10.06-10.55A96,96,0,0,1,224,128ZM128,72a8,8,0,0,0-8,8v48a8,8,0,0,0,3.88,6.86l40,24a8,8,0,1,0,8.24-13.72L136,123.47V80A8,8,0,0,0,128,72Z"></path></svg><span class="{{L.tabs.text}}"><span>{{pins.history.label}}</span><small>{{pins.history.hint}}</small></span></button>
+      <button class="{{L.tabs.tab}}" onClick="{{pins.impact.pick}}" aria-pressed="{{pins.impact.on}}" style="background: {{pins.impact.color}}; color: {{pins.impact.ink}}; --tint: {{pins.impact.color}}; --deep: {{pins.impact.deep}}"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M164.47,195.63a8,8,0,0,1-6.7,12.37H10.23a8,8,0,0,1-6.7-12.37,95.83,95.83,0,0,1,47.22-37.71,60,60,0,1,1,66.5,0A95.83,95.83,0,0,1,164.47,195.63Zm87.91-.15a95.87,95.87,0,0,0-47.13-37.56A60,60,0,0,0,144.7,54.59a4,4,0,0,0-1.33,6A75.83,75.83,0,0,1,147,150.53a4,4,0,0,0,1.07,5.53,112.32,112.32,0,0,1,29.85,30.83,23.92,23.92,0,0,1,3.65,16.47,4,4,0,0,0,3.95,4.64h60.3a8,8,0,0,0,7.73-5.93A8.22,8.22,0,0,0,252.38,195.48Z"></path></svg><span class="{{L.tabs.text}}"><span>{{pins.impact.label}}</span><small>{{pins.impact.hint}}</small></span></button>
+      <button class="{{L.tabs.tab}}" onClick="{{pins.proposers.pick}}" aria-pressed="{{pins.proposers.on}}" style="background: {{pins.proposers.color}}; color: {{pins.proposers.ink}}; --tint: {{pins.proposers.color}}; --deep: {{pins.proposers.deep}}"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M248,208a8,8,0,0,1-8,8H16a8,8,0,0,1,0-16H240A8,8,0,0,1,248,208ZM16.3,98.18a8,8,0,0,1,3.51-9l104-64a8,8,0,0,1,8.38,0l104,64A8,8,0,0,1,232,104H208v64h16a8,8,0,0,1,0,16H32a8,8,0,0,1,0-16H48V104H24A8,8,0,0,1,16.3,98.18ZM144,160a8,8,0,0,0,16,0V112a8,8,0,0,0-16,0Zm-48,0a8,8,0,0,0,16,0V112a8,8,0,0,0-16,0Z"></path></svg><span class="{{L.tabs.text}}"><span>{{pins.proposers.label}}</span><small>{{pins.proposers.hint}}</small></span></button>
+      <button class="{{L.tabs.tab}}" onClick="{{pins.gap.pick}}" aria-pressed="{{pins.gap.on}}" style="background: {{pins.gap.color}}; color: {{pins.gap.ink}}; --tint: {{pins.gap.color}}; --deep: {{pins.gap.deep}}"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M232,208a8,8,0,0,1-8,8H32a8,8,0,0,1,0-16h8V136a8,8,0,0,1,8-8H72a8,8,0,0,1,8,8v64H96V88a8,8,0,0,1,8-8h32a8,8,0,0,1,8,8V200h16V40a8,8,0,0,1,8-8h40a8,8,0,0,1,8,8V200h8A8,8,0,0,1,232,208Z"></path></svg><span class="{{L.tabs.text}}"><span>{{pins.gap.label}}</span><small>{{pins.gap.hint}}</small></span></button>
+      <button class="{{L.tabs.tab}}" onClick="{{pins.live.pick}}" aria-pressed="{{pins.live.on}}" style="background: {{pins.live.color}}; color: {{pins.live.ink}}; --tint: {{pins.live.color}}; --deep: {{pins.live.deep}}"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M168,128a40,40,0,1,1-40-40A40,40,0,0,1,168,128Zm40,0a79.74,79.74,0,0,0-20.37-53.33,8,8,0,1,0-11.92,10.67,64,64,0,0,1,0,85.33,8,8,0,0,0,11.92,10.67A79.79,79.79,0,0,0,208,128ZM80.29,85.34A8,8,0,1,0,68.37,74.67a79.94,79.94,0,0,0,0,106.67,8,8,0,0,0,11.92-10.67,63.95,63.95,0,0,1,0-85.33Zm158.28-4A119.48,119.48,0,0,0,213.71,44a8,8,0,1,0-11.42,11.2,103.9,103.9,0,0,1,0,145.56A8,8,0,1,0,213.71,212,120.12,120.12,0,0,0,238.57,81.29ZM32.17,168.48A103.9,103.9,0,0,1,53.71,55.22,8,8,0,1,0,42.29,44a119.87,119.87,0,0,0,0,168,8,8,0,1,0,11.42-11.2A103.61,103.61,0,0,1,32.17,168.48Z"></path></svg><span class="{{L.tabs.text}}"><span>{{pins.live.label}}</span><small>{{pins.live.hint}}</small></span></button>
+      <button class="{{L.tabs.tab}}" onClick="{{pins.map.pick}}" aria-pressed="{{pins.map.on}}" style="background: {{pins.map.color}}; color: {{pins.map.ink}}; --tint: {{pins.map.color}}; --deep: {{pins.map.deep}}"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M128,16a88.1,88.1,0,0,0-88,88c0,75.3,80,132.17,83.41,134.55a8,8,0,0,0,9.18,0C136,236.17,216,179.3,216,104A88.1,88.1,0,0,0,128,16Zm0,56a32,32,0,1,1-32,32A32,32,0,0,1,128,72Z"></path></svg><span class="{{L.tabs.text}}"><span>{{pins.map.label}}</span><small>{{pins.map.hint}}</small></span></button>
+      <button class="{{L.tabs.all}}" onClick="{{pins.all.pick}}" aria-pressed="{{pins.all.on}}" style="background: {{pins.all.color}}; color: {{pins.all.ink}}; --tint: {{pins.all.color}}; --deep: {{pins.all.deep}}"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M232,48H168a32,32,0,0,0-32,32v87.73a8.17,8.17,0,0,1-7.47,8.25,8,8,0,0,1-8.53-8V80A32,32,0,0,0,88,48H24a8,8,0,0,0-8,8V200a8,8,0,0,0,8,8H96a24,24,0,0,1,24,23.94,7.9,7.9,0,0,0,5.12,7.55A8,8,0,0,0,136,232a24,24,0,0,1,24-24h72a8,8,0,0,0,8-8V56A8,8,0,0,0,232,48ZM208,168H168.27a8.17,8.17,0,0,1-8.25-7.47,8,8,0,0,1,8-8.53h39.73a8.17,8.17,0,0,1,8.25,7.47A8,8,0,0,1,208,168Zm0-32H168.27a8.17,8.17,0,0,1-8.25-7.47,8,8,0,0,1,8-8.53h39.73a8.17,8.17,0,0,1,8.25,7.47A8,8,0,0,1,208,136Zm0-32H168.27A8.17,8.17,0,0,1,160,96.53,8,8,0,0,1,168,88h39.73A8.17,8.17,0,0,1,216,95.47,8,8,0,0,1,208,104Z"></path></svg><span class="{{L.tabs.text}}"><span>{{pins.all.label}}</span><small>{{pins.all.hint}}</small></span></button>
+    </div></nav>
+      <section style="display: grid; grid-template-rows: {{report.rows}}; visibility: {{report.seen}}; transition: grid-template-rows .46s cubic-bezier(.3,.7,.2,1), visibility .46s">
+        <div style="min-height: 0; overflow: hidden; margin: {{L.fold.margin}}; padding: {{L.fold.pad}}"><div style="opacity: {{report.fade}}; transform: {{report.shift}}; transition: {{report.move}}">
+          <div style="padding: {{L.reportHead}}; display: flex; justify-content: space-between; align-items: center; gap: 20px"><span style="display: flex; flex-direction: column; gap: 4px"><h3 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--t-figure); line-height: 1.2">הדוח המלא</h3><span style="font-size: var(--t-body); color: var(--tr-ink-2, #4b4945)">כל הפרקים בעמוד אחד, מהתקציר ועד המפה.</span></span><button onClick="{{report.close}}" style="all: unset; cursor: pointer; flex: none; padding: 13px 24px; border-radius: 999px; border: 1.5px solid var(--tr-ink, #191816); font-weight: 700; font-size: var(--t-meta)">חזרה לתקציר</button></div>
+        </div></div>
+      </section>
+      <section style="display: grid; grid-template-rows: {{sec.brief.rows}}; visibility: {{sec.brief.seen}}; transition: grid-template-rows .46s cubic-bezier(.3,.7,.2,1), visibility .46s">
+        <div style="min-height: 0; overflow: hidden; margin: {{L.fold.margin}}; padding: {{L.fold.pad}}"><div style="opacity: {{sec.brief.fade}}; transform: {{sec.brief.shift}}; transition: {{sec.brief.move}}">
+          <div style="background: {{sec.brief.panel}}; border-radius: {{L.chapter.radius}}; padding: {{sec.brief.pad}}; margin: {{sec.brief.gap}}"><section ref="{{stageRef}}" aria-label="תדריך על ההצעה" style="display: flex; flex-direction: column; gap: 26px">
+        <div style="display: flex; align-items: center; gap: 16px">
+          <button onClick="{{talk.toggle}}" aria-label="{{talk.toggleLabel}}" style="all: unset; cursor: pointer; flex: none; box-sizing: border-box; display: grid; place-items: center; border-radius: 999px; width: 56px; height: 56px; background: var(--tr-ink, #191816); color: var(--tr-white, #ffffff)"><sc-if value="{{talk.on}}" hint-placeholder-val="{{true}}"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z"></path></svg></sc-if><sc-if value="{{talk.off}}" hint-placeholder-val="{{false}}"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z"></path></svg></sc-if></button>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-heading); line-height: 1.3">התדריך שלכם</span><span style="font-size: var(--t-meta); color: var(--tr-ink-2, #4b4945)">{{talk.status}}</span></span>
+        </div>
+        <div style="display: grid; grid-template-columns: {{talk.columns}}; gap: {{L.talk.gap}}; align-items: start; min-height: {{L.talk.min}}">
+          <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 16px">
+            <p aria-live="polite" style="margin: 0; max-width: 620px; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-figure); line-height: 1.3; letter-spacing: -.3px"><sc-for list="{{talk.words}}" as="w" hint-placeholder-count="8"><span style="display: inline-block; color: {{w.tone}}; animation: {{w.anim}}">{{w.text}}</span></sc-for></p>
+            <sc-if value="{{talk.leads}}" hint-placeholder-val="{{false}}"><button onClick="{{talk.more}}" style="all: unset; cursor: pointer; padding: {{L.tap.more}}; font-weight: 700; font-size: var(--t-meta); text-decoration: underline; text-underline-offset: 4px">{{talk.moreLabel}}</button></sc-if>
+          </div>
+          <sc-if value="{{talk.hasFigure}}" hint-placeholder-val="{{true}}"><div style="min-height: {{L.talk.figure}}; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 12px">
+            <sc-if value="{{talk.isBars}}" hint-placeholder-val="{{true}}">
+              <div style="display: flex; align-items: flex-end; gap: 20px; height: {{L.talk.bars}}; border-bottom: 1.5px solid color-mix(in oklab, var(--tr-ink, #191816) 28%, transparent)"><sc-for list="{{talk.items}}" as="v" hint-placeholder-count="3"><div style="flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 7px"><span style="font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-body); white-space: nowrap; animation: {{v.say}}">{{v.big}}</span><span style="width: 100%; max-width: 88px; height: {{v.h}}; border-radius: 4px 4px 0 0; background: {{v.fill}}; transform-origin: bottom; animation: {{v.rise}}"></span></div></sc-for></div>
+              <div style="display: flex; gap: 20px"><sc-for list="{{talk.items}}" as="v" hint-placeholder-count="3"><span style="flex: 1; min-width: 0; font-size: var(--t-note); line-height: 1.3; text-align: center; color: var(--tr-ink-2, #4b4945)">{{v.text}}</span></sc-for></div>
+            </sc-if>
+            <sc-if value="{{talk.isRows}}" hint-placeholder-val="{{false}}">
+              <div style="display: flex; flex-direction: column; gap: 12px"><sc-for list="{{talk.items}}" as="v" hint-placeholder-count="4"><div style="display: flex; align-items: flex-start; gap: 13px; animation: {{v.say}}"><span style="flex: none; min-width: 12px; margin-top: 7px; height: 12px; border-radius: 999px; background: {{v.fill}}"></span><span style="display: flex; flex-direction: column; line-height: 1.4"><span style="font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-body)">{{v.big}}</span><span style="font-size: var(--t-meta); color: var(--tr-ink-2, #4b4945)">{{v.text}}</span></span></div></sc-for></div>
+            </sc-if>
+          </div></sc-if>
+        </div>
+        <div style="display: grid; grid-template-columns: {{L.talk.stepCols}}; gap: {{L.talk.steps}}; align-items: start; padding-top: 4px">
+          <div style="display: flex; gap: 8px"><sc-for list="{{talk.steps}}" as="t" hint-placeholder-count="5"><button onClick="{{t.pick}}" aria-current="{{t.on}}" style="all: unset; cursor: pointer; flex: 1; min-width: 0; padding: {{L.talk.stepPad}}; display: flex; flex-direction: column; gap: 10px"><span style="display: block; height: 4px; border-radius: 999px; background: color-mix(in oklab, var(--tr-ink, #191816) 14%, transparent); overflow: hidden"><span style="display: block; height: 4px; border-radius: 999px; background: var(--tr-ink, #191816); opacity: {{t.shown}}; transform-origin: right; animation: {{t.run}}"></span></span><span style="display: {{L.talk.stepLabel}}; font-size: var(--t-note); line-height: 1.3; font-weight: {{t.weight}}; color: {{t.ink}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.label}}</span></button></sc-for></div>
+          <div style="display: flex; gap: 8px"><button onClick="{{talk.back}}" aria-label="לשלב הקודם" style="all: unset; cursor: pointer; flex: none; box-sizing: border-box; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; border: 1px solid color-mix(in oklab, var(--tr-ink, #191816) 22%, transparent)"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M184.49,136.49l-80,80a12,12,0,0,1-17-17L159,128,87.51,56.49a12,12,0,1,1,17-17l80,80A12,12,0,0,1,184.49,136.49Z"></path></svg></button><button onClick="{{talk.next}}" aria-label="לשלב הבא" style="all: unset; cursor: pointer; flex: none; box-sizing: border-box; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; border: 1px solid color-mix(in oklab, var(--tr-ink, #191816) 22%, transparent)"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M168.49,199.51a12,12,0,0,1-17,17l-80-80a12,12,0,0,1,0-17l80-80a12,12,0,0,1,17,17L97,128Z"></path></svg></button></div>
+        </div>
+        <span style="font-size: var(--t-note); color: var(--tr-ink-2, #5c5a56)">הדגמה. את התדריך כתבנו מראש, מהנתונים שבעמוד.</span>
+      </section></div>
+        </div></div>
+      </section>
+      <section ref="{{sec.brief.ref}}" style="display: grid; grid-template-rows: {{sec.brief.rows}}; visibility: {{sec.brief.seen}}; transition: grid-template-rows .46s cubic-bezier(.3,.7,.2,1), visibility .46s">
+        <div style="min-height: 0; overflow: hidden; margin: {{L.fold.margin}}; padding: {{L.fold.pad}}"><div style="opacity: {{sec.brief.fade}}; transform: {{sec.brief.shift}}; transition: {{sec.brief.move}}">
+          <div style="background: {{sec.brief.panel}}; border-radius: {{L.chapter.radius}}; padding: {{sec.brief.pad}}; margin: {{sec.brief.gap}}; display: flex; flex-direction: column; gap: 34px">
+            
+
+<sc-if value="{{hasStory}}" hint-placeholder-val="{{true}}">
+          <div style="display: grid; grid-template-columns: {{L.pair}}; gap: {{L.story}}; align-items: center; padding-top: 32px; border-top: 1px solid color-mix(in oklab, var(--tr-chapter-brief-deep, #7a5600) 22%, transparent)">
+            <div style="display: flex; flex-direction: column; gap: 16px; animation: {{brief.whySay}}">
+              <h4 style="margin: 0; display: flex; align-items: center; gap: 10px; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-heading); line-height: 1.3"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none; color: var(--tr-chapter-brief-deep, #7a5600)"><path d="M240,128v64a8,8,0,0,1-8,8H168a8,8,0,0,1-5.66-13.66L188.69,160,136,107.31l-34.34,34.35a8,8,0,0,1-11.32,0l-72-72A8,8,0,0,1,29.66,58.34L96,124.69l34.34-34.35a8,8,0,0,1,11.32,0L200,148.69l26.34-26.35A8,8,0,0,1,240,128Z"></path></svg>{{brief.why.title}}</h4>
+              <bdi dir="ltr" style="align-self: flex-start; font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--t-title); line-height: 1; letter-spacing: -.8px; color: var(--tr-chapter-brief-deep, #7a5600)">{{brief.drop}}</bdi>
+              <p style="margin: 0; max-width: 460px; font-size: var(--t-body); line-height: 1.55">{{brief.why.text}}</p>
+            </div>
+            <figure style="margin: 0; display: flex; flex-direction: column; gap: 8px">
+              <svg viewBox="0 0 400 220" width="100%" role="img" aria-label="{{brief.slopeAria}}" style="max-width: 460px; overflow: visible">
+                <line x1="40" y1="190" x2="360" y2="190" stroke="color-mix(in oklab, var(--tr-chapter-brief-deep, #7a5600) 22%, transparent)" stroke-width="1.5"></line>
+                <sc-for list="{{brief.slopeTicks}}" as="t" hint-placeholder-count="2"><line x1="{{t.x}}" y1="{{t.y}}" x2="{{t.x}}" y2="190" stroke="color-mix(in oklab, var(--tr-chapter-brief-deep, #7a5600) 22%, transparent)" stroke-width="1.5" stroke-dasharray="3 5"></line></sc-for>
+                <path d="{{brief.slopePath}}" fill="none" stroke="var(--tr-ink, #191816)" stroke-width="4" stroke-linecap="round" pathLength="1" style="stroke-dasharray: 1; animation: {{brief.draw}}"></path>
+                <sc-for list="{{brief.slopeDots}}" as="d" hint-placeholder-count="2"><circle cx="{{d.x}}" cy="{{d.y}}" r="8" fill="{{d.fill}}" stroke="color-mix(in oklab, var(--tr-amber, #fdf0cc) 7%, var(--tr-paper, #fdf0cc))" stroke-width="3" style="animation: {{d.pop}}; transform-box: fill-box; transform-origin: center"></circle><text x="{{d.x}}" y="{{d.labelY}}" text-anchor="middle" style="font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--tr-size-strong, 22px); fill: var(--tr-ink, #191816); animation: {{d.say}}">{{d.value}}</text><text x="{{d.x}}" y="214" text-anchor="middle" style="font-family: Assistant, sans-serif; font-size: var(--tr-size-small, 14px); fill: var(--tr-ink-2, #4b4945)">{{d.year}}</text></sc-for>
+              </svg>
+              <figcaption style="font-size: var(--t-note); color: var(--tr-ink-2, #4b4945)">{{brief.slopeNote}}</figcaption>
+            </figure>
+          </div>
+        </sc-if>
+
+        <div style="display: flex; flex-direction: column; gap: 20px; padding-top: 32px; border-top: 1px solid color-mix(in oklab, var(--tr-chapter-brief-deep, #7a5600) 22%, transparent)">
+          <h4 style="margin: 0; display: flex; align-items: center; gap: 10px; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-heading); line-height: 1.3"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none; color: var(--tr-chapter-brief-deep, #7a5600)"><path d="M239.43,133l-32-80A8,8,0,0,0,200,48a8.27,8.27,0,0,0-1.73.21L136,62V40a8,8,0,0,0-16,0V65.58L54.27,80.21A8,8,0,0,0,48.57,85l-32,80a7.92,7.92,0,0,0-.57,3c0,23.31,24.54,32,40,32s40-8.69,40-32a7.92,7.92,0,0,0-.57-3L66.92,93.77,120,82V208H104a8,8,0,0,0,0,16h48a8,8,0,0,0,0-16H136V78.42L187,67.1,160.57,133a7.92,7.92,0,0,0-.57,3c0,23.31,24.54,32,40,32s40-8.69,40-32A7.92,7.92,0,0,0,239.43,133Zm-160,35H32.62L56,109.54Zm97.24-32L200,77.54,223.38,136Z"></path></svg>שני הצדדים</h4>
+          <div style="display: grid; grid-template-columns: {{L.pair}}">
+            <sc-for list="{{sides}}" as="q" hint-placeholder-count="2"><div style="display: flex; flex-direction: column; gap: 10px; padding: {{q.pad}}; border-left: {{q.edge}}; border-bottom: {{q.under}}; animation: {{q.say}}"><span style="display: inline-flex; align-items: center; gap: 8px; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-meta); color: {{q.tone}}"><svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="{{q.icon}}"></path></svg>{{q.title}}</span><p style="margin: 0; font-size: var(--t-heading); line-height: 1.45">{{q.text}}</p></div></sc-for>
+          </div>
+        </div>
+
+        <sc-if value="{{hasStory}}" hint-placeholder-val="{{true}}">
+          <p style="margin: 0; padding-top: 24px; border-top: 1px solid color-mix(in oklab, var(--tr-chapter-brief-deep, #7a5600) 22%, transparent); display: flex; align-items: flex-start; gap: 10px; font-size: var(--t-body); line-height: 1.55; animation: {{brief.openSay}}"><svg width="22" height="22" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none; color: var(--tr-chapter-brief-deep, #7a5600)"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,168a12,12,0,1,1,12-12A12,12,0,0,1,128,192Zm8-48.72V144a8,8,0,0,1-16,0v-8a8,8,0,0,1,8-8c13.23,0,24-9,24-20s-10.77-20-24-20-24,9-24,20v4a8,8,0,0,1-16,0v-4c0-19.85,17.94-36,40-36s40,16.15,40,36C168,125.38,154.24,139.93,136,143.28Z"></path></svg><span><b style="font-family: Heebo, sans-serif; font-weight: 700">{{brief.open.title}}:</b> {{brief.open.text}}</span></p>
+        </sc-if>
+          </div>
+        </div></div>
+      </section>
+      <section ref="{{sec.history.ref}}" style="display: grid; grid-template-rows: {{sec.history.rows}}; visibility: {{sec.history.seen}}; transition: grid-template-rows .46s cubic-bezier(.3,.7,.2,1), visibility .46s">
+        <div style="min-height: 0; overflow: hidden; margin: {{L.fold.margin}}; padding: {{L.fold.pad}}"><div style="opacity: {{sec.history.fade}}; transform: {{sec.history.shift}}; transition: {{sec.history.move}}">
+          <div style="background: {{sec.history.panel}}; border-radius: {{L.chapter.radius}}; padding: {{sec.history.pad}}; margin: {{sec.history.gap}}; display: flex; flex-direction: column; gap: 34px">
+            <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 14px">
+              <span style="display: {{sec.history.kicker}}; align-items: center; gap: 10px; font-size: var(--t-body); font-weight: 700; color: {{sec.history.deep}}"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M224,128A96,96,0,0,1,62.11,197.82a8,8,0,1,1,11-11.64A80,80,0,1,0,71.43,71.43C67.9,75,64.58,78.51,61.35,82L77.66,98.34A8,8,0,0,1,72,112H32a8,8,0,0,1-8-8V64a8,8,0,0,1,13.66-5.66L50,70.7c3.22-3.49,6.54-7,10.06-10.55A96,96,0,0,1,224,128ZM128,72a8,8,0,0,0-8,8v48a8,8,0,0,0,3.88,6.86l40,24a8,8,0,1,0,8.24-13.72L136,123.47V80A8,8,0,0,0,128,72Z"></path></svg>{{sec.history.name}}</span>
+              <h3 style="margin: 0; max-width: 920px; font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--t-title); line-height: 1.12; letter-spacing: -.8px"><sc-for list="{{sec.history.lead}}" as="w" hint-placeholder-count="8"><span style="display: inline-block; color: {{w.tone}}; animation: {{w.anim}}">{{w.text}}</span></sc-for></h3>
+              <span style="font-size: var(--t-body); line-height: 1.5; color: var(--tr-ink-2, #4b4945)">{{sec.history.sub}}</span>
+            </div>
+
+<sc-if value="{{hasStory}}" hint-placeholder-val="{{true}}">
+<ol style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: {{L.timeline.cols}}; gap: {{L.timeline.gap}}">
+              <sc-for list="{{governments}}" as="g" hint-placeholder-count="4"><li style="animation: {{g.say}}; border-top: 2px solid {{sec.history.color}}; padding: {{L.timeline.pad}}; display: flex; flex-direction: column; gap: 7px"><span aria-hidden="true" style="width: 15px; height: 15px; margin-top: -8.5px; margin-bottom: 8px; border-radius: 999px; background: {{g.dot}}; box-sizing: border-box"></span><span style="font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--t-figure); line-height: 1.1">{{g.year}}</span><span style="font-weight: 700; font-size: var(--t-meta); line-height: 1.3">{{g.gov}}</span><span style="font-size: var(--t-meta); line-height: 1.4; color: var(--tr-ink-2, #4b4945)">{{g.who}}</span><span style="font-size: var(--t-meta); line-height: 1.45">{{g.what}}</span></li></sc-for>
+            </ol>
+</sc-if>
+<sc-if value="{{hasStory}}" hint-placeholder-val="{{true}}">
+<div style="display: grid; grid-template-columns: {{L.pair}}; gap: {{L.pairGap}}">
+            <div style="background: {{L.panel.bg}}; border-radius: {{L.panel.radius}}; border-top: {{L.panel.rule}}; padding: {{L.panel.pad}}; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px"><div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><h4 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-heading); line-height: 1.3">שכר התחלתי למורה ביסודי (₪)</h4><span style="flex: none; font-size: var(--t-note); color: var(--tr-ink-2, #4b4945); white-space: nowrap">נתונים אמיתיים</span></div>
+          <div style="display: flex; align-items: flex-end; gap: 10px; height: 224px">
+            <sc-for list="{{payBars}}" as="x" hint-placeholder-count="6"><div title="{{x.tip}}" style="flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px"><span style="font-weight: 700; font-size: var(--t-meta); white-space: nowrap">{{x.value}}</span><span style="width: 100%; max-width: 64px; height: {{x.h}}; border-radius: 4px 4px 0 0; background: {{x.fill}}; transform-origin: bottom; animation: {{x.rise}}; transition: background .4s ease, height .4s ease"></span><span style="font-size: var(--t-note); line-height: 1.2; color: var(--tr-ink-2, #4b4945); white-space: nowrap">{{x.label}}</span></div></sc-for>
+          </div>
+            </div>
+            <div style="background: {{L.panel.bg}}; border-radius: {{L.panel.radius}}; border-top: {{L.panel.rule}}; padding: {{L.panel.pad}}; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px"><div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><h4 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-heading); line-height: 1.3">מורים חדשים שנכנסו למערכת</h4><span style="flex: none; font-size: var(--t-note); color: var(--tr-ink-2, #4b4945); white-space: nowrap">נתונים אמיתיים</span></div>
+          <div style="display: flex; align-items: flex-end; gap: 10px; height: 224px">
+            <sc-for list="{{teacherBars}}" as="x" hint-placeholder-count="6"><div title="{{x.tip}}" style="flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px"><span style="font-weight: 700; font-size: var(--t-meta); white-space: nowrap">{{x.value}}</span><span style="width: 100%; max-width: 64px; height: {{x.h}}; border-radius: 4px 4px 0 0; background: {{x.fill}}; transform-origin: bottom; animation: {{x.rise}}; transition: background .4s ease, height .4s ease"></span><span style="font-size: var(--t-note); line-height: 1.2; color: var(--tr-ink-2, #4b4945); white-space: nowrap">{{x.label}}</span></div></sc-for>
+          </div>
+            </div>
+          </div>
+</sc-if>
+<sc-if value="{{noStory}}" hint-placeholder-val="{{true}}">
+<p style="margin: 0; border: 2px dashed var(--tr-line-strong, #b9b2a3); border-radius: var(--r-card); padding: 22px 24px; font-size: var(--t-body); line-height: 1.5; color: var(--tr-ink-2, #4b4945)">כשנאסוף אותה, תראו כאן {{whoTried}}, מה עבר ומה נפל.</p>
+</sc-if>
+      <sc-if value="{{hasStory}}" hint-placeholder-val="{{true}}">
+<p style="margin: 0; font-size: var(--t-note); line-height: 1.6; color: var(--tr-ink-2, #4b4945)">מקורות: <sc-for list="{{sources}}" as="u" hint-placeholder-count="5"><a href="{{u.href}}" target="_blank" rel="noopener" style="display: inline-block; margin-left: 14px; padding: {{L.tap.source}}">{{u.label}}</a></sc-for></p>
+</sc-if>
+          </div>
+        </div></div>
+      </section>
+      <section ref="{{sec.impact.ref}}" style="display: grid; grid-template-rows: {{sec.impact.rows}}; visibility: {{sec.impact.seen}}; transition: grid-template-rows .46s cubic-bezier(.3,.7,.2,1), visibility .46s">
+        <div style="min-height: 0; overflow: hidden; margin: {{L.fold.margin}}; padding: {{L.fold.pad}}"><div style="opacity: {{sec.impact.fade}}; transform: {{sec.impact.shift}}; transition: {{sec.impact.move}}">
+          <div style="background: {{sec.impact.panel}}; border-radius: {{L.chapter.radius}}; padding: {{sec.impact.pad}}; margin: {{sec.impact.gap}}; display: flex; flex-direction: column; gap: 34px">
+            <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 14px">
+              <span style="display: {{sec.impact.kicker}}; align-items: center; gap: 10px; font-size: var(--t-body); font-weight: 700; color: {{sec.impact.deep}}"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M164.47,195.63a8,8,0,0,1-6.7,12.37H10.23a8,8,0,0,1-6.7-12.37,95.83,95.83,0,0,1,47.22-37.71,60,60,0,1,1,66.5,0A95.83,95.83,0,0,1,164.47,195.63Zm87.91-.15a95.87,95.87,0,0,0-47.13-37.56A60,60,0,0,0,144.7,54.59a4,4,0,0,0-1.33,6A75.83,75.83,0,0,1,147,150.53a4,4,0,0,0,1.07,5.53,112.32,112.32,0,0,1,29.85,30.83,23.92,23.92,0,0,1,3.65,16.47,4,4,0,0,0,3.95,4.64h60.3a8,8,0,0,0,7.73-5.93A8.22,8.22,0,0,0,252.38,195.48Z"></path></svg>{{sec.impact.name}}</span>
+              <h3 style="margin: 0; max-width: 920px; font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--t-title); line-height: 1.12; letter-spacing: -.8px"><sc-for list="{{sec.impact.lead}}" as="w" hint-placeholder-count="8"><span style="display: inline-block; color: {{w.tone}}; animation: {{w.anim}}">{{w.text}}</span></sc-for></h3>
+              <span style="font-size: var(--t-body); line-height: 1.5; color: var(--tr-ink-2, #4b4945)">{{sec.impact.sub}}</span>
+            </div>
+
+<div style="background: {{L.panel.bg}}; border-radius: {{L.panel.radius}}; border-top: {{L.panel.rule}}; padding: {{L.impact.pad}}; display: grid; grid-template-columns: {{L.impact.cols}}; gap: {{L.impact.gap}}"><sc-for list="{{affected}}" as="a" hint-placeholder-count="4"><div style="animation: {{a.say}}; display: flex; flex-direction: column; gap: 6px"><svg width="32" height="32" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none; margin-bottom: 8px; color: {{sec.impact.deep}}"><path d="{{a.icon}}"></path></svg><span style="font-weight: 700; font-size: var(--t-body)">{{a.who}}</span><sc-if value="{{a.has}}" hint-placeholder-val="{{true}}"><span style="font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--t-figure); line-height: 1.15">{{a.figure}}</span><span style="font-size: var(--t-meta); line-height: 1.45; color: var(--tr-ink-2, #4b4945)">{{a.how}}</span></sc-if></div></sc-for></div>
+          </div>
+        </div></div>
+      </section>
+      <section ref="{{sec.proposers.ref}}" style="display: grid; grid-template-rows: {{sec.proposers.rows}}; visibility: {{sec.proposers.seen}}; transition: grid-template-rows .46s cubic-bezier(.3,.7,.2,1), visibility .46s">
+        <div style="min-height: 0; overflow: hidden; margin: {{L.fold.margin}}; padding: {{L.fold.pad}}"><div style="opacity: {{sec.proposers.fade}}; transform: {{sec.proposers.shift}}; transition: {{sec.proposers.move}}">
+          <div style="background: {{sec.proposers.panel}}; border-radius: {{L.chapter.radius}}; padding: {{sec.proposers.pad}}; margin: {{sec.proposers.gap}}; display: flex; flex-direction: column; gap: 34px">
+            <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 14px">
+              <span style="display: {{sec.proposers.kicker}}; align-items: center; gap: 10px; font-size: var(--t-body); font-weight: 700; color: {{sec.proposers.deep}}"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M248,208a8,8,0,0,1-8,8H16a8,8,0,0,1,0-16H240A8,8,0,0,1,248,208ZM16.3,98.18a8,8,0,0,1,3.51-9l104-64a8,8,0,0,1,8.38,0l104,64A8,8,0,0,1,232,104H208v64h16a8,8,0,0,1,0,16H32a8,8,0,0,1,0-16H48V104H24A8,8,0,0,1,16.3,98.18ZM144,160a8,8,0,0,0,16,0V112a8,8,0,0,0-16,0Zm-48,0a8,8,0,0,0,16,0V112a8,8,0,0,0-16,0Z"></path></svg>{{sec.proposers.name}}</span>
+              <h3 style="margin: 0; max-width: 920px; font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--t-title); line-height: 1.12; letter-spacing: -.8px"><sc-for list="{{sec.proposers.lead}}" as="w" hint-placeholder-count="8"><span style="display: inline-block; color: {{w.tone}}; animation: {{w.anim}}">{{w.text}}</span></sc-for></h3>
+              <span style="font-size: var(--t-body); line-height: 1.5; color: var(--tr-ink-2, #4b4945)">{{sec.proposers.sub}}</span>
+            </div>
+
+<div style="display: grid; grid-template-columns: {{L.proposers.cols}}; gap: {{L.proposers.gap}}"><sc-for list="{{proposers}}" as="p" hint-placeholder-count="3"><div style="background: {{L.panel.bg}}; border-radius: {{L.panel.radius}}; border-top: {{L.panel.rule}}; padding: {{L.panel.pad}}; box-sizing: border-box; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; align-items: center"><span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 999px; border: 2px dashed var(--tr-ink-2, #4b4945); box-sizing: border-box; display: grid; place-items: center"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M230.93,220a8,8,0,0,1-6.93,4H32a8,8,0,0,1-6.92-12c15.23-26.33,38.7-45.21,66.09-54.16a72,72,0,1,1,73.66,0c27.39,8.95,50.86,27.83,66.09,54.16A8,8,0,0,1,230.93,220Z"></path></svg></span><span style="display: flex; flex-direction: column"><span style="font-weight: 700; font-size: var(--t-meta)">{{p.name}}</span><span style="font-size: var(--t-meta); color: var(--tr-ink-2, #4b4945)">{{p.role}}</span></span></div></sc-for></div>
+          </div>
+        </div></div>
+      </section>
+      <section style="display: grid; grid-template-rows: {{report.rows}}; visibility: {{report.seen}}; transition: grid-template-rows .46s cubic-bezier(.3,.7,.2,1), visibility .46s">
+        <div style="min-height: 0; overflow: hidden; margin: {{L.fold.margin}}; padding: {{L.fold.pad}}"><div style="opacity: {{report.fade}}; transform: {{report.shift}}; transition: {{report.move}}">
+          <div style="padding: {{L.statsPad}}"><div style="display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-family: Heebo, sans-serif; font-weight: var(--tr-weight-heavy, 800); font-size: var(--tr-size-headline, var(--t-title)); line-height: var(--tr-leading-headline, 1.1); letter-spacing: var(--tr-track-headline, normal); text-wrap: balance">סטטיסטיקת ההצבעות ובזמן אמת</h2>
+          <span style="display: inline-flex; align-items: center; gap: 9px; font-size: var(--t-body); color: var(--tr-ink-2, #4b4945)"><span style="width: 10px; height: 10px; border-radius: 999px; background: var(--tr-brand, #e0301e); animation: {{liveBeat}}"></span><span><b style="color: var(--tr-ink, #191816)">{{b.votersText}}</b> כבר הצביעו, והמספר מתעדכן תוך כדי</span></span>
+        </div></div>
+        </div></div>
+      </section>
+      <section ref="{{sec.gap.ref}}" style="display: grid; grid-template-rows: {{sec.gap.rows}}; visibility: {{sec.gap.seen}}; transition: grid-template-rows .46s cubic-bezier(.3,.7,.2,1), visibility .46s">
+        <div style="min-height: 0; overflow: hidden; margin: {{L.fold.margin}}; padding: {{L.fold.pad}}"><div style="opacity: {{sec.gap.fade}}; transform: {{sec.gap.shift}}; transition: {{sec.gap.move}}">
+          <div style="background: {{sec.gap.panel}}; border-radius: {{L.chapter.radius}}; padding: {{sec.gap.pad}}; margin: {{sec.gap.gap}}; display: flex; flex-direction: column; gap: 34px">
+            <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 14px">
+              <span style="display: {{sec.gap.kicker}}; align-items: center; gap: 10px; font-size: var(--t-body); font-weight: 700; color: {{sec.gap.deep}}"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M232,208a8,8,0,0,1-8,8H32a8,8,0,0,1,0-16h8V136a8,8,0,0,1,8-8H72a8,8,0,0,1,8,8v64H96V88a8,8,0,0,1,8-8h32a8,8,0,0,1,8,8V200h16V40a8,8,0,0,1,8-8h40a8,8,0,0,1,8,8V200h8A8,8,0,0,1,232,208Z"></path></svg>{{sec.gap.name}}</span>
+              <h3 style="margin: 0; max-width: 920px; font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--t-title); line-height: 1.12; letter-spacing: -.8px"><sc-for list="{{sec.gap.lead}}" as="w" hint-placeholder-count="8"><span style="display: inline-block; color: {{w.tone}}; animation: {{w.anim}}">{{w.text}}</span></sc-for></h3>
+              <span style="font-size: var(--t-body); line-height: 1.5; color: var(--tr-ink-2, #4b4945)">{{sec.gap.sub}}</span>
+            </div>
+
+<div style="display: grid; grid-template-columns: {{L.pair}}; gap: {{L.pairGap}}; align-items: start">
+          <sc-for list="{{chambers}}" as="c" hint-placeholder-count="2">
+            <figure style="margin: 0; background: {{L.panel.bg}}; border-radius: {{L.panel.radius}}; border-top: {{L.panel.rule}}; padding: {{L.panel.pad}}; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px">
+              <figcaption style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px">
+                <span style="font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-heading); line-height: 1.3">{{c.label}}</span>
+                <span style="font-size: var(--t-meta); line-height: 1.3; color: var(--tr-ink-2, #4b4945)">{{c.note}}</span>
+              </figcaption>
+              <svg viewBox="0 0 420 218" width="100%" role="img" aria-label="{{c.aria}}" style="display: block; overflow: visible">
+                <sc-for list="{{c.seats}}" as="p" hint-placeholder-count="120"><circle cx="{{p.x}}" cy="{{p.y}}" r="{{p.r}}" fill="{{p.fill}}" opacity="{{c.dim}}" style="transition: fill .4s ease {{p.wait}}; animation: {{p.anim}}"></circle></sc-for>
+                <text x="210" y="{{c.markY}}" text-anchor="middle" fill="{{c.markInk}}" font-family="Heebo, sans-serif" font-weight="900" font-size="{{c.markSize}}">{{c.mark}}</text>
+                <text x="210" y="204" text-anchor="middle" fill="{{c.noteInk}}" font-family="Heebo, sans-serif" font-weight="{{c.noteWeight}}" font-size="{{c.noteSize}}">{{c.markNote}}</text>
+              </svg>
+              <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; font-size: var(--t-meta); min-height: 24px">
+                <sc-for list="{{c.legend}}" as="r" hint-placeholder-count="3"><span style="display: inline-flex; align-items: center; gap: 7px"><span style="width: 10px; height: 10px; border-radius: 999px; background: {{r.tone}}"></span>{{r.label}} <span style="font-weight: 700">{{r.value}}</span></span></sc-for>
+              </div>
+            </figure>
+          </sc-for>
+        </div>
+<sc-if value="{{national}}" hint-placeholder-val="{{true}}">
+<div style="background: {{L.panel.bg}}; border-radius: {{L.panel.radius}}; border-top: {{L.panel.rule}}; padding: {{L.panel.pad}}; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px"><h4 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-heading); line-height: 1.3">איך הצביעה כל סיעה</h4>
+<div style="display: grid; grid-template-columns: {{L.pair}}; gap: 10px 48px"><sc-for list="{{factions}}" as="f" hint-placeholder-count="8"><div title="{{f.tip}}" style="display: grid; grid-template-columns: 74px minmax(0, 1fr) 30px; gap: 12px; align-items: center; font-size: var(--t-meta)"><span>{{f.name}}</span><span style="display: flex; gap: 2px; height: 14px"><sc-for list="{{f.parts}}" as="q" hint-placeholder-count="2"><span style="width: {{q.w}}; height: 14px; border-radius: 4px; background: {{q.fill}}; transition: background .4s ease"></span></sc-for></span><span style="font-weight: 700; text-align: left">{{f.size}}</span></div></sc-for></div>
+<span style="font-size: var(--t-meta); line-height: 1.45; color: var(--tr-ink-2, #4b4945)">{{factionNote}}</span></div>
+</sc-if>
+          </div>
+        </div></div>
+      </section>
+      <section ref="{{sec.live.ref}}" style="display: grid; grid-template-rows: {{sec.live.rows}}; visibility: {{sec.live.seen}}; transition: grid-template-rows .46s cubic-bezier(.3,.7,.2,1), visibility .46s">
+        <div style="min-height: 0; overflow: hidden; margin: {{L.fold.margin}}; padding: {{L.fold.pad}}"><div style="opacity: {{sec.live.fade}}; transform: {{sec.live.shift}}; transition: {{sec.live.move}}">
+          <div style="background: {{sec.live.panel}}; border-radius: {{L.chapter.radius}}; padding: {{sec.live.pad}}; margin: {{sec.live.gap}}; display: flex; flex-direction: column; gap: 34px">
+            <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 14px">
+              <span style="display: {{sec.live.kicker}}; align-items: center; gap: 10px; font-size: var(--t-body); font-weight: 700; color: {{sec.live.deep}}"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M168,128a40,40,0,1,1-40-40A40,40,0,0,1,168,128Zm40,0a79.74,79.74,0,0,0-20.37-53.33,8,8,0,1,0-11.92,10.67,64,64,0,0,1,0,85.33,8,8,0,0,0,11.92,10.67A79.79,79.79,0,0,0,208,128ZM80.29,85.34A8,8,0,1,0,68.37,74.67a79.94,79.94,0,0,0,0,106.67,8,8,0,0,0,11.92-10.67,63.95,63.95,0,0,1,0-85.33Zm158.28-4A119.48,119.48,0,0,0,213.71,44a8,8,0,1,0-11.42,11.2,103.9,103.9,0,0,1,0,145.56A8,8,0,1,0,213.71,212,120.12,120.12,0,0,0,238.57,81.29ZM32.17,168.48A103.9,103.9,0,0,1,53.71,55.22,8,8,0,1,0,42.29,44a119.87,119.87,0,0,0,0,168,8,8,0,1,0,11.42-11.2A103.61,103.61,0,0,1,32.17,168.48Z"></path></svg>{{sec.live.name}}</span>
+              <h3 style="margin: 0; max-width: 920px; font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--t-title); line-height: 1.12; letter-spacing: -.8px"><sc-for list="{{sec.live.lead}}" as="w" hint-placeholder-count="8"><span style="display: inline-block; color: {{w.tone}}; animation: {{w.anim}}">{{w.text}}</span></sc-for></h3>
+              <span style="font-size: var(--t-body); line-height: 1.5; color: var(--tr-ink-2, #4b4945)">{{sec.live.sub}}</span>
+            </div>
+
+<div style="display: grid; grid-template-columns: {{L.pair}}; gap: {{L.pairGap}}; align-items: stretch">
+          <div style="background: {{L.panel.bg}}; border-radius: {{L.panel.radius}}; border-top: {{L.panel.rule}}; padding: {{L.panel.pad}}; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+              <span style="font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-heading)">התמיכה ב־2 השעות האחרונות</span>
+              <span style="font-size: var(--t-note); color: var(--tr-ink-2, #4b4945)">נתוני הדגמה</span>
+            </div>
+            <svg viewBox="0 0 440 150" width="100%" aria-hidden="true" style="display: block; overflow: visible"><path d="M0 148H440" stroke="var(--tr-line-strong, #b9b4aa)" stroke-dasharray="2 3"></path><polyline points="{{trend}}" fill="none" stroke="{{trendTone}}" stroke-width="2.5" stroke-linejoin="round" style="transition: stroke .35s ease"></polyline><circle cx="{{trendX}}" cy="{{trendY}}" r="4" fill="{{trendTone}}" style="animation: ping 1.8s ease-out infinite"></circle><circle cx="{{trendX}}" cy="{{trendY}}" r="5" fill="{{trendTone}}"></circle></svg>
+          </div>
+          <div style="background: {{L.panel.bg}}; border-radius: {{L.panel.radius}}; border-top: {{L.panel.rule}}; padding: {{L.panel.pad}}; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span style="display: inline-flex; align-items: center; gap: 8px; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-heading)"><span style="width: 9px; height: 9px; border-radius: 999px; background: var(--tr-brand, #e0301e); animation: {{liveBeat}}"></span>קולות נכנסים להצבעה הזו</span><button onClick="{{toggleLive}}" style="all: unset; cursor: pointer; padding: {{L.tap.live}}; font-size: var(--t-meta); font-weight: 700; text-decoration: underline; text-underline-offset: 4px">{{liveLabel}}</button></div>
+            <sc-for list="{{arrivals}}" as="a" hint-placeholder-count="4">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid color-mix(in oklab, var(--tr-ink, #191816) 16%, transparent); font-size: var(--t-meta); animation: {{a.anim}}"><span style="font-weight: {{a.weight}}">{{a.who}}</span><span style="font-size: var(--t-note); color: {{a.whenInk}}; font-weight: {{a.weight}}">{{a.when}}</span></div>
+            </sc-for>
+          </div>
+      </div>
+          </div>
+        </div></div>
+      </section>
+      <section ref="{{sec.map.ref}}" style="display: grid; grid-template-rows: {{sec.map.rows}}; visibility: {{sec.map.seen}}; transition: grid-template-rows .46s cubic-bezier(.3,.7,.2,1), visibility .46s">
+        <div style="min-height: 0; overflow: hidden; margin: {{L.fold.margin}}; padding: {{L.fold.pad}}"><div style="opacity: {{sec.map.fade}}; transform: {{sec.map.shift}}; transition: {{sec.map.move}}">
+          <div style="background: {{sec.map.panel}}; border-radius: {{L.chapter.radius}}; padding: {{sec.map.pad}}; margin: {{sec.map.gap}}; display: flex; flex-direction: column; gap: 34px">
+            <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 14px">
+              <span style="display: {{sec.map.kicker}}; align-items: center; gap: 10px; font-size: var(--t-body); font-weight: 700; color: {{sec.map.deep}}"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M128,16a88.1,88.1,0,0,0-88,88c0,75.3,80,132.17,83.41,134.55a8,8,0,0,0,9.18,0C136,236.17,216,179.3,216,104A88.1,88.1,0,0,0,128,16Zm0,56a32,32,0,1,1-32,32A32,32,0,0,1,128,72Z"></path></svg>{{sec.map.name}}</span>
+              <h3 style="margin: 0; max-width: 920px; font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--t-title); line-height: 1.12; letter-spacing: -.8px"><sc-for list="{{sec.map.lead}}" as="w" hint-placeholder-count="8"><span style="display: inline-block; color: {{w.tone}}; animation: {{w.anim}}">{{w.text}}</span></sc-for></h3>
+              <span style="font-size: var(--t-body); line-height: 1.5; color: var(--tr-ink-2, #4b4945)">{{sec.map.sub}}</span>
+            </div>
+
+<div style="display: grid; grid-template-columns: {{L.pair}}; gap: {{L.map.gap}}; align-items: start">
+          <svg viewBox="0 0 480 700" width="100%" role="img" aria-label="{{mapTitle}}" style="display: block; border-radius: var(--r-card); background: var(--tr-stone-2, #efebe2)">
+            <path d="{{seaPath}}" fill="color-mix(in oklab, var(--tr-blue, #d9e6f2) 15%, var(--tr-paper, #d9e6f2))"></path>
+            <path d="{{lakesPath}}" fill="color-mix(in oklab, var(--tr-blue, #d9e6f2) 15%, var(--tr-paper, #d9e6f2))"></path>
+            <text x="92" y="200" text-anchor="middle" fill="var(--tr-blue, #5d7893)" font-family="Assistant, sans-serif" font-size="16">הים התיכון</text>
+            <sc-if value="{{showEilat}}" hint-placeholder-val="{{true}}"><rect x="14" y="618" width="136" height="68" rx="14" fill="var(--tr-white, #ffffff)" stroke="var(--tr-ink-2, #4b4945)" stroke-dasharray="3 3"></rect></sc-if>
+            <sc-for list="{{bubbles}}" as="m" hint-placeholder-count="30">
+              <g onClick="{{m.pick}}" style="cursor: pointer">
+                <title>{{m.tip}}</title>
+                <sc-if value="{{m.ping}}" hint-placeholder-val="{{false}}"><circle cx="{{m.x}}" cy="{{m.y}}" r="{{m.r}}" fill="none" stroke="var(--tr-chapter-map, #0b7285)" stroke-width="3" style="transform-box: fill-box; transform-origin: center; animation: spread 1.8s ease-out infinite"></circle></sc-if>
+                <circle cx="{{m.x}}" cy="{{m.y}}" r="{{m.r}}" fill="{{m.fill}}" fill-opacity="{{m.fade}}" stroke="{{m.stroke}}" stroke-width="1.5" style="transition: fill .4s ease"></circle>
+              </g>
+            </sc-for>
+            <sc-for list="{{bubbles}}" as="m" hint-placeholder-count="30"><text x="{{m.tx}}" y="{{m.ty}}" text-anchor="{{m.anchor}}" fill="var(--tr-ink, #191816)" stroke="var(--tr-white, #ffffff)" stroke-width="3" stroke-opacity=".75" paint-order="stroke" font-family="Assistant, sans-serif" font-weight="{{m.weight}}" font-size="15" style="direction: ltr; pointer-events: none">{{m.name}}</text></sc-for>
+          </svg>
+          <div style="display: flex; flex-direction: column; gap: 28px">
+            <div style="background: {{L.panel.bg}}; border-radius: {{L.panel.radius}}; border-top: {{L.panel.rule}}; padding: {{L.map.spot}}; display: flex; flex-direction: column; gap: 4px">
+              <span style="font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-heading)">{{spotName}}</span>
+              <span style="font-family: Heebo, sans-serif; font-weight: 800; font-size: var(--t-figure); line-height: 1.15">{{spotVotes}} <span style="font-size: var(--t-heading)">קולות</span></span>
+              <span style="font-size: var(--t-meta); color: var(--tr-ink-2, #4b4945)">{{spotLine}}</span>
+            </div>
+            <sc-if value="{{national}}" hint-placeholder-val="{{true}}">
+              <div style="display: flex; flex-direction: column; gap: 18px">
+                <sc-for list="{{regions}}" as="g" hint-placeholder-count="6">
+                  <div style="display: flex; flex-direction: column; gap: 7px">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: var(--t-meta)"><span style="font-weight: 700">{{g.name}} <span style="font-weight: 400; font-size: var(--t-note); color: var(--tr-ink-2, #4b4945)">{{g.votes}}</span></span><span style="font-weight: 700">{{g.value}}</span></div>
+                    <div style="height: 12px; border-radius: 4px; background: color-mix(in oklab, var(--tr-ink, #191816) 8%, transparent)"><div style="width: {{g.w}}; height: 12px; border-radius: 4px; background: {{g.fill}}; transition: width .5s ease, background .4s ease"></div></div>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+            <sc-if value="{{local}}" hint-placeholder-val="{{false}}">
+              <div style="display: flex; flex-direction: column">
+                <sc-for list="{{townRows}}" as="t" hint-placeholder-count="12"><button onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="all: unset; cursor: pointer; box-sizing: border-box; width: 100%; padding: {{L.map.row}}; border-radius: var(--r-small); background: {{t.bg}}; color: {{t.ink}}; display: flex; gap: 12px; align-items: baseline; font-size: var(--t-meta)"><span style="flex: none; width: 92px; font-weight: 700">{{t.name}}</span><span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.title}}</span></button></sc-for>
+              </div>
+            </sc-if>
+            <span style="font-size: var(--t-meta); line-height: 1.5; color: var(--tr-ink-2, #4b4945)">{{mapNote}}</span>
+          </div>
+        </div>
+<div style="display: grid; grid-template-columns: {{L.pair}}; gap: {{L.pairGap}}">
+          <div style="background: {{L.panel.bg}}; border-radius: {{L.panel.radius}}; border-top: {{L.panel.rule}}; padding: {{L.panel.pad}}; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px"><div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><h4 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-heading); line-height: 1.3">{{ageTitle}}</h4><span style="flex: none; font-size: var(--t-note); color: var(--tr-ink-2, #4b4945); white-space: nowrap">נתוני הדגמה</span></div>
+          <div style="display: flex; align-items: flex-end; gap: 10px; height: 184px">
+            <sc-for list="{{ageBars}}" as="x" hint-placeholder-count="6"><div title="{{x.tip}}" style="flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px"><span style="font-weight: 700; font-size: var(--t-meta); white-space: nowrap">{{x.value}}</span><span style="width: 100%; max-width: 64px; height: {{x.h}}; border-radius: 4px 4px 0 0; background: {{x.fill}}; transform-origin: bottom; animation: {{x.rise}}; transition: background .4s ease, height .4s ease"></span><span style="font-size: var(--t-note); line-height: 1.2; color: var(--tr-ink-2, #4b4945); white-space: nowrap">{{x.label}}</span></div></sc-for>
+          </div>
+          </div>
+          <div style="background: {{L.panel.bg}}; border-radius: {{L.panel.radius}}; border-top: {{L.panel.rule}}; padding: {{L.panel.pad}}; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px"><div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><h4 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-heading); line-height: 1.3">קולות ביום, בשבוע האחרון</h4><span style="flex: none; font-size: var(--t-note); color: var(--tr-ink-2, #4b4945); white-space: nowrap">נתוני הדגמה</span></div>
+          <div style="display: flex; align-items: flex-end; gap: 10px; height: 184px">
+            <sc-for list="{{dayBars}}" as="x" hint-placeholder-count="6"><div title="{{x.tip}}" style="flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px"><span style="font-weight: 700; font-size: var(--t-meta); white-space: nowrap">{{x.value}}</span><span style="width: 100%; max-width: 64px; height: {{x.h}}; border-radius: 4px 4px 0 0; background: {{x.fill}}; transform-origin: bottom; animation: {{x.rise}}; transition: background .4s ease, height .4s ease"></span><span style="font-size: var(--t-note); line-height: 1.2; color: var(--tr-ink-2, #4b4945); white-space: nowrap">{{x.label}}</span></div></sc-for>
+          </div>
+          </div>
+        </div>
+          </div>
+        </div></div>
+      </section>
+      <div style="margin-top: auto; padding: {{L.footer}}; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px"><button onClick="{{nextTab.pick}}" style="all: unset; cursor: pointer; padding: 16px 28px; border-radius: 999px; background: {{nextTab.color}}; color: {{nextTab.ink}}; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-body)"><span style="display: inline-flex; align-items: center; gap: 10px">{{nextTab.label}}<svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M228,128a12,12,0,0,1-12,12H69l51.52,51.51a12,12,0,0,1-17,17l-72-72a12,12,0,0,1,0-17l72-72a12,12,0,0,1,17,17L69,116H216A12,12,0,0,1,228,128Z"></path></svg></span></button><button onClick="{{nextTab.all}}" style="all: unset; cursor: pointer; padding: {{L.tap.all}}; font-weight: 700; font-size: var(--t-meta); text-decoration: underline; text-underline-offset: 4px">{{nextTab.allLabel}}</button></div>
+      </div>
+    </div>
+    <div style="position: sticky; bottom: 24px; z-index: 5; height: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 24px">
+      <section aria-label="עוזר ההצבעה" onKeyDown="{{barKey}}" style="width: 100%; max-width: {{ask.width}}; box-sizing: border-box; background: var(--tr-white, #ffffff); color: var(--tr-ink, #191816); border-radius: var(--r-panel); border: 1.5px solid {{ask.edge}}; box-shadow: 0 1px 2px color-mix(in oklab, var(--tr-ink, #191816) 10%, transparent), 0 16px 48px color-mix(in oklab, var(--tr-ink, #191816) 20%, transparent); display: flex; flex-direction: column; transition: max-width .38s cubic-bezier(.3,.7,.2,1), border-color .2s ease">
+        <div style="display: grid; grid-template-rows: {{ask.rows}}; visibility: {{ask.seen}}; transition: grid-template-rows .38s cubic-bezier(.3,.7,.2,1), visibility .38s">
+          <div style="min-height: 0; overflow: hidden"><div style="opacity: {{ask.fade}}; transition: opacity .28s ease; display: flex; flex-direction: column">
+            <div style="padding: 18px 28px 0; display: flex; justify-content: space-between; align-items: center; gap: 16px">
+              <span style="font-size: var(--t-meta); color: var(--tr-ink-2, #4b4945)">{{b.title}}</span>
+              <button onClick="{{closeAsk}}" aria-label="סגירת העוזר" style="all: unset; cursor: pointer; flex: none; width: 44px; height: 44px; margin-left: -12px; display: grid; place-items: center; border-radius: 999px; color: var(--tr-ink-2, #4b4945)"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"></path></svg></button>
+            </div>
+            <sc-if value="{{hasChat}}" hint-placeholder-val="{{false}}">
+              <div ref="{{chatRef}}" tabindex="0" aria-label="השאלות והתשובות" aria-live="polite" style="max-height: min(max(180px, calc(100vh - 470px)), 460px); overflow-y: auto; padding: 6px 28px 10px; display: flex; flex-direction: column; gap: 34px">
+                <sc-for list="{{chat}}" as="m" hint-placeholder-count="1">
+                  <article style="display: flex; flex-direction: column; gap: 16px">
+                    <h3 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-heading); line-height: 1.3; text-wrap: balance">{{m.ask}}</h3>
+                    <sc-if value="{{m.waiting}}" hint-placeholder-val="{{false}}">
+                      <span style="display: inline-flex; align-items: center; gap: 10px; font-size: var(--t-meta); color: var(--tr-ink-2, #4b4945)"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 999px; background: var(--tr-amber-bright, #e0a100); animation: beat 1s ease-in-out infinite"></span>מחפש בנתוני ההצבעה</span>
+                    </sc-if>
+                    <sc-if value="{{m.ready}}" hint-placeholder-val="{{true}}">
+                      <div style="display: flex; flex-direction: column; gap: 16px; animation: enterA .35s ease-out">
+                        <div style="display: flex; flex-direction: column; gap: 9px">
+                          <sc-for list="{{m.lines}}" as="l" hint-placeholder-count="2"><p style="margin: 0; font-size: var(--t-body); line-height: 1.6">{{l.head}} <span style="white-space: nowrap">{{l.tail}}<sc-for list="{{l.marks}}" as="k" hint-placeholder-count="1"><span style="display: inline-grid; place-items: center; min-width: 20px; height: 20px; box-sizing: border-box; margin-right: 6px; padding: 0 5px; border-radius: var(--r-small); background: var(--tr-stone-2, #efece5); font-size: var(--t-note); font-weight: 700; line-height: 1; vertical-align: 2px">{{k.n}}</span></sc-for></span></p></sc-for>
+                        </div>
+                        <sc-if value="{{m.hasSources}}" hint-placeholder-val="{{true}}">
+                          <div style="display: flex; flex-direction: column; gap: 9px">
+                            <span style="font-size: var(--t-meta); font-weight: 700; color: var(--tr-ink-2, #4b4945)">מקורות</span>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px">
+                              <sc-for list="{{m.pages}}" as="c" hint-placeholder-count="1"><button onClick="{{c.open}}" style="all: unset; cursor: pointer; box-sizing: border-box; min-height: 60px; padding: 10px 14px; border-radius: var(--r-small); background: var(--tr-mist, #f6f3ec); display: flex; align-items: center; gap: 11px"><span style="flex: none; width: 24px; height: 24px; border-radius: var(--r-small); background: var(--tr-white, #ffffff); display: grid; place-items: center; font-size: var(--t-note); font-weight: 700">{{c.n}}</span><span style="min-width: 0; display: flex; flex-direction: column; line-height: 1.3"><span style="font-size: var(--t-meta); font-weight: 700">{{c.title}}</span><span style="font-size: var(--t-note); color: var(--tr-ink-2, #4b4945)">בעמוד הזה</span></span></button></sc-for>
+                              <sc-for list="{{m.links}}" as="c" hint-placeholder-count="1"><a href="{{c.href}}" target="_blank" rel="noopener" style="box-sizing: border-box; min-height: 60px; padding: 10px 14px; border-radius: var(--r-small); background: var(--tr-mist, #f6f3ec); color: var(--tr-ink, #191816); text-decoration: none; display: flex; align-items: center; gap: 11px"><span style="flex: none; width: 24px; height: 24px; border-radius: var(--r-small); background: var(--tr-white, #ffffff); display: grid; place-items: center; font-size: var(--t-note); font-weight: 700">{{c.n}}</span><span style="min-width: 0; display: flex; flex-direction: column; line-height: 1.3"><span style="font-size: var(--t-meta); font-weight: 700">{{c.title}}</span><bdi dir="ltr" style="text-align: right; font-size: var(--t-note); color: var(--tr-ink-2, #4b4945); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.site}}</bdi></span></a></sc-for>
+                            </div>
+                          </div>
+                        </sc-if>
+                      </div>
+                    </sc-if>
+                  </article>
+                </sc-for>
+              </div>
+            </sc-if>
+            <div style="padding: 8px 28px 12px; display: flex; flex-direction: column">
+              <span style="padding: 6px 0; font-size: var(--t-meta); font-weight: 700; color: var(--tr-ink-2, #4b4945)">{{promptsTitle}}</span>
+              <sc-for list="{{prompts}}" as="q" hint-placeholder-count="3"><button onClick="{{q.pick}}" style="all: unset; cursor: pointer; box-sizing: border-box; width: 100%; min-height: 46px; border-top: 1px solid color-mix(in oklab, var(--tr-ink, #191816) 10%, transparent); display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: var(--t-body); font-weight: 600">{{q.ask}}<span style="color: var(--tr-ink-3, #8a857b); display: grid"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg></span></button></sc-for>
+            </div>
+            <a href="{{webAsk.href}}" target="_blank" rel="noopener" style="margin: 2px 28px 12px; box-sizing: border-box; min-height: 60px; padding: 10px 20px; border-radius: var(--r-card); background: var(--tr-ink, #191816); color: var(--tr-white, #ffffff); text-decoration: none; display: flex; justify-content: space-between; align-items: center; gap: 16px">
+              <span style="min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-family: Heebo, sans-serif; font-weight: 700; font-size: var(--t-body); line-height: 1.3">{{webAsk.label}}</span><span style="font-size: var(--t-meta); line-height: 1.35; color: var(--tr-line, #d9d4c9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{webAsk.question}}</span></span>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M17 17L7 7"></path><path d="M7 15.5V7h8.5"></path></svg>
+            </a>
+          </div></div>
+        </div>
+        <div style="padding: 8px 20px 8px 8px; display: flex; align-items: center; gap: 12px">
+          <svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm32,128H96a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Zm0-32H96a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Z"></path></svg>
+          <input aria-label="שאלה על ההצעה" placeholder="שאלו כל דבר על ההצעה" value="{{draft}}" onFocus="{{openAsk}}" onChange="{{setDraft}}" onKeyDown="{{draftKey}}" style="flex: 1; min-width: 0; box-sizing: border-box; height: 48px; border: 0; border-radius: var(--r-small); padding: 0 6px; outline: none; background: transparent; color: var(--tr-ink, #191816); font-family: Assistant, sans-serif; font-size: var(--t-body)">
+          <button onClick="{{sendDraft}}" aria-label="שליחת השאלה" style="all: unset; cursor: pointer; flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 999px; background: {{sendBg}}; color: {{sendInk}}; transition: background .2s ease"><svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M208.49,120.49a12,12,0,0,1-17,0L140,69V216a12,12,0,0,1-24,0V69L64.49,120.49a12,12,0,0,1-17-17l72-72a12,12,0,0,1,17,0l72,72A12,12,0,0,1,208.49,120.49Z"></path></svg></button>
+        </div>
+        <div style="display: grid; grid-template-rows: {{ask.rows}}; visibility: {{ask.seen}}"><span style="min-height: 0; overflow: hidden; text-align: center; font-size: var(--t-note); line-height: 1; color: var(--tr-ink-2, #4b4945)"><span style="display: block; padding: 2px 20px 14px">התשובות כאן מגיעות רק מהנתונים שבעמוד. Perplexity נפתח בכרטיסייה חדשה.</span></span></div>
+      </section>
+    </div>
+
+  </section>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"ground":{"editor":"color","default":"#f6f3ec"},"track":{"editor":"color","default":"#ffffff"},"showData":{"editor":"boolean","default":true},"cue":{"editor":"enum","options":["below","card"],"default":"below"},"data":{"editor":"enum","options":["scroll","pull"],"default":"scroll"},"device":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"$preview":{"width":1440,"height":2680}}'>
+const FOR = 'var(--tr-for, #047857)', ABSTAIN = 'var(--tr-abstain, #a8a39a)', AGAINST = 'var(--tr-against, #c4250f)', VEIL = 'color-mix(in oklab, var(--tr-ink, #191816) 17%, transparent)';
+const PUBLIC = 'var(--tr-amber-bright, #f2a91d)', HOUSE = 'var(--tr-chapter-gap, #2a64cc)'; // the two chambers before the results open
+
+// ---- Layout: the one place where a desktop and a phone differ ----
+// The phone is one column on the phone's gutter: one ballot across the width with a sliver of each neighbour in the
+// gutter, rows that scroll sideways instead of wrapping, the chapter folder edge to edge, and its charts flat on the tint.
+const EDGE = 'var(--tr-gutter, 24px)';
+const BLEED = `calc(-1 * ${EDGE})`;
+const ONE_BALLOT = `calc(100% - 2 * ${EDGE})`;
+const SIDE_RULE = '1px solid color-mix(in oklab, var(--tr-chapter-brief-deep, #7a5600) 22%, transparent)';
+const LAYOUT = {
+  desktop: {
+    edge: '0 80px', desk: { top: '56px', gap: '22px', min: { data: '0px', bare: '980px' }, bottom: { data: '96px', bare: '64px' } },
+    head: { dir: 'row', align: 'center', gap: '24px', justify: 'normal', base: 'baseline' },
+    scope: { pad: '10px 20px', flex: '0 1 auto' }, towns: { strip: '', wrap: 'wrap', chip: '8px 15px' },
+    deck: { align: 'center', gap: '22px', min: { data: '478px', bare: '540px' }, width: '600px', pad: '32px', counter: 'inline', near: { w: '250px', h: '360px', tilt: 2 }, far: { w: '200px', h: '300px', tilt: 4 } },
+    teaserFacts: 'flex', sheet: { cls: 'briefing-sheet', min: '980px', pad: '60px 204px 180px 64px', gap: '38px' },
+    folder: { min: '580px', radius: 'var(--r-panel)', margin: '0', pad: { one: '46px 48px 40px', all: '0 0 24px' } },
+    tabs: { nav: 'pins', tab: 'pin', all: 'pin pin-all', text: 'pin-text' },
+    fold: { margin: '0 -20px', pad: '0 20px' }, chapter: { radius: 'var(--r-panel)', pad: { one: '0 0 36px', all: '44px 48px 48px' }, margin: { one: '0', all: '0 0 20px' } }, reportHead: '0 0 40px',
+    talk: { split: 'minmax(0, 1.3fr) minmax(0, 1fr)', gap: '52px', min: '260px', figure: '220px', bars: '200px', stepCols: 'minmax(0, 1fr) auto', steps: '28px', stepPad: '10px 0 0', stepLabel: 'block' },
+    pair: 'repeat(2, minmax(0, 1fr))', pairGap: '20px', story: '24px 56px', sides: { pad: ['0 0 0 28px', '0 28px 0 0'], rule: 'left' },
+    timeline: { cols: 'repeat(4, minmax(0, 1fr))', gap: '0', pad: '0 0 0 28px' },
+    panel: { bg: 'var(--tr-white, #ffffff)', radius: 'var(--r-card)', rule: 'none', pad: '26px 28px' },
+    impact: { pad: '36px 32px', cols: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '36px 32px' }, proposers: { cols: 'repeat(3, minmax(0, 1fr))', gap: '16px' },
+    statsPad: '40px 12px 26px', map: { gap: '56px', spot: '24px 28px', row: '8px 12px' }, footer: '8px 0 0',
+    tap: { link: '0', more: '8px 0', live: '6px 0', all: '10px 0', source: '0' }
+  },
+  mobile: {
+    edge: `0 ${EDGE}`, desk: { top: '40px', gap: '20px', min: { data: '0px', bare: '0px' }, bottom: { data: '56px', bare: '48px' } },
+    head: { dir: 'column', align: 'stretch', gap: '16px', justify: 'space-between', base: 'last baseline' },
+    scope: { pad: '13px 12px', flex: '1 1 0' }, towns: { strip: 'desk-strip', wrap: 'nowrap', chip: '11px 15px' },
+    deck: { align: 'stretch', gap: '10px', min: { data: '0px', bare: '0px' }, width: ONE_BALLOT, pad: '24px 20px', counter: 'none', near: { w: ONE_BALLOT, h: '0px', tilt: 1.5 }, far: { w: ONE_BALLOT, h: '0px', tilt: 1.5 } },
+    teaserFacts: 'none', sheet: { cls: '', min: '0px', pad: `32px ${EDGE} 140px`, gap: '28px' },
+    folder: { min: '0px', radius: '0', margin: `0 ${BLEED}`, pad: { one: '0 0 32px', all: '0 0 24px' } },
+    tabs: { nav: 'desk-tabs', tab: 'desk-tab', all: 'desk-tab', text: 'desk-tab-text' },
+    fold: { margin: '0', pad: `0 ${EDGE}` }, chapter: { radius: '0', pad: { one: '28px 0 8px', all: `32px ${EDGE} 36px` }, margin: { one: '0', all: `0 ${BLEED}` } }, reportHead: '28px 0 32px',
+    talk: { split: 'minmax(0, 1fr)', gap: '24px', min: '0px', figure: '0px', bars: '150px', stepCols: 'minmax(0, 1fr)', steps: '4px', stepPad: '20px 0', stepLabel: 'none' },
+    pair: 'minmax(0, 1fr)', pairGap: '28px', story: '24px', sides: { pad: ['0 0 24px', '24px 0 0'], rule: 'bottom' },
+    timeline: { cols: 'minmax(0, 1fr)', gap: '24px', pad: '0' },
+    panel: { bg: 'transparent', radius: '0', rule: '1px solid color-mix(in oklab, var(--tr-ink, #191816) 14%, transparent)', pad: '20px 0 0' },
+    impact: { pad: '20px 0 0', cols: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '28px 20px' }, proposers: { cols: 'minmax(0, 1fr)', gap: '16px' },
+    statsPad: '32px 0 20px', map: { gap: '28px', spot: '20px 0 0', row: '12px 12px' }, footer: `8px ${EDGE} 0`,
+    tap: { link: '14px 0', more: '14px 0', live: '14px 6px', all: '14px 0', source: '14px 0' }
+  }
+};
+
+// ---- The liquid merge: pure geometry, from scroll progress (0 apart, 1 merged) to a path ----
+const STRIP = 160;   // height of the dark strip at rest
+const CORNER = 72;   // corner radius of the two panels, and the strip's margin above and below
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const smooth = (v, from, to) => { const t = clamp01((v - from) / (to - from)); return t * t * (3 - 2 * t); };
+const OVERHANG = 2;
+const LIFT = 24;     // how far the card rises as it is pushed up
+const SPREAD = 90;   // how far the other cards part, per card width away from the one being pushed
+// What the hint on the card says: before the push, until the release point, and past it.
+const CUE = { rest: 'החליקו את הכרטיס למעלה לנתוני ההצבעה', more: 'עוד קצת למעלה', go: 'הנתונים נפתחים', close: 'סגירת הנתונים' };
+const RELEASE = 1 / 3; // past this point the data comes in by itself
+const gapAt = (p) => STRIP * (1 - smooth(p, 0, 0.9));
+const cornerAt = (x, width, radius) => {
+  const d = Math.min(x, width - x);
+  return d >= radius ? 0 : radius - Math.sqrt(radius * radius - (radius - d) ** 2);
+};
+// Points from a to b, denser at both ends, where the curves are tightest.
+const cosineSteps = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) / 2 * (1 - Math.cos(Math.PI * i / n)));
+// The stretches where the panels are still apart, each cut at the exact point where they touch, so every tip closes.
+const openSpans = (openAt, width) => {
+  const touch = (open, shut) => { for (let k = 0; k < 24; k++) { const m = (open + shut) / 2; if (openAt(m) > 0) open = m; else shut = m; } return open; };
+  const xs = cosineSteps(0, width, 180), spans = [];
+  xs.forEach((x, i) => {
+    if (openAt(x) <= 0) return;
+    if (i === 0 || openAt(xs[i - 1]) <= 0) spans.push([i ? touch(x, xs[i - 1]) : x, x]);
+    spans[spans.length - 1][1] = i < xs.length - 1 && openAt(xs[i + 1]) <= 0 ? touch(x, xs[i + 1]) : x;
+  });
+  return spans.filter(([from, to]) => to > from);
+};
+// How far apart the panels are. A drop from the card first has to run down, so the panels start closing later.
+const gapOf = (p, drip) => drip ? STRIP * (1 - smooth(p, 0.4, 0.95)) : gapAt(p);
+// The two edges of the strip at x, in the strip's own units: the upper panel's lower edge and the lower panel's upper edge.
+// Without a drip both edges lean toward each other at the middle. With one, a drop runs from under the card
+// down to the lower panel, the lower panel reaches up to meet it, and once they touch the join floods sideways.
+const edgesOf = (p, width, drip) => {
+  const gap = gapOf(p, drip), radius = CORNER * (1 - smooth(p, 0.8, 1));
+  const corner = (x) => cornerAt(x, width, radius);
+  const bell = (x, centre, spread) => Math.exp(-(((x - centre) / spread) ** 2));
+  if (!drip) {
+    const bulge = 34 * smooth(p, 0.35, 0.7), spread = width * (0.2 + 0.2 * smooth(p, 0.6, 1));
+    const lean = (x) => bulge * bell(x, width / 2, spread);
+    return { top: (x) => CORNER - corner(x) + lean(x), bottom: (x) => CORNER + gap + corner(x) - lean(x) };
+  }
+  // The drop is a narrow finger on a wide, shallow base, so it hangs from the panel like a drip.
+  // It touches the lower panel halfway; then it keeps pressing down, and the join widens with steep, curved sides.
+  const reach = STRIP * (smooth(p, 0, 0.45) + 4 * smooth(p, 0.45, 1));
+  const finger = drip.w * (0.14 + 0.22 * smooth(p, 0.45, 1)), base = drip.w * (0.42 + 0.5 * smooth(p, 0.45, 1));
+  const drop = (x) => reach * (0.7 * bell(x, drip.x, finger) + 0.3 * bell(x, drip.x, base));
+  const rise = STRIP / 5 * smooth(p, 0.3, 0.5);
+  return {
+    top: (x) => CORNER - corner(x) + drop(x),
+    bottom: (x) => CORNER + gap + corner(x) - rise * bell(x, drip.x, finger * 1.6)
+  };
+};
+const surfacePath = (p, width, drip = null) => {
+  const height = STRIP + 2 * CORNER;
+  // The surface overhangs the ink by OVERHANG on every side, so no zoom level can leave a sliver of ink along its edges.
+  const frame = `M${-OVERHANG} ${-OVERHANG}H${width + OVERHANG}V${height + OVERHANG}H${-OVERHANG}Z`;
+  if (p >= 1) return frame;
+  const { top, bottom } = edgesOf(p, width, drip);
+  const round = 70 * (drip ? smooth(p, 0.3, 0.55) : smooth(p, 0.4, 0.7)); // rounds the tips once the panels touch; a drop touches sooner
+  const openAt = (x) => bottom(x) - top(x);
+  const halfAt = (x) => { const open = Math.max(0, openAt(x)); return Math.sqrt(open / 2 * (open / 2 + round * Math.exp(-open / 45))); };
+  const runs = openSpans(openAt, width).map(([from, to]) => cosineSteps(from, to, 120).map((x) => [x, (top(x) + bottom(x)) / 2, halfAt(x)]));
+  const at = (x, y) => x.toFixed(1) + ' ' + y.toFixed(1);
+  return frame + runs.map((run) => 'M' + run.map(([x, mid, h]) => at(x, mid - h)).concat([...run].reverse().map(([x, mid, h]) => at(x, mid + h))).join('L') + 'Z').join('');
+};
+// Where the card's drop leaves from, in the strip's units.
+const dripOf = (card, strip) => {
+  const c = card.getBoundingClientRect(), s = strip.getBoundingClientRect(), unit = (strip.clientWidth || s.width) / (s.width || 1);
+  return { x: (c.left + c.width / 2 - s.left) * unit, w: c.width * unit };
+};
+const scrollerOf = (node) => {
+  for (let n = node.parentNode; n; n = n.parentNode || n.host) {
+    if (n.nodeType === 1 && /auto|scroll/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 4) return n;
+  }
+  const page = document.scrollingElement;
+  // A view this tall is a board on the canvas, not a window: opening a section there must not play the merge.
+  return page && window.innerHeight < 2000 && page.scrollHeight > window.innerHeight + 4 ? page : null;
+};
+// A row that scrolls sideways keeps its pressed item in sight, and only the row moves, never the page.
+const inSight = (item, behavior) => {
+  let strip = item.parentElement;
+  while (strip && !/auto|scroll/.test(getComputedStyle(strip).overflowX)) strip = strip.parentElement;
+  if (!strip || strip.scrollWidth <= strip.clientWidth) return;
+  const r = item.getBoundingClientRect(), box = strip.getBoundingClientRect(), look = getComputedStyle(strip);
+  const inset = parseFloat(look.scrollPaddingInlineStart) || 0;
+  if (r.left >= box.left + inset - 1 && r.right <= box.right - inset + 1) return;
+  // Out of sight, it moves to the start of the strip, which is also where the strip snaps.
+  strip.scrollBy({ left: look.direction === 'rtl' ? r.right - (box.right - inset) : r.left - (box.left + inset), behavior });
+};
+
+// ---- Background to a vote ----
+// Only sourced facts go here. A vote with no entry shows an empty state, never invented history.
+const STORIES = {
+  k0: {
+    opening: 'היום מורה מתחיל מקבל 9,000 ₪ ביסודי ו־10,000 ₪ בתיכון. ההצעה: לפחות 12,000 ₪ לכל מורה מתחיל.',
+    summary: [
+      ['מה מוצע', 'שכר של 12,000 ₪ ברוטו לפחות לכל מורה בשנת העבודה הראשונה. הכסף יבוא מתקציב החינוך.'],
+      ['מה המצב היום', 'ההסכמים האחרונים קבעו 9,000 ₪ למורה מתחיל ביסודי ובחטיבת הביניים, ו־10,000 ₪ בתיכון. ההצעה מוסיפה 3,000 ₪ בחודש ביסודי ו־2,000 ₪ בתיכון.'],
+      ['למה זה עולה עכשיו', 'ב־2024/25 נכנסו למערכת 11,624 עובדי הוראה חדשים, לעומת 14,888 בשנה שלפניה. ירידה של 22%.'],
+      ['מה עוד לא ידוע', 'כמה תעלה ההצעה, ומה יקבלו מורים ותיקים שמרוויחים היום קרוב לסכום הזה.']
+    ],
+    recap: [
+      ['9,000 ₪', 'שכר התחלתי ביסודי ובחטיבת הביניים, לפי הסכם 2022'],
+      ['10,000 ₪', 'שכר התחלתי בתיכון, לפי הסכם 2024'],
+      ['12,000 ₪', 'השכר בהצעה הזו: שליש יותר מהסכם 2022, חמישית יותר מהסכם 2024']
+    ],
+    pay: [['לפני 2008', 3500], ['2008', 5300], ['2022', 8207], ['2023', 9000], ['בהצעה', 12000]],
+    teachers: [['2000/01', 9581], ['2010/11', 10225], ['2020/21', 12573], ['2022/23', 15826], ['2023/24', 14888], ['2024/25', 11624]],
+    governments: [
+      ['2008', 'ממשלת אולמרט', 'שרת החינוך יולי תמיר (העבודה)', '"אופק חדש" ביסודי ובחטיבות: שכר מורה מתחיל עלה מ־3,500 ל־5,300 ₪, תמורת יותר שעות.'],
+      ['2011', 'ממשלת נתניהו', 'שר החינוך גדעון סער (הליכוד)', '"עוז לתמורה" בתיכונים: עד כ־50% יותר שכר, ושבוע עבודה של 40 שעות במקום 24.'],
+      ['2022', 'ממשלת לפיד', 'שרת החינוך יפעת שאשא־ביטון, שר האוצר אביגדור ליברמן', 'הסכם עם הסתדרות המורים: 9,000 ₪ למורה מתחיל, בשתי פעימות.'],
+      ['2024', 'ממשלת נתניהו', 'שר החינוך יואב קיש, שר האוצר בצלאל סמוטריץ׳', 'הסכם עם ארגון המורים: 10,000 ₪ למורה מתחיל בתיכון, ושקט תעשייתי עד 2029.']
+    ],
+    reach: 'ההצעה נוגעת קודם כול למורים החדשים: 11,624 בשנה אחת.',
+    affected: [
+      ['מורים חדשים', 'עובדי הוראה חדשים נכנסו למערכת ב־2024/25.', '11,624'],
+      ['מורים ותיקים', 'עובדי הוראה יש במערכת, בערך. הפער בין ותיק למתחיל עלול להצטמצם.', '214 אלף'],
+      ['תלמידים והורים', 'פחות מורים חדשים נכנסו למערכת בתוך שנה אחת.', '22%'],
+      ['תקציב החינוך', 'ההעלאה ממומנת ממנו, ועלות ההצעה עוד לא הוזנה כאן.', 'אין אומדן']
+    ],
+    sources: [
+      ['הלמ״ס, עובדי הוראה תשפ״ה', 'https://www.cbs.gov.il/he/mediarelease/DocLib/2025/098/06_25_098b.pdf'],
+      ['משרד החינוך, הסכם 2022', 'https://www.gov.il/he/pages/teachers-agreement'],
+      ['mako, הסכם 2022', 'https://www.mako.co.il/news-education/2022_q4/Article-7e15bac4bb2f381027.htm'],
+      ['ויקיפדיה, אופק חדש', 'https://he.wikipedia.org/wiki/%D7%90%D7%95%D7%A4%D7%A7_%D7%97%D7%93%D7%A9'],
+      ['וואלה, עוז לתמורה', 'https://news.walla.co.il/item/1850330'],
+      ['ביזפורטל, הסכם 2024', 'https://www.bizportal.co.il/general/news/article/834271'],
+      ['מקור ראשון, הסכם 2024', 'https://www.makorrishon.co.il/news/article/300007']
+    ]
+  }
+};
+// [for, against]: one plain argument for each side of every vote. Drafts, equal in length and tone.
+const ARGUMENTS = {
+  k0: ['שכר התחלתי גבוה יותר ימשוך מורים חדשים, ויקל על בתי ספר שמתקשים לגייס.', 'הכסף יבוא מתקציב החינוך על חשבון דברים אחרים, והפער בין מורה ותיק למתחיל יצטמצם.'],
+  k1: ['מי שאין לו רכב יוכל לנסוע גם בסוף השבוע, וכל רשות תחליט בעצמה.', 'ההצעה משנה את אופי השבת במרחב הציבורי, ומחייבת עובדים לעבוד ביום המנוחה.'],
+  k2: ['יום חופשי נוסף ישפר את האיזון בין עבודה לבית, והפיילוט יראה אם התפוקה נשמרת.', 'הציבור עלול לקבל פחות ימי שירות, וימי עבודה ארוכים קשים להורים.'],
+  k3: ['שכירות ארוכת טווח נותנת יציבות למשפחות שלא יכולות לקנות דירה.', 'ההקצאה תקטין את הרווח של היזמים, ופרויקטים גבוליים עלולים שלא לצאת לדרך.'],
+  k4: ['המצביעים יבחרו מי ייצג אותם, ולא רק ראשי המפלגות.', 'בחירות מקדימות יקרות, ומעניקות יתרון למועמדים מוכרים או בעלי ממון.'],
+  k5: ['הורים יוכלו לחזור לעבודה בלי שרוב השכר ילך על המעון.', 'העלות למדינה גבוהה, והביקוש עלול לגדול מהר יותר ממספר המקומות והצוותים.'],
+  k6: ['הקצבה תשמור על רמת החיים של הקשישים גם כשהשכר במשק עולה.', 'ההוצאה תגדל מדי שנה, ומי שיממן אותה הם העובדים הצעירים.'],
+  k7: ['מי שנעדר מהעבודה ומהבית לתקופות ארוכות ראוי להכרה כלכלית.', 'נקודת זיכוי עוזרת רק למי שמרוויח מספיק כדי לשלם מס. מענק היה מגיע לכולם.'],
+  k8: ['הציבור יידע עם מי השרים נפגשים לפני שמתקבלות החלטות.', 'פרסום מהיר עלול לחשוף פגישות רגישות, ולהרתיע אנשים מלדבר עם שרים.'],
+  k9: ['גגות ציבוריים ריקים יכולים לייצר חשמל נקי ולחסוך כסף לאורך שנים.', 'ההתקנה מייקרת כל בנייה ושיפוץ, ולא כל גג מתאים לכיסוי כזה.'],
+  k10: ['דירות שעומדות ריקות יחזרו לשוק, וההכנסות יעזרו לדיור הציבורי.', 'קשה להוכיח שדירה ריקה, והמס פוגע גם במי שיש לו סיבה טובה להשאיר אותה כך.'],
+  k11: ['תלמידים ילמדו איך מתקבלות החלטות כשהם משתתפים בהן.', 'זה עומס נוסף על המורים ועל מערכת השעות, ולא כל רשות ערוכה לקלוט תלמידים.'],
+  t0: ['הרחוב יהיה בטוח, שקט ונקי יותר להולכי רגל.', 'התנועה תעבור לרחובות הסמוכים, והגישה לעסקים ולתושבים תהיה קשה יותר.'],
+  t1: ['מחיר של אוטובוס יהפוך את הרכבל לדרך יומיומית לעבודה וללימודים.', 'הסבסוד יבוא מתקציב העירייה, גם על חשבון תושבים שלא ישתמשו ברכבל.'],
+  t2: ['הורים יוכלו לעבוד יום מלא, והתעריף מתחשב בהכנסה.', 'נדרשים צוותים נוספים, ויום ארוך לא מתאים לכל ילד.'],
+  t3: ['נתיב מופרד יהיה בטוח יותר, ויחבר את האוניברסיטה לרכבת.', 'ביטול נתיב חניה יקשה על תושבים ועל עסקים לאורך השדרה.'],
+  t4: ['החוף שייך לכולם, ומעבר רציף ישמור עליו פתוח.', 'הדרישה מצמצמת את שטח הבנייה, ועלולה לעכב פרויקטים שכבר תוכננו.'],
+  t5: ['חיזוק המצוק יגן על המטיילים ועל הבתים הסמוכים.', 'הפרויקט יקר, וסגירת החניון תקשה על ההגעה לחוף בזמן העבודות.'],
+  t6: ['עובדי משמרות וצעירים יוכלו לחזור הביתה בבטחה ובזול.', 'קו שפועל כל לילה עולה כסף גם כשהוא כמעט ריק, ועלול להרעיש ברחובות שקטים.'],
+  t7: ['שטח נטוש יהפוך למקום ציבורי ירוק עם גישה לים.', 'אפשר היה לנצל את השטח לדיור או לתעסוקה, והתחזוקה תעלה כסף בכל שנה.'],
+  t8: ['סטודנטים יקבלו מקום שקט ללמוד בו בשעות שבהן הם לומדים בפועל.', 'אבטחה, הסעות וכוח אדם בלילה עולים הרבה ביחס למספר המשתמשים.'],
+  t9: ['צל מוריד את החום ברחוב ועושה את ההליכה נעימה יותר.', 'עצים צריכים השקיה ותחזוקה, והשורשים עלולים לפגוע במדרכות ובתשתיות.'],
+  t10: ['פחות מכוניות ליד השער פירושן דרך בטוחה יותר לילדים.', 'הורים שחייבים להגיע ברכב יחנו ברחובות הסמוכים, והעומס יעבור לשם.'],
+  t11: ['ההכנסות יממנו ניקיון ותחזוקה, והעומס בסופי השבוע יקטן.', 'הים צריך להיות פתוח לכולם, גם למי שלא גר בעיר.']
+};
+// ---- The assistant ----
+// A provider takes (topic, facts) and gives { lines: [[text, ...sources]] }. A source is a section of this page ('brief')
+// or the position of a link in the story's own source list (4). This demo provider only knows what the page knows.
+// On the real site the same shape comes from the server (POST /api/ask), which calls Perplexity's Agent API (POST /v1/agent with the
+// web_search tool, which replaced Sonar chat completions in September 2026) with a secret key, and sends along the bill's facts, the allowed domains and the two rules: never recommend a vote, never reveal results early.
+const forAndAgainst = (c) => [['בעד: ' + c.sides[0], 'brief'], ['נגד: ' + c.sides[1], 'brief']];
+const HISTORY_SOURCES = [3, 4, 1, 5]; // which link backs each government in the teachers' story
+const TOPICS = [
+  { ask: 'מה ההצעה אומרת?', match: /אומרת|מה זה|בקצרה|תקציר|סיכום|הסבר|מה ההצעה/, lines: (c) => [c.brief && [c.brief, 'brief'], c.summary[1] && [c.summary[1][1], 1, 5]].filter(Boolean) },
+  { ask: 'מה הטיעונים בעד ונגד?', match: /בעד|נגד|טיעונ|יתרונ|חסרונ/, lines: forAndAgainst },
+  { ask: 'על מי זה ישפיע?', match: /ישפיע|משפיע|השפעה|נפגע|מרוויח/, lines: (c) => [['ההצעה נוגעת בעיקר ל: ' + c.affected.join(', ') + '.', 'impact']] },
+  { ask: 'מי כבר ניסה?', match: /ניסה|ניסו|היסטוריה|ממשלות|בעבר|קודמ/, lines: (c) => c.governments.length ? c.governments.map(([year, gov, , what], k) => [year + ', ' + gov + ': ' + what, HISTORY_SOURCES[k]]) : [['את ההיסטוריה של ההצעה הזו עוד לא אספנו.', 'history']] },
+  { ask: 'מה התוצאות עד עכשיו?', match: /תוצא|מוביל|כמה הצביעו|אחוז|סטטיסטי|הכנסת הצביעה/, lines: (c) => [[c.voters + ' כבר הצביעו. ' + c.result, 'gap']] },
+  { ask: 'מה כדאי לי להצביע?', match: /כדאי|להצביע|ממליצ|המלצה|מה דעתך|לבחור/, lines: (c) => [['את זה רק אתם מחליטים, ואני לא ממליץ. הנה הטיעון המרכזי מכל צד.'], ...forAndAgainst(c)] },
+  { ask: 'מתי ההצבעה נסגרת?', match: /מתי|נסגר|תאריך|סגירה/, lines: (c) => [['ההצבעה נסגרת ב־' + c.closing + '.']] },
+  { ask: 'מי מציע?', match: /מציע|יוזם|יזם|ח״כ|חבר כנסת|מי הגיש/, lines: () => [['השמות של מציעי ההצעה עוד לא הוזנו בעמוד.', 'proposers']] },
+  { ask: 'מאיפה מצביעים?', match: /איפה|אזור|מפה|ערים|עיר /, lines: (c) => [[c.where, 'map']] },
+  { ask: 'כמה זה יעלה?', match: /יעלה|עלות|עולה|תקציב|מחיר/, lines: (c) => [[c.costKnown ? 'עלות ההצעה עוד לא ידועה. מה שידוע: הכסף יבוא מתקציב החינוך.' : 'אין בעמוד נתון על העלות של ההצעה הזו.', 'brief']] }
+];
+// The most specific topics are tried first, so "how much will it cost" is not read as "what does it say".
+const topicFor = (question) => [9, 5, 6, 7, 8, 3, 2, 4, 1, 0].find((k) => TOPICS[k].match.test(question)) ?? -1;
+const UNKNOWN = () => [['על זה אין תשובה בעמוד. אפשר לחפש אותה ברשת עם Perplexity, בכפתור למטה.']];
+// The real Perplexity, in a new tab: the question goes along with the proposal, so the answer is about the right thing.
+const perplexityLink = (question, title, brief) => 'https://www.perplexity.ai/search?q=' + encodeURIComponent([question, 'ההקשר: ' + title + ' (ישראל).', brief, 'ענו בעברית, עם מקורות, והציגו את שני הצדדים בלי להמליץ.'].filter(Boolean).join('\n'));
+const siteOf = (href) => new URL(href).hostname.replace(/^www\./, '');
+// The last word and its source marks stay on one line (head + tail). Numbers the sources in the order the answer uses them: the marks inside the text and the cards below always match.
+const citedAnswer = (lines, links) => {
+  const used = [...new Set(lines.flatMap(([, ...keys]) => keys))], number = (key) => used.indexOf(key) + 1;
+  return {
+    lines: lines.map(([text, ...keys]) => ({ head: text.slice(0, text.lastIndexOf(' ')), tail: text.slice(text.lastIndexOf(' ') + 1), marks: keys.map((key) => ({ n: number(key) })) })),
+    pages: used.filter((key) => SECTIONS[key]).map((key) => ({ n: number(key), key, title: SECTIONS[key] })),
+    links: used.filter((key) => links[key]).map((key) => ({ n: number(key), title: links[key][0], href: links[key][1], site: siteOf(links[key][1]) }))
+  };
+};
+const SECTIONS = { brief: 'ההצעה בקצרה', history: 'מי כבר ניסה', impact: 'על מי זה ישפיע', proposers: 'מי מציע', gap: 'התוצאות', live: 'מה קורה עכשיו', map: 'המפה' };
+// ---- The briefing ----
+// Speech without sound: every word gets the same short animation, one after the other. `take` switches between two
+// identical keyframes, because an animation starts again only when its name changes. take 0 means standing still.
+const EASE = 'cubic-bezier(.2,.8,.3,1)';
+const cue = (name, take, delay, seconds = 0.45) => take ? `${name}${take % 2 ? 'A' : 'B'} ${seconds}s ${EASE} ${delay.toFixed(2)}s both` : 'none';
+const spoken = (text, take, from = 0) => text.split(/ (?!₪)/).map((word, k) => ({ text: word.replace(' ', '\u00a0') + '\u00a0', tone: 'inherit', anim: cue('say', take, from + k * 0.075) }));
+// The brief chapter's summary as four views: the proposal as a lead, today against the proposal, why it comes up now, and what is unknown.
+const briefSummary = (story, take) => {
+  if (!story) return { why: {}, open: {}, slopeTicks: [], slopeDots: [] };
+  const [, , why, open] = story.summary.map(([title, text]) => ({ title, text }));
+  const fmt = (n) => n.toLocaleString('en-US');
+  // Two school years, newest on the left as everywhere on this page. Zero at the baseline, so the slope is honest.
+  const [before, after] = story.teachers.slice(-2), peak = Math.max(before[1], after[1]) * 1.15;
+  const at = (n) => +(190 - n / peak * 170).toFixed(1);
+  const pts = [[320, before], [80, after]].map(([x, [year, n]]) => ({ x, y: at(n), year, n }));
+  return {
+    why, open, whySay: cue('say', take, 0, 0.5), openSay: cue('say', take, 1.4, 0.5),
+    drop: '−' + Math.round((before[1] - after[1]) / before[1] * 100) + '%',
+    slopePath: 'M' + pts[0].x + ',' + pts[0].y + ' L' + pts[1].x + ',' + pts[1].y, draw: cue('draw', take, 0.5, 0.9),
+    slopeTicks: pts.map((p) => ({ x: p.x, y: p.y })),
+    slopeDots: pts.map((p, k) => ({ x: p.x, y: p.y, labelY: p.y - 20, value: fmt(p.n), year: p.year, fill: k ? COLORS.brief[0] : 'var(--tr-ink, #191816)', pop: cue('pop', take, 0.35 + k * 0.9, 0.35), say: cue('say', take, 0.45 + k * 0.9, 0.4) })),
+    slopeAria: 'עובדי הוראה חדשים: ' + fmt(before[1]) + ' ב־' + before[0] + ', ' + fmt(after[1]) + ' ב־' + after[0],
+    slopeNote: 'עובדי הוראה חדשים שנכנסו למערכת. מקור: הלמ״ס.'
+  };
+};
+const readingTime = (text) => 2600 + text.split(' ').length * 260; // ms a step stays before the next one
+// The steps of the briefing for one proposal. A proposal without a researched story simply gets fewer steps.
+const briefingFor = ({ title, brief, story, sides, affected, voters, closing, result, revealed }) => [
+  { label: 'ההצעה', section: 'brief', text: (story && story.opening) || brief || 'על השולחן: ' + title + '.', ...(story ? { kind: 'bars', items: [['9,000', 'ביסודי, לפי הסכם 2022', 'color-mix(in oklab, var(--tr-chapter-brief, #dcc88f) 29%, var(--tr-paper, #dcc88f))', 9000], ['10,000', 'בתיכון, לפי הסכם 2024', 'color-mix(in oklab, var(--tr-chapter-brief, #dcc88f) 29%, var(--tr-paper, #dcc88f))', 10000], ['12,000', 'בהצעה הזו', 'var(--tr-chapter-brief, #f2b632)', 12000]] } : { kind: 'rows', items: [] }) },
+  story && { label: 'מה משתנה', section: 'brief', text: 'זה 3,000 ₪ יותר בחודש למורה מתחיל ביסודי, ו־2,000 ₪ יותר בתיכון.', kind: 'rows', items: [['3,000 ₪ יותר בחודש', 'ביסודי: מ־9,000 ל־12,000 ₪', 'var(--tr-chapter-brief, #f2b632)'], ['2,000 ₪ יותר בחודש', 'בתיכון: מ־10,000 ל־12,000 ₪', 'var(--tr-chapter-brief, #f2b632)']] },
+  story && { label: 'מי כבר ניסה', section: 'history', text: 'זה לא הסיבוב הראשון. ארבע ממשלות כבר שינו את שכר המורים מאז 2008.', kind: 'rows', items: story.governments.map(([year, gov]) => [year, gov, 'var(--tr-chapter-brief, #f2b632)']) },
+  { label: 'שני הצדדים', section: 'brief', text: 'לא כולם רואים את זה אותו דבר. הנה הטיעון המרכזי מכל צד.', kind: 'rows', items: [['בעד', sides[0], FOR], ['נגד', sides[1], AGAINST]] },
+  { label: 'על מי זה משפיע', section: 'impact', text: 'אם ההצעה תעבור, אלה הקבוצות שהיא נוגעת בהן.', kind: 'rows', items: affected.map((who) => [who, '', 'var(--tr-chapter-brief, #f2b632)']) },
+  { label: 'איפה זה עומד', section: 'gap', text: revealed ? result : voters + ' כבר הצביעו. את התוצאות אשמור עד שתצביעו, כדי לא להשפיע עליכם.', kind: 'rows', items: [[voters, 'מצביעים עד עכשיו', 'var(--tr-brand, #e0301e)'], [closing, 'ההצבעה נסגרת', HOUSE]] }
+].filter(Boolean);
+// Values for a box that folds with a transition, in both directions.
+const folding = (open) => open
+  ? { rows: '1fr', seen: 'visible', fade: 1, shift: 'none', move: 'opacity .4s ease .14s, transform .46s cubic-bezier(.3,.7,.2,1) .06s' }
+  : { rows: '0fr', seen: 'hidden', fade: 0, shift: 'translateY(-14px)', move: 'opacity .16s ease, transform .3s ease' };
+const DEMO = ' נתוני הדגמה.';
+const CHAPTERS = Object.keys(SECTIONS); // the order of the tabs and of the full report
+const PIN_LABELS = { ...SECTIONS, live: 'ממש עכשיו', all: 'הדוח המלא' };
+// Every chapter owns one hue in three strengths. Green and red stay out: on this page they mean for and against.
+// [tab, text on the tab, panel, strong text on the panel]. The panel is the tab's hue at 9%, so the open tab still flows into it without the colour taking over.
+const COLORS = {
+  brief: ['var(--tr-chapter-brief, #f2b632)', 'var(--tr-chapter-brief-ink, #191816)', 'var(--tr-chapter-brief-tint, #fef8ed)', 'var(--tr-chapter-brief-deep, #7a5600)'], history: ['var(--tr-chapter-history, #b4632a)', 'var(--tr-chapter-history-ink, #ffffff)', 'var(--tr-chapter-history-tint, #f8f1ec)', 'var(--tr-chapter-history-deep, #8a4315)'], impact: ['var(--tr-chapter-impact, #ff9466)', 'var(--tr-chapter-impact-ink, #191816)', 'var(--tr-chapter-impact-tint, #fff5f1)', 'var(--tr-chapter-impact-deep, #a83d12)'], proposers: ['var(--tr-chapter-proposers, #6d4bc4)', 'var(--tr-chapter-proposers-ink, #ffffff)', 'var(--tr-chapter-proposers-tint, #f2effa)', 'var(--tr-chapter-proposers-deep, #5534ab)'],
+  gap: ['var(--tr-chapter-gap, #2a64cc)', 'var(--tr-chapter-gap-ink, #ffffff)', 'var(--tr-chapter-gap-tint, #ecf1fa)', 'var(--tr-chapter-gap-deep, #1f4fb8)'], live: ['var(--tr-chapter-live, #c72c6b)', 'var(--tr-chapter-live-ink, #ffffff)', 'var(--tr-chapter-live-tint, #faecf2)', 'var(--tr-chapter-live-deep, #a51d55)'], map: ['var(--tr-chapter-map, #0b7285)', 'var(--tr-chapter-map-ink, #ffffff)', 'var(--tr-chapter-map-tint, #e9f2f4)', 'var(--tr-chapter-map-deep, #07596a)'], all: ['var(--tr-ink, #191816)', 'var(--tr-white, #ffffff)', 'transparent', 'var(--tr-ink, #191816)']
+};
+const each = (value) => Object.fromEntries(Object.keys(SECTIONS).map((key) => [key, value(key)]));
+// Icons that depend on the data: Phosphor (MIT), drawn on a 256 grid.
+const ICONS = {
+  for: 'M234,80.12A24,24,0,0,0,216,72H160V56a40,40,0,0,0-40-40,8,8,0,0,0-7.16,4.42L75.06,96H32a16,16,0,0,0-16,16v88a16,16,0,0,0,16,16H204a24,24,0,0,0,23.82-21l12-96A24,24,0,0,0,234,80.12ZM32,112H72v88H32Z',
+  against: 'M239.82,157l-12-96A24,24,0,0,0,204,40H32A16,16,0,0,0,16,56v88a16,16,0,0,0,16,16H75.06l37.78,75.58A8,8,0,0,0,120,240a40,40,0,0,0,40-40V184h56a24,24,0,0,0,23.82-27ZM72,144H32V56H72Z',
+  abstain: 'M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm40,112H88a8,8,0,0,1,0-16h80a8,8,0,0,1,0,16Z',
+  teacher: 'M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H53.39a8,8,0,0,0,7.23-4.57,48,48,0,0,1,86.76,0,8,8,0,0,0,7.23,4.57H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM104,168a32,32,0,1,1,32-32A32,32,0,0,1,104,168Zm112,32H159.43a63.93,63.93,0,0,0-13.16-16H192a8,8,0,0,0,8-8V80a8,8,0,0,0-8-8H64a8,8,0,0,0-8,8v96a8,8,0,0,0,6,7.75A63.72,63.72,0,0,0,48.57,200H40V56H216Z',
+  student: 'M226.53,56.41l-96-32a8,8,0,0,0-5.06,0l-96,32A8,8,0,0,0,24,64v80a8,8,0,0,0,16,0V75.1L73.59,86.29a64,64,0,0,0,20.65,88.05c-18,7.06-33.56,19.83-44.94,37.29a8,8,0,1,0,13.4,8.74C77.77,197.25,101.57,184,128,184s50.23,13.25,65.3,36.37a8,8,0,0,0,13.4-8.74c-11.38-17.46-27-30.23-44.94-37.29a64,64,0,0,0,20.65-88l44.12-14.7a8,8,0,0,0,0-15.18ZM176,120A48,48,0,1,1,89.35,91.55l36.12,12a8,8,0,0,0,5.06,0l36.12-12A47.89,47.89,0,0,1,176,120Z',
+  money: 'M184,89.57V84c0-25.08-37.83-44-88-44S8,58.92,8,84v40c0,20.89,26.25,37.49,64,42.46V172c0,25.08,37.83,44,88,44s88-18.92,88-44V132C248,111.3,222.58,94.68,184,89.57ZM56,146.87C36.41,141.4,24,132.39,24,124V109.93c8.16,5.78,19.09,10.44,32,13.57Zm80-23.37c12.91-3.13,23.84-7.79,32-13.57V124c0,8.39-12.41,17.4-32,22.87Zm-16,71.37C100.41,189.4,88,180.39,88,172v-4.17c2.63.1,5.29.17,8,.17,3.88,0,7.67-.13,11.39-.35A121.92,121.92,0,0,0,120,171.41Zm0-44.62A163,163,0,0,1,96,152a163,163,0,0,1-24-1.75V126.46A183.74,183.74,0,0,0,96,128a183.74,183.74,0,0,0,24-1.54Zm64,48a165.45,165.45,0,0,1-48,0V174.4a179.48,179.48,0,0,0,24,1.6,183.74,183.74,0,0,0,24-1.54ZM232,172c0,8.39-12.41,17.4-32,22.87V171.5c12.91-3.13,23.84-7.79,32-13.57Z',
+  office: 'M248,208a8,8,0,0,1-8,8H16a8,8,0,0,1,0-16H240A8,8,0,0,1,248,208ZM16.3,98.18a8,8,0,0,1,3.51-9l104-64a8,8,0,0,1,8.38,0l104,64A8,8,0,0,1,232,104H208v64h16a8,8,0,0,1,0,16H32a8,8,0,0,1,0-16H48V104H24A8,8,0,0,1,16.3,98.18ZM144,160a8,8,0,0,0,16,0V112a8,8,0,0,0-16,0Zm-48,0a8,8,0,0,0,16,0V112a8,8,0,0,0-16,0Z',
+  bike: 'M54.46,164.71,82.33,126.5a48,48,0,1,1-12.92-9.44L41.54,155.29a8,8,0,1,0,12.92,9.42ZM208,112a47.81,47.81,0,0,0-16.93,3.09L214.91,156A8,8,0,1,1,201.09,164l-23.83-40.86A48,48,0,1,0,208,112ZM165.93,72H192a8,8,0,0,1,8,8,8,8,0,0,0,16,0,24,24,0,0,0-24-24H152a8,8,0,0,0-6.91,12l11.65,20H99.26L82.91,60A8,8,0,0,0,76,56H48a8,8,0,0,0,0,16H71.41L85.12,95.51,69.41,117.06a47.87,47.87,0,0,1,12.92,9.44l11.59-15.9L125.09,164A8,8,0,1,0,138.91,156l-30.32-52h57.48l11.19,19.17a48.11,48.11,0,0,1,13.81-8.08Z',
+  car: 'M240,104H229.2L201.42,41.5A16,16,0,0,0,186.8,32H69.2a16,16,0,0,0-14.62,9.5L26.8,104H16a8,8,0,0,0,0,16h8v80a16,16,0,0,0,16,16H64a16,16,0,0,0,16-16v-8h96v8a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16V120h8a8,8,0,0,0,0-16ZM80,152H56a8,8,0,0,1,0-16H80a8,8,0,0,1,0,16Zm120,0H176a8,8,0,0,1,0-16h24a8,8,0,0,1,0,16ZM44.31,104,69.2,48H186.8l24.89,56Z',
+  family: 'M64.12,147.8a4,4,0,0,1-4,4.2H16a8,8,0,0,1-7.8-6.17,8.35,8.35,0,0,1,1.62-6.93A67.79,67.79,0,0,1,37,117.51a40,40,0,1,1,66.46-35.8,3.94,3.94,0,0,1-2.27,4.18A64.08,64.08,0,0,0,64,144C64,145.28,64,146.54,64.12,147.8Zm182-8.91A67.76,67.76,0,0,0,219,117.51a40,40,0,1,0-66.46-35.8,3.94,3.94,0,0,0,2.27,4.18A64.08,64.08,0,0,1,192,144c0,1.28,0,2.54-.12,3.8a4,4,0,0,0,4,4.2H240a8,8,0,0,0,7.8-6.17A8.33,8.33,0,0,0,246.17,138.89Zm-89,43.18a48,48,0,1,0-58.37,0A72.13,72.13,0,0,0,65.07,212,8,8,0,0,0,72,224H184a8,8,0,0,0,6.93-12A72.15,72.15,0,0,0,157.19,182.07Z',
+  home: 'M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z',
+  shop: 'M231.69,93.81,217.35,43.6A16.07,16.07,0,0,0,202,32H54A16.07,16.07,0,0,0,38.65,43.6L24.31,93.81A7.94,7.94,0,0,0,24,96v16a40,40,0,0,0,16,32v72a8,8,0,0,0,8,8H208a8,8,0,0,0,8-8V144a40,40,0,0,0,16-32V96A7.94,7.94,0,0,0,231.69,93.81ZM88,112a24,24,0,0,1-35.12,21.26,7.88,7.88,0,0,0-1.82-1.06A24,24,0,0,1,40,112v-8H88Zm64,0a24,24,0,0,1-48,0v-8h48Zm64,0a24,24,0,0,1-11.07,20.2,8.08,8.08,0,0,0-1.8,1.05A24,24,0,0,1,168,112v-8h48Z',
+  person: 'M230.93,220a8,8,0,0,1-6.93,4H32a8,8,0,0,1-6.92-12c15.23-26.33,38.7-45.21,66.09-54.16a72,72,0,1,1,73.66,0c27.39,8.95,50.86,27.83,66.09,54.16A8,8,0,0,1,230.93,220Z'
+};
+const GROUP_ICONS = [[/תקציב|מסים|ביטוח/, 'money'], [/רשויות|עירייה|משרדי|מועצות|שרים|מפלגות|נמל/, 'office'], [/תלמיד|סטודנט/, 'student'], [/^מורים|צוותי/, 'teacher'], [/אופני/, 'bike'], [/נהג|ברכב/, 'car'], [/הורים|ילד|משפח/, 'family'], [/דיר|תושב/, 'home'], [/עסקים|יזמי|חברות/, 'shop']];
+const groupIcon = (who) => ICONS[(GROUP_ICONS.find(([match]) => match.test(who)) || [, 'person'])[1]];
+// Who each proposal touches, read from the proposal itself.
+const AFFECTED = {
+  k1: ['נוסעים בלי רכב פרטי', 'עובדים בסופי שבוע', 'תושבים ששומרים שבת', 'הרשויות המקומיות'],
+  k2: ['עובדי המדינה', 'אזרחים שמקבלים שירות במשרדי הממשלה', 'משרדי הממשלה'],
+  k3: ['שוכרי דירות', 'בעלי דירות בפרויקטים של פינוי־בינוי', 'יזמים וקבלנים'],
+  k4: ['חברי מפלגות ומצביעים', 'המפלגות', 'מועמדים חדשים'],
+  k5: ['הורים לילדים עד גיל שלוש', 'מעונות היום', 'צוותי החינוך לגיל הרך', 'תקציב משרד העבודה'],
+  k6: ['מקבלי קצבת זקנה', 'בני משפחה שתומכים בהם', 'הביטוח הלאומי'],
+  k7: ['משרתי מילואים פעילים', 'בני הזוג והמשפחות', 'רשות המסים'],
+  k8: ['השרים ולשכותיהם', 'עיתונאים וארגוני שקיפות', 'הציבור'],
+  k9: ['הרשויות המקומיות ומשרדי הממשלה', 'תושבים ליד מבני ציבור', 'חברות סולאריות'],
+  k10: ['בעלי דירות ריקות', 'מחפשי דירה', 'הרשויות המקומיות'],
+  k11: ['תלמידי כיתות ט׳ עד י״ב', 'מורים לאזרחות', 'חברי מועצות וועדות'],
+  t0: ['הולכי רגל ורוכבי אופניים', 'נהגים', 'עסקים ברחוב', 'תושבי הסביבה'],
+  t1: ['תושבי העיר התחתית והכרמל', 'סטודנטים ועובדים', 'העירייה'],
+  t2: ['הורים עובדים', 'ילדי הגנים', 'צוותי הגנים', 'העירייה'],
+  t3: ['סטודנטים ועובדי האוניברסיטה', 'רוכבי אופניים', 'נהגים שמחנים בשדרה'],
+  t4: ['מבקרי החוף', 'יזמי בנייה', 'תושבי שכונות החוף'],
+  t5: ['תושבים ליד המצוק', 'מטיילים בטיילת', 'נהגים שמחנים בחניון'],
+  t6: ['עובדי לילה', 'צעירים', 'תושבים לאורך הקו'],
+  t7: ['תושבי השכונות הסמוכות', 'ילדים ומשפחות', 'הנמל'],
+  t8: ['סטודנטים ותלמידי תיכון', 'עובדי הספריות', 'העירייה'],
+  t9: ['הולכי רגל', 'יזמי בנייה', 'העירייה'],
+  t10: ['תלמידים', 'הורים שמסיעים ברכב', 'תושבי הרחובות הסמוכים'],
+  t11: ['מבקרים מחוץ לעיר', 'תושבי הרצליה', 'עסקים במרינה']
+};
+const nis = (n) => n.toLocaleString('he-IL');
+// rows: [label, value]. Bars share one scale from zero.
+const bars = (rows, height, show, fillOf, tipOf = (label, value) => label + ': ' + show(value)) => {
+  const top = Math.max(...rows.map(([, value]) => value));
+  return rows.map(([label, value], k) => ({ label, value: show(value), h: Math.max(2, Math.round(value / top * height)) + 'px', fill: fillOf(k, rows.length), tip: tipOf(label, value) }));
+};
+// Splits a chamber tally into unnamed demo factions that add up to it exactly.
+const FACTION_SIZES = [32, 24, 14, 12, 11, 8, 7, 6, 6];
+const factionsFor = ([pro, con, abstain]) => {
+  const left = [['for', pro], ['abstain', abstain], ['against', con], ['absent', 120 - pro - con - abstain]];
+  return FACTION_SIZES.map((size, k) => {
+    let room = size;
+    const parts = left.map((slot) => { const n = Math.min(room, slot[1]); room -= n; slot[1] -= n; return [slot[0], n]; }).filter(([, n]) => n > 0);
+    return { name: 'סיעה ' + 'אבגדהוזחט'[k] + '׳', size, parts };
+  });
+};
+
+// ---- Map: real coastline and lakes (Natural Earth, public domain), [lon, lat]. No borders are drawn. ----
+const COAST = [[34.047,31.229],[34.199,31.314],[34.224,31.327],[34.238,31.342],[34.281,31.376],[34.303,31.408],[34.35,31.438],[34.368,31.469],[34.443,31.535],[34.479,31.579],[34.483,31.584],[34.49,31.601],[34.515,31.628],[34.602,31.758],[34.609,31.766],[34.667,31.874],[34.692,31.926],[34.713,31.952],[34.742,32.04],[34.746,32.045],[34.742,32.055],[34.742,32.06],[34.757,32.067],[34.839,32.281],[34.872,32.43],[34.904,32.561],[34.911,32.57],[34.915,32.615],[34.922,32.629],[34.919,32.642],[34.944,32.725],[34.947,32.815],[34.955,32.835],[34.969,32.842],[34.983,32.838],[35.005,32.828],[35.019,32.825],[35.027,32.826],[35.063,32.859],[35.066,32.867],[35.077,32.892],[35.081,32.906],[35.077,32.918],[35.066,32.923],[35.07,32.938],[35.077,32.999],[35.091,33.031],[35.095,33.051],[35.091,33.068],[35.095,33.071],[35.102,33.078],[35.106,33.081],[35.099,33.088],[35.106,33.088],[35.106,33.09],[35.106,33.095],[35.102,33.095],[35.102,33.098],[35.099,33.102],[35.106,33.112],[35.117,33.124],[35.124,33.132],[35.149,33.141],[35.156,33.151],[35.16,33.163],[35.167,33.171],[35.163,33.178],[35.167,33.178],[35.171,33.176],[35.174,33.171],[35.207,33.225],[35.21,33.255],[35.189,33.281],[35.21,33.294],[35.225,33.313],[35.243,33.355],[35.246,33.369],[35.246,33.396]];
+const LAKES = [[[35.64,32.85],[35.637,32.841],[35.637,32.832],[35.641,32.821],[35.635,32.794],[35.636,32.782],[35.641,32.772],[35.635,32.77],[35.634,32.765],[35.634,32.76],[35.634,32.752],[35.599,32.718],[35.577,32.72],[35.57,32.738],[35.566,32.757],[35.555,32.766],[35.549,32.77],[35.538,32.793],[35.521,32.815],[35.517,32.821],[35.524,32.852],[35.555,32.881],[35.592,32.898],[35.614,32.896],[35.63,32.883],[35.638,32.875],[35.641,32.865],[35.64,32.85]],[[35.559,31.766],[35.586,31.753],[35.588,31.731],[35.578,31.701],[35.555,31.538],[35.568,31.497],[35.572,31.468],[35.545,31.354],[35.545,31.346],[35.548,31.339],[35.548,31.332],[35.54,31.323],[35.524,31.31],[35.513,31.305],[35.504,31.306],[35.501,31.318],[35.513,31.354],[35.51,31.368],[35.491,31.367],[35.442,31.322],[35.415,31.327],[35.406,31.345],[35.402,31.395],[35.394,31.436],[35.401,31.472],[35.393,31.514],[35.398,31.532],[35.408,31.549],[35.415,31.566],[35.414,31.578],[35.408,31.602],[35.408,31.615],[35.413,31.624],[35.435,31.656],[35.455,31.695],[35.477,31.731],[35.507,31.756],[35.551,31.766],[35.559,31.766]],[[35.511,31.199],[35.526,31.189],[35.531,31.17],[35.528,31.164],[35.507,31.145],[35.504,31.139],[35.506,31.135],[35.51,31.132],[35.512,31.123],[35.517,31.116],[35.518,31.11],[35.51,31.104],[35.485,31.088],[35.476,31.086],[35.459,31.087],[35.416,31.094],[35.401,31.101],[35.393,31.113],[35.388,31.142],[35.364,31.176],[35.359,31.21],[35.37,31.235],[35.401,31.23],[35.405,31.236],[35.421,31.252],[35.461,31.219],[35.476,31.211],[35.511,31.199]]];
+const MAP = { west: 33.95, north: 33.36, scale: 300, w: 480, h: 700 };
+const project = ([lon, lat]) => [((lon - MAP.west) * 0.852 * MAP.scale).toFixed(1), ((MAP.north - lat) * MAP.scale).toFixed(1)];
+const pathOf = (points) => 'M' + points.map((p) => project(p).join(' ')).join('L') + 'Z';
+const SEA_PATH = pathOf([[33.8, 30.9], [33.8, 31.14], ...COAST, [35.3, 33.5], [33.8, 33.5]]);
+const LAKES_PATH = LAKES.map(pathOf).join('');
+const REGIONS = ['הצפון', 'חיפה והסביבה', 'השרון', 'גוש דן', 'ירושלים והסביבה', 'הדרום'];
+// [name, lon, lat, region, demo weight, label side: 'l' | 'r' | '' for no label]
+const PLACES = [
+  ['קרית שמונה', 35.57, 33.21, 0, 22, 'l'], ['נהריה', 35.09, 33.01, 0, 63, 'l'], ['עכו', 35.08, 32.93, 0, 51, 'l'], ['כרמיאל', 35.30, 32.92, 0, 47, ''], ['צפת', 35.50, 32.96, 0, 38, 'l'],
+  ['טבריה', 35.53, 32.79, 0, 48, 'r'], ['טורעאן', 35.37, 32.78, 0, 15, ''], ['נצרת', 35.30, 32.70, 0, 78, 'r'], ['עפולה', 35.29, 32.61, 0, 62, 'r'],
+  ['חיפה', 34.99, 32.80, 1, 290, 'l'], ['חדרה', 34.92, 32.44, 1, 103, 'l'],
+  ['נתניה', 34.86, 32.32, 2, 233, 'l'], ['כפר סבא', 34.91, 32.18, 2, 101, 'r'], ['הרצליה', 34.84, 32.16, 2, 107, 'l'],
+  ['תל אביב-יפו', 34.78, 32.08, 3, 475, 'l'], ['פתח תקווה', 34.89, 32.09, 3, 255, 'r'], ['רמת גן', 34.82, 32.07, 3, 175, ''], ['חולון', 34.78, 32.01, 3, 197, ''], ['ראשון לציון', 34.79, 31.96, 3, 260, 'l'], ['אלעד', 34.95, 32.05, 3, 50, ''],
+  ['מודיעין', 35.01, 31.90, 4, 99, 'r'], ['ירושלים', 35.21, 31.77, 4, 980, 'r'], ['מעלה אדומים', 35.30, 31.78, 4, 38, ''],
+  ['אשדוד', 34.65, 31.80, 5, 226, 'l'], ['אשקלון', 34.57, 31.67, 5, 153, 'l'], ['שדרות', 34.60, 31.52, 5, 33, 'r'], ['רהט', 34.75, 31.39, 5, 79, 'l'], ['באר שבע', 34.79, 31.25, 5, 214, 'r'], ['דימונה', 35.03, 31.07, 5, 36, 'r'], ['אילת', 34.95, 29.56, 5, 54, 'r']
+];
+const EILAT_SPOT = [64, 652]; // Eilat is far south of the frame, so it gets its own small box
+const spotOf = ([name, lon, lat]) => name === 'אילת' ? EILAT_SPOT : project([lon, lat]).map(Number);
+const PLACE_WEIGHT = PLACES.reduce((sum, p) => sum + p[4], 0);
+// Demo votes and support per place. The weighted average of the support is exactly the national result.
+const placeVotes = (total, support, seed) => {
+  const rows = PLACES.map((p, k) => ({ p, name: p[0], region: p[3], votes: p[4] * (0.8 + 0.2 * Math.sin(k * 2.3 + seed)), lean: 9 * Math.sin(p[3] * 1.9 + seed) + 5 * Math.cos(k * 1.3 + seed) }));
+  const sum = rows.reduce((a, x) => a + x.votes, 0), mean = rows.reduce((a, x) => a + x.votes * x.lean, 0) / sum;
+  return rows.map((x) => ({ ...x, votes: x.votes / sum * total, support: Math.max(3, Math.min(97, support + x.lean - mean)) }));
+};
+const byRegion = (rows) => REGIONS.map((name, k) => {
+  const own = rows.filter((x) => x.region === k), votes = own.reduce((a, x) => a + x.votes, 0);
+  return { name, votes, support: own.reduce((a, x) => a + x.votes * x.support, 0) / votes };
+});
+const supportFill = (support) => (support >= 50 ? FOR : AGAINST);
+const supportFade = (support) => (0.45 + Math.min(0.5, Math.abs(support - 50) / 60)).toFixed(2);
+const bubble = (p, r, look) => {
+  const [x, y] = spotOf(p), side = p[5] === 'l' ? -1 : 1;
+  return { x, y, r: r.toFixed(1), name: look.label === false ? '' : p[5] || look.label ? p[0] : '', tx: x + side * (r + 6), ty: y + 5, anchor: side < 0 ? 'end' : 'start', stroke: 'var(--tr-white, #ffffff)', fade: 0.85, weight: 600, ping: false, ...look.style, tip: look.tip, pick: look.pick };
+};
+
+// ---- Chambers ----
+const ABSENT = 'color-mix(in oklab, var(--tr-ink, #191816) 14%, transparent)';
+const withAbsent = (parts, seats) => [...parts, seats - parts.reduce((a, b) => a + b, 0)];
+const legendFor = (parts, revealed, unit) => [['בעד', 0, FOR], ['נמנעו', 2, ABSTAIN], ['נגד', 1, AGAINST], ['לא הצביעו', 3, ABSENT]]
+  .filter(([, k]) => parts && (k < 3 || parts[k])).map(([label, k, tone]) => ({ label, tone, value: revealed ? parts[k] + unit : '' }));
+// The headline of the results: where the public and the chamber differ. Members who did not vote are left out of the share.
+const gapFor = (split, house, revealed) => {
+  if (!house) return { gapTitle: revealed ? 'התושבים ' + (split[0] >= 50 ? 'בעד' : 'לא תומכים') : 'מה חושבים התושבים?', gapLine: revealed ? split[0] + '% מהתושבים שהצביעו בעד. המועצה עוד לא הצביעה.' : HIDDEN };
+  if (!revealed) return { gapTitle: 'הציבור והכנסת: מסכימים או חלוקים?', gapLine: HIDDEN };
+  const share = Math.round(house[0] / (house[0] + house[1] + house[2]) * 100), gap = split[0] - share;
+  const title = (split[0] >= 50) !== (share >= 50) ? (split[0] >= 50 ? 'הציבור בעד, הכנסת לא' : 'הכנסת בעד, הציבור לא')
+    : Math.abs(gap) < 5 ? 'הציבור והכנסת כמעט מסכימים' : gap > 0 ? 'הציבור תומך יותר מהכנסת' : 'הכנסת תומכת יותר מהציבור';
+  return { gapTitle: title, gapLine: `${split[0]}% בעד בציבור, ${share}% בעד מבין חברי הכנסת שהצביעו. פער של ${Math.abs(gap)} נקודות.` };
+};
+const HIDDEN = 'התוצאות נפתחות אחרי שמצביעים, כדי שלא ישפיעו על ההחלטה.';
+// The middle of a chamber: the result once it is open, an invitation until then.
+const WAITING = ['נפתח אחרי', 'שמצביעים'];
+const centreFor = (value, revealed, waiting) => revealed ? { mark: value, markInk: FOR, markSize: 54, markY: 180, markNote: 'בעד', noteInk: 'var(--tr-ink-2, #4b4945)', noteWeight: 400, noteSize: 16 } : { mark: waiting[0], markNote: waiting[1], markInk: 'var(--tr-ink, #191816)', noteInk: 'var(--tr-ink, #191816)', markSize: 21, noteSize: 21, markY: 176, noteWeight: 900 };
+const hemicycle = (count, { inner, outer, rows }) => {
+  const step = (outer - inner) / (rows - 1);
+  const radii = Array.from({ length: rows }, (_, i) => inner + step * i);
+  const total = radii.reduce((a, b) => a + b, 0);
+  const perRow = radii.map((r) => Math.round(count * r / total));
+  perRow[rows - 1] += count - perRow.reduce((a, b) => a + b, 0);
+  const pitch = Math.min(step, ...radii.map((r, i) => Math.PI * r / (perRow[i] - 1)));
+  return radii.flatMap((r, i) => Array.from({ length: perRow[i] }, (_, j) => {
+    const angle = Math.PI * j / (perRow[i] - 1);
+    return { angle, x: (210 + r * Math.cos(angle)).toFixed(1), y: (206 - r * Math.sin(angle)).toFixed(1), r: (pitch * 0.42).toFixed(1) };
+  })).sort((a, b) => a.angle - b.angle);
+};
+const layoutFor = (count) => hemicycle(count, count > 60 ? { inner: 92, outer: 200, rows: 6 } : { inner: 104, outer: 194, rows: 3 });
+// parts: [for, against, abstain, absent], in any unit; absent may be left out. No parts, or not revealed yet: every seat stays veiled.
+// While veiled, a wave in the chamber's own colour runs across it: alive, but it says nothing about the result.
+const seatsFor = (count, parts, revealed, veil) => {
+  const layout = layoutFor(count);
+  if (!parts) return layout.map((s) => ({ ...s, fill: VEIL, wait: '0s', anim: 'none' }));
+  if (!revealed) return layout.map((s) => ({ ...s, fill: veil, wait: '0s', anim: `glow 4.5s ease-in-out ${(s.angle / Math.PI * 4.5 - 4.5).toFixed(2)}s infinite` }));
+  const sum = parts.reduce((a, b) => a + b, 0);
+  const pro = Math.round(count * parts[0] / sum), con = Math.round(count * parts[1] / sum), away = Math.round(count * (parts[3] || 0) / sum), mid = count - pro - con - away;
+  return layout.map((s, i) => ({ ...s, wait: (i / count * 0.9).toFixed(2) + 's', anim: 'none', fill: i < pro ? FOR : i < pro + mid ? ABSTAIN : i < pro + mid + con ? AGAINST : ABSENT }));
+};
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { scope: 'k', ki: 0, ti: 0, votes: {}, live: true, beat: 0, spot: 'ירושלים', asking: false, view: 'brief', draft: '', chat: {}, ready: true, talk: { id: '', step: 0, take: 0, playing: false }, takes: { brief: 1 } };
+    this.el = {};
+    this.refs_ = Object.fromEntries(['root', 'strip', 'teaser', 'surface', 'sheet', 'hint', 'stats', 'chat', 'stage', 'view', 'card', 'nav', 'cueRing', 'cueText', 'data'].map((k) => [k + 'Ref', (node) => { this.el[k] = node; }]));
+    this.sectionEls = {};
+    this.sectionRefs = each((key) => (node) => { this.sectionEls[key] = node; });
+    this.manual = 0; // progress driven by the wheel where nothing around the desk scrolls
+    this.queue = () => { if (!this.frame) this.frame = requestAnimationFrame(() => { this.frame = 0; this.paint(); }); };
+  }
+  componentDidMount() {
+    this.calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.calm.addEventListener('change', this.queue);
+    document.addEventListener('scroll', this.queue, { capture: true, passive: true });
+    window.addEventListener('scroll', this.queue, { passive: true });
+    window.addEventListener('resize', this.queue);
+    // A finger on the deck. Listened to here, not in the template, because only a listener that is not passive may keep the page still.
+    this.touches = { touchstart: (e) => this.touchStart(e), touchmove: (e) => this.touchMove(e), touchend: (e) => this.touchEnd(e), touchcancel: (e) => this.touchEnd(e) };
+    Object.entries(this.touches).forEach(([type, on]) => this.el.root.addEventListener(type, on, { passive: type !== 'touchmove' }));
+    this.paint();
+    if (this.calm.matches) this.setState({ live: false });
+    else if (this.el.stage && !this.gated) { // the briefing starts once, when it comes into view
+      this.watch = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { this.watch.disconnect(); this.brief(0); } }, { threshold: 0.35 });
+      this.watch.observe(this.el.stage);
+    }
+    if (this.props.showData ?? true) this.pulse = setInterval(() => { if (this.state.live) this.setState({ beat: this.state.beat + 1 }); }, 3000);
+  }
+  componentDidUpdate() {
+    this.queue();
+    if (this.slide) { // the ballot a swipe brought in finishes its way from under the finger to the middle
+      const { row, from } = this.slide; this.slide = null;
+      row.style.transition = 'none'; row.style.translate = `${from.toFixed(1)}px 0`; row.getBoundingClientRect();
+      row.style.transition = `translate .32s ${EASE}`; row.style.translate = '0px 0';
+    }
+    const pressed = this.state.view + '|' + this.state.ti;
+    if (this.shownPressed !== pressed && this.el.root) { this.shownPressed = pressed; this.el.root.querySelectorAll('[aria-pressed=true]').forEach((item) => inSight(item, this.calm.matches ? 'auto' : 'smooth')); }
+    if (this.state.talk.take && this.state.talk.id !== this.voteId) this.brief(0); // another vote: tell its story from the start
+    if (this.el.chat && this.shownChat !== this.state.chat) { this.shownChat = this.state.chat; const last = this.el.chat.lastElementChild; this.el.chat.scrollTop = last ? last.offsetTop - this.el.chat.offsetTop - 6 : 0; } // the newest question at the top
+    if (this.el.chat && this.shownReady !== this.state.ready) { this.shownReady = this.state.ready; const last = this.el.chat.lastElementChild; if (last) this.el.chat.scrollTop = last.offsetTop - this.el.chat.offsetTop - 6; }
+  }
+  // Scrolls until the panels have merged and the data fills the view.
+  toData() {
+    if (this.gated) { const opening = this.manual < 1; this.glide(opening ? 1 : 0, opening ? () => this.bringData() : undefined); return; }
+    if (!scrollerOf(this.el.root)) { this.glide(1); return; }
+    this.bringData();
+  }
+  // With data="pull" the data stays shut, so scrolling goes straight on to what follows the desk; only the card opens it.
+  get gated() { return this.props.data === 'pull'; }
+  bringData() {
+    const scroller = scrollerOf(this.el.root);
+    if (!scroller) return;
+    const isPage = scroller === document.scrollingElement;
+    const seam = this.el.strip.getBoundingClientRect().top + CORNER - (isPage ? 0 : scroller.getBoundingClientRect().top);
+    scroller.scrollBy({ top: seam - 40, behavior: this.calm.matches ? 'auto' : 'smooth' });
+  }
+  // ---- One view at a time: a chapter, or 'all' for the full report ----
+  shows(key, view = this.state.view) { return view === 'all' || view === key; }
+  setView(view) {
+    const takes = { ...this.state.takes };
+    // A chapter that comes into view is a new take, so its intro and charts play again.
+    Object.keys(SECTIONS).forEach((key) => { if (this.shows(key, view) && !this.shows(key)) takes[key] = (takes[key] || 0) + 1; });
+    const away = !this.shows('brief', view);
+    if (away) clearTimeout(this.talking);
+    this.setState({ view, takes, asking: false, talk: away ? { ...this.state.talk, playing: false } : this.state.talk });
+  }
+  scrollToNode(node) {
+    const scroller = scrollerOf(this.el.root);
+    if (node && scroller) scroller.scrollBy({ top: node.getBoundingClientRect().top - (scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top) - 70, behavior: this.calm.matches ? 'auto' : 'smooth' });
+  }
+  // Opens a chapter and brings its start into sight, without moving the page when it is there already.
+  showSection(key) {
+    if (this.shows(key)) { this.setState({ asking: false }); this.scrollToNode(this.sectionEls[key]); return; }
+    this.openTab(key);
+  }
+  openTab(view) {
+    this.setView(view);
+    const top = this.el.view ? this.el.view.getBoundingClientRect().top : 0;
+    if (top < 40 || top > window.innerHeight * 0.6) this.scrollToNode(this.el.view);
+  }
+  // Shows a step of the briefing and, while playing, moves on when there was time to read it.
+  brief(step, playing = !this.calm.matches) {
+    clearTimeout(this.talking);
+    const last = this.briefing.length - 1, at = Math.max(0, Math.min(last, step));
+    this.setState({ talk: { id: this.voteId, step: at, take: this.state.talk.take + 1, playing } });
+    if (playing) this.talking = setTimeout(() => at < last ? this.brief(at + 1) : this.setState({ talk: { ...this.state.talk, playing: false } }), readingTime(this.briefing[at].text));
+  }
+  askAssistant(voteId, ask, topic) {
+    const { chat } = this.state;
+    if (!ask.trim()) return;
+    this.setState({ asking: true, draft: '', ready: false, chat: { ...chat, [voteId]: [...(chat[voteId] || []), { ask: ask.trim(), topic }].slice(-6) } });
+    clearTimeout(this.thinking);
+    this.thinking = setTimeout(() => this.setState({ ready: true }), 650); // stands in for the wait of a real request
+  }
+  glide(target, done) {
+    const step = () => {
+      const left = target - this.manual;
+      this.manual = this.calm.matches || Math.abs(left) <= 0.02 ? target : this.manual + Math.sign(left) * 0.02;
+      this.paint();
+      if (this.manual !== target) this.gliding = requestAnimationFrame(step);
+      else if (done) done();
+    };
+    cancelAnimationFrame(this.gliding);
+    step();
+  }
+  componentWillUnmount() {
+    clearTimeout(this.thinking);
+    clearTimeout(this.talking);
+    if (this.watch) this.watch.disconnect();
+    clearInterval(this.pulse);
+    cancelAnimationFrame(this.frame);
+    cancelAnimationFrame(this.gliding);
+    this.calm.removeEventListener('change', this.queue);
+    document.removeEventListener('scroll', this.queue, { capture: true });
+    window.removeEventListener('scroll', this.queue);
+    window.removeEventListener('resize', this.queue);
+    if (this.el.root) Object.entries(this.touches).forEach(([type, on]) => this.el.root.removeEventListener(type, on));
+  }
+  // ---- A finger on the deck: the card answers it as it answers a mouse ----
+  // The first move decides. Sideways swipes the deck by one ballot; upward on the card pulls the data in;
+  // anything else is left to the page, which scrolls as usual.
+  touchStart(e) {
+    const row = e.touches.length === 1 && e.target.closest && e.target.closest('[data-deck]'), t = e.touches[0];
+    this.touch = row ? { x: t.clientX, y: t.clientY, at: e.timeStamp, row, onCard: !!(this.el.card && this.el.card.contains(e.target)) } : null;
+  }
+  touchMove(e) {
+    const touch = this.touch, t = e.touches[0];
+    if (!touch || !t) return;
+    const dx = t.clientX - touch.x, up = touch.y - t.clientY;
+    if (!touch.axis) {
+      const pulls = touch.onCard && this.props.cue === 'card' && (this.props.showData ?? true) && up > 0 && this.manual < 1;
+      touch.axis = Math.abs(dx) > Math.abs(up) ? 'x' : pulls ? 'y' : 'page';
+      touch.drag = { y: touch.y, from: this.manual, applied: 0 };
+    }
+    if (touch.axis === 'page') return;
+    if (e.cancelable) e.preventDefault();
+    if (touch.axis === 'y') { this.pull(touch.drag, up); return; }
+    touch.dx = dx;
+    touch.row.style.transition = 'none';
+    touch.row.style.translate = `${dx.toFixed(1)}px 0`;
+  }
+  touchEnd(e) {
+    const touch = this.touch, t = e.changedTouches[0];
+    this.touch = null;
+    if (!touch || !touch.axis || touch.axis === 'page') return;
+    if (touch.axis === 'y') { this.release(touch.drag, touch.y - (t ? t.clientY : touch.y)); return; }
+    const { row, dx = 0 } = touch, card = this.el.card;
+    const middle = (node) => { const r = node.getBoundingClientRect(); return r.left + r.width / 2; };
+    const centre = card ? middle(card) : 0;
+    // The ballot coming in is the nearest one on the side the deck moved away from; its distance is one step.
+    const incoming = card ? [...row.querySelectorAll('button')].filter((b) => !card.contains(b)).map(middle).filter((x) => (dx > 0 ? x < centre : x > centre)).sort((a, b) => Math.abs(a - centre) - Math.abs(b - centre))[0] : undefined;
+    const pitch = incoming === undefined ? 0 : Math.abs(incoming - centre), speed = Math.abs(dx) / Math.max(1, e.timeStamp - touch.at);
+    row.style.transition = `translate .32s ${EASE}`;
+    // It comes in past a quarter of a step, or on a flick; short of that the deck settles back.
+    if (!pitch || (Math.abs(dx) < pitch / 4 && !(speed > 0.5 && Math.abs(dx) > pitch / 10))) { row.style.translate = '0px 0'; return; }
+    // In a right-to-left row the next ballot waits on the left, so a swipe to the right brings it in.
+    const ahead = (dx > 0) === (getComputedStyle(row).direction === 'rtl');
+    this.slide = { row, from: dx - Math.sign(dx) * pitch };
+    this.turn(ahead ? 1 : -1);
+  }
+  // Pushing the card up pulls the data in: the card gives a little, and the drop follows the hand.
+  pull(drag, up) {
+    const scroller = scrollerOf(this.el.root);
+    if (scroller && !this.gated) { scroller.scrollBy(0, up - drag.applied); drag.applied = up; }
+    else { cancelAnimationFrame(this.gliding); this.manual = clamp01(drag.from + up / (STRIP + 2 * CORNER)); this.paint(); }
+  }
+  // Let go past the release point and the data comes in by itself; short of it the page settles back. Pulling down undoes it.
+  release(drag, up) {
+    if (scrollerOf(this.el.root) && !this.gated) { if (up > 3 * LIFT) this.toData(); return; }
+    // From shut, past the release point opens; from open, pulling back past it shuts.
+    const open = drag.from >= 1 ? this.manual > 1 - RELEASE : this.manual > RELEASE;
+    this.glide(open ? 1 : 0, open && drag.from < 1 ? () => this.bringData() : undefined);
+  }
+  // Everything on the way to the data answers the same progress: the card rises, the other cards part,
+  // the hint fills toward the release point, and the data's title and tabs come in to meet the reader.
+  feel(p) {
+    const { card, nav, cueRing, cueText, sheet } = this.el;
+    const still = this.calm.matches, t = still ? 0 : p, rise = smooth(t, 0, 0.5), part = smooth(t, 0.05, 0.6);
+    if (card) {
+      card.style.translate = `0 ${(-LIFT * rise).toFixed(1)}px`;
+      card.style.boxShadow = `0 ${(34 + 26 * rise).toFixed(0)}px ${(70 + 40 * rise).toFixed(0)}px -34px rgba(25,24,22,${(0.5 + 0.2 * rise).toFixed(2)})`;
+      const row = card.closest('[data-deck]'), centre = card.offsetLeft + card.offsetWidth / 2;
+      if (row) [...row.querySelectorAll('button')].filter((b) => !card.contains(b)).forEach((b) => {
+        const away = (b.offsetLeft + b.offsetWidth / 2 - centre) / card.offsetWidth;
+        b.style.translate = `${(away * SPREAD * part).toFixed(1)}px ${(LIFT * part).toFixed(1)}px`;
+        b.style.filter = `opacity(${(1 - 0.7 * part).toFixed(3)})`;
+      });
+    }
+    if (nav) { nav.style.opacity = String(1 - smooth(t, 0, 0.3)); nav.style.translate = `0 ${(-12 * part).toFixed(1)}px`; }
+    if (cueRing) cueRing.setAttribute('stroke-dashoffset', (1 - clamp01(p / RELEASE)).toFixed(3));
+    if (cueText) { const say = this.gated && p >= 1 ? CUE.close : p < 0.02 ? CUE.rest : p < RELEASE ? CUE.more : CUE.go; if (cueText.textContent !== say) cueText.textContent = say; }
+    const come = still ? 1 : smooth(p, 0.3, 0.85);
+    [[sheet.querySelector('header'), 36], [this.el.view, 56]].forEach(([node, travel]) => {
+      if (node) { node.style.opacity = String(0.3 + 0.7 * come); node.style.translate = `0 ${(travel * (1 - come)).toFixed(1)}px`; }
+    });
+    (this.el.root || sheet).querySelectorAll('.pin').forEach((pin, k) => {
+      const e = still ? 1 : smooth(p, 0.45 + 0.035 * k, 0.75 + 0.035 * k);
+      pin.style.translate = `${(48 * (1 - e)).toFixed(1)}px 0`; pin.style.opacity = String(e);
+    });
+  }
+  // A shut data section takes no room: it unrolls under the desk as it opens, the strip first, then the data.
+  unroll(p) {
+    const { data, sheet } = this.el;
+    if (!data || !sheet) return;
+    if (p >= 1) { data.style.height = ''; data.style.clipPath = ''; data.inert = false; return; }
+    const band = smooth(p, 0, 0.12);
+    data.style.height = (STRIP * band + Math.max(0, sheet.offsetHeight - STRIP) * smooth(p, 0.35, 1)).toFixed(1) + 'px';
+    data.style.clipPath = `inset(${(-CORNER * band).toFixed(1)}px 0 0 0)`;
+    data.inert = p === 0;
+  }
+  progress() {
+    if (this.gated) return this.manual;
+    if (this.calm.matches) return 1;
+    const scroller = scrollerOf(this.el.root);
+    if (!scroller) return this.manual;
+    const isPage = scroller === document.scrollingElement;
+    const view = isPage ? window.innerHeight : scroller.clientHeight;
+    const seam = this.el.strip.getBoundingClientRect().top + CORNER - (isPage ? 0 : scroller.getBoundingClientRect().top);
+    return clamp01((view * 0.74 - seam) / (view * 0.42));
+  }
+  paint() {
+    const { root, strip, teaser, surface, sheet, hint } = this.el;
+    if (!root || !strip || !teaser || !surface || !sheet) return;
+    const p = this.progress();
+    const drip = this.props.cue === 'card' && this.el.card ? dripOf(this.el.card, strip) : null;
+    surface.setAttribute('d', surfacePath(p, strip.clientWidth || 1440, drip));
+    sheet.style.transform = `translateY(${gapOf(p, drip).toFixed(1)}px)`;
+    // The hint has done its job once the scroll begins; on the card it stays while it counts toward the release point.
+    // With data="pull" it stays, since it also shuts the data again.
+    const gone = this.gated ? null : drip ? [0.45, 0.7] : [0.1, 0.4];
+    if (hint && gone) { hint.style.opacity = String(1 - smooth(p, gone[0], gone[1])); hint.style.visibility = p > gone[1] ? 'hidden' : 'visible'; }
+    if (drip) this.feel(p);
+    if (this.gated) {
+      this.unroll(p);
+      if (p >= 1 && !this.opened && !this.calm.matches && this.el.stage) { this.opened = true; this.brief(0); } // the briefing starts the first time the data opens
+    }
+    teaser.style.opacity = String(1 - (drip ? smooth(p, 0.05, 0.3) : smooth(p, 0.25, 0.65))); // a drop runs through the title, so it clears sooner
+    teaser.style.filter = `blur(${(14 * smooth(p, 0.08, 0.6)).toFixed(1)}px)`;
+  }
+  data() {
+    const ST = { first: 'קריאה ראשונה', preliminary: 'קריאה טרומית', committee: 'בוועדה' };
+    const closes = (d) => d < 1 ? 'נסגרת היום' : Math.ceil(d) === 1 ? 'נסגרת מחר' : 'נסגרת בעוד ' + Math.ceil(d) + ' ימים';
+    const KN = [
+      ['שכר התחלתי של 12,000 ₪ למורים חדשים', 'מורה בשנתו הראשונה יקבל לפחות 12,000 ₪ ברוטו, במימון תקציב החינוך.', 'first', 2.4, 0.18, [74, 20, 6], [61, 40, 9]],
+      ['תחבורה ציבורית בסופי שבוע ברשויות שיבקשו זאת', 'כל רשות מקומית תוכל להפעיל קווי אוטובוס בשישי ובשבת לפי החלטת המועצה שלה.', 'preliminary', 0.7, 0.18, [55, 42, 3], [44, 58, 2]],
+      ['שבוע עבודה בן ארבעה ימים בשירות הציבורי, כפיילוט לשנתיים', 'משרדי הממשלה יעבדו ארבעה ימים ארוכים בשבוע, בלי פגיעה בשכר, ויפרסמו דוח בסוף הפיילוט.', 'preliminary', 5, 0.13, [58, 36, 6], [52, 47, 6]],
+      ['דירות להשכרה ארוכת טווח בכל פרויקט התחדשות עירונית', 'חמישית מהדירות החדשות בכל פרויקט פינוי-בינוי יוקצו להשכרה לעשר שנים לפחות.', 'committee', 9, 0.09, [60, 31, 9], [38, 33, 12]],
+      ['בחירות מקדימות פתוחות לכל המפלגות', '', 'preliminary', 12, 0.09, [47, 43, 10], [21, 64, 5]],
+      ['מעונות יום חינם מגיל שלושה חודשים', 'כל מעון מוכר יהיה חינם להורים עובדים, במימון משרד העבודה ובפיקוח משרד החינוך.', 'first', 6, 0.14, [69, 25, 6], [58, 49, 7]],
+      ['הצמדת קצבת הזקנה לשכר הממוצע', 'קצבת הזקנה תתעדכן מדי שנה לפי השכר הממוצע במשק ולא לפי מדד המחירים.', 'preliminary', 3.5, 0.12, [81, 14, 5], [63, 41, 8]],
+      ['הטבות מס למשרתי מילואים פעילים', 'משרת מילואים שעשה יותר משלושים ימים בשנה יקבל נקודת זיכוי נוספת במס הכנסה.', 'committee', 11, 0.11, [77, 17, 6], [88, 19, 4]],
+      ['פרסום יומני השרים בתוך שבוע', 'כל שר יפרסם את יומן הפגישות שלו באתר הממשלה לא יאוחר משבעה ימים אחרי הפגישה.', 'first', 4, 0.10, [66, 28, 6], [54, 52, 3]],
+      ['חובת לוחות סולאריים על כל גג ציבורי', 'כל מבנה ציבורי חדש או משופץ יותקן עם מערכת סולארית שתכסה לפחות מחצית מצריכת החשמל שלו.', 'preliminary', 9, 0.08, [62, 30, 8], [47, 45, 11]],
+      ['מס על דירות ריקות מעל שנה', 'דירה שעומדת ריקה יותר משנה תחויב בארנונה כפולה, וההכנסות יועברו לדיור ציבורי.', 'preliminary', 1.6, 0.09, [51, 42, 7], [39, 66, 6]],
+      ['שיעור אזרחות מעשי בכל בתי הספר', 'כל תלמיד בכיתות ט׳ עד י״ב ישתתף בפרויקט שנתי בוועדה או במועצה של הרשות שלו.', 'committee', 15, 0.07, [70, 22, 8], [71, 30, 8]]
+    ];
+    const TW = [
+      ['תל אביב-יפו', 'סגירת רחוב אלנבי לרכב פרטי והפיכתו למדרחוב', 'תחבורה ציבורית, אופניים ורכבי חירום בלבד, בין כיכר מגדל שלום לשדרות רוטשילד.', 3, 0.05, [63, 32, 5], 31, 66],
+      ['חיפה', 'רכבל מהעיר התחתית לכרמל במחיר של נסיעה באוטובוס', 'העירייה תסבסד את הכרטיס כך שנסיעה ברכבל תעלה כמו נסיעה רגילה בתחבורה ציבורית.', 6, 0.03, [71, 23, 6], 31, null],
+      ['ירושלים', 'גני ילדים עירוניים פתוחים עד 16:00 בכל השכונות', 'צהרון עירוני בכל גן, בתעריף מדורג לפי הכנסה, במקום שעת הסיום של 14:00.', 1.2, 0.05, [72, 22, 6], 31, 29],
+      ['באר שבע', 'שביל אופניים רציף מהאוניברסיטה לתחנת הרכבת', 'נתיב אופניים מופרד לאורך שדרות רגר, על חשבון נתיב חניה אחד.', 8, 0.02, [52, 43, 5], 27, null],
+      ['ראשון לציון', 'טיילת חוף פתוחה לציבור לאורך כל קו החוף של העיר', 'כל בנייה חדשה על החוף תשאיר מעבר ציבורי רציף ברוחב 20 מטר לפחות.', 4, 0.02, [78, 17, 5], 27, 76],
+      ['נתניה', 'תוכנית חיזוק המצוק לאורך הטיילת הצפונית', 'העירייה תממן חיזוק של קילומטר מצוק, וחניון הטיילת ייסגר בזמן העבודות.', 5, 0.03, [74, 20, 6], 29, 38],
+      ['פתח תקווה', 'קו לילה עירוני שעובר בכל השכונות', 'קו אוטובוס עירוני שיפעל מחצות עד חמש בבוקר בכל ימות השבוע.', 2, 0.03, [68, 26, 6], 31, 38],
+      ['אשדוד', 'פארק ציבורי במקום מגרש המכולות הישן ליד הנמל', 'שטח של שמונים דונם יהפוך לפארק עם מסלול ריצה, מגרשי ספורט ונגישות לים.', 7, 0.02, [79, 15, 6], 31, null],
+      ['חולון', 'ספריות עירוניות פתוחות עד חצות בתקופת מבחנים', 'שלוש ספריות יפעלו עד חצות בחודשי המבחנים, עם אבטחה ותחבורה הלוך חזור.', 4.5, 0.02, [76, 18, 6], 27, 290],
+      ['רמת גן', 'הכפלת עצי הרחוב בעשור הקרוב', 'העירייה תשתול עשרים אלף עצים במדרכות ותחייב כל פרויקט בנייה בהצללה.', 10, 0.02, [82, 13, 5], 31, 82],
+      ['כפר סבא', 'רחובות בית ספר סגורים לרכב בשעות הפתיחה', 'רחובות ליד בתי ספר יסגרו לתנועה חצי שעה לפני ואחרי תחילת הלימודים.', 6.5, 0.02, [60, 34, 6], 27, 149],
+      ['הרצליה', 'דמי כניסה לחוף המרינה לתושבי חוץ בשבתות', 'מי שאינו תושב העיר ישלם עשרים שקלים בכניסה לחוף בסופי שבוע בקיץ.', 3, 0.02, [41, 53, 6], 25, 57]
+    ];
+    const HEARD = {
+      'ירושלים': ['מבנה אחסון בלתי מורשה בנכס', 'חדרים ללא חלונות בדירה להשכרה'],
+      'כפר סבא': ['סכסוכים על חניה מובילים לסכנה', 'משבר דיור - גירעון קשה בדירות בהנחה להשכרה'],
+      'הרצליה': ['בעיות בבידוד אקוסטי בבנייה', 'חוסר נגישות וממ״ד בדירות בבנייני קומות גבוהות'],
+      'חיפה': ['בעיית בטיחות - פעילות סמים בשכונה']
+    };
+    const voters = (pull, i) => Math.round(pull * 600000 + (i * 7919) % 4000);
+    return {
+      kn: KN.map((k, i) => ({ id: 'k' + i, place: 'כנסת ישראל', title: 'הצעת חוק ' + k[0], brief: k[1], stage: ST[k[2]], closes: closes(k[3]), days: k[3], voters: voters(k[4], i), split: k[5], house: k[6] })),
+      tw: TW.map((t, i) => ({ id: 't' + i, place: t[0], title: t[1], brief: t[2], stage: 'מועצת העיר', closes: closes(t[3]), days: t[3], voters: voters(t[4], i), split: t[5], council: t[6], heardCount: t[7], heard: HEARD[t[0]] || [] }))
+    };
+  }
+  renderVals() {
+    const D = this.data();
+    const s = this.state;
+    const mobile = this.props.device === 'mobile';
+    const L = LAYOUT[mobile ? 'mobile' : 'desktop'], mode = s.view === 'all' ? 'all' : 'one';
+    const national = s.scope === 'k';
+    const list = national ? D.kn : D.tw;
+    const n = list.length;
+    const i = national ? s.ki : s.ti;
+    const go = (j) => () => this.setState(national ? { ki: (j + n) % n } : { ti: (j + n) % n });
+    const b = { ...list[i], title: list[i].title.replace(' ₪', '\u00a0₪'), votersText: (list[i].voters + s.beat).toLocaleString('he-IL') };
+    const mine = s.votes[b.id];
+    const K = [['for', 'בעד', 'var(--tr-for, #047857)'], ['against', 'נגד', 'var(--tr-against, #c4250f)'], ['abstain', 'נמנע', 'var(--tr-abstain, #57534e)']];
+    const deck = [-2, -1, 0, 1, 2].map((d) => {
+      const j = (i + d + n * 4) % n; const x = list[j]; const far = Math.abs(d) === 2, look = far ? L.deck.far : L.deck.near;
+      return {
+        side: d !== 0, center: d === 0, place: national ? x.stage : x.place, title: x.title,
+        voters: x.voters.toLocaleString('he-IL'), mark: s.votes[x.id] ? 'הצבעתם' : x.closes, markInk: s.votes[x.id] ? 'var(--tr-for, #047857)' : 'var(--tr-ink-2, #4b4945)',
+        w: look.w, h: look.h, fade: far ? 0.5 : 0.85, tilt: (d < 0 ? 1 : -1) * look.tilt + 'deg',
+        aria: (national ? '' : x.place + ': ') + x.title, pick: go(j)
+      };
+    });
+    const revealed = !!mine;
+    const seatCount = national ? 120 : b.council;
+    const house = b.house && withAbsent(b.house, seatCount);
+    const showData = this.props.showData ?? true;
+    const AGES = ['18 עד 24', '35 עד 44', '65 ומעלה', '25 עד 34', '45 עד 54'];
+    const CITIES = ['ירושלים', 'מעלה אדומים', 'טורעאן', 'חדרה', 'שדרות', 'קרית שמונה', 'אלעד'];
+    const story = STORIES[b.id];
+    const nowVoting = CITIES[(i + s.beat + 700) % 35 % CITIES.length];
+    const places = national ? placeVotes(list[i].voters, b.split[0], i) : [];
+    const spot = places.find((x) => x.name === s.spot);
+    const count = (v) => nis(Math.round(v));
+    const regions = byRegion(places), topRegion = Math.max(1, ...regions.map((x) => x.votes));
+    const bubbles = national
+      ? [...places].sort((x, y) => y.votes - x.votes).map((x) => bubble(x.p, 4 + 22 * Math.sqrt(x.p[4] / 980), {
+        tip: x.name + ': ' + count(x.votes) + ' קולות' + (revealed ? ', ' + Math.round(x.support) + '% בעד' : ''), pick: () => this.setState({ spot: x.name }), label: x.name === s.spot || undefined,
+        style: { fill: revealed ? supportFill(x.support) : COLORS.map[0], fade: revealed ? supportFade(x.support) : 0.8, stroke: x.name === s.spot ? 'var(--tr-ink, #191816)' : 'var(--tr-white, #ffffff)', weight: x.name === s.spot ? 800 : 600, ping: s.live && x.name === nowVoting }
+      }))
+      : D.tw.map((t, j) => ({ t, j, p: PLACES.find((p) => p[0] === t.place) })).filter((x) => x.p).map(({ t, j, p }) => bubble(p, j === i ? 15 : 9, {
+        tip: t.place + ': ' + t.title, pick: go(j), label: j === i || undefined,
+        style: { fill: j === i ? (revealed ? supportFill(b.split[0]) : COLORS.map[0]) : HOUSE, fade: j === i ? 1 : 0.5, stroke: j === i ? 'var(--tr-ink, #191816)' : 'var(--tr-white, #ffffff)', weight: j === i ? 800 : 600, ping: j === i && s.live }
+      }));
+    const factionTone = { for: FOR, abstain: ABSTAIN, against: AGAINST, absent: 'color-mix(in oklab, var(--tr-ink, #191816) 12%, transparent)' };
+    const factionWord = { for: 'בעד', abstain: 'נמנעו', against: 'נגד', absent: 'לא הצביעו' };
+    const wobble = (k) => 0.75 + 0.25 * Math.sin(k * 1.7 + i * 0.9);
+    const ages = [['18-24', 13], ['25-34', 21], ['35-44', 22], ['45-54', 18], ['55-64', 14], ['‎65+‎', 12]].map(([label, share], k) => [label, share * wobble(k)]);
+    const ageSum = ages.reduce((sum, [, v]) => sum + v, 0);
+    const agePct = ages.map(([label, v]) => [label, Math.round(v / ageSum * 100)]);
+    const ageSupport = agePct.map(([label], k) => [label, Math.max(5, Math.min(95, Math.round(b.split[0] + 12 * Math.cos(k * 1.1 + i))))]);
+    const days = Array.from({ length: 7 }, (_, k) => [k === 6 ? 'היום' : new Date(Date.now() - (6 - k) * 864e5).toLocaleDateString('he-IL', { weekday: 'short' }), Math.round(list[i].voters / 16 * wobble(k + 3))]);
+    const trend = Array.from({ length: 25 }, (_, t) => [(440 - t * 440 / 24).toFixed(1), (74 + Math.sin(t * 1.1 + i) * 16 + Math.cos(t * 0.45 + i) * 22).toFixed(1)]);
+    const closing = new Date(Date.now() + b.days * 864e5).toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' });
+    const results = gapFor(b.split, b.house, revealed);
+    const affected = story ? story.affected.map(([who]) => who) : AFFECTED[b.id] || [];
+    const busiest = [...regions].sort((x, y) => y.votes - x.votes)[0];
+    const where = national ? 'הכי הרבה קולות: ' + busiest.name + ', ' + Math.round(busiest.votes / list[i].voters * 100) + '%' : 'ההצבעה פתוחה לתושבי ' + b.place;
+    const hints = {
+      brief: 'מה מוצע, ומה אומר כל צד', impact: affected.join(', '), proposers: 'השמות עוד לא הוזנו', gap: results.gapLine, live: 'קולות שנכנסים, ואיך התמיכה זזה', map: where,
+      history: story ? story.governments.length + ' ממשלות, מ־' + story.governments[0][0] + ' עד ' + story.governments[story.governments.length - 1][0] : 'את ההיסטוריה עוד לא אספנו'
+    };
+    // One sentence says what the chapter found; a second line, where needed, says what to do with it.
+    const leads = {
+      brief: '', history: story ? 'השכר ההתחלתי ביסודי עלה מ־3,500 ₪ ל־9,000 ₪ מאז 2008.' : 'את ההיסטוריה של ההצעה הזו עוד לא אספנו.', impact: story ? story.reach : 'ההצעה נוגעת ב־' + affected.length + ' קבוצות.', proposers: 'שמות המציעים עוד לא הוזנו.',
+      gap: revealed ? results.gapTitle + '.' : 'התוצאות נפתחות אחרי שתצביעו.', live: b.votersText + ' הצביעו, והמספר ממשיך לעלות.', map: national ? 'הכי הרבה קולות מגיעים מ' + busiest.name + ': ' + Math.round(busiest.votes / list[i].voters * 100) + '%.' : 'ההצבעה פתוחה לתושבי ' + b.place + '.'
+    };
+    const subs = {
+      brief: '', history: story ? hints.history + '. כך זה קרה.' : '', impact: '', proposers: 'כשיהיו, תוכלו לעבור מכאן לפרופיל של כל אחד ואחת מהם.', gap: (revealed ? results.gapLine : 'כך הן לא משפיעות על ההחלטה שלכם.') + DEMO, live: 'כל קול חדש מופיע כאן ברגע שהוא נכנס.' + DEMO, map: 'לחצו על עיר כדי לראות אותה מקרוב.' + DEMO
+    };
+    this.voteId = b.id;
+    this.turn = (by) => go(i + by)(); // a swipe moves the deck by one ballot
+    this.briefing = briefingFor({ title: b.title, brief: b.brief, story, sides: ARGUMENTS[b.id], affected, voters: b.votersText, closing, result: results.gapLine, revealed });
+    const fresh = s.talk.id === b.id || !s.talk.id, stepAt = fresh ? Math.min(s.talk.step, this.briefing.length - 1) : 0, take = s.talk.take, step = this.briefing[stepAt], playing = s.talk.playing;
+    const wordsTime = step.text.split(' ').length * 0.075, tallest = Math.max(...step.items.map((x) => x[3] || 1)), atEnd = stepAt === this.briefing.length - 1;
+    const growing = (key, list) => list.map((x, k) => ({ ...x, rise: cue('rise', s.takes[key] || 0, 0.25 + k * 0.07, 0.6) }));
+    const telling = (key) => (x, k) => ({ ...x, say: cue('say', s.takes[key] || 0, 0.3 + k * 0.12, 0.5) });
+    const talk = {
+      status: 'שלב ' + (stepAt + 1) + ' מתוך ' + this.briefing.length + (playing ? '' : take && atEnd ? '. זה הכול, עכשיו אתם מחליטים.' : ', מושהה'), kicker: step.label,
+      words: spoken(step.text, take, 0, COLORS.brief[3]), columns: step.items.length ? L.talk.split : 'minmax(0, 1fr)', hasFigure: !!step.items.length, isBars: step.kind === 'bars', isRows: step.kind === 'rows',
+      items: step.items.map(([big, text, fill, size], k) => ({ big, text, fill, h: Math.round((size || 0) / tallest * 104) + 'px', say: cue('say', take, wordsTime * 0.45 + k * 0.28, 0.5), rise: cue('rise', take, wordsTime * 0.45 + k * 0.28, 0.7) })),
+      steps: this.briefing.map((x, k) => ({ label: x.label, on: k === stepAt, weight: k === stepAt ? 700 : 400, ink: k === stepAt ? 'var(--tr-ink, #191816)' : 'var(--tr-ink-2, #5c5a56)', shown: k <= stepAt ? 1 : 0, run: k === stepAt && playing ? `fill${take % 2 ? 'A' : 'B'} ${readingTime(x.text)}ms linear both` : 'none', pick: () => this.brief(k) })),
+      on: playing, off: !playing, toggleLabel: playing ? 'השהיה' : 'ניגון',
+      toggle: () => { if (!playing) { this.brief(atEnd ? 0 : stepAt, true); return; } clearTimeout(this.talking); this.setState({ talk: { ...s.talk, playing: false } }); },
+      back: () => this.brief(stepAt - 1, playing), next: () => this.brief(stepAt + 1, playing), more: () => { clearTimeout(this.talking); this.setState({ talk: { ...this.state.talk, playing: false } }); this.showSection(step.section); }, leads: step.section !== 'brief', moreLabel: 'לפרק המלא: ' + SECTIONS[step.section]
+    };
+    const at = CHAPTERS.indexOf(s.view), following = CHAPTERS[at + 1] || 'brief', shown = (key) => this.shows(key);
+    const pinOf = (key) => ({ label: PIN_LABELS[key], color: COLORS[key][s.view === key && key !== 'all' ? 2 : 0], ink: s.view === key && key !== 'all' ? 'var(--tr-ink, #191816)' : COLORS[key][1], deep: s.view === key && key !== 'all' ? COLORS[key][3] : COLORS[key][1], on: s.view === key, hint: key === 'all' ? 'כל הפרקים ברצף, בעמוד אחד' : key === 'gap' && !revealed ? 'נפתחות אחרי שמצביעים' : hints[key], pick: () => this.openTab(key) });
+    const facts = {
+      brief: b.brief, summary: story ? story.summary : [], sides: ARGUMENTS[b.id], affected, governments: story ? story.governments : [], voters: b.votersText, closing, costKnown: !!story,
+      result: results.gapLine, where: where + '.'
+    };
+    const asked = s.chat[b.id] || [];
+    const webQuestion = s.draft.trim() || (asked.length ? asked[asked.length - 1].ask : 'מה חשוב לדעת על ההצעה הזו?');
+    const ask = (question, topic) => this.askAssistant(b.id, question, topic);
+    const sendDraft = () => ask(s.draft, topicFor(s.draft));
+    return {
+      talk,
+      sec: each((key) => ({ ref: this.sectionRefs[key], hint: hints[key], ...folding(shown(key)), color: COLORS[key][0], ink: COLORS[key][1], lead: spoken(leads[key], s.takes[key] || 0, 0.2, COLORS[key][3]), sub: subs[key], name: PIN_LABELS[key], kicker: s.view === 'all' ? 'flex' : 'none', deep: COLORS[key][3], panel: s.view === 'all' ? COLORS[key][2] : 'transparent', pad: L.chapter.pad[mode], gap: L.chapter.margin[mode] })),
+      folder: { tint: COLORS[s.view][2], pad: L.folder.pad[mode] },
+      report: { ...folding(s.view === 'all'), close: () => this.openTab('brief') },
+      pins: Object.fromEntries([...CHAPTERS, 'all'].map((key) => [key, pinOf(key)])),
+      nextTab: s.view === 'all'
+        ? { label: 'חזרה לתקציר', color: 'var(--tr-ink, #191816)', ink: 'var(--tr-white, #ffffff)', pick: () => this.openTab('brief'), all: () => this.scrollToNode(this.el.view), allLabel: 'לראש הדוח ↑' }
+        : { label: following === 'brief' ? 'חזרה לתקציר' : 'הבא: ' + PIN_LABELS[following], color: COLORS[following][0], ink: COLORS[following][1], pick: () => this.openTab(following), all: () => this.openTab('all'), allLabel: 'להציג הכול כדוח מלא' },
+      // A few questions that were not asked yet.
+      prompts: TOPICS.map(({ ask: text }, k) => ({ ask: text, k, pick: () => ask(text, k) })).filter(({ k }) => !asked.some((m) => m.topic === k)).slice(0, asked.length ? 2 : 3), promptsTitle: asked.length ? 'אפשר להמשיך עם' : 'שאלות שכדאי להתחיל מהן',
+      chat: asked.map((m, k) => {
+        const waiting = k === asked.length - 1 && !s.ready, answer = citedAnswer((TOPICS[m.topic] ? TOPICS[m.topic].lines : UNKNOWN)(facts), story ? story.sources : []);
+        return { ask: m.ask, waiting, ready: !waiting, ...answer, pages: answer.pages.map((c) => ({ ...c, open: () => this.showSection(c.key) })), hasSources: answer.pages.length + answer.links.length > 0 };
+      }),
+      webAsk: { href: perplexityLink(webQuestion, b.title, b.brief), label: 'לחפש תשובה ברשת עם Perplexity', question: webQuestion },
+      sendBg: s.draft.trim() ? 'var(--tr-ink, #191816)' : 'var(--tr-stone-2, #efece5)', sendInk: s.draft.trim() ? 'var(--tr-white, #ffffff)' : 'var(--tr-ink-2, #4b4945)',
+      ask: { ...folding(s.asking), width: s.asking ? '760px' : '560px', edge: s.asking ? 'var(--tr-ink, #191816)' : 'color-mix(in oklab, var(--tr-ink, #191816) 16%, transparent)' }, openAsk: () => { if (!s.asking) this.setState({ asking: true }); }, closeAsk: () => this.setState({ asking: false }), barKey: (e) => { if (e.key === 'Escape') this.setState({ asking: false }); },
+      hasChat: !!asked.length,
+      draft: s.draft, setDraft: (e) => this.setState({ draft: e.target.value }), draftKey: (e) => { if (e.key === 'Enter') sendDraft(); }, sendDraft,
+      ...this.refs_, showData, L, device: mobile ? 'mobile' : 'desktop', deskMin: L.desk.min[showData ? 'data' : 'bare'], deskPad: L.desk.bottom[showData ? 'data' : 'bare'], deckMin: L.deck.min[showData ? 'data' : 'bare'], restSurface: surfacePath(0, 1440),
+      toData: () => this.toData(),
+      cardCue: showData && this.props.cue === 'card', belowCue: showData && this.props.cue !== 'card', cardGrab: showData && this.props.cue === 'card' ? 'grab' : 'auto', cardSelect: showData && this.props.cue === 'card' ? 'none' : 'auto', cueSay: CUE.rest,
+      cardDown: (e) => { if (!(showData && this.props.cue === 'card') || e.pointerType === 'touch' || e.button !== 0) return; this.drag = { y: e.clientY, from: this.manual, applied: 0, moved: false, id: e.pointerId, node: e.currentTarget }; },
+      cardMove: (e) => {
+        const drag = this.drag; if (!drag) return;
+        const up = drag.y - e.clientY;
+        if (!drag.moved && Math.abs(up) < 8) return; // a click on a ballot key stays a click
+        if (!drag.moved) { drag.moved = true; if (drag.node.setPointerCapture) drag.node.setPointerCapture(drag.id); }
+        this.pull(drag, up);
+      },
+      cardUp: (e) => { const drag = this.drag; this.drag = null; if (drag && drag.moved) this.release(drag, drag.y - e.clientY); },
+      wheel: (e) => { if (this.gated || scrollerOf(this.el.root)) return; cancelAnimationFrame(this.gliding); this.manual = clamp01(this.manual + e.deltaY / 500); this.queue(); },
+      chambers: [
+        { label: national ? 'אם הציבור היה הכנסת' : 'אם התושבים היו המועצה', note: b.votersText + ' מצביעים', seats: seatsFor(seatCount, b.split, revealed, PUBLIC), dim: revealed ? 1 : 0.6, legend: legendFor(b.split, revealed, '%'), ...centreFor(b.split[0] + '%', revealed, WAITING), aria: revealed ? 'הציבור: ' + b.split[0] + '% בעד' : 'מוסתר עד שמצביעים' },
+        { label: national ? 'איך הצביעה הכנסת' : 'מועצת ' + b.place, note: seatCount + (national ? ' חברי כנסת' : ' חברי מועצה'), seats: seatsFor(seatCount, house, revealed, HOUSE), dim: revealed || !house ? 1 : 0.6, legend: legendFor(house, revealed, ''), ...centreFor(house && house[0], revealed && !!house, house ? WAITING : ['עוד לא', 'הצביעה']), aria: house ? (revealed ? 'הכנסת: ' + house[0] + ' בעד' : 'מוסתר עד שמצביעים') : 'המועצה עוד לא הצביעה' }
+      ],
+      ...results,
+      impactTitle: 'על מי זה ישפיע',
+      summary: (story ? story.summary : []).map(([title, text]) => ({ title, text })).map(telling('brief')),
+      sides: [['מה אומרים התומכים', FOR, ICONS.for, 'color-mix(in oklab, var(--tr-vote, #e3f3ec) 9%, var(--tr-paper, #e3f3ec))'], ['מה אומרים המתנגדים', AGAINST, ICONS.against, 'color-mix(in oklab, var(--tr-red, #fbe3df) 13%, var(--tr-paper, #fbe3df))']].map(([title, tone, icon, soft], k) => ({ title, tone, icon, soft, text: ARGUMENTS[b.id][k], say: cue('say', s.takes.brief || 0, 1.1 + k * 0.15, 0.5), pad: L.sides.pad[k], edge: !k && L.sides.rule === 'left' ? SIDE_RULE : 'none', under: !k && L.sides.rule === 'bottom' ? SIDE_RULE : 'none' })),
+      brief: briefSummary(story, s.takes.brief || 0),
+      whoTried: national ? 'אילו ממשלות ניסו' : 'מה ניסתה העירייה ומה ניסו ערים אחרות',
+      bubbles, seaPath: SEA_PATH, lakesPath: LAKES_PATH, showEilat: national,
+      mapTitle: national ? (revealed ? 'מי בעד, ואיפה' : 'מי מצביע, ומאיפה') : 'איפה זה קורה',
+      mapNote: national ? (revealed ? 'ירוק: רוב בעד. אדום: רוב נגד. צבע חזק יותר הוא רוב גדול יותר.' : 'עיגול גדול יותר, יותר קולות. התמיכה בכל אזור נפתחת אחרי שמצביעים.') : 'העיגולים הכחולים הם ערים נוספות עם הצבעה פתוחה. לחיצה עוברת להצבעה שלהן.',
+      spotName: national ? spot.name : b.place,
+      spotVotes: national ? count(spot.votes) : b.votersText,
+      spotLine: revealed ? Math.round(national ? spot.support : b.split[0]) + '% בעד' : 'התמיכה נפתחת אחרי שמצביעים',
+      regions: regions.map((x) => ({ name: x.name, votes: count(x.votes) + ' קולות', w: (revealed ? x.support : x.votes / topRegion * 100).toFixed(1) + '%', fill: revealed ? supportFill(x.support) : COLORS.map[0], value: revealed ? Math.round(x.support) + '% בעד' : Math.round(x.votes / list[i].voters * 100) + '%' })),
+      townRows: national ? [] : D.tw.map((t, j) => ({ name: t.place, title: t.title, on: j === i, bg: j === i ? 'var(--tr-ink, #191816)' : 'transparent', ink: j === i ? 'var(--tr-white, #ffffff)' : 'var(--tr-ink, #191816)', pick: go(j) })),
+      national, hasStory: !!story, noStory: !story,
+      recap: (story ? story.recap : []).map(([big, text], k) => ({ big, text, bg: k === 2 ? 'var(--tr-ink, #191816)' : 'var(--tr-stone-2, #efece5)', ink: k === 2 ? 'var(--tr-white, #ffffff)' : 'var(--tr-ink, #191816)' })),
+      payBars: story ? growing('history', bars(story.pay, 170, nis, (k, n) => k === n - 1 ? 'var(--tr-chapter-brief, #f2b632)' : COLORS.history[0], (label, v) => label + ': ' + nis(v) + ' ₪')) : [],
+      teacherBars: story ? growing('history', bars(story.teachers, 170, nis, () => COLORS.history[0])) : [],
+      governments: story ? story.governments.map(([year, gov, who, what]) => ({ year, gov, who, what, dot: COLORS.history[0] })).map(telling('history')) : [],
+      proposersTitle: national ? 'מי מציע' : 'מי מציע במועצה',
+      proposers: (national ? [['[שם ח״כ]', 'יוזם ההצעה · [סיעה]'], ['[שם ח״כ]', 'מצטרף להצעה · [סיעה]'], ['[שם ח״כ]', 'מצטרפת להצעה · [סיעה]']] : [['[חבר או חברת מועצה]', 'יוזמי ההצעה · [סיעה במועצה]'], ['[חבר או חברת מועצה]', 'מצטרפים להצעה · [סיעה במועצה]']]).map(([name, role]) => ({ name, role })),
+      affected: (story ? story.affected.map(([who, how, figure]) => ({ who, how, figure, icon: groupIcon(who), has: true })) : (AFFECTED[b.id] || []).map((who) => ({ who, how: '', figure: '', icon: groupIcon(who), has: false }))).map(telling('impact')),
+      factions: b.house ? factionsFor(b.house).map((f) => ({ name: f.name, size: f.size, tip: revealed ? f.parts.map(([side, n]) => factionWord[side] + ' ' + n).join(', ') : 'מוסתר עד שמצביעים', parts: (revealed ? f.parts : [['veil', f.size]]).map(([side, n]) => ({ w: n / FACTION_SIZES[0] * 100 + '%', fill: side === 'veil' ? 'color-mix(in oklab, var(--tr-chapter-gap, #2a64cc) 45%, transparent)' : factionTone[side] })) })) : [],
+      factionNote: revealed ? 'ירוק בעד, אפור כהה נמנעו, אדום נגד, אפור בהיר לא הצביעו. שמות הסיעות יופיעו כשיהיו נתוני הצבעה אמיתיים.' : 'הצבעים נפתחים אחרי שמצביעים. האורך הוא מספר המושבים.',
+      ageTitle: revealed ? 'כמה בעד, לפי גיל' : 'מי מצביע, לפי גיל',
+      ageBars: growing('map', bars(revealed ? ageSupport : agePct, 130, (v) => v + '%', () => revealed ? FOR : COLORS.map[0])),
+      dayBars: growing('map', bars(days, 130, nis, (k, n) => k === n - 1 ? COLORS.map[3] : COLORS.map[0])),
+      sources: story ? story.sources.map(([label, href]) => ({ label, href })) : [],
+      trend: trend.map((p) => p.join(',')).join(' '), trendX: trend[24][0], trendY: trend[24][1],
+      trendTone: revealed ? FOR : COLORS.live[0],
+      arrivals: [0, 1, 2].map((d) => {
+        const at = (i + s.beat - d + 700) % 35, fresh = d === 0;
+        return {
+          who: (national ? CITIES[at % CITIES.length] : b.place) + ', גילאי ' + AGES[at % AGES.length],
+          when: fresh ? 'נכנס עכשיו' : '', whenInk: COLORS.live[3], weight: fresh ? 700 : 400,
+          anim: fresh && s.beat ? (s.beat % 2 ? 'enterA' : 'enterB') + ' .5s ease-out' : 'none'
+        };
+      }),
+      toggleLive: () => this.setState({ live: !s.live }), liveLabel: s.live ? 'עצירה' : 'המשך', liveBeat: s.live ? 'beat 1.6s ease-in-out infinite' : 'none',
+      hasBrief: !!b.brief, closeDate: closing,
+      ground: this.props.ground ?? 'var(--tr-mist, #f6f3ec)', track: this.props.track ?? 'var(--tr-white, #ffffff)',
+      b, deck, local: !national, voted: !!mine, open: !mine,
+      counter: national ? (i + 1) + ' מתוך ' + n : 'מועצה של ' + b.council,
+      scopes: [['k', 'כנסת ישראל', D.kn.length], ['l', 'הרשויות המקומיות', D.tw.length]].map(([id, label, c]) => ({
+        label, count: c, on: s.scope === id, bg: s.scope === id ? 'var(--tr-ink, #191816)' : 'transparent', ink: s.scope === id ? 'var(--tr-white, #ffffff)' : 'var(--tr-ink, #191816)', pick: () => this.setState({ scope: id })
+      })),
+      towns: D.tw.map((t, j) => ({ label: t.place, on: j === s.ti, bg: j === s.ti ? 'var(--tr-ink, #191816)' : 'var(--tr-white, #ffffff)', ink: j === s.ti ? 'var(--tr-white, #ffffff)' : 'var(--tr-ink, #191816)', pick: () => this.setState({ ti: j }) })),
+      keys: K.map(([id, label, tone]) => ({ label, tone, icon: ICONS[id], mark: mine === id ? 'var(--tr-white, #ffffff)' : tone, on: mine === id, bg: mine === id ? tone : 'var(--tr-white, #ffffff)', ink: mine === id ? 'var(--tr-white, #ffffff)' : 'var(--tr-ink, #191816)', pick: () => this.setState({ votes: { ...s.votes, [b.id]: mine === id ? null : id }, view: 'gap', takes: { ...s.takes, gap: (s.takes.gap || 0) + 1 } }) })),
+      bar: [[0, 'var(--tr-for, #047857)'], [2, 'var(--tr-abstain, #a8a39a)'], [1, 'var(--tr-against, #c4250f)']].map(([k, c]) => ({ w: b.split[k] + '%', c })),
+      split: 'בעד ' + b.split[0] + '%, נמנע ' + b.split[2] + '%, נגד ' + b.split[1] + '%.',
+      dots: list.map((x, j) => ({ w: j === i ? '24px' : '9px', bg: j === i ? 'var(--tr-ink, #191816)' : s.votes[x.id] ? 'var(--tr-for, #047857)' : 'var(--tr-line, #d9d4c9)' })),
+      prev: go(i - 1), next: go(i + 1),
+      hasHeard: !national && b.heard.length > 0, heard: (b.heard || []).map((t) => ({ t }))
+    };
+  }
+}
+</script>
+</body>
+</html>

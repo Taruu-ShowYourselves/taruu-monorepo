@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>מתחת לדסק B · עיגולים</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;700;800;900&amp;family=Assistant:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#191816}a:hover{color:#2a64cc}
+button:focus-visible,a:focus-visible{outline:3px solid #191816;outline-offset:3px}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; min-height: 1880px; box-sizing: border-box; background: #fdfdfc; color: #191816; font-family: Assistant, sans-serif; padding: 64px 80px 72px; display: flex; flex-direction: column; align-items: center; gap: 28px; text-align: center">
+
+  <span style="font-size: 16px; font-weight: 600; color: #3e4a63"><b style="color: #191816">כנסת ישראל</b> · קריאה ראשונה · נסגרת 24 בדצמ׳ 2026, בעוד 3 ימים · נתוני הדגמה</span>
+  <h2 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 900; font-size: 50px; line-height: 1.08; max-width: 980px">הצעת חוק שכר התחלתי של 12,000 ₪ למורים חדשים</h2>
+  <p style="margin: 0; font-size: 20px; line-height: 1.5; color: #3e4a63; max-width: 720px">מורה בשנתו הראשונה יקבל לפחות 12,000 ₪ ברוטו, במימון תקציב החינוך.</p>
+
+  <div style="display: flex; align-items: center; justify-content: center; gap: 28px; min-height: 280px">
+    <sc-for list="{{orbs}}" as="o" hint-placeholder-count="4">
+      <div style="width: {{o.size}}; height: {{o.size}}; border-radius: 999px; background: {{o.bg}}; color: {{o.ink}}; border: 4px solid {{o.edge}}; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px">
+        <span style="font-family: Heebo, sans-serif; font-weight: 900; font-size: {{o.big}}; line-height: 1">{{o.value}}</span>
+        <span style="font-size: 16px; font-weight: 700">{{o.label}}</span>
+        <span style="font-size: 14px; opacity: .85">{{o.sub}}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr); gap: 20px; align-items: center; width: 100%; background: #eef3ff; border-radius: 40px; padding: 32px; box-sizing: border-box">
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+      <span style="font-family: Heebo, sans-serif; font-weight: 800; font-size: 22px">אם הציבור היה הכנסת</span>
+      <svg viewBox="0 0 760 400" width="100%" role="img" aria-label="{{pubAria}}"><sc-for list="{{pubSeats}}" as="p" hint-placeholder-count="120"><circle cx="{{p.x}}" cy="{{p.y}}" r="{{p.r}}" fill="{{p.fill}}"></circle></sc-for></svg>
+      <span style="font-size: 18px; font-weight: 700">{{pubLine}}</span>
+    </div>
+    <span style="width: 72px; height: 72px; border-radius: 999px; background: #2a64cc; color: #ffffff; display: grid; place-items: center; font-family: Heebo, sans-serif; font-weight: 900; font-size: 20px">מול</span>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+      <span style="font-family: Heebo, sans-serif; font-weight: 800; font-size: 22px">איך הצביעה הכנסת</span>
+      <svg viewBox="0 0 760 400" width="100%" role="img" aria-label="{{houseAria}}"><sc-for list="{{houseSeats}}" as="p" hint-placeholder-count="120"><circle cx="{{p.x}}" cy="{{p.y}}" r="{{p.r}}" fill="{{p.fill}}"></circle></sc-for></svg>
+      <span style="font-size: 18px; font-weight: 700">{{houseLine}}</span>
+    </div>
+  </div>
+
+  <div style="width: 100%; display: flex; flex-direction: column; align-items: center; gap: 20px">
+    <h3 style="margin: 0; font-family: Heebo, sans-serif; font-weight: 800; font-size: 30px">מי מצביע מה</h3>
+    <div role="group" aria-label="חתך" style="display: flex; gap: 6px; background: #eef3ff; padding: 6px; border-radius: 999px">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="6">
+        <button onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="all: unset; cursor: pointer; padding: 9px 18px; border-radius: 999px; font-weight: 700; font-size: 16px; background: {{t.bg}}; color: {{t.ink}}">{{t.label}}</button>
+      </sc-for>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: center; gap: 40px; width: 100%">
+      <sc-if value="{{isMap}}" hint-placeholder-val="{{true}}">
+        <svg viewBox="26 8 234 694" width="140" height="415" role="img" aria-label="מפת המצביעים לפי יישוב">
+          <path d="M40 395.7L52.8 382.4L52.2 370.6L54.9 364.5L78.5 339.2L69.1 331.8L85.2 300.4L98 268.4L113.7 211.8L126.7 135.4L127.4 120L130.3 115.3L137.4 117.8L141.8 112.4L146.4 72.9L169.4 70.6L177.1 78.4L194 72.9L202.7 39.6L209.5 46.7L221.3 32.5L230.2 29L236.6 18L235.2 26L229.5 30.4L234.2 34.2L230.1 41.1L234.4 45.2L234.9 53.3L237.8 55.3L235.4 68.7L240.1 71L241.4 89.7L245 97.5L240.2 105.9L238.3 117.6L228.7 132L213.5 143.2L210.5 142.7L204.1 149.8L206.5 163.6L203 169.6L206.5 174.4L202.1 189.6L204.1 193.9L184.8 188.7L183.1 175L179.4 172.3L167.8 172.2L157.8 166.8L139.6 185.4L136.7 200.8L133.5 204.5L132.7 212.1L135.1 214L134.9 218L129.1 225.4L134.9 256.5L132.3 265.7L138.8 275.8L138.3 284L131.2 288.7L143.5 285.1L148 290.3L157.2 293L156.9 290.1L160.9 291L159.6 281.2L161.7 280.8L163.1 287.1L167.1 289.9L166.8 303.3L163.7 310.1L149.7 306L130.7 323.7L126.1 332L124.8 347L117.4 363.9L118.8 369.7L124.9 372.8L154.6 369.8L182.7 348.3L191.3 347.5L190.6 363.2L183.4 387.8L188.5 404.7L188.8 414.3L182.9 428L182.1 438.4L174.3 451.1L173.6 462.6L168.9 469.9L159.6 498L151.5 530.2L154.2 542L149.6 562.1L152.1 583L144.8 598.3L132.7 664.1L127.9 682.4L122.8 692L119.8 691.9L115.9 682.4L112 648.6L101.6 614.5L100.6 602L83.9 544.9L74.8 533.7L76 521.2L72 512.9L69 492.1L40 395.7Z" fill="#eef3ff" stroke="#9fb3db" stroke-width="1.5"></path>
+          <sc-for list="{{dots}}" as="d" hint-placeholder-count="12"><circle cx="{{d.x}}" cy="{{d.y}}" r="{{d.r}}" fill="#2a64cc" fill-opacity="0.8" stroke="#ffffff" stroke-width="1.5"></circle></sc-for>
+        </svg>
+      </sc-if>
+      <div style="display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px 18px; max-width: 980px">
+        <sc-for list="{{groups}}" as="g" hint-placeholder-count="12">
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: {{g.box}}">
+            <div style="width: {{g.size}}; height: {{g.size}}; border-radius: 999px; background: conic-gradient(#0f8a5f {{g.deg}}, #d6dcea 0); display: grid; place-items: center">
+              <span style="width: {{g.inner}}; height: {{g.inner}}; border-radius: 999px; background: #ffffff; display: grid; place-items: center; font-family: Heebo, sans-serif; font-weight: 900; font-size: {{g.font}}">{{g.pct}}</span>
+            </div>
+            <span style="font-size: 15px; font-weight: 700">{{g.label}}</span>
+            <span style="font-size: 13px; color: #3e4a63">{{g.share}}% מהמצביעים</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+    <span style="font-size: 15px; color: #3e4a63">עיגול גדול יותר: יותר מצביעים. הטבעת הירוקה: כמה מהקבוצה הצביעו בעד.</span>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%">
+    <span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; padding: 10px 6px"><span style="width: 10px; height: 10px; border-radius: 99px; background: #e0301e"></span>קולות נכנסים</span>
+    <sc-for list="{{arrivals}}" as="v" hint-placeholder-count="4">
+      <span style="background: #eef3ff; border-radius: 999px; padding: 10px 18px; font-size: 15px"><b>{{v.who}}</b> · {{v.bill}}</span>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1880}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'מיקום' }; }
+  seats(n, counts, tones) {
+    const cx = 380, cy = 390, r0 = 150, r1 = 360, rows = 6;
+    const radii = Array.from({ length: rows }, (_, i) => r0 + (r1 - r0) * i / (rows - 1));
+    const sum = radii.reduce((a, b) => a + b, 0);
+    const per = radii.map((r) => Math.round(n * r / sum)); per[rows - 1] += n - per.reduce((a, b) => a + b, 0);
+    const out = [];
+    radii.forEach((r, i) => { for (let j = 0; j < per[i]; j++) { const t = Math.PI * j / (per[i] - 1); out.push({ t, x: cx + r * Math.cos(t), y: cy - r * Math.sin(t) }); } });
+    out.sort((a, b) => a.t - b.t);
+    const rad = Math.min((r1 - r0) / (rows - 1), Math.PI * r1 / (per[rows - 1] - 1)) * 0.42;
+    const edges = counts.reduce((acc, c) => acc.concat((acc[acc.length - 1] || 0) + c), []);
+    return out.map((p, i) => { const k = edges.findIndex((e) => i < e); return { x: p.x.toFixed(1), y: p.y.toFixed(1), r: rad.toFixed(1), fill: tones[k < 0 ? tones.length - 1 : k] }; });
+  }
+  renderVals() {
+    const CUTS = {
+      'מיקום': [['ירושלים', 22, 65], ['תל אביב-יפו', 10, 79], ['חיפה', 6, 75], ['ראשון לציון', 5, 66], ['פתח תקווה', 5, 72], ['אשדוד', 5, 68], ['נתניה', 5, 73], ['באר שבע', 4, 74], ['חולון', 4, 83], ['בני ברק', 4, 79], ['רמת גן', 3, 78], ['אשקלון', 3, 78]],
+      'גיל': [['18 עד 24', 12, 69], ['25 עד 34', 19, 72], ['35 עד 44', 20, 74], ['45 עד 54', 17, 75], ['55 עד 64', 14, 76], ['65 ומעלה', 17, 78]],
+      'מחנה פוליטי': [['ימין', 45, 79], ['מרכז', 33, 73], ['שמאל', 22, 65]],
+      'דתיות': [['חרדים', 12, 79], ['דתיים', 13, 77], ['מסורתיים', 30, 75], ['חילונים', 45, 72]],
+      'מגדר': [['נשים', 53, 75], ['גברים', 47, 73]],
+      'לאום': [['יהודים', 76, 75], ['ערבים', 18, 69], ['דרוזים', 2, 75], ['אחרים', 4, 74]]
+    };
+    const PTS = { 'ירושלים': [161.3, 291.7], 'תל אביב-יפו': [104.1, 238.6], 'חיפה': [131.7, 109.2], 'ראשון לציון': [106.7, 261.3], 'פתח תקווה': [117.1, 238], 'אשדוד': [87.8, 288], 'נתניה': [113.8, 195.1], 'באר שבע': [105, 383.5], 'חולון': [102.5, 249.7], 'בני ברק': [110.9, 238.5], 'רמת גן': [109.6, 240.3], 'אשקלון': [74.7, 310.4] };
+    const s = this.state;
+    const rows = CUTS[s.tab];
+    const top = Math.max(...rows.map((r) => r[1]));
+    const tones = ['#0f8a5f', '#8a8782', '#d42a18', '#d6dcea'];
+    const many = rows.length > 6;
+    return {
+      orbs: [
+        { value: '87,841', label: 'מצביעים', sub: 'עד עכשיו', size: '250px', big: '52px', bg: '#2a64cc', ink: '#ffffff', edge: '#2a64cc' },
+        { value: '74%', label: 'בעד', sub: '65,003 קולות', size: '210px', big: '44px', bg: '#0b7a52', ink: '#ffffff', edge: '#0b7a52' },
+        { value: '20%', label: 'נגד', sub: '17,568 קולות', size: '150px', big: '34px', bg: '#d42a18', ink: '#ffffff', edge: '#d42a18' },
+        { value: '6%', label: 'נמנע', sub: '5,270 קולות', size: '120px', big: '28px', bg: '#ffffff', ink: '#191816', edge: '#8a8782' }
+      ],
+      pubSeats: this.seats(120, [89, 7, 24], tones), pubLine: '89 בעד, 24 נגד, 7 נמנעים', pubAria: 'הציבור: 89 בעד, 24 נגד, 7 נמנעים',
+      houseSeats: this.seats(120, [61, 9, 40], tones), houseLine: '61 בעד, 40 נגד, 9 נמנעו, 10 לא הצביעו', houseAria: 'הכנסת: 61 בעד, 40 נגד, 9 נמנעו',
+      tabs: Object.keys(CUTS).map((k) => ({ label: k, on: s.tab === k, bg: s.tab === k ? '#2a64cc' : 'transparent', ink: s.tab === k ? '#ffffff' : '#191816', pick: () => this.setState({ tab: k }) })),
+      isMap: s.tab === 'מיקום',
+      dots: s.tab === 'מיקום' ? rows.map((r) => ({ x: PTS[r[0]][0], y: PTS[r[0]][1], r: (4 + Math.sqrt(r[1] / 22) * 14).toFixed(1) })) : [],
+      groups: rows.map((r) => {
+        const size = Math.round((many ? 64 : 96) + Math.sqrt(r[1] / top) * (many ? 40 : 80));
+        return { label: r[0], share: r[1], pct: r[2] + '%', deg: (r[2] * 3.6).toFixed(0) + 'deg', size: size + 'px', inner: (size - 14) + 'px', font: Math.round(size / 4.2) + 'px', box: Math.max(size, 104) + 'px' };
+      }),
+      arrivals: [['ירושלים, גילאי 45 עד 54', 'הצמדת קצבת הזקנה לשכר הממוצע'], ['פתח תקווה, גילאי 35 עד 44', 'שבוע עבודה בן ארבעה ימים'], ['חולון, גילאי 55 עד 64', 'תחבורה ציבורית בסופי שבוע'], ['חיפה, גילאי 18 עד 24', 'שכר התחלתי של 12,000 ₪ למורים']].map(([who, bill]) => ({ who, bill }))
+    };
+  }
+}
+</script>
+</body>
+</html>
