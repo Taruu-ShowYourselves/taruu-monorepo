@@ -92,6 +92,7 @@ export function LiveToggle({ label, className }: PrintToggleProps) {
       aria-pressed={paused}
       aria-label={label}
       title={label}
+      data-live-toggle=""
       onClick={() => setPaused(!paused)}
     >
       <span className={styles.liveGlyph} aria-hidden />

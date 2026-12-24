@@ -4,11 +4,10 @@ import { useLayoutEffect, useRef } from 'react';
 import { animate, utils } from 'animejs';
 import { easings } from '@sync/design-tokens/animations';
 import { animeEase } from '@/lib/anime-ease';
+import { durationOf, MOTION_DURATION, type MotionDurationToken } from '@/lib/motion-duration';
 import { useMotionAllowed } from './motion';
 
 const EASE = animeEase(easings.press);
-/** One count's length: long enough to read as counting, short enough to read as a figure. */
-const COUNT_MS = 900;
 
 interface CountUpProps {
   /** null = not measured: prints `withheld` and never counts. */
@@ -60,12 +59,24 @@ export function CountUp({ value, locale, withheld, suffix, signed, className }: 
       return undefined;
     }
     let animation: ReturnType<typeof animate> | null = null;
-    const count = (from: number) => {
+    /**
+     * Counts from `from` over the token that names the move (docs/UI_DELIGHT.md
+     * §5.3): a first sight is a scene; a new reading is a value changing in
+     * place, a swap, so a live figure settles before the next reading lands.
+     * The reduced set's zero prints the figure at once.
+     */
+    const count = (from: number, length: MotionDurationToken) => {
+      const duration = durationOf(el, length);
+      if (duration <= 0) {
+        seen.current = value;
+        final();
+        return;
+      }
       seen.current = from;
       const state = { n: from };
       animation = animate(state, {
         n: value,
-        duration: COUNT_MS,
+        duration,
         ease: EASE,
         modifier: utils.round(0),
         onUpdate: () => {
@@ -85,14 +96,14 @@ export function CountUp({ value, locale, withheld, suffix, signed, className }: 
     };
     // A new reading counts on from what the reader sees; a first sight counts up from zero.
     if (seen.current !== null) {
-      count(seen.current);
+      count(seen.current, MOTION_DURATION.swap);
       return stop;
     }
     const sight = new IntersectionObserver(
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         sight.disconnect();
-        count(0);
+        count(0, MOTION_DURATION.scene);
       },
       { threshold: 0.4 }
     );

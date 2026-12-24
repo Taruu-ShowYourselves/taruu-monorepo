@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Locale } from '@/lib/i18n';
 import { LiveLedger } from '@/components/press/home/LiveLedger';
-import { BarSlotProvider } from './BarSlot';
 import { BentoBar } from './BentoBar';
 import { BentoFoot } from './BentoFoot';
 import { BentoStage } from './BentoStage';
@@ -11,8 +10,7 @@ import { BentoStage } from './BentoStage';
  * docs/HOME_VOTE_DESK.md §2): the stage, the quiet bar above the page, the
  * quiet colophon below it. Pages bring only their sheets, inside `BentoMain`.
  * The chrome holds the page's one live reading (docs/SITE_BENTO_LIVE.md §3):
- * a page surface that brings its own server reading adopts this one. The
- * bar holds one slot beside the app icon that a page may fill (`BarSlot`).
+ * a page surface that brings its own server reading adopts this one.
  */
 export function BentoChrome({
   locale,
@@ -24,11 +22,9 @@ export function BentoChrome({
   return (
     <BentoStage>
       <LiveLedger initial={null}>
-        <BarSlotProvider>
-          <BentoBar locale={locale} />
-          {children}
-          <BentoFoot locale={locale} />
-        </BarSlotProvider>
+        <BentoBar locale={locale} />
+        {children}
+        <BentoFoot locale={locale} />
       </LiveLedger>
     </BentoStage>
   );

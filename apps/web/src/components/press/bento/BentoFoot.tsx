@@ -1,24 +1,25 @@
 import Link from 'next/link';
 import { CONTACT_EMAIL, WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
-import { INTRO_COPY } from '@sync/civic/press/Intro.copy';
-import { INTRO_SOCIALS } from '@sync/civic/press/socials';
+import { CHROME_COPY } from '@sync/civic/press/Chrome.copy';
 import { COLOPHON_COPY } from '@/components/press/sections/Colophon.copy';
-import { SubscribeForm } from '@/components/press/sections/SubscribeForm';
-import { SocialMark } from '@/components/uikit/social-mark';
-import { hasLaunched } from '@/lib/launch';
+import { AppCall } from '@/components/press/chrome/AppCall';
+import { LanguageLink } from '@/components/press/chrome/LanguageLink';
 import { localePath, navHref, type Locale } from '@/lib/i18n';
 import { LogoMark } from './LogoMark';
 import styles from './Chrome.module.css';
 
 /**
- * The colophon (docs/HOME_VOTE_DESK.md §2), on every page: the Colophon's
- * words in one compact band - the mark and the
- * tagline, the site's links in three short columns, the subscribe ask on
- * one line - and under a hairline the legal line, the contact, the founders'
- * group and the paper's accounts, every control the quiet bar's own.
+ * The colophon (docs/HOME_CANVAS_BUILD.md §4.7), on every page: one band on
+ * the ink to the screen's edges, its words a night region. Centred over it
+ * the closing line; under it the app call (`AppCall`) with the tagline,
+ * beside the site's links in three short columns (the site's pages: the bar
+ * carries none); under a hairline the red mark and the legal line, the
+ * founders' group and the way to write to us, and on a phone the other
+ * edition the bar has no room for. The accent prints on the app call alone.
  */
 export function BentoFoot({ locale }: { readonly locale: Locale }) {
   const t = COLOPHON_COPY[locale];
+  const c = CHROME_COPY[locale];
   const groups: readonly { head: string; pairs: readonly (readonly [string, string])[] }[] = [
     {
       head: t.productHead,
@@ -48,62 +49,53 @@ export function BentoFoot({ locale }: { readonly locale: Locale }) {
   ];
 
   return (
-    <footer id="subscribe" className={styles.quietFoot}>
-      <div className={styles.quietFootTop}>
-        <div className={styles.quietFootBrand}>
-          <LogoMark href={localePath(locale)} label={t.wordmark} />
-          <p className={styles.quietFootTagline}>{t.tagline}</p>
+    <footer className={styles.foot}>
+      <div className={styles.footInner} data-theme="dark">
+        <p className={styles.footHead}>{c.footHeadline}</p>
+        <div className={styles.footBody}>
+          <div className={styles.footAsk}>
+            <AppCall locale={locale} />
+            <p className={styles.footTagline}>{t.tagline}</p>
+          </div>
+          <nav className={styles.footLinks} aria-label={t.navLabel}>
+            {groups.map((group) => (
+              <div key={group.head} className={styles.footGroup}>
+                <span className={styles.footGroupHead}>{group.head}</span>
+                <ul>
+                  {group.pairs.map(([href, label]) => (
+                    <li key={href}>
+                      <Link href={navHref(locale, href)}>{label}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
         </div>
-        <nav className={styles.quietFootLinks} aria-label={t.navLabel}>
-          {groups.map((group) => (
-            <div key={group.head} className={styles.quietFootGroup}>
-              <span className={styles.quietFootGroupHead}>{group.head}</span>
-              <ul>
-                {group.pairs.map(([href, label]) => (
-                  <li key={href}>
-                    <Link href={navHref(locale, href)}>{label}</Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </nav>
-        <div className={styles.quietFootAsk}>
-          <p className={styles.quietFootHead}>
-            {t.subHead} {hasLaunched(Date.now()) ? t.subHeadRedLive : t.subHeadRed}
-          </p>
-          <SubscribeForm
-            locale={locale}
-            variant="compact"
-            submitClassName={`${styles.control} ${styles.controlPrimary}`}
-          />
-        </div>
-      </div>
-      <div className={styles.quietFootLine}>
-        <span>{t.copyright}</span>
-        <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-        <a
-          href={WHATSAPP_FOUNDERS_LINK}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={styles.control}
-        >
-          {t.foundersCta}
-        </a>
-        <nav className={styles.quietFootSocials} aria-label={INTRO_COPY[locale].socialsAria}>
-          {INTRO_SOCIALS.map((social) => (
+        <div className={styles.footBase}>
+          <div className={styles.footMark}>
+            <LogoMark href={localePath(locale)} label={t.wordmark} />
+            <span>{t.copyright}</span>
+          </div>
+          <div className={styles.footContacts}>
+            <LanguageLink
+              locale={locale}
+              named
+              className={`${styles.footContact} ${styles.footLanguage}`}
+            />
             <a
-              key={social.href}
-              href={social.href}
+              href={WHATSAPP_FOUNDERS_LINK}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={social.label}
-              className={`${styles.control} ${styles.controlIcon}`}
+              className={`${styles.footContact} ${styles.footContactFilled}`}
             >
-              <SocialMark glyph={social.icon} fillClassName={styles.footSocialFill} />
+              {t.foundersCta}
             </a>
-          ))}
-        </nav>
+            <a href={`mailto:${CONTACT_EMAIL}`} className={styles.footContact}>
+              {t.contactLabel}
+            </a>
+          </div>
+        </div>
       </div>
     </footer>
   );

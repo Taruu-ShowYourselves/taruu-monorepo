@@ -15,20 +15,26 @@ import { useAuth } from '@/providers/AuthProvider';
  * cluster. Each chrome styles them through its own class map.
  */
 
-/** Initials from first/last name, falling back to a glyph. */
-function initialsOf(firstName?: string, lastName?: string): string {
-  const a = firstName?.trim()?.[0] ?? '';
-  const b = lastName?.trim()?.[0] ?? '';
-  const out = `${a}${b}`.trim();
-  return out || '●';
-}
+/** The member's initials, for an account without a photo: first and last name's first letters, or a mark. */
+export const initialsOf = (firstName?: string | null, lastName?: string | null): string =>
+  `${firstName?.trim()[0] ?? ''}${lastName?.trim()[0] ?? ''}` || '●';
+
+/** The account's own pages, in the order every account menu lists them. */
+export const accountRowsOf = (locale: Locale): readonly { label: string; href: string }[] => {
+  const t = MASTHEAD_COPY[locale];
+  const prefix = localePrefix(locale);
+  return [
+    { label: t.accountRows.dashboard, href: `${prefix}/dashboard` },
+    { label: t.accountRows.profile, href: `${prefix}/settings/profile` },
+    { label: t.accountRows.socialConnections, href: `${prefix}/settings/social-connections` },
+  ];
+};
 
 export interface MoreMenuClasses {
   readonly trigger: string;
   readonly caret: string;
   readonly content: string;
   readonly separator: string;
-  readonly label: string;
   readonly item: string;
 }
 
@@ -37,13 +43,14 @@ interface MoreMenuProps {
   readonly classes: MoreMenuClasses;
   /** The trigger's face; the masthead's "more" by default. */
   readonly label?: string;
-  /** Primary entries to list above the groups, for a chrome that collapses them too. */
+  /** Primary entries to list above the rest, for a chrome that collapses them too. */
   readonly lead?: readonly { readonly label: string; readonly href: string }[];
 }
 
 /**
- * Secondary nav collapsed into a dropdown. Radix DropdownMenu does the hard
- * part (positioning, viewport collision, focus, keyboard, direction).
+ * Secondary nav collapsed into a dropdown: the lead, a hairline, the rest -
+ * no headings. Radix DropdownMenu does the hard part (positioning, viewport
+ * collision, focus, keyboard, direction).
  */
 export function MoreMenu({ locale, classes, label, lead = [] }: MoreMenuProps) {
   const portalContainer = usePortalContainer();
@@ -86,30 +93,25 @@ export function MoreMenu({ locale, classes, label, lead = [] }: MoreMenuProps) {
           collisionPadding={16}
           loop
         >
-          {lead.length > 0 ? (
-            <DropdownMenu.Group>
-              {lead.map((n) => (
-                <DropdownMenu.Item key={n.href} asChild>
-                  <Link href={navHref(locale, n.href)} className={classes.item}>
-                    {n.label}
-                  </Link>
-                </DropdownMenu.Item>
-              ))}
-            </DropdownMenu.Group>
-          ) : null}
-          {t.navMore.map((group, i) => (
-            <DropdownMenu.Group key={group.label}>
-              {i > 0 || lead.length > 0 ? <DropdownMenu.Separator className={classes.separator} /> : null}
-              <DropdownMenu.Label className={classes.label}>{group.label}</DropdownMenu.Label>
-              {group.items.map((n) => (
-                <DropdownMenu.Item key={n.href} asChild>
-                  <Link href={navHref(locale, n.href)} className={classes.item}>
-                    {n.label}
-                  </Link>
-                </DropdownMenu.Item>
-              ))}
-            </DropdownMenu.Group>
-          ))}
+          {(
+            [
+              ['lead', lead],
+              ['rest', t.navMore],
+            ] as const
+          )
+            .filter(([, items]) => items.length > 0)
+            .map(([name, items], i) => (
+              <DropdownMenu.Group key={name}>
+                {i > 0 ? <DropdownMenu.Separator className={classes.separator} /> : null}
+                {items.map((n) => (
+                  <DropdownMenu.Item key={n.href} asChild>
+                    <Link href={navHref(locale, n.href)} className={classes.item}>
+                      {n.label}
+                    </Link>
+                  </DropdownMenu.Item>
+                ))}
+              </DropdownMenu.Group>
+            ))}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -166,14 +168,7 @@ export function AccountCluster({ locale, classes }: AccountClusterProps) {
   const initials = initialsOf(user?.firstName, user?.lastName);
   const closeMenu = () => setOpen(false);
 
-  const navRows = [
-    { label: t.accountRows.dashboard, href: `${localePrefix(locale)}/dashboard` },
-    { label: t.accountRows.profile, href: `${localePrefix(locale)}/settings/profile` },
-    {
-      label: t.accountRows.socialConnections,
-      href: `${localePrefix(locale)}/settings/social-connections`,
-    },
-  ];
+  const navRows = accountRowsOf(locale);
 
   return (
     <div className={classes.root} ref={rootRef}>

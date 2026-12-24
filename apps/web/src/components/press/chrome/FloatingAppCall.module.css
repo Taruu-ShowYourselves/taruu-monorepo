@@ -1,0 +1,119 @@
+/*
+ * The home's floating app call (docs/HOME_CANVAS_BUILD.md §4.8): held over
+ * the page at the reading's end corner, out of its flow. The dock spans the
+ * screen's foot, passes every pointer through and is the call's container,
+ * so the call's line reads the dock's width: from the phone on a desk, in
+ * the app on a phone (layout.breakpoint.thumb, 40rem). The call is the
+ * ink's pill lifted at the top height, its words the night set's
+ * (`data-theme="dark"` would drop the lift, so the call names the night
+ * roles it needs on the light set's shadow); the accent marks the phone.
+ * It appears without motion: it is a door, not an event.
+ */
+
+/* The call's geometry, once, on the page that holds it: its mark, the padding round the mark, its
+   offset off the screen's foot over the device's own inset, and the room it takes there with a
+   clearance. The dock, the call and the page's scroll padding all read these. */
+html:has(.dock) {
+  --call-mark: var(--uxy-space-10);
+  --call-pad: var(--uxy-space-2);
+  --call-offset: calc(var(--uxy-space-6) + env(safe-area-inset-bottom, 0px));
+  --call-room: calc(
+    var(--call-mark) + 2 * var(--call-pad) + var(--call-offset) + var(--uxy-space-4)
+  );
+}
+
+.dock {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: var(--uxy-z-float);
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--uxy-space-6);
+  padding-block-end: var(--call-offset);
+  container-type: inline-size;
+  pointer-events: none;
+}
+
+/* While the call shows, scrolling and focus keep its room clear at the screen's foot, so what the
+   reader moves to, a focused control or a jump's target, never lands under it (WCAG 2.4.11). */
+html:has(.dock[data-shown]) {
+  scroll-padding-block-end: var(--call-room);
+}
+
+.call {
+  display: flex;
+  align-items: center;
+  gap: var(--uxy-space-3);
+  min-block-size: var(--uxy-size-tap);
+  padding-block: var(--call-pad);
+  padding-inline: var(--call-pad) var(--uxy-space-6);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-text-primary);
+  box-shadow: var(--uxy-shadow-top);
+  color: var(--uxy-color-surface-raised);
+  text-decoration: none;
+  pointer-events: auto;
+}
+
+.call:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
+}
+
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--call-mark);
+  block-size: var(--call-mark);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-action-primary-fill);
+}
+
+.glyph {
+  inline-size: var(--uxy-size-icon-default);
+  block-size: var(--uxy-size-icon-default);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--uxy-size-icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.words {
+  display: grid;
+  gap: var(--uxy-space-near);
+  color: var(--uxy-color-text-primary);
+}
+
+.title {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-control);
+}
+
+.line {
+  font-size: var(--uxy-type-size-caption);
+  line-height: var(--uxy-type-leading-control);
+  color: var(--uxy-color-text-secondary);
+}
+
+/* A phone: compact, the mark and its short line only, at the corner. */
+@container (inline-size < 40rem) {
+  .desk,
+  .line {
+    display: none;
+  }
+
+  .call {
+    padding-inline-end: var(--uxy-space-4);
+  }
+}
+
+@container (inline-size >= 40rem) {
+  .phone {
+    display: none;
+  }
+}

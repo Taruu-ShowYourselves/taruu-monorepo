@@ -1,93 +1,52 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
+import { CHROME_COPY } from '@sync/civic/press/Chrome.copy';
 import { MASTHEAD_COPY } from '@sync/civic/press/Masthead.copy';
-import {
-  AccountCluster,
-  MoreMenu,
-  type AccountClasses,
-  type MoreMenuClasses,
-} from '@/components/press/Masthead/navParts';
-import { localePath, localePrefix, localeSwitchPath, type Locale } from '@/lib/i18n';
-import { useAuth } from '@/providers/AuthProvider';
-import { useBarSlotRef } from './BarSlot';
-import slotStyles from './BarSlot.module.css';
+import { AuthIsland } from '@/components/press/chrome/AuthIsland';
+import { PhoneGlyph } from '@/components/press/chrome/glyphs';
+import { LanguageLink } from '@/components/press/chrome/LanguageLink';
+import { localePath, navHref, type Locale } from '@/lib/i18n';
+import { LiveToggle } from './BentoStage';
 import { LogoMark } from './LogoMark';
 import styles from './Chrome.module.css';
 
-/** The menu: its trigger is the bar's one control, its sheet the menu's own. */
-const MORE_CLASSES: MoreMenuClasses = {
-  trigger: styles.control,
-  caret: styles.controlCaret,
-  content: styles.menuSheet,
-  separator: styles.menuRule,
-  label: styles.menuLabel,
-  item: styles.menuItem,
-};
-
-const ACCOUNT_CLASSES: AccountClasses = {
-  root: styles.account,
-  cityChip: styles.cityChip,
-  cityGlyph: styles.cityGlyph,
-  avatarBtn: styles.avatar,
-  avatarImg: styles.avatarImg,
-  avatarInitials: styles.avatarInitials,
-  menu: styles.menuSheet,
-  menuHeader: styles.menuLabel,
-  menuRow: styles.menuItem,
-  menuRule: styles.menuRule,
-};
-
 /**
- * The site's bar (docs/HOME_VOTE_DESK.md §2, owner direction 2026-12-15):
- * one quiet line on every page - the app icon home with the page's live
- * figure beside it (`BarSlot`), the masthead's
- * navigation under one menu, the other edition of this same page, and the
- * reader's account or the way in. Every control is the bar's one family
- * (`.control`); only the way in fills.
+ * The site's bar (docs/HOME_CANVAS_BUILD.md §4.0; owner direction 2026-12-24): one quiet line
+ * on every page. At its start the app icon home and the app call, the bar's one filled control;
+ * at its end the reader's own (`AuthIsland`: a guest's sign-in, a member's bell and account)
+ * and the other edition of this same page under the language glyph, the far end's; before them
+ * the pause on everything live (WCAG 2.2.2), which the home's hero prints on its own ticker
+ * instead (Bento.module.css). The site's
+ * pages are the colophon's links. The bar is a container: where it is too narrow
+ * (Chrome.module.css) the language goes to the colophon and the member's account folds to its
+ * photo.
  */
 export function BentoBar({ locale }: { readonly locale: Locale }) {
-  const t = BENTO_COPY[locale];
   const m = MASTHEAD_COPY[locale];
-  const pathname = usePathname();
-  const { isAuthenticated } = useAuth();
-  // Auth resolves on the client; the server and first paint print the way in.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  const other: Locale = locale === 'he' ? 'en' : 'he';
-
-  const slot = useBarSlotRef();
+  const c = CHROME_COPY[locale];
 
   return (
     <header className={styles.bar}>
       <LogoMark href={localePath(locale)} label={m.homeAriaLabel} priority />
-      <div ref={slot} className={slotStyles.slot} />
-      <nav className={styles.barQuietNav} aria-label={m.mainNavAriaLabel}>
-        <MoreMenu locale={locale} classes={MORE_CLASSES} label={t.menu} lead={m.nav} />
-      </nav>
-      <div className={styles.barTools}>
-        <Link
-          href={localeSwitchPath(pathname ?? localePath(locale), other)}
-          className={styles.control}
-          hrefLang={other}
-          lang={other}
-          aria-label={m.switchLabel}
-        >
-          {m.switchLabel}
-        </Link>
-        {mounted && isAuthenticated ? (
-          <AccountCluster locale={locale} classes={ACCOUNT_CLASSES} />
-        ) : (
-          <Link
-            href={`${localePrefix(locale)}/sign-in`}
-            className={`${styles.control} ${styles.controlPrimary}`}
-          >
-            {m.signIn}
-          </Link>
-        )}
+      <Link
+        href={navHref(locale, c.appHref)}
+        className={`${styles.control} ${styles.controlPrimary}`}
+      >
+        <PhoneGlyph className={styles.controlGlyph} />
+        {c.appCall}
+      </Link>
+      <div className={styles.barEnd}>
+        <LiveToggle
+          label={BENTO_COPY[locale].liveToggle}
+          className={`${styles.control} ${styles.controlIcon}`}
+        />
+        <AuthIsland locale={locale} />
+        <LanguageLink
+          locale={locale}
+          className={`${styles.control} ${styles.controlIcon} ${styles.barWide}`}
+        />
       </div>
     </header>
   );

@@ -1,15 +1,18 @@
 /*
- * The site's chrome (docs/DESIGN_TOKENS.md §11.4): the quiet bar, its
- * controls, the account and the menu sheet, the logo, the colophon. Out of
- * the Bento kit so the chrome names only Uxy tokens while the kit moves on
- * the ratchet. The stage reads the bar's height from the same tokens
- * (`--bento-bar` in Bento.module.css: the tap plus the bar's padding).
+ * The site's chrome (docs/DESIGN_TOKENS.md §11.4, docs/HOME_CANVAS_BUILD.md
+ * §4.0, §4.7): the quiet bar, its controls, the reader's island (a guest's
+ * way in, a member's bell and account), the menu sheet, the logo, the
+ * colophon and its app call. Out of the Bento kit so the chrome names only
+ * Uxy tokens while the kit moves on the ratchet. The stage reads the bar's
+ * height from the same tokens (`--bento-bar` in Bento.module.css: the tap
+ * plus the bar's padding). The bar and the colophon are containers: their
+ * width rules read their own width, not the screen's.
  */
 
 /* A hover answers with the state tint of the ink over whatever it rests on. */
 .bar,
 .menuSheet,
-.quietFoot {
+.footInner {
   --chrome-hover: color-mix(
     in oklch,
     var(--uxy-color-text-primary) calc(var(--uxy-state-tint) * 100%),
@@ -19,8 +22,9 @@
 
 /* ---- the bar ---------------------------------------------------------- */
 
-/* The quiet bar (docs/HOME_VOTE_DESK.md §2): no sheet, no pills, one slim
-   line, never wrapping to a tools row. */
+/* The quiet bar: no sheet, one slim line, never wrapping to a second. At its
+   start the logo and the app call; at its end the reader's island and the
+   language, the far end's. */
 .bar {
   inline-size: 100%;
   margin-inline: auto;
@@ -29,19 +33,41 @@
   align-items: center;
   gap: var(--uxy-space-2);
   padding: var(--uxy-space-2) var(--uxy-space-3);
+  container-type: inline-size;
 }
 
-.barQuietNav {
-  display: flex;
-  align-items: center;
-  margin-inline-start: auto;
+/* The home's stage lies to the screen's edges (Bento.module.css): there the
+   bar keeps the canvas's edge, the stage's own step (space 2), itself. */
+[data-print]:has(> main[data-page='home']) > .bar {
+  padding-inline: calc(var(--uxy-space-2) + var(--uxy-space-3));
 }
 
-.barTools {
+@media (width < 40rem) {
+  [data-print]:has(> main[data-page='home']) > .bar {
+    padding-inline: calc(2 * var(--uxy-space-2));
+  }
+}
+
+.barEnd {
   display: flex;
   flex: none;
   align-items: center;
   gap: var(--uxy-space-2);
+  margin-inline-start: auto;
+}
+
+/* Under the thumb's width (layout.breakpoint.thumb, 40rem) the bar keeps the
+   logo, the app call and the reader's island: the language goes to the
+   colophon, the bell into the account's menu, the account to its photo.
+   Scoped to the bar, so it outranks the display of whatever it holds. */
+@container (inline-size < 40rem) {
+  .bar .barWide {
+    display: none;
+  }
+
+  .bar .account {
+    padding-inline: calc((var(--uxy-size-tap) - var(--uxy-space-8)) / 2);
+  }
 }
 
 .logoLink {
@@ -52,7 +78,8 @@
 
 .logoLink:focus-visible,
 .control:focus-visible,
-.avatar:focus-visible {
+.bell:focus-visible,
+.account:focus-visible {
   outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
   outline-offset: var(--uxy-size-focus-offset);
 }
@@ -64,9 +91,10 @@
 }
 
 /*
- * The quiet bar's one control: the menu, the language and the way in share
- * its height (the tap size), its hairline, its pill and its type; only the
- * way in fills, as the bar's one primary action.
+ * The quiet bar's one control: the app call, sign-in and the language share
+ * its height (the tap size), its pill and its type; the language draws its
+ * hairline, sign-in none, and only the app call fills, as the bar's one
+ * primary action.
  */
 .control {
   display: inline-flex;
@@ -110,8 +138,22 @@
   );
 }
 
-.controlCaret {
-  font-size: var(--uxy-type-size-caption);
+/* A quiet control: words only, no hairline. */
+.controlQuiet {
+  padding-inline: var(--uxy-space-3);
+  border-color: transparent;
+}
+
+/* A glyph beside a control's words, in its ink. */
+.controlGlyph {
+  flex: none;
+  inline-size: var(--uxy-size-icon-default);
+  block-size: var(--uxy-size-icon-default);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--uxy-size-icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* A control holding only a glyph: the tap square. */
@@ -142,16 +184,11 @@
   font-family: var(--uxy-font-family-sans);
 }
 
-.menuLabel {
-  padding: var(--uxy-space-2) var(--uxy-space-3) var(--uxy-space-1);
-  font-family: var(--uxy-font-family-meta);
-  font-size: var(--uxy-type-size-caption);
-  line-height: var(--uxy-type-leading-caption);
-  color: var(--uxy-color-text-secondary);
-}
-
+/* A row is a target: the tap's height at least. */
 .menuItem {
-  display: block;
+  display: flex;
+  align-items: center;
+  min-block-size: var(--uxy-size-tap);
   padding: var(--uxy-space-2) var(--uxy-space-3);
   border: 0;
   border-radius: max(var(--uxy-radius-chip), var(--uxy-radius-card) - var(--uxy-space-2));
@@ -177,44 +214,114 @@
   border-block-start: 1px solid var(--uxy-color-line-subtle);
 }
 
-/* ---- the account ------------------------------------------------------- */
+/* The member's name over the account's rows. */
+.menuHead {
+  padding: var(--uxy-space-2) var(--uxy-space-3) var(--uxy-space-1);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+}
 
-.account {
-  position: relative;
+/* ---- the reader's island (AuthIsland) ------------------------------------ */
+
+/*
+ * Both faces in one cell, both always laid out (the member's empty for a
+ * guest), so the cell is the wider of the two for every reader and the swap
+ * never moves the bar; each face sits at the cell's far end.
+ */
+.island {
+  display: inline-grid;
+  flex: none;
+  min-inline-size: 0;
+}
+
+.face {
+  grid-area: 1 / 1;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--uxy-space-2);
+  min-inline-size: 0;
 }
 
-.account > [role='menu'] {
-  position: absolute;
-  inset-block-start: calc(100% + var(--uxy-space-2));
-  inset-inline-end: 0;
+.island[data-session='member'] > [data-face='guest'],
+.island[data-session='guest'] > [data-face='member'] {
+  visibility: hidden;
 }
 
-.cityChip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--uxy-space-1);
-  font-size: var(--uxy-type-size-caption);
-  line-height: var(--uxy-type-leading-caption);
+/* The member's bell and account: the tap's height, a quiet ring, not the
+   language's hairline. */
+.bell,
+.account {
+  box-shadow: inset 0 0 0 1px var(--uxy-color-line-subtle);
+  color: var(--uxy-color-text-primary);
+  cursor: pointer;
+  transition: background var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out);
 }
 
-.cityGlyph {
-  color: var(--uxy-color-action-primary-mark);
+.bell:hover,
+.account:hover,
+.account[data-state='open'] {
+  background: var(--chrome-hover);
 }
 
-.avatar {
+.bell {
+  position: relative;
   display: grid;
+  flex: none;
   place-items: center;
   inline-size: var(--uxy-size-tap);
   block-size: var(--uxy-size-tap);
-  padding: 0;
+  border-radius: var(--uxy-radius-pill);
+}
+
+/* The unread count over the bell's corner, out of the flow. */
+.bellCount {
+  position: absolute;
+  inset-block-start: var(--uxy-space-1);
+  inset-inline-end: var(--uxy-space-1);
+  min-inline-size: var(--uxy-space-4);
+  padding-inline: var(--uxy-space-1);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-action-primary-fill);
+  color: var(--uxy-color-action-primary-on);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-caption);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-control);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The photo or the initials and the caret: one shape for every member. */
+.account {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--uxy-space-2);
+  min-block-size: var(--uxy-size-tap);
+  padding-block: 0;
+  padding-inline: var(--uxy-space-near) var(--uxy-space-3);
+  border: 0;
+  border-radius: var(--uxy-radius-pill);
+  background: transparent;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+}
+
+/* The photo and the initials share one box: neither moves the bar. */
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--uxy-space-8);
+  block-size: var(--uxy-space-8);
   overflow: hidden;
-  border: 1px solid var(--uxy-color-text-primary);
   border-radius: var(--uxy-radius-pill);
   background: var(--uxy-color-surface-well);
-  cursor: pointer;
 }
 
 .avatarImg {
@@ -225,135 +332,318 @@
 
 .avatarInitials {
   font-family: var(--uxy-font-family-display);
-  font-weight: var(--uxy-font-weight-heading);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-display);
 }
 
-/* ---- the quiet colophon (docs/HOME_VOTE_DESK.md §2) ---------------------- */
+.accountCaret {
+  flex: none;
+  inline-size: var(--uxy-size-icon-small);
+  block-size: var(--uxy-size-icon-small);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--uxy-size-icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
-.quietFoot {
+/* ---- the colophon (docs/HOME_CANVAS_BUILD.md §4.7) -------------------------- */
+
+/*
+ * One band on the sheet's ink (the day set's, `--foot-ink`) from screen edge
+ * to screen edge, whatever the stage's edge, its content on the page's
+ * gutter and in the page's measure; its ink runs on under the stage's foot.
+ * The words are a night region (`.footInner`); the titles print in the day
+ * set's white. Red prints on the app call alone.
+ */
+.foot {
+  --foot-ink: var(--uxy-color-text-primary);
+  --foot-white: var(--uxy-color-surface-raised);
+
+  box-sizing: border-box;
+  margin-inline: calc(50% - 50vw);
+  padding-inline: max(var(--uxy-layout-page-gutter), (100vw - var(--uxy-layout-page-content)) / 2);
+  container-type: inline-size;
+  background: var(--foot-ink);
+  box-shadow: 0 0 0 100vmax var(--foot-ink);
+  clip-path: inset(0 0 -100vmax);
+}
+
+.footInner {
   display: grid;
-  gap: var(--uxy-space-6);
-  inline-size: 100%;
-  margin: var(--uxy-space-6) auto 0;
-  padding: var(--uxy-space-8) var(--uxy-space-3) var(--uxy-space-6);
-  border-block-start: 1px solid var(--uxy-color-line-subtle);
+  gap: var(--uxy-space-11);
+  padding-block: var(--uxy-space-16) var(--uxy-space-8);
+  color-scheme: dark;
   font-family: var(--uxy-font-family-sans);
   color: var(--uxy-color-text-primary);
 }
 
-.quietFootTop {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.5fr);
-  align-items: start;
-  gap: var(--uxy-space-8);
+.foot a:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
 }
 
-.quietFootBrand {
+.footHead {
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-display);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-display);
+  letter-spacing: var(--uxy-type-tracking-display);
+  text-align: center;
+  text-wrap: balance;
+  color: var(--foot-white);
+}
+
+.footBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: start;
+  gap: var(--uxy-space-10) var(--uxy-space-16);
+}
+
+.footAsk {
   display: grid;
   justify-items: start;
-  gap: var(--uxy-space-3);
+  gap: var(--uxy-space-4);
 }
 
-.quietFootTagline {
-  max-inline-size: calc(var(--uxy-layout-measure-narrow) * 1ch);
+.footTagline {
   margin: 0;
-  font-size: var(--uxy-type-size-small);
-  line-height: var(--uxy-type-leading-small);
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-body);
   color: var(--uxy-color-text-secondary);
 }
 
-.quietFootLinks {
+/* The app call: the one accent, beside the code a phone reads. */
+.appCall {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--uxy-space-6);
+}
+
+/* The link takes the ground's focus ring; its face is the day set's fill and
+   its words (`data-theme="light"`), the pair that carries words at the text
+   ratio on any ground. */
+.appButton {
+  display: inline-flex;
+  border-radius: var(--uxy-radius-pill);
+  text-decoration: none;
+}
+
+.appFace {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--uxy-space-3);
+  min-block-size: var(--uxy-size-tap);
+  padding: var(--uxy-space-3) var(--uxy-space-8) var(--uxy-space-4);
+  border-radius: inherit;
+  background: var(--uxy-color-action-primary-fill);
+  color: var(--uxy-color-action-primary-on);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-strong);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-control);
+  white-space: nowrap;
+  transition: background var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out);
+}
+
+.appButton:hover .appFace {
+  background: color-mix(
+    in oklch,
+    var(--uxy-color-action-primary-fill),
+    var(--uxy-color-text-primary) calc(var(--uxy-state-tint) * 100%)
+  );
+}
+
+.appGlyph {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--uxy-size-icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The code on paper, its quiet zone its own. */
+.appCode {
+  display: block;
+  flex: none;
+  border-radius: var(--uxy-radius-field);
+  background: var(--uxy-color-surface-raised);
+  color: var(--uxy-color-text-primary);
+}
+
+.appCodeMark {
+  display: block;
+  inline-size: calc(var(--uxy-size-tap) * 2);
+  block-size: calc(var(--uxy-size-tap) * 2);
+}
+
+.footLinks {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--uxy-space-6);
 }
 
-.quietFootGroup {
+.footGroup {
   display: grid;
   align-content: start;
-  gap: var(--uxy-space-2);
+  gap: var(--uxy-space-3);
 }
 
-.quietFootGroupHead {
-  font-family: var(--uxy-font-family-meta);
-  font-size: var(--uxy-type-size-caption);
-  line-height: var(--uxy-type-leading-caption);
-  color: var(--uxy-color-text-secondary);
+.footGroupHead {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-strong);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-control);
+  color: var(--foot-white);
 }
 
-.quietFootGroup ul {
+.footGroup ul {
   display: grid;
-  gap: var(--uxy-space-2);
+  gap: var(--uxy-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.quietFootGroup a {
-  font-size: var(--uxy-type-size-small);
-  line-height: var(--uxy-type-leading-small);
-  color: var(--uxy-color-text-primary);
+/* A link's row is drawn at its line, the canvas's; it is reached at the
+   tap's height, its hit area reaching over the space round it. */
+.footGroup a {
+  position: relative;
+  display: inline-block;
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-control);
+  color: var(--uxy-color-text-secondary);
   text-decoration: none;
 }
 
-.quietFootGroup a:hover,
-.quietFootLine a:not(.control):hover {
+.footGroup a::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block: calc((1lh - var(--uxy-size-tap)) / 2);
+}
+
+.footGroup a:hover {
+  color: var(--foot-white);
   text-decoration: underline;
   text-underline-offset: var(--uxy-space-near);
 }
 
-.quietFootAsk {
-  display: grid;
-  gap: var(--uxy-space-3);
-}
-
-.quietFootHead {
-  margin: 0;
-  font-family: var(--uxy-font-family-display);
-  font-size: var(--uxy-type-size-lead);
-  font-weight: var(--uxy-font-weight-heading);
-  line-height: var(--uxy-type-leading-lead);
-}
-
-.quietFootLine {
+.footBase {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--uxy-space-3) var(--uxy-space-6);
-  padding-block-start: var(--uxy-space-4);
+  justify-content: space-between;
+  gap: var(--uxy-space-5);
+  padding-block-start: var(--uxy-space-6);
   border-block-start: 1px solid var(--uxy-color-line-subtle);
-  font-size: var(--uxy-type-size-caption);
-  line-height: var(--uxy-type-leading-caption);
+}
+
+.footMark {
+  display: flex;
+  align-items: center;
+  gap: var(--uxy-space-4);
+  font-size: var(--uxy-type-size-label);
+  line-height: var(--uxy-type-leading-control);
   color: var(--uxy-color-text-secondary);
 }
 
-.quietFootLine > a:not(.control) {
-  color: inherit;
-  text-decoration: none;
+.footMark .logoMark {
+  inline-size: var(--uxy-space-13);
+  block-size: var(--uxy-space-13);
 }
 
-.quietFootLine > .control {
-  font-size: var(--uxy-type-size-caption);
-}
-
-.quietFootSocials {
+.footContacts {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--uxy-space-3);
+}
+
+/* The contacts: the founders' group on the white, writing to us drawn. */
+.footContact {
+  display: inline-flex;
+  align-items: center;
   gap: var(--uxy-space-2);
-  margin-inline-start: auto;
+  min-block-size: var(--uxy-size-tap);
+  padding-inline: var(--uxy-space-4);
+  border: 1px solid var(--foot-white);
+  border-radius: var(--uxy-radius-field);
+  color: var(--foot-white);
+  font-family: var(--uxy-font-family-sans);
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-control);
+  text-decoration: none;
+  white-space: nowrap;
 }
 
-.footSocialFill {
-  fill: currentColor;
-  stroke: none;
+.footContact svg {
+  inline-size: var(--uxy-size-icon-default);
+  block-size: var(--uxy-size-icon-default);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--uxy-size-icon-stroke);
 }
 
-@media (max-width: 60rem) {
-  .quietFootTop {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--uxy-space-6);
+.footContactFilled {
+  background: var(--foot-white);
+  color: var(--foot-ink);
+}
+
+.footContact:hover {
+  background: var(--chrome-hover);
+}
+
+.footContactFilled:hover {
+  background: color-mix(
+    in oklch,
+    var(--foot-white),
+    var(--foot-ink) calc(var(--uxy-state-tint) * 100%)
+  );
+}
+
+/* The language is the bar's where the bar has room for it. */
+.footLanguage {
+  display: none;
+}
+
+/* Under the desk's width (layout.breakpoint.desk, 64rem) the code goes: the
+   phone that would read it is the one showing it. */
+@container (inline-size < 64rem) {
+  .appCode {
+    display: none;
+  }
+}
+
+/* Under the thumb's width (layout.breakpoint.thumb, 40rem) the call and the
+   links stack, the links in two columns, the base line stands in two, and
+   the language the bar let go prints here. */
+@container (inline-size < 40rem) {
+  .footInner {
+    gap: var(--uxy-space-9);
+    padding-block: var(--uxy-space-12) var(--uxy-space-7);
   }
 
-  .quietFootSocials {
-    margin-inline-start: 0;
+  .footBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .footLinks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .footBase {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .footLanguage {
+    display: inline-flex;
   }
 }

@@ -3,7 +3,8 @@ import Link from 'next/link';
 import styles from './Chrome.module.css';
 
 /** The app icon (public/logo.png), the favicon's own picture: its file and intrinsic size, in pixels. */
-const LOGO = { src: '/logo.png', size: 300 } as const;
+/** The brand's mark as an image: its file and its drawn size. */
+export const LOGO = { src: '/logo.png', size: 300 } as const;
 
 /**
  * The quiet chrome's mark (docs/HOME_VOTE_DESK.md §2): the app icon at the

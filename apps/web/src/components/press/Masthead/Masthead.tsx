@@ -46,7 +46,6 @@ const MORE_CLASSES: MoreMenuClasses = {
   caret: styles.moreCaret,
   content: styles.moreMenu,
   separator: styles.moreSep,
-  label: styles.moreLabel,
   item: styles.moreItem,
 };
 
