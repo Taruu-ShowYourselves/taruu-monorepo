@@ -7,6 +7,7 @@ import { supabaseAdmin } from './server';
 import { queryInChunks } from './in-filter';
 import { readAllPages } from './pages';
 import { KNESSET_SCOPE } from '@sync/shared';
+import { CIVIC_CATEGORIES } from '@sync/shared';
 import type { CivicCategory, TreasuryTransactionType } from '@sync/shared';
 import { LOCAL_AUTHORITY_KINDS } from '@sync/shared/contracts';
 import type { LocalAuthorityKind, MunicipalityCivicStats, RecordScope } from '@sync/shared/contracts';
@@ -1263,15 +1264,39 @@ export async function getDiscoveryTownNames(): Promise<Map<string, string>> {
  * no rows read. Each throws on a failed read, so a failure never counts as
  * zero.
  */
-export async function countHeardTopics(
-  filter: { sinceIso?: string; slug?: string } = {}
-): Promise<number> {
+/** Which heard topics a read takes: since a moment, in one town (by fleet id), about one category. */
+export interface HeardTopicFilter {
+  readonly sinceIso?: string;
+  readonly slug?: string;
+  readonly category?: CivicCategory;
+}
+
+/** The categories a topic is filed under by name: every one in the taxonomy but other. */
+const NAMED_CATEGORIES = CIVIC_CATEGORIES.filter((category) => category !== 'other');
+
+/**
+ * One category's topics. A topic the classifier left without a category, or filed under one the
+ * taxonomy does not know, counts as other, as the listening ledger counts it (`tallyHeard`), so
+ * "other" takes every topic outside the named categories, and its count and examples agree.
+ */
+const byHeardCategory = <
+  Q extends { eq: (column: 'category', value: string) => Q; or: (filters: string) => Q },
+>(
+  query: Q,
+  category: CivicCategory
+): Q =>
+  category === 'other'
+    ? query.or(`category.is.null,category.not.in.(${NAMED_CATEGORIES.join(',')})`)
+    : query.eq('category', category);
+
+export async function countHeardTopics(filter: HeardTopicFilter = {}): Promise<number> {
   let query = supabaseAdmin
     .schema('discovery')
     .from('topics')
     .select('id', { count: 'exact', head: true });
   if (filter.sinceIso) query = query.gte('created_at', filter.sinceIso);
   if (filter.slug) query = query.eq('municipality_slug', filter.slug);
+  if (filter.category) query = byHeardCategory(query, filter.category);
   const { count, error } = await query;
   if (error) throw error;
   return count ?? 0;
@@ -1323,6 +1348,48 @@ export async function getHeardTownSlugsPage(
   return (data ?? []).map((row) => row.municipality_slug);
 }
 
+/** Where a newest-first walk of the heard topics stands: the last topic it took, by sort key. */
+export interface HeardCursor {
+  readonly created_at: string;
+  readonly id: string;
+}
+
+/** One topic as the heard ledger counts it: its town id, when it was heard, its category. */
+export interface HeardLedgerRecord extends HeardCursor {
+  readonly municipality_slug: string;
+  readonly category: string | null;
+}
+
+/** A value inside a PostgREST logic tree, quoted: a timestamp carries its reserved `.` and `:`. */
+const treeValue = (value: string): string => `"${value.replace(/["\\]/g, '\\$&')}"`;
+
+/**
+ * One page of the heard ledger, newest first on the total order (created_at, id): the `size`
+ * topics after `after`, or the newest with none. A keyset page, not an offset: a topic heard
+ * while a walk runs sorts before its first cursor, so no later page shifts, and no topic is
+ * read twice or skipped. Throws.
+ */
+export async function getHeardLedgerPage(
+  after: HeardCursor | null,
+  size: number
+): Promise<HeardLedgerRecord[]> {
+  let query = supabaseAdmin
+    .schema('discovery')
+    .from('topics')
+    .select('id, municipality_slug, created_at, category');
+  if (after) {
+    // (created_at, id) < (after.created_at, after.id), as a PostgREST logic tree.
+    const at = treeValue(after.created_at);
+    query = query.or(`created_at.lt.${at},and(created_at.eq.${at},id.lt.${treeValue(after.id)})`);
+  }
+  const { data, error } = await query
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(size);
+  if (error) throw error;
+  return data ?? [];
+}
+
 /**
  * One page of the towns of public votes in some statuses, optionally only
  * those that closed since a moment. Throws.
@@ -1355,11 +1422,12 @@ export async function getVoteTownsPage(
 export async function getHeardTopicRowsPage(
   from: number,
   to: number,
-  filter: { sinceIso?: string; slug?: string } = {}
+  filter: HeardTopicFilter = {}
 ): Promise<HeardTopicRow[]> {
   let query = supabaseAdmin.schema('discovery').from('topics').select(HEARD_TOPIC_COLUMNS);
   if (filter.sinceIso) query = query.gte('created_at', filter.sinceIso);
   if (filter.slug) query = query.eq('municipality_slug', filter.slug);
+  if (filter.category) query = byHeardCategory(query, filter.category);
   const { data, error } = await query
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
