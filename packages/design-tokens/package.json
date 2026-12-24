@@ -12,6 +12,7 @@
     "./animations": "./src/animations.ts",
     "./press": "./src/press.ts",
     "./uxy": "./src/uxy/index.ts",
+    "./uxy/policy": "./src/uxy/policy.ts",
     "./uxy.css": "./generated/uxy.css",
     "./uxy.native": {
       "types": "./generated/uxy.native.d.cts",

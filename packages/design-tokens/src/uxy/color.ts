@@ -30,14 +30,29 @@ export const oklchOf = (hex: Hex): Oklch => {
 
 export const lightnessOf = (hex: Hex): number => oklchOf(hex)[0];
 
-/** WCAG 2.1 contrast ratio of two painted colours. */
-export const contrast = (a: Hex, b: Hex): number => new Color(a).contrast(new Color(b), 'WCAG21');
+/** Relative luminance of a painted colour, as colorjs.io's WCAG 2.1 contrast reads it; each hex once. */
+const luminances = new Map<Hex, number>();
+const luminanceOf = (hex: Hex): number => {
+  const key = hex.toLowerCase();
+  const known = luminances.get(key);
+  if (known !== undefined) return known;
+  const y = Math.max(0, new Color(key).luminance);
+  luminances.set(key, y);
+  return y;
+};
+
+/** WCAG 2.1 contrast ratio of two painted colours: (lighter + 0.05) / (darker + 0.05). */
+export const contrast = (a: Hex, b: Hex): number => {
+  const [ya, yb] = [luminanceOf(a), luminanceOf(b)];
+  return (Math.max(ya, yb) + 0.05) / (Math.min(ya, yb) + 0.05);
+};
 
 /** The least contrast of `ink` over every ground it can stand on. */
 export const leastContrast = (ink: Hex, grounds: readonly Hex[]): number =>
   Math.min(...grounds.map((g) => contrast(ink, g)));
 
-const channels = (hex: Hex): readonly [number, number, number] => {
+/** The 8-bit sRGB channels of a painted colour. */
+export const channels = (hex: Hex): readonly [number, number, number] => {
   const n = Number.parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };

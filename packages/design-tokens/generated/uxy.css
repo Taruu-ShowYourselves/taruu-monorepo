@@ -7,7 +7,7 @@
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
   --uxy-color-action-danger-fill: #dc2626;
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As text. */
-  --uxy-color-action-danger-ink: #c4000b;
+  --uxy-color-action-danger-ink: #be0002;
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
   --uxy-color-action-danger-mark: #dc2626;
   /* Words on the fill. */
@@ -17,7 +17,7 @@
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
   --uxy-color-action-primary-fill: #2563eb;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */
-  --uxy-color-action-primary-ink: #1854dc;
+  --uxy-color-action-primary-ink: #1451d7;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a mark: charts, dots, rings. */
   --uxy-color-action-primary-mark: #2563eb;
   /* Words on the fill. */
@@ -25,15 +25,95 @@
   /* Behind a lit row or chip. */
   --uxy-color-action-primary-tint: #2563eb1f;
   /* The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13). */
-  --uxy-color-focus: #1854dc;
+  --uxy-color-focus: #1451d7;
   /* A veil around a picture: black by day, white by night, at opacity.outline. */
   --uxy-color-image-outline: #0000001a;
   /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
-  --uxy-color-line-strong: #777c85;
+  --uxy-color-line-strong: #737982;
   /* A divider between rows only: none under a heading, none after the last row. */
   --uxy-color-line-subtle: #dce2ec;
   /* Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays. */
   --uxy-color-scrim: #171b2277;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-1-fill: #0d928f;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-1-mark: #008e8b;
+  /* Words on this series fill. */
+  --uxy-color-series-1-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-1-tint: #008e8b1f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-2-fill: #613197;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-2-mark: #613197;
+  /* Words on this series fill. */
+  --uxy-color-series-2-on: #fff;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-2-tint: #6131971f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-3-fill: #c36d0b;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-3-mark: #bf6900;
+  /* Words on this series fill. */
+  --uxy-color-series-3-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-3-tint: #bf69001f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-4-fill: #0092b8;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-4-mark: #0092b8;
+  /* Words on this series fill. */
+  --uxy-color-series-4-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-4-tint: #0092b81f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-5-fill: #7a5a00;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-5-mark: #7a5a00;
+  /* Words on this series fill. */
+  --uxy-color-series-5-on: #fff;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-5-tint: #7a5a001f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-6-fill: #aa56af;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-6-mark: #b05bb5;
+  /* Words on this series fill. */
+  --uxy-color-series-6-on: #fff;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-6-tint: #b05bb51f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-7-fill: #858900;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-7-mark: #858900;
+  /* Words on this series fill. */
+  --uxy-color-series-7-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-7-tint: #8589001f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-8-fill: #8a195e;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-8-mark: #8a195e;
+  /* Words on this series fill. */
+  --uxy-color-series-8-on: #fff;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-8-tint: #8a195e1f;
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As text. */
+  --uxy-color-status-bad-ink: var(--uxy-color-action-danger-ink);
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
+  --uxy-color-status-bad-mark: var(--uxy-color-action-danger-mark);
+  /* Behind a lit row or chip. */
+  --uxy-color-status-bad-tint: var(--uxy-color-action-danger-tint);
+  /* A good state, a rising score, as text. */
+  --uxy-color-status-good-ink: #006c22;
+  /* A good state, a rising score, as a mark: with its sign or label, never colour alone. */
+  --uxy-color-status-good-mark: #05893e;
+  /* Behind a lit row or chip in a good state. */
+  --uxy-color-status-good-tint: #05893e1f;
+  /* A scale's midpoint as text: no hue. */
+  --uxy-color-status-neutral-ink: var(--uxy-color-text-secondary);
+  /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
+  --uxy-color-status-neutral-mark: var(--uxy-color-line-strong);
   /* The sheet, and the columns beside the work that stand on it. */
   --uxy-color-surface-cell: #fff;
   /* What is held over the page: held bars, the phone bottom bar. */
@@ -48,8 +128,10 @@
   --uxy-color-surface-well: #eaecf0;
   /* Words. */
   --uxy-color-text-primary: #171b22;
+  /* Large words only (24 px, or 18.66 px at 600): a receded word in a figure or a cloud, never a sentence. */
+  --uxy-color-text-quiet: #737982;
   /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
-  --uxy-color-text-secondary: #5b6169;
+  --uxy-color-text-secondary: #585d66;
   /* Least contrast of large text: 24 px, or 18.66 px at weight 600 (WCAG 1.4.3). */
   --uxy-contrast-large: 3;
   /* Contrast of a divider between rows: present, quiet. */
@@ -289,17 +371,17 @@
   /* Letter spacing of caption, in em. */
   --uxy-type-tracking-caption: 0;
   /* Letter spacing of display, in em. */
-  --uxy-type-tracking-display: -0.03;
+  --uxy-type-tracking-display: -0.03em;
   /* Letter spacing of heading, in em. */
-  --uxy-type-tracking-heading: -0.022;
+  --uxy-type-tracking-heading: -0.022em;
   /* Letter spacing of lead, in em. */
   --uxy-type-tracking-lead: 0;
   /* Letter spacing of small, in em. */
   --uxy-type-tracking-small: 0;
   /* Letter spacing of subhead, in em. */
-  --uxy-type-tracking-subhead: -0.018;
+  --uxy-type-tracking-subhead: -0.018em;
   /* Letter spacing of title, in em. */
-  --uxy-type-tracking-title: -0.026;
+  --uxy-type-tracking-title: -0.026em;
   /* What is held over the page: held bars, the phone's bottom bar. */
   --uxy-z-float: 20;
   /* A raised surface over its neighbours. */
@@ -315,7 +397,7 @@
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
   --uxy-color-action-danger-fill: #dc2626;
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As text. */
-  --uxy-color-action-danger-ink: #c4000b;
+  --uxy-color-action-danger-ink: #be0002;
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
   --uxy-color-action-danger-mark: #dc2626;
   /* Words on the fill. */
@@ -325,7 +407,7 @@
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
   --uxy-color-action-primary-fill: #2563eb;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */
-  --uxy-color-action-primary-ink: #1854dc;
+  --uxy-color-action-primary-ink: #1451d7;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a mark: charts, dots, rings. */
   --uxy-color-action-primary-mark: #2563eb;
   /* Words on the fill. */
@@ -333,15 +415,95 @@
   /* Behind a lit row or chip. */
   --uxy-color-action-primary-tint: #2563eb1f;
   /* The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13). */
-  --uxy-color-focus: #1854dc;
+  --uxy-color-focus: #1451d7;
   /* A veil around a picture: black by day, white by night, at opacity.outline. */
   --uxy-color-image-outline: #0000001a;
   /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
-  --uxy-color-line-strong: #777c85;
+  --uxy-color-line-strong: #737982;
   /* A divider between rows only: none under a heading, none after the last row. */
   --uxy-color-line-subtle: #dce2ec;
   /* Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays. */
   --uxy-color-scrim: #171b2277;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-1-fill: #0d928f;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-1-mark: #008e8b;
+  /* Words on this series fill. */
+  --uxy-color-series-1-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-1-tint: #008e8b1f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-2-fill: #613197;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-2-mark: #613197;
+  /* Words on this series fill. */
+  --uxy-color-series-2-on: #fff;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-2-tint: #6131971f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-3-fill: #c36d0b;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-3-mark: #bf6900;
+  /* Words on this series fill. */
+  --uxy-color-series-3-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-3-tint: #bf69001f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-4-fill: #0092b8;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-4-mark: #0092b8;
+  /* Words on this series fill. */
+  --uxy-color-series-4-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-4-tint: #0092b81f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-5-fill: #7a5a00;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-5-mark: #7a5a00;
+  /* Words on this series fill. */
+  --uxy-color-series-5-on: #fff;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-5-tint: #7a5a001f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-6-fill: #aa56af;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-6-mark: #b05bb5;
+  /* Words on this series fill. */
+  --uxy-color-series-6-on: #fff;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-6-tint: #b05bb51f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-7-fill: #858900;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-7-mark: #858900;
+  /* Words on this series fill. */
+  --uxy-color-series-7-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-7-tint: #8589001f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-8-fill: #8a195e;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-8-mark: #8a195e;
+  /* Words on this series fill. */
+  --uxy-color-series-8-on: #fff;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-8-tint: #8a195e1f;
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As text. */
+  --uxy-color-status-bad-ink: var(--uxy-color-action-danger-ink);
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
+  --uxy-color-status-bad-mark: var(--uxy-color-action-danger-mark);
+  /* Behind a lit row or chip. */
+  --uxy-color-status-bad-tint: var(--uxy-color-action-danger-tint);
+  /* A good state, a rising score, as text. */
+  --uxy-color-status-good-ink: #006c22;
+  /* A good state, a rising score, as a mark: with its sign or label, never colour alone. */
+  --uxy-color-status-good-mark: #05893e;
+  /* Behind a lit row or chip in a good state. */
+  --uxy-color-status-good-tint: #05893e1f;
+  /* A scale's midpoint as text: no hue. */
+  --uxy-color-status-neutral-ink: var(--uxy-color-text-secondary);
+  /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
+  --uxy-color-status-neutral-mark: var(--uxy-color-line-strong);
   /* The sheet, and the columns beside the work that stand on it. */
   --uxy-color-surface-cell: #fff;
   /* What is held over the page: held bars, the phone bottom bar. */
@@ -356,8 +518,10 @@
   --uxy-color-surface-well: #eaecf0;
   /* Words. */
   --uxy-color-text-primary: #171b22;
+  /* Large words only (24 px, or 18.66 px at 600): a receded word in a figure or a cloud, never a sentence. */
+  --uxy-color-text-quiet: #737982;
   /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
-  --uxy-color-text-secondary: #5b6169;
+  --uxy-color-text-secondary: #585d66;
   /* Height 0 (cell): an edge layer and a lift layer in the ink's hue. */
   --uxy-shadow-cell: 0px 2px 4px #171b221a, 0px 1.5px 4px #171b2214;
   /* Height 2 (float): an edge layer and a lift layer in the ink's hue. */
@@ -373,7 +537,7 @@
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
   --uxy-color-action-danger-fill: #f3413b;
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As text. */
-  --uxy-color-action-danger-ink: #ff9082;
+  --uxy-color-action-danger-ink: #ff978a;
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
   --uxy-color-action-danger-mark: #f3413b;
   /* Words on the fill. */
@@ -383,7 +547,7 @@
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
   --uxy-color-action-primary-fill: #3d7eff;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */
-  --uxy-color-action-primary-ink: #80b0ff;
+  --uxy-color-action-primary-ink: #87b5ff;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a mark: charts, dots, rings. */
   --uxy-color-action-primary-mark: #3d7eff;
   /* Words on the fill. */
@@ -391,15 +555,95 @@
   /* Behind a lit row or chip. */
   --uxy-color-action-primary-tint: #3d7eff1f;
   /* The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13). */
-  --uxy-color-focus: #80b0ff;
+  --uxy-color-focus: #87b5ff;
   /* A veil around a picture: black by day, white by night, at opacity.outline. */
   --uxy-color-image-outline: #ffffff1a;
   /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
-  --uxy-color-line-strong: #888e97;
+  --uxy-color-line-strong: #8c929b;
   /* A divider between rows only: none under a heading, none after the last row. */
   --uxy-color-line-subtle: #474c55;
   /* Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays. */
   --uxy-color-scrim: #161b22a0;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-1-fill: #00b5b2;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-1-mark: #00b5b2;
+  /* Words on this series fill. */
+  --uxy-color-series-1-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-1-tint: #00b5b21f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-2-fill: #b083f0;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-2-mark: #b083f0;
+  /* Words on this series fill. */
+  --uxy-color-series-2-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-2-tint: #b083f01f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-3-fill: #c66e00;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-3-mark: #c66e00;
+  /* Words on this series fill. */
+  --uxy-color-series-3-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-3-tint: #c66e001f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-4-fill: #0090b5;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-4-mark: #0090b5;
+  /* Words on this series fill. */
+  --uxy-color-series-4-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-4-tint: #0090b51f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-5-fill: #c69600;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-5-mark: #c69600;
+  /* Words on this series fill. */
+  --uxy-color-series-5-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-5-tint: #c696001f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-6-fill: #b964bf;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-6-mark: #b964bf;
+  /* Words on this series fill. */
+  --uxy-color-series-6-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-6-tint: #b964bf1f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-7-fill: #868a00;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-7-mark: #868a00;
+  /* Words on this series fill. */
+  --uxy-color-series-7-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-7-tint: #868a001f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-8-fill: #e470ae;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-8-mark: #e470ae;
+  /* Words on this series fill. */
+  --uxy-color-series-8-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-8-tint: #e470ae1f;
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As text. */
+  --uxy-color-status-bad-ink: var(--uxy-color-action-danger-ink);
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
+  --uxy-color-status-bad-mark: var(--uxy-color-action-danger-mark);
+  /* Behind a lit row or chip. */
+  --uxy-color-status-bad-tint: var(--uxy-color-action-danger-tint);
+  /* A good state, a rising score, as text. */
+  --uxy-color-status-good-ink: #5ec97a;
+  /* A good state, a rising score, as a mark: with its sign or label, never colour alone. */
+  --uxy-color-status-good-mark: #25974c;
+  /* Behind a lit row or chip in a good state. */
+  --uxy-color-status-good-tint: #25974c1f;
+  /* A scale's midpoint as text: no hue. */
+  --uxy-color-status-neutral-ink: var(--uxy-color-text-secondary);
+  /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
+  --uxy-color-status-neutral-mark: var(--uxy-color-line-strong);
   /* The sheet, and the columns beside the work that stand on it. */
   --uxy-color-surface-cell: #24282f;
   /* What is held over the page: held bars, the phone bottom bar. */
@@ -414,8 +658,10 @@
   --uxy-color-surface-well: #161b22;
   /* Words. */
   --uxy-color-text-primary: #e9eff9;
+  /* Large words only (24 px, or 18.66 px at 600): a receded word in a figure or a cloud, never a sentence. */
+  --uxy-color-text-quiet: #8c929b;
   /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
-  --uxy-color-text-secondary: #aaafb9;
+  --uxy-color-text-secondary: #aeb4bd;
   /* Height 0 (cell): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
   --uxy-shadow-cell: 0px 2px 4px #171b2200, 0px 1.5px 4px #171b2200;
   /* Height 2 (float): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
@@ -432,7 +678,7 @@
     /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
   --uxy-color-action-danger-fill: #f3413b;
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As text. */
-  --uxy-color-action-danger-ink: #ff9082;
+  --uxy-color-action-danger-ink: #ff978a;
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
   --uxy-color-action-danger-mark: #f3413b;
   /* Words on the fill. */
@@ -442,7 +688,7 @@
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
   --uxy-color-action-primary-fill: #3d7eff;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */
-  --uxy-color-action-primary-ink: #80b0ff;
+  --uxy-color-action-primary-ink: #87b5ff;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a mark: charts, dots, rings. */
   --uxy-color-action-primary-mark: #3d7eff;
   /* Words on the fill. */
@@ -450,15 +696,95 @@
   /* Behind a lit row or chip. */
   --uxy-color-action-primary-tint: #3d7eff1f;
   /* The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13). */
-  --uxy-color-focus: #80b0ff;
+  --uxy-color-focus: #87b5ff;
   /* A veil around a picture: black by day, white by night, at opacity.outline. */
   --uxy-color-image-outline: #ffffff1a;
   /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
-  --uxy-color-line-strong: #888e97;
+  --uxy-color-line-strong: #8c929b;
   /* A divider between rows only: none under a heading, none after the last row. */
   --uxy-color-line-subtle: #474c55;
   /* Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays. */
   --uxy-color-scrim: #161b22a0;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-1-fill: #00b5b2;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-1-mark: #00b5b2;
+  /* Words on this series fill. */
+  --uxy-color-series-1-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-1-tint: #00b5b21f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-2-fill: #b083f0;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-2-mark: #b083f0;
+  /* Words on this series fill. */
+  --uxy-color-series-2-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-2-tint: #b083f01f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-3-fill: #c66e00;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-3-mark: #c66e00;
+  /* Words on this series fill. */
+  --uxy-color-series-3-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-3-tint: #c66e001f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-4-fill: #0090b5;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-4-mark: #0090b5;
+  /* Words on this series fill. */
+  --uxy-color-series-4-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-4-tint: #0090b51f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-5-fill: #c69600;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-5-mark: #c69600;
+  /* Words on this series fill. */
+  --uxy-color-series-5-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-5-tint: #c696001f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-6-fill: #b964bf;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-6-mark: #b964bf;
+  /* Words on this series fill. */
+  --uxy-color-series-6-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-6-tint: #b964bf1f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-7-fill: #868a00;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-7-mark: #868a00;
+  /* Words on this series fill. */
+  --uxy-color-series-7-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-7-tint: #868a001f;
+  /* This series as a fill that carries words: a disc, a panel, a tab of its own colour. */
+  --uxy-color-series-8-fill: #e470ae;
+  /* A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks. */
+  --uxy-color-series-8-mark: #e470ae;
+  /* Words on this series fill. */
+  --uxy-color-series-8-on: #171b22;
+  /* Behind a lit chip or row of this series. */
+  --uxy-color-series-8-tint: #e470ae1f;
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As text. */
+  --uxy-color-status-bad-ink: var(--uxy-color-action-danger-ink);
+  /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
+  --uxy-color-status-bad-mark: var(--uxy-color-action-danger-mark);
+  /* Behind a lit row or chip. */
+  --uxy-color-status-bad-tint: var(--uxy-color-action-danger-tint);
+  /* A good state, a rising score, as text. */
+  --uxy-color-status-good-ink: #5ec97a;
+  /* A good state, a rising score, as a mark: with its sign or label, never colour alone. */
+  --uxy-color-status-good-mark: #25974c;
+  /* Behind a lit row or chip in a good state. */
+  --uxy-color-status-good-tint: #25974c1f;
+  /* A scale's midpoint as text: no hue. */
+  --uxy-color-status-neutral-ink: var(--uxy-color-text-secondary);
+  /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
+  --uxy-color-status-neutral-mark: var(--uxy-color-line-strong);
   /* The sheet, and the columns beside the work that stand on it. */
   --uxy-color-surface-cell: #24282f;
   /* What is held over the page: held bars, the phone bottom bar. */
@@ -473,8 +799,10 @@
   --uxy-color-surface-well: #161b22;
   /* Words. */
   --uxy-color-text-primary: #e9eff9;
+  /* Large words only (24 px, or 18.66 px at 600): a receded word in a figure or a cloud, never a sentence. */
+  --uxy-color-text-quiet: #8c929b;
   /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
-  --uxy-color-text-secondary: #aaafb9;
+  --uxy-color-text-secondary: #aeb4bd;
   /* Height 0 (cell): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
   --uxy-shadow-cell: 0px 2px 4px #171b2200, 0px 1.5px 4px #171b2200;
   /* Height 2 (float): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */

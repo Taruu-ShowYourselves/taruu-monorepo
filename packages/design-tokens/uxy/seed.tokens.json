@@ -39,6 +39,13 @@
           "components": [0.577, 0.215, 27.3]
         },
         "$description": "Destructive acts and error lines only (reels 10, 15, 22, 43)."
+      },
+      "good": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.55, 0.15, 150]
+        },
+        "$description": "A good state and a rising score (color.status.good): information, never an action. Moved out of the accent's and danger's hue reserves by derive."
       }
     },
     "night": {
@@ -294,6 +301,45 @@
         "$type": "number",
         "$value": 0.04,
         "$description": "Below this chroma a colour is a near-neutral and reserves nothing."
+      }
+    },
+    "series": {
+      "$description": "The categorical series (docs/DESIGN_TOKENS.md §3): hues outside every resolved role's reserve, marks inside a lightness band, one slot order gated for colour-vision deficiency.",
+      "$type": "number",
+      "band": {
+        "$description": "OKLCH lightness band in which a mark reads as a colour and as itself (the dataviz method), per theme.",
+        "lightFrom": {
+          "$value": 0.43,
+          "$description": "Light theme: the band's dark end."
+        },
+        "lightTo": {
+          "$value": 0.78,
+          "$description": "Light theme: the band's light end."
+        },
+        "darkFrom": {
+          "$value": 0.48,
+          "$description": "Dark theme: the band's dark end."
+        },
+        "darkTo": {
+          "$value": 0.7,
+          "$description": "Dark theme: the band's light end."
+        }
+      },
+      "chroma": {
+        "$value": 0.16,
+        "$description": "The chroma every series hue is painted at, mapped into the gamut."
+      },
+      "chromaFloor": {
+        "$value": 0.1,
+        "$description": "Under this painted chroma a hue reads as grey and stops telling series apart."
+      },
+      "cvd": {
+        "$value": 6,
+        "$description": "The least OKLab difference (x 100) between neighbouring slots under protanopia and deuteranopia: the floor, legal because a series mark always carries its name (8 is the target; every set reports what it reaches)."
+      },
+      "distinct": {
+        "$value": 15,
+        "$description": "The least OKLab difference (x 100) between neighbouring slots under normal vision."
       }
     }
   },

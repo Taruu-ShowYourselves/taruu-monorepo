@@ -11,45 +11,217 @@
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
   --uxy-color-action-danger-mark: #d42374;
   /* Words on the fill. */
-  --uxy-color-action-danger-on: #fdfdfc;
+  --uxy-color-action-danger-on: #fff;
   /* Behind a lit row or chip. */
   --uxy-color-action-danger-tint: #d423741a;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
-  --uxy-color-action-primary-fill: #df2f1d;
+  --uxy-color-action-primary-fill: #e0301e;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */
   --uxy-color-action-primary-ink: #b80000;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a mark: charts, dots, rings. */
   --uxy-color-action-primary-mark: #e0301e;
   /* Words on the fill. */
-  --uxy-color-action-primary-on: #fdfdfc;
+  --uxy-color-action-primary-on: #fff;
   /* Behind a lit row or chip. */
   --uxy-color-action-primary-tint: #e0301e1f;
+  /* Amber. On the night panel: the family's bright band. */
+  --uxy-color-family-amber-bright: #c38b50;
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-amber-text: #7d4a00;
+  /* Amber. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-amber-tint: #f1ece6;
+  /* Blue. On the night panel: the family's bright band. */
+  --uxy-color-family-blue-bright: #5d96fa;
+  /* Blue. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-blue-text: #2459b8;
+  /* Blue. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-blue-tint: #e8eef7;
+  /* Brown. On the night panel: the family's bright band. */
+  --uxy-color-family-brown-bright: #cd8456;
+  /* Brown. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-brown-text: #874410;
+  /* Brown. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-brown-tint: #f3ece6;
+  /* Green. On the night panel: the family's bright band. */
+  --uxy-color-family-green-bright: #68ac63;
+  /* Green. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-green-text: #286b25;
+  /* Green. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-green-tint: #e9efe8;
+  /* Magenta. On the night panel: the family's bright band. */
+  --uxy-color-family-magenta-bright: #e366a4;
+  /* Magenta. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-magenta-text: #a82f71;
+  /* Magenta. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-magenta-tint: #f7ebef;
+  /* Purple. On the night panel: the family's bright band. */
+  --uxy-color-family-purple-bright: #9f7dfc;
+  /* Purple. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-purple-text: #6a3fc0;
+  /* Purple. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-purple-tint: #eeecf8;
+  /* Red. On the night panel: the family's bright band. */
+  --uxy-color-family-red-bright: #ff5a45;
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-red-text: #c4250f;
+  /* Red. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-red-tint: #fbebe7;
+  /* Teal. On the night panel: the family's bright band. */
+  --uxy-color-family-teal-bright: #58a99a;
+  /* Teal. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-teal-text: #0a6b5e;
+  /* Teal. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-teal-tint: #e8efed;
+  /* The vote's green, given on the dark panel only. On the night panel: the family's bright band. */
+  --uxy-color-family-vote-bright: #19b07a;
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-vote-text: #0a724e;
+  /* The vote's green, given on the dark panel only. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-vote-tint: #e9f0eb;
   /* The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13). */
-  --uxy-color-focus: #b80000;
+  --uxy-color-focus: #2563eb;
   /* A veil around a picture: black by day, white by night, at opacity.outline. */
   --uxy-color-image-outline: #0000001a;
   /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
   --uxy-color-line-strong: #777573;
   /* A divider between rows only: none under a heading, none after the last row. */
   --uxy-color-line-subtle: #e1dfdd;
+  /* Links: words that go somewhere, in the info hue. */
+  --uxy-color-link: #114dd4;
+  /* The sheet's ink-4: decorative marks; never text. A reference neutral for marks: never a solved ink. */
+  --uxy-color-neutral-ink-4: #a8a7a4;
+  /* The sheet's line: rules and borders where they carry no meaning. A reference neutral for marks: never a solved ink. */
+  --uxy-color-neutral-line: #d6d2ca;
+  /* The sheet's line-strong: strong rules, empty dots. A reference neutral for marks: never a solved ink. */
+  --uxy-color-neutral-line-strong: #bebbb3;
+  /* The sheet's mist: text on night. A reference neutral for marks: never a solved ink. */
+  --uxy-color-neutral-mist: #f0eeeb;
+  /* The sheet's night: dark panels. A reference neutral for marks: never a solved ink. */
+  --uxy-color-neutral-night: #26251f;
   /* Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays. */
   --uxy-color-scrim: #19181676;
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-1-fill: var(--uxy-color-family-red-text);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-1-mark: var(--uxy-color-family-red-text);
+  /* Deprecated: read color.family.red.* (series slot 1 answers for the red family until its consumers move). Words on this series fill. */
+  --uxy-color-series-1-on: #fff;
+  /* Red. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-1-tint: var(--uxy-color-family-red-tint);
+  /* Blue. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-2-fill: var(--uxy-color-family-blue-text);
+  /* Blue. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-2-mark: var(--uxy-color-family-blue-text);
+  /* Deprecated: read color.family.blue.* (series slot 2 answers for the blue family until its consumers move). Words on this series fill. */
+  --uxy-color-series-2-on: #fff;
+  /* Blue. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-2-tint: var(--uxy-color-family-blue-tint);
+  /* Purple. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-3-fill: var(--uxy-color-family-purple-text);
+  /* Purple. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-3-mark: var(--uxy-color-family-purple-text);
+  /* Deprecated: read color.family.purple.* (series slot 3 answers for the purple family until its consumers move). Words on this series fill. */
+  --uxy-color-series-3-on: #fff;
+  /* Purple. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-3-tint: var(--uxy-color-family-purple-tint);
+  /* Teal. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-4-fill: var(--uxy-color-family-teal-text);
+  /* Teal. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-4-mark: var(--uxy-color-family-teal-text);
+  /* Deprecated: read color.family.teal.* (series slot 4 answers for the teal family until its consumers move). Words on this series fill. */
+  --uxy-color-series-4-on: #fff;
+  /* Teal. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-4-tint: var(--uxy-color-family-teal-tint);
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-5-fill: var(--uxy-color-family-amber-text);
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-5-mark: var(--uxy-color-family-amber-text);
+  /* Deprecated: read color.family.amber.* (series slot 5 answers for the amber family until its consumers move). Words on this series fill. */
+  --uxy-color-series-5-on: #fff;
+  /* Amber. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-5-tint: var(--uxy-color-family-amber-tint);
+  /* Magenta. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-6-fill: var(--uxy-color-family-magenta-text);
+  /* Magenta. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-6-mark: var(--uxy-color-family-magenta-text);
+  /* Deprecated: read color.family.magenta.* (series slot 6 answers for the magenta family until its consumers move). Words on this series fill. */
+  --uxy-color-series-6-on: #fff;
+  /* Magenta. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-6-tint: var(--uxy-color-family-magenta-tint);
+  /* Green. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-7-fill: var(--uxy-color-family-green-text);
+  /* Green. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-7-mark: var(--uxy-color-family-green-text);
+  /* Deprecated: read color.family.green.* (series slot 7 answers for the green family until its consumers move). Words on this series fill. */
+  --uxy-color-series-7-on: #fff;
+  /* Green. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-7-tint: var(--uxy-color-family-green-tint);
+  /* Brown. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-8-fill: var(--uxy-color-family-brown-text);
+  /* Brown. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-8-mark: var(--uxy-color-family-brown-text);
+  /* Deprecated: read color.family.brown.* (series slot 8 answers for the brown family until its consumers move). Words on this series fill. */
+  --uxy-color-series-8-on: #fff;
+  /* Brown. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-8-tint: var(--uxy-color-family-brown-tint);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-bad-ink: var(--uxy-color-vote-against-ink);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-bad-mark: var(--uxy-color-vote-against-mark);
+  /* Red. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-status-bad-tint: var(--uxy-color-vote-against-tint);
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-good-ink: var(--uxy-color-vote-for-ink);
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-good-mark: var(--uxy-color-vote-for-mark);
+  /* The vote's green, given on the dark panel only. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-status-good-tint: var(--uxy-color-vote-for-tint);
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-mid-ink: var(--uxy-color-family-amber-text);
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-mid-mark: var(--uxy-color-family-amber-text);
+  /* Amber. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-status-mid-tint: var(--uxy-color-family-amber-tint);
+  /* A scale's midpoint as text: no hue. */
+  --uxy-color-status-neutral-ink: var(--uxy-color-text-secondary);
+  /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
+  --uxy-color-status-neutral-mark: var(--uxy-color-line-strong);
   /* The sheet, and the columns beside the work that stand on it. */
   --uxy-color-surface-cell: #fdfdfc;
   /* What is held over the page: held bars, the phone bottom bar. */
   --uxy-color-surface-float: #fdfdfc;
   /* The page behind the sheet. */
-  --uxy-color-surface-ground: #edebe5;
+  --uxy-color-surface-ground: #efede8;
   /* A tile; a panel over a picture. */
-  --uxy-color-surface-raised: #fdfdfc;
+  --uxy-color-surface-raised: #fff;
   /* What opens over the interface: dialog, sheet, menu, popover, toast. Lightest by night. */
   --uxy-color-surface-top: #fdfdfc;
   /* A sunk area: a field, a well. One well step under the ground. */
   --uxy-color-surface-well: #e4e2dd;
   /* Words. */
   --uxy-color-text-primary: #191816;
+  /* Large words only (24 px, or 18.66 px at 600): a receded word in a figure or a cloud, never a sentence. */
+  --uxy-color-text-quiet: #777573;
   /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
   --uxy-color-text-secondary: #5b5a58;
+  /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
+  --uxy-color-vote-abstain-ink: var(--uxy-color-text-secondary);
+  /* Large words only (24 px, or 18.66 px at 600): a receded word in a figure or a cloud, never a sentence. */
+  --uxy-color-vote-abstain-mark: var(--uxy-color-text-quiet);
+  /* The page behind the sheet. */
+  --uxy-color-vote-abstain-tint: var(--uxy-color-surface-ground);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-vote-against-ink: var(--uxy-color-family-red-text);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-vote-against-mark: var(--uxy-color-family-red-text);
+  /* Red. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-vote-against-tint: var(--uxy-color-family-red-tint);
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-vote-for-ink: var(--uxy-color-family-vote-text);
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-vote-for-mark: var(--uxy-color-family-vote-text);
+  /* The vote's green, given on the dark panel only. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-vote-for-tint: var(--uxy-color-family-vote-tint);
   /* Least contrast of large text: 24 px, or 18.66 px at weight 600 (WCAG 1.4.3). */
   --uxy-contrast-large: 3;
   /* Contrast of a divider between rows: present, quiet. */
@@ -70,7 +242,7 @@
   --uxy-font-family-sans: "Assistant", "Noto Sans Hebrew", "Arial", sans-serif;
   /* Control labels; a name told apart by weight in a card. */
   --uxy-font-weight-control: 500;
-  /* The display role is set extrabold, a step over the headings. */
+  /* The sheet's heavy weight: headlines and figures, a step over the headings. */
   --uxy-font-weight-display: 800;
   /* Press headings are set bold. */
   --uxy-font-weight-heading: 700;
@@ -98,16 +270,20 @@
   --uxy-layout-measure-text: 66;
   /* Tight measure in characters. */
   --uxy-layout-measure-tight: 46;
-  /* The page gutter at its widest. */
-  --uxy-layout-page-gutter-max: 4rem;
-  /* The page gutter on a phone; it grows with the viewport to gutterMax. */
+  /* The content inside the widest gutters: the page measure less both edges. */
+  --uxy-layout-page-content: 80rem;
+  /* The inline edge of every section: fluid between gutterMin and gutterMax; this value is the narrow endpoint. No section sets a vw gutter of its own. */
+  --uxy-layout-page-gutter: clamp(1.5rem, 0.2rem + 5.3333vw, 5rem);
+  /* The page gutter at its widest (80 px): one inline edge for every section. */
+  --uxy-layout-page-gutter-max: 5rem;
+  /* The page gutter on a phone (24 px); it grows with the viewport to gutterMax. */
   --uxy-layout-page-gutter-min: 1.5rem;
-  /* The page's measure: the widest a sheet, the hero and the desk run (1600 px). */
-  --uxy-layout-page-max: 100rem;
+  /* The page's measure: the widest a section runs (1440 px), its content inside the gutters. */
+  --uxy-layout-page-max: 90rem;
   /* Wide endpoint of fluid type (1440 px). */
   --uxy-layout-viewport-fluid-max: 90rem;
-  /* Narrow endpoint of fluid type (360 px): the smallest common phone. */
-  --uxy-layout-viewport-fluid-min: 22.5rem;
+  /* Narrow endpoint of fluid type and the gutter (390 px): the sheet's phone, where its phone sizes hold. */
+  --uxy-layout-viewport-fluid-min: 24.375rem;
   /* An arrival; also the cap on a group's start delay. */
   --uxy-motion-duration-enter: 480ms;
   /* Leaving: quicker than arriving, inside the band. */
@@ -270,48 +446,72 @@
   --uxy-type-leading-control: 1.3;
   /* Line height of display. */
   --uxy-type-leading-display: 1;
+  /* Line height of figure. */
+  --uxy-type-leading-figure: 1.1429;
   /* Line height of heading. */
-  --uxy-type-leading-heading: 1.1333;
+  --uxy-type-leading-heading: 1.1714;
+  /* Line height of label. */
+  --uxy-type-leading-label: 1.6;
   /* Line height of lead. */
   --uxy-type-leading-lead: 1.6;
+  /* Line height of mega. */
+  --uxy-type-leading-mega: 1;
   /* Line height of small. */
   --uxy-type-leading-small: 1.6;
+  /* Line height of strong. */
+  --uxy-type-leading-strong: 1.6;
   /* Line height of subhead. */
   --uxy-type-leading-subhead: 1.2;
   /* Line height of title. */
-  --uxy-type-leading-title: 1.0667;
-  /* Type step 0 (body). CSS is fluid between the endpoints; this value is the narrow endpoint. */
-  --uxy-type-size-body: clamp(1rem, 0.9583rem + 0.1852vw, 1.125rem);
-  /* Type step -2 (caption). CSS is fluid between the endpoints; this value is the narrow endpoint. */
+  --uxy-type-leading-title: 1.05;
+  /* Type role body. CSS is fluid between the endpoints; this value is the narrow endpoint. */
+  --uxy-type-size-body: clamp(1rem, 0.9536rem + 0.1905vw, 1.125rem);
+  /* Type role caption. CSS is fluid between the endpoints; this value is the narrow endpoint. */
   --uxy-type-size-caption: 0.75rem;
-  /* Type step 5 (display). CSS is fluid between the endpoints; this value is the narrow endpoint. */
-  --uxy-type-size-display: clamp(3.7129rem, 3.5582rem + 0.6876vw, 4.177rem);
-  /* Type step 3 (heading). CSS is fluid between the endpoints; this value is the narrow endpoint. */
-  --uxy-type-size-heading: clamp(2.197rem, 2.1055rem + 0.4068vw, 2.4716rem);
-  /* Type step 1 (lead). CSS is fluid between the endpoints; this value is the narrow endpoint. */
-  --uxy-type-size-lead: clamp(1.3rem, 1.2458rem + 0.2407vw, 1.4625rem);
-  /* Type step -1 (small). CSS is fluid between the endpoints; this value is the narrow endpoint. */
-  --uxy-type-size-small: clamp(0.7692rem, 0.7371rem + 0.1425vw, 0.8654rem);
-  /* Type step 2 (subhead). CSS is fluid between the endpoints; this value is the narrow endpoint. */
-  --uxy-type-size-subhead: clamp(1.69rem, 1.6196rem + 0.313vw, 1.9013rem);
-  /* Type step 4 (title). CSS is fluid between the endpoints; this value is the narrow endpoint. */
-  --uxy-type-size-title: clamp(2.8561rem, 2.7371rem + 0.5289vw, 3.2131rem);
+  /* Type role display. CSS is fluid between the endpoints; this value is the narrow endpoint. */
+  --uxy-type-size-display: clamp(3.7125rem, 3.5407rem + 0.7048vw, 4.175rem);
+  /* Type role figure. CSS is fluid between the endpoints; this value is the narrow endpoint. */
+  --uxy-type-size-figure: clamp(2.4375rem, 2.3237rem + 0.4667vw, 2.7438rem);
+  /* Type role heading. CSS is fluid between the endpoints; this value is the narrow endpoint. */
+  --uxy-type-size-heading: clamp(1.975rem, 1.8821rem + 0.381vw, 2.225rem);
+  /* Type role label. CSS is fluid between the endpoints; this value is the narrow endpoint. */
+  --uxy-type-size-label: clamp(0.8313rem, 0.7919rem + 0.1618vw, 0.9375rem);
+  /* Type role lead. CSS is fluid between the endpoints; this value is the narrow endpoint. */
+  --uxy-type-size-lead: clamp(1.3rem, 1.2396rem + 0.2476vw, 1.4625rem);
+  /* Type role mega. CSS is fluid between the endpoints; this value is the narrow endpoint. */
+  --uxy-type-size-mega: clamp(6.9625rem, 6.6398rem + 1.3239vw, 7.8313rem);
+  /* Type role small. CSS is fluid between the endpoints; this value is the narrow endpoint. */
+  --uxy-type-size-small: clamp(0.775rem, 0.7379rem + 0.1524vw, 0.875rem);
+  /* Type role strong. CSS is fluid between the endpoints; this value is the narrow endpoint. */
+  --uxy-type-size-strong: clamp(1.1688rem, 1.1154rem + 0.219vw, 1.3125rem);
+  /* Type role subhead. CSS is fluid between the endpoints; this value is the narrow endpoint. */
+  --uxy-type-size-subhead: clamp(1.6063rem, 1.532rem + 0.3048vw, 1.8063rem);
+  /* Type role title. CSS is fluid between the endpoints; this value is the narrow endpoint. */
+  --uxy-type-size-title: clamp(3.0125rem, 2.8732rem + 0.5714vw, 3.3875rem);
   /* Letter spacing of body, in em. */
   --uxy-type-tracking-body: 0;
   /* Letter spacing of caption, in em. */
   --uxy-type-tracking-caption: 0;
   /* Letter spacing of display, in em. */
-  --uxy-type-tracking-display: 0;
+  --uxy-type-tracking-display: -0.05em;
+  /* Letter spacing of figure, in em. */
+  --uxy-type-tracking-figure: 0;
   /* Letter spacing of heading, in em. */
   --uxy-type-tracking-heading: 0;
+  /* Letter spacing of label, in em. */
+  --uxy-type-tracking-label: 0;
   /* Letter spacing of lead, in em. */
   --uxy-type-tracking-lead: 0;
+  /* Letter spacing of mega, in em. */
+  --uxy-type-tracking-mega: 0;
   /* Letter spacing of small, in em. */
   --uxy-type-tracking-small: 0;
+  /* Letter spacing of strong, in em. */
+  --uxy-type-tracking-strong: 0;
   /* Letter spacing of subhead, in em. */
   --uxy-type-tracking-subhead: 0;
   /* Letter spacing of title, in em. */
-  --uxy-type-tracking-title: 0;
+  --uxy-type-tracking-title: -0.04em;
   /* What is held over the page: held bars, the phone's bottom bar. */
   --uxy-z-float: 20;
   /* A raised surface over its neighbours. */
@@ -331,45 +531,189 @@
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
   --uxy-color-action-danger-mark: #d42374;
   /* Words on the fill. */
-  --uxy-color-action-danger-on: #fdfdfc;
+  --uxy-color-action-danger-on: #fff;
   /* Behind a lit row or chip. */
   --uxy-color-action-danger-tint: #d423741a;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
-  --uxy-color-action-primary-fill: #df2f1d;
+  --uxy-color-action-primary-fill: #e0301e;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */
   --uxy-color-action-primary-ink: #b80000;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a mark: charts, dots, rings. */
   --uxy-color-action-primary-mark: #e0301e;
   /* Words on the fill. */
-  --uxy-color-action-primary-on: #fdfdfc;
+  --uxy-color-action-primary-on: #fff;
   /* Behind a lit row or chip. */
   --uxy-color-action-primary-tint: #e0301e1f;
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-amber-text: #7d4a00;
+  /* Amber. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-amber-tint: #f1ece6;
+  /* Blue. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-blue-text: #2459b8;
+  /* Blue. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-blue-tint: #e8eef7;
+  /* Brown. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-brown-text: #874410;
+  /* Brown. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-brown-tint: #f3ece6;
+  /* Green. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-green-text: #286b25;
+  /* Green. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-green-tint: #e9efe8;
+  /* Magenta. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-magenta-text: #a82f71;
+  /* Magenta. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-magenta-tint: #f7ebef;
+  /* Purple. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-purple-text: #6a3fc0;
+  /* Purple. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-purple-tint: #eeecf8;
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-red-text: #c4250f;
+  /* Red. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-red-tint: #fbebe7;
+  /* Teal. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-teal-text: #0a6b5e;
+  /* Teal. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-teal-tint: #e8efed;
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-vote-text: #0a724e;
+  /* The vote's green, given on the dark panel only. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-vote-tint: #e9f0eb;
   /* The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13). */
-  --uxy-color-focus: #b80000;
+  --uxy-color-focus: #2563eb;
   /* A veil around a picture: black by day, white by night, at opacity.outline. */
   --uxy-color-image-outline: #0000001a;
   /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
   --uxy-color-line-strong: #777573;
   /* A divider between rows only: none under a heading, none after the last row. */
   --uxy-color-line-subtle: #e1dfdd;
+  /* Links: words that go somewhere, in the info hue. */
+  --uxy-color-link: #114dd4;
   /* Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays. */
   --uxy-color-scrim: #19181676;
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-1-fill: var(--uxy-color-family-red-text);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-1-mark: var(--uxy-color-family-red-text);
+  /* Deprecated: read color.family.red.* (series slot 1 answers for the red family until its consumers move). Words on this series fill. */
+  --uxy-color-series-1-on: #fff;
+  /* Red. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-1-tint: var(--uxy-color-family-red-tint);
+  /* Blue. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-2-fill: var(--uxy-color-family-blue-text);
+  /* Blue. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-2-mark: var(--uxy-color-family-blue-text);
+  /* Deprecated: read color.family.blue.* (series slot 2 answers for the blue family until its consumers move). Words on this series fill. */
+  --uxy-color-series-2-on: #fff;
+  /* Blue. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-2-tint: var(--uxy-color-family-blue-tint);
+  /* Purple. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-3-fill: var(--uxy-color-family-purple-text);
+  /* Purple. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-3-mark: var(--uxy-color-family-purple-text);
+  /* Deprecated: read color.family.purple.* (series slot 3 answers for the purple family until its consumers move). Words on this series fill. */
+  --uxy-color-series-3-on: #fff;
+  /* Purple. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-3-tint: var(--uxy-color-family-purple-tint);
+  /* Teal. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-4-fill: var(--uxy-color-family-teal-text);
+  /* Teal. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-4-mark: var(--uxy-color-family-teal-text);
+  /* Deprecated: read color.family.teal.* (series slot 4 answers for the teal family until its consumers move). Words on this series fill. */
+  --uxy-color-series-4-on: #fff;
+  /* Teal. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-4-tint: var(--uxy-color-family-teal-tint);
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-5-fill: var(--uxy-color-family-amber-text);
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-5-mark: var(--uxy-color-family-amber-text);
+  /* Deprecated: read color.family.amber.* (series slot 5 answers for the amber family until its consumers move). Words on this series fill. */
+  --uxy-color-series-5-on: #fff;
+  /* Amber. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-5-tint: var(--uxy-color-family-amber-tint);
+  /* Magenta. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-6-fill: var(--uxy-color-family-magenta-text);
+  /* Magenta. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-6-mark: var(--uxy-color-family-magenta-text);
+  /* Deprecated: read color.family.magenta.* (series slot 6 answers for the magenta family until its consumers move). Words on this series fill. */
+  --uxy-color-series-6-on: #fff;
+  /* Magenta. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-6-tint: var(--uxy-color-family-magenta-tint);
+  /* Green. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-7-fill: var(--uxy-color-family-green-text);
+  /* Green. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-7-mark: var(--uxy-color-family-green-text);
+  /* Deprecated: read color.family.green.* (series slot 7 answers for the green family until its consumers move). Words on this series fill. */
+  --uxy-color-series-7-on: #fff;
+  /* Green. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-7-tint: var(--uxy-color-family-green-tint);
+  /* Brown. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-8-fill: var(--uxy-color-family-brown-text);
+  /* Brown. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-8-mark: var(--uxy-color-family-brown-text);
+  /* Deprecated: read color.family.brown.* (series slot 8 answers for the brown family until its consumers move). Words on this series fill. */
+  --uxy-color-series-8-on: #fff;
+  /* Brown. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-8-tint: var(--uxy-color-family-brown-tint);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-bad-ink: var(--uxy-color-vote-against-ink);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-bad-mark: var(--uxy-color-vote-against-mark);
+  /* Red. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-status-bad-tint: var(--uxy-color-vote-against-tint);
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-good-ink: var(--uxy-color-vote-for-ink);
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-good-mark: var(--uxy-color-vote-for-mark);
+  /* The vote's green, given on the dark panel only. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-status-good-tint: var(--uxy-color-vote-for-tint);
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-mid-ink: var(--uxy-color-family-amber-text);
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-mid-mark: var(--uxy-color-family-amber-text);
+  /* Amber. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-status-mid-tint: var(--uxy-color-family-amber-tint);
+  /* A scale's midpoint as text: no hue. */
+  --uxy-color-status-neutral-ink: var(--uxy-color-text-secondary);
+  /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
+  --uxy-color-status-neutral-mark: var(--uxy-color-line-strong);
   /* The sheet, and the columns beside the work that stand on it. */
   --uxy-color-surface-cell: #fdfdfc;
   /* What is held over the page: held bars, the phone bottom bar. */
   --uxy-color-surface-float: #fdfdfc;
   /* The page behind the sheet. */
-  --uxy-color-surface-ground: #edebe5;
+  --uxy-color-surface-ground: #efede8;
   /* A tile; a panel over a picture. */
-  --uxy-color-surface-raised: #fdfdfc;
+  --uxy-color-surface-raised: #fff;
   /* What opens over the interface: dialog, sheet, menu, popover, toast. Lightest by night. */
   --uxy-color-surface-top: #fdfdfc;
   /* A sunk area: a field, a well. One well step under the ground. */
   --uxy-color-surface-well: #e4e2dd;
   /* Words. */
   --uxy-color-text-primary: #191816;
+  /* Large words only (24 px, or 18.66 px at 600): a receded word in a figure or a cloud, never a sentence. */
+  --uxy-color-text-quiet: #777573;
   /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
   --uxy-color-text-secondary: #5b5a58;
+  /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
+  --uxy-color-vote-abstain-ink: var(--uxy-color-text-secondary);
+  /* Large words only (24 px, or 18.66 px at 600): a receded word in a figure or a cloud, never a sentence. */
+  --uxy-color-vote-abstain-mark: var(--uxy-color-text-quiet);
+  /* The page behind the sheet. */
+  --uxy-color-vote-abstain-tint: var(--uxy-color-surface-ground);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-vote-against-ink: var(--uxy-color-family-red-text);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-vote-against-mark: var(--uxy-color-family-red-text);
+  /* Red. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-vote-against-tint: var(--uxy-color-family-red-tint);
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-vote-for-ink: var(--uxy-color-family-vote-text);
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-vote-for-mark: var(--uxy-color-family-vote-text);
+  /* The vote's green, given on the dark panel only. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-vote-for-tint: var(--uxy-color-family-vote-tint);
   /* Height 0 (cell): an edge layer and a lift layer in the ink's hue. */
   --uxy-shadow-cell: 0px 2px 4px #1918161a, 0px 1.5px 4px #19181614;
   /* Height 2 (float): an edge layer and a lift layer in the ink's hue. */
@@ -383,51 +727,195 @@
 [data-theme="dark"] {
   color-scheme: dark;
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
-  --uxy-color-action-danger-fill: #e73a83;
+  --uxy-color-action-danger-fill: #ee4188;
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As text. */
-  --uxy-color-action-danger-ink: #ff7cad;
+  --uxy-color-action-danger-ink: #ff89b4;
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
-  --uxy-color-action-danger-mark: #e73982;
+  --uxy-color-action-danger-mark: #ee4088;
   /* Words on the fill. */
   --uxy-color-action-danger-on: #191816;
   /* Behind a lit row or chip. */
-  --uxy-color-action-danger-tint: #e739821a;
+  --uxy-color-action-danger-tint: #ee40881a;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
-  --uxy-color-action-primary-fill: #ed3f2c;
+  --uxy-color-action-primary-fill: #f44632;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */
-  --uxy-color-action-primary-ink: #ff836f;
+  --uxy-color-action-primary-ink: #ff8f7b;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a mark: charts, dots, rings. */
-  --uxy-color-action-primary-mark: #ed3e2b;
+  --uxy-color-action-primary-mark: #f44532;
   /* Words on the fill. */
   --uxy-color-action-primary-on: #191816;
   /* Behind a lit row or chip. */
-  --uxy-color-action-primary-tint: #ed3e2b1f;
+  --uxy-color-action-primary-tint: #f445321f;
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-amber-text: #c38b50;
+  /* Amber. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-amber-tint: #322d24;
+  /* Blue. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-blue-text: #5d96fa;
+  /* Blue. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-blue-tint: #2b2f30;
+  /* Brown. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-brown-text: #cd8456;
+  /* Brown. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-brown-tint: #332d24;
+  /* Green. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-green-text: #68ac63;
+  /* Green. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-green-tint: #2c3025;
+  /* Magenta. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-magenta-text: #e366a4;
+  /* Magenta. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-magenta-tint: #352b2a;
+  /* Purple. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-purple-text: #9f7dfc;
+  /* Purple. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-purple-tint: #2f2d31;
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-red-text: #ff5a45;
+  /* Red. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-red-tint: #382b23;
+  /* Teal. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-teal-text: #58a99a;
+  /* Teal. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-teal-tint: #2b3029;
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-vote-text: #19b07a;
+  /* The vote's green, given on the dark panel only. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-vote-tint: #2a3026;
   /* The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13). */
-  --uxy-color-focus: #ff836f;
+  --uxy-color-focus: #3f80ff;
   /* A veil around a picture: black by day, white by night, at opacity.outline. */
   --uxy-color-image-outline: #ffffff1a;
   /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
-  --uxy-color-line-strong: #888784;
+  --uxy-color-line-strong: #8e8d8a;
   /* A divider between rows only: none under a heading, none after the last row. */
-  --uxy-color-line-subtle: #494845;
+  --uxy-color-line-subtle: #4e4d4a;
+  /* Links: words that go somewhere, in the info hue. */
+  --uxy-color-link: #7fafff;
   /* Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays. */
-  --uxy-color-scrim: #0f0f0d9b;
+  --uxy-color-scrim: #1f1e199e;
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-1-fill: var(--uxy-color-family-red-bright);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-1-mark: var(--uxy-color-family-red-bright);
+  /* Deprecated: read color.family.red.* (series slot 1 answers for the red family until its consumers move). Words on this series fill. */
+  --uxy-color-series-1-on: #191816;
+  /* Red. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-1-tint: var(--uxy-color-family-red-tint);
+  /* Blue. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-2-fill: var(--uxy-color-family-blue-bright);
+  /* Blue. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-2-mark: var(--uxy-color-family-blue-bright);
+  /* Deprecated: read color.family.blue.* (series slot 2 answers for the blue family until its consumers move). Words on this series fill. */
+  --uxy-color-series-2-on: #191816;
+  /* Blue. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-2-tint: var(--uxy-color-family-blue-tint);
+  /* Purple. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-3-fill: var(--uxy-color-family-purple-bright);
+  /* Purple. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-3-mark: var(--uxy-color-family-purple-bright);
+  /* Deprecated: read color.family.purple.* (series slot 3 answers for the purple family until its consumers move). Words on this series fill. */
+  --uxy-color-series-3-on: #191816;
+  /* Purple. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-3-tint: var(--uxy-color-family-purple-tint);
+  /* Teal. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-4-fill: var(--uxy-color-family-teal-bright);
+  /* Teal. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-4-mark: var(--uxy-color-family-teal-bright);
+  /* Deprecated: read color.family.teal.* (series slot 4 answers for the teal family until its consumers move). Words on this series fill. */
+  --uxy-color-series-4-on: #191816;
+  /* Teal. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-4-tint: var(--uxy-color-family-teal-tint);
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-5-fill: var(--uxy-color-family-amber-bright);
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-5-mark: var(--uxy-color-family-amber-bright);
+  /* Deprecated: read color.family.amber.* (series slot 5 answers for the amber family until its consumers move). Words on this series fill. */
+  --uxy-color-series-5-on: #191816;
+  /* Amber. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-5-tint: var(--uxy-color-family-amber-tint);
+  /* Magenta. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-6-fill: var(--uxy-color-family-magenta-bright);
+  /* Magenta. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-6-mark: var(--uxy-color-family-magenta-bright);
+  /* Deprecated: read color.family.magenta.* (series slot 6 answers for the magenta family until its consumers move). Words on this series fill. */
+  --uxy-color-series-6-on: #191816;
+  /* Magenta. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-6-tint: var(--uxy-color-family-magenta-tint);
+  /* Green. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-7-fill: var(--uxy-color-family-green-bright);
+  /* Green. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-7-mark: var(--uxy-color-family-green-bright);
+  /* Deprecated: read color.family.green.* (series slot 7 answers for the green family until its consumers move). Words on this series fill. */
+  --uxy-color-series-7-on: #191816;
+  /* Green. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-7-tint: var(--uxy-color-family-green-tint);
+  /* Brown. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-8-fill: var(--uxy-color-family-brown-bright);
+  /* Brown. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-8-mark: var(--uxy-color-family-brown-bright);
+  /* Deprecated: read color.family.brown.* (series slot 8 answers for the brown family until its consumers move). Words on this series fill. */
+  --uxy-color-series-8-on: #191816;
+  /* Brown. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-8-tint: var(--uxy-color-family-brown-tint);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-bad-ink: var(--uxy-color-vote-against-ink);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-bad-mark: var(--uxy-color-vote-against-mark);
+  /* Red. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-status-bad-tint: var(--uxy-color-vote-against-tint);
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-good-ink: var(--uxy-color-vote-for-ink);
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-good-mark: var(--uxy-color-vote-for-mark);
+  /* The vote's green, given on the dark panel only. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-status-good-tint: var(--uxy-color-vote-for-tint);
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-mid-ink: var(--uxy-color-family-amber-text);
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-mid-mark: var(--uxy-color-family-amber-bright);
+  /* Amber. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-status-mid-tint: var(--uxy-color-family-amber-tint);
+  /* A scale's midpoint as text: no hue. */
+  --uxy-color-status-neutral-ink: var(--uxy-color-text-secondary);
+  /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
+  --uxy-color-status-neutral-mark: var(--uxy-color-line-strong);
   /* The sheet, and the columns beside the work that stand on it. */
-  --uxy-color-surface-cell: #211f1d;
+  --uxy-color-surface-cell: #2c2b25;
   /* What is held over the page: held bars, the phone bottom bar. */
-  --uxy-color-surface-float: #302f2d;
+  --uxy-color-surface-float: #383630;
   /* The page behind the sheet. */
-  --uxy-color-surface-ground: #191816;
+  --uxy-color-surface-ground: #26251f;
   /* A tile; a panel over a picture. */
-  --uxy-color-surface-raised: #282725;
+  --uxy-color-surface-raised: #32312a;
   /* What opens over the interface: dialog, sheet, menu, popover, toast. Lightest by night. */
-  --uxy-color-surface-top: #383735;
+  --uxy-color-surface-top: #3e3c36;
   /* A sunk area: a field, a well. One well step under the ground. */
-  --uxy-color-surface-well: #0f0f0d;
+  --uxy-color-surface-well: #1f1e19;
   /* Words. */
   --uxy-color-text-primary: #f0eeeb;
+  /* Large words only (24 px, or 18.66 px at 600): a receded word in a figure or a cloud, never a sentence. */
+  --uxy-color-text-quiet: #8e8d8a;
   /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
-  --uxy-color-text-secondary: #a8a7a4;
+  --uxy-color-text-secondary: #afaeab;
+  /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
+  --uxy-color-vote-abstain-ink: var(--uxy-color-text-secondary);
+  /* Large words only (24 px, or 18.66 px at 600): a receded word in a figure or a cloud, never a sentence. */
+  --uxy-color-vote-abstain-mark: var(--uxy-color-text-quiet);
+  /* The page behind the sheet. */
+  --uxy-color-vote-abstain-tint: var(--uxy-color-surface-ground);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-vote-against-ink: var(--uxy-color-family-red-text);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-vote-against-mark: var(--uxy-color-family-red-bright);
+  /* Red. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-vote-against-tint: var(--uxy-color-family-red-tint);
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-vote-for-ink: var(--uxy-color-family-vote-text);
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-vote-for-mark: var(--uxy-color-family-vote-bright);
+  /* The vote's green, given on the dark panel only. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-vote-for-tint: var(--uxy-color-family-vote-tint);
   /* Height 0 (cell): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
   --uxy-shadow-cell: 0px 2px 4px #19181600, 0px 1.5px 4px #19181600;
   /* Height 2 (float): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
@@ -442,51 +930,195 @@
   [data-theme="system"] {
     color-scheme: dark;
     /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a fill that carries words. */
-  --uxy-color-action-danger-fill: #e73a83;
+  --uxy-color-action-danger-fill: #ee4188;
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As text. */
-  --uxy-color-action-danger-ink: #ff7cad;
+  --uxy-color-action-danger-ink: #ff89b4;
   /* Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As a mark: charts, dots, rings. */
-  --uxy-color-action-danger-mark: #e73982;
+  --uxy-color-action-danger-mark: #ee4088;
   /* Words on the fill. */
   --uxy-color-action-danger-on: #191816;
   /* Behind a lit row or chip. */
-  --uxy-color-action-danger-tint: #e739821a;
+  --uxy-color-action-danger-tint: #ee40881a;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words. */
-  --uxy-color-action-primary-fill: #ed3f2c;
+  --uxy-color-action-primary-fill: #f44632;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text. */
-  --uxy-color-action-primary-ink: #ff836f;
+  --uxy-color-action-primary-ink: #ff8f7b;
   /* The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a mark: charts, dots, rings. */
-  --uxy-color-action-primary-mark: #ed3e2b;
+  --uxy-color-action-primary-mark: #f44532;
   /* Words on the fill. */
   --uxy-color-action-primary-on: #191816;
   /* Behind a lit row or chip. */
-  --uxy-color-action-primary-tint: #ed3e2b1f;
+  --uxy-color-action-primary-tint: #f445321f;
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-amber-text: #c38b50;
+  /* Amber. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-amber-tint: #322d24;
+  /* Blue. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-blue-text: #5d96fa;
+  /* Blue. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-blue-tint: #2b2f30;
+  /* Brown. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-brown-text: #cd8456;
+  /* Brown. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-brown-tint: #332d24;
+  /* Green. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-green-text: #68ac63;
+  /* Green. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-green-tint: #2c3025;
+  /* Magenta. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-magenta-text: #e366a4;
+  /* Magenta. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-magenta-tint: #352b2a;
+  /* Purple. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-purple-text: #9f7dfc;
+  /* Purple. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-purple-tint: #2f2d31;
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-red-text: #ff5a45;
+  /* Red. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-red-tint: #382b23;
+  /* Teal. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-teal-text: #58a99a;
+  /* Teal. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-teal-tint: #2b3029;
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-family-vote-text: #19b07a;
+  /* The vote's green, given on the dark panel only. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-family-vote-tint: #2a3026;
   /* The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13). */
-  --uxy-color-focus: #ff836f;
+  --uxy-color-focus: #3f80ff;
   /* A veil around a picture: black by day, white by night, at opacity.outline. */
   --uxy-color-image-outline: #ffffff1a;
   /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
-  --uxy-color-line-strong: #888784;
+  --uxy-color-line-strong: #8e8d8a;
   /* A divider between rows only: none under a heading, none after the last row. */
-  --uxy-color-line-subtle: #494845;
+  --uxy-color-line-subtle: #4e4d4a;
+  /* Links: words that go somewhere, in the info hue. */
+  --uxy-color-link: #7fafff;
   /* Dims what a modal covers: dialogs and modal sheets, not menus, popovers or toasts. Over a map the dim goes and the lift stays. */
-  --uxy-color-scrim: #0f0f0d9b;
+  --uxy-color-scrim: #1f1e199e;
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-1-fill: var(--uxy-color-family-red-bright);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-1-mark: var(--uxy-color-family-red-bright);
+  /* Deprecated: read color.family.red.* (series slot 1 answers for the red family until its consumers move). Words on this series fill. */
+  --uxy-color-series-1-on: #191816;
+  /* Red. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-1-tint: var(--uxy-color-family-red-tint);
+  /* Blue. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-2-fill: var(--uxy-color-family-blue-bright);
+  /* Blue. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-2-mark: var(--uxy-color-family-blue-bright);
+  /* Deprecated: read color.family.blue.* (series slot 2 answers for the blue family until its consumers move). Words on this series fill. */
+  --uxy-color-series-2-on: #191816;
+  /* Blue. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-2-tint: var(--uxy-color-family-blue-tint);
+  /* Purple. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-3-fill: var(--uxy-color-family-purple-bright);
+  /* Purple. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-3-mark: var(--uxy-color-family-purple-bright);
+  /* Deprecated: read color.family.purple.* (series slot 3 answers for the purple family until its consumers move). Words on this series fill. */
+  --uxy-color-series-3-on: #191816;
+  /* Purple. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-3-tint: var(--uxy-color-family-purple-tint);
+  /* Teal. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-4-fill: var(--uxy-color-family-teal-bright);
+  /* Teal. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-4-mark: var(--uxy-color-family-teal-bright);
+  /* Deprecated: read color.family.teal.* (series slot 4 answers for the teal family until its consumers move). Words on this series fill. */
+  --uxy-color-series-4-on: #191816;
+  /* Teal. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-4-tint: var(--uxy-color-family-teal-tint);
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-5-fill: var(--uxy-color-family-amber-bright);
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-5-mark: var(--uxy-color-family-amber-bright);
+  /* Deprecated: read color.family.amber.* (series slot 5 answers for the amber family until its consumers move). Words on this series fill. */
+  --uxy-color-series-5-on: #191816;
+  /* Amber. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-5-tint: var(--uxy-color-family-amber-tint);
+  /* Magenta. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-6-fill: var(--uxy-color-family-magenta-bright);
+  /* Magenta. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-6-mark: var(--uxy-color-family-magenta-bright);
+  /* Deprecated: read color.family.magenta.* (series slot 6 answers for the magenta family until its consumers move). Words on this series fill. */
+  --uxy-color-series-6-on: #191816;
+  /* Magenta. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-6-tint: var(--uxy-color-family-magenta-tint);
+  /* Green. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-7-fill: var(--uxy-color-family-green-bright);
+  /* Green. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-7-mark: var(--uxy-color-family-green-bright);
+  /* Deprecated: read color.family.green.* (series slot 7 answers for the green family until its consumers move). Words on this series fill. */
+  --uxy-color-series-7-on: #191816;
+  /* Green. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-7-tint: var(--uxy-color-family-green-tint);
+  /* Brown. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-8-fill: var(--uxy-color-family-brown-bright);
+  /* Brown. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-series-8-mark: var(--uxy-color-family-brown-bright);
+  /* Deprecated: read color.family.brown.* (series slot 8 answers for the brown family until its consumers move). Words on this series fill. */
+  --uxy-color-series-8-on: #191816;
+  /* Brown. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-series-8-tint: var(--uxy-color-family-brown-tint);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-bad-ink: var(--uxy-color-vote-against-ink);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-bad-mark: var(--uxy-color-vote-against-mark);
+  /* Red. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-status-bad-tint: var(--uxy-color-vote-against-tint);
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-good-ink: var(--uxy-color-vote-for-ink);
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-good-mark: var(--uxy-color-vote-for-mark);
+  /* The vote's green, given on the dark panel only. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-status-good-tint: var(--uxy-color-vote-for-tint);
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-mid-ink: var(--uxy-color-family-amber-text);
+  /* Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-status-mid-mark: var(--uxy-color-family-amber-bright);
+  /* Amber. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-status-mid-tint: var(--uxy-color-family-amber-tint);
+  /* A scale's midpoint as text: no hue. */
+  --uxy-color-status-neutral-ink: var(--uxy-color-text-secondary);
+  /* A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word. */
+  --uxy-color-status-neutral-mark: var(--uxy-color-line-strong);
   /* The sheet, and the columns beside the work that stand on it. */
-  --uxy-color-surface-cell: #211f1d;
+  --uxy-color-surface-cell: #2c2b25;
   /* What is held over the page: held bars, the phone bottom bar. */
-  --uxy-color-surface-float: #302f2d;
+  --uxy-color-surface-float: #383630;
   /* The page behind the sheet. */
-  --uxy-color-surface-ground: #191816;
+  --uxy-color-surface-ground: #26251f;
   /* A tile; a panel over a picture. */
-  --uxy-color-surface-raised: #282725;
+  --uxy-color-surface-raised: #32312a;
   /* What opens over the interface: dialog, sheet, menu, popover, toast. Lightest by night. */
-  --uxy-color-surface-top: #383735;
+  --uxy-color-surface-top: #3e3c36;
   /* A sunk area: a field, a well. One well step under the ground. */
-  --uxy-color-surface-well: #0f0f0d;
+  --uxy-color-surface-well: #1f1e19;
   /* Words. */
   --uxy-color-text-primary: #f0eeeb;
+  /* Large words only (24 px, or 18.66 px at 600): a receded word in a figure or a cloud, never a sentence. */
+  --uxy-color-text-quiet: #8e8d8a;
   /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
-  --uxy-color-text-secondary: #a8a7a4;
+  --uxy-color-text-secondary: #afaeab;
+  /* Quieter words: meta lines, captions, placeholders, the optional mark. Still a word. */
+  --uxy-color-vote-abstain-ink: var(--uxy-color-text-secondary);
+  /* Large words only (24 px, or 18.66 px at 600): a receded word in a figure or a cloud, never a sentence. */
+  --uxy-color-vote-abstain-mark: var(--uxy-color-text-quiet);
+  /* The page behind the sheet. */
+  --uxy-color-vote-abstain-tint: var(--uxy-color-surface-ground);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-vote-against-ink: var(--uxy-color-family-red-text);
+  /* Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-vote-against-mark: var(--uxy-color-family-red-bright);
+  /* Red. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-vote-against-tint: var(--uxy-color-family-red-tint);
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-vote-for-ink: var(--uxy-color-family-vote-text);
+  /* The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks). */
+  --uxy-color-vote-for-mark: var(--uxy-color-family-vote-bright);
+  /* The vote's green, given on the dark panel only. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night. */
+  --uxy-color-vote-for-tint: var(--uxy-color-family-vote-tint);
   /* Height 0 (cell): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */
   --uxy-shadow-cell: 0px 2px 4px #19181600, 0px 1.5px 4px #19181600;
   /* Height 2 (float): an edge layer and a lift layer in the ink's hue. Transparent by night: lightness tells height. */

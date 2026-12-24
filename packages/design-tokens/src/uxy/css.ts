@@ -25,8 +25,24 @@ const fluidOf = (token: TokenNormalized): Fluid | undefined => {
   return ext?.fluid;
 };
 
-/** A fluid type role becomes clamp() between its endpoints; everything else keeps Terrazzo's value. */
+/**
+ * Letter spacing is a share of the font size: DTCG has no em dimension, so the set carries it as a
+ * number, and CSS, where its one use is `letter-spacing`, reads it as a length in em.
+ */
+const TRACKING = 'type.tracking.';
+
+/** The CSS value of a tracking token: its share of the em; zero stays a bare zero. */
+export const trackingValue = (value: number): string => (value === 0 ? '0' : `${value}em`);
+
+/**
+ * A fluid type role becomes clamp() between its endpoints, a tracking share an em length;
+ * everything else keeps Terrazzo's value.
+ */
 export const fluidValue = (token: TokenNormalized): string | undefined => {
   const f = fluidOf(token);
-  return f ? fluidClamp({ min: f.min, max: f.max }, f.from, f.to) : undefined;
+  if (f) return fluidClamp({ min: f.min, max: f.max }, f.from, f.to);
+  const value = (token as { $value?: unknown }).$value;
+  return token.id.startsWith(TRACKING) && typeof value === 'number'
+    ? trackingValue(value)
+    : undefined;
 };

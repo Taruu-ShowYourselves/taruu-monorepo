@@ -166,16 +166,39 @@
           }
         }
       },
+      "quiet": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.549,
+            0.5725,
+            0.6078
+          ],
+          "hex": "#8c929b"
+        },
+        "$description": "Large words only (24 px, or 18.66 px at 600): a receded word in a figure or a cloud, never a sentence.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [
+              "28",
+              "43"
+            ],
+            "basis": "derived",
+            "derived": "softest lightness of the ink reading >= contrast.large on every ground, tinted grounds included"
+          }
+        }
+      },
       "secondary": {
         "$type": "color",
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.6667,
-            0.6863,
-            0.7255
+            0.6824,
+            0.7059,
+            0.7412
           ],
-          "hex": "#aaafb9"
+          "hex": "#aeb4bd"
         },
         "$description": "Quieter words: meta lines, captions, placeholders, the optional mark. Still a word.",
         "$extensions": {
@@ -198,11 +221,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.5333,
-            0.5569,
-            0.5922
+            0.549,
+            0.5725,
+            0.6078
           ],
-          "hex": "#888e97"
+          "hex": "#8c929b"
         },
         "$description": "A field's edge, a meaningful mark, an icon that carries meaning. Never sets a word.",
         "$extensions": {
@@ -314,11 +337,11 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              0.502,
-              0.6902,
+              0.5294,
+              0.7098,
               1
             ],
-            "hex": "#80b0ff"
+            "hex": "#87b5ff"
           },
           "$description": "The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As text.",
           "$extensions": {
@@ -432,10 +455,10 @@
             "colorSpace": "srgb",
             "components": [
               1,
-              0.5647,
-              0.5098
+              0.5922,
+              0.5412
             ],
-            "hex": "#ff9082"
+            "hex": "#ff978a"
           },
           "$description": "Destructive acts and error lines only, in a hue outside the accent's reserve (reels 39, 43); direction is said by sign and word, never colour alone (reel 22). As text.",
           "$extensions": {
@@ -475,16 +498,905 @@
         }
       }
     },
+    "series": {
+      "1": {
+        "mark": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0.7098,
+              0.698
+            ],
+            "hex": "#00b5b2"
+          },
+          "$description": "A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "39",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "hue 192.63 outside every resolved role's reserve; far tier, in the theme's series band, reading >= contrast.nonText on every surface; slot 1 of the order that keeps neighbours 9.96 apart under protanopia and deuteranopia and 22.86 under normal vision, in both themes"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0.7098,
+              0.698
+            ],
+            "alpha": 0.1216,
+            "hex": "#00b5b2"
+          },
+          "$description": "Behind a lit chip or row of this series.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "mark at state.tint"
+            }
+          }
+        },
+        "fill": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0.7098,
+              0.698
+            ],
+            "hex": "#00b5b2"
+          },
+          "$description": "This series as a fill that carries words: a disc, a panel, a tab of its own colour.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "17",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "the mark's hue, moved along its lightness until the fill stands apart from every row surface (>= contrast.nonText) and paper, else the ink, reads >= contrast.text on it"
+            }
+          }
+        },
+        "on": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0902,
+              0.1059,
+              0.1333
+            ],
+            "hex": "#171b22"
+          },
+          "$description": "Words on this series fill.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "paper if it reads >= contrast.text on the fill, else the ink"
+            }
+          }
+        }
+      },
+      "2": {
+        "mark": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.6902,
+              0.5137,
+              0.9412
+            ],
+            "hex": "#b083f0"
+          },
+          "$description": "A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "39",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "hue 301.50 outside every resolved role's reserve; far tier, in the theme's series band, reading >= contrast.nonText on every surface; slot 2 of the order that keeps neighbours 9.96 apart under protanopia and deuteranopia and 22.86 under normal vision, in both themes"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.6902,
+              0.5137,
+              0.9412
+            ],
+            "alpha": 0.1216,
+            "hex": "#b083f0"
+          },
+          "$description": "Behind a lit chip or row of this series.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "mark at state.tint"
+            }
+          }
+        },
+        "fill": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.6902,
+              0.5137,
+              0.9412
+            ],
+            "hex": "#b083f0"
+          },
+          "$description": "This series as a fill that carries words: a disc, a panel, a tab of its own colour.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "17",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "the mark's hue, moved along its lightness until the fill stands apart from every row surface (>= contrast.nonText) and paper, else the ink, reads >= contrast.text on it"
+            }
+          }
+        },
+        "on": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0902,
+              0.1059,
+              0.1333
+            ],
+            "hex": "#171b22"
+          },
+          "$description": "Words on this series fill.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "paper if it reads >= contrast.text on the fill, else the ink"
+            }
+          }
+        }
+      },
+      "3": {
+        "mark": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.7765,
+              0.4314,
+              0
+            ],
+            "hex": "#c66e00"
+          },
+          "$description": "A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "39",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "hue 65.48 outside every resolved role's reserve; near tier, in the theme's series band, reading >= contrast.nonText on every surface; slot 3 of the order that keeps neighbours 9.96 apart under protanopia and deuteranopia and 22.86 under normal vision, in both themes"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.7765,
+              0.4314,
+              0
+            ],
+            "alpha": 0.1216,
+            "hex": "#c66e00"
+          },
+          "$description": "Behind a lit chip or row of this series.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "mark at state.tint"
+            }
+          }
+        },
+        "fill": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.7765,
+              0.4314,
+              0
+            ],
+            "hex": "#c66e00"
+          },
+          "$description": "This series as a fill that carries words: a disc, a panel, a tab of its own colour.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "17",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "the mark's hue, moved along its lightness until the fill stands apart from every row surface (>= contrast.nonText) and paper, else the ink, reads >= contrast.text on it"
+            }
+          }
+        },
+        "on": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0902,
+              0.1059,
+              0.1333
+            ],
+            "hex": "#171b22"
+          },
+          "$description": "Words on this series fill.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "paper if it reads >= contrast.text on the fill, else the ink"
+            }
+          }
+        }
+      },
+      "4": {
+        "mark": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0.5647,
+              0.7098
+            ],
+            "hex": "#0090b5"
+          },
+          "$description": "A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "39",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "hue 220.27 outside every resolved role's reserve; near tier, in the theme's series band, reading >= contrast.nonText on every surface; slot 4 of the order that keeps neighbours 9.96 apart under protanopia and deuteranopia and 22.86 under normal vision, in both themes"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0.5647,
+              0.7098
+            ],
+            "alpha": 0.1216,
+            "hex": "#0090b5"
+          },
+          "$description": "Behind a lit chip or row of this series.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "mark at state.tint"
+            }
+          }
+        },
+        "fill": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0.5647,
+              0.7098
+            ],
+            "hex": "#0090b5"
+          },
+          "$description": "This series as a fill that carries words: a disc, a panel, a tab of its own colour.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "17",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "the mark's hue, moved along its lightness until the fill stands apart from every row surface (>= contrast.nonText) and paper, else the ink, reads >= contrast.text on it"
+            }
+          }
+        },
+        "on": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0902,
+              0.1059,
+              0.1333
+            ],
+            "hex": "#171b22"
+          },
+          "$description": "Words on this series fill.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "paper if it reads >= contrast.text on the fill, else the ink"
+            }
+          }
+        }
+      },
+      "5": {
+        "mark": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.7765,
+              0.5882,
+              0
+            ],
+            "hex": "#c69600"
+          },
+          "$description": "A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "39",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "hue 88.65 outside every resolved role's reserve; far tier, in the theme's series band, reading >= contrast.nonText on every surface; slot 5 of the order that keeps neighbours 9.96 apart under protanopia and deuteranopia and 22.86 under normal vision, in both themes"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.7765,
+              0.5882,
+              0
+            ],
+            "alpha": 0.1216,
+            "hex": "#c69600"
+          },
+          "$description": "Behind a lit chip or row of this series.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "mark at state.tint"
+            }
+          }
+        },
+        "fill": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.7765,
+              0.5882,
+              0
+            ],
+            "hex": "#c69600"
+          },
+          "$description": "This series as a fill that carries words: a disc, a panel, a tab of its own colour.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "17",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "the mark's hue, moved along its lightness until the fill stands apart from every row surface (>= contrast.nonText) and paper, else the ink, reads >= contrast.text on it"
+            }
+          }
+        },
+        "on": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0902,
+              0.1059,
+              0.1333
+            ],
+            "hex": "#171b22"
+          },
+          "$description": "Words on this series fill.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "paper if it reads >= contrast.text on the fill, else the ink"
+            }
+          }
+        }
+      },
+      "6": {
+        "mark": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.7255,
+              0.3922,
+              0.749
+            ],
+            "hex": "#b964bf"
+          },
+          "$description": "A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "39",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "hue 325.10 outside every resolved role's reserve; near tier, in the theme's series band, reading >= contrast.nonText on every surface; slot 6 of the order that keeps neighbours 9.96 apart under protanopia and deuteranopia and 22.86 under normal vision, in both themes"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.7255,
+              0.3922,
+              0.749
+            ],
+            "alpha": 0.1216,
+            "hex": "#b964bf"
+          },
+          "$description": "Behind a lit chip or row of this series.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "mark at state.tint"
+            }
+          }
+        },
+        "fill": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.7255,
+              0.3922,
+              0.749
+            ],
+            "hex": "#b964bf"
+          },
+          "$description": "This series as a fill that carries words: a disc, a panel, a tab of its own colour.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "17",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "the mark's hue, moved along its lightness until the fill stands apart from every row surface (>= contrast.nonText) and paper, else the ink, reads >= contrast.text on it"
+            }
+          }
+        },
+        "on": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0902,
+              0.1059,
+              0.1333
+            ],
+            "hex": "#171b22"
+          },
+          "$description": "Words on this series fill.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "paper if it reads >= contrast.text on the fill, else the ink"
+            }
+          }
+        }
+      },
+      "7": {
+        "mark": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.5255,
+              0.5412,
+              0
+            ],
+            "hex": "#868a00"
+          },
+          "$description": "A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "39",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "hue 111.82 outside every resolved role's reserve; near tier, in the theme's series band, reading >= contrast.nonText on every surface; slot 7 of the order that keeps neighbours 9.96 apart under protanopia and deuteranopia and 22.86 under normal vision, in both themes"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.5255,
+              0.5412,
+              0
+            ],
+            "alpha": 0.1216,
+            "hex": "#868a00"
+          },
+          "$description": "Behind a lit chip or row of this series.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "mark at state.tint"
+            }
+          }
+        },
+        "fill": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.5255,
+              0.5412,
+              0
+            ],
+            "hex": "#868a00"
+          },
+          "$description": "This series as a fill that carries words: a disc, a panel, a tab of its own colour.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "17",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "the mark's hue, moved along its lightness until the fill stands apart from every row surface (>= contrast.nonText) and paper, else the ink, reads >= contrast.text on it"
+            }
+          }
+        },
+        "on": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0902,
+              0.1059,
+              0.1333
+            ],
+            "hex": "#171b22"
+          },
+          "$description": "Words on this series fill.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "paper if it reads >= contrast.text on the fill, else the ink"
+            }
+          }
+        }
+      },
+      "8": {
+        "mark": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.8941,
+              0.4392,
+              0.6824
+            ],
+            "hex": "#e470ae"
+          },
+          "$description": "A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "39",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "hue 348.70 outside every resolved role's reserve; far tier, in the theme's series band, reading >= contrast.nonText on every surface; slot 8 of the order that keeps neighbours 9.96 apart under protanopia and deuteranopia and 22.86 under normal vision, in both themes"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.8941,
+              0.4392,
+              0.6824
+            ],
+            "alpha": 0.1216,
+            "hex": "#e470ae"
+          },
+          "$description": "Behind a lit chip or row of this series.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "mark at state.tint"
+            }
+          }
+        },
+        "fill": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.8941,
+              0.4392,
+              0.6824
+            ],
+            "hex": "#e470ae"
+          },
+          "$description": "This series as a fill that carries words: a disc, a panel, a tab of its own colour.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "17",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "the mark's hue, moved along its lightness until the fill stands apart from every row surface (>= contrast.nonText) and paper, else the ink, reads >= contrast.text on it"
+            }
+          }
+        },
+        "on": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0902,
+              0.1059,
+              0.1333
+            ],
+            "hex": "#171b22"
+          },
+          "$description": "Words on this series fill.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "paper if it reads >= contrast.text on the fill, else the ink"
+            }
+          }
+        }
+      }
+    },
+    "status": {
+      "good": {
+        "mark": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.1451,
+              0.5922,
+              0.298
+            ],
+            "hex": "#25974c"
+          },
+          "$description": "A good state, a rising score, as a mark: with its sign or label, never colour alone.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "22",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "seed.color.good, out of the roles' reserves, nearest lightness reading >= contrast.nonText on every surface"
+            }
+          }
+        },
+        "ink": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.3686,
+              0.7882,
+              0.4784
+            ],
+            "hex": "#5ec97a"
+          },
+          "$description": "A good state, a rising score, as text.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "22",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "nearest lightness of good reading >= contrast.text on every ground, tinted grounds included"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.1451,
+              0.5922,
+              0.298
+            ],
+            "alpha": 0.1216,
+            "hex": "#25974c"
+          },
+          "$description": "Behind a lit row or chip in a good state.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "mark at state.tint"
+            }
+          }
+        }
+      },
+      "bad": {
+        "mark": {
+          "$type": "color",
+          "$value": "{color.action.danger.mark}",
+          "$description": "A bad state, a falling score: the danger hue, with its sign or label.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.action.danger.mark"
+            }
+          }
+        },
+        "ink": {
+          "$type": "color",
+          "$value": "{color.action.danger.ink}",
+          "$description": "A bad state, a falling score: the danger hue, with its sign or label.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.action.danger.ink"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": "{color.action.danger.tint}",
+          "$description": "A bad state, a falling score: the danger hue, with its sign or label.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.action.danger.tint"
+            }
+          }
+        }
+      },
+      "neutral": {
+        "mark": {
+          "$type": "color",
+          "$value": "{color.line.strong}",
+          "$description": "A scale's midpoint as a mark: no hue.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "derived",
+              "derived": "= color.line.strong"
+            }
+          }
+        },
+        "ink": {
+          "$type": "color",
+          "$value": "{color.text.secondary}",
+          "$description": "A scale's midpoint as text: no hue.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "derived",
+              "derived": "= color.text.secondary"
+            }
+          }
+        }
+      }
+    },
     "focus": {
       "$type": "color",
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.502,
-          0.6902,
+          0.5294,
+          0.7098,
           1
         ],
-        "hex": "#80b0ff"
+        "hex": "#87b5ff"
       },
       "$description": "The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13).",
       "$extensions": {

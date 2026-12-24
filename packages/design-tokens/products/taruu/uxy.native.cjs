@@ -9,18 +9,65 @@ module.exports = {
             "fill": "#d42374",
             "ink": "#b20059",
             "mark": "#d42374",
-            "on": "#fdfdfc",
+            "on": "#ffffff",
             "tint": "#d423741a"
           },
           "primary": {
-            "fill": "#df2f1d",
+            "fill": "#e0301e",
             "ink": "#b80000",
             "mark": "#e0301e",
-            "on": "#fdfdfc",
+            "on": "#ffffff",
             "tint": "#e0301e1f"
           }
         },
-        "focus": "#b80000",
+        "family": {
+          "amber": {
+            "bright": "#c38b50",
+            "text": "#7d4a00",
+            "tint": "#f1ece6"
+          },
+          "blue": {
+            "bright": "#5d96fa",
+            "text": "#2459b8",
+            "tint": "#e8eef7"
+          },
+          "brown": {
+            "bright": "#cd8456",
+            "text": "#874410",
+            "tint": "#f3ece6"
+          },
+          "green": {
+            "bright": "#68ac63",
+            "text": "#286b25",
+            "tint": "#e9efe8"
+          },
+          "magenta": {
+            "bright": "#e366a4",
+            "text": "#a82f71",
+            "tint": "#f7ebef"
+          },
+          "purple": {
+            "bright": "#9f7dfc",
+            "text": "#6a3fc0",
+            "tint": "#eeecf8"
+          },
+          "red": {
+            "bright": "#ff5a45",
+            "text": "#c4250f",
+            "tint": "#fbebe7"
+          },
+          "teal": {
+            "bright": "#58a99a",
+            "text": "#0a6b5e",
+            "tint": "#e8efed"
+          },
+          "vote": {
+            "bright": "#19b07a",
+            "text": "#0a724e",
+            "tint": "#e9f0eb"
+          }
+        },
+        "focus": "#2563eb",
         "image": {
           "outline": "#0000001a"
         },
@@ -28,18 +75,115 @@ module.exports = {
           "strong": "#777573",
           "subtle": "#e1dfdd"
         },
+        "link": "#114dd4",
+        "neutral": {
+          "ink-4": "#a8a7a4",
+          "line": "#d6d2ca",
+          "line-strong": "#bebbb3",
+          "mist": "#f0eeeb",
+          "night": "#26251f"
+        },
         "scrim": "#19181676",
+        "series": {
+          "1": {
+            "fill": "#c4250f",
+            "mark": "#c4250f",
+            "on": "#ffffff",
+            "tint": "#fbebe7"
+          },
+          "2": {
+            "fill": "#2459b8",
+            "mark": "#2459b8",
+            "on": "#ffffff",
+            "tint": "#e8eef7"
+          },
+          "3": {
+            "fill": "#6a3fc0",
+            "mark": "#6a3fc0",
+            "on": "#ffffff",
+            "tint": "#eeecf8"
+          },
+          "4": {
+            "fill": "#0a6b5e",
+            "mark": "#0a6b5e",
+            "on": "#ffffff",
+            "tint": "#e8efed"
+          },
+          "5": {
+            "fill": "#7d4a00",
+            "mark": "#7d4a00",
+            "on": "#ffffff",
+            "tint": "#f1ece6"
+          },
+          "6": {
+            "fill": "#a82f71",
+            "mark": "#a82f71",
+            "on": "#ffffff",
+            "tint": "#f7ebef"
+          },
+          "7": {
+            "fill": "#286b25",
+            "mark": "#286b25",
+            "on": "#ffffff",
+            "tint": "#e9efe8"
+          },
+          "8": {
+            "fill": "#874410",
+            "mark": "#874410",
+            "on": "#ffffff",
+            "tint": "#f3ece6"
+          }
+        },
+        "status": {
+          "bad": {
+            "ink": "#c4250f",
+            "mark": "#c4250f",
+            "tint": "#fbebe7"
+          },
+          "good": {
+            "ink": "#0a724e",
+            "mark": "#0a724e",
+            "tint": "#e9f0eb"
+          },
+          "mid": {
+            "ink": "#7d4a00",
+            "mark": "#7d4a00",
+            "tint": "#f1ece6"
+          },
+          "neutral": {
+            "ink": "#5b5a58",
+            "mark": "#777573"
+          }
+        },
         "surface": {
           "cell": "#fdfdfc",
           "float": "#fdfdfc",
-          "ground": "#edebe5",
-          "raised": "#fdfdfc",
+          "ground": "#efede8",
+          "raised": "#ffffff",
           "top": "#fdfdfc",
           "well": "#e4e2dd"
         },
         "text": {
           "primary": "#191816",
+          "quiet": "#777573",
           "secondary": "#5b5a58"
+        },
+        "vote": {
+          "abstain": {
+            "ink": "#5b5a58",
+            "mark": "#777573",
+            "tint": "#efede8"
+          },
+          "against": {
+            "ink": "#c4250f",
+            "mark": "#c4250f",
+            "tint": "#fbebe7"
+          },
+          "for": {
+            "ink": "#0a724e",
+            "mark": "#0a724e",
+            "tint": "#e9f0eb"
+          }
         }
       },
       "contrast": {
@@ -108,13 +252,15 @@ module.exports = {
           "tight": 46
         },
         "page": {
-          "gutterMax": 64,
+          "content": 1280,
+          "gutter": 24,
+          "gutterMax": 80,
           "gutterMin": 24,
-          "max": 1600
+          "max": 1440
         },
         "viewport": {
           "fluidMax": 1440,
-          "fluidMin": 360
+          "fluidMin": 390
         }
       },
       "motion": {
@@ -287,31 +433,43 @@ module.exports = {
           "caption": 1.6,
           "control": 1.3,
           "display": 1,
-          "heading": 1.1333,
+          "figure": 1.1429,
+          "heading": 1.1714,
+          "label": 1.6,
           "lead": 1.6,
+          "mega": 1,
           "small": 1.6,
+          "strong": 1.6,
           "subhead": 1.2,
-          "title": 1.0667
+          "title": 1.05
         },
         "size": {
           "body": 16,
           "caption": 12,
-          "display": 59.4064,
-          "heading": 35.152,
+          "display": 59.4,
+          "figure": 39,
+          "heading": 31.6,
+          "label": 13.3008,
           "lead": 20.8,
-          "small": 12.3072,
-          "subhead": 27.04,
-          "title": 45.6976
+          "mega": 111.4,
+          "small": 12.4,
+          "strong": 18.7008,
+          "subhead": 25.7008,
+          "title": 48.2
         },
         "tracking": {
           "body": 0,
           "caption": 0,
-          "display": 0,
+          "display": -0.05,
+          "figure": 0,
           "heading": 0,
+          "label": 0,
           "lead": 0,
+          "mega": 0,
           "small": 0,
+          "strong": 0,
           "subhead": 0,
-          "title": 0
+          "title": -0.04
         }
       },
       "z": {
@@ -328,18 +486,65 @@ module.exports = {
             "fill": "#d42374",
             "ink": "#b20059",
             "mark": "#d42374",
-            "on": "#fdfdfc",
+            "on": "#ffffff",
             "tint": "#d423741a"
           },
           "primary": {
-            "fill": "#df2f1d",
+            "fill": "#e0301e",
             "ink": "#b80000",
             "mark": "#e0301e",
-            "on": "#fdfdfc",
+            "on": "#ffffff",
             "tint": "#e0301e1f"
           }
         },
-        "focus": "#b80000",
+        "family": {
+          "amber": {
+            "bright": "#c38b50",
+            "text": "#7d4a00",
+            "tint": "#f1ece6"
+          },
+          "blue": {
+            "bright": "#5d96fa",
+            "text": "#2459b8",
+            "tint": "#e8eef7"
+          },
+          "brown": {
+            "bright": "#cd8456",
+            "text": "#874410",
+            "tint": "#f3ece6"
+          },
+          "green": {
+            "bright": "#68ac63",
+            "text": "#286b25",
+            "tint": "#e9efe8"
+          },
+          "magenta": {
+            "bright": "#e366a4",
+            "text": "#a82f71",
+            "tint": "#f7ebef"
+          },
+          "purple": {
+            "bright": "#9f7dfc",
+            "text": "#6a3fc0",
+            "tint": "#eeecf8"
+          },
+          "red": {
+            "bright": "#ff5a45",
+            "text": "#c4250f",
+            "tint": "#fbebe7"
+          },
+          "teal": {
+            "bright": "#58a99a",
+            "text": "#0a6b5e",
+            "tint": "#e8efed"
+          },
+          "vote": {
+            "bright": "#19b07a",
+            "text": "#0a724e",
+            "tint": "#e9f0eb"
+          }
+        },
+        "focus": "#2563eb",
         "image": {
           "outline": "#0000001a"
         },
@@ -347,18 +552,115 @@ module.exports = {
           "strong": "#777573",
           "subtle": "#e1dfdd"
         },
+        "link": "#114dd4",
+        "neutral": {
+          "ink-4": "#a8a7a4",
+          "line": "#d6d2ca",
+          "line-strong": "#bebbb3",
+          "mist": "#f0eeeb",
+          "night": "#26251f"
+        },
         "scrim": "#19181676",
+        "series": {
+          "1": {
+            "fill": "#c4250f",
+            "mark": "#c4250f",
+            "on": "#ffffff",
+            "tint": "#fbebe7"
+          },
+          "2": {
+            "fill": "#2459b8",
+            "mark": "#2459b8",
+            "on": "#ffffff",
+            "tint": "#e8eef7"
+          },
+          "3": {
+            "fill": "#6a3fc0",
+            "mark": "#6a3fc0",
+            "on": "#ffffff",
+            "tint": "#eeecf8"
+          },
+          "4": {
+            "fill": "#0a6b5e",
+            "mark": "#0a6b5e",
+            "on": "#ffffff",
+            "tint": "#e8efed"
+          },
+          "5": {
+            "fill": "#7d4a00",
+            "mark": "#7d4a00",
+            "on": "#ffffff",
+            "tint": "#f1ece6"
+          },
+          "6": {
+            "fill": "#a82f71",
+            "mark": "#a82f71",
+            "on": "#ffffff",
+            "tint": "#f7ebef"
+          },
+          "7": {
+            "fill": "#286b25",
+            "mark": "#286b25",
+            "on": "#ffffff",
+            "tint": "#e9efe8"
+          },
+          "8": {
+            "fill": "#874410",
+            "mark": "#874410",
+            "on": "#ffffff",
+            "tint": "#f3ece6"
+          }
+        },
+        "status": {
+          "bad": {
+            "ink": "#c4250f",
+            "mark": "#c4250f",
+            "tint": "#fbebe7"
+          },
+          "good": {
+            "ink": "#0a724e",
+            "mark": "#0a724e",
+            "tint": "#e9f0eb"
+          },
+          "mid": {
+            "ink": "#7d4a00",
+            "mark": "#7d4a00",
+            "tint": "#f1ece6"
+          },
+          "neutral": {
+            "ink": "#5b5a58",
+            "mark": "#777573"
+          }
+        },
         "surface": {
           "cell": "#fdfdfc",
           "float": "#fdfdfc",
-          "ground": "#edebe5",
-          "raised": "#fdfdfc",
+          "ground": "#efede8",
+          "raised": "#ffffff",
           "top": "#fdfdfc",
           "well": "#e4e2dd"
         },
         "text": {
           "primary": "#191816",
+          "quiet": "#777573",
           "secondary": "#5b5a58"
+        },
+        "vote": {
+          "abstain": {
+            "ink": "#5b5a58",
+            "mark": "#777573",
+            "tint": "#efede8"
+          },
+          "against": {
+            "ink": "#c4250f",
+            "mark": "#c4250f",
+            "tint": "#fbebe7"
+          },
+          "for": {
+            "ink": "#0a724e",
+            "mark": "#0a724e",
+            "tint": "#e9f0eb"
+          }
         }
       },
       "contrast": {
@@ -427,13 +729,15 @@ module.exports = {
           "tight": 46
         },
         "page": {
-          "gutterMax": 64,
+          "content": 1280,
+          "gutter": 24,
+          "gutterMax": 80,
           "gutterMin": 24,
-          "max": 1600
+          "max": 1440
         },
         "viewport": {
           "fluidMax": 1440,
-          "fluidMin": 360
+          "fluidMin": 390
         }
       },
       "motion": {
@@ -606,31 +910,43 @@ module.exports = {
           "caption": 1.6,
           "control": 1.3,
           "display": 1,
-          "heading": 1.1333,
+          "figure": 1.1429,
+          "heading": 1.1714,
+          "label": 1.6,
           "lead": 1.6,
+          "mega": 1,
           "small": 1.6,
+          "strong": 1.6,
           "subhead": 1.2,
-          "title": 1.0667
+          "title": 1.05
         },
         "size": {
           "body": 16,
           "caption": 12,
-          "display": 59.4064,
-          "heading": 35.152,
+          "display": 59.4,
+          "figure": 39,
+          "heading": 31.6,
+          "label": 13.3008,
           "lead": 20.8,
-          "small": 12.3072,
-          "subhead": 27.04,
-          "title": 45.6976
+          "mega": 111.4,
+          "small": 12.4,
+          "strong": 18.7008,
+          "subhead": 25.7008,
+          "title": 48.2
         },
         "tracking": {
           "body": 0,
           "caption": 0,
-          "display": 0,
+          "display": -0.05,
+          "figure": 0,
           "heading": 0,
+          "label": 0,
           "lead": 0,
+          "mega": 0,
           "small": 0,
+          "strong": 0,
           "subhead": 0,
-          "title": 0
+          "title": -0.04
         }
       },
       "z": {
@@ -646,40 +962,184 @@ module.exports = {
       "color": {
         "action": {
           "danger": {
-            "fill": "#e73a83",
-            "ink": "#ff7cad",
-            "mark": "#e73982",
+            "fill": "#ee4188",
+            "ink": "#ff89b4",
+            "mark": "#ee4088",
             "on": "#191816",
-            "tint": "#e739821a"
+            "tint": "#ee40881a"
           },
           "primary": {
-            "fill": "#ed3f2c",
-            "ink": "#ff836f",
-            "mark": "#ed3e2b",
+            "fill": "#f44632",
+            "ink": "#ff8f7b",
+            "mark": "#f44532",
             "on": "#191816",
-            "tint": "#ed3e2b1f"
+            "tint": "#f445321f"
           }
         },
-        "focus": "#ff836f",
+        "family": {
+          "amber": {
+            "bright": "#c38b50",
+            "text": "#c38b50",
+            "tint": "#322d24"
+          },
+          "blue": {
+            "bright": "#5d96fa",
+            "text": "#5d96fa",
+            "tint": "#2b2f30"
+          },
+          "brown": {
+            "bright": "#cd8456",
+            "text": "#cd8456",
+            "tint": "#332d24"
+          },
+          "green": {
+            "bright": "#68ac63",
+            "text": "#68ac63",
+            "tint": "#2c3025"
+          },
+          "magenta": {
+            "bright": "#e366a4",
+            "text": "#e366a4",
+            "tint": "#352b2a"
+          },
+          "purple": {
+            "bright": "#9f7dfc",
+            "text": "#9f7dfc",
+            "tint": "#2f2d31"
+          },
+          "red": {
+            "bright": "#ff5a45",
+            "text": "#ff5a45",
+            "tint": "#382b23"
+          },
+          "teal": {
+            "bright": "#58a99a",
+            "text": "#58a99a",
+            "tint": "#2b3029"
+          },
+          "vote": {
+            "bright": "#19b07a",
+            "text": "#19b07a",
+            "tint": "#2a3026"
+          }
+        },
+        "focus": "#3f80ff",
         "image": {
           "outline": "#ffffff1a"
         },
         "line": {
-          "strong": "#888784",
-          "subtle": "#494845"
+          "strong": "#8e8d8a",
+          "subtle": "#4e4d4a"
         },
-        "scrim": "#0f0f0d9b",
+        "link": "#7fafff",
+        "neutral": {
+          "ink-4": "#a8a7a4",
+          "line": "#d6d2ca",
+          "line-strong": "#bebbb3",
+          "mist": "#f0eeeb",
+          "night": "#26251f"
+        },
+        "scrim": "#1f1e199e",
+        "series": {
+          "1": {
+            "fill": "#ff5a45",
+            "mark": "#ff5a45",
+            "on": "#191816",
+            "tint": "#382b23"
+          },
+          "2": {
+            "fill": "#5d96fa",
+            "mark": "#5d96fa",
+            "on": "#191816",
+            "tint": "#2b2f30"
+          },
+          "3": {
+            "fill": "#9f7dfc",
+            "mark": "#9f7dfc",
+            "on": "#191816",
+            "tint": "#2f2d31"
+          },
+          "4": {
+            "fill": "#58a99a",
+            "mark": "#58a99a",
+            "on": "#191816",
+            "tint": "#2b3029"
+          },
+          "5": {
+            "fill": "#c38b50",
+            "mark": "#c38b50",
+            "on": "#191816",
+            "tint": "#322d24"
+          },
+          "6": {
+            "fill": "#e366a4",
+            "mark": "#e366a4",
+            "on": "#191816",
+            "tint": "#352b2a"
+          },
+          "7": {
+            "fill": "#68ac63",
+            "mark": "#68ac63",
+            "on": "#191816",
+            "tint": "#2c3025"
+          },
+          "8": {
+            "fill": "#cd8456",
+            "mark": "#cd8456",
+            "on": "#191816",
+            "tint": "#332d24"
+          }
+        },
+        "status": {
+          "bad": {
+            "ink": "#ff5a45",
+            "mark": "#ff5a45",
+            "tint": "#382b23"
+          },
+          "good": {
+            "ink": "#19b07a",
+            "mark": "#19b07a",
+            "tint": "#2a3026"
+          },
+          "mid": {
+            "ink": "#c38b50",
+            "mark": "#c38b50",
+            "tint": "#322d24"
+          },
+          "neutral": {
+            "ink": "#afaeab",
+            "mark": "#8e8d8a"
+          }
+        },
         "surface": {
-          "cell": "#211f1d",
-          "float": "#302f2d",
-          "ground": "#191816",
-          "raised": "#282725",
-          "top": "#383735",
-          "well": "#0f0f0d"
+          "cell": "#2c2b25",
+          "float": "#383630",
+          "ground": "#26251f",
+          "raised": "#32312a",
+          "top": "#3e3c36",
+          "well": "#1f1e19"
         },
         "text": {
           "primary": "#f0eeeb",
-          "secondary": "#a8a7a4"
+          "quiet": "#8e8d8a",
+          "secondary": "#afaeab"
+        },
+        "vote": {
+          "abstain": {
+            "ink": "#afaeab",
+            "mark": "#8e8d8a",
+            "tint": "#26251f"
+          },
+          "against": {
+            "ink": "#ff5a45",
+            "mark": "#ff5a45",
+            "tint": "#382b23"
+          },
+          "for": {
+            "ink": "#19b07a",
+            "mark": "#19b07a",
+            "tint": "#2a3026"
+          }
         }
       },
       "contrast": {
@@ -748,13 +1208,15 @@ module.exports = {
           "tight": 46
         },
         "page": {
-          "gutterMax": 64,
+          "content": 1280,
+          "gutter": 24,
+          "gutterMax": 80,
           "gutterMin": 24,
-          "max": 1600
+          "max": 1440
         },
         "viewport": {
           "fluidMax": 1440,
-          "fluidMin": 360
+          "fluidMin": 390
         }
       },
       "motion": {
@@ -927,31 +1389,43 @@ module.exports = {
           "caption": 1.6,
           "control": 1.3,
           "display": 1,
-          "heading": 1.1333,
+          "figure": 1.1429,
+          "heading": 1.1714,
+          "label": 1.6,
           "lead": 1.6,
+          "mega": 1,
           "small": 1.6,
+          "strong": 1.6,
           "subhead": 1.2,
-          "title": 1.0667
+          "title": 1.05
         },
         "size": {
           "body": 16,
           "caption": 12,
-          "display": 59.4064,
-          "heading": 35.152,
+          "display": 59.4,
+          "figure": 39,
+          "heading": 31.6,
+          "label": 13.3008,
           "lead": 20.8,
-          "small": 12.3072,
-          "subhead": 27.04,
-          "title": 45.6976
+          "mega": 111.4,
+          "small": 12.4,
+          "strong": 18.7008,
+          "subhead": 25.7008,
+          "title": 48.2
         },
         "tracking": {
           "body": 0,
           "caption": 0,
-          "display": 0,
+          "display": -0.05,
+          "figure": 0,
           "heading": 0,
+          "label": 0,
           "lead": 0,
+          "mega": 0,
           "small": 0,
+          "strong": 0,
           "subhead": 0,
-          "title": 0
+          "title": -0.04
         }
       },
       "z": {
@@ -965,40 +1439,184 @@ module.exports = {
       "color": {
         "action": {
           "danger": {
-            "fill": "#e73a83",
-            "ink": "#ff7cad",
-            "mark": "#e73982",
+            "fill": "#ee4188",
+            "ink": "#ff89b4",
+            "mark": "#ee4088",
             "on": "#191816",
-            "tint": "#e739821a"
+            "tint": "#ee40881a"
           },
           "primary": {
-            "fill": "#ed3f2c",
-            "ink": "#ff836f",
-            "mark": "#ed3e2b",
+            "fill": "#f44632",
+            "ink": "#ff8f7b",
+            "mark": "#f44532",
             "on": "#191816",
-            "tint": "#ed3e2b1f"
+            "tint": "#f445321f"
           }
         },
-        "focus": "#ff836f",
+        "family": {
+          "amber": {
+            "bright": "#c38b50",
+            "text": "#c38b50",
+            "tint": "#322d24"
+          },
+          "blue": {
+            "bright": "#5d96fa",
+            "text": "#5d96fa",
+            "tint": "#2b2f30"
+          },
+          "brown": {
+            "bright": "#cd8456",
+            "text": "#cd8456",
+            "tint": "#332d24"
+          },
+          "green": {
+            "bright": "#68ac63",
+            "text": "#68ac63",
+            "tint": "#2c3025"
+          },
+          "magenta": {
+            "bright": "#e366a4",
+            "text": "#e366a4",
+            "tint": "#352b2a"
+          },
+          "purple": {
+            "bright": "#9f7dfc",
+            "text": "#9f7dfc",
+            "tint": "#2f2d31"
+          },
+          "red": {
+            "bright": "#ff5a45",
+            "text": "#ff5a45",
+            "tint": "#382b23"
+          },
+          "teal": {
+            "bright": "#58a99a",
+            "text": "#58a99a",
+            "tint": "#2b3029"
+          },
+          "vote": {
+            "bright": "#19b07a",
+            "text": "#19b07a",
+            "tint": "#2a3026"
+          }
+        },
+        "focus": "#3f80ff",
         "image": {
           "outline": "#ffffff1a"
         },
         "line": {
-          "strong": "#888784",
-          "subtle": "#494845"
+          "strong": "#8e8d8a",
+          "subtle": "#4e4d4a"
         },
-        "scrim": "#0f0f0d9b",
+        "link": "#7fafff",
+        "neutral": {
+          "ink-4": "#a8a7a4",
+          "line": "#d6d2ca",
+          "line-strong": "#bebbb3",
+          "mist": "#f0eeeb",
+          "night": "#26251f"
+        },
+        "scrim": "#1f1e199e",
+        "series": {
+          "1": {
+            "fill": "#ff5a45",
+            "mark": "#ff5a45",
+            "on": "#191816",
+            "tint": "#382b23"
+          },
+          "2": {
+            "fill": "#5d96fa",
+            "mark": "#5d96fa",
+            "on": "#191816",
+            "tint": "#2b2f30"
+          },
+          "3": {
+            "fill": "#9f7dfc",
+            "mark": "#9f7dfc",
+            "on": "#191816",
+            "tint": "#2f2d31"
+          },
+          "4": {
+            "fill": "#58a99a",
+            "mark": "#58a99a",
+            "on": "#191816",
+            "tint": "#2b3029"
+          },
+          "5": {
+            "fill": "#c38b50",
+            "mark": "#c38b50",
+            "on": "#191816",
+            "tint": "#322d24"
+          },
+          "6": {
+            "fill": "#e366a4",
+            "mark": "#e366a4",
+            "on": "#191816",
+            "tint": "#352b2a"
+          },
+          "7": {
+            "fill": "#68ac63",
+            "mark": "#68ac63",
+            "on": "#191816",
+            "tint": "#2c3025"
+          },
+          "8": {
+            "fill": "#cd8456",
+            "mark": "#cd8456",
+            "on": "#191816",
+            "tint": "#332d24"
+          }
+        },
+        "status": {
+          "bad": {
+            "ink": "#ff5a45",
+            "mark": "#ff5a45",
+            "tint": "#382b23"
+          },
+          "good": {
+            "ink": "#19b07a",
+            "mark": "#19b07a",
+            "tint": "#2a3026"
+          },
+          "mid": {
+            "ink": "#c38b50",
+            "mark": "#c38b50",
+            "tint": "#322d24"
+          },
+          "neutral": {
+            "ink": "#afaeab",
+            "mark": "#8e8d8a"
+          }
+        },
         "surface": {
-          "cell": "#211f1d",
-          "float": "#302f2d",
-          "ground": "#191816",
-          "raised": "#282725",
-          "top": "#383735",
-          "well": "#0f0f0d"
+          "cell": "#2c2b25",
+          "float": "#383630",
+          "ground": "#26251f",
+          "raised": "#32312a",
+          "top": "#3e3c36",
+          "well": "#1f1e19"
         },
         "text": {
           "primary": "#f0eeeb",
-          "secondary": "#a8a7a4"
+          "quiet": "#8e8d8a",
+          "secondary": "#afaeab"
+        },
+        "vote": {
+          "abstain": {
+            "ink": "#afaeab",
+            "mark": "#8e8d8a",
+            "tint": "#26251f"
+          },
+          "against": {
+            "ink": "#ff5a45",
+            "mark": "#ff5a45",
+            "tint": "#382b23"
+          },
+          "for": {
+            "ink": "#19b07a",
+            "mark": "#19b07a",
+            "tint": "#2a3026"
+          }
         }
       },
       "contrast": {
@@ -1067,13 +1685,15 @@ module.exports = {
           "tight": 46
         },
         "page": {
-          "gutterMax": 64,
+          "content": 1280,
+          "gutter": 24,
+          "gutterMax": 80,
           "gutterMin": 24,
-          "max": 1600
+          "max": 1440
         },
         "viewport": {
           "fluidMax": 1440,
-          "fluidMin": 360
+          "fluidMin": 390
         }
       },
       "motion": {
@@ -1246,31 +1866,43 @@ module.exports = {
           "caption": 1.6,
           "control": 1.3,
           "display": 1,
-          "heading": 1.1333,
+          "figure": 1.1429,
+          "heading": 1.1714,
+          "label": 1.6,
           "lead": 1.6,
+          "mega": 1,
           "small": 1.6,
+          "strong": 1.6,
           "subhead": 1.2,
-          "title": 1.0667
+          "title": 1.05
         },
         "size": {
           "body": 16,
           "caption": 12,
-          "display": 59.4064,
-          "heading": 35.152,
+          "display": 59.4,
+          "figure": 39,
+          "heading": 31.6,
+          "label": 13.3008,
           "lead": 20.8,
-          "small": 12.3072,
-          "subhead": 27.04,
-          "title": 45.6976
+          "mega": 111.4,
+          "small": 12.4,
+          "strong": 18.7008,
+          "subhead": 25.7008,
+          "title": 48.2
         },
         "tracking": {
           "body": 0,
           "caption": 0,
-          "display": 0,
+          "display": -0.05,
+          "figure": 0,
           "heading": 0,
+          "label": 0,
           "lead": 0,
+          "mega": 0,
           "small": 0,
+          "strong": 0,
           "subhead": 0,
-          "title": 0
+          "title": -0.04
         }
       },
       "z": {

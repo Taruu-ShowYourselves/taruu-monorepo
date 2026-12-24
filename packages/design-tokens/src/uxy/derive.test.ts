@@ -27,6 +27,7 @@ const other = unwrap(
   derive(merge(houseSeed, read('uxy/fixtures/brand-b.seed.json'))),
   'brand B seed'
 );
+const taruu = unwrap(derive(merge(houseSeed, read('uxy/taruu.seed.json'))), 'Taruu seed');
 
 const valueOf = (tree: Tree, path: string): unknown => {
   const found = tokensOf(tree).find(([p]) => p === path);
@@ -45,10 +46,38 @@ describe('D1 drift: the committed set is what the seed derives now', () => {
   });
 });
 
+describe('D3 an alias to a themed token is themed itself', () => {
+  // A CSS alias resolves where it is declared; one declared only on :root would carry the light
+  // value into every dark region.
+  it.each([
+    ['house', house],
+    ['brand B', other],
+    ['Taruu', taruu],
+  ])('%s: every alias to a token the dark file sets is set by the dark file too', (_, d) => {
+    const themed = new Set(tokensOf(d.files.dark).map(([id]) => id));
+    const unthemed = tokensOf(d.files.tokens)
+      .map(([id, t]) => [id, (t as Token).$value] as const)
+      .filter(
+        ([id, v]) =>
+          typeof v === 'string' &&
+          v.startsWith('{') &&
+          themed.has(v.slice(1, -1)) &&
+          !themed.has(id)
+      )
+      .map(([id]) => id);
+    expect(unthemed).toEqual([]);
+  });
+});
+
 describe('D2 every token is typed, described and says where it comes from', () => {
-  const BASES = new Set(['reel', 'standard', 'house', 'derived']);
-  it.each(['tokens', 'dark', 'reduced'] as const)('%s', (key) => {
-    const bare = tokensOf(house.files[key]).filter(([, t]) => {
+  const BASES = new Set(['reel', 'standard', 'house', 'product', 'derived']);
+  it.each(
+    (['tokens', 'dark', 'reduced'] as const).flatMap((key) => [
+      ['house', key, house] as const,
+      ['Taruu', key, taruu] as const,
+    ])
+  )('%s %s', (_, key, d) => {
+    const bare = tokensOf(d.files[key]).filter(([, t]) => {
       const ext = t.$extensions?.[EXT] as { reels?: unknown; basis?: string } | undefined;
       return (
         !t.$type || !t.$description || !Array.isArray(ext?.reels) || !BASES.has(ext?.basis ?? '')

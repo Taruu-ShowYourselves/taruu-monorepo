@@ -27,6 +27,14 @@ export const all = <T extends Record<string, Result<unknown, string>>>(
   return ok(values as { [K in keyof T]: T[K] extends Result<infer V, string> ? V : never });
 };
 
+/** Every value of a list of results, or every error among them. */
+export const sequence = <T, E>(
+  results: readonly Result<T, E>[]
+): Result<readonly T[], readonly E[]> => {
+  const errors = results.flatMap((r) => (r.ok ? [] : [r.error]));
+  return errors.length > 0 ? err(errors) : ok(results.flatMap((r) => (r.ok ? [r.value] : [])));
+};
+
 export const unwrap = <T, E>(r: Result<T, E>, what: string): T => {
   if (r.ok) return r.value;
   const detail = Array.isArray(r.error) ? r.error.join('\n  ') : String(r.error);

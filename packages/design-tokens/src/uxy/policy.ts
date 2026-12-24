@@ -2,7 +2,36 @@
  * Counts the Uxy reels set: component policy and audit fixtures, not design values
  * (docs/DESIGN_TOKENS.md §5). Components and audits read these; nothing paints them.
  */
+/**
+ * The categorical series' slots, in order (docs/DESIGN_TOKENS.md §3, §5): at most eight series a
+ * reader can tell apart at a glance; a ninth folds into "other". The slot contract the products
+ * key their own categories against (`SeriesSlot`), and the count derive solves.
+ */
+export const SERIES_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+export type SeriesSlot = (typeof SERIES_SLOTS)[number];
+
+/**
+ * Taruu's hue families, in the canvas sheet's order (docs/DESIGN_TOKENS.md §11.6): the names
+ * `color.family.<name>` is emitted under, and the contract the civic tables key their categories
+ * and chapters against (`satisfies Record<…, Family>`). The Taruu seed's `series.families` lists
+ * exactly these, in this order (palette.test.ts), so the seed and the type cannot drift.
+ */
+export const FAMILIES = [
+  'red',
+  'amber',
+  'brown',
+  'green',
+  'vote',
+  'teal',
+  'blue',
+  'purple',
+  'magenta',
+] as const;
+export type Family = (typeof FAMILIES)[number];
+
 export const UXY_POLICY = {
+  /** Categorical series, each entity in its own slot, never cycled; a ninth folds into "other". Reel 39. */
+  series: SERIES_SLOTS.length,
   /** ≤ this many fixed options are shown whole (radio rows, segments); more may fold into a select. Reel 18. */
   choicesShownWhole: 4,
   /** A list returned to for one item is paged at this size: `?page=N`, "1–50 of 2,431". Reel 21. */

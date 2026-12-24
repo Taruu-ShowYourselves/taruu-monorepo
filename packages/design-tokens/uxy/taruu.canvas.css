@@ -1,0 +1,137 @@
+/* Taruu tokens. Every value comes from the opening section of the home page (the hero);
+   everything else is derived from it by rule. They apply only inside [data-tr-theme="taruu"]. */
+[data-tr-theme="taruu"] {
+  /* Neutrals: one warm grey family (hue about 85, chroma under 0.012). Only lightness moves. */
+  --tr-ink: #191816;
+  --tr-night: #26251f;
+  --tr-ink-2: #5b5a58;
+  --tr-ink-3: #777573;
+  --tr-ink-4: #a8a7a4;
+  --tr-line-strong: #bebbb3;
+  --tr-line: #d6d2ca;
+  --tr-stone: #e4e2dd;
+  --tr-stone-2: #efede8;
+  --tr-mist: #f0eeeb;
+  --tr-paper: #fdfdfc;
+  --tr-white: #ffffff;
+  /* The opening's own accent fills. */
+  --tr-brand: #e0301e;
+  --tr-info: #2563eb;
+  /* Hue families. Text band (L 0.49): text, tabs and fills on light grounds. Bright band (L 0.68): on the dark panel. */
+  --tr-red: #c4250f;
+  --tr-red-bright: #ff5a45;
+  --tr-amber: #7d4a00;
+  --tr-amber-bright: #c38b50;
+  --tr-brown: #874410;
+  --tr-brown-bright: #cd8456;
+  --tr-green: #286b25;
+  --tr-green-bright: #68ac63;
+  --tr-vote: #0a724e;
+  --tr-vote-bright: #19b07a;
+  --tr-teal: #0a6b5e;
+  --tr-teal-bright: #58a99a;
+  --tr-blue: #2459b8;
+  --tr-blue-bright: #5d96fa;
+  --tr-purple: #6a3fc0;
+  --tr-purple-bright: #9f7dfc;
+  --tr-magenta: #a82f71;
+  --tr-magenta-bright: #e366a4;
+  /* Meaning, on top of the families. */
+  --tr-for: var(--tr-vote);
+  --tr-for-bright: var(--tr-vote-bright);
+  --tr-against: var(--tr-red);
+  --tr-against-bright: var(--tr-red-bright);
+  --tr-abstain: var(--tr-ink-3);
+  --tr-abstain-bright: var(--tr-ink-4);
+  --tr-good: var(--tr-for);
+  --tr-bad: var(--tr-against);
+  --tr-mid: var(--tr-amber);
+  /* The brand on the dark panel. */
+  --tr-brand-bright: var(--tr-red-bright);
+  --tr-on-brand: var(--tr-white);
+  --tr-night-line: color-mix(in oklab, var(--tr-mist) 16%, var(--tr-ink));
+  --tr-topic-security: var(--tr-red);
+  --tr-topic-security-tint: color-mix(in oklab, var(--tr-topic-security) 9%, var(--tr-paper));
+  --tr-topic-infra: var(--tr-blue);
+  --tr-topic-infra-tint: color-mix(in oklab, var(--tr-topic-infra) 9%, var(--tr-paper));
+  --tr-topic-governance: var(--tr-purple);
+  --tr-topic-governance-tint: color-mix(in oklab, var(--tr-topic-governance) 9%, var(--tr-paper));
+  --tr-topic-sanitation: var(--tr-teal);
+  --tr-topic-sanitation-tint: color-mix(in oklab, var(--tr-topic-sanitation) 9%, var(--tr-paper));
+  --tr-topic-transport: var(--tr-amber);
+  --tr-topic-transport-tint: color-mix(in oklab, var(--tr-topic-transport) 9%, var(--tr-paper));
+  --tr-topic-education: var(--tr-magenta);
+  --tr-topic-education-tint: color-mix(in oklab, var(--tr-topic-education) 9%, var(--tr-paper));
+  --tr-topic-greenery: var(--tr-green);
+  --tr-topic-greenery-tint: color-mix(in oklab, var(--tr-topic-greenery) 9%, var(--tr-paper));
+  --tr-topic-housing: var(--tr-brown);
+  --tr-topic-housing-tint: color-mix(in oklab, var(--tr-topic-housing) 9%, var(--tr-paper));
+  /* The briefing's chapters: each takes its own hero hue family, the closest to its old colour. */
+  --tr-chapter-brief: var(--tr-night);
+  --tr-chapter-brief-ink: var(--tr-white);
+  --tr-chapter-brief-tint: var(--tr-stone);
+  --tr-chapter-brief-deep: var(--tr-ink);
+  --tr-chapter-history: var(--tr-amber);
+  --tr-chapter-history-ink: var(--tr-white);
+  --tr-chapter-history-tint: color-mix(in oklab, var(--tr-chapter-history) 9%, var(--tr-paper));
+  --tr-chapter-history-deep: var(--tr-chapter-history);
+  --tr-chapter-impact: var(--tr-red);
+  --tr-chapter-impact-ink: var(--tr-white);
+  --tr-chapter-impact-tint: color-mix(in oklab, var(--tr-chapter-impact) 9%, var(--tr-paper));
+  --tr-chapter-impact-deep: var(--tr-chapter-impact);
+  --tr-chapter-proposers: var(--tr-purple);
+  --tr-chapter-proposers-ink: var(--tr-white);
+  --tr-chapter-proposers-tint: color-mix(in oklab, var(--tr-chapter-proposers) 9%, var(--tr-paper));
+  --tr-chapter-proposers-deep: var(--tr-chapter-proposers);
+  --tr-chapter-gap: var(--tr-blue);
+  --tr-chapter-gap-ink: var(--tr-white);
+  --tr-chapter-gap-tint: color-mix(in oklab, var(--tr-chapter-gap) 9%, var(--tr-paper));
+  --tr-chapter-gap-deep: var(--tr-chapter-gap);
+  --tr-chapter-live: var(--tr-magenta);
+  --tr-chapter-live-ink: var(--tr-white);
+  --tr-chapter-live-tint: color-mix(in oklab, var(--tr-chapter-live) 9%, var(--tr-paper));
+  --tr-chapter-live-deep: var(--tr-chapter-live);
+  --tr-chapter-map: var(--tr-teal);
+  --tr-chapter-map-ink: var(--tr-white);
+  --tr-chapter-map-tint: color-mix(in oklab, var(--tr-chapter-map) 9%, var(--tr-paper));
+  --tr-chapter-map-deep: var(--tr-chapter-map);
+  /* Type: the hero's sizes, with its own ratio (1.2334) filling the levels between lead and headline. */
+  --tr-size-micro: 12px;
+  --tr-size-small: 14px;
+  --tr-size-label: 15px;
+  --tr-size-body: 18px;
+  --tr-size-strong: 21px;
+  --tr-size-lead: 23.4px;
+  --tr-size-title: 28.9px;
+  --tr-size-subhead: 35.6px;
+  --tr-size-figure: 43.9px;
+  --tr-size-headline: 54.2px;
+  --tr-size-display: 66.8px;
+  --tr-size-mega: 125.3px;
+  --tr-track-display: -0.05em;
+  --tr-track-headline: -0.04em;
+  --tr-leading-display: 1;
+  --tr-leading-headline: 1.05;
+  --tr-weight-heavy: 800;
+  /* Layout: one inline edge for every section. */
+  --tr-gutter: 80px;
+  --tr-content-max: 1280px;
+}
+/* The phone: the same scale on the phone's base, and the phone's gutter. */
+[data-tr-theme="taruu"][data-tr-device="mobile"],
+[data-tr-device="mobile"] [data-tr-theme="taruu"] {
+  --tr-size-micro: 12px;
+  --tr-size-small: 12.4px;
+  --tr-size-label: 13.3px;
+  --tr-size-body: 16px;
+  --tr-size-strong: 18.7px;
+  --tr-size-lead: 20.8px;
+  --tr-size-title: 25.7px;
+  --tr-size-subhead: 31.6px;
+  --tr-size-figure: 39px;
+  --tr-size-headline: 48.2px;
+  --tr-size-display: 59.4px;
+  --tr-size-mega: 111.4px;
+  --tr-gutter: 24px;
+  --tr-content-max: 100%;
+}

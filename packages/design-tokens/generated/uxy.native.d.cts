@@ -26,6 +26,72 @@ export interface UxyNativeTokens {
       readonly subtle: string;
     };
     readonly scrim: string;
+    readonly series: {
+      readonly "1": {
+        readonly fill: string;
+        readonly mark: string;
+        readonly on: string;
+        readonly tint: string;
+      };
+      readonly "2": {
+        readonly fill: string;
+        readonly mark: string;
+        readonly on: string;
+        readonly tint: string;
+      };
+      readonly "3": {
+        readonly fill: string;
+        readonly mark: string;
+        readonly on: string;
+        readonly tint: string;
+      };
+      readonly "4": {
+        readonly fill: string;
+        readonly mark: string;
+        readonly on: string;
+        readonly tint: string;
+      };
+      readonly "5": {
+        readonly fill: string;
+        readonly mark: string;
+        readonly on: string;
+        readonly tint: string;
+      };
+      readonly "6": {
+        readonly fill: string;
+        readonly mark: string;
+        readonly on: string;
+        readonly tint: string;
+      };
+      readonly "7": {
+        readonly fill: string;
+        readonly mark: string;
+        readonly on: string;
+        readonly tint: string;
+      };
+      readonly "8": {
+        readonly fill: string;
+        readonly mark: string;
+        readonly on: string;
+        readonly tint: string;
+      };
+    };
+    readonly status: {
+      readonly bad: {
+        readonly ink: string;
+        readonly mark: string;
+        readonly tint: string;
+      };
+      readonly good: {
+        readonly ink: string;
+        readonly mark: string;
+        readonly tint: string;
+      };
+      readonly neutral: {
+        readonly ink: string;
+        readonly mark: string;
+      };
+    };
     readonly surface: {
       readonly cell: string;
       readonly float: string;
@@ -36,6 +102,7 @@ export interface UxyNativeTokens {
     };
     readonly text: {
       readonly primary: string;
+      readonly quiet: string;
       readonly secondary: string;
     };
   };

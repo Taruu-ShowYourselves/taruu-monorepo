@@ -7,28 +7,94 @@ module.exports = {
         "action": {
           "danger": {
             "fill": "#dc2626",
-            "ink": "#c4000b",
+            "ink": "#be0002",
             "mark": "#dc2626",
             "on": "#ffffff",
             "tint": "#dc26261a"
           },
           "primary": {
             "fill": "#2563eb",
-            "ink": "#1854dc",
+            "ink": "#1451d7",
             "mark": "#2563eb",
             "on": "#ffffff",
             "tint": "#2563eb1f"
           }
         },
-        "focus": "#1854dc",
+        "focus": "#1451d7",
         "image": {
           "outline": "#0000001a"
         },
         "line": {
-          "strong": "#777c85",
+          "strong": "#737982",
           "subtle": "#dce2ec"
         },
         "scrim": "#171b2277",
+        "series": {
+          "1": {
+            "fill": "#0d928f",
+            "mark": "#008e8b",
+            "on": "#171b22",
+            "tint": "#008e8b1f"
+          },
+          "2": {
+            "fill": "#613197",
+            "mark": "#613197",
+            "on": "#ffffff",
+            "tint": "#6131971f"
+          },
+          "3": {
+            "fill": "#c36d0b",
+            "mark": "#bf6900",
+            "on": "#171b22",
+            "tint": "#bf69001f"
+          },
+          "4": {
+            "fill": "#0092b8",
+            "mark": "#0092b8",
+            "on": "#171b22",
+            "tint": "#0092b81f"
+          },
+          "5": {
+            "fill": "#7a5a00",
+            "mark": "#7a5a00",
+            "on": "#ffffff",
+            "tint": "#7a5a001f"
+          },
+          "6": {
+            "fill": "#aa56af",
+            "mark": "#b05bb5",
+            "on": "#ffffff",
+            "tint": "#b05bb51f"
+          },
+          "7": {
+            "fill": "#858900",
+            "mark": "#858900",
+            "on": "#171b22",
+            "tint": "#8589001f"
+          },
+          "8": {
+            "fill": "#8a195e",
+            "mark": "#8a195e",
+            "on": "#ffffff",
+            "tint": "#8a195e1f"
+          }
+        },
+        "status": {
+          "bad": {
+            "ink": "#be0002",
+            "mark": "#dc2626",
+            "tint": "#dc26261a"
+          },
+          "good": {
+            "ink": "#006c22",
+            "mark": "#05893e",
+            "tint": "#05893e1f"
+          },
+          "neutral": {
+            "ink": "#585d66",
+            "mark": "#737982"
+          }
+        },
         "surface": {
           "cell": "#ffffff",
           "float": "#ffffff",
@@ -39,7 +105,8 @@ module.exports = {
         },
         "text": {
           "primary": "#171b22",
-          "secondary": "#5b6169"
+          "quiet": "#737982",
+          "secondary": "#585d66"
         }
       },
       "contrast": {
@@ -311,28 +378,94 @@ module.exports = {
         "action": {
           "danger": {
             "fill": "#dc2626",
-            "ink": "#c4000b",
+            "ink": "#be0002",
             "mark": "#dc2626",
             "on": "#ffffff",
             "tint": "#dc26261a"
           },
           "primary": {
             "fill": "#2563eb",
-            "ink": "#1854dc",
+            "ink": "#1451d7",
             "mark": "#2563eb",
             "on": "#ffffff",
             "tint": "#2563eb1f"
           }
         },
-        "focus": "#1854dc",
+        "focus": "#1451d7",
         "image": {
           "outline": "#0000001a"
         },
         "line": {
-          "strong": "#777c85",
+          "strong": "#737982",
           "subtle": "#dce2ec"
         },
         "scrim": "#171b2277",
+        "series": {
+          "1": {
+            "fill": "#0d928f",
+            "mark": "#008e8b",
+            "on": "#171b22",
+            "tint": "#008e8b1f"
+          },
+          "2": {
+            "fill": "#613197",
+            "mark": "#613197",
+            "on": "#ffffff",
+            "tint": "#6131971f"
+          },
+          "3": {
+            "fill": "#c36d0b",
+            "mark": "#bf6900",
+            "on": "#171b22",
+            "tint": "#bf69001f"
+          },
+          "4": {
+            "fill": "#0092b8",
+            "mark": "#0092b8",
+            "on": "#171b22",
+            "tint": "#0092b81f"
+          },
+          "5": {
+            "fill": "#7a5a00",
+            "mark": "#7a5a00",
+            "on": "#ffffff",
+            "tint": "#7a5a001f"
+          },
+          "6": {
+            "fill": "#aa56af",
+            "mark": "#b05bb5",
+            "on": "#ffffff",
+            "tint": "#b05bb51f"
+          },
+          "7": {
+            "fill": "#858900",
+            "mark": "#858900",
+            "on": "#171b22",
+            "tint": "#8589001f"
+          },
+          "8": {
+            "fill": "#8a195e",
+            "mark": "#8a195e",
+            "on": "#ffffff",
+            "tint": "#8a195e1f"
+          }
+        },
+        "status": {
+          "bad": {
+            "ink": "#be0002",
+            "mark": "#dc2626",
+            "tint": "#dc26261a"
+          },
+          "good": {
+            "ink": "#006c22",
+            "mark": "#05893e",
+            "tint": "#05893e1f"
+          },
+          "neutral": {
+            "ink": "#585d66",
+            "mark": "#737982"
+          }
+        },
         "surface": {
           "cell": "#ffffff",
           "float": "#ffffff",
@@ -343,7 +476,8 @@ module.exports = {
         },
         "text": {
           "primary": "#171b22",
-          "secondary": "#5b6169"
+          "quiet": "#737982",
+          "secondary": "#585d66"
         }
       },
       "contrast": {
@@ -617,28 +751,94 @@ module.exports = {
         "action": {
           "danger": {
             "fill": "#f3413b",
-            "ink": "#ff9082",
+            "ink": "#ff978a",
             "mark": "#f3413b",
             "on": "#171b22",
             "tint": "#f3413b1a"
           },
           "primary": {
             "fill": "#3d7eff",
-            "ink": "#80b0ff",
+            "ink": "#87b5ff",
             "mark": "#3d7eff",
             "on": "#171b22",
             "tint": "#3d7eff1f"
           }
         },
-        "focus": "#80b0ff",
+        "focus": "#87b5ff",
         "image": {
           "outline": "#ffffff1a"
         },
         "line": {
-          "strong": "#888e97",
+          "strong": "#8c929b",
           "subtle": "#474c55"
         },
         "scrim": "#161b22a0",
+        "series": {
+          "1": {
+            "fill": "#00b5b2",
+            "mark": "#00b5b2",
+            "on": "#171b22",
+            "tint": "#00b5b21f"
+          },
+          "2": {
+            "fill": "#b083f0",
+            "mark": "#b083f0",
+            "on": "#171b22",
+            "tint": "#b083f01f"
+          },
+          "3": {
+            "fill": "#c66e00",
+            "mark": "#c66e00",
+            "on": "#171b22",
+            "tint": "#c66e001f"
+          },
+          "4": {
+            "fill": "#0090b5",
+            "mark": "#0090b5",
+            "on": "#171b22",
+            "tint": "#0090b51f"
+          },
+          "5": {
+            "fill": "#c69600",
+            "mark": "#c69600",
+            "on": "#171b22",
+            "tint": "#c696001f"
+          },
+          "6": {
+            "fill": "#b964bf",
+            "mark": "#b964bf",
+            "on": "#171b22",
+            "tint": "#b964bf1f"
+          },
+          "7": {
+            "fill": "#868a00",
+            "mark": "#868a00",
+            "on": "#171b22",
+            "tint": "#868a001f"
+          },
+          "8": {
+            "fill": "#e470ae",
+            "mark": "#e470ae",
+            "on": "#171b22",
+            "tint": "#e470ae1f"
+          }
+        },
+        "status": {
+          "bad": {
+            "ink": "#ff978a",
+            "mark": "#f3413b",
+            "tint": "#f3413b1a"
+          },
+          "good": {
+            "ink": "#5ec97a",
+            "mark": "#25974c",
+            "tint": "#25974c1f"
+          },
+          "neutral": {
+            "ink": "#aeb4bd",
+            "mark": "#8c929b"
+          }
+        },
         "surface": {
           "cell": "#24282f",
           "float": "#30353c",
@@ -649,7 +849,8 @@ module.exports = {
         },
         "text": {
           "primary": "#e9eff9",
-          "secondary": "#aaafb9"
+          "quiet": "#8c929b",
+          "secondary": "#aeb4bd"
         }
       },
       "contrast": {
@@ -921,28 +1122,94 @@ module.exports = {
         "action": {
           "danger": {
             "fill": "#f3413b",
-            "ink": "#ff9082",
+            "ink": "#ff978a",
             "mark": "#f3413b",
             "on": "#171b22",
             "tint": "#f3413b1a"
           },
           "primary": {
             "fill": "#3d7eff",
-            "ink": "#80b0ff",
+            "ink": "#87b5ff",
             "mark": "#3d7eff",
             "on": "#171b22",
             "tint": "#3d7eff1f"
           }
         },
-        "focus": "#80b0ff",
+        "focus": "#87b5ff",
         "image": {
           "outline": "#ffffff1a"
         },
         "line": {
-          "strong": "#888e97",
+          "strong": "#8c929b",
           "subtle": "#474c55"
         },
         "scrim": "#161b22a0",
+        "series": {
+          "1": {
+            "fill": "#00b5b2",
+            "mark": "#00b5b2",
+            "on": "#171b22",
+            "tint": "#00b5b21f"
+          },
+          "2": {
+            "fill": "#b083f0",
+            "mark": "#b083f0",
+            "on": "#171b22",
+            "tint": "#b083f01f"
+          },
+          "3": {
+            "fill": "#c66e00",
+            "mark": "#c66e00",
+            "on": "#171b22",
+            "tint": "#c66e001f"
+          },
+          "4": {
+            "fill": "#0090b5",
+            "mark": "#0090b5",
+            "on": "#171b22",
+            "tint": "#0090b51f"
+          },
+          "5": {
+            "fill": "#c69600",
+            "mark": "#c69600",
+            "on": "#171b22",
+            "tint": "#c696001f"
+          },
+          "6": {
+            "fill": "#b964bf",
+            "mark": "#b964bf",
+            "on": "#171b22",
+            "tint": "#b964bf1f"
+          },
+          "7": {
+            "fill": "#868a00",
+            "mark": "#868a00",
+            "on": "#171b22",
+            "tint": "#868a001f"
+          },
+          "8": {
+            "fill": "#e470ae",
+            "mark": "#e470ae",
+            "on": "#171b22",
+            "tint": "#e470ae1f"
+          }
+        },
+        "status": {
+          "bad": {
+            "ink": "#ff978a",
+            "mark": "#f3413b",
+            "tint": "#f3413b1a"
+          },
+          "good": {
+            "ink": "#5ec97a",
+            "mark": "#25974c",
+            "tint": "#25974c1f"
+          },
+          "neutral": {
+            "ink": "#aeb4bd",
+            "mark": "#8c929b"
+          }
+        },
         "surface": {
           "cell": "#24282f",
           "float": "#30353c",
@@ -953,7 +1220,8 @@ module.exports = {
         },
         "text": {
           "primary": "#e9eff9",
-          "secondary": "#aaafb9"
+          "quiet": "#8c929b",
+          "secondary": "#aeb4bd"
         }
       },
       "contrast": {

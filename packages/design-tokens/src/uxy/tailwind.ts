@@ -33,7 +33,7 @@ const literal = (t: TokenNormalized): string => {
 
 const typeExtras = (name: string, role: string): readonly string[] => [
   `--text-${name}--line-height: var(--uxy-type-leading-${role});`,
-  `--text-${name}--letter-spacing: calc(var(--uxy-type-tracking-${role}) * 1em);`,
+  `--text-${name}--letter-spacing: var(--uxy-type-tracking-${role});`,
 ];
 
 export const bridgeLines = (tokens: Record<string, TokenNormalized>): readonly string[] =>

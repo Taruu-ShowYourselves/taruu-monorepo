@@ -17,6 +17,53 @@ export interface UxyNativeTokens {
         readonly tint: string;
       };
     };
+    readonly family: {
+      readonly amber: {
+        readonly bright: string;
+        readonly text: string;
+        readonly tint: string;
+      };
+      readonly blue: {
+        readonly bright: string;
+        readonly text: string;
+        readonly tint: string;
+      };
+      readonly brown: {
+        readonly bright: string;
+        readonly text: string;
+        readonly tint: string;
+      };
+      readonly green: {
+        readonly bright: string;
+        readonly text: string;
+        readonly tint: string;
+      };
+      readonly magenta: {
+        readonly bright: string;
+        readonly text: string;
+        readonly tint: string;
+      };
+      readonly purple: {
+        readonly bright: string;
+        readonly text: string;
+        readonly tint: string;
+      };
+      readonly red: {
+        readonly bright: string;
+        readonly text: string;
+        readonly tint: string;
+      };
+      readonly teal: {
+        readonly bright: string;
+        readonly text: string;
+        readonly tint: string;
+      };
+      readonly vote: {
+        readonly bright: string;
+        readonly text: string;
+        readonly tint: string;
+      };
+    };
     readonly focus: string;
     readonly image: {
       readonly outline: string;
@@ -25,7 +72,86 @@ export interface UxyNativeTokens {
       readonly strong: string;
       readonly subtle: string;
     };
+    readonly link: string;
+    readonly neutral: {
+      readonly "ink-4": string;
+      readonly line: string;
+      readonly "line-strong": string;
+      readonly mist: string;
+      readonly night: string;
+    };
     readonly scrim: string;
+    readonly series: {
+      readonly "1": {
+        readonly fill: string;
+        readonly mark: string;
+        readonly on: string;
+        readonly tint: string;
+      };
+      readonly "2": {
+        readonly fill: string;
+        readonly mark: string;
+        readonly on: string;
+        readonly tint: string;
+      };
+      readonly "3": {
+        readonly fill: string;
+        readonly mark: string;
+        readonly on: string;
+        readonly tint: string;
+      };
+      readonly "4": {
+        readonly fill: string;
+        readonly mark: string;
+        readonly on: string;
+        readonly tint: string;
+      };
+      readonly "5": {
+        readonly fill: string;
+        readonly mark: string;
+        readonly on: string;
+        readonly tint: string;
+      };
+      readonly "6": {
+        readonly fill: string;
+        readonly mark: string;
+        readonly on: string;
+        readonly tint: string;
+      };
+      readonly "7": {
+        readonly fill: string;
+        readonly mark: string;
+        readonly on: string;
+        readonly tint: string;
+      };
+      readonly "8": {
+        readonly fill: string;
+        readonly mark: string;
+        readonly on: string;
+        readonly tint: string;
+      };
+    };
+    readonly status: {
+      readonly bad: {
+        readonly ink: string;
+        readonly mark: string;
+        readonly tint: string;
+      };
+      readonly good: {
+        readonly ink: string;
+        readonly mark: string;
+        readonly tint: string;
+      };
+      readonly mid: {
+        readonly ink: string;
+        readonly mark: string;
+        readonly tint: string;
+      };
+      readonly neutral: {
+        readonly ink: string;
+        readonly mark: string;
+      };
+    };
     readonly surface: {
       readonly cell: string;
       readonly float: string;
@@ -36,7 +162,25 @@ export interface UxyNativeTokens {
     };
     readonly text: {
       readonly primary: string;
+      readonly quiet: string;
       readonly secondary: string;
+    };
+    readonly vote: {
+      readonly abstain: {
+        readonly ink: string;
+        readonly mark: string;
+        readonly tint: string;
+      };
+      readonly against: {
+        readonly ink: string;
+        readonly mark: string;
+        readonly tint: string;
+      };
+      readonly for: {
+        readonly ink: string;
+        readonly mark: string;
+        readonly tint: string;
+      };
     };
   };
   readonly contrast: {
@@ -83,6 +227,8 @@ export interface UxyNativeTokens {
       readonly tight: number;
     };
     readonly page: {
+      readonly content: number;
+      readonly gutter: number;
       readonly gutterMax: number;
       readonly gutterMin: number;
       readonly max: number;
@@ -227,9 +373,13 @@ export interface UxyNativeTokens {
       readonly caption: number;
       readonly control: number;
       readonly display: number;
+      readonly figure: number;
       readonly heading: number;
+      readonly label: number;
       readonly lead: number;
+      readonly mega: number;
       readonly small: number;
+      readonly strong: number;
       readonly subhead: number;
       readonly title: number;
     };
@@ -237,9 +387,13 @@ export interface UxyNativeTokens {
       readonly body: number;
       readonly caption: number;
       readonly display: number;
+      readonly figure: number;
       readonly heading: number;
+      readonly label: number;
       readonly lead: number;
+      readonly mega: number;
       readonly small: number;
+      readonly strong: number;
       readonly subhead: number;
       readonly title: number;
     };
@@ -247,9 +401,13 @@ export interface UxyNativeTokens {
       readonly body: number;
       readonly caption: number;
       readonly display: number;
+      readonly figure: number;
       readonly heading: number;
+      readonly label: number;
       readonly lead: number;
+      readonly mega: number;
       readonly small: number;
+      readonly strong: number;
       readonly subhead: number;
       readonly title: number;
     };

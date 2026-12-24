@@ -850,17 +850,15 @@
       "fluidMin": {
         "$type": "dimension",
         "$value": {
-          "value": 22.5,
+          "value": 24.375,
           "unit": "rem"
         },
-        "$description": "Narrow endpoint of fluid type (360 px): the smallest common phone.",
+        "$description": "Narrow endpoint of fluid type and the gutter (390 px): the sheet's phone, where its phone sizes hold.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "06",
-              "17"
-            ],
-            "basis": "house"
+            "reels": [],
+            "basis": "product",
+            "source": "the owner's canvas token sheet (uxy/taruu.canvas.css)"
           }
         }
       },
@@ -902,14 +900,15 @@
       "max": {
         "$type": "dimension",
         "$value": {
-          "value": 100,
+          "value": 90,
           "unit": "rem"
         },
-        "$description": "The page's measure: the widest a sheet, the hero and the desk run (1600 px).",
+        "$description": "The page's measure: the widest a section runs (1440 px), its content inside the gutters.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [],
-            "basis": "taruu"
+            "basis": "product",
+            "source": "the owner's canvas token sheet (uxy/taruu.canvas.css)"
           }
         }
       },
@@ -919,25 +918,64 @@
           "value": 1.5,
           "unit": "rem"
         },
-        "$description": "The page gutter on a phone; it grows with the viewport to gutterMax.",
+        "$description": "The page gutter on a phone (24 px); it grows with the viewport to gutterMax.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [],
-            "basis": "taruu"
+            "basis": "product",
+            "source": "the owner's canvas token sheet (uxy/taruu.canvas.css)"
           }
         }
       },
       "gutterMax": {
         "$type": "dimension",
         "$value": {
-          "value": 4,
+          "value": 5,
           "unit": "rem"
         },
-        "$description": "The page gutter at its widest.",
+        "$description": "The page gutter at its widest (80 px): one inline edge for every section.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [],
-            "basis": "taruu"
+            "basis": "product",
+            "source": "the owner's canvas token sheet (uxy/taruu.canvas.css)"
+          }
+        }
+      },
+      "gutter": {
+        "$type": "dimension",
+        "$value": {
+          "value": 1.5,
+          "unit": "rem"
+        },
+        "$description": "The inline edge of every section: fluid between gutterMin and gutterMax; this value is the narrow endpoint. No section sets a vw gutter of its own.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "derived",
+            "derived": "layout.page.gutterMin → gutterMax across the fluid viewport",
+            "fluid": {
+              "min": 1.5,
+              "max": 5,
+              "from": 24.375,
+              "to": 90,
+              "unit": "rem"
+            }
+          }
+        }
+      },
+      "content": {
+        "$type": "dimension",
+        "$value": {
+          "value": 80,
+          "unit": "rem"
+        },
+        "$description": "The content inside the widest gutters: the page measure less both edges.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "derived",
+            "derived": "layout.page.max - 2 * layout.page.gutterMax"
           }
         }
       }
@@ -1114,7 +1152,14 @@
           "Arial",
           "sans-serif"
         ],
-        "$description": "Taruu's reading and interface face. The web binds the loaded face over it (next/font renames the family)."
+        "$description": "Taruu's reading and interface face. The web binds the loaded face over it (next/font renames the family).",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "product",
+            "source": "taruu: the press faces"
+          }
+        }
       },
       "mono": {
         "$type": "fontFamily",
@@ -1147,7 +1192,8 @@
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [],
-            "basis": "taruu"
+            "basis": "product",
+            "source": "taruu: the press faces"
           }
         }
       },
@@ -1164,7 +1210,8 @@
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [],
-            "basis": "taruu"
+            "basis": "product",
+            "source": "taruu: the press faces"
           }
         }
       }
@@ -1200,16 +1247,24 @@
       "heading": {
         "$type": "fontWeight",
         "$value": 700,
-        "$description": "Press headings are set bold."
+        "$description": "Press headings are set bold.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "product",
+            "source": "taruu: the press headings"
+          }
+        }
       },
       "display": {
         "$type": "fontWeight",
         "$value": 800,
-        "$description": "The display role is set extrabold, a step over the headings.",
+        "$description": "The sheet's heavy weight: headlines and figures, a step over the headings.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [],
-            "basis": "taruu"
+            "basis": "product",
+            "source": "the owner's canvas token sheet (uxy/taruu.canvas.css)"
           }
         }
       }
@@ -1236,7 +1291,7 @@
           "value": 0.75,
           "unit": "rem"
         },
-        "$description": "Type step -2 (caption). CSS is fluid between the endpoints; this value is the narrow endpoint.",
+        "$description": "Type role caption. CSS is fluid between the endpoints; this value is the narrow endpoint.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [
@@ -1245,12 +1300,15 @@
               "41"
             ],
             "basis": "derived",
-            "derived": "base * ratio^step at each endpoint, never under seed.type.floor",
-            "step": -2,
+            "derived": "the owner's size at the wide endpoint (seed.type.anchors); the narrow endpoint that size * seed.type.phone / body, rounded to 0.1 px, never under seed.type.floor",
+            "px": {
+              "narrow": 12,
+              "wide": 12
+            },
             "fluid": {
               "min": 0.75,
               "max": 0.75,
-              "from": 22.5,
+              "from": 24.375,
               "to": 90,
               "unit": "rem"
             }
@@ -1260,10 +1318,10 @@
       "small": {
         "$type": "dimension",
         "$value": {
-          "value": 0.7692,
+          "value": 0.775,
           "unit": "rem"
         },
-        "$description": "Type step -1 (small). CSS is fluid between the endpoints; this value is the narrow endpoint.",
+        "$description": "Type role small. CSS is fluid between the endpoints; this value is the narrow endpoint.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [
@@ -1272,12 +1330,45 @@
               "41"
             ],
             "basis": "derived",
-            "derived": "base * ratio^step at each endpoint, never under seed.type.floor",
-            "step": -1,
+            "derived": "the owner's size at the wide endpoint (seed.type.anchors); the narrow endpoint that size * seed.type.phone / body, rounded to 0.1 px, never under seed.type.floor",
+            "px": {
+              "narrow": 12.4,
+              "wide": 14
+            },
             "fluid": {
-              "min": 0.7692,
-              "max": 0.8654,
-              "from": 22.5,
+              "min": 0.775,
+              "max": 0.875,
+              "from": 24.375,
+              "to": 90,
+              "unit": "rem"
+            }
+          }
+        }
+      },
+      "label": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0.8313,
+          "unit": "rem"
+        },
+        "$description": "Type role label. CSS is fluid between the endpoints; this value is the narrow endpoint.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [
+              "17",
+              "35",
+              "41"
+            ],
+            "basis": "derived",
+            "derived": "the owner's size at the wide endpoint (seed.type.anchors); the narrow endpoint that size * seed.type.phone / body, rounded to 0.1 px, never under seed.type.floor",
+            "px": {
+              "narrow": 13.3008,
+              "wide": 15
+            },
+            "fluid": {
+              "min": 0.8313,
+              "max": 0.9375,
+              "from": 24.375,
               "to": 90,
               "unit": "rem"
             }
@@ -1290,7 +1381,7 @@
           "value": 1,
           "unit": "rem"
         },
-        "$description": "Type step 0 (body). CSS is fluid between the endpoints; this value is the narrow endpoint.",
+        "$description": "Type role body. CSS is fluid between the endpoints; this value is the narrow endpoint.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [
@@ -1299,12 +1390,45 @@
               "41"
             ],
             "basis": "derived",
-            "derived": "base * ratio^step at each endpoint, never under seed.type.floor",
-            "step": 0,
+            "derived": "the owner's size at the wide endpoint (seed.type.anchors); the narrow endpoint that size * seed.type.phone / body, rounded to 0.1 px, never under seed.type.floor",
+            "px": {
+              "narrow": 16,
+              "wide": 18
+            },
             "fluid": {
               "min": 1,
               "max": 1.125,
-              "from": 22.5,
+              "from": 24.375,
+              "to": 90,
+              "unit": "rem"
+            }
+          }
+        }
+      },
+      "strong": {
+        "$type": "dimension",
+        "$value": {
+          "value": 1.1688,
+          "unit": "rem"
+        },
+        "$description": "Type role strong. CSS is fluid between the endpoints; this value is the narrow endpoint.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [
+              "17",
+              "35",
+              "41"
+            ],
+            "basis": "derived",
+            "derived": "the owner's size at the wide endpoint (seed.type.anchors); the narrow endpoint that size * seed.type.phone / body, rounded to 0.1 px, never under seed.type.floor",
+            "px": {
+              "narrow": 18.7008,
+              "wide": 21
+            },
+            "fluid": {
+              "min": 1.1688,
+              "max": 1.3125,
+              "from": 24.375,
               "to": 90,
               "unit": "rem"
             }
@@ -1317,7 +1441,7 @@
           "value": 1.3,
           "unit": "rem"
         },
-        "$description": "Type step 1 (lead). CSS is fluid between the endpoints; this value is the narrow endpoint.",
+        "$description": "Type role lead. CSS is fluid between the endpoints; this value is the narrow endpoint.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [
@@ -1326,12 +1450,16 @@
               "41"
             ],
             "basis": "derived",
-            "derived": "base * ratio^step at each endpoint, never under seed.type.floor",
-            "step": 1,
+            "derived": "the owner's size at the wide endpoint (seed.type.anchors); the narrow endpoint that size * seed.type.phone / body, rounded to 0.1 px, never under seed.type.floor",
+            "step": 0,
+            "px": {
+              "narrow": 20.8,
+              "wide": 23.4
+            },
             "fluid": {
               "min": 1.3,
               "max": 1.4625,
-              "from": 22.5,
+              "from": 24.375,
               "to": 90,
               "unit": "rem"
             }
@@ -1341,10 +1469,10 @@
       "subhead": {
         "$type": "dimension",
         "$value": {
-          "value": 1.69,
+          "value": 1.6063,
           "unit": "rem"
         },
-        "$description": "Type step 2 (subhead). CSS is fluid between the endpoints; this value is the narrow endpoint.",
+        "$description": "Type role subhead. CSS is fluid between the endpoints; this value is the narrow endpoint.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [
@@ -1353,12 +1481,16 @@
               "41"
             ],
             "basis": "derived",
-            "derived": "base * ratio^step at each endpoint, never under seed.type.floor",
-            "step": 2,
+            "derived": "lower anchor * (upper / lower)^(step / steps), ratio 1.2334, rounded to 0.1 px; the narrow endpoint that size * seed.type.phone / body, rounded to 0.1 px, never under seed.type.floor",
+            "step": 1,
+            "px": {
+              "narrow": 25.7008,
+              "wide": 28.9008
+            },
             "fluid": {
-              "min": 1.69,
-              "max": 1.9013,
-              "from": 22.5,
+              "min": 1.6063,
+              "max": 1.8063,
+              "from": 24.375,
               "to": 90,
               "unit": "rem"
             }
@@ -1368,10 +1500,10 @@
       "heading": {
         "$type": "dimension",
         "$value": {
-          "value": 2.197,
+          "value": 1.975,
           "unit": "rem"
         },
-        "$description": "Type step 3 (heading). CSS is fluid between the endpoints; this value is the narrow endpoint.",
+        "$description": "Type role heading. CSS is fluid between the endpoints; this value is the narrow endpoint.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [
@@ -1380,12 +1512,47 @@
               "41"
             ],
             "basis": "derived",
-            "derived": "base * ratio^step at each endpoint, never under seed.type.floor",
-            "step": 3,
+            "derived": "lower anchor * (upper / lower)^(step / steps), ratio 1.2334, rounded to 0.1 px; the narrow endpoint that size * seed.type.phone / body, rounded to 0.1 px, never under seed.type.floor",
+            "step": 2,
+            "px": {
+              "narrow": 31.6,
+              "wide": 35.6
+            },
             "fluid": {
-              "min": 2.197,
-              "max": 2.4716,
-              "from": 22.5,
+              "min": 1.975,
+              "max": 2.225,
+              "from": 24.375,
+              "to": 90,
+              "unit": "rem"
+            }
+          }
+        }
+      },
+      "figure": {
+        "$type": "dimension",
+        "$value": {
+          "value": 2.4375,
+          "unit": "rem"
+        },
+        "$description": "Type role figure. CSS is fluid between the endpoints; this value is the narrow endpoint.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [
+              "17",
+              "35",
+              "41"
+            ],
+            "basis": "derived",
+            "derived": "lower anchor * (upper / lower)^(step / steps), ratio 1.2334, rounded to 0.1 px; the narrow endpoint that size * seed.type.phone / body, rounded to 0.1 px, never under seed.type.floor",
+            "step": 3,
+            "px": {
+              "narrow": 39,
+              "wide": 43.9008
+            },
+            "fluid": {
+              "min": 2.4375,
+              "max": 2.7438,
+              "from": 24.375,
               "to": 90,
               "unit": "rem"
             }
@@ -1395,10 +1562,10 @@
       "title": {
         "$type": "dimension",
         "$value": {
-          "value": 2.8561,
+          "value": 3.0125,
           "unit": "rem"
         },
-        "$description": "Type step 4 (title). CSS is fluid between the endpoints; this value is the narrow endpoint.",
+        "$description": "Type role title. CSS is fluid between the endpoints; this value is the narrow endpoint.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [
@@ -1407,12 +1574,16 @@
               "41"
             ],
             "basis": "derived",
-            "derived": "base * ratio^step at each endpoint, never under seed.type.floor",
+            "derived": "lower anchor * (upper / lower)^(step / steps), ratio 1.2334, rounded to 0.1 px; the narrow endpoint that size * seed.type.phone / body, rounded to 0.1 px, never under seed.type.floor",
             "step": 4,
+            "px": {
+              "narrow": 48.2,
+              "wide": 54.2
+            },
             "fluid": {
-              "min": 2.8561,
-              "max": 3.2131,
-              "from": 22.5,
+              "min": 3.0125,
+              "max": 3.3875,
+              "from": 24.375,
               "to": 90,
               "unit": "rem"
             }
@@ -1422,10 +1593,10 @@
       "display": {
         "$type": "dimension",
         "$value": {
-          "value": 3.7129,
+          "value": 3.7125,
           "unit": "rem"
         },
-        "$description": "Type step 5 (display). CSS is fluid between the endpoints; this value is the narrow endpoint.",
+        "$description": "Type role display. CSS is fluid between the endpoints; this value is the narrow endpoint.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [
@@ -1434,12 +1605,47 @@
               "41"
             ],
             "basis": "derived",
-            "derived": "base * ratio^step at each endpoint, never under seed.type.floor",
+            "derived": "the owner's size at the wide endpoint (seed.type.anchors); the narrow endpoint that size * seed.type.phone / body, rounded to 0.1 px, never under seed.type.floor",
             "step": 5,
+            "px": {
+              "narrow": 59.4,
+              "wide": 66.8
+            },
             "fluid": {
-              "min": 3.7129,
-              "max": 4.177,
-              "from": 22.5,
+              "min": 3.7125,
+              "max": 4.175,
+              "from": 24.375,
+              "to": 90,
+              "unit": "rem"
+            }
+          }
+        }
+      },
+      "mega": {
+        "$type": "dimension",
+        "$value": {
+          "value": 6.9625,
+          "unit": "rem"
+        },
+        "$description": "Type role mega. CSS is fluid between the endpoints; this value is the narrow endpoint.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [
+              "17",
+              "35",
+              "41"
+            ],
+            "basis": "derived",
+            "derived": "the fill's ratio 1.2334 past its upper anchor, rounded to 0.1 px; the narrow endpoint that size * seed.type.phone / body, rounded to 0.1 px, never under seed.type.floor",
+            "step": 8,
+            "px": {
+              "narrow": 111.4,
+              "wide": 125.3008
+            },
+            "fluid": {
+              "min": 6.9625,
+              "max": 7.8313,
+              "from": 24.375,
               "to": 90,
               "unit": "rem"
             }
@@ -1472,10 +1678,34 @@
           }
         }
       },
+      "label": {
+        "$type": "number",
+        "$value": 1.6,
+        "$description": "Line height of label.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "house",
+            "derived": "seed.type.leadingText"
+          }
+        }
+      },
       "body": {
         "$type": "number",
         "$value": 1.6,
         "$description": "Line height of body.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "house",
+            "derived": "seed.type.leadingText"
+          }
+        }
+      },
+      "strong": {
+        "$type": "number",
+        "$value": 1.6,
+        "$description": "Line height of strong.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [],
@@ -1510,8 +1740,20 @@
       },
       "heading": {
         "$type": "number",
-        "$value": 1.1333,
+        "$value": 1.1714,
         "$description": "Line height of heading.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "house",
+            "derived": "leadingHeadingFrom → leadingHeadingTo across the heading steps"
+          }
+        }
+      },
+      "figure": {
+        "$type": "number",
+        "$value": 1.1429,
+        "$description": "Line height of figure.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [],
@@ -1522,13 +1764,13 @@
       },
       "title": {
         "$type": "number",
-        "$value": 1.0667,
+        "$value": 1.05,
         "$description": "Line height of title.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [],
-            "basis": "house",
-            "derived": "leadingHeadingFrom → leadingHeadingTo across the heading steps"
+            "basis": "product",
+            "derived": "seed.type.leading.title"
           }
         }
       },
@@ -1536,6 +1778,18 @@
         "$type": "number",
         "$value": 1,
         "$description": "Line height of display.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "product",
+            "derived": "seed.type.leading.display"
+          }
+        }
+      },
+      "mega": {
+        "$type": "number",
+        "$value": 1,
+        "$description": "Line height of mega.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [],
@@ -1584,10 +1838,34 @@
           }
         }
       },
+      "label": {
+        "$type": "number",
+        "$value": 0,
+        "$description": "Letter spacing of label, in em.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "house",
+            "derived": "reading roles 0"
+          }
+        }
+      },
       "body": {
         "$type": "number",
         "$value": 0,
         "$description": "Letter spacing of body, in em.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "house",
+            "derived": "reading roles 0"
+          }
+        }
+      },
+      "strong": {
+        "$type": "number",
+        "$value": 0,
+        "$description": "Letter spacing of strong, in em.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [],
@@ -1632,10 +1910,10 @@
           }
         }
       },
-      "title": {
+      "figure": {
         "$type": "number",
         "$value": 0,
-        "$description": "Letter spacing of title, in em.",
+        "$description": "Letter spacing of figure, in em.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [],
@@ -1644,10 +1922,34 @@
           }
         }
       },
+      "title": {
+        "$type": "number",
+        "$value": -0.04,
+        "$description": "Letter spacing of title, in em.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "product",
+            "derived": "seed.type.track.title"
+          }
+        }
+      },
       "display": {
         "$type": "number",
-        "$value": 0,
+        "$value": -0.05,
         "$description": "Letter spacing of display, in em.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "product",
+            "derived": "seed.type.track.display"
+          }
+        }
+      },
+      "mega": {
+        "$type": "number",
+        "$value": 0,
+        "$description": "Letter spacing of mega, in em.",
         "$extensions": {
           "il.co.taruu.uxy": {
             "reels": [],
@@ -1690,12 +1992,10 @@
         "$description": "A sunk area: a field, a well. One well step under the ground.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "00",
-              "26"
-            ],
-            "basis": "derived",
-            "derived": "one contrast.well step under the ground"
+            "reels": [],
+            "basis": "product",
+            "source": "the owner's canvas token sheet (uxy/taruu.canvas.css, §11.6)",
+            "derived": "= seed.color.well; checked one contrast.well step under the ground"
           }
         }
       },
@@ -1704,11 +2004,11 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
+            0.9373,
             0.9294,
-            0.9216,
-            0.898
+            0.9098
           ],
-          "hex": "#edebe5"
+          "hex": "#efede8"
         },
         "$description": "The page behind the sheet.",
         "$extensions": {
@@ -1718,7 +2018,7 @@
               "26"
             ],
             "basis": "derived",
-            "derived": "day: ground = seed.color.ground; cell = raised = float = top = seed.color.paper (height told by shadow)"
+            "derived": "day: ground = seed.color.ground; cell = float = top = seed.color.paper, raised = seed.color.white (height told by shadow)"
           }
         }
       },
@@ -1741,7 +2041,7 @@
               "26"
             ],
             "basis": "derived",
-            "derived": "day: ground = seed.color.ground; cell = raised = float = top = seed.color.paper (height told by shadow)"
+            "derived": "day: ground = seed.color.ground; cell = float = top = seed.color.paper, raised = seed.color.white (height told by shadow)"
           }
         }
       },
@@ -1750,21 +2050,19 @@
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.9922,
-            0.9922,
-            0.9882
+            1,
+            1,
+            1
           ],
-          "hex": "#fdfdfc"
+          "hex": "#ffffff"
         },
         "$description": "A tile; a panel over a picture.",
         "$extensions": {
           "il.co.taruu.uxy": {
-            "reels": [
-              "00",
-              "26"
-            ],
-            "basis": "derived",
-            "derived": "day: ground = seed.color.ground; cell = raised = float = top = seed.color.paper (height told by shadow)"
+            "reels": [],
+            "basis": "product",
+            "source": "the owner's canvas token sheet (uxy/taruu.canvas.css, §11.6)",
+            "derived": "= seed.color.white; checked within contrast.well of the cell, so height is still told by shadow"
           }
         }
       },
@@ -1787,7 +2085,7 @@
               "26"
             ],
             "basis": "derived",
-            "derived": "day: ground = seed.color.ground; cell = raised = float = top = seed.color.paper (height told by shadow)"
+            "derived": "day: ground = seed.color.ground; cell = float = top = seed.color.paper, raised = seed.color.white (height told by shadow)"
           }
         }
       },
@@ -1810,7 +2108,7 @@
               "26"
             ],
             "basis": "derived",
-            "derived": "day: ground = seed.color.ground; cell = raised = float = top = seed.color.paper (height told by shadow)"
+            "derived": "day: ground = seed.color.ground; cell = float = top = seed.color.paper, raised = seed.color.white (height told by shadow)"
           }
         }
       }
@@ -1836,6 +2134,29 @@
             ],
             "basis": "derived",
             "derived": "seed.color.ink; checked >= contrast.text on every ground"
+          }
+        }
+      },
+      "quiet": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.4667,
+            0.4588,
+            0.451
+          ],
+          "hex": "#777573"
+        },
+        "$description": "Large words only (24 px, or 18.66 px at 600): a receded word in a figure or a cloud, never a sentence.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [
+              "28",
+              "43"
+            ],
+            "basis": "derived",
+            "derived": "softest lightness of the ink reading >= contrast.large on every ground, tinted grounds included"
           }
         }
       },
@@ -1942,11 +2263,11 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              0.8745,
-              0.1843,
-              0.1137
+              0.8784,
+              0.1882,
+              0.1176
             ],
-            "hex": "#df2f1d"
+            "hex": "#e0301e"
           },
           "$description": "The one accent: the loud action, links, selection (reel 39: one accent, one meaning). As a fill that carries words.",
           "$extensions": {
@@ -1956,7 +2277,7 @@
                 "43"
               ],
               "basis": "derived",
-              "derived": "the seed, moved along its lightness until paper reads >= contrast.text on it; else the ink"
+              "derived": "the seed, moved along its lightness until the seed white reads >= contrast.text on it; else the ink"
             }
           }
         },
@@ -1965,11 +2286,11 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              0.9922,
-              0.9922,
-              0.9882
+              1,
+              1,
+              1
             ],
-            "hex": "#fdfdfc"
+            "hex": "#ffffff"
           },
           "$description": "Words on the fill.",
           "$extensions": {
@@ -1978,7 +2299,7 @@
                 "43"
               ],
               "basis": "derived",
-              "derived": "paper if it reads >= contrast.text on the fill, else the ink"
+              "derived": "the seed white if it reads >= contrast.text on the fill, else the ink"
             }
           }
         },
@@ -2073,7 +2394,7 @@
                 "43"
               ],
               "basis": "derived",
-              "derived": "the seed, moved along its lightness until paper reads >= contrast.text on it; else the ink"
+              "derived": "the seed, moved along its lightness until the seed white reads >= contrast.text on it; else the ink"
             }
           }
         },
@@ -2082,11 +2403,11 @@
           "$value": {
             "colorSpace": "srgb",
             "components": [
-              0.9922,
-              0.9922,
-              0.9882
+              1,
+              1,
+              1
             ],
-            "hex": "#fdfdfc"
+            "hex": "#ffffff"
           },
           "$description": "Words on the fill.",
           "$extensions": {
@@ -2095,7 +2416,7 @@
                 "43"
               ],
               "basis": "derived",
-              "derived": "paper if it reads >= contrast.text on the fill, else the ink"
+              "derived": "the seed white if it reads >= contrast.text on the fill, else the ink"
             }
           }
         },
@@ -2148,23 +2469,1298 @@
         }
       }
     },
+    "family": {
+      "red": {
+        "text": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.7686,
+              0.1451,
+              0.0588
+            ],
+            "hex": "#c4250f"
+          },
+          "$description": "Red. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks).",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "product",
+              "source": "the owner's canvas token sheet (uxy/taruu.canvas.css, §11.6)",
+              "derived": "seed.series.families.red.text",
+              "reading": "reads 5.70:1 on paper, 5.80:1 on the raised surface, 4.96:1 on the ground, 4.48:1 on the well (under contrast.text: large text and marks there), 5.01:1 on its own tint; carries white words at 5.80:1"
+            }
+          }
+        },
+        "bright": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              1,
+              0.3529,
+              0.2706
+            ],
+            "hex": "#ff5a45"
+          },
+          "$description": "Red. On the night panel: the family's bright band.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "product",
+              "source": "the owner's canvas token sheet (uxy/taruu.canvas.css, §11.6)",
+              "derived": "seed.series.families.red.bright"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9843,
+              0.9216,
+              0.9059
+            ],
+            "hex": "#fbebe7"
+          },
+          "$description": "Red. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "color.family.red.text mixed into paper at seed.series.tint (0.09) in OKLab"
+            }
+          }
+        }
+      },
+      "amber": {
+        "text": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.4902,
+              0.2902,
+              0
+            ],
+            "hex": "#7d4a00"
+          },
+          "$description": "Amber. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks).",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "product",
+              "source": "the owner's canvas token sheet (uxy/taruu.canvas.css, §11.6)",
+              "derived": "seed.series.families.amber.text",
+              "reading": "reads 7.24:1 on paper, 7.36:1 on the raised surface, 6.29:1 on the ground, 5.69:1 on the well, 6.27:1 on its own tint; carries white words at 7.36:1"
+            }
+          }
+        },
+        "bright": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.7647,
+              0.5451,
+              0.3137
+            ],
+            "hex": "#c38b50"
+          },
+          "$description": "Amber. On the night panel: the family's bright band.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "derived",
+              "derived": "the text band's chroma and hue at seed.series.bands.bright (0.68), the chroma shrunk by 5% steps until the colour fits sRGB"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9451,
+              0.9255,
+              0.902
+            ],
+            "hex": "#f1ece6"
+          },
+          "$description": "Amber. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "color.family.amber.text mixed into paper at seed.series.tint (0.09) in OKLab"
+            }
+          }
+        }
+      },
+      "brown": {
+        "text": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.5294,
+              0.2667,
+              0.0627
+            ],
+            "hex": "#874410"
+          },
+          "$description": "Brown. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks).",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "product",
+              "source": "the owner's canvas token sheet (uxy/taruu.canvas.css, §11.6)",
+              "derived": "seed.series.families.brown.text",
+              "reading": "reads 7.20:1 on paper, 7.33:1 on the raised surface, 6.27:1 on the ground, 5.66:1 on the well, 6.27:1 on its own tint; carries white words at 7.33:1"
+            }
+          }
+        },
+        "bright": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.8039,
+              0.5176,
+              0.3373
+            ],
+            "hex": "#cd8456"
+          },
+          "$description": "Brown. On the night panel: the family's bright band.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "derived",
+              "derived": "the text band's chroma and hue at seed.series.bands.bright (0.68), the chroma shrunk by 5% steps until the colour fits sRGB"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9529,
+              0.9255,
+              0.902
+            ],
+            "hex": "#f3ece6"
+          },
+          "$description": "Brown. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "color.family.brown.text mixed into paper at seed.series.tint (0.09) in OKLab"
+            }
+          }
+        }
+      },
+      "green": {
+        "text": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.1569,
+              0.4196,
+              0.1451
+            ],
+            "hex": "#286b25"
+          },
+          "$description": "Green. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks).",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "product",
+              "source": "the owner's canvas token sheet (uxy/taruu.canvas.css, §11.6)",
+              "derived": "seed.series.families.green.text",
+              "reading": "reads 6.41:1 on paper, 6.52:1 on the raised surface, 5.57:1 on the ground, 5.04:1 on the well, 5.58:1 on its own tint; carries white words at 6.52:1"
+            }
+          }
+        },
+        "bright": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.4078,
+              0.6745,
+              0.3882
+            ],
+            "hex": "#68ac63"
+          },
+          "$description": "Green. On the night panel: the family's bright band.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "derived",
+              "derived": "the text band's chroma and hue at seed.series.bands.bright (0.68), the chroma shrunk by 5% steps until the colour fits sRGB"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9137,
+              0.9373,
+              0.9098
+            ],
+            "hex": "#e9efe8"
+          },
+          "$description": "Green. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "color.family.green.text mixed into paper at seed.series.tint (0.09) in OKLab"
+            }
+          }
+        }
+      },
+      "vote": {
+        "text": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0392,
+              0.4471,
+              0.3059
+            ],
+            "hex": "#0a724e"
+          },
+          "$description": "The vote's green, given on the dark panel only. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks).",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "derived",
+              "derived": "the bright band's chroma and hue at seed.series.bands.text (0.49), the chroma shrunk by 5% steps until the colour fits sRGB",
+              "reading": "reads 5.85:1 on paper, 5.95:1 on the raised surface, 5.09:1 on the ground, 4.60:1 on the well, 5.14:1 on its own tint; carries white words at 5.95:1"
+            }
+          }
+        },
+        "bright": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.098,
+              0.6902,
+              0.4784
+            ],
+            "hex": "#19b07a"
+          },
+          "$description": "The vote's green, given on the dark panel only. On the night panel: the family's bright band.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "product",
+              "source": "the owner's canvas token sheet (uxy/taruu.canvas.css, §11.6)",
+              "derived": "seed.series.families.vote.bright"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9137,
+              0.9412,
+              0.9216
+            ],
+            "hex": "#e9f0eb"
+          },
+          "$description": "The vote's green, given on the dark panel only. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "color.family.vote.text mixed into paper at seed.series.tint (0.09) in OKLab"
+            }
+          }
+        }
+      },
+      "teal": {
+        "text": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0392,
+              0.4196,
+              0.3686
+            ],
+            "hex": "#0a6b5e"
+          },
+          "$description": "Teal. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks).",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "product",
+              "source": "the owner's canvas token sheet (uxy/taruu.canvas.css, §11.6)",
+              "derived": "seed.series.families.teal.text",
+              "reading": "reads 6.30:1 on paper, 6.41:1 on the raised surface, 5.48:1 on the ground, 4.95:1 on the well, 5.49:1 on its own tint; carries white words at 6.41:1"
+            }
+          }
+        },
+        "bright": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.3451,
+              0.6627,
+              0.6039
+            ],
+            "hex": "#58a99a"
+          },
+          "$description": "Teal. On the night panel: the family's bright band.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "derived",
+              "derived": "the text band's chroma and hue at seed.series.bands.bright (0.68), the chroma shrunk by 5% steps until the colour fits sRGB"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9098,
+              0.9373,
+              0.9294
+            ],
+            "hex": "#e8efed"
+          },
+          "$description": "Teal. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "color.family.teal.text mixed into paper at seed.series.tint (0.09) in OKLab"
+            }
+          }
+        }
+      },
+      "blue": {
+        "text": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.1412,
+              0.349,
+              0.7216
+            ],
+            "hex": "#2459b8"
+          },
+          "$description": "Blue. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks).",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "product",
+              "source": "the owner's canvas token sheet (uxy/taruu.canvas.css, §11.6)",
+              "derived": "seed.series.families.blue.text",
+              "reading": "reads 6.46:1 on paper, 6.57:1 on the raised surface, 5.62:1 on the ground, 5.08:1 on the well, 5.63:1 on its own tint; carries white words at 6.57:1"
+            }
+          }
+        },
+        "bright": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.3647,
+              0.5882,
+              0.9804
+            ],
+            "hex": "#5d96fa"
+          },
+          "$description": "Blue. On the night panel: the family's bright band.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "derived",
+              "derived": "the text band's chroma and hue at seed.series.bands.bright (0.68), the chroma shrunk by 5% steps until the colour fits sRGB"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9098,
+              0.9333,
+              0.9686
+            ],
+            "hex": "#e8eef7"
+          },
+          "$description": "Blue. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "color.family.blue.text mixed into paper at seed.series.tint (0.09) in OKLab"
+            }
+          }
+        }
+      },
+      "purple": {
+        "text": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.4157,
+              0.2471,
+              0.7529
+            ],
+            "hex": "#6a3fc0"
+          },
+          "$description": "Purple. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks).",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "product",
+              "source": "the owner's canvas token sheet (uxy/taruu.canvas.css, §11.6)",
+              "derived": "seed.series.families.purple.text",
+              "reading": "reads 6.69:1 on paper, 6.81:1 on the raised surface, 5.82:1 on the ground, 5.26:1 on the well, 5.83:1 on its own tint; carries white words at 6.81:1"
+            }
+          }
+        },
+        "bright": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.6235,
+              0.4902,
+              0.9882
+            ],
+            "hex": "#9f7dfc"
+          },
+          "$description": "Purple. On the night panel: the family's bright band.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "derived",
+              "derived": "the text band's chroma and hue at seed.series.bands.bright (0.68), the chroma shrunk by 5% steps until the colour fits sRGB"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9333,
+              0.9255,
+              0.9725
+            ],
+            "hex": "#eeecf8"
+          },
+          "$description": "Purple. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "color.family.purple.text mixed into paper at seed.series.tint (0.09) in OKLab"
+            }
+          }
+        }
+      },
+      "magenta": {
+        "text": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.6588,
+              0.1843,
+              0.4431
+            ],
+            "hex": "#a82f71"
+          },
+          "$description": "Magenta. Words and marks of the family: its text band by day (words on paper, the raised surface and the ground; on the well large text and marks), its bright band by night (words on the night ground; on raised surfaces and tints large text and marks).",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "product",
+              "source": "the owner's canvas token sheet (uxy/taruu.canvas.css, §11.6)",
+              "derived": "seed.series.families.magenta.text",
+              "reading": "reads 6.23:1 on paper, 6.34:1 on the raised surface, 5.42:1 on the ground, 4.90:1 on the well, 5.46:1 on its own tint; carries white words at 6.34:1"
+            }
+          }
+        },
+        "bright": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.8902,
+              0.4,
+              0.6431
+            ],
+            "hex": "#e366a4"
+          },
+          "$description": "Magenta. On the night panel: the family's bright band.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "derived",
+              "derived": "the text band's chroma and hue at seed.series.bands.bright (0.68), the chroma shrunk by 5% steps until the colour fits sRGB"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9686,
+              0.9216,
+              0.9373
+            ],
+            "hex": "#f7ebef"
+          },
+          "$description": "Magenta. A ground of the family: a topic's or a chapter's panel. Opaque; promised on paper and white by day, on the night ground by night.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "color.family.magenta.text mixed into paper at seed.series.tint (0.09) in OKLab"
+            }
+          }
+        }
+      }
+    },
+    "neutral": {
+      "ink-4": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.6588,
+            0.6549,
+            0.6431
+          ],
+          "hex": "#a8a7a4"
+        },
+        "$description": "The sheet's ink-4: decorative marks; never text. A reference neutral for marks: never a solved ink.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "product",
+            "source": "the owner's canvas token sheet (uxy/taruu.canvas.css, §11.6)",
+            "derived": "seed.color.neutral.ink-4"
+          }
+        }
+      },
+      "line-strong": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.7451,
+            0.7333,
+            0.702
+          ],
+          "hex": "#bebbb3"
+        },
+        "$description": "The sheet's line-strong: strong rules, empty dots. A reference neutral for marks: never a solved ink.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "product",
+            "source": "the owner's canvas token sheet (uxy/taruu.canvas.css, §11.6)",
+            "derived": "seed.color.neutral.line-strong"
+          }
+        }
+      },
+      "line": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.8392,
+            0.8235,
+            0.7922
+          ],
+          "hex": "#d6d2ca"
+        },
+        "$description": "The sheet's line: rules and borders where they carry no meaning. A reference neutral for marks: never a solved ink.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "product",
+            "source": "the owner's canvas token sheet (uxy/taruu.canvas.css, §11.6)",
+            "derived": "seed.color.neutral.line"
+          }
+        }
+      },
+      "mist": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9412,
+            0.9333,
+            0.9216
+          ],
+          "hex": "#f0eeeb"
+        },
+        "$description": "The sheet's mist: text on night. A reference neutral for marks: never a solved ink.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "product",
+            "source": "the owner's canvas token sheet (uxy/taruu.canvas.css, §11.6)",
+            "derived": "seed.color.neutral.mist"
+          }
+        }
+      },
+      "night": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.149,
+            0.1451,
+            0.1216
+          ],
+          "hex": "#26251f"
+        },
+        "$description": "The sheet's night: dark panels. A reference neutral for marks: never a solved ink.",
+        "$extensions": {
+          "il.co.taruu.uxy": {
+            "reels": [],
+            "basis": "product",
+            "source": "the owner's canvas token sheet (uxy/taruu.canvas.css, §11.6)",
+            "derived": "seed.color.neutral.night"
+          }
+        }
+      }
+    },
+    "series": {
+      "1": {
+        "mark": {
+          "$type": "color",
+          "$value": "{color.family.red.text}",
+          "$description": "Deprecated: read color.family.red.* (series slot 1 answers for the red family until its consumers move). A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "39",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.red.text; beside slot 2 (blue) it reads 32.75 under normal vision, 24.92 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": "{color.family.red.tint}",
+          "$description": "Deprecated: read color.family.red.* (series slot 1 answers for the red family until its consumers move). Behind a lit chip or row of this series.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.red.tint; beside slot 2 (blue) it reads 32.75 under normal vision, 24.92 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "fill": {
+          "$type": "color",
+          "$value": "{color.family.red.text}",
+          "$description": "Deprecated: read color.family.red.* (series slot 1 answers for the red family until its consumers move). A fill of this series that carries words.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "17",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.red.text; beside slot 2 (blue) it reads 32.75 under normal vision, 24.92 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "on": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              1,
+              1,
+              1
+            ],
+            "hex": "#ffffff"
+          },
+          "$description": "Deprecated: read color.family.red.* (series slot 1 answers for the red family until its consumers move). Words on this series fill.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "the seed white if it reads >= contrast.text on #c4250f, else the ink: 5.80:1"
+            }
+          }
+        }
+      },
+      "2": {
+        "mark": {
+          "$type": "color",
+          "$value": "{color.family.blue.text}",
+          "$description": "Deprecated: read color.family.blue.* (series slot 2 answers for the blue family until its consumers move). A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "39",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.blue.text; beside slot 3 (purple) it reads 10.25 under normal vision, 1.22 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": "{color.family.blue.tint}",
+          "$description": "Deprecated: read color.family.blue.* (series slot 2 answers for the blue family until its consumers move). Behind a lit chip or row of this series.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.blue.tint; beside slot 3 (purple) it reads 10.25 under normal vision, 1.22 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "fill": {
+          "$type": "color",
+          "$value": "{color.family.blue.text}",
+          "$description": "Deprecated: read color.family.blue.* (series slot 2 answers for the blue family until its consumers move). A fill of this series that carries words.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "17",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.blue.text; beside slot 3 (purple) it reads 10.25 under normal vision, 1.22 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "on": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              1,
+              1,
+              1
+            ],
+            "hex": "#ffffff"
+          },
+          "$description": "Deprecated: read color.family.blue.* (series slot 2 answers for the blue family until its consumers move). Words on this series fill.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "the seed white if it reads >= contrast.text on #2459b8, else the ink: 6.57:1"
+            }
+          }
+        }
+      },
+      "3": {
+        "mark": {
+          "$type": "color",
+          "$value": "{color.family.purple.text}",
+          "$description": "Deprecated: read color.family.purple.* (series slot 3 answers for the purple family until its consumers move). A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "39",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.purple.text; beside slot 4 (teal) it reads 23.68 under normal vision, 16.84 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": "{color.family.purple.tint}",
+          "$description": "Deprecated: read color.family.purple.* (series slot 3 answers for the purple family until its consumers move). Behind a lit chip or row of this series.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.purple.tint; beside slot 4 (teal) it reads 23.68 under normal vision, 16.84 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "fill": {
+          "$type": "color",
+          "$value": "{color.family.purple.text}",
+          "$description": "Deprecated: read color.family.purple.* (series slot 3 answers for the purple family until its consumers move). A fill of this series that carries words.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "17",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.purple.text; beside slot 4 (teal) it reads 23.68 under normal vision, 16.84 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "on": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              1,
+              1,
+              1
+            ],
+            "hex": "#ffffff"
+          },
+          "$description": "Deprecated: read color.family.purple.* (series slot 3 answers for the purple family until its consumers move). Words on this series fill.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "the seed white if it reads >= contrast.text on #6a3fc0, else the ink: 6.81:1"
+            }
+          }
+        }
+      },
+      "4": {
+        "mark": {
+          "$type": "color",
+          "$value": "{color.family.teal.text}",
+          "$description": "Deprecated: read color.family.teal.* (series slot 4 answers for the teal family until its consumers move). A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "39",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.teal.text; beside slot 5 (amber) it reads 15.65 under normal vision, 10.30 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": "{color.family.teal.tint}",
+          "$description": "Deprecated: read color.family.teal.* (series slot 4 answers for the teal family until its consumers move). Behind a lit chip or row of this series.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.teal.tint; beside slot 5 (amber) it reads 15.65 under normal vision, 10.30 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "fill": {
+          "$type": "color",
+          "$value": "{color.family.teal.text}",
+          "$description": "Deprecated: read color.family.teal.* (series slot 4 answers for the teal family until its consumers move). A fill of this series that carries words.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "17",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.teal.text; beside slot 5 (amber) it reads 15.65 under normal vision, 10.30 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "on": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              1,
+              1,
+              1
+            ],
+            "hex": "#ffffff"
+          },
+          "$description": "Deprecated: read color.family.teal.* (series slot 4 answers for the teal family until its consumers move). Words on this series fill.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "the seed white if it reads >= contrast.text on #0a6b5e, else the ink: 6.41:1"
+            }
+          }
+        }
+      },
+      "5": {
+        "mark": {
+          "$type": "color",
+          "$value": "{color.family.amber.text}",
+          "$description": "Deprecated: read color.family.amber.* (series slot 5 answers for the amber family until its consumers move). A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "39",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.amber.text; beside slot 6 (magenta) it reads 18.03 under normal vision, 11.80 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": "{color.family.amber.tint}",
+          "$description": "Deprecated: read color.family.amber.* (series slot 5 answers for the amber family until its consumers move). Behind a lit chip or row of this series.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.amber.tint; beside slot 6 (magenta) it reads 18.03 under normal vision, 11.80 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "fill": {
+          "$type": "color",
+          "$value": "{color.family.amber.text}",
+          "$description": "Deprecated: read color.family.amber.* (series slot 5 answers for the amber family until its consumers move). A fill of this series that carries words.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "17",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.amber.text; beside slot 6 (magenta) it reads 18.03 under normal vision, 11.80 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "on": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              1,
+              1,
+              1
+            ],
+            "hex": "#ffffff"
+          },
+          "$description": "Deprecated: read color.family.amber.* (series slot 5 answers for the amber family until its consumers move). Words on this series fill.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "the seed white if it reads >= contrast.text on #7d4a00, else the ink: 7.36:1"
+            }
+          }
+        }
+      },
+      "6": {
+        "mark": {
+          "$type": "color",
+          "$value": "{color.family.magenta.text}",
+          "$description": "Deprecated: read color.family.magenta.* (series slot 6 answers for the magenta family until its consumers move). A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "39",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.magenta.text; beside slot 7 (green) it reads 28.67 under normal vision, 9.17 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": "{color.family.magenta.tint}",
+          "$description": "Deprecated: read color.family.magenta.* (series slot 6 answers for the magenta family until its consumers move). Behind a lit chip or row of this series.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.magenta.tint; beside slot 7 (green) it reads 28.67 under normal vision, 9.17 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "fill": {
+          "$type": "color",
+          "$value": "{color.family.magenta.text}",
+          "$description": "Deprecated: read color.family.magenta.* (series slot 6 answers for the magenta family until its consumers move). A fill of this series that carries words.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "17",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.magenta.text; beside slot 7 (green) it reads 28.67 under normal vision, 9.17 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "on": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              1,
+              1,
+              1
+            ],
+            "hex": "#ffffff"
+          },
+          "$description": "Deprecated: read color.family.magenta.* (series slot 6 answers for the magenta family until its consumers move). Words on this series fill.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "the seed white if it reads >= contrast.text on #a82f71, else the ink: 6.34:1"
+            }
+          }
+        }
+      },
+      "7": {
+        "mark": {
+          "$type": "color",
+          "$value": "{color.family.green.text}",
+          "$description": "Deprecated: read color.family.green.* (series slot 7 answers for the green family until its consumers move). A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "39",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.green.text; beside slot 8 (brown) it reads 16.58 under normal vision, 2.33 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": "{color.family.green.tint}",
+          "$description": "Deprecated: read color.family.green.* (series slot 7 answers for the green family until its consumers move). Behind a lit chip or row of this series.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.green.tint; beside slot 8 (brown) it reads 16.58 under normal vision, 2.33 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "fill": {
+          "$type": "color",
+          "$value": "{color.family.green.text}",
+          "$description": "Deprecated: read color.family.green.* (series slot 7 answers for the green family until its consumers move). A fill of this series that carries words.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "17",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.green.text; beside slot 8 (brown) it reads 16.58 under normal vision, 2.33 under protanopia or deuteranopia (reported, not gated: a chart where these touch names its marks in words)"
+            }
+          }
+        },
+        "on": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              1,
+              1,
+              1
+            ],
+            "hex": "#ffffff"
+          },
+          "$description": "Deprecated: read color.family.green.* (series slot 7 answers for the green family until its consumers move). Words on this series fill.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "the seed white if it reads >= contrast.text on #286b25, else the ink: 6.52:1"
+            }
+          }
+        }
+      },
+      "8": {
+        "mark": {
+          "$type": "color",
+          "$value": "{color.family.brown.text}",
+          "$description": "Deprecated: read color.family.brown.* (series slot 8 answers for the brown family until its consumers move). A categorical series: the mark that tells one entity from the others in a chart, a strip or a legend. Never text: its values and labels keep the text inks.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "39",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.brown.text"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": "{color.family.brown.tint}",
+          "$description": "Deprecated: read color.family.brown.* (series slot 8 answers for the brown family until its consumers move). Behind a lit chip or row of this series.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.brown.tint"
+            }
+          }
+        },
+        "fill": {
+          "$type": "color",
+          "$value": "{color.family.brown.text}",
+          "$description": "Deprecated: read color.family.brown.* (series slot 8 answers for the brown family until its consumers move). A fill of this series that carries words.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "17",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.family.brown.text"
+            }
+          }
+        },
+        "on": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [
+              1,
+              1,
+              1
+            ],
+            "hex": "#ffffff"
+          },
+          "$description": "Deprecated: read color.family.brown.* (series slot 8 answers for the brown family until its consumers move). Words on this series fill.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "the seed white if it reads >= contrast.text on #874410, else the ink: 7.33:1"
+            }
+          }
+        }
+      }
+    },
     "focus": {
       "$type": "color",
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.7216,
-          0,
-          0
+          0.1451,
+          0.3882,
+          0.9216
         ],
-        "hex": "#b80000"
+        "hex": "#2563eb"
       },
       "$description": "The focus ring: >= contrast.nonText on every surface (WCAG 2.4.13).",
       "$extensions": {
         "il.co.taruu.uxy": {
-          "reels": [],
-          "basis": "standard",
-          "derived": "= color.action.primary.ink"
+          "reels": [
+            "03"
+          ],
+          "basis": "derived",
+          "derived": "seed.color.info, nearest lightness reading >= contrast.nonText on every surface"
+        }
+      }
+    },
+    "link": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.0667,
+          0.302,
+          0.8314
+        ],
+        "hex": "#114dd4"
+      },
+      "$description": "Links: words that go somewhere, in the info hue.",
+      "$extensions": {
+        "il.co.taruu.uxy": {
+          "reels": [
+            "03",
+            "43"
+          ],
+          "basis": "derived",
+          "derived": "seed.color.info, nearest lightness reading >= contrast.text on every ground, tinted grounds included"
         }
       }
     },
@@ -2210,6 +3806,306 @@
             "reels": [],
             "basis": "house",
             "source": "Beneath surface-depth.md, imagery outline"
+          }
+        }
+      }
+    },
+    "vote": {
+      "for": {
+        "ink": {
+          "$type": "color",
+          "$value": "{color.family.vote.text}",
+          "$description": "A vote for; a score that rises. As text, where its family reads as words (color.family.vote.text).",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "22",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "seed.series.families meaning for: the vote family"
+            }
+          }
+        },
+        "mark": {
+          "$type": "color",
+          "$value": "{color.family.vote.text}",
+          "$description": "A vote for; a score that rises. As a mark: with its sign or label, never colour alone.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "22",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "seed.series.families meaning for: the vote family"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": "{color.family.vote.tint}",
+          "$description": "A vote for; a score that rises. Behind it, as a ground.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "seed.series.families meaning for: the vote family"
+            }
+          }
+        }
+      },
+      "against": {
+        "ink": {
+          "$type": "color",
+          "$value": "{color.family.red.text}",
+          "$description": "A vote against; a score that falls. As text, where its family reads as words (color.family.red.text).",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "22",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "seed.series.families meaning against: the red family"
+            }
+          }
+        },
+        "mark": {
+          "$type": "color",
+          "$value": "{color.family.red.text}",
+          "$description": "A vote against; a score that falls. As a mark: with its sign or label, never colour alone.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "22",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "seed.series.families meaning against: the red family"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": "{color.family.red.tint}",
+          "$description": "A vote against; a score that falls. Behind it, as a ground.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "seed.series.families meaning against: the red family"
+            }
+          }
+        }
+      },
+      "abstain": {
+        "ink": {
+          "$type": "color",
+          "$value": "{color.text.secondary}",
+          "$description": "An abstention, as text: no hue.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "derived",
+              "derived": "= color.text.secondary"
+            }
+          }
+        },
+        "mark": {
+          "$type": "color",
+          "$value": "{color.text.quiet}",
+          "$description": "An abstention as a mark: no hue, >= contrast.large on every ground.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "derived",
+              "derived": "= color.text.quiet"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": "{color.surface.ground}",
+          "$description": "Behind an abstention: the ground, no hue.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "derived",
+              "derived": "= color.surface.ground"
+            }
+          }
+        }
+      }
+    },
+    "status": {
+      "good": {
+        "ink": {
+          "$type": "color",
+          "$value": "{color.vote.for.ink}",
+          "$description": "A good grade: a vote for.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "22",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.vote.for.ink"
+            }
+          }
+        },
+        "mark": {
+          "$type": "color",
+          "$value": "{color.vote.for.mark}",
+          "$description": "A good grade: a vote for.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "22",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.vote.for.mark"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": "{color.vote.for.tint}",
+          "$description": "A good grade: a vote for.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "22",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.vote.for.tint"
+            }
+          }
+        }
+      },
+      "bad": {
+        "ink": {
+          "$type": "color",
+          "$value": "{color.vote.against.ink}",
+          "$description": "A bad grade: a vote against.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "22",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.vote.against.ink"
+            }
+          }
+        },
+        "mark": {
+          "$type": "color",
+          "$value": "{color.vote.against.mark}",
+          "$description": "A bad grade: a vote against.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "22",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.vote.against.mark"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": "{color.vote.against.tint}",
+          "$description": "A bad grade: a vote against.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "22",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "= color.vote.against.tint"
+            }
+          }
+        }
+      },
+      "mid": {
+        "ink": {
+          "$type": "color",
+          "$value": "{color.family.amber.text}",
+          "$description": "A grade in the middle band. As text, where its family reads as words (color.family.amber.text).",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "22",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "seed.series.families meaning mid: the amber family"
+            }
+          }
+        },
+        "mark": {
+          "$type": "color",
+          "$value": "{color.family.amber.text}",
+          "$description": "A grade in the middle band. As a mark: with its sign or label, never colour alone.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "22",
+                "43"
+              ],
+              "basis": "derived",
+              "derived": "seed.series.families meaning mid: the amber family"
+            }
+          }
+        },
+        "tint": {
+          "$type": "color",
+          "$value": "{color.family.amber.tint}",
+          "$description": "A grade in the middle band. Behind it, as a ground.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [
+                "26"
+              ],
+              "basis": "derived",
+              "derived": "seed.series.families meaning mid: the amber family"
+            }
+          }
+        }
+      },
+      "neutral": {
+        "mark": {
+          "$type": "color",
+          "$value": "{color.line.strong}",
+          "$description": "A scale's midpoint as a mark: no hue.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "derived",
+              "derived": "= color.line.strong"
+            }
+          }
+        },
+        "ink": {
+          "$type": "color",
+          "$value": "{color.text.secondary}",
+          "$description": "A scale's midpoint as text: no hue.",
+          "$extensions": {
+            "il.co.taruu.uxy": {
+              "reels": [],
+              "basis": "derived",
+              "derived": "= color.text.secondary"
+            }
           }
         }
       }

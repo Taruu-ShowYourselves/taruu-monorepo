@@ -1,6 +1,7 @@
 /** Fluid type and the nested radius (§3). The role and step tables live in the seed. */
 import { CSS_PX_PER_REM } from './constants.ts';
-import type { Seed } from './seed.ts';
+import { err, ok, type Result } from './result.ts';
+import type { AnchoredType, Seed } from './seed.ts';
 
 export interface FluidSize {
   readonly min: number;
@@ -37,6 +38,136 @@ export const trackingOf = (s: Seed, step: number): number =>
   isHeading(s, step)
     ? lerp(s.type.trackingHeadingFrom, s.type.trackingHeadingTo, headingShare(s, step))
     : 0;
+
+/**
+ * Python's round(x, places) for x >= 0: the nearest `places`-decimal of x's exact binary value,
+ * an exact tie to the even digit. The canvas sheet's generator rounds its sizes so.
+ */
+export const roundDecimal = (x: number, places: number): number => {
+  const exact = x.toFixed(100);
+  const [whole = '0', frac = ''] = exact.split('.');
+  const tie = /^50*$/.test(frac.slice(places));
+  const kept = places > 0 ? frac.slice(0, places) : whole;
+  return tie && Number(kept.slice(-1)) % 2 === 0
+    ? Number(`${whole}.${frac.slice(0, places)}`)
+    : Number(x.toFixed(places));
+};
+
+/** One type role as derive emits it: both endpoints (rem), its leading and its tracking (em). */
+export interface TypeLevel {
+  readonly role: string;
+  readonly size: FluidSize;
+  readonly heading: boolean;
+  readonly leading: number;
+  readonly tracking: number;
+  /** The rule that sized it, for its provenance. */
+  readonly rule: string;
+  /** Its step on the scale: base × ratio^step (house), or on the fill's ratio from its lower anchor. */
+  readonly step: number | null;
+}
+
+const px = (rem: number): number => rem * CSS_PX_PER_REM;
+const rem = (pixels: number): number => round(pixels / CSS_PX_PER_REM);
+
+/** Every role in the house mode: base × ratio^step at each endpoint; leading and tracking by step. */
+const houseLevels = (s: Seed): readonly TypeLevel[] =>
+  s.type.roles.map(([role, step]) => ({
+    role,
+    size: fluidSize(s, step),
+    heading: isHeading(s, step),
+    leading: s.type.leading[role] ?? leadingOf(s, step),
+    tracking: s.type.track[role] ?? trackingOf(s, step),
+    rule: 'base * ratio^step at each endpoint, never under seed.type.floor',
+    step,
+  }));
+
+interface Sized {
+  readonly role: string;
+  readonly desktop: number;
+  readonly step: number | null;
+  readonly kind: 'anchor' | 'fill' | 'beyond';
+}
+
+/**
+ * The anchored mode (docs/DESIGN_TOKENS.md §11.6): the anchors as given at the wide endpoint; the
+ * fill between its two end anchors one ratio, (upper ÷ lower)^(1/steps), each level rounded to
+ * 0.1 px; levels beyond on the same ratio; the narrow endpoint each wide size, as rounded, times
+ * the phone's body over the body, rounded to 0.1 px, never under the floor. Headings are the
+ * fill's levels above its lower anchor and the levels beyond; their leading and tracking run as the
+ * house's do, from the first heading to the largest, unless the seed names a role's own.
+ */
+const anchoredLevels = (s: Seed, a: AnchoredType): Result<readonly TypeLevel[]> => {
+  const given = new Map(a.anchors);
+  const [lower, lowStep] = a.fill[0] as readonly [string, number];
+  const [upper, highStep] = a.fill[a.fill.length - 1] as readonly [string, number];
+  const low = given.get(lower) as number;
+  const ratio = ((given.get(upper) as number) / low) ** (1 / (highStep - lowStep));
+  const at = (step: number): number => roundDecimal(low * ratio ** (step - lowStep), 1);
+  const body = given.get('body');
+  if (body === undefined) return err('seed.type.anchors: the phone scales from the body; no body');
+  const sized: readonly Sized[] = [
+    ...a.anchors.map(([role, desktop]) => ({
+      role,
+      desktop,
+      step: a.fill.find(([r]) => r === role)?.[1] ?? null,
+      kind: 'anchor' as const,
+    })),
+    ...a.fill
+      .slice(1, -1)
+      .map(([role, step]) => ({ role, desktop: at(step), step, kind: 'fill' as const })),
+    ...a.beyond.map(([role, steps]) => ({
+      role,
+      desktop: at(highStep + steps),
+      step: highStep + steps,
+      kind: 'beyond' as const,
+    })),
+  ].sort((x, y) => x.desktop - y.desktop);
+  const flat = sized.filter((x, i) => i > 0 && x.desktop <= (sized[i - 1] as Sized).desktop);
+  if (flat.length > 0)
+    return err(`seed.type: ${flat.map((x) => x.role).join(', ')} not larger than the role below`);
+  const factor = a.phoneBody / body;
+  const floor = px(s.type.floor);
+  const firstHeading = (a.fill[1] as readonly [string, number])[1];
+  const headings = sized.filter(
+    (x) => x.step !== null && x.step >= firstHeading && x.role !== lower
+  );
+  const lastStep = Math.max(...headings.map((x) => x.step as number));
+  const share = (step: number): number =>
+    lastStep === firstHeading ? 1 : (step - firstHeading) / (lastStep - firstHeading);
+  const rules: Readonly<Record<Sized['kind'], string>> = {
+    anchor: "the owner's size at the wide endpoint (seed.type.anchors)",
+    fill: `lower anchor * (upper / lower)^(step / steps), ratio ${ratio.toFixed(4)}, rounded to 0.1 px`,
+    beyond: `the fill's ratio ${ratio.toFixed(4)} past its upper anchor, rounded to 0.1 px`,
+  };
+  return ok(
+    sized.map((x) => {
+      const heading = headings.includes(x);
+      const t = heading ? share(x.step as number) : 0;
+      return {
+        role: x.role,
+        size: {
+          min: rem(Math.max(floor, roundDecimal(x.desktop * factor, 1))),
+          max: rem(x.desktop),
+        },
+        heading,
+        leading:
+          s.type.leading[x.role] ??
+          (heading
+            ? lerp(s.type.leadingHeadingFrom, s.type.leadingHeadingTo, t)
+            : s.type.leadingText),
+        tracking:
+          s.type.track[x.role] ??
+          (heading ? lerp(s.type.trackingHeadingFrom, s.type.trackingHeadingTo, t) : 0),
+        rule: `${rules[x.kind]}; the narrow endpoint that size * seed.type.phone / body, rounded to 0.1 px, never under seed.type.floor`,
+        step: x.step,
+      };
+    })
+  );
+};
+
+/** The type scale a seed derives, in either mode, smallest role first. */
+export const typeLevels = (s: Seed): Result<readonly TypeLevel[]> =>
+  s.type.anchored ? anchoredLevels(s, s.type.anchored) : ok(houseLevels(s));
 
 /**
  * CSS clamp() between the endpoints over the fluid viewport (Utopia). The vw term is exact
