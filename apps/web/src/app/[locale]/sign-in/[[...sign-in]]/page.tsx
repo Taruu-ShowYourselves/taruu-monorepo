@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { SIGN_IN_COPY } from '@sync/civic/press/ActAuth.copy';
 import { useAuth } from '@/providers/AuthProvider';
 import { safeRedirect } from '@/lib/safeRedirect';
+import { takeReturn } from '@/lib/auth/postAuthReturn';
 import type { Locale } from '@/lib/i18n';
 import { localePrefix } from '@/lib/i18n';
 import { MembershipDesk } from './MembershipDesk';
@@ -19,14 +20,18 @@ export default function SignInPage() {
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
 
+  // The Google callback lands on this screen with its code; that round trip ends in
+  // AuthProvider, which sends the reader on (lib/auth/postAuthReturn). This screen moves
+  // only a reader who opened it already signed in, so the two never race.
+  const [isCallback] = useState(() => searchParams.has('code'));
+
   // Redirect if already authenticated
   useEffect(() => {
-    if (isAuthenticated && !isLoading) {
-      // Never push an unvalidated query param: an absolute URL here is an
-      // open redirect off the back of a successful sign-in.
-      router.push(safeRedirect(searchParams.get('redirect'), '/dashboard'));
-    }
-  }, [isAuthenticated, isLoading, router, searchParams]);
+    if (isCallback || !isAuthenticated || isLoading) return;
+    // Never push an unvalidated query param: an absolute URL here is an
+    // open redirect off the back of a successful sign-in.
+    router.push(safeRedirect(searchParams.get('redirect'), takeReturn('/dashboard')));
+  }, [isAuthenticated, isCallback, isLoading, router, searchParams]);
 
   // The OAuth redirect unloads the page mid-"connecting"; a bfcache restore
   // (back button) would otherwise revive it with the CTA stuck disabled.
@@ -55,7 +60,9 @@ export default function SignInPage() {
     // state the tap appears to do nothing and invites a second click.
     setError(null);
     setConnecting(true);
-    signInWithGoogle();
+    // The page's `redirect` survives the round trip only as a parked return.
+    const redirect = searchParams.get('redirect');
+    void signInWithGoogle(redirect === null ? undefined : safeRedirect(redirect, '/dashboard'));
   };
 
   return (

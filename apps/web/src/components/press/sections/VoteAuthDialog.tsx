@@ -13,6 +13,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { NewsButton } from '@/components/press/NewsButton';
 import { GoogleMark } from '@/components/uikit/google-mark';
 import { useAuth } from '@/providers/AuthProvider';
+import { parkReturn as parkSignInReturn } from '@/lib/auth/postAuthReturn';
 import { useLockPageScroll } from '@/hooks';
 import { localePrefix, type Locale } from '@/lib/i18n';
 import { voteReturnPath } from './voteAuthReturn';
@@ -20,9 +21,6 @@ import type { VoteAuthRequest } from './DeskTopicRow';
 import type { SwipeIntent } from './voteSwipe';
 import styles from './VoteAuthDialog.module.css';
 import { usePortalContainer } from '@/components/site-diffusion/SiteDiffusionContext';
-
-/** OAuth drops arbitrary query parameters, so the target is parked client-side. */
-const RETURN_KEY = 'taruu.post_auth_redirect';
 
 interface GateCopy {
   kicker: string;
@@ -113,34 +111,33 @@ export function VoteAuthDialog({ request, onClose, locale }: VoteAuthDialogProps
   const { signInWithGoogle, isLoading } = useAuth();
   useLockPageScroll(request !== null);
 
-  /** Park the return target for the OAuth callback to consume. */
-  const parkReturn = useCallback(() => {
-    if (!request) return;
-    try {
-      const target = voteReturnPath(
-        {
-          intent: request.intent,
-          voteId: request.topic.id,
-          optionId: request.optionId,
-          currentPath: `${window.location.pathname}${window.location.search}`,
-        },
-        locale
-      );
-      sessionStorage.setItem(RETURN_KEY, target);
-    } catch {
-      /* Storage unavailable - the reader simply lands on their dashboard. */
-    }
-  }, [request, locale]);
+  /** Where the reader lands once the sign-in is over: this ballot, the answer carried. */
+  const returnTarget = useCallback(
+    (): string | undefined =>
+      request
+        ? voteReturnPath(
+            {
+              intent: request.intent,
+              voteId: request.topic.id,
+              optionId: request.optionId,
+              currentPath: `${window.location.pathname}${window.location.search}`,
+            },
+            locale
+          )
+        : undefined,
+    [request, locale]
+  );
 
   const handleSignIn = useCallback(() => {
-    parkReturn();
-    signInWithGoogle();
-  }, [parkReturn, signInWithGoogle]);
+    void signInWithGoogle(returnTarget());
+  }, [returnTarget, signInWithGoogle]);
 
   const handleSignUp = useCallback(() => {
-    parkReturn();
+    // The sign-up page starts its own round trip; the target waits parked for its callback.
+    const target = returnTarget();
+    if (target !== undefined) parkSignInReturn(target);
     router.push(`${localePrefix(locale)}/sign-up`);
-  }, [parkReturn, router, locale]);
+  }, [returnTarget, router, locale]);
 
   const intent = request?.intent ?? null;
 

@@ -25,6 +25,7 @@ import { Tile } from '@/components/press/bento/Tile';
 import { Action, Cta, Lede, Tag, Title, TitleSm, ctaClass } from '@/components/press/bento/type';
 import { useAuthStore } from '@/stores/authStore';
 import { localePath, type Locale } from '@/lib/i18n';
+import { takeReturn } from '@/lib/auth/postAuthReturn';
 import act from '@/components/press/act/Act.module.css';
 import styles from './page.module.css';
 
@@ -71,7 +72,7 @@ export default function ChallengePage() {
       if (response.ok && data.success) {
         setTokens(data.accessToken, data.refreshToken, data.expiresAt);
         if (data.user) setUser(data.user);
-        router.push(localePath(locale, '/dashboard'));
+        router.push(takeReturn(localePath(locale, '/dashboard')));
         return;
       }
 

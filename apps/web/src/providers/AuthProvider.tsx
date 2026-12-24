@@ -1,5 +1,6 @@
 'use client';
 
+import { parkReturn, takeReturn } from '@/lib/auth/postAuthReturn';
 import {
   createContext,
   useContext,
@@ -9,7 +10,6 @@ import {
   type ReactNode,
 } from 'react';
 import { useRouter } from 'next/navigation';
-import { safeRedirect } from '@/lib/safeRedirect';
 import { useAuthStore } from '@/stores/authStore';
 import type { UserProfile } from '@sync/shared';
 
@@ -19,7 +19,8 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   user: UserProfile | null;
-  signInWithGoogle: () => Promise<void>;
+  /** Starts the Google round trip; `returnTo` is where the reader lands once it is over. */
+  signInWithGoogle: (returnTo?: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshSession: () => Promise<void>;
 }
@@ -98,7 +99,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
   // exchanges the code. The redirect target must be an app page: the API
   // route only accepts POST, so pointing the provider redirect at it 405s
   // forever.
-  const signInWithGoogle = useCallback(async () => {
+  const signInWithGoogle = useCallback(async (returnTo?: string) => {
+    // OAuth drops arbitrary query parameters: this is the one place a sign-in parks its return
+    // (lib/auth/postAuthReturn), and the callback, onboarding or the challenge takes it.
+    if (returnTo !== undefined) parkReturn(returnTo);
     try {
       const response = await fetch('/api/auth/google/start', {
         method: 'POST',
@@ -219,16 +223,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
             // is therefore saved client-side by the initiating flow and only
             // consumed after the callback, via the same open-redirect guard as
             // the sign-in screen. New members still need onboarding first.
-            const pilotReturn = safeRedirect(
-              sessionStorage.getItem('taruu.post_auth_redirect'),
-              '/dashboard'
-            );
-            if (data.isNewUser) {
-              router.push('/onboarding');
-            } else {
-              sessionStorage.removeItem('taruu.post_auth_redirect');
-              router.push(pilotReturn);
-            }
+            // Onboarding takes the parked target once the profile is saved.
+            router.push(data.isNewUser ? '/onboarding' : takeReturn('/dashboard'));
           } else {
             const errorData = await response.json();
             router.push('/sign-in?error=' + (errorData.error || 'auth_failed'));

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { SIGN_UP_COPY } from '@sync/civic/press/ActAuth.copy';
 import { useAuth } from '@/providers/AuthProvider';
+import { safeRedirect } from '@/lib/safeRedirect';
 import type { Locale } from '@/lib/i18n';
 import { localePrefix } from '@/lib/i18n';
 import { MembershipDesk } from '../../sign-in/[[...sign-in]]/MembershipDesk';
@@ -52,7 +53,9 @@ export default function SignUpPage() {
     // state the tap appears to do nothing and invites a second click.
     setError(null);
     setConnecting(true);
-    signInWithGoogle();
+    // The page's `redirect` survives the round trip only as a parked return.
+    const redirect = searchParams.get('redirect');
+    void signInWithGoogle(redirect === null ? undefined : safeRedirect(redirect, '/dashboard'));
   };
 
   return (

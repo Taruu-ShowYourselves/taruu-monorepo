@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { safeRedirect } from '@/lib/safeRedirect';
+import { takeReturn } from '@/lib/auth/postAuthReturn';
 import { useAuth } from '@/providers/AuthProvider';
 import { useReducedMotion } from '@/hooks';
 import { NewsButton } from '@/components/press/NewsButton';
@@ -101,12 +101,7 @@ export default function OnboardingPage() {
       // state, so it plays only once the profile is actually saved.
       chime('fanfare');
 
-      const postAuth = safeRedirect(
-        sessionStorage.getItem('taruu.post_auth_redirect'),
-        '/dashboard'
-      );
-      sessionStorage.removeItem('taruu.post_auth_redirect');
-      router.push(postAuth);
+      router.push(takeReturn('/dashboard'));
     } catch (error) {
       console.error('Error saving profile:', error);
     } finally {
