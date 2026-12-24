@@ -1,0 +1,35 @@
+/*
+ * The listening section (docs/HOME_CANVAS_BUILD.md §4.3; boards Listen-D → Listen-B): a claims
+ * band (Band.module.css: its paper ground to the page's edges, its gutter), whose frame sets its
+ * own block padding, since a frame the scroll holds carries its padding with it. The section is
+ * the `listen` container its stage lays itself out by (ListenStage.module.css). Uxy tokens only.
+ */
+
+/* Over the band's grid and block padding (`section` outranks the band's class alone). */
+section.section {
+  display: block;
+  padding-block: 0;
+  container: listen / inline-size;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--uxy-space-6);
+  max-inline-size: calc(var(--uxy-layout-measure-text) * 1ch);
+}
+
+.heard {
+  margin: 0;
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-body);
+  color: var(--uxy-color-text-secondary);
+}
+
+/* Nothing measured to draw: the headline, what the ledger says, the door. */
+.still {
+  display: grid;
+  justify-items: start;
+  gap: var(--uxy-space-8);
+  padding-block: calc(var(--uxy-space-16) * 1.5);
+}

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { KNESSET_SCOPE, KNESSET_SEATS } from '@sync/shared';
 import { DEMO_DESK, deskTickAt } from '@sync/civic/living-consensus/demo-desk';
-import { deskSourceOf, demoDeskBallots, recordDeskBallot, scopeOf } from './vote-desk';
+import {
+  deskSourceOf,
+  demoDeskBallots,
+  recordDeskBallot,
+  runComplete,
+  scopeOf,
+} from './vote-desk';
 
 describe('deskSourceOf (docs/HOME_VOTE_DESK.md §5)', () => {
   it('lets the query flag win', () => {
@@ -51,5 +57,23 @@ describe('the desk ballots', () => {
     });
     expect(ballot.chamber).toEqual({ kind: 'hundred', seats: 100 });
     expect(ballot.brief).toBeNull();
+  });
+});
+
+describe('runComplete (docs/UI_DELIGHT.md §5.4)', () => {
+  const given = (answers: Record<string, boolean>) => (id: string) => answers[id] === true;
+
+  it('ends a run when every ballot holds a given answer', () => {
+    expect(runComplete(['a', 'b', 'c'], given({ a: true, b: true, c: true }))).toBe(true);
+  });
+
+  it('keeps a run open while any answer is missing or not yet given', () => {
+    expect(runComplete(['a', 'b', 'c'], given({ a: true, c: true }))).toBe(false);
+    expect(runComplete(['a', 'b'], given({ a: true, b: false }))).toBe(false);
+  });
+
+  it('gives a single ballot or none no end of its own', () => {
+    expect(runComplete(['a'], given({ a: true }))).toBe(false);
+    expect(runComplete([], given({}))).toBe(false);
   });
 });

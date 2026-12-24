@@ -14,8 +14,9 @@ population; dummy data so the page reads live.
 
 Owner direction (2026-12-16): a dark hero at the top of the home with the two
 hemicycles, Knesset and municipal, the house's own opening words, the support
-trend and the votes coming in. The hemicycles, the trend and the feed stay on
-the desk's ground as well; the hero shows them in its own composition. Its
+trend and the votes coming in. The hemicycles, the trend and the feed are
+chapters of the desk's briefing as well; the hero shows them in its own
+composition. Its
 chambers print the leading open ballots, live, their split open.
 
 ## 1. Problem class
@@ -31,11 +32,11 @@ population, not a layout per ballot.
 
 The hero is the home's first screen; its action lands on the desk's question.
 The desk is one screen of its own: at 1440×900, from its question's landing,
-the ballot, its keys and the ground's three panels print without scrolling;
-on a phone the ballot and its keys fill that screen and the ground follows.
+the title row, the ballot, its keys and its neighbours print without
+scrolling; on a phone the ballot and its keys fill that screen.
 
 ```
-┌ quiet bar: wordmark ··························· menu · EN · sign in ┐
+┌ quiet bar: wordmark ························· menu · lang · sign in ┐
 │ ▓ hero (ink): the reminder · two leading chambers · votes coming in  │
 │ [כנסת ישראל | הרשויות המקומיות]          ● 110,529 קולות היום  הדגמה │
 │ ┌far┐ ┌back┐ ┌ ballot ───────────────────┐ ┌ahead┐ ┌far┐            │
@@ -44,14 +45,22 @@ on a phone the ballot and its keys fill that screen and the ground follows.
 │ │   │ │    │ │ brief (2 lines max)       │ │     │ │   │            │
 │ │   │ │    │ │ [ בעד ] [ נגד ] [נמנע]     │ │     │ │   │            │
 │▓└───┘▓└────┘▓│ answered · next →         │▓└─────┘▓└───┘▓▓▓▓▓▓▓▓▓▓▓▓│
-│▓ chamber: public | Knesset  │ who votes what │ trend / arrivals     ▓│
-│▓ legend: public  knesset    │ rows by group  │ (4 newest)           ▓│
+│▓ chamber: public | Knesset            │ trend / arrivals (4 newest) ▓│
+│▓ legend: public  knesset              │                             ▓│
+│▓ ────────────────────────────────────────────────────────────────── ▓│
+│▓ who votes what  [tabs]   map + towns, or rows by group in two runs ▓│
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
 - **Chrome.** Every page prints the quiet chrome (owner direction
   2026-12-15): the bar is one line - the app icon, the menu, the language and
-  the way in - at every width; there is no ticker; the colophon is one
+  the way in - at every width. The menu is six doors and no headings: the
+  primary row (the feed, the civic mandate, the Knesset), a hairline, then
+  every open ballot, the agenda and how it works; what is explanatory,
+  financial, institutional or legal is the colophon's or a door on its own
+  page, not the menu's. The language is the globe glyph in the tap square,
+  named for screen readers by the other edition in its own language
+  (English, עברית). There is no ticker; the colophon is one
   compact band (mark and tagline, three link columns, a one-line subscribe
   ask, and under a hairline the legal line, contact, founders' group and
   accounts). Every control in the chrome is one family: the tap height, a
@@ -183,10 +192,27 @@ on a phone the ballot and its keys fill that screen and the ground follows.
   moves no focus. A drag never presses what it ends on, and the next press
   is a press. Reduced motion lands every move at once. The demo prints
   twelve ballots in each scope.
-- **Ground.** Ink, rising behind the spotlight's lower part: the public
-  apportioned into the chamber beside how the chamber voted, with a legend
-  table of both; the cuts; the trend over the newest arrivals (printed only
-  where the source has them).
+- **Under the desk, the briefing.** Under the carousel and its pager, a dark
+  strip, then the ballot's briefing (docs/HOME_CANVAS_BUILD.md §4.2);
+  scrolling on merges the two, the liquid merge. The card's cue scrolls to it.
+  The briefing: its header (where, the stage, the question, the count, the
+  close), then its chapters, each a typed, sourced record built by
+  `ballotChapters()` (`briefing/chapters.ts`); a chapter with no record does
+  not print, and a ballot with none shows no cue.
+  The desk's figures are chapters of it, so none prints twice:
+  - *Results*: the public apportioned into the chamber beside how the chamber
+    voted, with a legend table of both; the two chambers share rows (a
+    subgrid), both hemicycles on one baseline, both captions from one line.
+    The split stays veiled until the visitor answers.
+  - *Right now*: the trend over the newest arrivals and this ballot's own
+    arrivals, printed only where the source has them.
+  - *Map*: for a national ballot, votes by town and the cuts, who votes what,
+    their tabs beside their title; the towns start at the map's top, so
+    switching cuts never moves the rows. For a municipal ballot, its town
+    among the towns with an open ballot on the desk.
+  - *Editorial* (in brief, history, impact, proposers): the record
+    `living-consensus/ballot-briefing.ts`; the demo ballots carry it, stamped
+    as demonstration, and a record ballot prints it once its read exists.
 - **Location.** For a national ballot the cuts open on the map: Israel's
   outline (`@sync/civic/press/israel-map`, the same projection and town
   centroids as the live map) with a dot per town - its area the town's
@@ -202,12 +228,12 @@ on a phone the ballot and its keys fill that screen and the ground follows.
   visitor's recorded answer; "next" is the desk's one filled action.
 - RTL throughout; the hemicycle fills from the start side in print order:
   for, abstain, against.
-- **The ground opens.** As the ground comes into view it opens from the
-  inset panel to the page's edges, its corners squaring, an ink field under
-  the spotlight that ends at the ground's own foot. The ground's ink spreads
-  past its box and a clip decides how much shows, so the page never widens;
-  the scroll drives the opening where the browser supports scroll-driven
-  animation and motion is welcome, and elsewhere the ground prints open.
+- **The briefing's folder.** Chapter tabs stand on the inline side, the open
+  tab merging into the folder, once the briefing is 64rem wide; narrower they
+  are one sticky strip. A closed tab wears its chapter's series fill and on,
+  the open tab and the folder its tint (`briefing/chapter-series.ts`). "הבא:
+  X" and a full-report view close it. With motion reduced the desk and the
+  briefing stand merged.
 - **The row holds still.** The row's height is reserved, never driven by a
   card: a hidden sizer is a ballot at the ballot's slot width with its
   question and brief at their full clamps, so every ballot fits it and
@@ -238,13 +264,12 @@ on a phone the ballot and its keys fill that screen and the ground follows.
   `--uxy-motion-duration-scene`, read from the page, so the reduced set
   (which zeroes it) lands at once. A card becomes live only when the row
   comes to rest on it: then its ballot takes the keys, the question's
-  heading and the spoken answer, the ground and the focus stage follow it,
+  heading and the spoken answer, the briefing and its focus stage follow it,
   and a ballot reached by a press, a key or "next" takes focus at its
   question; a focus left inside the outgoing ballot goes to the new one's
   question. Every other face is display (inert, hidden from the reader).
-- **The live figure in the bar.** The desk's figure - today's votes, the
-  demo's mark - prints in the quiet bar beside the app icon (`BarSlot`: the
-  chrome holds the slot, the bar mounts it, the desk fills it), and the
+- **The live figure.** The day's figure - today's votes, the demo's mark -
+  heads the hero's leading-ballots board (HOME_CANVAS_BUILD §4.0), and the
   desk's top line is the scope switch alone. The figure's spoken summary
   stays with the desk.
 - **The country's evidence.** Between the desk and the account's ask the
@@ -286,29 +311,29 @@ on a phone the ballot and its keys fill that screen and the ground follows.
 
 ### The focus stage
 
-Scrolled past the ground, the desk shows more of the ballot in focus (owner,
-2026-12-16): a stage at least one small viewport tall (`min-block-size:
-100svh`, so long Hebrew text still grows it), right after the ground, bound to
-the same ballot as the spotlight's middle. Code:
+At the briefing's foot the desk shows the rest of the ballot in focus: a
+stage as tall as its own content (no viewport floor), on the briefing's
+column, bound to the same ballot as the spotlight's middle, and mounted only
+once the briefing is open. The spotlight never moves by
+itself, so the stage's height changes only on the reader's own step. Code:
 `components/home/desk/FocusStage.tsx`, `focus.ts` (its view, pure),
 `hooks/useVoteDetail.ts` (the record read), `hooks/useNearView.ts` (when it
 nears view), copy in
 `@sync/civic/press/FocusStage.copy`, the record's fact labels from
 `VOTE_DETAIL_COPY`.
 
-- **What it adds.** Only what the home does not print yet: the place, the
-  stage and the close as a date; the question; the full description (the
-  record's description, the demo's brief); the count, the total always and
-  each option's votes and share only once the visitor has answered (the desk
-  veils the split until then, and the stage does not undo it); the record's
-  dates (opened, closes, time left); for a Knesset item, its background (the
+- **What it adds.** Only what the briefing does not print: its header holds
+  where, the question and the count, and its results chapter the split, so
+  the stage prints neither again. It adds the full description (the record's
+  description, the demo's brief); the record's dates (opened, closes, time
+  left); for a Knesset item, its background (the
   official document's automated summary with its note, the item type, the
   Knesset, the session and its date, the agenda line, the official
   document); and the way on: the vote's own page for a ballot on the record,
   and for the demo a line saying it is a demonstration, with no link (demo
   ids are invented).
 - **Live parts come from the desk.** The ballot and its tally are the
-  desk's own, so the stage's count never drifts from the ground's.
+  desk's own, so nothing in the stage drifts from the briefing.
 - **The record's extra read.** `GET /api/votes/[id]`, through the one
   `useVoteDetail` the topic dialog reads with too: only for a ballot on the
   record, only once the stage is within a viewport of view (so a drag of the
@@ -317,23 +342,63 @@ nears view), copy in
   never goes stale), an answer for another ballot never printed under the
   current one. A failed read leaves the record's blocks unprinted; the
   stage stands without them.
-- **Its ground.** The ground's ink goes on: the stage is a dark region
-  (`data-theme="dark"`, DESIGN_TOKENS §11.2) set in the Uxy set only; vote
-  tones come from `Tones.module.css`.
+- **Its ground.** The briefing's own: the stage is the briefing's last block,
+  under a hairline, in the briefing's column; the exit seam follows it. Vote
+  tones are the Uxy `color.vote.*` tokens.
 - **Its motion.** Each block rises into place as its leading edge comes
   into view, arriving once it has travelled its own rise whatever its
   height, so a long block is never faint while it is read (a `view()`
   timeline, under `@supports` and `prefers-reduced-motion: no-preference`);
   with motion reduced, or without timelines, it stands at once.
-- **Wiring.** `VoteDesk.tsx` renders `<FocusStage>` after `<DeskGround>` with
-  the ballot, its tally, whether the visitor answered, the source, the
+- **Wiring.** `briefing/DeskBriefing.tsx` renders `<FocusStage>` at its foot
+  with the ballot, its tally, whether the visitor answered, the source, the
   locale and the desk's clock.
 
 Acceptance: F1 the stage prints the spotlight's ballot and a detail read for
 another ballot never prints under it; F2 no option's votes or share before
 the visitor answers; F3 no read for the demo, none before the stage nears
-view; F4 Uxy tokens only (the home's token guard); F5 at least `100svh`, its
+view; F4 Uxy tokens only (the home's token guard); F5 its content on the briefing's column, no floor on its height, its
 text never clipped.
+
+### The claims
+
+Under the desk the home prints three of the thesis's claims (`THESIS_BEATS`),
+each its own section with its own idea (owner direction 2026-12-17): the
+claim, and the record that makes it true drawn as one picture of that
+record. No shared template, no cards, no kit parts; the live map, the score
+sheet and the court print on no part of the home (the map and the score
+sheet stay on the bento study). Code: `components/home/claims/`.
+
+**What the three share.** Each is one full-width band (its ground runs to
+the page's edges), in the desk's measure, its
+content at the reading side's start: the claim as an h2 at title size in
+the display face, its note a line under it, the record, and its door
+(`CHAPTER_DOORS`, location-aware through `chapterDoor`) as an underlined
+link at the band's foot - no pill, no arrow. No kicker, no stress colour in
+the headline: the accent marks one thing in each picture, what is newest or
+what has carried. Nothing moves; every value is a Uxy token.
+
+| Band | Ground | The picture | Read |
+| ---- | ------ | ----------- | ---- |
+| `claim-listen` we listen | paper | **The listening line**: one bar per day since the first topic was heard, its height that day's topics, oldest at the reading side's start, the newest day in the accent; the months marked under it. Beside the claim, every topic heard so far at twice display. Under the line, what was heard as one proportional strip of its categories, each named with its count; then the towns: how many authorities, and the busiest as one sentence. | `heardLedger` |
+| `claim-majority` the civic majority | ink | **The ballot field**: one ring per open ballot. A ring with no votes is hollow; its fill rises with its votes toward the mandate's floor (`MANDATE_MIN_BALLOTS`), and a ballot at the floor is solid in the accent. A legend names the three states; one sentence says how many are open, where (the Knesset, the authorities) and how many votes they hold. | `activeVotes` |
+| `claim-score` the score | paper | **The arithmetic**: the score shown as it is computed - the items where the Knesset voted as the public did ÷ the items both decided = the representation score, each term a figure at twice display; an unmeasured term an em dash under its word. Under it, the five axes in one quiet row, each its score or unmeasured. Marks the home's `claim` census section. | `governmentStats` |
+
+- **The record or nothing.** Every figure is read; an unread figure prints
+  withheld, an empty record says so, a failed read says it could not be
+  read. No demonstration.
+- **Accessible.** Each picture is one `role="img"` with a sentence that says
+  what it shows (its totals and its extremes); the figures beside it are
+  text. RTL and English both read from the reading side's start; the
+  listening line runs with the reading direction.
+- **Pure parts.** The ledger's tally (`tallyHeard`), the day series with its
+  empty days (`heardDays`), the ballot field (`ballotField`) and the
+  arithmetic (`scoreArithmetic`) are pure, in `@sync/civic`, with tests.
+
+Acceptance: C1 the home prints the three bands under the desk in that order,
+each one section (docs/HOME_SHEETS.md H1); C2 no figure on them is stamped
+as a demonstration; C3 at 390 px nothing overflows or clips (H3, and the
+listening line keeps every day); C4 Uxy tokens only (the token guard).
 
 ## 3. Behaviour
 
@@ -436,9 +501,9 @@ line, the code's name and each badge's own words as its alternative text.
 ## 7. Acceptance
 
 - D1 First screen: the hero, its reminder and both chambers at 1440×900. The
-  desk from its question's landing: at 1440×900 the ballot, its keys, its
-  neighbours and the ground's three panels without scrolling; at 390×844 the
-  ballot and its keys.
+  desk from its question's landing: at 1440×900 the title row, the ballot,
+  its keys and its neighbours without scrolling; at 390×844 the ballot and
+  its keys.
 - D2 One tap on an answer latches it and unveils the split within one frame
   budget; no navigation.
 - D3 `apportion` sums to the chamber's seats for any tally, and an option with
@@ -492,3 +557,4 @@ line, the code's name and each badge's own words as its alternative text.
 | codex | §4–§5 shape and the built desk | 2026-12-15 | incorporated |
 | codex | §2 spotlight and quiet chrome | 2026-12-15 | incorporated |
 | codex | §2 hero: the page's edition, the palette, the leading read, the feed | 2026-12-16 | incorporated |
+| codex (gpt-6-astra) | The claims: the pieces and their census, the panel's reuse of the hero, the record's states, rows and focus, accessibility | 2026-12-17 | incorporated |

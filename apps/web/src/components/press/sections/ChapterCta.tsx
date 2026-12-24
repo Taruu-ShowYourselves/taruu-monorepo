@@ -25,12 +25,15 @@ export function ChapterCta({
   locale = 'he',
   className,
   tone,
+  glyph = true,
 }: {
   kind: ChapterCtaKind;
   locale?: Locale;
   /** A sheet that sets the door as the kit's action passes its class and tone. */
   className?: string;
   tone?: CtaTone;
+  /** The door's glyph after its words; a band that sets the door as plain words leaves it out. */
+  glyph?: boolean;
 }) {
   const t = CHAPTER_CTA_COPY[locale];
   const [town, setTown] = useState<string | null>(null);
@@ -47,7 +50,8 @@ export function ChapterCta({
 
   return (
     <Link className={className ?? styles.cta} data-tone={tone} href={href}>
-      {door.label} <span aria-hidden>{t.glyph}</span>
+      {door.label}
+      {glyph ? <span aria-hidden> {t.glyph}</span> : null}
     </Link>
   );
 }

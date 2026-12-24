@@ -1,0 +1,78 @@
+/*
+ * The people section (docs/HOME_CANVAS_BUILD.md §4.5): the seam, then the sheet of "who
+ * represents you?" on the paper, to the screen's edges, its content in the page's content width
+ * between the page's gutters (the canvas: 1280 between 80 at 1440). The section lays itself out
+ * by its own width (`people`), not the screen's. Uxy tokens only.
+ */
+
+.section {
+  --people-gutter: var(--uxy-layout-page-gutter);
+  --people-sheet: var(--uxy-color-surface-cell);
+  /* The seam opens onto the sheet. */
+  --seam-below: var(--people-sheet);
+
+  position: relative;
+  isolation: isolate;
+  container: people / inline-size;
+  min-inline-size: 0;
+  color: var(--uxy-color-text-primary);
+  font-family: var(--uxy-font-family-sans);
+}
+
+.sheet {
+  position: relative;
+  display: grid;
+  gap: var(--uxy-space-8);
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: calc(var(--uxy-layout-page-content) + 2 * var(--people-gutter));
+  margin-inline: auto;
+  padding: var(--uxy-space-16) var(--people-gutter) calc(var(--uxy-space-16) * 1.5);
+}
+
+/* The paper runs on to the screen's edges, behind the sheet. */
+.sheet::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  left: calc(50% - 50vw);
+  inline-size: 100vw;
+  background: var(--people-sheet);
+}
+
+/* The board's place while its reads are out: at least a screen, as the board always is. */
+.pending {
+  min-block-size: 100svh;
+}
+
+.head {
+  display: grid;
+  gap: var(--uxy-space-4);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-title);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-title);
+  letter-spacing: var(--uxy-type-tracking-title);
+  text-wrap: balance;
+}
+
+.lede {
+  max-inline-size: calc(var(--uxy-layout-measure-text) * 1ch);
+  margin: 0;
+  font-size: var(--uxy-type-size-strong);
+  line-height: var(--uxy-type-leading-strong);
+  color: var(--uxy-color-text-secondary);
+  text-wrap: pretty;
+}
+
+@container people (inline-size < 40rem) {
+  .sheet {
+    gap: var(--uxy-space-6);
+    padding-block: var(--uxy-space-12) var(--uxy-space-16);
+  }
+}

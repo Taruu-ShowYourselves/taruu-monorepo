@@ -19,6 +19,12 @@
   transition-delay: calc(var(--seat) * var(--uxy-motion-duration-scene) / var(--seats));
 }
 
+/* Swept once: a later reading is a value changing in place, each seat at once
+   on the swap, so a live chamber never re-sweeps on every tick. */
+:is(.hemicycle, .hemicycleSmall)[data-swept] .seat {
+  transition-delay: initial;
+}
+
 .seat[data-tone='absent'] {
   fill: transparent;
   stroke: var(--ground-line, var(--uxy-color-line-subtle));

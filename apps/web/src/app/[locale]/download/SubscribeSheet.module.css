@@ -1,0 +1,24 @@
+/*
+ * The email sign-up's sheet on the download page: one ink tile, a night
+ * region (`data-theme="dark"`), so the form's Uxy tokens draw for ink
+ * (SubscribeForm.module.css). The line and the form stand side by side where
+ * two narrow measures fit and stack where they do not: no breakpoint to tune.
+ */
+.ask {
+  /* A column of the narrow measure, in the sans face's advance. */
+  --ask-column: calc(var(--uxy-layout-measure-narrow) * var(--uxy-layout-measure-advance) * 1em);
+
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--ask-column)), 1fr));
+  align-items: end;
+  gap: var(--uxy-space-6) var(--uxy-space-10);
+  color: var(--uxy-color-text-primary);
+}
+
+.line {
+  max-inline-size: calc(var(--uxy-layout-measure-tight) * var(--uxy-layout-measure-advance) * 1em);
+}
+
+.form {
+  min-inline-size: 0;
+}

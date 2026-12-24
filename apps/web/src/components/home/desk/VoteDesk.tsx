@@ -1,10 +1,14 @@
 'use client';
 
 /**
- * The vote desk (docs/HOME_VOTE_DESK.md): a spotlight of the open ballots -
- * one in the middle, answered with one tap, its neighbours sliding to it -
- * standing on its background: the public seated in the chamber, the
- * populations behind the answers, the trend and the answers coming in.
+ * The vote desk (docs/HOME_VOTE_DESK.md; docs/HOME_CANVAS_BUILD.md §4.2):
+ * "on the table now", a spotlight of the open ballots - one in the middle,
+ * answered with one tap, its neighbours sliding to it - and under it a
+ * strip, then the ballot's briefing: the chapters its data holds (the
+ * results, right now, the map) and its record in full. Scrolling on merges
+ * the briefing into the desk (briefing/useLiquidMerge.ts): a drop leaves from
+ * under the card, reaches the briefing and floods sideways until the strip
+ * is gone. The card's cue scrolls there.
  *
  * One port, two adapters (§5). The demo's ballots, counts and arrivals come
  * from the invented clock and its answers stay on the device; the record's
@@ -23,7 +27,6 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { breakdownOf, type BreakdownTable } from '@sync/civic/living-consensus/breakdown';
-import { apportion, seatOwners } from '@sync/civic/living-consensus/chamber';
 import { countOf, formatTimeLeft } from '@sync/civic/living-consensus/civic-format';
 import { demoReadingAt } from '@sync/civic/living-consensus/demo-booth';
 import {
@@ -35,26 +38,35 @@ import {
   deskTrendOf,
   type DeskDemoVote,
 } from '@sync/civic/living-consensus/demo-desk';
+import { DEMO_DESK_BRIEFINGS } from '@sync/civic/living-consensus/demo-desk-briefing';
 import { tallyOf, type Tally, type TallyOption } from '@sync/civic/living-consensus/tally';
+import { homeSectionAttr } from '@sync/civic/press/home-sections';
+import { pointForMunicipality } from '@sync/civic/press/israel-map';
 import { VOTE_DESK_COPY, type DeskScope } from '@sync/civic/press/VoteDesk.copy';
-import { BarSlotFill } from '@/components/press/bento/BarSlot';
-import { useLedger } from '@/components/press/home/LiveLedger';
 import { useDeskAnswers } from '@/hooks/useDeskAnswers';
 import { useDeskCast, type CastState } from '@/hooks/useDeskCast';
 import { useDeskDemo } from '@/hooks/useDeskDemo';
+import { useGlide } from '@/hooks/useGlide';
 import { useLiveTallies } from '@/hooks/useLiveTallies';
 import { localePrefix, type Locale } from '@/lib/i18n';
 import { requestLocality } from '@/lib/locality';
+import { markPressOrigin } from '@/lib/press-origin';
 import {
   DESK_QUERY_FLAG,
   deskSourceOf,
   demoDeskBallots,
+  runComplete,
   type DeskBallot,
   type DeskSource,
 } from '@/lib/vote-desk';
-import { DeskGround } from './DeskGround';
-import { FocusStage } from './FocusStage';
-import { inPrintOrder, printOrderOf, toneOf } from './tones';
+import { ballotChapters, viewOf, type BriefingView } from './briefing/chapters';
+import { DeskBriefing } from './briefing/DeskBriefing';
+import { Glyph } from './briefing/icons';
+import { LIQUID_FRAME } from './briefing/liquid';
+import { LiquidMerge } from './briefing/LiquidMerge';
+import { mergePart, useLiquidMerge } from './briefing/useLiquidMerge';
+import { toneOf } from './tones';
+import { useSignInHref } from './useSignInHref';
 import { useSpotlight } from './useSpotlight';
 import palette from './Tones.module.css';
 import styles from './VoteDesk.module.css';
@@ -82,8 +94,6 @@ const SCOPES: readonly DeskScope[] = ['knesset', 'municipal'];
 const NO_IDS: readonly string[] = [];
 const NO_COUNTS: ReadonlyMap<string, number> = new Map();
 
-/** Arrivals the feed prints at once. */
-const ARRIVALS_SHOWN = 4;
 /** Ticks between the screen reader's summaries of the count: one a minute. */
 const SUMMARY_TICKS = Math.round(60_000 / DEMO_DESK_PACE.tickMs);
 /**
@@ -113,10 +123,35 @@ function RecordDesk({ recordBallots, ...rest }: Omit<VoteDeskProps, 'configured'
   return <DeskBody {...rest} source="record" recordBallots={use(recordBallots)} />;
 }
 
+/** The desk's title row: its name, and its way to every vote. */
+function DeskTitle({ locale }: { readonly locale: Locale }) {
+  const copy = VOTE_DESK_COPY[locale];
+  return (
+    <div className={styles.titleRow}>
+      <h2 id={DESK_TITLE_ID} className={styles.title}>
+        {copy.title}
+      </h2>
+      <Link className={styles.allVotes} href={`${localePrefix(locale)}/votes`}>
+        {copy.allVotes}
+      </Link>
+    </div>
+  );
+}
+
+const DESK_TITLE_ID = 'desk-title';
+
 /** While the record's read is in flight: the desk's frame, saying so. */
 function DeskWaiting({ locale }: { readonly locale: Locale }) {
   return (
-    <section className={styles.desk} aria-busy="true">
+    <section
+      className={styles.desk}
+      data-section={homeSectionAttr('opening')}
+      aria-labelledby={DESK_TITLE_ID}
+      aria-busy="true"
+    >
+      <div className={styles.top}>
+        <DeskTitle locale={locale} />
+      </div>
       <article className={styles.ballot}>
         <p className={styles.brief}>{VOTE_DESK_COPY[locale].waiting}</p>
       </article>
@@ -137,7 +172,8 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
   const question = useRef<HTMLHeadingElement>(null);
   /** Set by a press, a key or "next": the ballot that comes to the middle takes the focus. */
   const focusArriving = useRef(false);
-  const ledger = useLedger();
+  const [askedView, setAskedView] = useState<BriefingView | null>(null);
+  const briefingHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     setNow(Date.now());
@@ -162,6 +198,7 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
   const shownScope = ballots.some((ballot) => ballot.scope === scope)
     ? scope
     : (SCOPES.find((item) => ballots.some((ballot) => ballot.scope === item)) ?? scope);
+  const scopesGroup = useGlide<HTMLDivElement>(shownScope, locale);
   const inScope = useMemo(
     () => ballots.filter((ballot) => ballot.scope === shownScope),
     [ballots, shownScope]
@@ -194,6 +231,19 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
     if (source === 'demo') device.answer(voteId, optionId);
     else record.cast(voteId, optionId);
   };
+
+  /**
+   * The run's end (docs/UI_DELIGHT.md §5.4): every ballot in the scope holds a
+   * given answer, one of its own options kept on the device for the demo, a
+   * recorded one for the record.
+   */
+  const runDone = runComplete(inScope, (item) => {
+    const mine = choices[item.id];
+    if (mine === undefined) return false;
+    return source === 'record'
+      ? record.states[item.id] === 'recorded'
+      : item.options.some((option) => option.id === mine);
+  });
 
   const goTo = (index: number) => {
     focusArriving.current = true;
@@ -234,9 +284,6 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
   const tally = ballot ? tallyFor(ballot) : tallyOf([], NO_COUNTS);
   const mine = ballot ? choices[ballot.id] : undefined;
   const revealed = mine !== undefined;
-  const chosen = tally.segments.find((segment) => segment.id === mine);
-  const castState: CastState | null =
-    ballot && source === 'record' ? (record.states[ballot.id] ?? null) : null;
   const invented = ballot && source === 'demo' ? DEMO_BY_ID.get(ballot.id) : undefined;
   const cuts: readonly BreakdownTable[] | null = invented
     ? breakdownOf(demoReadingAt(invented, tally), options)
@@ -248,29 +295,45 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
         options.map((option) => option.votes)
       )
     : [];
-  const order = printOrderOf(tally.segments.length);
-  const publicSeats = ballot ? apportion(tally, ballot.chamber) : [];
-  const publicTones = revealed ? seatOwners(publicSeats, order).map(toneOf) : [];
-  const chamberVote = ballot?.chamberVote ?? null;
-  const chamberTones =
-    chamberVote && ballot
-      ? [
-          ...seatOwners(chamberVote, order).map(toneOf),
-          ...Array.from(
-            {
-              length: Math.max(
-                0,
-                ballot.chamber.seats - chamberVote.reduce((sum, seats) => sum + seats, 0)
-              ),
-            },
-            () => 'absent' as const
-          ),
-        ]
-      : null;
-  const left = ballot ? formatTimeLeft(ballot.endDate, now, locale) : null;
-  const today = source === 'demo' ? deskLandedToday(demo.tick) : null;
+  /**
+   * The chapters the ballot's data holds (briefing/chapters.ts). The record's
+   * counts are as of the page's read until the stream merges a count of its
+   * own, which carries no instant.
+   */
+  const chapters = ballot
+    ? ballotChapters({
+        ballot,
+        tally,
+        source: {
+          origin: source,
+          asOf: source === 'record' && live.counts.size === 0 ? printedAt : null,
+        },
+        trend,
+        arrivals: source === 'demo' ? demo.arrivals : [],
+        places,
+        cuts,
+        scopeBallots: inScope,
+        mapped: (town) => pointForMunicipality(town) !== null,
+        // Only the demo writes briefings today, for its own invented ballots.
+        editorial: source === 'demo' ? (DEMO_DESK_BRIEFINGS[ballot.id] ?? null) : null,
+      })
+    : [];
+  const view = viewOf(askedView, chapters);
+  const merge = useLiquidMerge(spot.row, `${ballot?.id ?? ''}|${view ?? ''}`);
+
+  /**
+   * Scrolls on to the briefing (at a chapter, where one is asked for). From
+   * the keyboard the focus follows it to its heading; a pointer's press only
+   * scrolls.
+   */
+  const toBriefing = (focus: boolean, at?: BriefingView) => {
+    if (at) setAskedView(at);
+    merge.bring();
+    if (focus) briefingHeading.current?.focus({ preventScroll: true });
+  };
+
   const summaryTick = demo.tick - (demo.tick % SUMMARY_TICKS);
-  const signIn = `${localePrefix(locale)}/sign-in?redirect=${encodeURIComponent(`${localePrefix(locale)}/`)}`;
+  const signIn = useSignInHref(locale);
   /** The other scope with open ballots: where the empty desk sends the visitor. */
   const elsewhere = SCOPES.find(
     (item) => item !== shownScope && ballots.some((ballot) => ballot.scope === item)
@@ -323,17 +386,31 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
               type="button"
               className={`${styles.key} ${palette.tone}`}
               data-tone={toneOf(segment.position)}
+              data-cast={itemMine === segment.id && itemCast ? itemCast : undefined}
               aria-pressed={itemMine === segment.id}
               disabled={itemCast === 'casting' || itemCast === 'recorded'}
-              onClick={() => {
+              onPointerDown={(event) => {
+                markPressOrigin(event.currentTarget, event);
+              }}
+              onClick={(event) => {
+                // No pointer (a key, an assistive press): the tone opens from the middle.
+                if (event.detail === 0) markPressOrigin(event.currentTarget, null);
                 choose(item.id, segment.id);
               }}
             >
-              <span className={styles.lamp} aria-hidden="true" />
+              <Glyph name={toneOf(segment.position)} className={styles.keyGlyph} />
               <span>{segment.label}</span>
               {itemMine !== undefined ? (
                 <span className={styles.keyShare}>{segment.percent}%</span>
               ) : null}
+              {/* The chosen face: the same words in white on the tone, opened from the press. */}
+              <span className={styles.keyFace} aria-hidden="true">
+                <Glyph name={toneOf(segment.position)} className={styles.keyGlyph} />
+                <span>{segment.label}</span>
+                {itemMine !== undefined ? (
+                  <span className={styles.keyShare}>{segment.percent}%</span>
+                ) : null}
+              </span>
             </button>
           ))}
         </div>
@@ -351,15 +428,57 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
                 signIn={signIn}
                 locale={locale}
               />
+            ) : (
+              <p className={styles.veilNote}>{copy.veil}</p>
+            )}
+            {live && itemChosen && runDone ? (
+              <p className={styles.runDone}>{copy.runDone(inScope.length)}</p>
             ) : null}
           </div>
-          {live && itemChosen && inScope.length > 1 ? (
-            <button type="button" className={styles.next} onClick={nextUnanswered}>
-              {copy.next}
-              <span aria-hidden="true">{rtl ? '←' : '→'}</span>
-            </button>
+          {live && itemChosen ? (
+            runDone ? (
+              chapters.length > 0 ? (
+                // The run's end points onward: the briefing, at its results.
+                <button
+                  type="button"
+                  className={styles.next}
+                  onClick={() => {
+                    toBriefing(true, 'gap');
+                  }}
+                >
+                  {copy.toGround}
+                  <span aria-hidden="true">↓</span>
+                </button>
+              ) : null
+            ) : inScope.length > 1 ? (
+              <button type="button" className={styles.next} onClick={nextUnanswered}>
+                {copy.next}
+                <span aria-hidden="true">{rtl ? '←' : '→'}</span>
+              </button>
+            ) : null
           ) : null}
         </div>
+
+        {live && chapters.length > 0 ? (
+          // The card's cue: a press scrolls on to the briefing under the desk.
+          <button
+            type="button"
+            className={styles.cue}
+            {...mergePart('cue')}
+            onClick={(event) => {
+              toBriefing(event.detail === 0);
+            }}
+          >
+            <span className={styles.cueMark} aria-hidden="true">
+              <svg className={styles.cueRing} viewBox="0 0 36 36">
+                <circle className={styles.cueTrack} cx="18" cy="18" r="16" />
+                <circle className={styles.cueFill} cx="18" cy="18" r="16" pathLength={1} />
+              </svg>
+              <Glyph name="down" className={styles.cueGlyph} />
+            </span>
+            <span>{copy.cue}</span>
+          </button>
+        ) : null}
       </article>
     );
   };
@@ -379,6 +498,9 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
           ballot={item}
           tally={tallyFor(item)}
           answered={choices[item.id] !== undefined}
+          closes={((left) => (left ? copy.closes(left) : null))(
+            formatTimeLeft(item.endDate, now, locale)
+          )}
           locale={locale}
         />
       </div>
@@ -386,9 +508,15 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
   };
 
   return (
-    <section className={styles.desk} aria-labelledby="desk-question">
+    <section
+      className={styles.desk}
+      data-section={homeSectionAttr('opening')}
+      aria-labelledby={DESK_TITLE_ID}
+      style={LIQUID_FRAME}
+    >
       <div className={styles.top}>
-        <div className={styles.scopes} role="group" aria-label={copy.scopesLabel}>
+        <DeskTitle locale={locale} />
+        <div ref={scopesGroup} className={styles.scopes} role="group" aria-label={copy.scopesLabel}>
           {SCOPES.map((item) => (
             <button
               key={item}
@@ -401,20 +529,12 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
               }}
             >
               {copy.scopes[item]}
+              <span className={styles.scopeCount}>
+                {countOf(ballots.filter((ballot) => ballot.scope === item).length, locale).text}
+              </span>
             </button>
           ))}
         </div>
-        <BarSlotFill>
-          <p className={styles.pulse}>
-            <span className={styles.pulseDot} aria-hidden="true" />
-            {today !== null ? (
-              <span aria-hidden="true">{copy.pulse(countOf(today, locale))}</span>
-            ) : ledger ? (
-              <span>{copy.openNow(countOf(ledger.readout.votesOpen, locale))}</span>
-            ) : null}
-            {source === 'demo' ? <span className={styles.demoMark}>{copy.demoMark}</span> : null}
-          </p>
-        </BarSlotFill>
         {source === 'demo' ? (
           <p className="sr-only" aria-live="polite">
             {copy.pulse(countOf(deskLandedToday(summaryTick), locale))}
@@ -444,7 +564,13 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
                 </span>
               ))}
             </div>
-            <div className={styles.after} />
+            <div className={styles.after}>
+              <p className={styles.veilNote}>{copy.veil}</p>
+            </div>
+            <span className={styles.cue}>
+              <span className={styles.cueMark} />
+              <span>{copy.cue}</span>
+            </span>
           </div>
         </div>
         {inScope.length > 0 ? (
@@ -479,79 +605,106 @@ function DeskBody({ locale, source, recordBallots, startTick, printedAt }: DeskB
         )}
       </div>
 
-      {ballot ? (
-        <>
-          <DeskGround
+      {inScope.length > 1 ? (
+        <div ref={merge.nav} className={styles.deskNav}>
+          <button
+            type="button"
+            className={styles.step}
+            aria-label={copy.previous}
+            onClick={() => {
+              move(-1);
+            }}
+          >
+            <Glyph name="back" className={styles.stepGlyph} />
+          </button>
+          <span className={styles.dots} aria-hidden="true">
+            {inScope.map((item, index) => (
+              <span key={item.id} className={styles.dot} data-on={index === current || undefined} />
+            ))}
+          </span>
+          <button
+            type="button"
+            className={styles.step}
+            data-ahead="true"
+            aria-label={copy.next}
+            onClick={() => {
+              move(1);
+            }}
+          >
+            <Glyph name="on" className={styles.stepGlyph} />
+          </button>
+        </div>
+      ) : null}
+
+      {ballot && view !== null ? (
+        <LiquidMerge
+          merge={merge}
+          locale={locale}
+          teaser={{
+            title: ballot.title,
+            place: ballot.place,
+            voters: copy.voters(countOf(tally.total, locale)),
+            closes: ((left) => (left ? copy.closes(left) : null))(
+              formatTimeLeft(ballot.endDate, now, locale)
+            ),
+          }}
+        >
+          <DeskBriefing
+            key={ballot.id}
             locale={locale}
             rtl={rtl}
             ballot={ballot}
             tally={tally}
-            revealed={revealed}
-            publicSeats={publicSeats}
-            publicTones={publicTones}
-            chamberTones={chamberTones}
-            cuts={cuts}
-            trend={trend}
-            places={places}
             options={options}
-            trendHours={deskTrendHours()}
-            arrivals={
-              source === 'demo'
-                ? demo.arrivals
-                    .filter((arrival) => inScope.some((item) => item.id === arrival.voteId))
-                    .slice(0, ARRIVALS_SHOWN)
-                : []
-            }
-            ballots={inScope}
-            answers={choices}
-          />
-          <FocusStage
-            ballot={ballot}
-            tally={tally}
             revealed={revealed}
+            chapters={chapters}
+            view={view}
+            onView={setAskedView}
             source={source}
-            locale={locale}
             now={now}
+            trendHours={deskTrendHours()}
+            scopeBallots={inScope}
+            answers={choices}
+            heading={briefingHeading}
           />
-        </>
+        </LiquidMerge>
       ) : null}
     </section>
   );
 }
 
-/** A neighbour in the spotlight: enough to recognise it; the row brings it to the middle. */
+/**
+ * A neighbour in the spotlight, as the board's side card: where it stands (a
+ * Knesset bill's stage, a town's name), its question, how many have voted,
+ * and when it closes - or that the visitor has answered it. Display only:
+ * the row brings it to the middle.
+ */
 function Teaser({
   ballot,
   tally,
   answered,
+  closes,
   locale,
 }: {
   readonly ballot: DeskBallot;
   readonly tally: Tally;
   readonly answered: boolean;
+  readonly closes: string | null;
   readonly locale: Locale;
 }) {
   const copy = VOTE_DESK_COPY[locale];
+  const where =
+    ballot.scope === 'knesset' && ballot.stage ? copy.stages[ballot.stage] : ballot.place;
   return (
     <div className={styles.teaser} aria-hidden="true">
-      <span className={styles.teaserPlace}>{ballot.place}</span>
+      <span className={styles.teaserPlace}>{where}</span>
       <span className={styles.teaserTitle}>{ballot.title}</span>
-      <span className={styles.teaserMeta}>
-        {answered ? <span className={styles.teaserDone}>{copy.teaserAnswered}</span> : null}
-        {copy.voters(countOf(tally.total, locale))}
-      </span>
-      <span className={styles.teaserBar} aria-hidden="true">
-        {answered
-          ? inPrintOrder(tally.segments).map((segment) => (
-              <span
-                key={segment.id}
-                className={`${styles.splitPart} ${palette.tone}`}
-                data-tone={toneOf(segment.position)}
-                style={{ inlineSize: `${segment.share * 100}%` }}
-              />
-            ))
-          : null}
-      </span>
+      <span className={styles.teaserVoters}>{copy.voters(countOf(tally.total, locale))}</span>
+      {answered || closes ? (
+        <span className={styles.teaserMark} data-done={answered || undefined}>
+          {answered ? copy.teaserAnswered : closes}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -580,7 +733,12 @@ function AfterAnswer({
   if (source === 'demo' || state === 'recorded') {
     return (
       <>
-        <p className={styles.answered}>{copy.answered(label, percent)}</p>
+        <p className={styles.answered}>
+          {copy.answered(label)}{' '}
+          {/* Live, so shown and not announced: every reading would speak it again
+              (docs/UI_DELIGHT.md §5.5). The keys carry each share in their names. */}
+          <span aria-hidden="true">{copy.agreed(percent)}</span>
+        </p>
         <p className={styles.counts}>{copy.kept[source]}</p>
       </>
     );

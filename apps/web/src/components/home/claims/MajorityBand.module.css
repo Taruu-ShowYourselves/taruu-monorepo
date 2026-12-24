@@ -1,0 +1,97 @@
+/*
+ * The civic majority (docs/HOME_VOTE_DESK.md "The claims"): on ink, the
+ * claim beside the sentence of what is open and the legend; under them the
+ * ballot field, a ring an open ballot. Hollow with no votes; filling from
+ * its foot with its votes toward the mandate's floor; solid in the accent at
+ * the floor. Uxy tokens only.
+ */
+
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+  align-items: end;
+  gap: var(--uxy-space-8) var(--uxy-space-16);
+}
+
+.facts {
+  display: grid;
+  gap: var(--uxy-space-6);
+  min-inline-size: 0;
+}
+
+.sentence {
+  margin: 0;
+  font-size: var(--uxy-type-size-lead);
+  line-height: var(--uxy-type-leading-lead);
+  text-wrap: pretty;
+}
+
+.legend {
+  display: grid;
+  gap: var(--uxy-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: var(--uxy-space-3);
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  color: var(--uxy-color-text-secondary);
+}
+
+/* ---- the field ------------------------------------------------------------ */
+
+/* As many rings to a row as the measure holds, every row the same pitch. */
+.field {
+  --ring: var(--uxy-space-4);
+
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--ring));
+  justify-content: space-between;
+  gap: var(--uxy-space-2);
+}
+
+/* A ring: its edge the line, its fill rising from its foot with its votes. */
+.ring {
+  --ring-size: var(--ring, var(--uxy-space-4));
+
+  flex: none;
+  inline-size: var(--ring-size);
+  aspect-ratio: 1;
+  border: 1px solid var(--uxy-color-text-secondary);
+  border-radius: var(--uxy-radius-pill);
+  background: linear-gradient(
+    to top,
+    var(--uxy-color-text-primary) calc(var(--fill, 0) * 100%),
+    transparent calc(var(--fill, 0) * 100%)
+  );
+}
+
+.ring[data-state='open'] {
+  background: none;
+}
+
+.ring[data-state='carried'] {
+  border-color: var(--uxy-color-action-primary-mark);
+  background: var(--uxy-color-action-primary-mark);
+}
+
+/* ---- widths -------------------------------------------------------------- */
+
+@media (max-width: 1180px) {
+  .head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .field {
+    --ring: var(--uxy-space-3);
+
+    gap: var(--uxy-space-1);
+  }
+}

@@ -1,0 +1,733 @@
+/*
+ * The editorial chapters' bodies (EditorialChapters.tsx): the player, why it
+ * comes up now, the two sides, the attempts in order, the groups. Everything
+ * lies flat on the chapter's tint (`--tint`, from its family: chapter-family.ts),
+ * parts divided by hairlines; marks wear the chapter's colour
+ * (`--mark`), words the text inks. Each part lays itself out by the
+ * chapter's own width (the `chapter` container). Uxy tokens only.
+ */
+
+.parts {
+  container: chapter / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--uxy-space-8);
+}
+
+.part {
+  display: grid;
+  gap: var(--uxy-space-5);
+  margin: 0;
+  padding-block-start: var(--uxy-space-8);
+  border-block-start: 1px solid var(--uxy-color-line-subtle);
+}
+
+.partTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--uxy-space-2);
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-lead);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-lead);
+}
+
+.partGlyph {
+  flex: none;
+  inline-size: var(--uxy-space-6);
+  block-size: var(--uxy-space-6);
+  color: var(--mark);
+}
+
+.body {
+  max-inline-size: calc(var(--uxy-layout-measure-narrow) * var(--uxy-layout-measure-advance) * 1em);
+  margin: 0;
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-body);
+}
+
+.note {
+  margin: 0;
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  color: var(--uxy-color-text-secondary);
+}
+
+/* ---- bars ---------------------------------------------------------------- */
+
+/* Every bar a column of two rows shared across the chart (a subgrid): the bar
+   area at one height, so every bar stands on one baseline, and its label. */
+.bars {
+  --bars-height: calc(var(--uxy-space-16) * 3);
+
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-rows: var(--bars-height) auto;
+  column-gap: var(--uxy-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bar {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: var(--uxy-space-2);
+  min-inline-size: 0;
+}
+
+.barColumn {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--uxy-space-1);
+  border-block-end: 1px solid var(--uxy-color-line-strong);
+}
+
+.barValue {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Its height is its value's share of the tallest, under room for the figure above it. */
+.barMark {
+  inline-size: min(100%, var(--uxy-space-16));
+  block-size: calc(var(--bar, 0) * (100% - 2lh));
+  border-start-start-radius: var(--uxy-radius-mark);
+  border-start-end-radius: var(--uxy-radius-mark);
+  background: color-mix(in oklch, var(--mark) 38%, var(--uxy-color-surface-raised));
+}
+
+.bar[data-proposed] .barMark {
+  background: var(--mark);
+}
+
+.barLabel {
+  font-size: var(--uxy-type-size-caption);
+  line-height: var(--uxy-type-leading-caption);
+  text-align: center;
+  color: var(--uxy-color-text-secondary);
+}
+
+.bar[data-proposed] .barLabel {
+  font-weight: var(--uxy-font-weight-heading);
+  color: var(--uxy-color-text-primary);
+}
+
+/* ---- the player ---------------------------------------------------------- */
+
+.player {
+  display: grid;
+  gap: var(--uxy-space-6);
+}
+
+.playerHead {
+  display: flex;
+  align-items: center;
+  gap: var(--uxy-space-4);
+}
+
+.playButton {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--uxy-space-14);
+  block-size: var(--uxy-space-14);
+  border: 0;
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-text-primary);
+  color: var(--uxy-color-surface-raised);
+  cursor: pointer;
+}
+
+.playGlyph {
+  inline-size: var(--uxy-space-6);
+  block-size: var(--uxy-space-6);
+}
+
+.playerName {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.playerTitle {
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-lead);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-lead);
+}
+
+.playerStatus {
+  margin: 0;
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  color: var(--uxy-color-text-secondary);
+}
+
+/* The step's line beside its figure where both fit; one over the other otherwise. */
+.playerBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--uxy-space-8);
+}
+
+@container chapter (inline-size >= 48rem) {
+  .playerBody[data-figure] {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: var(--uxy-space-12);
+  }
+
+  .playerBody {
+    min-block-size: calc(var(--uxy-space-16) * 4);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .playerBody {
+    animation: step-arrive var(--uxy-motion-duration-enter) var(--uxy-motion-ease-out) both;
+  }
+}
+
+@keyframes step-arrive {
+  from {
+    opacity: 0;
+    translate: 0 var(--uxy-space-2);
+  }
+}
+
+.playerSay {
+  display: grid;
+  justify-items: start;
+  gap: var(--uxy-space-3);
+}
+
+.playerText {
+  max-inline-size: calc(var(--uxy-layout-measure-narrow) * var(--uxy-layout-measure-advance) * 1em);
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-subhead);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-subhead);
+  letter-spacing: var(--uxy-type-tracking-subhead);
+}
+
+.toChapter {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--uxy-size-tap);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-heading);
+  color: var(--uxy-color-text-primary);
+  text-decoration: underline;
+  text-underline-offset: var(--uxy-space-near);
+  cursor: pointer;
+}
+
+.stepRows {
+  display: grid;
+  gap: var(--uxy-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stepRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--uxy-space-3);
+}
+
+.stepDot {
+  flex: none;
+  inline-size: var(--uxy-space-3);
+  block-size: var(--uxy-space-3);
+  margin-block-start: var(--uxy-space-2);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--mark);
+}
+
+.stepDot[data-tone] {
+  background: var(--tone);
+}
+
+.stepDot[data-mark='count'] {
+  background: var(--uxy-color-action-primary-mark);
+}
+
+.stepDot[data-mark='house'] {
+  background: var(--uxy-color-text-primary);
+}
+
+.stepRowText {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.stepRowFigure {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-body);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-body);
+}
+
+.stepRowNote {
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  color: var(--uxy-color-text-secondary);
+}
+
+/* The steps: a track each, the one told filling over its span while it plays. */
+.playerSteps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--uxy-space-6);
+}
+
+.stepList {
+  display: flex;
+  gap: var(--uxy-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stepList > li {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.stepPick {
+  display: grid;
+  gap: var(--uxy-space-2);
+  inline-size: 100%;
+  min-block-size: var(--uxy-size-tap);
+  padding: var(--uxy-space-2) 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--uxy-color-text-secondary);
+  text-align: start;
+  cursor: pointer;
+}
+
+.stepPick[aria-current='step'] {
+  color: var(--uxy-color-text-primary);
+  font-weight: var(--uxy-font-weight-heading);
+}
+
+.stepTrack {
+  display: block;
+  overflow: hidden;
+  block-size: var(--uxy-space-1);
+  border-radius: var(--uxy-radius-pill);
+  background: color-mix(in oklch, var(--uxy-color-text-primary) 14%, transparent);
+}
+
+.stepFill {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--uxy-color-text-primary);
+  transform-origin: 100% 50%;
+  scale: 0 1;
+}
+
+.stepPick:dir(ltr) .stepFill {
+  transform-origin: 0 50%;
+}
+
+.stepPick:is([data-state='past'], [data-state='now']) .stepFill {
+  scale: 1 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stepPick[data-playing] .stepFill {
+    animation: step-fill calc(var(--uxy-motion-duration-loop) * var(--step-span, 1)) linear both;
+  }
+}
+
+@keyframes step-fill {
+  from {
+    scale: 0 1;
+  }
+}
+
+.stepLabel {
+  overflow: hidden;
+  font-size: var(--uxy-type-size-caption);
+  line-height: var(--uxy-type-leading-caption);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.stepArrows {
+  display: flex;
+  gap: var(--uxy-space-2);
+}
+
+.arrow {
+  display: grid;
+  place-items: center;
+  inline-size: var(--uxy-size-tap);
+  block-size: var(--uxy-size-tap);
+  border: 1px solid var(--uxy-color-line-strong);
+  border-radius: var(--uxy-radius-pill);
+  background: transparent;
+  color: var(--uxy-color-text-primary);
+  cursor: pointer;
+}
+
+.arrow:disabled {
+  opacity: var(--uxy-opacity-disabled);
+  cursor: default;
+}
+
+.arrowGlyph {
+  inline-size: var(--uxy-space-5);
+  block-size: var(--uxy-space-5);
+}
+
+.arrow:dir(ltr) .arrowGlyph {
+  scale: -1 1;
+}
+
+/* A phone's width: the step names give way to their tracks; the arrows stay. */
+@container chapter (inline-size < 30rem) {
+  .stepLabel {
+    display: none;
+  }
+
+  .stepPick {
+    padding-block: var(--uxy-space-5);
+  }
+}
+
+/* ---- why it comes up now ------------------------------------------------- */
+
+.why {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--uxy-space-6) var(--uxy-space-12);
+}
+
+@container chapter (inline-size >= 48rem) {
+  .why {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.whySay {
+  display: grid;
+  justify-items: start;
+  gap: var(--uxy-space-4);
+}
+
+.shift {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-title);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-title);
+  letter-spacing: var(--uxy-type-tracking-title);
+  font-variant-numeric: tabular-nums;
+}
+
+.slope {
+  display: grid;
+  gap: var(--uxy-space-2);
+  margin: 0;
+}
+
+.slopeChart {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: calc(var(--uxy-space-16) * 7);
+  overflow: visible;
+}
+
+.slopeBase,
+.slopeTick {
+  stroke: var(--uxy-color-line-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.slopeTick {
+  stroke-dasharray: 3 5;
+}
+
+.slopeLine {
+  fill: none;
+  stroke: var(--uxy-color-text-primary);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.slopeDot {
+  fill: var(--uxy-color-text-primary);
+  stroke: var(--uxy-color-surface-raised);
+  stroke-width: 3;
+}
+
+.slopeDot[data-later] {
+  fill: var(--mark);
+}
+
+.slopeValue {
+  fill: var(--uxy-color-text-primary);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-lead);
+  font-weight: var(--uxy-font-weight-display);
+}
+
+.slopeYear {
+  fill: var(--uxy-color-text-secondary);
+  font-size: var(--uxy-type-size-small);
+}
+
+/* ---- the two sides --------------------------------------------------------- */
+
+.sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--uxy-space-6);
+}
+
+@container chapter (inline-size >= 40rem) {
+  .sides {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .side + .side {
+    padding-inline-start: var(--uxy-space-8);
+    border-inline-start: 1px solid var(--uxy-color-line-subtle);
+  }
+
+  .side:first-child {
+    padding-inline-end: var(--uxy-space-8);
+  }
+}
+
+.side {
+  display: grid;
+  align-content: start;
+  gap: var(--uxy-space-2);
+}
+
+.sideTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--uxy-space-2);
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-small);
+}
+
+.sideMark {
+  display: inline-grid;
+  color: var(--tone);
+}
+
+.sideGlyph {
+  inline-size: var(--uxy-space-5);
+  block-size: var(--uxy-space-5);
+}
+
+.sideText {
+  margin: 0;
+  font-size: var(--uxy-type-size-lead);
+  line-height: var(--uxy-type-leading-lead);
+}
+
+.unknown {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--uxy-space-3);
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-body);
+}
+
+.unknownTitle {
+  font-family: var(--uxy-font-family-display);
+  font-weight: var(--uxy-font-weight-heading);
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--uxy-space-4);
+  margin: 0;
+  font-size: var(--uxy-type-size-caption);
+  line-height: var(--uxy-type-leading-caption);
+  color: var(--uxy-color-text-secondary);
+}
+
+/* A source is a link a finger can take: the line it stands on is the tap's height. */
+.sources > a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--uxy-size-tap);
+  color: var(--uxy-color-text-primary);
+  text-underline-offset: var(--uxy-space-near);
+}
+
+/* ---- who tried before ---------------------------------------------------- */
+
+.timeline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--uxy-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container chapter (inline-size >= 48rem) {
+  .timeline {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .moment {
+    padding-inline-end: var(--uxy-space-6);
+  }
+}
+
+.moment {
+  display: grid;
+  align-content: start;
+  gap: var(--uxy-space-1);
+  border-block-start: var(--uxy-size-focus-width) solid var(--mark);
+}
+
+.momentDot {
+  inline-size: var(--uxy-space-4);
+  block-size: var(--uxy-space-4);
+  margin-block: calc(-0.5 * var(--uxy-space-4) - 0.5 * var(--uxy-size-focus-width))
+    var(--uxy-space-2);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--mark);
+}
+
+.momentYear {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-subhead);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-subhead);
+  font-variant-numeric: tabular-nums;
+}
+
+.momentGovernment {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-small);
+}
+
+.momentWho {
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  color: var(--uxy-color-text-secondary);
+}
+
+.momentChange {
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--uxy-space-8) var(--uxy-space-12);
+}
+
+@container chapter (inline-size >= 48rem) {
+  .charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.chart {
+  display: grid;
+  align-content: start;
+  gap: var(--uxy-space-5);
+  padding-block-start: var(--uxy-space-6);
+  border-block-start: 1px solid var(--uxy-color-line-subtle);
+}
+
+/* ---- who it affects, who proposes ---------------------------------------- */
+
+.groups {
+  --group-column: calc(
+    var(--uxy-layout-measure-narrow) * var(--uxy-layout-measure-advance) * 0.5em
+  );
+
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--group-column)), 1fr));
+  gap: var(--uxy-space-8) var(--uxy-space-6);
+  margin: 0;
+  padding: var(--uxy-space-8) 0 0;
+  border-block-start: 1px solid var(--uxy-color-line-subtle);
+  list-style: none;
+}
+
+.group {
+  display: grid;
+  align-content: start;
+  gap: var(--uxy-space-1);
+}
+
+.groupGlyph {
+  inline-size: var(--uxy-space-8);
+  block-size: var(--uxy-space-8);
+  margin-block-end: var(--uxy-space-2);
+  color: var(--mark);
+}
+
+.groupWho {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-body);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-body);
+  color: var(--uxy-color-text-primary);
+}
+
+.groupFigure {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-subhead);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-subhead);
+  font-variant-numeric: tabular-nums;
+}
+
+.groupNote {
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  color: var(--uxy-color-text-secondary);
+}
+
+/* ---- focus --------------------------------------------------------------- */
+
+.parts :is(button, a):focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
+}

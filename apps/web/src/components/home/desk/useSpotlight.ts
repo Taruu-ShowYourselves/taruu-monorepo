@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { useMotionPreferred } from '@/components/press/bento/motion';
 import { CARD_DETENTS, sidewaysWheel } from '@/components/press/sections/sidewaysWheel';
+import { durationOf, MOTION_DURATION } from '@/lib/motion-duration';
 import {
   coastOf,
   facesAt,
@@ -34,17 +35,7 @@ const DRAG_PX = 48;
 /** Pointer readings a drag keeps: enough for its newest speed. */
 const DRAG_SAMPLES = 32;
 /** The motion tokens the row moves by (DESIGN_TOKENS §6): a slide between slots is a scene, a face changing in place a swap. */
-const SCENE = '--uxy-motion-duration-scene';
-const SWAP = '--uxy-motion-duration-swap';
-const MS_PER_S = 1000;
-
-/** A motion token's duration in ms as the page resolves it: the reduced set's 0 included. */
-const durationOf = (element: Element, name: string): number => {
-  const value = getComputedStyle(element).getPropertyValue(name).trim();
-  const amount = parseFloat(value);
-  if (!Number.isFinite(amount)) return 0;
-  return value.endsWith('ms') ? amount : value.endsWith('s') ? amount * MS_PER_S : amount;
-};
+const { scene: SCENE, swap: SWAP } = MOTION_DURATION;
 
 /** Where the glide counts as landed: half a device pixel from its mark. */
 const LANDED_DEVICE_PX = 0.5;
@@ -106,6 +97,8 @@ export function useSpotlight(
   const dragged = useRef(false);
   /** The row's height while it moves, held so the page under it stays put. */
   const heldHeight = useRef<number | null>(null);
+  /** The live ballot's height at rest: what a slot of the row's height stands for between slots. */
+  const ballotHeight = useRef<number | null>(null);
   const picked = useRef(onPick);
   picked.current = onPick;
   /** Where the row is heading: its mark while it glides, so steps taken mid-glide add up. */
@@ -128,11 +121,21 @@ export function useSpotlight(
     const { scene, swap } = timing.current;
     const band = still || scene <= 0 ? 0 : Math.min(1, swap / scene);
     const ballotWidth = measured.slots[measured.reach]?.width ?? 0;
+    const previewWidth = Math.max(
+      0,
+      ...measured.slots.filter((_, index) => index !== measured.reach).map((slot) => slot.width)
+    );
     for (const card of element.querySelectorAll<HTMLElement>('[data-spot]')) {
       const distance = ringDistance(Number(card.dataset.spot), position.current, count);
-      const frame = frameAt(distance, measured);
-      card.style.setProperty('--x', `${ahead * frame.offset}px`);
+      const frame = frameAt(distance, measured, ballotHeight.current);
+      const x = ahead * frame.offset;
+      card.style.setProperty('--x', `${x}px`);
       card.style.setProperty('--w', `${frame.width}px`);
+      // A card stands at its depth's height, or the row's; it leans away from the middle.
+      if (frame.height === null) card.style.removeProperty('--h');
+      else card.style.setProperty('--h', `${frame.height}px`);
+      card.style.setProperty('--tilt', `${Math.sign(x) * frame.tilt}deg`);
+      card.style.setProperty('--fade', String(frame.fade));
       card.style.setProperty('--depth', String(frame.depth));
       card.style.setProperty('--presence', String(frame.presence));
       const faces = facesAt(distance, band);
@@ -143,6 +146,11 @@ export function useSpotlight(
         '--ballot-scale',
         String(ballotWidth > 0 ? Math.min(1, frame.width / ballotWidth) : 1)
       );
+      // So does the preview, laid out at the widest neighbour's width.
+      card.style.setProperty(
+        '--preview-scale',
+        String(previewWidth > 0 ? Math.min(1, frame.width / previewWidth) : 1)
+      );
       card.style.zIndex = String(count - Math.round(Math.abs(distance)));
       card.dataset.hidden = frame.presence > 0 ? 'false' : 'true';
     }
@@ -151,7 +159,8 @@ export function useSpotlight(
   /** Reads the motion tokens off the page: they change with the reduced set. */
   const timingOf = useCallback(() => {
     const element = row.current;
-    if (element) timing.current = { scene: durationOf(element, SCENE), swap: durationOf(element, SWAP) };
+    if (element)
+      timing.current = { scene: durationOf(element, SCENE), swap: durationOf(element, SWAP) };
     return timing.current;
   }, []);
 
@@ -285,16 +294,22 @@ export function useSpotlight(
     const element = row.current;
     if (!element) return undefined;
     const measure = () => {
-      const gap = parseFloat(getComputedStyle(element).columnGap) || 0;
-      const measured = framesFor(element.clientWidth, gap);
+      const style = getComputedStyle(element);
+      const gap = parseFloat(style.columnGap) || 0;
+      // The slots fill the row's content box: its padding only widens where it clips.
+      const width =
+        element.clientWidth -
+        (parseFloat(style.paddingInlineStart) || 0) -
+        (parseFloat(style.paddingInlineEnd) || 0);
+      const measured = framesFor(width, gap);
       frames.current = measured;
       // The sizer stands at the ballot's slot width (VoteDesk.module.css .sizer).
       const ballot = measured.slots[measured.reach];
-      element.style.setProperty('--ballot-w', `${ballot ? ballot.width : element.clientWidth}px`);
-      // A preview is laid out once, at the narrowest slot a preview stands in.
+      element.style.setProperty('--ballot-w', `${ballot ? ballot.width : width}px`);
+      // A preview is laid out once, at the widest slot a preview stands in; narrower, it shrinks.
       const previews = measured.slots.filter((_, index) => index !== measured.reach);
-      const preview = previews.length > 0 ? Math.min(...previews.map((slot) => slot.width)) : 0;
-      element.style.setProperty('--preview-w', `${preview || element.clientWidth}px`);
+      const preview = previews.length > 0 ? Math.max(...previews.map((slot) => slot.width)) : 0;
+      element.style.setProperty('--preview-w', `${preview || width}px`);
       timingOf();
       paint();
       setReady(true);
@@ -323,6 +338,23 @@ export function useSpotlight(
   }, [count, start, paint, stop]);
 
   useEffect(() => stop, [stop]);
+
+  // The live ballot stands at its own height; while the row moves, a card in
+  // the ballot's slot keeps that height, so a drag never stretches it.
+  useLayoutEffect(() => {
+    const element = row.current;
+    const live = element?.querySelector<HTMLElement>('[data-current="true"]');
+    if (!element || !live || typeof ResizeObserver === 'undefined') return undefined;
+    const hold = () => {
+      if (element.dataset.moving !== undefined) return;
+      ballotHeight.current = live.offsetHeight;
+      element.style.setProperty('--ballot-h', `${live.offsetHeight}px`);
+    };
+    hold();
+    const observer = new ResizeObserver(hold);
+    observer.observe(live);
+    return () => observer.disconnect();
+  }, [current, count, start]);
 
   /** Where a new step starts from: the mark while the row glides, so quick steps add up. */
   const base = useCallback(

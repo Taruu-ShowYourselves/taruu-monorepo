@@ -1,58 +1,133 @@
 /*
- * The vote desk (docs/HOME_VOTE_DESK.md). A spotlight of paper ballots - the
- * plenum's three keys on the one in the middle, its neighbours to either
- * side - standing on an ink ground that carries the public's picture. The
- * whole desk fits one screen. Every value is a Uxy token (docs/DESIGN_TOKENS.md
- * §11); the ground is a `data-theme="dark"` region, so its colour roles
- * resolve to the night set on the ink. The vote tones are the desk's palette
- * (`.tone` and `.ink`, Tones.module.css).
+ * The vote desk (docs/HOME_VOTE_DESK.md; docs/HOME_CANVAS_BUILD.md §4.2).
+ * "On the table now" over a spotlight of paper ballots - the plenum's three
+ * keys on the one in the middle, its neighbours to either side - and the
+ * steps between them; under them a strip, and the ballot's briefing, which
+ * the page's scroll merges into the desk (briefing/Liquid.module.css,
+ * briefing/DeskBriefing.module.css). The briefing's figures are the ground's
+ * parts (DeskGround.tsx), styled here. Every value is a Uxy token
+ * (docs/DESIGN_TOKENS.md §11); the vote tones are the desk's palette (`.tone`
+ * and `.ink`, Tones.module.css). The desk lays itself out by its own width
+ * (the `desk` container), not the viewport's.
  */
 
 .desk {
-  /* How far the ground rises under the spotlight. */
-  --desk-overlap: var(--uxy-space-16);
-  /* The page's measure (`layout.page`), as the hero's: the gutter grows with
-     the viewport between its two tokens. */
-  --desk-gutter: clamp(var(--uxy-layout-page-gutter-min), 4vw, var(--uxy-layout-page-gutter-max));
+  /* Every section's inline edge is the page's gutter, from the screen's own
+     edge: the desk spans the viewport up to the page's measure, centred, past
+     any padding of the page around it. */
+  --desk-edge: var(--uxy-layout-page-gutter);
+  --desk-span: min(100vw, calc(var(--uxy-layout-page-content) + 2 * var(--desk-edge)));
   /* The lines a ballot's parts print at most; the sizer reserves the same. */
   --desk-where-lines: 1;
   --desk-question-lines: 3;
   --desk-brief-lines: 2;
 
+  /* A size container takes no width from its content: it fills its row up to the page's measure. */
+  container: desk / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--uxy-space-3);
-  max-inline-size: var(--uxy-layout-page-max);
-  margin-inline: auto;
-  padding: 0 var(--desk-gutter) var(--uxy-space-8);
+  box-sizing: border-box;
+  inline-size: var(--desk-span);
+  margin-inline: calc((100% - var(--desk-span)) / 2);
+  padding: 0 var(--desk-edge) var(--uxy-space-8);
+  /* The briefing stands a strip's height below its place until the merge
+     closes the gap: what it reaches past the desk's foot is not drawn. Across,
+     nothing is clipped (the focus stage bleeds to the page's edges). */
+  overflow-x: visible;
+  overflow-y: clip;
   font-family: var(--uxy-font-family-sans);
   color: var(--uxy-color-text-primary);
 }
 
 /* ---- the line above the spotlight ---------------------------------------- */
 
+/* The desk's title and its way to every vote at the start, the scope switch
+   at the end; one column at a phone's width. */
 .top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--uxy-space-2) var(--uxy-space-6);
+  gap: var(--uxy-space-4) var(--uxy-space-6);
+  padding-block: var(--uxy-space-14) var(--uxy-space-4);
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--uxy-space-1) var(--uxy-space-4);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-title);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-title);
+  letter-spacing: var(--uxy-type-tracking-title);
+  text-wrap: balance;
+}
+
+.allVotes {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--uxy-size-tap);
+  font-family: var(--uxy-font-family-sans);
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-heading);
+  color: var(--uxy-color-text-primary);
+  text-decoration: underline;
+  text-underline-offset: var(--uxy-space-near);
+  white-space: nowrap;
 }
 
 .scopes {
+  position: relative;
   display: inline-flex;
+  /* The track is the section's stone, visible on the page's paper. */
   padding: var(--uxy-space-1);
   border-radius: var(--uxy-radius-pill);
   background: var(--uxy-color-surface-ground);
 }
 
+/* The glide (docs/UI_DELIGHT.md §5.2, W04): once measured (`useGlide`), the
+   chosen segment's lift is one mark that travels between segments over a
+   swap. Placed at the group's physical top-left and moved by the chosen
+   segment's offset box, so right to left needs no flip; only `ready` moves. */
+.scopes[data-glide]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  inline-size: var(--glide-w);
+  block-size: var(--glide-h);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-text-primary);
+  transform: translate(var(--glide-x), var(--glide-y));
+  pointer-events: none;
+}
+
+.scopes[data-glide='ready']::before {
+  transition:
+    transform var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out),
+    inline-size var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out);
+}
+
 .scope {
-  padding: var(--uxy-space-2) var(--uxy-space-4);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--uxy-space-2);
+  min-block-size: var(--uxy-size-tap);
+  padding: var(--uxy-space-2) var(--uxy-space-5);
   border: 0;
   border-radius: var(--uxy-radius-pill);
   background: transparent;
-  font-family: var(--uxy-font-family-display);
-  font-size: var(--uxy-type-size-small);
+  font-family: var(--uxy-font-family-sans);
+  font-size: var(--uxy-type-size-label);
   font-weight: var(--uxy-font-weight-heading);
   line-height: var(--uxy-type-leading-control);
   color: var(--uxy-color-text-primary);
@@ -62,37 +137,33 @@
     color var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out);
 }
 
-/* The scope switch is a segmented control, not an action: the chosen
-   segment lifts on paper, so the desk's one filled control stays its next. */
+/* The scope switch is a segmented control: the chosen segment is the ink
+   with its words on paper (the canvas's switch). */
 .scope[aria-pressed='true'] {
-  background: var(--uxy-color-surface-raised);
-  box-shadow: var(--uxy-shadow-raised);
-  color: var(--uxy-color-text-primary);
+  background: var(--uxy-color-text-primary);
+  color: var(--uxy-color-surface-raised);
+}
+
+/* The mark carries the ink; the segment yields its own in the same frame. */
+.scopes[data-glide] .scope[aria-pressed='true'] {
+  background: transparent;
+}
+
+/* How many ballots each scope holds open, quieter than its name. */
+.scopeCount {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
 }
 
 /* The ring every Uxy control draws, in its region's focus colour (the night
    one on the ground). Scoped by the desk, so it outranks the kit's
    stage-wide button ring (`.stage button`, Bento.module.css). */
-.desk :is(.scope, .key, .next, .cutTab, .question):focus-visible {
+.desk :is(.scope, .key, .next, .cutTab, .question, .cue, .step, .allVotes):focus-visible {
   outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
   outline-offset: var(--uxy-size-focus-offset);
 }
 
-/* The page's live figure, carried into the bar's slot: it keeps the bar's
-   one line. */
-.pulse {
-  display: inline-flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: var(--uxy-space-2) var(--uxy-space-3);
-  margin: 0;
-  font-family: var(--uxy-font-family-meta);
-  font-size: var(--uxy-type-size-small);
-  line-height: var(--uxy-type-leading-small);
-  font-variant-numeric: tabular-nums;
-  color: var(--uxy-color-text-primary);
-}
-
+/* The live dot: a beat on the motion tokens, still under reduced motion. */
 .pulseDot {
   display: inline-block;
   flex: none;
@@ -103,39 +174,28 @@
   animation: beat var(--uxy-motion-duration-loop) var(--uxy-motion-ease-in-out) infinite;
 }
 
-/* On a phone's bar the stamp gives way: the hero under it carries the same
-   one for the same demo figures. */
-@media (max-width: 40rem) {
-  .pulse > .demoMark {
-    display: none;
-  }
-}
-
-.demoMark {
-  padding: 0 var(--uxy-space-2);
-  border: 1px dashed var(--uxy-color-line-strong);
-  border-radius: var(--uxy-radius-pill);
-  font-size: var(--uxy-type-size-caption);
-  line-height: var(--uxy-type-leading-caption);
-  color: var(--uxy-color-text-secondary);
-}
-
 /* ---- the spotlight -------------------------------------------------------- */
 
 /*
  * Five slots - far, near, the ballot, near, far (docs/HOME_VOTE_DESK.md §2
- * Spotlight). Every card stands in the one grid cell; useSpotlight writes
- * each card's place (--x), width (--w), depth (--depth: 0 the ballot, 1
- * near, 2 far) and presence from its distance to the row's position, so a
- * drag slides the cards from slot to slot. The row's height is the ballot's;
- * a neighbour stands inset from it by its depth.
+ * Spotlight), the canvas board's fan (spotlight.ts). Every card stands in the
+ * one grid cell; useSpotlight writes each card's place (--x), width (--w),
+ * height (--h), lean (--tilt), fade (--fade), depth and presence from its
+ * distance to the row's position, so a drag slides the cards from slot to
+ * slot. The row's height is reserved; the ballot stands in its middle at its
+ * own height, and each neighbour at its depth's.
  */
 .spotlight {
   position: relative;
   z-index: var(--uxy-z-raised);
   display: grid;
+  /* Its clip runs to the page's edges (the desk is centred), so the cards
+     beside the middle part out to them as the briefing merges in; its content
+     box, which the slots fill, stays the desk's. */
+  margin-inline: calc(50% - 50vw);
+  padding-inline: calc(50vw - 50%);
   /* The slots' gap: useSpotlight reads it back as column-gap. */
-  column-gap: var(--uxy-space-3);
+  column-gap: var(--uxy-space-5);
   overflow-x: clip;
   touch-action: pan-y;
   cursor: grab;
@@ -182,7 +242,9 @@
   position: absolute;
   inset-block: 0;
   inset-inline: 0;
-  margin-inline: auto;
+  margin: auto;
+  /* Its depth's height, or, in the ballot's slot, the live ballot's own (useSpotlight). */
+  block-size: var(--h, var(--ballot-h, auto));
 }
 
 /* Settled on another ballot, the row eases to its height (useSpotlight's letGo). */
@@ -191,49 +253,57 @@
 }
 
 .spot {
-  /* How far past near a card stands: 0 at the ballot and near, 1 at far. */
-  --far: clamp(0, var(--depth, 0) - 1, 1);
   position: relative;
-  grid-area: 1 / 1;
+  /* Both edges named: out of flow, a card's box is the cell, not the cell and the row's padding. */
+  grid-area: 1 / 1 / 2 / 2;
   justify-self: center;
   display: grid;
   min-inline-size: 0;
-  /* Before the row is measured, the ballot prints at its share of five slots. */
+  /* Before the row is measured, the ballot prints at its share of the row. */
   inline-size: var(--w, calc(100% * 2.6 / 6.1));
-  margin-block: calc(var(--depth, 0) * var(--uxy-space-5));
-  translate: var(--x, 0px) 0;
-  opacity: var(--presence, 1);
+  /* As the briefing merges in (briefing/useLiquidMerge.ts), the cards beside
+     the middle part away from it by their offset (`--merge-spread`), sink and
+     fade (`--merge-part`). */
+  translate: calc(var(--x, 0px) * (1 + var(--merge-spread)))
+    calc(var(--merge-part) * var(--liquid-lift));
+  rotate: var(--tilt, 0deg);
+  opacity: calc(var(--presence, 1) * var(--fade, 1) * (1 - 0.7 * var(--merge-part)));
   /*
    * The card is the surface (docs/HOME_VOTE_DESK.md "The cards move as one
    * scene"): it alone changes size as it slides, out of flow and with
    * nothing laid out by its width; its two faces stand inside at their own
-   * widths and it clips them to its corners. It darkens toward the far slot.
+   * widths and it clips them to its corners. A neighbour is the board's side
+   * card: white, a small corner, a low soft shadow.
    */
   overflow: clip;
-  border-radius: var(--uxy-radius-card);
-  background: color-mix(
-    in srgb,
-    var(--uxy-color-surface-well) calc(var(--far, 0) * 100%),
-    var(--uxy-color-surface-raised)
-  );
-  /* Its edge is a hairline inside its box, so it never adds to its size. */
-  box-shadow: inset 0 0 0 1px var(--uxy-color-line-subtle);
+  border-radius: calc(var(--uxy-radius-field) * 2);
+  background: var(--uxy-color-surface-raised);
+  box-shadow: 0 var(--uxy-space-4) var(--uxy-space-10) calc(-1 * var(--uxy-space-7))
+    color-mix(in srgb, var(--uxy-color-text-primary) 40%, transparent);
   transition:
     box-shadow var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out),
     transform var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out);
 }
 
-/* The live card floats; a preview lifts under the pointer. */
+/* The live card is the board's ballot: a panel's corner and its large soft
+   shadow, standing in the row's middle at its own height. As the drop leaves
+   it, the card rises (`--merge-rise`) and its shadow deepens. */
 .spot[data-current='true'] {
-  box-shadow:
-    inset 0 0 0 1px var(--uxy-color-line-subtle),
-    var(--uxy-shadow-float);
+  align-self: center;
+  translate: var(--x, 0px) calc(var(--merge-rise) * -1 * var(--liquid-lift));
+  opacity: var(--presence, 1);
+  border-radius: var(--uxy-radius-tile);
+  box-shadow: 0 calc(var(--uxy-space-8) + var(--merge-rise) * var(--uxy-space-6))
+    calc(var(--uxy-space-16) + var(--merge-rise) * var(--uxy-space-10))
+    calc(-1 * var(--uxy-space-8))
+    color-mix(
+      in srgb,
+      var(--uxy-color-text-primary) calc(50% + var(--merge-rise) * 20%),
+      transparent
+    );
 }
 
 .spot:not([data-current='true']):hover {
-  box-shadow:
-    inset 0 0 0 1px var(--uxy-color-line-subtle),
-    var(--uxy-shadow-raised);
   transform: translateY(calc(-1 * var(--uxy-space-1)));
 }
 
@@ -255,7 +325,8 @@
   transform-origin: 0 0;
 }
 
-.spot > .ballot:dir(rtl) {
+.spot > .ballot:dir(rtl),
+.spot > .teaser:dir(rtl) {
   transform-origin: 100% 0;
 }
 
@@ -274,9 +345,12 @@
 
 .spot > .teaser {
   position: absolute;
-  inset-block-start: 0;
+  inset-block: 0;
   inset-inline-start: 0;
   inline-size: var(--preview-w, 100%);
+  /* In a card narrower than it, the preview shrinks from its start corner, as the ballot does. */
+  scale: var(--preview-scale, 1);
+  transform-origin: 0 0;
   opacity: var(--preview-face, 1);
   /* Display only: a press lands on the card, which brings it to the middle. */
   pointer-events: none;
@@ -300,18 +374,27 @@
   align-content: start;
   gap: var(--uxy-space-3);
   min-inline-size: 0;
-  padding: var(--uxy-space-6);
+  padding: var(--uxy-space-8);
 }
 
+/* Where it stands, at the board's label size in the sans face, on one line:
+   what does not fit is cut at its end. */
 .where {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--uxy-space-1) var(--uxy-space-4);
+  flex-wrap: nowrap;
+  gap: var(--uxy-space-4);
+  overflow: hidden;
   margin: 0;
-  font-family: var(--uxy-font-family-meta);
-  font-size: var(--uxy-type-size-caption);
-  line-height: var(--uxy-type-leading-caption);
+  font-family: var(--uxy-font-family-sans);
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-control);
+  line-height: var(--uxy-type-leading-control);
   color: var(--uxy-color-text-secondary);
+  white-space: nowrap;
+}
+
+.where > * {
+  flex: none;
 }
 
 .place {
@@ -351,38 +434,42 @@
   margin: 0;
   font-size: var(--uxy-type-size-body);
   line-height: var(--uxy-type-leading-body);
-  color: var(--uxy-color-text-primary);
+  color: var(--uxy-color-text-secondary);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--desk-brief-lines);
 }
 
-/* The plenum's keys: for and against equal, abstain narrower. */
+/* The plenum's keys: three equal pills in one row, at every width (the
+   canvas board's keys). */
 .console {
   display: grid;
-  grid-template-columns: 1fr 1fr minmax(0, 0.62fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--uxy-space-2);
   margin-block-start: var(--uxy-space-1);
 }
 
-/* A key is a control: a hairline in ink, a field's corner. Pressed, it fills
-   in its tone and sinks by the press scale; its box never changes. */
+/* A key is the board's pill: its tone's stroke (the focus ring's width, the
+   sheet's control stroke), its glyph in the tone, its word in ink. Pressed,
+   it fills in its tone and sinks by the press scale; its box never changes.
+   Its label and its share wrap as whole words: the share drops under the
+   label rather than break it (docs/UI_DELIGHT.md §5.1). */
 .key {
   position: relative;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  align-content: center;
   justify-content: center;
-  gap: var(--uxy-space-2);
-  min-block-size: var(--uxy-space-14);
-  padding-inline: var(--uxy-space-3);
-  border: 1px solid var(--uxy-color-text-primary);
-  border-radius: var(--uxy-radius-field);
+  gap: 0 var(--uxy-space-2);
+  min-block-size: var(--uxy-size-tap);
+  padding: var(--uxy-space-4) 0;
+  border: var(--uxy-size-focus-width) solid var(--tone);
+  border-radius: var(--uxy-radius-pill);
   background: var(--uxy-color-surface-raised);
   font-family: var(--uxy-font-family-display);
-  font-size: var(--uxy-type-size-lead);
+  font-size: var(--uxy-type-size-strong);
   font-weight: var(--uxy-font-weight-display);
-  line-height: var(--uxy-type-leading-control);
+  line-height: var(--uxy-type-leading-strong);
   color: var(--uxy-color-text-primary);
   cursor: pointer;
   transition:
@@ -409,24 +496,71 @@
   cursor: default;
 }
 
-.key[aria-pressed='true'] {
-  border-color: var(--tone);
+/* The key's glyph: a thumb up, a thumb down, a minus, in its tone. */
+.keyGlyph {
+  flex: none;
+  inline-size: var(--uxy-space-6);
+  block-size: var(--uxy-space-6);
+  color: var(--tone);
+}
+
+/* The chosen face (docs/UI_DELIGHT.md §5.1, M05): the key's words again, in
+   the ground's ink on the tone, laid over the key and opened as a circle from
+   where it was pressed (`--press-x`/`--press-y`, written on press; a keyboard
+   press opens from the middle). Each word is one ink or the other at every
+   frame, never a blend between them, so the label holds its contrast while
+   the tone travels. Only the radius moves (`--key-fill`, registered so it
+   transitions); the centre is unregistered and lands at once. The face opens
+   over a swap and closes over a hover, faster than it opened; a transition,
+   so a second answer mid-fill retargets both keys. It paints after the
+   key's own words in tree order: no stacking index. */
+@property --key-fill {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+.keyFace {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  gap: 0 var(--uxy-space-2);
+  border-radius: inherit;
   background: var(--tone);
+  color: var(--uxy-color-surface-raised);
+  clip-path: circle(var(--key-fill) at var(--press-x, 50%) var(--press-y, 50%));
+  transition: --key-fill var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out);
+  pointer-events: none;
+}
+
+/* Far enough from any press point to cover the farthest corner (√2 × the
+   box's reference radius, rounded up). */
+.key[aria-pressed='true'] .keyFace {
+  --key-fill: 150%;
+  transition-duration: var(--uxy-motion-duration-swap);
+}
+
+.keyFace .keyGlyph {
   color: var(--uxy-color-surface-raised);
 }
 
-.lamp {
-  position: absolute;
-  inset-block-start: var(--uxy-space-2);
-  inset-inline-start: var(--uxy-space-2);
-  inline-size: var(--uxy-space-2);
-  block-size: var(--uxy-space-2);
-  border-radius: var(--uxy-radius-pill);
-  background: var(--tone);
+/* On the tone the share takes the full ground ink: small type over a colour
+   holds no contrast to spare. */
+.keyFace .keyShare {
+  opacity: 1;
 }
 
-.key[aria-pressed='true'] .lamp {
-  background: var(--uxy-color-surface-raised);
+/* A choice on its way to the record says its wait on the key itself (rules
+   27/44, docs/UI_DELIGHT.md M06): its glyph breathes on the desk's one beat,
+   only past the loader's delay, so a quick answer never flickers. Recorded,
+   the glyph holds still. */
+.key[data-cast='casting'] .keyFace .keyGlyph {
+  animation: beat var(--uxy-motion-duration-loop) var(--uxy-motion-ease-in-out)
+    var(--uxy-motion-loader-delay) infinite;
 }
 
 .keyShare {
@@ -435,6 +569,7 @@
   font-weight: var(--uxy-font-weight-control);
   line-height: var(--uxy-type-leading-control);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   opacity: 0.8;
 }
 
@@ -443,7 +578,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--uxy-space-3);
-  min-block-size: var(--uxy-space-10);
+  /* A control's height, so the way on that an answer brings never grows the card. */
+  min-block-size: var(--uxy-size-tap);
 }
 
 .afterText {
@@ -466,6 +602,35 @@
   color: var(--uxy-color-text-secondary);
 }
 
+/* Before an answer: why the card shows no result yet. */
+.veilNote {
+  margin: 0;
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  color: var(--uxy-color-text-secondary);
+}
+
+/* The run's end (docs/UI_DELIGHT.md §5.4, M18): met once a scope, so it may
+   arrive: it rises from a step below as it fades in, on the enter token. */
+.runDone {
+  margin: 0;
+  margin-block-start: var(--uxy-space-1);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  color: var(--uxy-color-text-primary);
+  transition:
+    opacity var(--uxy-motion-duration-enter) var(--uxy-motion-ease-out),
+    translate var(--uxy-motion-duration-enter) var(--uxy-motion-ease-out);
+}
+
+@starting-style {
+  .runDone {
+    opacity: 0;
+    translate: 0 var(--uxy-space-2);
+  }
+}
+
 .signIn {
   font-weight: var(--uxy-font-weight-heading);
   color: var(--uxy-color-text-primary);
@@ -480,6 +645,7 @@
   flex: none;
   align-items: center;
   gap: var(--uxy-size-control-gap);
+  min-block-size: var(--uxy-size-tap);
   padding: var(--uxy-space-2) var(--uxy-space-4);
   border: 0;
   border-radius: var(--uxy-radius-pill);
@@ -492,70 +658,228 @@
   cursor: pointer;
 }
 
-/* The neighbours: a card that darkens from near to far (--far), from paper
-   to a well. */
-.teaser {
-  display: grid;
-  align-content: start;
+/*
+ * The card's cue (docs/HOME_CANVAS_BUILD.md §4.2): an arrow in a ring and its
+ * words, at the card's foot. A press scrolls on to the briefing. The ring
+ * fills as the page scrolls toward the point where the drop leaves the card
+ * (`--merge-ring`); the cue fades as the merge begins (`--merge-cue`) and is
+ * gone past it.
+ */
+.cue {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
   gap: var(--uxy-space-2);
+  min-block-size: var(--uxy-size-tap);
+  padding: 0 var(--uxy-space-2);
+  border: 0;
+  border-radius: var(--uxy-radius-pill);
+  background: transparent;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  color: var(--uxy-color-text-primary);
+  text-align: start;
+  cursor: pointer;
+  opacity: var(--merge-cue);
+}
+
+.cue[data-gone] {
+  visibility: hidden;
+}
+
+.cueMark {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--uxy-space-9);
+  block-size: var(--uxy-space-9);
+}
+
+.cueRing {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  rotate: -90deg;
+  overflow: visible;
+}
+
+.cueTrack,
+.cueFill {
+  fill: none;
+  stroke-width: 2;
+}
+
+.cueTrack {
+  stroke: var(--uxy-color-line-subtle);
+}
+
+.cueFill {
+  stroke: var(--uxy-color-text-primary);
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--merge-ring));
+}
+
+.cueGlyph {
+  inline-size: var(--uxy-space-5);
+  block-size: var(--uxy-space-5);
+}
+
+/* The arrow shows the way a few times as the card arrives, then rests. */
+@media (prefers-reduced-motion: no-preference) {
+  .cueGlyph {
+    animation: cue-nudge var(--uxy-motion-duration-loop) var(--uxy-motion-ease-in-out) 3;
+  }
+}
+
+@keyframes cue-nudge {
+  0%,
+  55%,
+  100% {
+    translate: 0 0;
+  }
+
+  75% {
+    translate: 0 var(--uxy-space-1);
+  }
+}
+
+/* ---- the steps under the spotlight ------------------------------------------ */
+
+/* Back and on, with a dot per ballot between them; the one in the middle long.
+   As the briefing merges in they rise a step and fade (`--merge-nav`). */
+.deskNav {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--uxy-space-3);
+  margin-block-start: var(--uxy-space-3);
+  opacity: var(--merge-nav);
+  translate: 0 calc(var(--merge-part) * -1 * var(--uxy-space-3));
+}
+
+.deskNav[data-gone] {
+  visibility: hidden;
+}
+
+.step {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--uxy-space-12);
+  block-size: var(--uxy-space-12);
+  border: var(--uxy-size-focus-width) solid var(--uxy-color-text-primary);
+  border-radius: var(--uxy-radius-pill);
+  background: transparent;
+  color: var(--uxy-color-text-primary);
+  cursor: pointer;
+  transition: background var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out);
+}
+
+.step:hover {
+  background: color-mix(
+    in oklch,
+    var(--uxy-color-text-primary) calc(var(--uxy-state-tint) * 100%),
+    transparent
+  );
+}
+
+.step[data-ahead] {
+  background: var(--uxy-color-text-primary);
+  color: var(--uxy-color-surface-raised);
+}
+
+.stepGlyph {
+  inline-size: var(--uxy-space-6);
+  block-size: var(--uxy-space-6);
+}
+
+/* The glyphs are drawn for a right-to-left line; a left-to-right one mirrors them. */
+.step:dir(ltr) .stepGlyph {
+  scale: -1 1;
+}
+
+.dots {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--uxy-space-1);
+  min-inline-size: 0;
+  overflow: clip;
+}
+
+.dot {
+  flex: 0 1 auto;
+  inline-size: var(--uxy-space-2);
+  min-inline-size: var(--uxy-space-near);
+  block-size: var(--uxy-space-2);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-line-strong);
+  transition: inline-size var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out);
+}
+
+.dot[data-on] {
+  inline-size: var(--uxy-space-6);
+  flex-shrink: 0;
+  background: var(--uxy-color-text-primary);
+}
+
+/* A neighbour, as the board's side card: where it stands, its question at
+   the strong size, and at its foot how many have voted and when it closes. */
+.teaser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--uxy-space-2);
+  box-sizing: border-box;
   /* Its inline padding sits on its lines, so as a container it measures
      its whole width (the sliver rule below). */
-  padding-block: var(--uxy-space-4);
+  padding-block: var(--uxy-space-5);
   font-family: var(--uxy-font-family-sans);
   text-align: start;
-  color: color-mix(
-    in srgb,
-    var(--uxy-color-text-secondary) calc(var(--far, 0) * 100%),
-    var(--uxy-color-text-primary)
-  );
+  color: var(--uxy-color-text-primary);
   container-type: inline-size;
 }
 
-.teaserPlace {
-  font-family: var(--uxy-font-family-meta);
-  font-size: var(--uxy-type-size-caption);
-  line-height: var(--uxy-type-leading-caption);
+.teaserPlace,
+.teaserVoters,
+.teaserMark {
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-control);
+  font-variant-numeric: tabular-nums;
   color: var(--uxy-color-text-secondary);
+}
+
+.teaserPlace,
+.teaserMark {
+  font-weight: var(--uxy-font-weight-heading);
 }
 
 .teaserTitle {
   display: -webkit-box;
   overflow: hidden;
   font-family: var(--uxy-font-family-display);
-  font-size: var(--uxy-type-size-small);
-  font-weight: var(--uxy-font-weight-heading);
-  line-height: var(--uxy-type-leading-small);
+  font-size: var(--uxy-type-size-strong);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-heading);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
 }
 
-.teaserMeta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--uxy-space-2);
-  font-family: var(--uxy-font-family-meta);
-  font-size: var(--uxy-type-size-caption);
-  line-height: var(--uxy-type-leading-caption);
-  font-variant-numeric: tabular-nums;
-  color: var(--uxy-color-text-secondary);
+.teaserVoters {
+  margin-block-start: auto;
 }
 
-.teaserDone {
-  font-weight: var(--uxy-font-weight-heading);
-  color: var(--uxy-color-text-primary);
+/* Answered, the foot says so in the vote green. */
+.teaserMark[data-done] {
+  color: var(--uxy-color-vote-for-ink);
 }
 
-.teaserBar {
-  display: flex;
-  overflow: hidden;
-  block-size: var(--uxy-space-1);
-  border-radius: var(--uxy-radius-pill);
-  background: var(--uxy-color-surface-well);
-}
-
-/* A neighbour too narrow to read - a phone's sliver - is the card alone. */
 .teaser > * {
-  margin-inline: var(--uxy-space-4);
+  margin-inline: var(--uxy-space-5);
 }
 
 /* A preview too narrow to read - a phone's sliver - is the card alone. Its
@@ -574,61 +898,41 @@
  * resolves to the night set. The vote tones on ink (abstain, the veil) are
  * the palette's `.ink`, which the ground also takes.
  */
-.ground {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--uxy-space-8);
-  margin-block-start: calc(-1 * var(--desk-overlap) - var(--uxy-space-3));
-  padding: calc(var(--desk-overlap) + var(--uxy-space-6)) var(--uxy-space-8) var(--uxy-space-6);
-  border-radius: var(--uxy-radius-card);
-  color-scheme: dark;
-  background: var(--uxy-color-surface-ground);
-  color: var(--uxy-color-text-primary);
-  /*
-   * The ground opens to the page's edges (docs/HOME_VOTE_DESK.md §2): its
-   * ink spreads past its box and the clip decides how much shows - the
-   * page's full width, no further down than the ground itself. Where the
-   * scroll drives it, it opens as it comes into view, from the inset panel.
-   */
-  box-shadow: 0 0 0 100vmax var(--uxy-color-surface-ground);
-  clip-path: inset(0 -100vmax);
-}
-
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .ground {
-      animation: ground-open linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 100%;
-    }
-  }
-}
-
-@keyframes ground-open {
-  from {
-    clip-path: inset(0 0 0 round var(--uxy-radius-card));
-  }
-
-  to {
-    clip-path: inset(0 -100vmax round 0);
-  }
-}
+/* ---- the ground's parts, printed by the briefing's chapters ---------------- */
 
 .chambers {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.62fr);
-  grid-template-rows: auto auto;
+  /* The hemicycles, their captions, the legend. */
+  grid-template-rows: auto auto auto;
   align-items: end;
   gap: var(--uxy-space-3) var(--uxy-space-5);
 }
 
+/*
+ * Each chamber takes two of the pair's rows (a subgrid): both hemicycles
+ * stand on one baseline and both captions hang from one line, however many
+ * lines either caption holds.
+ */
 .chamberFigure,
 .chamberFigureSmall {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  align-self: stretch;
+  row-gap: 0;
   margin: 0;
+}
+
+.chamberFigure > :first-child,
+.chamberFigureSmall > :first-child {
+  align-self: end;
 }
 
 .chamberCaption {
   display: grid;
+  align-self: start;
+  align-content: start;
   gap: var(--uxy-space-near);
   margin-block-start: var(--uxy-space-2);
 }
@@ -744,7 +1048,8 @@
   color: var(--uxy-color-surface-raised);
 }
 
-/* The answers on the map: the country beside its largest towns. */
+/* The answers on the map: the country beside its largest towns, the towns
+   from the map's top, where every other cut's rows start under the tabs. */
 .places {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -754,7 +1059,7 @@
 
 .placesMap {
   display: block;
-  block-size: calc(var(--uxy-space-16) * 3.5);
+  block-size: calc(var(--uxy-space-16) * 4);
   inline-size: auto;
 }
 
@@ -784,6 +1089,7 @@
   display: grid;
   gap: var(--uxy-space-2);
   min-inline-size: 0;
+  container-type: inline-size;
 }
 
 /* The rows share their columns (a subgrid): the label and the figure take
@@ -849,13 +1155,70 @@
   color: var(--uxy-color-text-secondary);
 }
 
+/*
+ * Who votes what: a row of its own across the ground, beneath the chambers
+ * and the pulse, under a hairline; its tabs stand beside its title. Its rows
+ * measure their own room (the cut, or the side of the map): where it holds
+ * two runs they read across in two, each run's label, bar and figure sharing
+ * their tracks down the cut.
+ */
+.cuts {
+  grid-column: 1 / -1;
+  padding-block-start: var(--uxy-space-6);
+  border-block-start: 1px solid var(--uxy-color-line-subtle);
+  container-type: inline-size;
+}
+
+.cuts .panelHead {
+  justify-content: flex-start;
+  column-gap: var(--uxy-space-6);
+}
+
+/* Where the side holds one run of towns, the map's second run is not shown. */
+@container (inline-size < 40rem) {
+  .cutRow[data-run='second'] {
+    display: none;
+  }
+}
+
+@container (inline-size >= 40rem) {
+  .cutRows {
+    grid-template-columns:
+      [run-a-start] auto minmax(0, 1fr) auto [run-a-end]
+      var(--uxy-space-6)
+      [run-b-start] auto minmax(0, 1fr) auto [run-b-end];
+  }
+
+  .cutRow:nth-child(odd) {
+    grid-column: run-a;
+  }
+
+  .cutRow:nth-child(even) {
+    grid-column: run-b;
+  }
+}
+
+/* Right now: the trend beside the arrivals where two narrow measures fit. */
 .pulsePanel {
+  --pulse-column: calc(var(--uxy-layout-measure-narrow) * var(--uxy-layout-measure-advance) * 1em);
+
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--pulse-column)), 1fr));
+  align-items: start;
+  gap: var(--uxy-space-8);
+}
+
+.pulsePart {
   display: grid;
   align-content: start;
   gap: var(--uxy-space-1);
 }
 
-/* The trend and the arrivals are their own parts (Trend, Arrivals). */
+/* The trend and the arrivals are their own parts (Trend, Arrivals); in a
+   chapter the trend is a figure of its own, not a line in a row. */
+.trendChart {
+  block-size: calc(var(--uxy-space-16) * 2);
+}
 
 .veil {
   margin: var(--uxy-space-2) 0 0;
@@ -866,23 +1229,29 @@
 
 /* ---- widths --------------------------------------------------------------- */
 
-@media (max-width: 1180px) {
-  .ground {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+/* A phone's width, by the desk's own (the board's phone layout): the title
+   over the scope switch, each scope half the row; the ballot is the row and
+   its neighbours peek past the gutter; the where line drops the count; the
+   question two steps down the phone's scale. */
+@container desk (inline-size < 40rem) {
+  .top {
+    flex-direction: column;
+    align-items: stretch;
+    padding-block-start: var(--uxy-space-10);
   }
 
-  .chambers {
-    grid-column: 1 / -1;
+  .titleRow {
+    flex-wrap: nowrap;
+    align-items: last baseline;
+    justify-content: space-between;
   }
-}
 
-/* Phones: the middle ballot full width, its neighbours peeking at the edges;
-   the where line may wrap once. */
-@media (max-width: 720px) {
-  .desk {
-    --desk-overlap: var(--uxy-space-8);
-    --desk-where-lines: 2;
+  .scopes {
+    display: flex;
+  }
 
+  .scope {
+    flex: 1 1 0;
     padding-inline: var(--uxy-space-3);
   }
 
@@ -891,31 +1260,21 @@
   }
 
   .ballot {
-    padding: var(--uxy-space-5);
+    padding: var(--uxy-space-6) var(--uxy-space-5);
   }
 
-  .console {
-    grid-template-columns: 1fr 1fr;
+  .whereAt {
+    display: none;
   }
 
-  .key[data-tone='abstain'] {
-    grid-column: 1 / -1;
-    min-block-size: var(--uxy-size-tap);
-    font-size: var(--uxy-type-size-body);
+  .question {
+    font-size: var(--uxy-type-size-lead);
+    line-height: var(--uxy-type-leading-subhead);
+    letter-spacing: var(--uxy-type-tracking-lead);
   }
 
   .after {
     flex-wrap: wrap;
-  }
-
-  .ground {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--uxy-space-6);
-    padding-inline: var(--uxy-space-5);
-  }
-
-  .chambers {
-    grid-column: auto;
   }
 }
 
@@ -928,15 +1287,19 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pulseDot {
+  .pulseDot,
+  .key[data-cast] .keyFace .keyGlyph {
     animation: none;
   }
 
   .splitPart,
   .cutVolume,
   .key,
+  .keyFace,
+  .scopes::before,
   .spot,
-  .spotlight[data-settling] {
+  .spotlight[data-settling],
+  .dot {
     transition: none;
   }
 }

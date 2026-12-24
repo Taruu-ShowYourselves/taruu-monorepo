@@ -2,11 +2,7 @@ import type { Metadata } from 'next';
 import { WHATSAPP_FOUNDERS_LINK } from '@sync/shared';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { explainPlate } from '@sync/civic/press/Explain.copy';
-import {
-  DISPATCH_COPY,
-  PARTICIPATE_COPY,
-  PILLARS_COPY,
-} from '@sync/civic/press/WhatIsTaruu.copy';
+import { DISPATCH_COPY, PARTICIPATE_COPY, PILLARS_COPY } from '@sync/civic/press/WhatIsTaruu.copy';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
 import { PlateTile } from '@/components/press/bento/PlateTile';
 import { Sheet } from '@/components/press/bento/Sheet';
@@ -18,6 +14,7 @@ import { LiveVoteWidget } from '@/components/press/VoteWidget';
 import { navHref, type Locale } from '@/lib/i18n';
 import { wordsAt } from '@/lib/launch';
 import styles from '@/components/press/explain/Explain.module.css';
+import { subscribeHref } from '../download/subscribe';
 
 interface WhatIsTaruuMetaCopy {
   title: string;
@@ -41,9 +38,7 @@ interface WhatIsTaruuPageProps {
   params: Promise<{ locale: Locale }>;
 }
 
-export async function generateMetadata({
-  params,
-}: WhatIsTaruuPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: WhatIsTaruuPageProps): Promise<Metadata> {
   const { locale } = await params;
   return META[locale];
 }
@@ -99,7 +94,12 @@ export default async function WhatIsTaruuPage({ params }: WhatIsTaruuPageProps) 
             {booth.headline} <span className={styles.accent}>{booth.headlineRed}</span>
           </Title>
         </Tile>
-        <PlateTile area="media" plate={explainPlate(locale, 'vote')} mark={2} className={styles.mediaMin} />
+        <PlateTile
+          area="media"
+          plate={explainPlate(locale, 'vote')}
+          mark={2}
+          className={styles.mediaMin}
+        />
         <Tile area="ctrl" kind="paper" mark={3}>
           <TitleSm>{booth.fig1Title}</TitleSm>
           <Lede>{booth.fig1Note}</Lede>
@@ -134,7 +134,7 @@ export default async function WhatIsTaruuPage({ params }: WhatIsTaruuPageProps) 
         </Tile>
         <Tile area="c" kind="paper" mark={4}>
           <div className={`${styles.actions} ${styles.push}`}>
-            <Cta href="#subscribe" tone="secondary">
+            <Cta href={subscribeHref(locale)} tone="secondary">
               {dispatch.emailLink}
             </Cta>
           </div>

@@ -3644,16 +3644,6 @@
     "@keyframes np-readypulse 50% | box-shadow | 5px",
     "@keyframes np-readypulse 50% | box-shadow | rgba(224, 48, 30, 0.12)"
   ],
-  "apps/web/src/components/home/desk/Tones.module.css": [
-    ".ink | --desk-abstain | --np-paper",
-    ".ink | --desk-veiled | --np-paper",
-    ".ink | --ground-line | --np-paper",
-    ".ink | --ground-soft | --np-paper",
-    ".tone[data-tone='abstain'] | --tone | --np-ink-faint",
-    ".tone[data-tone='against'] | --tone | --np-red",
-    ".tone[data-tone='for'] | --tone | --np-green",
-    ".tone[data-tone='veiled'] | --tone | --np-paper-edge"
-  ],
   "apps/web/src/components/layout/Footer/Footer.module.css": [
     ".bottomBar | border-block-start | rgba(255, 255, 255, 0.1)",
     ".bottomBar | gap | --space-2",
@@ -5484,14 +5474,6 @@
     ".moreItem:hover, .moreItem[data-highlighted] | box-shadow | --np-red",
     ".moreItem:hover, .moreItem[data-highlighted] | box-shadow | -3px",
     ".moreItem:hover, .moreItem[data-highlighted] | color | --np-red",
-    ".moreLabel | color | --np-ink-faint",
-    ".moreLabel | font-family | --np-font-meta",
-    ".moreLabel | font-size | --text-xs",
-    ".moreLabel | font-weight | 700",
-    ".moreLabel | letter-spacing | 0.12em",
-    ".moreLabel | padding-block | --space-1",
-    ".moreLabel | padding-block | --space-2",
-    ".moreLabel | padding-inline | --space-3",
     ".moreMenu | background | --np-paper",
     ".moreMenu | border | --np-ink",
     ".moreMenu | border | --np-rule-hair",

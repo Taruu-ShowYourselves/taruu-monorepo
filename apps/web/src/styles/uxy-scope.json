@@ -6,10 +6,7 @@
     "apps/web/src/components/press/bento/Chrome.module.css",
     "apps/web/src/components/press/sections/SubscribeForm.module.css",
     "apps/web/src/components/press/bento/LogoMark.tsx",
-    "apps/web/src/components/press/home/app-join/**",
-    "apps/web/src/components/press/bento/BarSlot.module.css"
+    "apps/web/src/components/press/home/app-join/**"
   ],
-  "exempt": {
-    "apps/web/src/components/home/desk/Tones.module.css": "DESIGN_TOKENS §10 and §11.5: the desk's vote palette keeps the press data tones until the open question on a seeded data palette (paired fills and foregrounds) is answered; it stays in the baseline meanwhile."
-  }
+  "exempt": {}
 }

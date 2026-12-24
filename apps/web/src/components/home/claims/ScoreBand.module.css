@@ -1,0 +1,20 @@
+/*
+ * The score section's band (docs/HOME_CANVAS_BUILD.md §4.4): the claims' band
+ * (Band.module.css) on the stone ground the board sets it on (`stone-2`,
+ * `color.surface.ground`), its inline edge the page gutter (`layout.page.gutter`, 24 at
+ * 390 to 80 at 1440). The board's block padding belongs to the island's layout, which
+ * reads the section's own width (components/home/score/ScoreDesk.module.css), so the
+ * band's own is taken off here. Element and class outrank the band's class whatever order
+ * the two sheets load in. Uxy tokens only.
+ */
+section.ground {
+  --band-ground: var(--uxy-color-surface-ground);
+  --band-gutter: var(--uxy-layout-page-gutter);
+
+  padding-block: 0;
+}
+
+/* The headline's tracking as a length: the tracking tokens are unitless numbers today. */
+.headline {
+  letter-spacing: var(--uxy-type-tracking-title);
+}

@@ -1,0 +1,859 @@
+/*
+ * The listening stage (docs/HOME_CANVAS_BUILD.md §4.3, §4.9; boards Listen-D → Listen-B): the
+ * lead (headline, count, switch), the stage where the phrases and the town map turn into each
+ * other, and the side (the selection's panel, the scroll cue, the door). The piece lays itself
+ * out by its own width (the `listen` container, ListenBand.module.css): one column, or, from the
+ * desk breakpoint (64rem, layout.breakpoint.desk), the lead and the side beside the stage.
+ *
+ * Motion is one change between two still states. The switch sets `data-view` and the marks
+ * travel on the motion tokens (still under reduced motion: the reduced set zeroes them). Where the
+ * page is wide, the browser runs scroll-driven animations and motion is not reduced, the track
+ * holds the frame for `--travel` of scroll and the same change runs on the scroll instead. Only
+ * transforms and opacity move. Uxy tokens only.
+ */
+
+/* ---- the track and its frame ------------------------------------------------------------- */
+
+.track {
+  /* The scroll the change takes where the scroll drives it: 1.4 frames (board Listen-B). */
+  --travel: 140svh;
+
+  position: relative;
+}
+
+/* The scroll each view holds where the scroll drives them, the first view its first 0.4 (the
+   board's turn): the island follows the zone the viewport's top stands in (useScrollDrive).
+   Laid out only where the scroll drives the views. */
+.zone {
+  display: none;
+  position: absolute;
+  inset-inline: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.zone[data-zone='first'] {
+  inset-block-start: 0;
+  block-size: calc(var(--travel) * 0.4);
+}
+
+.zone[data-zone='other'] {
+  inset-block: calc(var(--travel) * 0.4) 0;
+}
+
+.frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--uxy-space-8);
+  box-sizing: border-box;
+  padding-block: var(--uxy-space-12) var(--uxy-space-14);
+}
+
+.lead {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--uxy-space-6);
+  min-inline-size: 0;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--uxy-space-6);
+  min-inline-size: 0;
+}
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--uxy-space-5);
+  margin-block-start: auto;
+}
+
+@container listen (inline-size >= 64rem) {
+  .frame {
+    grid-template-columns: minmax(0, 0.74fr) minmax(0, 1.4fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--uxy-space-4) var(--uxy-space-16);
+    min-block-size: 100svh;
+    padding-block: var(--uxy-space-12) var(--uxy-space-8);
+  }
+
+  .lead {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .stage {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .side {
+    grid-column: 1;
+    grid-row: 2;
+    gap: var(--uxy-space-4);
+  }
+
+  .foot {
+    gap: var(--uxy-space-4);
+  }
+}
+
+/* ---- the switch -------------------------------------------------------------------------- */
+
+.switch {
+  display: inline-flex;
+  gap: var(--uxy-space-1);
+  padding: var(--uxy-space-1);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-surface-ground);
+}
+
+.segment {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--uxy-size-control-gap);
+  box-sizing: border-box;
+  min-block-size: var(--uxy-size-tap);
+  padding-inline: var(--uxy-size-control-pad-inline);
+  border: 0;
+  border-radius: var(--uxy-radius-pill);
+  background: transparent;
+  color: var(--uxy-color-text-primary);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  cursor: pointer;
+  transition:
+    background var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out),
+    color var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out);
+}
+
+.segment[aria-pressed='true'] {
+  background: var(--uxy-color-text-primary);
+  color: var(--uxy-color-surface-raised);
+}
+
+.glyph,
+.cueArrow {
+  flex: none;
+  inline-size: var(--uxy-size-icon-default);
+  block-size: var(--uxy-size-icon-default);
+  fill: currentColor;
+}
+
+/* ---- the stage ----------------------------------------------------------------------------- */
+
+/* One column: the two views stand in one cell, so the stage is as tall as the taller and a
+   change of view moves nothing under it. The map fits a portrait frame, 2:3 of its width, so
+   the map and its panel share one screen (`--frame-ratio`, read by useStageFit). */
+.stage {
+  --bubble-floor: var(--uxy-size-tap);
+  --word-span: 4cqi;
+  --frame-ratio: 1.5;
+
+  position: relative;
+  display: grid;
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+.stage > * {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+}
+
+/* Wide: the stage is the frame's height, the views laid over it. */
+@container listen (inline-size >= 64rem) {
+  .stage {
+    --word-span: 9cqi;
+    --frame-ratio: 0;
+
+    display: block;
+  }
+
+  .stage > * {
+    position: absolute;
+    inset: 0;
+  }
+}
+
+/* ---- the town map -------------------------------------------------------------------------- */
+
+.map {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--uxy-space-4);
+}
+
+.field {
+  display: flex;
+  flex-wrap: wrap;
+  place-content: center;
+  align-items: center;
+  gap: var(--uxy-space-2);
+  min-block-size: 0;
+}
+
+/* A bubble: the floor (the touch target) plus its reach of the span the fit solved, so its area
+   follows its count. Its name and count scale with it (the board's 1 : 6.2 and 1 : 9). The
+   section's ground and ink are taken here, so its selection ring and focus ring are the page's. */
+.bubbleSlot {
+  --d: calc(var(--bubble-floor) + var(--r) * var(--bubble-span, 16cqi));
+  --page: var(--uxy-color-surface-cell);
+  --ink: var(--uxy-color-text-primary);
+  --focus-ring: var(--uxy-color-focus);
+
+  display: block;
+  flex: none;
+  inline-size: var(--d);
+  block-size: var(--d);
+  min-block-size: var(--bubble-floor);
+}
+
+/* A solid disc in its town's leading family (the text band), its words in white; a category with
+   no family takes the neutral disc, the second ink (familyVars). */
+.bubble {
+  --ring: calc(var(--uxy-size-focus-width) * 1.5);
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: var(--uxy-space-1);
+  border: 0;
+  border-radius: var(--uxy-radius-pill);
+  background: var(--family);
+  color: var(--family-on);
+  text-align: center;
+  cursor: pointer;
+}
+
+.bubble[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 var(--uxy-size-focus-offset) var(--page),
+    0 0 0 calc(var(--uxy-size-focus-offset) + var(--ring)) var(--ink);
+}
+
+.bubbleName {
+  font-family: var(--uxy-font-family-display);
+  font-size: max(var(--uxy-type-floor), calc(var(--d) * 0.16));
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-display);
+  text-wrap: balance;
+}
+
+.bubbleCount {
+  font-family: var(--uxy-font-family-meta);
+  font-size: max(var(--uxy-type-floor), calc(var(--d) * 0.11));
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--uxy-space-2) var(--uxy-space-4);
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  color: var(--uxy-color-text-secondary);
+}
+
+/* A paragraph keeps the legend's size over the page's own paragraph rule. */
+.legendTitle {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.legendList {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--uxy-space-2) var(--uxy-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legendEntry {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--uxy-space-2);
+  color: var(--uxy-color-text-primary);
+}
+
+/* The legend's disc: the bubbles' own fill. */
+.swatch {
+  flex: none;
+  inline-size: var(--uxy-space-3);
+  block-size: var(--uxy-space-3);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--family);
+}
+
+/* ---- the phrase cloud ---------------------------------------------------------------------- */
+
+.cloud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: space-between;
+  gap: var(--uxy-space-1) var(--uxy-space-4);
+}
+
+/* Past a phone's column (40rem, layout.breakpoint.thumb) and short of the desk's, the column is
+   wide: the map and the cloud share a landscape frame instead, the phrases larger and kept to
+   their own rhythm in its middle. */
+@container listen (40rem <= inline-size < 64rem) {
+  .stage {
+    --frame-ratio: 0.6;
+    --word-span: 6cqi;
+  }
+
+  .cloud {
+    align-content: center;
+  }
+}
+
+@container listen (inline-size >= 64rem) {
+  .cloud {
+    align-content: flex-start;
+    gap: var(--uxy-space-2) var(--uxy-space-5);
+    padding-block-start: calc(var(--uxy-space-16) + var(--uxy-space-10));
+  }
+}
+
+.wordSlot {
+  display: block;
+  max-inline-size: 100%;
+}
+
+/* A phrase: the subhead step plus its reach of the span, a share of the stage's width. Never
+   under the subhead step. The rest recede to the board's pale stone (the reference neutrals'
+   line, its share in their strong line): below text contrast, as on the board, the panel
+   beside them naming the chosen category in words. The chosen phrase and its share wear its
+   family's text band. */
+.word {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--uxy-space-1);
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-block-size: var(--uxy-size-tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--uxy-color-neutral-line);
+  font-family: var(--uxy-font-family-display);
+  font-size: calc(var(--uxy-type-size-subhead) + var(--r) * var(--word-span));
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-display);
+  text-align: start;
+  cursor: pointer;
+  transition: color var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out);
+}
+
+.wordName {
+  text-wrap: balance;
+}
+
+.word[aria-pressed='true'] {
+  color: var(--family);
+}
+
+.wordShare {
+  flex: none;
+  margin-block-start: var(--uxy-space-1);
+  font-family: var(--uxy-font-family-sans);
+  font-size: var(--uxy-type-size-body);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-caption);
+  letter-spacing: var(--uxy-type-tracking-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--uxy-color-neutral-line-strong);
+  transition: color var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out);
+}
+
+.word[aria-pressed='true'] .wordShare {
+  color: var(--family);
+}
+
+.segment:focus-visible,
+.word:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
+}
+
+.bubble:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--focus-ring);
+  outline-offset: calc(var(--uxy-size-focus-offset) * 2 + var(--uxy-size-focus-width));
+}
+
+/* ---- the change, on the switch --------------------------------------------------------------- */
+
+/* Map: the phrases recede; the bubbles come home after them, each a little after the one before
+   (its order, on the stagger's cap). */
+.bubbleSlot {
+  --arrive: calc(var(--uxy-motion-duration-swap) + var(--o) * var(--uxy-motion-stagger-cap));
+
+  transition:
+    translate var(--uxy-motion-duration-scene) var(--uxy-motion-ease-in-out) var(--arrive),
+    scale var(--uxy-motion-duration-scene) var(--uxy-motion-ease-in-out) var(--arrive),
+    opacity var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out) var(--arrive);
+}
+
+.stage[data-view='map'] .wordSlot {
+  scale: 0.7;
+  opacity: 0;
+  transition:
+    scale var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out)
+      calc(var(--o) * var(--uxy-motion-duration-swap)),
+    opacity var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out)
+      calc(var(--o) * var(--uxy-motion-duration-swap));
+}
+
+/* Phrases: each bubble flies into its town's leading phrase and shrinks into it, fading at the
+   end of the flight; the phrases rise once the bubbles have landed. */
+.stage[data-view='phrases'] .bubbleSlot {
+  --leave: calc(var(--o) * var(--uxy-motion-stagger-cap));
+
+  translate: var(--dx, 0px) var(--dy, 0px);
+  scale: 0.18;
+  opacity: 0;
+  transition:
+    translate var(--uxy-motion-duration-scene) var(--uxy-motion-ease-in-out) var(--leave),
+    scale var(--uxy-motion-duration-scene) var(--uxy-motion-ease-in-out) var(--leave),
+    opacity var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out)
+      calc(var(--leave) + var(--uxy-motion-duration-scene) - var(--uxy-motion-duration-swap));
+}
+
+.wordSlot {
+  transition:
+    scale var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out)
+      calc(var(--uxy-motion-duration-scene) + var(--o) * var(--uxy-motion-duration-swap)),
+    opacity var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out)
+      calc(var(--uxy-motion-duration-scene) + var(--o) * var(--uxy-motion-duration-swap));
+}
+
+/* The legend names the colours once the bubbles wearing them have landed, and leaves first. */
+.legend {
+  transition: opacity var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out)
+    calc(var(--uxy-motion-duration-scene) + var(--uxy-motion-stagger-cap));
+}
+
+.stage[data-view='phrases'] .legend {
+  opacity: 0;
+  transition: opacity var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubbleSlot,
+  .wordSlot,
+  .legend,
+  .stage[data-view] .bubbleSlot,
+  .stage[data-view] .wordSlot {
+    transition: none;
+  }
+}
+
+/* ---- the change's keyframes ------------------------------------------------------------------ */
+
+@keyframes arrive {
+  from {
+    translate: var(--dx, 0px) var(--dy, 0px);
+    scale: 0.18;
+    opacity: 0;
+  }
+
+  30% {
+    opacity: 1;
+  }
+
+  to {
+    translate: 0 0;
+    scale: 1;
+    opacity: 1;
+  }
+}
+
+@keyframes recede {
+  from {
+    scale: 1;
+    opacity: 1;
+  }
+
+  to {
+    scale: 0.7;
+    opacity: 0;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes vanish {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes fill {
+  from {
+    scale: 0 1;
+  }
+
+  to {
+    scale: 1 1;
+  }
+}
+
+/* ---- the panel ------------------------------------------------------------------------------ */
+
+.panels {
+  display: grid;
+}
+
+.panels > * {
+  grid-area: 1 / 1;
+  align-self: start;
+  margin: 0;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out),
+    visibility 0s linear var(--uxy-motion-duration-swap);
+}
+
+.panels > [data-on] {
+  visibility: visible;
+  opacity: 1;
+  transition:
+    opacity var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out),
+    visibility 0s;
+}
+
+@container listen (inline-size >= 64rem) {
+  .panels > * {
+    align-self: stretch;
+  }
+}
+
+/* The town's panel: its bubble's family, every word in white, as the board's solid panel. */
+.townPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--uxy-space-2);
+  box-sizing: border-box;
+  padding: var(--uxy-space-7);
+  border-radius: var(--uxy-radius-card);
+  background: var(--family);
+  color: var(--family-on);
+}
+
+.townPanel .panelMeta {
+  color: var(--family-on);
+}
+
+.wordPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--uxy-space-2);
+}
+
+.panelMeta,
+.townName,
+.panelLine,
+.figure {
+  margin: 0;
+}
+
+.panelMeta {
+  font-size: var(--uxy-type-size-label);
+  line-height: var(--uxy-type-leading-label);
+  color: var(--uxy-color-text-secondary);
+}
+
+.townName {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-figure);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-figure);
+}
+
+.panelLine {
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-body);
+  text-wrap: pretty;
+}
+
+/* The cycle's control (board Listen-B, "עצירה"): plain words and a glyph, a full touch target.
+   Under reduced motion the cycle does not run and the control does not print. */
+.cycle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--uxy-space-2);
+  align-self: flex-start;
+  box-sizing: border-box;
+  min-block-size: var(--uxy-size-tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--uxy-color-text-primary);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  cursor: pointer;
+}
+
+.cycle:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cycle {
+    display: none;
+  }
+}
+
+.panelLine b,
+.exampleWhere {
+  font-weight: var(--uxy-font-weight-heading);
+}
+
+/* The category's count, in its family's text band, as its phrase is. The tracking token is a
+   share of the size (em), so it is set as one. */
+.figure {
+  justify-self: start;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-display);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-display);
+  letter-spacing: var(--uxy-type-tracking-display);
+  font-variant-numeric: tabular-nums;
+  color: var(--family);
+}
+
+.examples {
+  display: grid;
+  margin-block: var(--uxy-space-1) 0;
+}
+
+.exampleSet {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--uxy-space-3);
+  max-inline-size: calc(var(--uxy-layout-measure-narrow) * 1ch);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  visibility: hidden;
+}
+
+.exampleSet[data-on] {
+  visibility: visible;
+}
+
+.example {
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-body);
+  text-wrap: pretty;
+}
+
+/* The cycle's control (board Listen-B, "עצירה"): plain words and a glyph, a full touch target.
+   Under reduced motion the cycle does not run and the control does not print. */
+.cycle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--uxy-space-2);
+  align-self: flex-start;
+  box-sizing: border-box;
+  min-block-size: var(--uxy-size-tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--uxy-color-text-primary);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  cursor: pointer;
+}
+
+.cycle:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cycle {
+    display: none;
+  }
+}
+
+.exampleWhere {
+  font-family: var(--uxy-font-family-display);
+}
+
+/* ---- the scroll cue -------------------------------------------------------------------------- */
+
+.cue {
+  display: none;
+  gap: var(--uxy-space-3);
+  inline-size: 100%;
+}
+
+.cueLine {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--uxy-space-2);
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-label);
+}
+
+.cueArrow {
+  transition: rotate var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out);
+}
+
+.cue[data-turned] .cueArrow {
+  rotate: 180deg;
+}
+
+.cueWords {
+  display: grid;
+}
+
+.cueWords > * {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.cueWords > [data-on] {
+  visibility: visible;
+}
+
+.bar {
+  display: block;
+  block-size: var(--uxy-space-1);
+  overflow: hidden;
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-surface-well);
+}
+
+.barFill {
+  display: block;
+  block-size: 100%;
+  background: var(--uxy-color-text-primary);
+  scale: 0 1;
+  transform-origin: left;
+}
+
+.barFill:dir(rtl) {
+  transform-origin: right;
+}
+
+/* ---- the change, on the scroll (last: it outranks the still rules it replaces) ---------- */
+
+/* Where the frame fits one screen (`data-fits`, useFrameFits), the track holds it for the
+   travel. Its view timeline runs from the frame's arrival at the top to its release: the
+   phrases give way over its first part, the bubbles come in over the middle, each in its order,
+   the legend last, the cue's bar filling with it. The animations hold their ends, so above and
+   below the track each view is still; the switch scrolls to the end it names. Under reduced
+   motion the scroll still turns the views, as a cross-fade where nothing travels or grows; with
+   motion the bubbles fly from their phrases (`arrive`) and the phrases shrink away (`recede`). */
+@supports (animation-timeline: view()) {
+  @container listen (inline-size >= 64rem) {
+    /* The frame's screen and the travel: as content, since a sticky box never moves into its
+       container's padding. */
+    .track[data-fits] {
+      --drive: scroll;
+
+      block-size: calc(100svh + var(--travel));
+      view-timeline: --listen block;
+    }
+
+    .track[data-fits] .zone {
+      display: block;
+    }
+
+    .track[data-fits] .frame {
+      position: sticky;
+      inset-block-start: 0;
+      block-size: 100svh;
+      min-block-size: 0;
+    }
+
+    .track[data-fits] .wordSlot {
+      scale: none;
+      transition: none;
+      animation: vanish var(--uxy-motion-ease-in-out) both;
+      animation-timeline: --listen;
+      animation-range: contain calc(14% + var(--o) * 14%) contain calc(40% + var(--o) * 14%);
+    }
+
+    .track[data-fits] .bubbleSlot {
+      translate: none;
+      scale: none;
+      transition: none;
+      animation: appear var(--uxy-motion-ease-in-out) both;
+      animation-timeline: --listen;
+      animation-range: contain calc(24% + var(--o) * 22%) contain calc(60% + var(--o) * 22%);
+    }
+
+    .track[data-fits] .legend {
+      transition: none;
+      animation: appear linear both;
+      animation-timeline: --listen;
+      animation-range: contain 70% contain 90%;
+    }
+
+    .track[data-fits] .cue {
+      display: grid;
+    }
+
+    .track[data-fits] .barFill {
+      animation: fill linear both;
+      animation-timeline: --listen;
+      animation-range: contain 0% contain 100%;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @container listen (inline-size >= 64rem) {
+      .track[data-fits] .wordSlot {
+        animation-name: recede;
+      }
+
+      .track[data-fits] .bubbleSlot {
+        animation-name: arrive;
+      }
+    }
+  }
+}

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { parkReturn } from '@/lib/auth/postAuthReturn';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { PILOT_RAIL_COPY } from '@sync/civic/press/ActVote.copy';
 import { NewsButton } from '@/components/press/NewsButton';
@@ -136,7 +137,7 @@ export function PilotArrivalClient() {
     if (!role || !selectedMuni) return;
     saveProgress({ role, selectedMuni, step: 'confirm' });
     if (!isAuthenticated) {
-      sessionStorage.setItem('taruu.post_auth_redirect', `${window.location.pathname}${window.location.search}`);
+      parkReturn(`${window.location.pathname}${window.location.search}`);
       router.push(`/sign-in?redirect=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`);
       return;
     }

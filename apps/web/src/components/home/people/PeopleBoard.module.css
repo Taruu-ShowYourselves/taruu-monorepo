@@ -1,0 +1,872 @@
+/*
+ * The people board (docs/HOME_CANVAS_BUILD.md §4.5; canvas board `Profiles`, its LAYOUT table):
+ * wide, the tabs beside the search on one rule, the chamber beside the factions, the rows in a
+ * grid; narrow (the section under 40rem), the tabs and the factions as sideways strips, one
+ * column of rows cut at the narrow count, the hint as a row that opens. The section's width
+ * decides, not the screen's (`people`). Colours are the canvas token sheet's: seats and dots in
+ * the ink, the filter told by dimming the rest, the dial's arc in the score's status. Uxy tokens
+ * only.
+ */
+
+.board {
+  display: grid;
+  gap: var(--uxy-space-8);
+  min-inline-size: 0;
+}
+
+.panel {
+  display: grid;
+  gap: var(--uxy-space-8);
+  min-inline-size: 0;
+}
+
+.panel:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
+}
+
+/* ---- the bar: tabs and search ------------------------------------------------ */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--uxy-space-4) var(--uxy-space-8);
+  /* The bar's rule, drawn under the tabs: the chosen tab's mark lies on it. */
+  box-shadow: inset 0 -1px 0 var(--uxy-color-line-subtle);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--uxy-space-8);
+  scrollbar-width: none;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--uxy-space-2);
+  padding-block: var(--uxy-space-3);
+  border-block-end: calc(var(--uxy-space-1) * 0.75) solid transparent;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-strong);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  color: var(--uxy-color-text-secondary);
+  cursor: pointer;
+  transition: color var(--uxy-transition-control);
+}
+
+.tab[data-state='active'] {
+  border-block-end-color: var(--uxy-color-text-primary);
+  color: var(--uxy-color-text-primary);
+}
+
+.tab:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
+}
+
+.tabCount {
+  font-family: var(--uxy-font-family-sans);
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-text);
+  color: var(--uxy-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.search {
+  position: relative;
+  display: block;
+  inline-size: calc(var(--uxy-space-16) * 5);
+  max-inline-size: 100%;
+  margin-block-end: var(--uxy-space-3);
+}
+
+.searchGlyph {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--uxy-space-3);
+  inline-size: calc(var(--uxy-size-icon-default) * 1.25);
+  block-size: 100%;
+  fill: none;
+  stroke: var(--uxy-color-text-secondary);
+  stroke-width: var(--uxy-size-icon-stroke);
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.searchField {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: var(--uxy-space-12);
+  margin: 0;
+  padding-block: 0;
+  padding-inline: var(--uxy-space-11) var(--uxy-space-3);
+  border: 1px solid var(--uxy-color-neutral-ink-4);
+  border-radius: var(--uxy-radius-field);
+  background: var(--uxy-color-surface-raised);
+  color: var(--uxy-color-text-primary);
+  font-family: var(--uxy-font-family-sans);
+  font-size: var(--uxy-type-size-label);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.searchField::placeholder {
+  color: var(--uxy-color-text-secondary);
+}
+
+.searchField:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
+}
+
+/* ---- the chamber and the factions ---------------------------------------------------- */
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--uxy-space-6);
+}
+
+.chamber {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--uxy-space-1);
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.hemicycle {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: calc(var(--uxy-space-16) * 7.5);
+  block-size: auto;
+}
+
+.seat {
+  fill: var(--uxy-color-text-primary);
+  transition: fill var(--uxy-transition-swap);
+}
+
+.seat[data-state='dim'] {
+  fill: var(--uxy-color-neutral-line);
+}
+
+/* A seat no one on the roster holds: drawn, empty. */
+.seat[data-state='vacant'] {
+  fill: transparent;
+  stroke: var(--uxy-color-neutral-line-strong);
+  stroke-width: 0.008;
+}
+
+.chamberCaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--uxy-space-2) var(--uxy-space-3);
+}
+
+.chamberFigure {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-figure);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.chamberLabel {
+  font-size: var(--uxy-type-size-label);
+  line-height: var(--uxy-type-leading-label);
+  color: var(--uxy-color-text-secondary);
+}
+
+.factions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--uxy-space-6);
+  align-content: start;
+  min-inline-size: 0;
+  border-block-start: 1px solid var(--uxy-color-text-primary);
+  scrollbar-width: none;
+}
+
+.factions::-webkit-scrollbar {
+  display: none;
+}
+
+.faction {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--uxy-space-3);
+  min-block-size: var(--uxy-size-tap);
+  padding: calc(var(--uxy-space-2) + var(--uxy-space-1) / 2) var(--uxy-space-2);
+  border-block-end: 1px solid var(--uxy-color-line-subtle);
+  font-size: var(--uxy-type-size-label);
+  line-height: var(--uxy-type-leading-label);
+  color: var(--uxy-color-text-primary);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--uxy-transition-control);
+}
+
+.faction[aria-pressed='true'] {
+  background: var(--uxy-color-surface-ground);
+  font-weight: var(--uxy-font-weight-heading);
+}
+
+.faction:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: calc(-1 * var(--uxy-size-focus-width));
+}
+
+.factionDot {
+  inline-size: calc(var(--uxy-space-2) * 1.25);
+  block-size: calc(var(--uxy-space-2) * 1.25);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-text-primary);
+}
+
+.faction[data-mark='dim'] .factionDot {
+  background: var(--uxy-color-neutral-line);
+}
+
+/* Not a seat: the quieter grey, apart from every faction's ink. */
+.faction[data-mark='apart'] .factionDot {
+  background: var(--uxy-color-neutral-ink-4);
+}
+
+.factionName {
+  min-inline-size: 0;
+}
+
+.factionCount {
+  font-family: var(--uxy-font-family-display);
+  font-weight: var(--uxy-font-weight-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- the rows ------------------------------------------------------------ */
+
+.rowsBlock {
+  display: grid;
+  gap: var(--uxy-space-3);
+  min-inline-size: 0;
+}
+
+.countBar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--uxy-space-2) var(--uxy-space-6);
+}
+
+.count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--uxy-space-2);
+  margin: 0;
+  font-size: var(--uxy-type-size-label);
+  line-height: var(--uxy-type-leading-label);
+  color: var(--uxy-color-text-secondary);
+}
+
+.countNote {
+  color: var(--uxy-color-text-primary);
+}
+
+.rows {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, calc(var(--uxy-layout-measure-name) * 1em)), 1fr)
+  );
+  column-gap: var(--uxy-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--uxy-color-text-primary);
+}
+
+.row {
+  min-inline-size: 0;
+  border-block-end: 1px solid var(--uxy-color-line-subtle);
+}
+
+.rowLink {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--uxy-space-3);
+  block-size: 100%;
+  min-block-size: var(--uxy-space-16);
+  padding: var(--uxy-space-3) var(--uxy-space-2);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--uxy-transition-control);
+}
+
+.rows:not([data-dials]) .rowLink {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* The name comes first in the markup (a screen reader says who, then the score); the dial
+   stands at the reading side's start by its place in the grid. */
+.rows[data-dials] .rowLink > .dial {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.rows[data-dials] .rowLink > .rowWords {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.rows[data-dials] .rowLink > .chevron {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.rowLink:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: calc(-1 * var(--uxy-size-focus-width));
+}
+
+.rowWords {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--uxy-space-1) / 2);
+  min-inline-size: 0;
+}
+
+.rowName {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-body);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+}
+
+.rowLine {
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  color: var(--uxy-color-text-secondary);
+}
+
+.chevron,
+.arrow,
+.glyph,
+.disclosureChevron {
+  flex: none;
+  inline-size: calc(var(--uxy-size-icon-default) * 1.125);
+  block-size: calc(var(--uxy-size-icon-default) * 1.125);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--uxy-size-icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chevron {
+  stroke: var(--uxy-color-text-secondary);
+}
+
+/* The onward marks point toward the reading side's end. */
+.chevron:dir(ltr),
+.arrow:dir(ltr) {
+  scale: -1 1;
+}
+
+/* ---- the dial --------------------------------------------------------------- */
+
+.dial {
+  --dial-ink: var(--uxy-color-status-neutral-mark);
+
+  position: relative;
+  display: block;
+  flex: none;
+  inline-size: var(--uxy-space-12);
+  aspect-ratio: 8 / 5;
+}
+
+.dial[data-band='up'] {
+  --dial-ink: var(--uxy-color-status-good-mark);
+}
+
+.dial[data-band='down'] {
+  --dial-ink: var(--uxy-color-status-bad-mark);
+}
+
+.dial[data-band='flat'] {
+  --dial-ink: var(--uxy-color-status-neutral-mark);
+}
+
+.dialDrawing {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
+.dialTrack,
+.dialArc {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.dialTrack {
+  stroke: var(--uxy-color-surface-well);
+}
+
+.dialArc {
+  stroke: var(--dial-ink);
+}
+
+.dialTick {
+  stroke: var(--uxy-color-neutral-line-strong);
+  stroke-width: 1.5;
+}
+
+.dialFigure {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-caption);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-display);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.dial[data-band='none'] .dialFigure {
+  font-weight: var(--uxy-font-weight-heading);
+  color: var(--uxy-color-text-secondary);
+}
+
+/* ---- show all, the house, the source -------------------------------------------- */
+
+.more {
+  all: unset;
+  box-sizing: border-box;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  block-size: var(--uxy-space-12);
+  margin-block-start: var(--uxy-space-5);
+  padding-inline: var(--uxy-space-7);
+  border-radius: var(--uxy-radius-field);
+  background: var(--uxy-color-text-primary);
+  color: var(--uxy-color-surface-raised);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-heading);
+  cursor: pointer;
+}
+
+.more:focus-visible,
+.houseCta:focus-visible,
+.sourceLink:focus-visible,
+.tipButton:focus-visible,
+.disclosureButton:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
+}
+
+.house {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--uxy-space-3) var(--uxy-space-8);
+  padding-block: var(--uxy-space-6);
+  border-block: 1px solid var(--uxy-color-line-subtle);
+}
+
+.houseWords {
+  display: grid;
+  gap: var(--uxy-space-1);
+  max-inline-size: calc(var(--uxy-layout-measure-text) * 1ch);
+}
+
+.houseTitle,
+.houseText {
+  margin: 0;
+}
+
+.houseTitle {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-strong);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+}
+
+.houseText {
+  font-size: var(--uxy-type-size-label);
+  line-height: var(--uxy-type-leading-label);
+  color: var(--uxy-color-text-secondary);
+}
+
+.houseCta {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--uxy-space-2);
+  block-size: var(--uxy-space-12);
+  padding-inline: var(--uxy-space-5);
+  border: 1px solid var(--uxy-color-text-primary);
+  border-radius: var(--uxy-radius-field);
+  color: var(--uxy-color-text-primary);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-heading);
+  text-decoration: none;
+  transition: background-color var(--uxy-transition-control);
+}
+
+.source {
+  margin: 0;
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  color: var(--uxy-color-text-secondary);
+}
+
+.sourceLink {
+  position: relative;
+  display: inline-block;
+  margin-inline-end: var(--uxy-space-3);
+  color: var(--uxy-color-text-primary);
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-offset: var(--uxy-space-1);
+}
+
+/* A small link keeps a full tap target. */
+.sourceLink::after {
+  content: '';
+  position: absolute;
+  inset-block: min(0px, calc((100% - var(--uxy-size-tap)) / 2));
+  inset-inline: 0;
+}
+
+.note {
+  margin: 0;
+  font-size: var(--uxy-type-size-label);
+  line-height: var(--uxy-type-leading-label);
+  color: var(--uxy-color-text-secondary);
+}
+
+/* ---- tips and the narrow board's rows that open ---------------------------------- */
+
+.tip {
+  position: relative;
+  display: inline-flex;
+}
+
+.tipButton {
+  all: unset;
+  position: relative;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  inline-size: calc(var(--uxy-space-7));
+  block-size: calc(var(--uxy-space-7));
+  border-radius: var(--uxy-radius-pill);
+  color: var(--uxy-color-text-secondary);
+  cursor: help;
+  transition:
+    color var(--uxy-transition-control),
+    background-color var(--uxy-transition-control);
+}
+
+/* The glyph stays small; the hit area is the tap's, either way. */
+.tipButton::after {
+  content: '';
+  position: absolute;
+  inset: min(0px, calc((100% - var(--uxy-size-tap)) / 2));
+}
+
+.tip[data-labelled] .tipButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--uxy-space-2);
+  inline-size: auto;
+  padding: var(--uxy-space-1) var(--uxy-space-2);
+  border-radius: var(--uxy-radius-field);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-heading);
+}
+
+.tipButton:focus-visible,
+.tipButton[aria-expanded='true'] {
+  color: var(--uxy-color-text-primary);
+  background: var(--uxy-color-surface-ground);
+}
+
+.dialGlyph {
+  inline-size: calc(var(--uxy-space-5) + var(--uxy-space-1) / 2);
+  block-size: auto;
+  aspect-ratio: 8 / 5;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-linecap: round;
+  overflow: visible;
+}
+
+.tipBody {
+  position: absolute;
+  z-index: var(--uxy-z-top);
+  inset-block-start: calc(100% + var(--uxy-space-2));
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  inline-size: min(calc(var(--uxy-layout-measure-tight) * 1ch), 80vw);
+  padding: var(--uxy-space-3) var(--uxy-space-4);
+  border-radius: var(--uxy-radius-field);
+  background: var(--uxy-color-text-primary);
+  box-shadow: var(--uxy-shadow-top);
+  color: var(--uxy-color-surface-cell);
+  font-family: var(--uxy-font-family-sans);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-text);
+  line-height: var(--uxy-type-leading-small);
+  text-align: start;
+  white-space: normal;
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 calc(-1 * var(--uxy-space-1));
+  pointer-events: none;
+  transition:
+    opacity var(--uxy-transition-control),
+    translate var(--uxy-transition-control),
+    visibility var(--uxy-transition-control);
+}
+
+/* The hint at the bar's end opens toward the start. */
+.tip[data-labelled] .tipBody {
+  inset-inline: auto 0;
+}
+
+.tipButton[aria-expanded='true'] + .tipBody,
+.tipButton:focus-visible + .tipBody {
+  opacity: 1;
+  visibility: visible;
+  translate: 0 0;
+}
+
+/* Dismissed with Escape: hidden until the pointer or focus leaves (WCAG 1.4.13). */
+.tip[data-hushed] .tipBody,
+.tip[data-hushed]:hover .tipBody {
+  opacity: 0;
+  visibility: hidden;
+}
+
+@media (hover: hover) {
+  .tip:hover .tipBody {
+    opacity: 1;
+    visibility: visible;
+    translate: 0 0;
+  }
+
+  .tipButton:hover {
+    color: var(--uxy-color-text-primary);
+    background: var(--uxy-color-surface-ground);
+  }
+
+  .faction:hover,
+  .rowLink:hover,
+  .houseCta:hover {
+    background: var(--uxy-color-surface-ground);
+  }
+
+  .faction[aria-pressed='true']:hover {
+    background: var(--uxy-color-surface-ground);
+  }
+
+  .tab:hover {
+    color: var(--uxy-color-text-primary);
+  }
+}
+
+.disclosure {
+  border-block: 1px solid var(--uxy-color-text-primary);
+  border-block-end-color: var(--uxy-color-line-subtle);
+}
+
+.disclosureButton {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--uxy-space-3);
+  inline-size: 100%;
+  min-block-size: var(--uxy-size-tap);
+  padding-block: var(--uxy-space-2);
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-label);
+  cursor: pointer;
+}
+
+.disclosureGlyph {
+  display: grid;
+  place-items: center;
+}
+
+.disclosureChevron {
+  transition: rotate var(--uxy-transition-swap);
+}
+
+.disclosureButton[aria-expanded='true'] .disclosureChevron {
+  rotate: 180deg;
+}
+
+.disclosureBody {
+  margin: 0;
+  padding-inline-start: var(--uxy-space-8);
+  padding-block-end: var(--uxy-space-4);
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  color: var(--uxy-color-text-secondary);
+}
+
+/* ---- by the board's width ---------------------------------------------------------- */
+
+.board [data-width='narrow'] {
+  display: none;
+}
+
+@container people (inline-size >= 64rem) {
+  .split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--uxy-space-8) var(--uxy-space-12);
+  }
+}
+
+@container people (inline-size >= 40rem) {
+  .more[data-wide-complete] {
+    display: none;
+  }
+}
+
+@container people (inline-size < 40rem) {
+  .board,
+  .panel {
+    gap: var(--uxy-space-6);
+  }
+
+  .board [data-width='wide'] {
+    display: none;
+  }
+
+  .board [data-width='narrow'] {
+    display: revert;
+  }
+
+  /* The tabs above the search, as one strip on their own rule; the chamber names the count. */
+  .bar {
+    flex-direction: column;
+    align-items: stretch;
+    box-shadow: none;
+  }
+
+  .tabs {
+    flex-wrap: nowrap;
+    gap: 0 var(--uxy-space-6);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    box-shadow: inset 0 -1px 0 var(--uxy-color-line-subtle);
+  }
+
+  .tab {
+    flex-shrink: 0;
+    min-block-size: var(--uxy-size-tap);
+    scroll-snap-align: start;
+  }
+
+  .tabCount {
+    display: none;
+  }
+
+  .search {
+    inline-size: 100%;
+    margin-block-end: 0;
+  }
+
+  /* iOS zooms into a field set under 16px. */
+  .searchField {
+    font-size: max(var(--uxy-size-input-text), var(--uxy-type-size-small));
+  }
+
+  .split {
+    gap: var(--uxy-space-4);
+  }
+
+  /* The factions under the chamber, as one sideways strip. */
+  .factions {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    column-gap: 0;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+  }
+
+  .faction {
+    min-block-size: var(--uxy-size-tap);
+    padding-inline: var(--uxy-space-3);
+    scroll-snap-align: start;
+  }
+
+  .factionName {
+    max-inline-size: calc(var(--uxy-layout-measure-name) * 1em);
+  }
+
+  .rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .row[data-beyond-narrow] {
+    display: none;
+  }
+
+  /* A tip opens on a press only, the width of its figure, under it. */
+  .tip {
+    position: static;
+  }
+
+  .tipButton {
+    inline-size: var(--uxy-size-tap);
+    block-size: var(--uxy-size-tap);
+  }
+
+  .tipBody {
+    inset-inline: 0;
+    inline-size: auto;
+  }
+
+  .house {
+    border-block-start: 0;
+  }
+}

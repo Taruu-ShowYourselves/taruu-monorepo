@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { RUNNING_ORDERS } from '@sync/civic/press/home-running-order';
 import { OPENING_COPY, plainOf } from '@sync/civic/press/thesisBeats';
 import { BentoMain } from '@/components/press/bento/BentoChrome';
+import { FloatingAppCall } from '@/components/press/chrome/FloatingAppCall';
 import { RunningOrder } from '@/components/press/home/RunningOrder';
 import type { Locale } from '@/lib/i18n';
 
@@ -35,7 +36,9 @@ export async function generateMetadata({ params }: HomePageProps): Promise<Metad
 /**
  * The front page (docs/SITE_BENTO.md §4): the home's running order as the
  * table sets it (`RUNNING_ORDERS.home`, docs/HOME_COMPOSER.md), where the
- * reasons for the order are written.
+ * reasons for the order are written, and the home's floating app call
+ * (docs/HOME_CANVAS_BUILD.md §4.8), held over whatever the order prints
+ * between its census markers.
  */
 export default async function HomePage({ params }: HomePageProps) {
   const { locale } = await params;
@@ -43,6 +46,7 @@ export default async function HomePage({ params }: HomePageProps) {
   return (
     <BentoMain page="home">
       <RunningOrder pieces={RUNNING_ORDERS.home} locale={locale} />
+      <FloatingAppCall locale={locale} />
     </BentoMain>
   );
 }

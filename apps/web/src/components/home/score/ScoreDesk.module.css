@@ -1,0 +1,695 @@
+/*
+ * The score section (docs/HOME_CANVAS_BUILD.md §4.4, canvas board `Score-D-s6q3` on the
+ * canvas token sheet, DESIGN_TOKENS §11.6). On a phone, one column in reading order: the
+ * headline, the switch, the overall score, the axes on a white sheet that runs to the
+ * screen's edges, how the score is earned, the call and the profiles. From the desk width
+ * (the frame's own width, `layout.breakpoint.desk`, 64rem) the axes take the second column
+ * beside all the rest. The overall card is the sheet's ink with the night set's words; an
+ * open axis wears its hue family's text band with white words (`AXIS_FAMILY`). A score's
+ * tone is the sheet's status scale (good, mid, bad) on the chips, always with its sign.
+ * Uxy tokens only; no motion (§4.9 lists none for this piece).
+ */
+
+/* The frame is the container the layout answers to, so the piece lays out by its own
+   width wherever the composer puts it. */
+.frame {
+  container: score / inline-size;
+}
+
+/* The board's block padding is the layout's (the band's inline edge is the page gutter):
+   a phone's 40 above and 48 below, the desk's 64. The sheet's ink and white are carried in
+   from the light set, so the night card can wear them. */
+.layout {
+  --chip: var(--uxy-space-15);
+  --sign: var(--uxy-space-7);
+  --ink-ground: var(--uxy-color-text-primary);
+  --on-ink: var(--uxy-color-surface-raised);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--uxy-space-6);
+  padding-block: var(--uxy-space-10) var(--uxy-space-12);
+  color: var(--uxy-color-text-primary);
+  font-family: var(--uxy-font-family-sans);
+  /* At 200% text a word longer than its column breaks rather than spill. */
+  overflow-wrap: anywhere;
+}
+
+.head {
+  min-inline-size: 0;
+}
+
+/* ---- the switch ------------------------------------------------------------------ */
+
+/* One strip that scrolls before it ever wraps. */
+.bodies {
+  justify-self: start;
+  display: flex;
+  gap: var(--uxy-space-1);
+  max-inline-size: 100%;
+  padding: var(--uxy-space-1);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-surface-raised);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.body {
+  flex: none;
+  min-block-size: var(--uxy-size-tap);
+  padding-inline: var(--uxy-space-6);
+  border: 0;
+  border-radius: var(--uxy-radius-pill);
+  background: transparent;
+  color: var(--uxy-color-text-primary);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-body);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  scroll-snap-align: start;
+  cursor: pointer;
+}
+
+.body[aria-pressed='true'] {
+  background: var(--uxy-color-text-primary);
+  color: var(--uxy-color-surface-raised);
+}
+
+/* ---- the overall card ------------------------------------------------------------ */
+
+.overall {
+  display: grid;
+  gap: var(--uxy-space-3);
+  padding: var(--uxy-space-5);
+  border-radius: var(--uxy-radius-tile);
+  background: var(--ink-ground);
+  color: var(--uxy-color-text-secondary);
+}
+
+.overallLabel {
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-control);
+}
+
+/* The score itself in white, as the board prints it: its sign says its direction. */
+.overallValue {
+  color: var(--on-ink);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-figure);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-figure);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The parts the overall rests on, each as wide as its weight. */
+.shares {
+  display: flex;
+  gap: var(--uxy-space-2);
+  margin-block-start: var(--uxy-space-1);
+}
+
+.share {
+  flex: var(--weight) 1 0;
+  display: grid;
+  gap: var(--uxy-space-2);
+  min-inline-size: 0;
+}
+
+/* A part not measured yet is an empty bar; a measured one fills in its tone's mark. */
+.shareBar {
+  block-size: var(--uxy-space-3);
+  box-sizing: border-box;
+  border: calc(var(--uxy-space-1) * 0.375) solid var(--uxy-color-line-strong);
+  border-radius: var(--uxy-radius-pill);
+}
+
+.share[data-tone='good'] .shareBar {
+  border-color: var(--uxy-color-status-good-mark);
+  background: var(--uxy-color-status-good-mark);
+}
+
+.share[data-tone='mid'] .shareBar {
+  border-color: var(--uxy-color-status-mid-mark);
+  background: var(--uxy-color-status-mid-mark);
+}
+
+.share[data-tone='bad'] .shareBar {
+  border-color: var(--uxy-color-status-bad-mark);
+  background: var(--uxy-color-status-bad-mark);
+}
+
+.shareName {
+  font-size: var(--uxy-type-size-label);
+  line-height: var(--uxy-type-leading-control);
+}
+
+.overallNote {
+  margin: 0;
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-body);
+  text-wrap: pretty;
+}
+
+/* ---- the axes -------------------------------------------------------------------- */
+
+/* On a phone the white sheet runs to the screen's edges and its rows keep the page's edge:
+   its ground spreads past the box sideways and is clipped to it above and below. */
+.axes {
+  display: grid;
+  padding-block: var(--uxy-space-1);
+  background: var(--uxy-color-surface-raised);
+  box-shadow: 0 0 0 100vmax var(--uxy-color-surface-raised);
+  clip-path: inset(0 -100vmax);
+}
+
+/* Rows part on the board's hairline: a purple wash of the paper. */
+.axis {
+  display: grid;
+  gap: var(--uxy-space-3);
+  padding-block: var(--uxy-space-4);
+  border-block-end: 1px solid
+    color-mix(in oklab, var(--uxy-color-family-purple-text) 15%, var(--uxy-color-surface-cell));
+}
+
+.axis:last-child {
+  border-block-end: 0;
+}
+
+.axisHead {
+  margin: 0;
+  font: inherit;
+}
+
+/* The whole row is its button: chip, words, and the sign that says open or shut. */
+.axisButton {
+  display: grid;
+  grid-template-columns: var(--chip) minmax(0, 1fr) var(--sign);
+  align-items: center;
+  gap: var(--uxy-space-4);
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--uxy-size-tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* The chip: an unmeasured score is the board's empty square, a dashed frame around "טרם";
+   a measured one fills in its status tone with white words. */
+.chip {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: var(--chip);
+  block-size: var(--chip);
+  border: calc(var(--uxy-space-1) / 2) dashed var(--uxy-color-neutral-line-strong);
+  /* The board's corner (22 in a 76 square), kept in proportion at the phone's size. */
+  border-radius: 29%;
+  background: var(--uxy-color-surface-raised);
+  color: var(--uxy-color-text-quiet);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-control);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.chip:not([data-tone='none']) {
+  border-style: solid;
+  border-color: transparent;
+  color: var(--uxy-color-surface-raised);
+  font-size: var(--uxy-type-size-strong);
+}
+
+.chip[data-tone='good'] {
+  background: var(--uxy-color-status-good-mark);
+}
+
+.chip[data-tone='mid'] {
+  background: var(--uxy-color-status-mid-mark);
+}
+
+.chip[data-tone='bad'] {
+  background: var(--uxy-color-status-bad-mark);
+}
+
+.axisWords {
+  display: grid;
+  gap: var(--uxy-space-1);
+  min-inline-size: 0;
+}
+
+.axisName {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-lead);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-control);
+}
+
+.axisQuestion {
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-control);
+  color: var(--uxy-color-text-secondary);
+}
+
+.sign {
+  font-size: var(--uxy-type-size-subhead);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  text-align: center;
+}
+
+/* ---- an open axis ---------------------------------------------------------------- */
+
+/* The axis's hue family: its text band as the fill, white words on it (`familyVars`). The
+   main panel's lead words are the board's softer white, the paper washed with the band. */
+.panel {
+  --panel-rule: color-mix(in oklab, var(--family-on) 35%, transparent);
+  --panel-soft: var(--family-on);
+
+  display: grid;
+  gap: var(--uxy-space-4);
+  padding: var(--uxy-space-5) var(--uxy-space-4);
+  border-radius: var(--uxy-radius-card);
+  background: var(--family);
+  color: var(--family-on);
+}
+
+.panel[data-axis='representation'] {
+  --panel-soft: color-mix(in oklab, var(--family) 14%, var(--uxy-color-surface-cell));
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.intro,
+.status {
+  margin: 0;
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-body);
+  text-wrap: pretty;
+}
+
+.intro {
+  color: var(--panel-soft);
+}
+
+/* A picture takes the panel's width through its viewBox, up to a line's measure. */
+.picture {
+  display: block;
+  justify-self: center;
+  inline-size: 100%;
+  max-inline-size: calc(var(--uxy-layout-measure-text) * 1ch);
+  block-size: auto;
+}
+
+/* The board's marks on a panel: the counted part in the bright vote green, the rest in the
+   bright against red, an empty place a half-white ring. */
+.dot {
+  fill: transparent;
+  stroke: color-mix(in oklab, var(--family-on) 50%, transparent);
+  stroke-width: var(--uxy-size-icon-stroke);
+}
+
+.dot[data-tone='good'] {
+  fill: var(--uxy-color-family-vote-bright);
+  stroke: var(--uxy-color-family-vote-bright);
+}
+
+.dot[data-tone='bad'] {
+  fill: var(--uxy-color-family-red-bright);
+  stroke: var(--uxy-color-family-red-bright);
+}
+
+/* The read figures side by side; the try-it control closes the row, and on a phone takes
+   a row of its own. */
+.numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--uxy-space-4);
+}
+
+.number {
+  flex: 1 1 0;
+  display: grid;
+  gap: var(--uxy-space-1);
+  min-inline-size: 0;
+}
+
+.figure {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-figure);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.figureLabel {
+  font-size: var(--uxy-type-size-label);
+  line-height: var(--uxy-type-leading-control);
+  color: var(--panel-soft);
+}
+
+.tryToggle {
+  flex: 1 0 100%;
+  min-block-size: var(--uxy-size-tap);
+  padding-inline: var(--uxy-space-5);
+  border: 0;
+  border-radius: var(--uxy-radius-pill);
+  background: var(--family-on);
+  color: var(--family);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  cursor: pointer;
+}
+
+.try {
+  display: grid;
+  gap: var(--uxy-space-3);
+}
+
+.tryInput {
+  display: grid;
+  gap: var(--uxy-space-1);
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+}
+
+.tryInput input {
+  inline-size: 100%;
+  block-size: var(--uxy-size-tap);
+  margin: 0;
+  accent-color: var(--family-on);
+  cursor: pointer;
+}
+
+/* The reader's score, in the panel's white: its sign carries the direction. */
+.tryResult {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--uxy-space-2);
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-control);
+}
+
+.tryScore {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-lead);
+  font-weight: var(--uxy-font-weight-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.scale {
+  margin: 0;
+  padding-block-start: var(--uxy-space-3);
+  border-block-start: 1px solid var(--panel-rule);
+  font-size: var(--uxy-type-size-label);
+  line-height: var(--uxy-type-leading-body);
+}
+
+/* ---- how it is earned, the call, the profiles ------------------------------------------ */
+
+.how {
+  display: grid;
+  gap: var(--uxy-space-3);
+}
+
+.howTitle {
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-strong);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-control);
+}
+
+.steps {
+  display: grid;
+  gap: var(--uxy-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: var(--uxy-space-8) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--uxy-space-3);
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-body);
+}
+
+.stepNumber {
+  display: grid;
+  place-items: center;
+  inline-size: var(--uxy-space-8);
+  block-size: var(--uxy-space-8);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-text-primary);
+  color: var(--uxy-color-surface-raised);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-control);
+}
+
+/* The section's one loud action: the board's blue band, white words. */
+.cta {
+  justify-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--uxy-size-tap);
+  padding: var(--uxy-space-4) var(--uxy-space-6);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-family-blue-text);
+  color: var(--uxy-color-surface-raised);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-body);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  text-align: center;
+  text-decoration: none;
+}
+
+.cta:hover {
+  background: color-mix(
+    in oklab,
+    var(--uxy-color-family-blue-text) 85%,
+    var(--uxy-color-text-primary)
+  );
+}
+
+.profiles {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--uxy-space-4);
+  padding: var(--uxy-space-4) var(--uxy-space-5);
+  border-radius: var(--uxy-radius-tile);
+  background: var(--uxy-color-surface-raised);
+  color: var(--uxy-color-text-primary);
+  text-decoration: none;
+}
+
+.profilesWords {
+  display: grid;
+  gap: var(--uxy-space-1);
+  min-inline-size: 0;
+}
+
+.profilesTitle {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-strong);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-control);
+}
+
+.profilesText {
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-body);
+  color: var(--uxy-color-text-secondary);
+}
+
+.arrow {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--uxy-size-tap);
+  block-size: var(--uxy-size-tap);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-text-primary);
+  color: var(--uxy-color-surface-raised);
+}
+
+.arrowIcon {
+  inline-size: var(--uxy-space-5);
+  block-size: var(--uxy-space-5);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--uxy-size-icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The arrow points the reading way. */
+.arrowIcon:dir(ltr) {
+  transform: scaleX(-1);
+}
+
+.profiles:hover .profilesTitle {
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+}
+
+.body:focus-visible,
+.axisButton:focus-visible,
+.tryToggle:focus-visible,
+.tryInput input:focus-visible,
+.cta:focus-visible,
+.profiles:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
+}
+
+/* On a family's band the ring is the band's own white, which holds on it. */
+.panel .tryToggle:focus-visible,
+.panel .tryInput input:focus-visible {
+  outline-color: var(--family-on);
+}
+
+/* ---- a column too narrow for its text (200% text on a phone) ------------------------- */
+
+/* A row needs its chip (space 15), its sign (space 7), their gaps (space 8) and about ten
+   rem of words: under that the words take a line of their own, under the chip and the sign,
+   and the overall's parts stack, each its own bar. */
+@container score (width < 18rem) {
+  .axisButton {
+    grid-template-columns: var(--chip) minmax(0, 1fr) var(--sign);
+    grid-template-areas:
+      'chip . sign'
+      'words words words';
+    row-gap: var(--uxy-space-3);
+  }
+
+  .chip {
+    grid-area: chip;
+  }
+
+  .axisWords {
+    grid-area: words;
+  }
+
+  .sign {
+    grid-area: sign;
+  }
+
+  .shares {
+    flex-direction: column;
+  }
+
+  .profiles {
+    flex-direction: column;
+    align-items: start;
+  }
+}
+
+/* ---- the desk width: the axes beside the rest ----------------------------------------- */
+
+@container score (width >= 64rem) {
+  .layout {
+    --chip: calc(var(--uxy-space-16) + var(--uxy-space-3));
+    --sign: var(--uxy-space-10);
+
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.3fr);
+    grid-template-rows: repeat(5, auto) 1fr;
+    grid-template-areas:
+      'head axes'
+      'tabs axes'
+      'how axes'
+      'overall axes'
+      'cta axes'
+      'profiles axes';
+    column-gap: var(--uxy-space-16);
+    padding-block: var(--uxy-space-16);
+  }
+
+  .head {
+    grid-area: head;
+  }
+
+  .bodies {
+    grid-area: tabs;
+  }
+
+  .how {
+    grid-area: how;
+  }
+
+  .overall {
+    grid-area: overall;
+    padding: var(--uxy-space-6) var(--uxy-space-7);
+  }
+
+  .cta {
+    grid-area: cta;
+    justify-self: start;
+  }
+
+  .profiles {
+    grid-area: profiles;
+    gap: var(--uxy-space-5);
+    padding: var(--uxy-space-5) var(--uxy-space-6);
+  }
+
+  .axes {
+    grid-area: axes;
+    padding: var(--uxy-space-3) var(--uxy-space-8);
+    border-radius: var(--uxy-radius-tile);
+    box-shadow: none;
+    clip-path: none;
+  }
+
+  .axis {
+    padding-block: var(--uxy-space-5);
+  }
+
+  .axisButton {
+    gap: var(--uxy-space-5);
+  }
+
+  .chip {
+    font-size: var(--uxy-type-size-body);
+  }
+
+  .chip:not([data-tone='none']) {
+    font-size: var(--uxy-type-size-lead);
+  }
+
+  .panel {
+    gap: var(--uxy-space-5);
+    padding: var(--uxy-space-5) var(--uxy-space-6);
+  }
+
+  .panel[data-axis='representation'] {
+    gap: var(--uxy-space-4);
+  }
+
+  .tryToggle {
+    flex: none;
+  }
+}

@@ -1,0 +1,198 @@
+/*
+ * The liquid seams (the canvas board Desk-A, docs/HOME_CANVAS_BUILD.md §4.9):
+ * the band between the desk and its briefing, the briefing's sheet, and the
+ * same band again under the briefing, where the page goes on. The band's
+ * lengths are the board's (`--liquid-*`, set on the desk from liquid.ts).
+ * Only its ink is drawn, so the panels on either side are the page itself,
+ * whatever its ground. Each `--merge-*` is a share the entry's driver
+ * (useLiquidMerge.ts) writes on the one element that reads it, so none
+ * inherits: a frame restyles that element alone. Before the driver's first
+ * frame the parts print readable and the band at rest.
+ */
+
+@property --merge-gap {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --merge-rise {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --merge-part {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --merge-spread {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --merge-nav {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --merge-cue {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+/* The cue's ring is drawn by a child of the cue: this one share inherits. */
+@property --merge-ring {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --merge-come {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --merge-pin {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --merge-teaser {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --merge-haze {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+/* The strip's box reaches a corner above the merge: the desk keeps that room clear. */
+.merge {
+  position: relative;
+  margin-block-start: calc(var(--liquid-corner) + var(--uxy-space-6));
+}
+
+/* The band runs from one edge of the page to the other (the desk is centred). */
+.strip {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--liquid-corner));
+  inset-inline: calc(50% - 50vw);
+  block-size: var(--liquid-box);
+  pointer-events: none;
+}
+
+/* The band's words fill its box, centred on the band at rest, and are
+   clipped to its ink as the drop runs through them (useLiquidSeam). */
+.teaser {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--uxy-space-3);
+  align-items: center;
+  justify-content: center;
+  container-type: inline-size;
+  box-sizing: border-box;
+  padding: var(--liquid-corner) var(--uxy-space-6);
+  color: var(--uxy-color-surface-ground);
+  opacity: var(--merge-teaser);
+  filter: blur(calc(var(--merge-haze) * var(--liquid-blur)));
+}
+
+.teaserTitle {
+  max-inline-size: 100%;
+  overflow: hidden;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-heading);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-heading);
+  letter-spacing: var(--uxy-type-tracking-heading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Where, how many, until when: one line under the title; a phone's band holds the title alone. */
+.teaserFacts {
+  display: flex;
+  gap: var(--uxy-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--uxy-font-family-sans);
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-control);
+}
+
+.teaserFacts > li {
+  display: inline-flex;
+  gap: var(--uxy-space-2);
+  align-items: center;
+  white-space: nowrap;
+}
+
+.teaserGlyph {
+  flex: none;
+  inline-size: var(--uxy-size-icon-default);
+  block-size: var(--uxy-size-icon-default);
+}
+
+@container (inline-size < 40rem) {
+  .teaserFacts {
+    display: none;
+  }
+}
+
+/* The ink is drawn in the strip's own pixels. */
+.ink {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.inkPath {
+  fill: var(--uxy-color-text-primary);
+}
+
+/* The briefing, a band's height below the desk until the merge closes the gap. */
+.sheet {
+  --merge-gap: var(--liquid-strip);
+
+  position: relative;
+  translate: 0 var(--merge-gap);
+}
+
+/*
+ * The exit: a band under the briefing, its box held in the desk's flow (a
+ * corner's room above it, the band and a corner under it), so it covers
+ * nothing of the briefing's and the desk's clip never cuts it. Both its
+ * panels are the page's ground; the next piece begins under it.
+ */
+.exit {
+  position: relative;
+  block-size: calc(var(--liquid-strip) + var(--liquid-corner));
+  margin-block-start: var(--liquid-corner);
+}
+
+/* Motion reduced: the entry's panels stand merged, no band between them; the
+   exit stands at its end, open at rest. */
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    --merge-gap: 0px;
+  }
+
+  .strip[data-seam='merge'] {
+    visibility: hidden;
+  }
+}

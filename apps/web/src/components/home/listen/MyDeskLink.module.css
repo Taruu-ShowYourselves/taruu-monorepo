@@ -1,0 +1,37 @@
+/*
+ * The door to the reader's desk (board Listen-B, "לדסק של הרשות שלי"): the section's one loud
+ * action, ink with its words on paper, as the page's other filled controls (the desk's `.next`,
+ * the bar's primary control). Uxy tokens only.
+ */
+
+.desk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-block-size: var(--uxy-size-tap);
+  padding: var(--uxy-space-3) var(--uxy-space-6);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-text-primary);
+  color: var(--uxy-color-surface-raised);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-body);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  text-decoration: none;
+  transition: background var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out);
+}
+
+.desk:hover {
+  background: color-mix(
+    in oklch,
+    var(--uxy-color-text-primary),
+    var(--uxy-color-surface-raised) calc(var(--uxy-state-tint) * 100%)
+  );
+  color: var(--uxy-color-surface-raised);
+}
+
+.desk:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
+}

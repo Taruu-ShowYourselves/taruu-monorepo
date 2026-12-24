@@ -1,28 +1,46 @@
 /**
  * The spotlight's geometry (docs/HOME_VOTE_DESK.md §2 Spotlight), as
- * arithmetic. Five slots - far, near, the ballot, near, far - share the row
- * by fixed proportions; a card's place, width and depth follow its distance
- * from the middle continuously, so a drag slides every card from slot to
- * slot instead of swapping them. Pure: the row's width in, each card's frame
+ * arithmetic. Five slots - far, near, the ballot, near, far - at the canvas
+ * board's sizes; a card's place, width, height, lean and fade follow its
+ * distance from the middle continuously, so a drag slides every card from
+ * slot to slot instead of swapping them. Pure: the row's width in, each card's frame
  * out.
  */
 
-/** A row's composition: its slots' shares of the width, the middle one the ballot's. */
+/**
+ * A row's composition (the canvas board Desk-A's deck, `L.deck`): each
+ * depth's card, from the ballot in the middle out - its width, the height it
+ * stands at, how far it leans and how faint it is.
+ */
 export interface SpotlightLayout {
   /** The narrowest row this composition is drawn at, in px. */
   readonly minWidth: number;
-  /** The slots' shares in reading order, symmetric about the middle. */
-  readonly shares: readonly number[];
+  /** Each depth's width in px; `null` is the row's own width. */
+  readonly widths: readonly (number | null)[];
+  /** Each depth's height in px; `null` stands it the row's height. */
+  readonly heights: readonly (number | null)[];
+  /** Each depth's lean away from the middle, in degrees. */
+  readonly tilts: readonly number[];
+  /** Each depth's opacity. */
+  readonly fades: readonly number[];
 }
 
 /**
- * The compositions, widest first: two neighbours each side; one each side
- * below 1000 px of row; on a phone, one sliver each side.
+ * The compositions, widest first. A row as wide as the ballot holds the
+ * board's fan: the ballot at its own width, two neighbours each side at
+ * theirs, leaning out and fading, wider than most screens so the outer ones
+ * run past the page's edges. Narrower (a phone), the ballot is the row and
+ * one neighbour each side, as wide, peeks past the gutter.
  */
 export const SPOTLIGHT_LAYOUTS: readonly SpotlightLayout[] = [
-  { minWidth: 1000, shares: [0.75, 1, 2.6, 1, 0.75] },
-  { minWidth: 560, shares: [1, 2.6, 1] },
-  { minWidth: 0, shares: [0.06, 0.88, 0.06] },
+  {
+    minWidth: 600,
+    widths: [600, 250, 200],
+    heights: [null, 360, 300],
+    tilts: [0, 2, 4],
+    fades: [1, 0.85, 0.5],
+  },
+  { minWidth: 0, widths: [null, null], heights: [null, null], tilts: [0, 1.5], fades: [1, 0.85] },
 ];
 
 /** One slot, measured from the middle slot's centre along the reading direction. */
@@ -30,6 +48,11 @@ export interface SlotFrame {
   /** Its centre's distance from the middle slot's centre, ahead positive. */
   readonly offset: number;
   readonly width: number;
+  /** Its height, or null for the row's. */
+  readonly height: number | null;
+  /** Its lean away from the middle, in degrees, and its opacity. */
+  readonly tilt: number;
+  readonly fade: number;
 }
 
 /** A row's slots: the composition its width takes, measured. */
@@ -47,18 +70,30 @@ export const layoutFor = (width: number): SpotlightLayout =>
   SPOTLIGHT_LAYOUTS.find((layout) => width >= layout.minWidth) ??
   (SPOTLIGHT_LAYOUTS[SPOTLIGHT_LAYOUTS.length - 1] as SpotlightLayout);
 
-/** The slots of a row `width` wide with `gap` between slots. */
+const at = <T>(list: readonly T[], index: number, fallback: T): T => list[index] ?? fallback;
+
+/** The slots of a row `width` wide with `gap` between slots: the composition's depths, mirrored. */
 export function framesFor(width: number, gap: number): SpotlightFrames {
-  const { shares } = layoutFor(width);
-  const unit = (width - gap * (shares.length - 1)) / shares.reduce((sum, share) => sum + share, 0);
-  const widths = shares.map((share) => share * unit);
-  const reach = (shares.length - 1) / 2;
-  const lefts = widths.map((_, index) =>
-    widths.slice(0, index).reduce((sum, w) => sum + w + gap, 0)
-  );
-  const centres = widths.map((w, index) => (lefts[index] ?? 0) + w / 2);
-  const middle = centres[reach] ?? 0;
-  const slots = widths.map((w, index) => ({ offset: (centres[index] ?? 0) - middle, width: w }));
+  const layout = layoutFor(width);
+  const reach = layout.widths.length - 1;
+  const depths = layout.widths.map((w, depth) => ({
+    width: w ?? width,
+    height: at(layout.heights, depth, null),
+    tilt: at(layout.tilts, depth, 0),
+    fade: at(layout.fades, depth, 1),
+  }));
+  // Each depth's centre from the ballot's: the one before it, half of each, and a gap.
+  const offsets = depths.reduce<number[]>((sum, depth, index) => {
+    const before = depths[index - 1];
+    sum.push(before ? (sum[index - 1] ?? 0) + before.width / 2 + gap + depth.width / 2 : 0);
+    return sum;
+  }, []);
+  const slots = Array.from({ length: reach * 2 + 1 }, (_, index) => {
+    const step = index - reach;
+    const depth = Math.abs(step);
+    const look = depths[depth] ?? (depths[0] as (typeof depths)[number]);
+    return { ...look, offset: Math.sign(step) * (offsets[depth] ?? 0) };
+  });
   const near = slots[reach + 1];
   return { slots, reach, pitch: near ? near.offset : width };
 }
@@ -68,6 +103,11 @@ export interface CardFrame {
   /** Its centre's distance from the row's centre, ahead positive. */
   readonly offset: number;
   readonly width: number;
+  /** Its height, or null for the row's. */
+  readonly height: number | null;
+  /** Its lean away from the middle in degrees, and its opacity. */
+  readonly tilt: number;
+  readonly fade: number;
   /** Its distance from the middle, capped at the row's reach: 0 the ballot, 1 near, 2 far. */
   readonly depth: number;
   /** 1 within the row's reach, fading to 0 one step beyond it. */
@@ -77,12 +117,35 @@ export interface CardFrame {
 const lerp = (from: number, to: number, t: number): number => from + (to - from) * t;
 
 /**
+ * A card's height between two slots. Standing in a slot it takes that slot's (null: the row's own,
+ * so the live ballot keeps its natural height). Between them a slot of the row's height stands for
+ * `rowHeight`, the live ballot's measured height, so the height eases with the width; until that is
+ * measured it changes at the halfway mark.
+ */
+const heightBetween = (
+  from: number | null,
+  to: number | null,
+  t: number,
+  rowHeight: number | null
+): number | null => {
+  if (t === 0 || (from === null && to === null)) return from;
+  const start = from ?? rowHeight;
+  const end = to ?? rowHeight;
+  return start === null || end === null ? (t < 0.5 ? from : to) : lerp(start, end, t);
+};
+
+/**
  * The frame of a card `distance` steps from the middle (ahead positive,
  * fractional while the row moves): between two slots it stands between
- * their frames; past the outermost slot it slides on by the outermost
+ * their frames (`rowHeight`, the live ballot's height, standing for a slot of
+ * the row's height); past the outermost slot it slides on by the outermost
  * slot's pitch and fades out.
  */
-export function frameAt(distance: number, frames: SpotlightFrames): CardFrame {
+export function frameAt(
+  distance: number,
+  frames: SpotlightFrames,
+  rowHeight: number | null = null
+): CardFrame {
   const { slots, reach } = frames;
   const side = distance < 0 ? -1 : 1;
   const away = Math.abs(distance);
@@ -96,6 +159,9 @@ export function frameAt(distance: number, frames: SpotlightFrames): CardFrame {
     return {
       offset: lerp(from.offset, to.offset, t),
       width: lerp(from.width, to.width, t),
+      height: heightBetween(from.height, to.height, t, rowHeight),
+      tilt: lerp(from.tilt, to.tilt, t),
+      fade: lerp(from.fade, to.fade, t),
       depth: away,
       presence: 1,
     };
@@ -106,6 +172,9 @@ export function frameAt(distance: number, frames: SpotlightFrames): CardFrame {
   return {
     offset: edge.offset + (edge.offset - before.offset) * beyond,
     width: edge.width,
+    height: edge.height,
+    tilt: edge.tilt,
+    fade: edge.fade,
     depth: reach,
     presence: 1 - beyond,
   };

@@ -1,36 +1,33 @@
 /*
  * The desk's palette (docs/HOME_VOTE_DESK.md §2), for the parts that print
  * outside the desk as well as in it: the hemicycle's seats, the arrivals'
- * answers, the hero's shares. A toned part takes `.tone` and its
- * `data-tone` (tones.ts) and prints in `--tone`. Each role reads the
- * ground's own value where a ground names it, and the desk's otherwise
- * (`.desk`, VoteDesk.module.css), so a part colours under any ancestor.
+ * answers, the hero's shares, the keys. A toned part takes `.tone` and its
+ * `data-tone` (tones.ts) and prints in `--tone`: the sheet's vote marks
+ * (`color.vote.*`: for the vote green, against red, abstain grey), and the
+ * veil a neutral mark. Each resolves in its own region, so on a night
+ * ground (`data-theme="dark"`) the marks are the bright set.
  */
 
 .tone[data-tone='for'] {
-  --tone: var(--desk-for, var(--np-green));
+  --tone: var(--uxy-color-vote-for-mark);
 }
 
 .tone[data-tone='against'] {
-  --tone: var(--desk-against, var(--np-red));
+  --tone: var(--uxy-color-vote-against-mark);
 }
 
 .tone[data-tone='abstain'] {
-  --tone: var(--desk-abstain, var(--np-ink-faint));
+  --tone: var(--uxy-color-vote-abstain-mark);
 }
 
 .tone[data-tone='veiled'] {
-  --tone: var(--desk-veiled, var(--np-paper-edge));
+  --tone: var(--uxy-color-line-strong);
 }
 
 /*
- * An ink ground (the desk's ground, the hero): paper type, so abstain and
- * the veil are paper at a strength, and so are the ground's rules and its
- * quieter words.
+ * An ink ground (the hero's night board): its rules are the night set's
+ * lines. The tones need nothing of it: the night region resolves them.
  */
 .ink {
-  --desk-abstain: color-mix(in srgb, var(--np-paper) 46%, transparent);
-  --desk-veiled: color-mix(in srgb, var(--np-paper) 17%, transparent);
-  --ground-line: color-mix(in srgb, var(--np-paper) 14%, transparent);
-  --ground-soft: color-mix(in srgb, var(--np-paper) 70%, transparent);
+  --ground-line: var(--uxy-color-line-subtle);
 }

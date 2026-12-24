@@ -116,3 +116,20 @@ export const DESK_QUERY_FLAG = DEMO_QUERY_FLAG;
  * where a link down to the ballot lands, and the desk's focus once there.
  */
 export const DESK_QUESTION_ID = 'desk-question';
+
+/**
+ * The desk's briefing (docs/HOME_CANVAS_BUILD.md §4.2): the ballot's data,
+ * opened under the desk by pulling the card or pressing its cue, and where
+ * the run's end leads (docs/UI_DELIGHT.md §5.4).
+ */
+export const DESK_BRIEFING_ID = 'desk-briefing';
+
+/**
+ * Whether a run of ballots is done (docs/UI_DELIGHT.md §5.4, M18): more than
+ * one ballot, every one holding an answer that counts as given. What counts
+ * is the caller's: a valid answer kept on the device for the demo, a recorded
+ * one for the record; a choice still casting, refused or unseen does not end
+ * the run. A single ballot is not a run and has no end of its own.
+ */
+export const runComplete = <T>(items: readonly T[], given: (item: T) => boolean): boolean =>
+  items.length > 1 && items.every(given);

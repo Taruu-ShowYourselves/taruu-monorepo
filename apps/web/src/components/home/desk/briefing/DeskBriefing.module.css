@@ -1,0 +1,596 @@
+/*
+ * The desk's briefing (docs/HOME_CANVAS_BUILD.md §4.2, the canvas board
+ * Desk-A): the ballot's header, then a folder of its
+ * chapters. Where the briefing is wide, the chapter tabs are pinned on the
+ * folder's inline side, the open one merging into the folder; narrower, they
+ * stand on top of it in one sticky strip that scrolls sideways. Each chapter
+ * wears its family from the token sheet's chapter table (chapter-family.ts,
+ * as `--fill`, `--on`, `--tint`, `--mark`): a closed tab is its family's text
+ * band with white words; the open tab and its folder are the family's tint,
+ * the tab's words and glyph in the text band (the sheet's `deep`). The full
+ * report is the ink. Uxy tokens only.
+ */
+
+.briefing {
+  container: briefing / inline-size;
+  /* The pinned tabs' column, outside the folder. */
+  --briefing-pins: calc(var(--uxy-space-16) * 3);
+  /* The page's ground (the home's paper), under the sticky strip: the strip covers what scrolls beneath it. */
+  --briefing-ground: var(--uxy-color-surface-cell);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  scroll-margin-block-start: var(--uxy-space-4);
+  font-family: var(--uxy-font-family-sans);
+  color: var(--uxy-color-text-primary);
+}
+
+/* ---- the sheet ----------------------------------------------------------- */
+
+/* The sheet ends at its last block: the exit seam under it keeps the room
+   (briefing/Liquid.module.css). */
+.sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--uxy-space-10);
+  padding-block-start: var(--uxy-space-12);
+}
+
+/* As the merge closes (`--merge-come`, briefing/Liquid.module.css), the
+   header and the folder come up to meet the reader, the folder from further. */
+.head {
+  display: grid;
+  gap: var(--uxy-space-5);
+  opacity: calc(0.3 + 0.7 * var(--merge-come));
+  translate: 0 calc((1 - var(--merge-come)) * var(--uxy-space-9));
+}
+
+.where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uxy-space-near) var(--uxy-space-4);
+  margin: 0;
+  font-family: var(--uxy-font-family-meta);
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  color: var(--uxy-color-text-secondary);
+}
+
+.place {
+  font-weight: var(--uxy-font-weight-heading);
+  color: var(--uxy-color-text-primary);
+}
+
+.title {
+  max-inline-size: calc(var(--uxy-layout-measure-narrow) * var(--uxy-layout-measure-advance) * 1em);
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-display);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-display);
+  letter-spacing: var(--uxy-type-tracking-display);
+  text-wrap: balance;
+}
+
+.title:focus {
+  outline: none;
+}
+
+.title:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--uxy-space-4) var(--uxy-space-12);
+}
+
+.brief {
+  max-inline-size: calc(var(--uxy-layout-measure-text) * var(--uxy-layout-measure-advance) * 1em);
+  margin: 0;
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-body);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uxy-space-2) var(--uxy-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--uxy-color-text-secondary);
+}
+
+.meta > li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--uxy-space-2);
+}
+
+.metaGlyph {
+  flex: none;
+  inline-size: var(--uxy-space-5);
+  block-size: var(--uxy-space-5);
+}
+
+/* ---- the folder ---------------------------------------------------------- */
+
+.folder {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: var(--uxy-radius-tile);
+  background: var(--tint, transparent);
+  opacity: calc(0.3 + 0.7 * var(--merge-come));
+  translate: 0 calc((1 - var(--merge-come)) * var(--uxy-space-14));
+  transition: background var(--uxy-motion-duration-swap) var(--uxy-motion-ease-out);
+}
+
+/* The full report has no folder of its own: each chapter is its own panel. */
+.folder[data-kind='all'] {
+  background: transparent;
+}
+
+.pages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--uxy-space-6);
+  padding: var(--uxy-space-10) var(--uxy-space-10) var(--uxy-space-8);
+}
+
+.folder[data-kind='all'] .pages {
+  padding-inline: 0;
+  padding-block-start: 0;
+}
+
+/* ---- the tabs: a sticky strip on top of the folder -------------------------- */
+
+.tabs {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--uxy-z-raised);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  border-start-start-radius: var(--uxy-radius-tile);
+  border-start-end-radius: var(--uxy-radius-tile);
+  background: var(--briefing-ground);
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tabRow {
+  display: flex;
+  gap: var(--uxy-space-1);
+  inline-size: max-content;
+  min-inline-size: 100%;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--uxy-space-2);
+  min-block-size: var(--uxy-space-12);
+  padding: var(--uxy-space-2) var(--uxy-space-4);
+  border: 0;
+  border-start-start-radius: var(--uxy-radius-card);
+  border-start-end-radius: var(--uxy-radius-card);
+  /* Closed, the tab is its chapter's colour, its words and glyph the ink that reads on it. */
+  background: var(--fill);
+  scroll-snap-align: start;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  color: var(--on);
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out),
+    inline-size var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out),
+    box-shadow var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out);
+}
+
+.tab:hover {
+  background: color-mix(in oklch, var(--on) calc(var(--uxy-state-tint) * 100%), var(--fill));
+}
+
+/* The open tab takes the folder's tint, so the two read as one: its words
+   and glyph in the family's text band. */
+.tab[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--mark);
+  font-weight: var(--uxy-font-weight-display);
+}
+
+/* The full report is the ink, open or not. */
+.tab[data-kind='all'],
+.tab[data-kind='all']:hover {
+  background: var(--uxy-color-text-primary);
+  color: var(--uxy-color-surface-raised);
+}
+
+.tabGlyph {
+  flex: none;
+  inline-size: var(--uxy-space-5);
+  block-size: var(--uxy-space-5);
+}
+
+/* ---- the tabs, pinned on the folder's inline side ------------------------- */
+
+@container briefing (inline-size >= 64rem) {
+  .sheet {
+    padding-inline-start: var(--briefing-pins);
+  }
+
+  .tabs {
+    position: absolute;
+    inset-block: var(--uxy-space-10);
+    inset-inline-start: calc(-1 * var(--briefing-pins));
+    inline-size: var(--briefing-pins);
+    overflow: visible;
+    border-radius: 0;
+    background: transparent;
+    pointer-events: none;
+  }
+
+  /* The column holds still while the folder passes beside it. */
+  .tabRow {
+    position: sticky;
+    inset-block-start: var(--uxy-space-12);
+    display: grid;
+    justify-items: start;
+    gap: var(--uxy-space-2);
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+
+  /* Each pinned tab slides in from outside the folder as the merge closes
+     (`--merge-pin`), one a little after the one before it. */
+  .tab {
+    inline-size: calc(100% - var(--uxy-space-6));
+    min-block-size: var(--uxy-space-14);
+    padding-inline: var(--uxy-space-4) var(--uxy-space-3);
+    border-radius: 0;
+    border-start-start-radius: var(--uxy-radius-card);
+    border-end-start-radius: var(--uxy-radius-card);
+    box-shadow: var(--uxy-shadow-cell);
+    opacity: var(--merge-pin);
+    translate: calc((1 - var(--merge-pin)) * var(--uxy-space-12)) 0;
+    pointer-events: auto;
+  }
+
+  .tab:dir(ltr) {
+    translate: calc((var(--merge-pin) - 1) * var(--uxy-space-12)) 0;
+  }
+
+  .tab:hover {
+    box-shadow: var(--uxy-shadow-raised);
+  }
+
+  /* Open, the tab runs on to the folder's edge and its corners curve into it. */
+  .tab[aria-pressed='true'] {
+    inline-size: 100%;
+    margin-block: var(--uxy-radius-card);
+    background: var(--tint);
+    box-shadow: none;
+  }
+
+  .tab[aria-pressed='true']:not([data-kind='all'])::before,
+  .tab[aria-pressed='true']:not([data-kind='all'])::after {
+    content: '';
+    position: absolute;
+    inset-inline-end: 0;
+    inline-size: var(--uxy-radius-card);
+    block-size: var(--uxy-radius-card);
+    pointer-events: none;
+  }
+
+  .tab[aria-pressed='true']::before {
+    inset-block-end: 100%;
+    background: radial-gradient(
+      circle at 100% 0,
+      transparent calc(var(--uxy-radius-card) * 0.98),
+      var(--tint) var(--uxy-radius-card)
+    );
+  }
+
+  .tab[aria-pressed='true']::after {
+    inset-block-start: 100%;
+    background: radial-gradient(
+      circle at 100% 100%,
+      transparent calc(var(--uxy-radius-card) * 0.98),
+      var(--tint) var(--uxy-radius-card)
+    );
+  }
+
+  .tab[aria-pressed='true']:dir(ltr)::before {
+    background: radial-gradient(
+      circle at 0 0,
+      transparent calc(var(--uxy-radius-card) * 0.98),
+      var(--tint) var(--uxy-radius-card)
+    );
+  }
+
+  .tab[aria-pressed='true']:dir(ltr)::after {
+    background: radial-gradient(
+      circle at 0 100%,
+      transparent calc(var(--uxy-radius-card) * 0.98),
+      var(--tint) var(--uxy-radius-card)
+    );
+  }
+
+  .tab[data-kind='all'],
+  .tab[data-kind='all'][aria-pressed='true'] {
+    inline-size: calc(100% - var(--uxy-space-6));
+    margin-block: 0;
+    background: var(--uxy-color-text-primary);
+    box-shadow: none;
+  }
+
+  .pages {
+    padding: var(--uxy-space-12) var(--uxy-space-12) var(--uxy-space-10);
+  }
+}
+
+/* A phone's width: the folder runs edge to edge and its charts lie flat on the tint. */
+@container briefing (inline-size < 40rem) {
+  .folder {
+    margin-inline: calc(-1 * var(--uxy-space-3));
+    border-radius: 0;
+  }
+
+  .tabs {
+    border-radius: 0;
+    padding-inline: var(--uxy-space-3);
+    scroll-padding-inline: var(--uxy-space-3);
+  }
+
+  .pages {
+    padding: var(--uxy-space-8) var(--uxy-space-3) var(--uxy-space-6);
+  }
+
+  /* The roles two steps down the phone's own scale (the canvas's phone roles). */
+  .title {
+    font-size: var(--uxy-type-size-heading);
+    line-height: var(--uxy-type-leading-heading);
+    letter-spacing: var(--uxy-type-tracking-heading);
+  }
+
+  .lead {
+    font-size: var(--uxy-type-size-subhead);
+    line-height: var(--uxy-type-leading-subhead);
+    letter-spacing: var(--uxy-type-tracking-subhead);
+  }
+}
+
+/* ---- a chapter ----------------------------------------------------------- */
+
+.chapter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--uxy-space-8);
+}
+
+/* In the full report each chapter is a panel in its own tint. */
+.folder[data-kind='all'] .chapter {
+  padding: var(--uxy-space-10);
+  border-radius: var(--uxy-radius-tile);
+  background: var(--tint);
+}
+
+@container briefing (inline-size < 40rem) {
+  .folder[data-kind='all'] .chapter {
+    padding: var(--uxy-space-8) var(--uxy-space-3);
+    border-radius: 0;
+  }
+}
+
+.chapterHead {
+  display: grid;
+  justify-items: start;
+  gap: var(--uxy-space-3);
+}
+
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--uxy-space-2);
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-small);
+}
+
+.kickerGlyph {
+  inline-size: var(--uxy-space-5);
+  block-size: var(--uxy-space-5);
+  color: var(--mark);
+}
+
+.lead {
+  max-inline-size: calc(var(--uxy-layout-measure-text) * var(--uxy-layout-measure-advance) * 1em);
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-heading);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-heading);
+  letter-spacing: var(--uxy-type-tracking-heading);
+  text-wrap: balance;
+}
+
+.sub {
+  max-inline-size: calc(var(--uxy-layout-measure-text) * var(--uxy-layout-measure-advance) * 1em);
+  margin: 0;
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-body);
+  color: var(--uxy-color-text-secondary);
+}
+
+.source {
+  margin: 0;
+  font-family: var(--uxy-font-family-meta);
+  font-size: var(--uxy-type-size-caption);
+  line-height: var(--uxy-type-leading-caption);
+  color: var(--uxy-color-text-secondary);
+}
+
+/* ---- the map's reach view ------------------------------------------------ */
+
+.mapBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--uxy-space-8);
+}
+
+.reach {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--uxy-space-6);
+  margin: 0;
+}
+
+.reachMap {
+  display: block;
+  flex: none;
+  inline-size: auto;
+  block-size: calc(var(--uxy-space-16) * 6);
+}
+
+.reachLand {
+  fill: var(--uxy-color-surface-raised);
+  stroke: var(--uxy-color-text-secondary);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.reachOther {
+  fill: var(--mark);
+}
+
+.reachOwn {
+  fill: var(--uxy-color-text-primary);
+  stroke: var(--uxy-color-surface-raised);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ---- the folder's foot --------------------------------------------------- */
+
+.folderFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--uxy-space-3) var(--uxy-space-6);
+  padding-block-start: var(--uxy-space-6);
+  border-block-start: 1px solid var(--uxy-color-line-subtle);
+}
+
+.onward {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--uxy-size-control-gap);
+  min-block-size: var(--uxy-size-tap);
+  padding-inline: var(--uxy-space-5);
+  border: 1px solid var(--uxy-color-text-primary);
+  border-radius: var(--uxy-radius-pill);
+  background: transparent;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  color: var(--uxy-color-text-primary);
+  cursor: pointer;
+  transition: background var(--uxy-motion-duration-hover) var(--uxy-motion-ease-out);
+}
+
+.onward:hover {
+  background: color-mix(
+    in oklch,
+    var(--uxy-color-text-primary) calc(var(--uxy-state-tint) * 100%),
+    transparent
+  );
+}
+
+/* The way on wears the next chapter's colour, as its tab does. */
+.onward[data-kind] {
+  border-color: var(--fill);
+  background: var(--fill);
+  color: var(--on);
+}
+
+.onward[data-kind]:hover {
+  background: color-mix(in oklch, var(--on) calc(var(--uxy-state-tint) * 100%), var(--fill));
+}
+
+.onwardGlyph {
+  inline-size: var(--uxy-size-icon-default);
+  block-size: var(--uxy-size-icon-default);
+}
+
+.onward:dir(ltr) .onwardGlyph {
+  scale: -1 1;
+}
+
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--uxy-size-tap);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-heading);
+  color: var(--uxy-color-text-primary);
+  text-decoration: underline;
+  text-underline-offset: var(--uxy-space-near);
+  cursor: pointer;
+}
+
+.reportHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--uxy-space-4);
+}
+
+.reportTitle {
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-subhead);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-subhead);
+}
+
+.briefing :is(.tab, .onward, .quiet):focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
+}
+
+/* ---- motion -------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .folder,
+  .tab,
+  .onward {
+    transition: none;
+  }
+}

@@ -1,8 +1,9 @@
 # The home's sheets under the opening
 
 The home prints its running order (`RUNNING_ORDERS.home`,
-docs/HOME_COMPOSER.md): under the hero and the vote desk, the live map,
-the score, the four claims (§3.7) and the account's ask beside the app.
+docs/HOME_COMPOSER.md): under the hero and the vote desk, three of the
+thesis's claims, each a band of its own (docs/HOME_VOTE_DESK.md "The
+claims"), and the account's ask beside the app.
 The bento studies print five desks
 under their openings: the topics on the table, the reader's town, how to
 take part, the score, and the live map. This document sets each desk, and
@@ -134,14 +135,17 @@ one:
 | - | ------- | ----------- | ------ |
 | 1 | `opening-hero` | `solo` | built: the reminder beside the two leading ballots in their chambers (docs/HOME_VOTE_DESK.md §2) |
 | 2 | `opening` (`opening-desk`) | no sheet (`"sheet": false`) | the vote desk, a plain section (docs/HOME_VOTE_DESK.md §2) |
-| 3 | `map-desk` | `notch` | recomposed (§3.5) |
-| 4 | `claim` | `column` | recomposed (§3.4) |
-| 5 | `thesis` | no sheet (`"sheet": false`) | the four claims as the production home printed them (§3.7) |
-| 6 | `app-join` | `solo` | built (docs/HOME_VOTE_DESK.md §2) |
+| 3 | `claim-listen` | no sheet (`"sheet": false`) | we listen: the phrases and the town map (docs/HOME_CANVAS_BUILD.md §4.3) |
+| 4 | `claim` (`claim-score`) | no sheet (`"sheet": false`) | the score; the home's `claim` census section (docs/HOME_CANVAS_BUILD.md §4.4) |
+| 5 | `people` | no sheet (`"sheet": false`) | the seam, then who represents you (docs/HOME_CANVAS_BUILD.md §4.5) |
+| 6 | `app-join` | `solo` | the closing bookend beside the app (docs/HOME_CANVAS_BUILD.md §4.6) |
 
-The spotlight opening (`opening-spotlight`, docs/HOME_SPOTLIGHT.md §3.1)
-and the national board (§3.6) print on no page; the composer offers
-both.
+The listening, score and people sections are no bento sheets: each is a band of its own under the
+desk. The civic majority (`claim-majority`) stays a piece the composer offers and prints on no page.
+The live map (§3.5) and the score sheet (§3.4) print on the bento study. The
+spotlight opening (`opening-spotlight`, docs/HOME_SPOTLIGHT.md §3.1), the
+national board (§3.6) and the standing chapters (`thesis`, §3.7) print on
+no page; the composer offers all three.
 
 The bento studies print the desks under their own openings, in this
 order; the film prints on no page, and the composer can place it:
@@ -476,8 +480,10 @@ The parts, by the layer that owns each:
 
 ### 3.7 `thesis`: the four claims, no sheet
 
-The thesis's four claims as the production home printed them (owner
-direction 2026-12-17), after the score: `ThesisChapters`
+The thesis's four claims as the production home printed them, on no page
+of the running orders (the home prints three of its claims, each a band of its own,
+docs/HOME_VOTE_DESK.md "The claims"); the composer alone offers
+the piece (/how-it-works sets its own chapters): `ThesisChapters`
 (`components/press/sections/`), one standing chapter per claim of
 `THESIS_BEATS`, each claim in front of the part of the product that makes
 it true, its door last (`CHAPTER_DOORS`). The piece (`HomeThesis`) holds
@@ -603,13 +609,11 @@ next.
   river; when the reader's locality re-orders the river, the dial can name
   a different town than the one chosen. Holding the chosen town instead is
   a change to `ConsensusDeskClient`, outside the sheets.
-- The four claims (§3.7) print the score chapter's and the mandate's
-  demonstrations, stamped, wherever the house has no reading, and the
-  listening chapter's demonstration posts on a cold ledger. H4 holds the
-  home to no stamped figure, so on a house without readings it fails
-  while the chapters print as the production home printed them. Whether
-  the chapters keep the demonstrations or print the unmeasured state as
-  the score sheet does is the owner's call.
+- The standing chapters (§3.7), on the composer alone, print the score
+  chapter's and the mandate's demonstrations, stamped, wherever the house
+  has no reading, and the listening chapter's demonstration posts on a cold
+  ledger. The home's claims print none. Whether the piece is retired is the
+  owner's call.
 - The opening mandate sheet (`OpeningMandateSheet`) has no reader on the
   site; the mandate stage is read again by the four claims.
 

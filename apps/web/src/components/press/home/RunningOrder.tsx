@@ -19,8 +19,12 @@ import { JoinSheet } from './JoinSheet';
 import { NationalBoard } from './NationalBoard';
 import { ScoreSheet } from './ScoreSheet';
 import { OpeningSpotlight } from './spotlight/OpeningSpotlight';
+import { ListenBand } from '@/components/home/claims/ListenBand';
+import { MajorityBand } from '@/components/home/claims/MajorityBand';
+import { ScoreBand } from '@/components/home/claims/ScoreBand';
 import { OpeningDesk } from '@/components/home/desk/OpeningDesk';
 import { OpeningHero } from '@/components/home/hero/OpeningHero';
+import { PeopleSection } from '@/components/home/people/PeopleSection';
 
 interface PieceProps {
   readonly locale: Locale;
@@ -50,6 +54,10 @@ const PIECES: Readonly<Record<Piece, (props: PieceProps) => Promise<ReactNode> |
   'locality-desk': ({ locale }) => <LocalityDesk locale={locale} />,
   join: ({ locale }) => <JoinSheet locale={locale} />,
   claim: ({ locale }) => <ScoreSheet locale={locale} />,
+  'claim-listen': ({ locale }) => <ListenBand locale={locale} />,
+  'claim-majority': ({ locale }) => <MajorityBand locale={locale} />,
+  'claim-score': ({ locale }) => <ScoreBand locale={locale} />,
+  people: ({ locale }) => <PeopleSection locale={locale} />,
   thesis: ({ locale }) => <HomeThesis locale={locale} />,
   'map-desk': ({ locale }) => <IsraelMapDesk locale={locale} />,
   'national-board': ({ locale }) => <NationalBoard locale={locale} />,
@@ -60,8 +68,10 @@ const PIECES: Readonly<Record<Piece, (props: PieceProps) => Promise<ReactNode> |
  * The sheet each piece stands in while its reads are out: its own
  * composition, an opening high, so the page holds its place. The vote desk
  * is no sheet and never waits (it hands its read on in flight), so it has
- * none; nor have the four claims, which are no sheet and print once their
- * evidence is read.
+ * none; nor has the people section, which prints its seam and heading at once
+ * and holds its board's place itself. The listening and score bands are no
+ * sheet but wait on their reads, so they stand in a plain one (docs/HOME_CANVAS_BUILD.md
+ * §5); the claims the home no longer prints print once their evidence is read.
  */
 const PENDING: Readonly<Record<Piece, Composition | null>> = {
   'opening-hero': 'solo',
@@ -74,6 +84,10 @@ const PENDING: Readonly<Record<Piece, Composition | null>> = {
   'locality-desk': 'split',
   join: 'mosaic',
   claim: 'column',
+  'claim-listen': 'solo',
+  'claim-majority': null,
+  'claim-score': 'solo',
+  people: null,
   thesis: null,
   'map-desk': 'notch',
   'national-board': 'board',

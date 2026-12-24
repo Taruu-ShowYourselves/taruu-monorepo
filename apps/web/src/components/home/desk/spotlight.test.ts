@@ -16,29 +16,45 @@ import {
   speedOf,
 } from './spotlight';
 
-const GAP = 12;
-const WIDE = framesFor(1300, GAP);
+const GAP = 22;
+const WIDE = framesFor(1280, GAP);
+const PHONE = framesFor(342, 8);
 
 describe('framesFor', () => {
-  it('takes five slots on a wide row, three on a mid one, slivers on a phone', () => {
-    expect(layoutFor(1300).shares).toHaveLength(5);
-    expect(layoutFor(900).shares).toHaveLength(3);
-    expect(layoutFor(360).shares).toHaveLength(3);
+  it('takes the board’s fan of five on a row as wide as the ballot, three on a phone', () => {
+    expect(layoutFor(1280).widths).toHaveLength(3);
+    expect(WIDE.slots).toHaveLength(5);
     expect(WIDE.reach).toBe(2);
+    expect(PHONE.slots).toHaveLength(3);
+    expect(PHONE.reach).toBe(1);
   });
 
-  it('fills the row exactly: slots and gaps sum to its width', () => {
-    const total = WIDE.slots.reduce((sum, slot) => sum + slot.width, 0) + GAP * 4;
-    expect(total).toBeCloseTo(1300, 6);
-  });
-
-  it('keeps the ballot in the middle at 2.6 shares, neighbours mirrored', () => {
-    const [farBack, nearBack, ballot, nearAhead, farAhead] = WIDE.slots;
-    expect(ballot?.offset).toBe(0);
-    expect((ballot?.width ?? 0) / (nearAhead?.width ?? 1)).toBeCloseTo(2.6, 6);
-    expect(nearBack?.offset).toBeCloseTo(-(nearAhead?.offset ?? 0), 6);
+  it('stands each card at the board’s size: the ballot 600, near 250, far 200', () => {
+    expect(WIDE.slots.map((slot) => slot.width)).toEqual([200, 250, 600, 250, 200]);
+    expect(WIDE.slots.map((slot) => slot.height)).toEqual([300, 360, null, 360, 300]);
+    // The fan is wider than the row: its outer cards run past the page's edges.
+    const [farBack, , , , farAhead] = WIDE.slots;
+    expect((farAhead?.offset ?? 0) + (farAhead?.width ?? 0) / 2).toBeGreaterThan(1280 / 2);
     expect(farBack?.offset).toBeCloseTo(-(farAhead?.offset ?? 0), 6);
-    expect(WIDE.pitch).toBeCloseTo(nearAhead?.offset ?? 0, 6);
+  });
+
+  it('spaces the cards by one gap: near at half of each away', () => {
+    const [, , ballot, near, far] = WIDE.slots;
+    expect(ballot?.offset).toBe(0);
+    expect(near?.offset).toBe(300 + GAP + 125);
+    expect(far?.offset).toBe(300 + GAP + 250 + GAP + 100);
+    expect(WIDE.pitch).toBe(near?.offset);
+  });
+
+  it('leans and fades with depth: 2° and 0.85 near, 4° and 0.5 far', () => {
+    expect(WIDE.slots.map((slot) => slot.tilt)).toEqual([4, 2, 0, 2, 4]);
+    expect(WIDE.slots.map((slot) => slot.fade)).toEqual([0.5, 0.85, 1, 0.85, 0.5]);
+  });
+
+  it('on a phone makes the ballot the row and its neighbours as wide, a gap past its edges', () => {
+    expect(PHONE.slots.map((slot) => slot.width)).toEqual([342, 342, 342]);
+    expect(PHONE.pitch).toBe(342 + 8);
+    expect(PHONE.slots[0]?.tilt).toBe(1.5);
   });
 });
 
@@ -62,6 +78,30 @@ describe('frameAt', () => {
         WIDE.pitch
       );
     }
+  });
+
+  it('leans and fades between two slots continuously', () => {
+    const half = frameAt(1.5, WIDE);
+    expect(half.tilt).toBeCloseTo(3, 6);
+    expect(half.fade).toBeCloseTo(0.675, 6);
+    expect(half.height).toBeCloseTo(330, 6);
+    // Unmeasured, between the ballot and a neighbour the height is the nearer one's.
+    expect(frameAt(0.3, WIDE).height).toBeNull();
+    expect(frameAt(0.7, WIDE).height).toBe(360);
+  });
+
+  it("eases the height through the live ballot's own, and keeps the ballot's natural height at rest", () => {
+    const ballot = 500;
+    expect(frameAt(0, WIDE, ballot).height).toBeNull();
+    expect(frameAt(0.49, WIDE, ballot).height).toBeCloseTo(500 - 140 * 0.49, 6);
+    expect(frameAt(0.51, WIDE, ballot).height).toBeCloseTo(500 - 140 * 0.51, 6);
+    // No step at the halfway mark: a hundredth of a step moves the height by a hundredth of 140.
+    const jump = Math.abs(
+      (frameAt(0.51, WIDE, ballot).height ?? 0) - (frameAt(0.49, WIDE, ballot).height ?? 0)
+    );
+    expect(jump).toBeCloseTo(140 * 0.02, 6);
+    expect(frameAt(-0.5, WIDE, ballot).height).toBeCloseTo(430, 6);
+    expect(frameAt(1, WIDE, ballot).height).toBe(360);
   });
 
   it('deepens with distance and fades out one step past the reach', () => {
@@ -129,12 +169,14 @@ describe('the glide spring', () => {
     ] as const) {
       const start = withoutOvershoot(offset, velocity, rate);
       for (let t = 0; t <= SCENE * 2; t += 4) {
-        expect(Math.sign(springAt(offset, start, rate, t).offset) * Math.sign(offset)).toBeGreaterThanOrEqual(0);
+        expect(
+          Math.sign(springAt(offset, start, rate, t).offset) * Math.sign(offset)
+        ).toBeGreaterThanOrEqual(0);
       }
     }
   });
 
-  it('keeps the speed it is handed: a release glides on at the finger\'s speed', () => {
+  it("keeps the speed it is handed: a release glides on at the finger's speed", () => {
     const start = withoutOvershoot(1, -0.001, rate);
     expect(start).toBe(-0.001);
     expect(springAt(1, start, rate, 0).velocity).toBeCloseTo(-0.001, 9);

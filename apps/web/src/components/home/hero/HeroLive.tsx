@@ -1,21 +1,25 @@
 'use client';
 
 /**
- * The hero's live half (docs/HOME_VOTE_DESK.md §2 Hero, The hero is live):
- * each scope's leading open ballot (`leadingBallots`) seated in its chamber
- * with its split open, its seats glimmering as the answers land; under each
- * its figures counting on and its caption glimmering with the seats, its
- * shares and, where the source has one, its running trend and the minute's
- * answers on it; along the foot every answer the desk takes. The desk's source and clock (`useDeskSource`, `useDeskDemo`
- * from the page's tick), so the hero and the desk print the same counts;
- * held while the reader pauses what is live (`useHeld`). The record has no
- * trend and no arrivals, so it prints neither.
+ * The hero's live half (docs/HOME_CANVAS_BUILD.md §4.1, docs/HOME_VOTE_DESK.md
+ * §2 Hero): the night board. Its head names it beside the day's live figure
+ * (the answers today in the demo, the ballots open now in the record, the
+ * figure the bar used to carry); under it each scope's leading open ballot
+ * (`leadingBallots`) in a row of its own, its words beside its chamber seated
+ * by the public and glimmering as the answers land, its running trend under
+ * the seats where the source has one; along the board's foot the newest
+ * answer the desk takes, beside the stage's pause on everything live. The
+ * desk's source and clock (`useDeskSource`, `useDeskDemo` from the page's
+ * tick), so the hero and the desk print the same counts; held while the
+ * reader pauses what is live (`useHeld`). The record has no trend and no
+ * arrivals, so it prints neither.
  */
 import { Fragment, Suspense, use, useId, useMemo, type CSSProperties } from 'react';
 import { countOf, figureRuns } from '@sync/civic/living-consensus/civic-format';
 import {
   DEMO_DESK,
   DEMO_DESK_PACE,
+  deskLandedToday,
   deskTrendHours,
   deskTrendDriftAt,
   deskTrendOf,
@@ -23,11 +27,13 @@ import {
   type DeskDemoVote,
 } from '@sync/civic/living-consensus/demo-desk';
 import { tallyOf } from '@sync/civic/living-consensus/tally';
+import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { OPENING_HERO_COPY } from '@sync/civic/press/OpeningHero.copy';
 import { CountUp } from '@/components/press/bento/CountUp';
 import { pulseDotClass } from '@/components/press/bento/parts';
+import { useLedger } from '@/components/press/home/LiveLedger';
 import { useDeskDemo } from '@/hooks/useDeskDemo';
-import { useHeld } from '@/hooks/useLivePause';
+import { useHeld, useLivePause } from '@/hooks/useLivePause';
 import { useLiveTallies } from '@/hooks/useLiveTallies';
 import type { Locale } from '@/lib/i18n';
 import { demoDeskBallots, type DeskBallot, type DeskSource } from '@/lib/vote-desk';
@@ -57,7 +63,7 @@ const DEMO_BY_ID: ReadonlyMap<string, DeskDemoVote> = new Map(
 );
 /** The arrivals kept: the last minute's answers, which a chamber's rate counts. */
 const ARRIVALS_KEPT = Math.round(60_000 / DEMO_DESK_PACE.tickMs);
-/** The arrivals the feed prints: more than the widest measure shows, so the line runs off its end. */
+/** The arrivals the ticker keeps to hand: the newest prints, the rest tell a leader's answer apart. */
 const ARRIVALS_SHOWN = 8;
 const NO_ARRIVALS: readonly DeskArrival[] = [];
 const NO_TREND = (): null => null;
@@ -67,6 +73,11 @@ interface LiveTrend {
   readonly points: readonly number[];
   readonly drift: number;
 }
+
+/** The day's live figure: the answers landed today (the demo's clock), or the ballots open now (the record's ledger). */
+type DayFigure =
+  | { readonly kind: 'today'; readonly count: number }
+  | { readonly kind: 'open'; readonly count: number };
 
 /** A caption part's place in the glimmer's cascade, read by the glimmering parts inside it. */
 const glimmerAt = (place: number): CSSProperties =>
@@ -78,10 +89,15 @@ export function HeroLive({ locale, configured, recordLeaders, startTick }: HeroL
 
   if (source === 'demo') return <DemoBoard locale={locale} startTick={startTick} />;
   return (
-    <Suspense fallback={<Board locale={locale} leaders={null} />}>
+    <Suspense fallback={<RecordWaiting locale={locale} />}>
       <RecordBoard locale={locale} recordLeaders={recordLeaders} />
     </Suspense>
   );
+}
+
+/** The board while the record's ballots are being read: its head, and the wait. */
+function RecordWaiting({ locale }: { readonly locale: Locale }) {
+  return <Board locale={locale} leaders={null} day={useRecordDay()} />;
 }
 
 /**
@@ -110,6 +126,7 @@ function DemoBoard({ locale, startTick }: { readonly locale: Locale; readonly st
     <Board
       locale={locale}
       leaders={leaders}
+      day={{ kind: 'today', count: deskLandedToday(demo.tick) }}
       trendOf={trendOf}
       rateOf={rateOf}
       arrivals={arrivals}
@@ -118,6 +135,12 @@ function DemoBoard({ locale, startTick }: { readonly locale: Locale; readonly st
     />
   );
 }
+
+/** The record's day: what is open now, as the chrome's ledger reads it; none until it has. */
+const useRecordDay = (): DayFigure | null => {
+  const ledger = useLedger();
+  return ledger ? { kind: 'open', count: ledger.readout.votesOpen } : null;
+};
 
 /** The record: its leaders as read, their counts from the live stream. */
 function RecordBoard({
@@ -135,13 +158,15 @@ function RecordBoard({
     [ballots, live.counts]
   );
 
-  return <Board locale={locale} leaders={leaders} />;
+  return <Board locale={locale} leaders={leaders} day={useRecordDay()} />;
 }
 
 interface BoardProps {
   readonly locale: Locale;
   /** The leaders, Knesset first; null while the record's ballots are being read. */
   readonly leaders: readonly Leading[] | null;
+  /** The day's live figure on the head; null until there is a reading. */
+  readonly day: DayFigure | null;
   readonly trendOf?: (ballot: DeskBallot) => LiveTrend | null;
   /** The answers on a leader in the last minute; null where the source keeps none. */
   readonly rateOf?: (ballot: DeskBallot) => number | null;
@@ -153,13 +178,15 @@ interface BoardProps {
 }
 
 /**
- * The chambers beside the reminder, and the feed across the foot. With no
- * open ballot in either scope it prints nothing, and the reminder holds
- * the tile alone.
+ * The night board beside the opening's words: its head with the day's
+ * figure, the chambers one row each, and the ticker along its foot. With no
+ * open ballot in either scope it prints nothing, and the words hold the
+ * panel alone.
  */
 function Board({
   locale,
   leaders,
+  day,
   trendOf = NO_TREND,
   rateOf = NO_RATE,
   arrivals = NO_ARRIVALS,
@@ -174,36 +201,44 @@ function Board({
   const isLeading = (voteId: string) => ballots.some((ballot) => ballot.id === voteId);
 
   return (
-    <>
-      <div className={styles.board} role="group" aria-labelledby={headId}>
-        <p className={styles.boardHead}>
-          <span id={headId}>{copy.leadingTitle}</span>
-          {demo ? <span className={styles.demoMark}>{copy.demoMark}</span> : null}
-        </p>
-        {leaders === null ? (
-          <p className={styles.waiting}>{copy.waiting}</p>
-        ) : (
-          <div className={styles.chambers}>
-            {leaders.map((lead) => (
-              // By ballot: a new leader is a new reading, its figures counted afresh.
-              <Chamber
-                key={lead.ballot.id}
-                lead={lead}
-                trend={trendOf(lead.ballot)}
-                rate={rateOf(lead.ballot)}
-                locale={locale}
-                rtl={rtl}
-              />
-            ))}
-          </div>
-        )}
+    // A night region (docs/DESIGN_TOKENS.md §11.2) on the hero's stone: its
+    // Uxy roles resolve to the night set, and the desk's palette reads the
+    // ink ground's own tones for abstain, the veil and the rules.
+    <div
+      className={`${styles.board} ${palette.ink}`}
+      role="group"
+      aria-labelledby={headId}
+      data-theme="dark"
+    >
+      <div className={styles.boardHead}>
+        <span id={headId} className={styles.boardTitle}>
+          {copy.leadingTitle}
+        </span>
+        {day !== null ? <DayPulse locale={locale} day={day} demo={demo} /> : null}
       </div>
+      {leaders === null ? (
+        <p className={styles.waiting}>{copy.waiting}</p>
+      ) : (
+        <div className={styles.chambers}>
+          {leaders.map((lead) => (
+            // By ballot: a new leader is a new reading, its figures counted afresh.
+            <Chamber
+              key={lead.ballot.id}
+              lead={lead}
+              trend={trendOf(lead.ballot)}
+              rate={rateOf(lead.ballot)}
+              locale={locale}
+              rtl={rtl}
+            />
+          ))}
+        </div>
+      )}
 
       {arrivals.length > 0 ? (
-        // A picture of the stream, not a reading of it: no screen reader
-        // hears an answer land (D7); the chambers carry the split.
-        <div className={styles.feed} aria-hidden="true">
-          <p className={styles.feedHead}>
+        // The ticker: a day region on the night board, the newest answer
+        // beside the stage's pause on everything live.
+        <div className={styles.ticker} data-theme="light">
+          <p className={styles.tickerHead}>
             <i className={pulseDotClass} />
             {copy.arrivalsTitle}
           </p>
@@ -212,11 +247,61 @@ function Board({
             arrivals={arrivals}
             ballots={feedBallots ?? ballots}
             revealed={isLeading}
-            layout="line"
+            layout="ticker"
           />
+          <LivePause locale={locale} />
         </div>
       ) : null}
-    </>
+    </div>
+  );
+}
+
+/**
+ * The day's live figure (the figure the bar used to carry): its pulse, the
+ * count, and in the demo its stamp. The count moves with the clock, so it is
+ * a picture for the eye; the head's words carry the board's name.
+ */
+function DayPulse({
+  locale,
+  day,
+  demo,
+}: {
+  readonly locale: Locale;
+  readonly day: DayFigure;
+  readonly demo: boolean;
+}) {
+  const copy = OPENING_HERO_COPY[locale];
+  const count = countOf(day.count, locale);
+  return (
+    <span className={styles.dayPulse}>
+      <i className={pulseDotClass} />
+      <span className={styles.dayFigure}>
+        {day.kind === 'today' ? copy.dayPulse(count) : copy.openNow(count)}
+      </span>
+      {demo ? <span className={styles.demoMark}>{copy.demoMark}</span> : null}
+    </span>
+  );
+}
+
+/**
+ * The stage's pause on everything live (WCAG 2.2.2, `useLivePause`): the
+ * seats, the figures, the ticker and the desk hold while it is pressed, and
+ * the stage stills its running parts. The same switch as the bar's on every
+ * other page: one name that begins with its face, and `aria-pressed`.
+ */
+function LivePause({ locale }: { readonly locale: Locale }) {
+  const { paused, setPaused } = useLivePause();
+  return (
+    <button
+      type="button"
+      className={styles.livePause}
+      aria-pressed={paused}
+      aria-label={BENTO_COPY[locale].liveToggle}
+      data-live-own=""
+      onClick={() => setPaused(!paused)}
+    >
+      {OPENING_HERO_COPY[locale].livePause}
+    </button>
   );
 }
 
@@ -256,11 +341,12 @@ function Counted({
 }
 
 /**
- * One leading ballot: the house it stands for over its chamber seated by
- * the public and glimmering, then its title, place, voters and the
- * minute's answers counting on, its shares, and its running trend; the
- * caption's figures and dots glimmer with the seats, each its own place in
- * the cascade (a share's dot and figure one place).
+ * One leading ballot, a row of the board: its words - the house it stands
+ * for, the public's chamber, its title, place, voters and the minute's
+ * answers counting on, its shares - beside its chamber seated by the public
+ * and glimmering, and under the seats its running trend. The figures and
+ * dots glimmer with the seats, each its own place in the cascade (a share's
+ * dot and figure one place).
  */
 function Chamber({
   lead,
@@ -283,15 +369,8 @@ function Chamber({
 
   return (
     <figure className={styles.chamber}>
-      <p className={styles.scopeHead}>{copy.scopeHeads[ballot.scope]}</p>
-      <Hemicycle
-        seats={ballot.chamber.seats}
-        tones={seating.tones}
-        rtl={rtl}
-        label={copy.chamberAria(chamber, ballot.title, split)}
-        glimmer
-      />
       <figcaption className={styles.caption} style={GLIMMER_VARS}>
+        <span className={styles.scopeHead}>{copy.scopeHeads[ballot.scope]}</span>
         <span className={styles.chamberTitle}>{chamber}</span>
         <span className={styles.ballotTitle}>{ballot.title}</span>
         <span className={styles.meta}>
@@ -335,11 +414,17 @@ function Chamber({
             </li>
           ))}
         </ul>
+      </figcaption>
+      <div className={styles.seats}>
+        <Hemicycle
+          seats={ballot.chamber.seats}
+          tones={seating.tones}
+          rtl={rtl}
+          label={copy.chamberAria(chamber, ballot.title, split)}
+          glimmer
+        />
         {trend ? (
           <span className={styles.trendRow}>
-            <span className={styles.trendTitle}>
-              {copy.trendTitle(countOf(deskTrendHours(), locale))}
-            </span>
             <Trend
               points={trend.points}
               drift={trend.drift}
@@ -349,9 +434,12 @@ function Chamber({
               className={styles.trend}
               live
             />
+            <span className={styles.trendTitle}>
+              {copy.trendTitle(countOf(deskTrendHours(), locale))}
+            </span>
           </span>
         ) : null}
-      </figcaption>
+      </div>
     </figure>
   );
 }

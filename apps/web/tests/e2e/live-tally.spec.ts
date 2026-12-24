@@ -16,7 +16,6 @@ import { PAGE_PATHS } from '@sync/civic/press/home-running-order';
 import { durations } from '@sync/design-tokens/animations';
 import { BENTO_COPY } from '@sync/civic/press/Bento.copy';
 import { LIVE_TALLY_COPY } from '@sync/civic/press/LiveTally.copy';
-import { MASTHEAD_COPY } from '@sync/civic/press/Masthead.copy';
 import { RECORD_COPY } from '@sync/civic/press/Record.copy';
 import { BENTO_LIMITS } from '../../src/lib/home-bento';
 import { standGateDown } from './locality-gate';
@@ -226,7 +225,7 @@ test.describe('L7 the bar moves only on a ballot', () => {
   });
 });
 
-/** The bar's switch that holds everything live (`useLivePause`). */
+/** The switch that holds everything live (`useLivePause`): the bar's, or on the home its hero's. */
 const pauseOf = (page: Page): Locator =>
   page.getByRole('button', { name: BENTO_COPY.he.liveToggle });
 
@@ -274,7 +273,6 @@ test.describe('L8 the reader pauses what is live', () => {
     const booth = await openDemo(page, WIDE);
     const pause = pauseOf(page);
     await expect(pause).toHaveAttribute('aria-pressed', 'false');
-    expect(await runningOf(page)).toContain('running');
 
     await pause.click();
     // Read from the pause on: only a move already under way may end its travel.
@@ -282,9 +280,6 @@ test.describe('L8 the reader pauses what is live', () => {
     expect(held.tallies).toBe(1);
     expect(held.lastWriteMs).toBeLessThanOrEqual(TRAVEL_ENDS_MS);
     await expect(pause).toHaveAttribute('aria-pressed', 'true');
-    const still = await runningOf(page);
-    expect(still.length).toBeGreaterThan(0);
-    expect(still).not.toContain('running');
 
     const bar = booth.getByRole('img').first();
     const words = (await bar.getAttribute('aria-label')) ?? '';
@@ -292,6 +287,24 @@ test.describe('L8 the reader pauses what is live', () => {
     await expect(pause).toHaveAttribute('aria-pressed', 'false');
     // The ballots that landed meanwhile print at once, the count among them.
     await expect(bar).not.toHaveAttribute('aria-label', words);
+  });
+
+  test("paused, the home's running parts hold still; resumed, they run", async ({ page }) => {
+    // The home's hero carries the day's pulse and the ticker (HeroLive), and its pause is the switch.
+    await page.setViewportSize(WIDE);
+    await page.goto('/?demo=1', { waitUntil: 'domcontentloaded' });
+    const pause = pauseOf(page);
+    await expect(pause).toHaveAttribute('aria-pressed', 'false', { timeout: 20_000 });
+    await expect.poll(() => runningOf(page), { timeout: 20_000 }).toContain('running');
+
+    await pause.click();
+    await expect(pause).toHaveAttribute('aria-pressed', 'true');
+    const still = await runningOf(page);
+    expect(still.length).toBeGreaterThan(0);
+    expect(still).not.toContain('running');
+
+    await pause.click();
+    await expect(pause).toHaveAttribute('aria-pressed', 'false');
     expect(await runningOf(page)).not.toContain('paused');
   });
 
@@ -302,12 +315,9 @@ test.describe('L8 the reader pauses what is live', () => {
     const pause = pauseOf(page);
     await pause.click();
     await expect(pause).toHaveAttribute('aria-pressed', 'true');
-    // Away by the bar's own link and back: the booth mounts again, paused.
-    const away = MASTHEAD_COPY.he.nav[0];
-    await page
-      .locator('[data-print] > header')
-      .getByRole('link', { name: away?.label, exact: true })
-      .click();
+    // Away by the colophon's first page link and back (the bar holds no page links): the booth
+    // mounts again, paused, under the bar's own switch on the page away.
+    await page.getByRole('contentinfo').getByRole('navigation').getByRole('link').first().click();
     await expect(page).not.toHaveURL(/demo=1/);
     await expect(pause).toHaveAttribute('aria-pressed', 'true');
     await page.goBack();

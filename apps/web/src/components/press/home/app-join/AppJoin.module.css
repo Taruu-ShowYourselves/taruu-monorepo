@@ -1,150 +1,411 @@
 /*
- * The account and the app (docs/HOME_VOTE_DESK.md §2): one calm column on
- * the page's axis in the vote desk's measure - the ask, then under a
- * hairline the app on one line - nothing boxed inside the sheet. Every value
- * is a Uxy token (docs/DESIGN_TOKENS.md §11); the badges print as their
- * owners ship them, sized only.
+ * The join section (docs/HOME_CANVAS_BUILD.md §4.6), the page's bookend: the
+ * hero's stone panel on the page's paper, the words at the start edge and
+ * the app's lock screen beside them; on a narrow section one column, the
+ * words first and the phone under them, scaled to the column. The piece
+ * lays itself out by its own width (a container query), never the
+ * viewport's. Every value is a Uxy token (docs/DESIGN_TOKENS.md §11); the
+ * phone is a night region (`data-theme="dark"`), its measures shares of its
+ * width (`PHONE`, lock-screen.ts).
  */
 
-/* The desk's measure (`layout.page`, as `.desk` in VoteDesk.module.css): the
-   page gutter each side within the page's width, so the sheet's edges run on
-   from the desk's ground above it. */
-.sheet {
-  --join-inset: clamp(var(--uxy-layout-page-gutter-min), 4vw, var(--uxy-layout-page-gutter-max));
+/* ---- the section and its panel ----------------------------------------- */
 
-  max-inline-size: min(
-    100% - 2 * var(--join-inset),
-    var(--uxy-layout-page-max) - 2 * var(--join-inset)
+/* Every section's edge is the page's gutter (`layout.page.gutter`, 24 px on
+   a phone to 80 px at 1440), its content at most `layout.page.content`. The
+   gutter is the screen's (the board's), so it is measured from the
+   viewport, not from the stage's padded column. The
+   kit's sheet is undone (doubled to outrank it): no hairline, no padding, no
+   radius; the page's paper runs under it to the screen's edges and over the
+   page's row gap above and below (the bento stack, space 2), so no seam
+   shows against the sections around it. */
+.sheet.sheet {
+  /* The drawn phone: as wide as a phone's own content - the smallest common
+     phone less its page gutters - so on a phone it scales to the column. */
+  --phone-width: calc(var(--uxy-layout-viewport-fluid-min) - 2 * var(--uxy-layout-page-gutter-min));
+
+  container: app-join / inline-size;
+  inline-size: 100%;
+  max-inline-size: min(100vw - 2 * var(--uxy-layout-page-gutter), var(--uxy-layout-page-content));
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+  background: var(--uxy-color-surface-cell);
+  box-shadow: 0 0 0 100vmax var(--uxy-color-surface-cell);
+  clip-path: inset(calc(-1 * var(--uxy-space-2)) -100vmax);
+  color: var(--uxy-color-text-primary);
+  font-family: var(--uxy-font-family-sans);
+}
+
+/* The stone panel: one column, words over the phone. */
+.sheet.sheet > .panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--uxy-space-10);
+  margin-block: var(--uxy-space-6) var(--uxy-space-8);
+  padding: var(--uxy-space-9) var(--uxy-space-5) var(--uxy-space-7);
+  border-radius: var(--uxy-radius-card);
+  background: var(--uxy-color-surface-well);
+}
+
+/* ---- the words ---------------------------------------------------------- */
+
+.words {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  /* Each line takes the column's width, so a word longer than a phone's
+     measure (a reader's larger text) breaks rather than spill. */
+  overflow-wrap: break-word;
+}
+
+/* A member's greeting over the headline. From the desk's width up the phone
+   sets the panel's height, so it moves nothing. */
+.greeting {
+  margin: 0 0 var(--uxy-space-5);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-strong);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  color: var(--uxy-color-text-secondary);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-display);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-display);
+  /* The tracking tokens are in em. */
+  letter-spacing: var(--uxy-type-tracking-display);
+  text-wrap: balance;
+}
+
+.lede {
+  max-inline-size: calc(var(--uxy-layout-measure-tight) * 1ch);
+  margin: var(--uxy-space-5) 0 0;
+  font-family: var(--uxy-font-family-sans);
+  font-size: var(--uxy-type-size-lead);
+  line-height: var(--uxy-type-leading-lead);
+  color: var(--uxy-color-text-secondary);
+  text-wrap: pretty;
+}
+
+/* The guest's call over its note; a member's two ways on, in one row. */
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--uxy-space-4);
+  margin-block-start: var(--uxy-space-7);
+}
+
+.memberActions {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: var(--uxy-space-4) var(--uxy-space-7);
+}
+
+/* The section's one loud action: the accent's fill, a pill at least a tap high. */
+.call {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--uxy-space-3);
+  max-inline-size: 100%;
+  min-block-size: var(--uxy-size-tap);
+  padding: var(--uxy-space-4) var(--uxy-space-8);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-action-primary-fill);
+  color: var(--uxy-color-action-primary-on);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-strong);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-control);
+  /* Its words wrap, and break, before the call runs past its column. */
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-decoration: none;
+  text-wrap: balance;
+  transition: background-color var(--uxy-transition-control);
+}
+
+.call:hover {
+  background: color-mix(
+    in oklch,
+    var(--uxy-color-action-primary-fill),
+    var(--uxy-color-text-primary) calc(var(--uxy-state-tint) * 100%)
   );
 }
 
-.main.main {
+/* A member's call, in ink: the page's accent stays the guest's. */
+.callInk {
+  background: var(--uxy-color-text-primary);
+  color: var(--uxy-color-surface-cell);
+}
+
+.callInk:hover {
+  background: color-mix(
+    in oklch,
+    var(--uxy-color-text-primary),
+    var(--uxy-color-surface-cell) calc(var(--uxy-state-tint) * 100%)
+  );
+}
+
+/* The chrome's phone glyph (press/chrome/glyphs), the call's type high, drawn
+   in strokes as the bar draws it. */
+.glyph {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--uxy-size-icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.free {
+  margin: 0;
+  font-family: var(--uxy-font-family-sans);
+  font-size: var(--uxy-type-size-label);
+  line-height: var(--uxy-type-leading-label);
+  color: var(--uxy-color-text-secondary);
+}
+
+/* The links in words: ink, underlined, their hit area a tap high. */
+.inline,
+.onward {
+  color: var(--uxy-color-text-primary);
+  font-weight: var(--uxy-font-weight-heading);
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-offset: var(--uxy-space-1);
+}
+
+/* A tap high, its margins giving the height back, so the line it sits in
+   keeps its own. */
+.inline {
+  display: inline-block;
+  padding-block: calc((var(--uxy-size-tap) - 1lh) / 2);
+  margin-block: calc((1lh - var(--uxy-size-tap)) / 2);
+}
+
+.onward {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--uxy-size-tap);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-control);
+}
+
+.inline:hover,
+.onward:hover {
+  color: var(--uxy-color-action-primary-ink);
+}
+
+.call:focus-visible,
+.inline:focus-visible,
+.onward:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
+}
+
+/* ---- the lock screen ---------------------------------------------------- */
+
+/* The phone's column: the width it scales to. */
+.stage {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+
+/* The phone at its drawn width, or the column's when that is narrower
+   (`--w`); its lift is the day theme's, outside the night region. The
+   board draws the phone's body and island in the day's ink and its glass in
+   white, so both are taken here, in the day theme, for the night region
+   inside to draw with. */
+.device {
+  --w: min(100cqi, var(--phone-width));
+  --phone-ink: var(--uxy-color-text-primary);
+  --phone-white: var(--uxy-color-surface-raised);
+
+  inline-size: var(--w);
+  margin-inline: auto;
+  border-radius: calc(var(--w) * var(--phone-corner));
+  box-shadow: var(--uxy-shadow-top);
+}
+
+/* The phone's own proportions; content that needs more room (a reader's
+   larger text) makes it taller, never clipped. */
+.phone {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  inline-size: 100%;
+  aspect-ratio: var(--phone-aspect);
+  margin: 0;
+  padding: calc(var(--w) * var(--phone-bezel));
+  border-radius: inherit;
+  background: var(--phone-ink);
+  color: var(--uxy-color-text-primary);
+  font-family: var(--uxy-font-family-sans);
+}
+
+.screen {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: var(--uxy-space-5) var(--uxy-space-3) var(--uxy-space-8);
+  border-radius: calc(var(--w) * (var(--phone-corner) - var(--phone-bezel)));
+  /* The night: the dark panel's ground. */
+  background: var(--uxy-color-surface-ground);
+}
+
+.island {
+  align-self: center;
+  inline-size: calc(var(--w) * var(--phone-island-width));
+  block-size: calc(var(--w) * var(--phone-island-height));
+  border-radius: var(--uxy-radius-pill);
+  background: var(--phone-ink);
+}
+
+/* The reader's day and time: each line reserved before the clock is read. */
+.time {
   display: grid;
-  justify-items: center;
-  gap: var(--uxy-space-10);
-  padding: var(--uxy-space-12) var(--uxy-space-pad-tile) var(--uxy-space-8);
+  margin: var(--uxy-space-6) 0 0;
+  font: inherit;
+  font-family: var(--uxy-font-family-display);
   text-align: center;
 }
 
-/* The ask: the line, its note and the actions, centred and held to a reading measure. */
-.ask {
-  display: grid;
-  justify-items: center;
-  gap: var(--uxy-space-4);
-  max-inline-size: calc(var(--uxy-layout-measure-text) * 1ch);
+.day {
+  min-block-size: 1lh;
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-control);
+  line-height: var(--uxy-type-leading-label);
+  color: var(--uxy-color-text-secondary);
 }
 
-.actions {
-  display: flex;
-  justify-content: center;
-  margin-block-start: var(--uxy-space-2);
-}
-
-/* The app on one line under a hairline: the code, its name, the badges. */
-.app {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--uxy-space-4) var(--uxy-space-8);
-  inline-size: 100%;
-  padding-block-start: var(--uxy-space-8);
-  border-block-start: 1px solid var(--uxy-color-line-subtle);
-}
-
-/* The code in ink on paper, its quiet zone its own, in a hairline frame. */
-.qr {
-  display: block;
-  flex: none;
-  border-radius: var(--uxy-radius-field);
-  background: var(--uxy-color-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--uxy-color-line-subtle);
-  color: var(--uxy-color-text-primary);
-}
-
-.code {
-  display: block;
-  inline-size: calc(var(--uxy-space-16) * 1.5);
-  block-size: calc(var(--uxy-space-16) * 1.5);
-}
-
-.appWords {
-  display: grid;
-  gap: var(--uxy-space-1);
-  text-align: start;
-}
-
-.appName {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--uxy-space-2);
-  margin: 0;
-  font-family: var(--uxy-font-family-display);
-  font-size: var(--uxy-type-size-lead);
+.clock {
+  min-block-size: 1lh;
+  font-size: calc(var(--w) * var(--phone-clock));
   font-weight: var(--uxy-font-weight-heading);
-  line-height: var(--uxy-type-leading-lead);
-  color: var(--uxy-color-text-primary);
+  line-height: var(--uxy-type-leading-display);
+  letter-spacing: var(--uxy-type-tracking-title);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
 }
 
-.stamp {
-  display: inline-flex;
-  font-family: var(--uxy-font-family-meta);
-}
-
-.appLine {
-  margin: 0;
-  font-size: var(--uxy-type-size-small);
-  line-height: var(--uxy-type-leading-small);
-  color: var(--uxy-color-text-primary);
-}
-
-/*
- * The badges in one row, App Store first. Every visible badge is one
- * height (`--badge`, the tap size: over Apple's 40 px floor and Google
- * Play's 28 px), each file scaled so its own padding does not shrink the
- * badge it holds, and padded only by the clear space it lacks (`fitOf`);
- * the row's gap keeps the stores' clear space between them.
- */
-.badges {
-  --badge: var(--uxy-size-tap);
+.notes {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: calc(var(--badge) * var(--badge-clear));
-  margin: 0;
+  flex-direction: column;
+  gap: var(--uxy-space-2);
+  margin: var(--uxy-space-8) 0 0;
   padding: 0;
   list-style: none;
 }
 
-.badgeLink {
-  display: block;
-  padding: calc(var(--badge) * var(--badge-pad));
+/* One notification: the app's icon beside its title and its words. */
+.note {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--uxy-space-3);
+  padding: var(--uxy-space-3);
+  border-radius: calc(var(--w) * var(--phone-note-corner));
+  /* Glass: white at the board's share over the night. */
+  background: color-mix(in oklab, var(--phone-white) calc(var(--phone-glass) * 100%), transparent);
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-control);
+  transition:
+    opacity var(--uxy-transition-enter),
+    transform var(--uxy-transition-enter);
+  /* Item i starts at min(i * step, cap) (DESIGN_TOKENS §6, M02). */
+  transition-delay: min(
+    var(--note-at) * var(--uxy-motion-stagger-step),
+    var(--uxy-motion-stagger-cap)
+  );
+}
+
+/* Out of sight before the phone is seen: each comes in from just above, once. */
+.notes[data-arrival='waiting'] .note {
+  opacity: 0;
+  transform: translateY(calc(-1 * var(--uxy-space-3)));
+}
+
+/* The app's icon, at the drawn phone's size, beside the title and the first of its words. */
+.icon {
+  grid-row: span 2;
+  inline-size: calc(var(--w) * var(--phone-icon));
+  block-size: calc(var(--w) * var(--phone-icon));
   border-radius: var(--uxy-radius-field);
 }
 
-.badge {
-  display: block;
-  block-size: calc(var(--badge) * var(--badge-scale));
-  inline-size: auto;
+/* The site's paragraphs carry their own type; a notification's lines take the note's. */
+.noteHead,
+.noteBody {
+  font: inherit;
 }
 
-/* On a phone the code is the phone itself: its name and the badges print, stacked on the axis. */
-@media (max-width: 40rem) {
-  .main.main {
-    padding-block: var(--uxy-space-8) var(--uxy-space-6);
+.noteHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--uxy-space-2);
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.noteTitle {
+  min-inline-size: 0;
+  font-family: var(--uxy-font-family-display);
+  font-weight: var(--uxy-font-weight-heading);
+}
+
+.noteWhen {
+  flex: none;
+  color: var(--uxy-color-text-secondary);
+}
+
+/* A notification's words run to three lines, as the phone's own do; a long
+   ballot's title is cut there, never the phone's height. */
+.noteBody {
+  display: -webkit-box;
+  margin: var(--uxy-space-near) 0 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.homeBar {
+  position: absolute;
+  inset-block-end: var(--uxy-space-2);
+  inset-inline: 0;
+  inline-size: calc(var(--w) * var(--phone-home-bar));
+  block-size: var(--uxy-space-1);
+  margin-inline: auto;
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-neutral-line-strong);
+}
+
+/* ---- widths ------------------------------------------------------------ */
+
+/* A section wide enough for the desk's layout: the words beside the phone. */
+@container app-join (min-width: 64rem) {
+  .sheet.sheet > .panel {
+    grid-template-columns: minmax(0, 1fr) var(--phone-width);
+    gap: calc(var(--uxy-space-12) * 1.5);
+    margin-block: var(--uxy-space-14) var(--uxy-space-16);
+    padding: var(--uxy-space-16) calc(var(--uxy-space-12) * 1.5);
   }
 
-  .qr {
-    display: none;
+  .lede {
+    margin-block-start: var(--uxy-space-7);
   }
 
-  .appWords {
-    text-align: center;
-  }
-
-  .appName {
-    justify-content: center;
+  .actions {
+    margin-block-start: var(--uxy-space-10);
   }
 }

@@ -1,11 +1,10 @@
 /*
  * The answers coming in (docs/HOME_VOTE_DESK.md §2): an answer pill in its
- * tone (Tones.module.css), the voter and the ballot. The arrivals print only
- * on ink - the desk's ground and the hero, both `data-theme="dark"` regions
- * (docs/DESIGN_TOKENS.md §11.2) - so every role here resolves to the night
- * set. The column is the desk's ground's; the line is the hero's: fixed
- * cards, the newest stepping in from the reading side's start, the far end
- * fading out.
+ * tone (Tones.module.css), the voter and the ballot. The column prints on the
+ * desk's ground, a `data-theme="dark"` region (docs/DESIGN_TOKENS.md §11.2),
+ * so its roles resolve to the night set. The ticker is the hero's: the
+ * newest answer alone on the board's white pill, a day region, stepping in
+ * from above as it lands.
  */
 
 .list {
@@ -71,64 +70,34 @@
   text-overflow: ellipsis;
 }
 
-/* ---- the line ------------------------------------------------------------ */
+/* ---- the ticker (the hero's, board Today-Live) ------------------------------ */
 
-.line {
-  --arrival-card: calc(var(--uxy-space-16) * 3.5);
-  --arrival-gap: var(--uxy-space-2);
-  /* Which way "back" is: toward the start, so left in a left-to-right page. */
-  --arrival-back: -1;
-
+/* The newest answer on one line, who gave it in the heading weight, the
+   ballot after it, the end cut where the line runs out; it steps in from
+   above as it lands. */
+.ticker {
   display: flex;
-  gap: var(--arrival-gap);
-  overflow: clip;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: var(--uxy-space-2);
+  min-inline-size: 0;
   margin: 0;
-  padding: 0;
-  list-style: none;
-  /* The mask reads only alpha: any opaque role draws it. */
-  mask-image: linear-gradient(to right, var(--uxy-color-text-primary) 78%, transparent);
+  overflow: hidden;
+  font-size: var(--uxy-type-size-label);
+  line-height: var(--uxy-type-leading-control);
+  white-space: nowrap;
+  animation: arriveDown var(--uxy-motion-duration-scene) var(--uxy-motion-ease-out);
 }
 
-.line:dir(rtl) {
-  --arrival-back: 1;
-
-  mask-image: linear-gradient(to left, var(--uxy-color-text-primary) 78%, transparent);
-}
-
-.line > .arrival {
+.tickerWho {
   flex: none;
-  inline-size: var(--arrival-card);
-  padding: var(--uxy-space-2) var(--uxy-space-3);
-  border: 1px solid var(--uxy-color-line-subtle);
-  border-radius: var(--uxy-radius-field);
-  animation: step var(--uxy-motion-duration-enter) var(--uxy-motion-ease-out);
+  font-weight: var(--uxy-font-weight-heading);
 }
 
-.line > .arrival:first-child {
-  animation:
-    step var(--uxy-motion-duration-enter) var(--uxy-motion-ease-out),
-    arrive var(--uxy-motion-duration-enter) var(--uxy-motion-ease-out);
-}
-
-/* Phones: the line is a short column, the newest on top. */
-@media (max-width: 720px) {
-  .line {
-    flex-direction: column;
-    mask-image: none;
-  }
-
-  .line > .arrival {
-    inline-size: auto;
-    animation: none;
-  }
-
-  .line > .arrival:first-child {
-    animation: arrive var(--uxy-motion-duration-enter) var(--uxy-motion-ease-out);
-  }
-
-  .line > .arrival:nth-child(n + 4) {
-    display: none;
-  }
+.tickerWhat {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 @keyframes arrive {
@@ -137,16 +106,16 @@
   }
 }
 
-@keyframes step {
+@keyframes arriveDown {
   from {
-    translate: calc(var(--arrival-back) * (var(--arrival-card) + var(--arrival-gap))) 0;
+    opacity: 0;
+    translate: 0 calc(-1 * var(--uxy-space-4));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .list > .arrival:first-child,
-  .line > .arrival,
-  .line > .arrival:first-child {
+  .ticker {
     animation: none;
   }
 }

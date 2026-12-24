@@ -24,11 +24,11 @@
     {
       "section": "opening-hero",
       "composition": "solo",
-      "label": "The hero over the vote desk: the paper's reminder beside the two leading open ballots, seated live in their chambers, and the votes coming in across the foot, one ink tile in the desk's measure (docs/HOME_VOTE_DESK.md §2)",
+      "label": "The hero over the vote desk: on paper the hero's stone panel, the paper's reminder beside the two leading open ballots on a dark board, seated live in their chambers, the votes coming in at the board's foot, in the desk's measure (docs/HOME_CANVAS_BUILD.md §4.1)",
       "regions": [
         {
           "area": "main",
-          "kind": "ink",
+          "kind": "bare",
           "mark": 1,
           "primitive": 2,
           "content": "at the reading side's start the masthead's tagline, the paper's reminder as the display line (an h2, its stress in the press accent), its standfirst and the one filled action down to the ballot; beside it the open votes with the most voters, the Knesset's and a town's, each seated in its chamber with its split open, under each its title, place, voters, shares and, on the demo, its trend; across the foot the votes coming in on the two, the newest stepping in from the start; with no open ballot, the reminder alone",
@@ -883,9 +883,25 @@
       ]
     },
     {
+      "section": "claim-listen",
+      "sheet": false,
+      "label": "Claim 1, we listen: a paper band - the claim beside every topic heard, the listening line (a bar a day since the first topic, the newest in the accent), the categories as one strip of shares, the towns as a sentence; no bento sheet (docs/HOME_VOTE_DESK.md \"The claims\")"
+    },
+    {
+      "section": "claim-majority",
+      "sheet": false,
+      "label": "Claim 2, the civic majority: an ink band - the claim beside what is open and the legend, the ballot field (a ring an open ballot, filling toward the mandate's floor, solid in the accent at it); no bento sheet (docs/HOME_VOTE_DESK.md \"The claims\")"
+    },
+    {
+      "section": "claim",
+      "piece": "claim-score",
+      "sheet": false,
+      "label": "Claim 3, the score: a paper band - the score as it is computed (agreed over matched gives the representation score), what the overall rests on and the five axes; the home's `claim` census section; no bento sheet (docs/HOME_VOTE_DESK.md \"The claims\")"
+    },
+    {
       "section": "thesis",
       "sheet": false,
-      "label": "The four claims after the score, as the production home printed them: four standing chapters, each claim in front of its evidence (the posts, the live river, the scores, the mandate); one section holding four, no bento sheet (docs/HOME_SHEETS.md §3)"
+      "label": "The four claims as standing chapters, each claim in front of its evidence (the posts, the live river, the scores, the mandate); one section holding four, no bento sheet; on no running order's page, offered by the composer alone"
     },
     {
       "section": "map-desk",
@@ -1241,9 +1257,14 @@
       ]
     },
     {
+      "section": "people",
+      "sheet": false,
+      "label": "The people behind every score: the seam, then who represents you - the Knesset's seats by faction, the factions, the members with their scores; no bento sheet (docs/HOME_CANVAS_BUILD.md §4.5)"
+    },
+    {
       "section": "app-join",
       "composition": "solo",
-      "label": "Before the colophon: one calm column on the page's axis in the desk's measure, nothing boxed inside - the account's ask, then under a hairline the app on one line (docs/HOME_VOTE_DESK.md §2)",
+      "label": "Before the colophon: the hero's stone panel again as the page's bookend - the closing headline, its line, one app call and the sign-in, beside the app's lock screen whose notifications are what a member does; no QR code here, the footer carries it (docs/HOME_CANVAS_BUILD.md §4.6)",
       "regions": [
         {
           "area": "main",

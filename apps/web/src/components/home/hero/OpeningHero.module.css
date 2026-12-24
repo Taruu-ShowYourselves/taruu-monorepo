@@ -1,53 +1,70 @@
 /*
- * The hero (docs/HOME_VOTE_DESK.md §2 Hero): one ink tile in the desk's
- * measure, an opening's height (the kit's floor, `Sheet height="opening"`).
- * The reminder at the reading side's start; beside it the two
- * leading ballots seated in their chambers, equal; the votes coming in
- * across the foot. Every value is a Uxy token (docs/DESIGN_TOKENS.md §11);
- * the layout is a `data-theme="dark"` region, so its colour roles resolve
- * to the night set on the ink. The vote tones are the desk's palette
- * (Tones.module.css).
+ * The hero (docs/HOME_CANVAS_BUILD.md §4.1; board Today-Live, the canvas token
+ * sheet docs/DESIGN_TOKENS.md §11.6): the sheet's paper round a stone panel,
+ * an opening's height (the kit's floor, `Sheet height="opening"`). The
+ * opening's words at the reading side's start; beside them the board on the
+ * sheet's ink, its two leading ballots a row each on the night, the ticker a
+ * white pill along its foot; across the panel's foot the strip of what is
+ * heard, each category in its family. Every value is a Uxy token: the panel
+ * prints in the day set, the board is a `data-theme="dark"` region on the
+ * day's ink (`--hero-ink`), the ticker a day region on it again. The vote
+ * tones are the desk's palette (Tones.module.css). The sheet is the hero's
+ * container: every width rule below reads the hero's own width.
  */
 
-/* The page's measure (`layout.page`): the gutter grows with the viewport
-   between its two tokens, a phone's narrower inset under 720 px, so the
-   hero's edges run on into the desk below. */
+/* The sheet's edge stands one step (space 4) outside the page's gutter, as
+   the canvas sets its card on a desk and on a phone; the content inside it
+   keeps to its own padding. */
 .sheet {
-  --hero-inset: clamp(var(--uxy-layout-page-gutter-min), 4vw, var(--uxy-layout-page-gutter-max));
+  --hero-inset: calc(var(--uxy-layout-page-gutter) - var(--uxy-space-4));
 
-  max-inline-size: min(100% - 2 * var(--hero-inset), var(--uxy-layout-page-max) - 2 * var(--hero-inset));
+  max-inline-size: min(
+    100% - 2 * var(--hero-inset),
+    var(--uxy-layout-page-max) - 2 * var(--hero-inset)
+  );
+  container-type: inline-size;
 }
 
-/* The reminder beside the board; the feed across the foot. The layout fills
-   the tile (a flex column), the opening's room going to the reminder and the
-   board, so the feed rests on the tile's foot. */
+/* A phone's sheet hems its panel closer, as the canvas's does. */
+@media (width < 40rem) {
+  .sheet[data-composition] {
+    padding: var(--uxy-space-2);
+  }
+}
+
+/* The stone panel, concentric with the sheet across its padding: the words
+   beside the board, the strip across the foot. The board's ink is the day
+   set's, taken here before the board turns to the night set. */
 .layout {
+  --hero-ink: var(--uxy-color-text-primary);
+  --hero-pad: calc(var(--uxy-space-5) + var(--uxy-space-4));
+
   flex: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-  grid-template-rows: 1fr auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas:
     'copy board'
     'feed feed';
   align-items: center;
   gap: var(--uxy-space-8) var(--uxy-space-12);
   min-inline-size: 0;
-  padding: var(--uxy-space-4);
-  color-scheme: dark;
+  padding: var(--hero-pad);
+  border-radius: calc(var(--uxy-radius-card) - var(--uxy-space-3));
+  background: var(--uxy-color-surface-well);
   color: var(--uxy-color-text-primary);
   font-family: var(--uxy-font-family-sans);
 }
 
-/* With no open ballot to seat, the reminder holds the tile alone. */
+/* With no open ballot to seat, the words hold the panel alone. */
 .layout:not(:has(.board)) {
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 1fr auto;
   grid-template-areas:
     'copy'
     'feed';
 }
 
-/* ---- the reminder --------------------------------------------------------- */
+/* ---- the opening's words ------------------------------------------------ */
 
 .copy {
   grid-area: copy;
@@ -55,51 +72,107 @@
   justify-items: start;
   gap: var(--uxy-space-6);
   min-inline-size: 0;
-  /* A word longer than a phone's measure breaks rather than spill. */
-  overflow-wrap: break-word;
-  hyphens: auto;
 }
 
-/* The kit's type, set at the hero's roles: the page's opening speaks at
-   display, its standfirst at lead, its one action at body. */
-.copy .kicker {
-  font-family: var(--uxy-font-family-meta);
-  font-size: var(--uxy-type-size-small);
-  font-weight: var(--uxy-font-weight-control);
-  line-height: var(--uxy-type-leading-small);
+.kicker {
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-body);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
   color: var(--uxy-color-text-secondary);
 }
 
-.copy .display {
+/* The page's opening, over display: its longest run fills the column
+   (FittedHeadline), in display's tracking, under a cap halfway up the scale
+   from display to mega; title is the size it measures at. */
+.headline {
+  --fit-cap: calc(
+    var(--uxy-type-size-display) *
+      sqrt(tan(atan2(var(--uxy-type-size-mega), var(--uxy-type-size-display))))
+  );
+  --fit-tracking: var(--uxy-type-tracking-display);
+
   font-family: var(--uxy-font-family-display);
-  font-size: var(--uxy-type-size-display);
+  font-size: var(--uxy-type-size-title);
   font-weight: var(--uxy-font-weight-display);
   line-height: var(--uxy-type-leading-display);
   color: var(--uxy-color-text-primary);
 }
 
-.copy .lede {
-  max-inline-size: calc(var(--uxy-layout-measure-tight) * 1ch);
-  font-size: var(--uxy-type-size-lead);
-  line-height: var(--uxy-type-leading-lead);
-  color: var(--uxy-color-text-primary);
-}
-
-.copy .cta {
-  gap: var(--uxy-size-control-gap);
-  padding-inline: var(--uxy-size-control-pad-inline);
-  font-family: var(--uxy-font-family-display);
-  font-size: var(--uxy-type-size-body);
-  font-weight: var(--uxy-font-weight-heading);
-  line-height: var(--uxy-type-leading-control);
-}
-
+/* Display size on the stone: the accent's mark clears the large-text ratio. */
 .stress {
   font-style: normal;
   color: var(--uxy-color-action-primary-mark);
 }
 
-/* ---- the chambers --------------------------------------------------------- */
+.lede {
+  max-inline-size: calc(var(--uxy-layout-measure-tight) * 1ch);
+  margin: 0;
+  font-size: var(--uxy-type-size-lead);
+  line-height: var(--uxy-type-leading-lead);
+  text-wrap: pretty;
+  color: var(--uxy-color-text-primary);
+}
+
+.lede strong {
+  font-weight: var(--uxy-font-weight-heading);
+}
+
+/* The filled action and the quiet one beside it. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--uxy-space-4) var(--uxy-space-6);
+  margin-block-start: var(--uxy-space-3);
+}
+
+/* The kit's action, at the hero's roles: the page's one loud action. */
+.copy .cta {
+  gap: var(--uxy-space-3);
+  min-block-size: var(--uxy-size-tap);
+  padding: var(--uxy-space-3) var(--uxy-space-8) var(--uxy-space-4);
+  border: 0;
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-action-primary-fill);
+  color: var(--uxy-color-action-primary-on);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-strong);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-strong);
+}
+
+.copy .cta:hover {
+  background: color-mix(
+    in oklch,
+    var(--uxy-color-action-primary-fill),
+    var(--uxy-color-text-primary) calc(var(--uxy-state-tint) * 100%)
+  );
+}
+
+.copy .cta:focus-visible,
+.how:focus-visible,
+.livePause:focus-visible,
+.heardToggle:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-size-focus-offset);
+}
+
+.how {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--uxy-size-tap);
+  font-family: var(--uxy-font-family-sans);
+  font-size: var(--uxy-type-size-body);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  color: var(--uxy-color-text-primary);
+  text-decoration: underline;
+  text-underline-offset: var(--uxy-space-near);
+}
+
+/* ---- the board ------------------------------------------------------------ */
 
 /* Live text never moves the layout (docs/HOME_VOTE_DESK.md §2 Hero): every
    line that carries a changing figure or a cycling title keeps a fixed
@@ -111,8 +184,12 @@
 .shares,
 .trendTitle,
 .scopeHead,
-.boardHead,
-.feedHead {
+.tickerHead,
+.heardTitle,
+.heardTotal,
+.heardTown,
+.heardLabel,
+.heardCount {
   --lines: 1;
 
   min-inline-size: 0;
@@ -125,32 +202,65 @@
   --lines: 2;
 }
 
+/* The board on the sheet's ink: its words the night set's. */
 .board {
   grid-area: board;
   display: grid;
-  gap: var(--uxy-space-5);
+  gap: var(--uxy-space-4);
   min-inline-size: 0;
+  padding: var(--uxy-space-5);
+  border-radius: var(--uxy-radius-tile);
+  color-scheme: dark;
+  background: var(--hero-ink);
+  color: var(--uxy-color-text-primary);
 }
 
+/* The board's name beside the day's live figure; on a narrow board the
+   figure goes under the name. */
 .boardHead {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--uxy-space-2) var(--uxy-space-4);
-  margin: 0;
-  font-family: var(--uxy-font-family-meta);
-  font-size: var(--uxy-type-size-caption);
-  font-weight: var(--uxy-font-weight-control);
-  line-height: var(--uxy-type-leading-caption);
-  color: var(--uxy-color-text-secondary);
+  padding-inline: var(--uxy-space-1);
+}
+
+.boardTitle {
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-body);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+}
+
+/* The day's figure: its pulse, the count in figures that keep their width,
+   and the demo's stamp. */
+.dayPulse {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--uxy-space-2);
+  font-family: var(--uxy-font-family-sans);
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.dayFigure {
+  white-space: nowrap;
 }
 
 .demoMark {
+  flex: none;
   padding: 0 var(--uxy-space-2);
   border: 1px dashed var(--uxy-color-line-strong);
   border-radius: var(--uxy-radius-pill);
+  font-family: var(--uxy-font-family-sans);
+  font-size: var(--uxy-type-size-caption);
   font-weight: var(--uxy-font-weight-text);
+  line-height: var(--uxy-type-leading-caption);
+  color: var(--uxy-color-text-secondary);
+  white-space: nowrap;
 }
 
 .waiting {
@@ -160,42 +270,41 @@
   color: var(--uxy-color-text-secondary);
 }
 
-/* One column per scope with a ballot, equal. */
+/* One row per scope with a ballot, on the night. */
 .chambers {
   display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  align-items: start;
-  gap: var(--uxy-space-8);
+  gap: var(--uxy-space-3);
 }
 
+/* The ballot's words beside its chamber, the seats a column the canvas's
+   proportion of the row. */
 .chamber {
   display: grid;
-  gap: var(--uxy-space-3);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.56fr);
+  align-items: center;
+  gap: var(--uxy-space-4);
   min-inline-size: 0;
   margin: 0;
-}
-
-/* The house the chamber stands for, over its seats: the feed's head's voice. */
-.scopeHead {
-  margin: 0;
-  font-family: var(--uxy-font-family-display);
-  font-size: var(--uxy-type-size-small);
-  font-weight: var(--uxy-font-weight-heading);
-  line-height: var(--uxy-type-leading-small);
-  color: var(--uxy-color-text-primary);
+  padding: var(--uxy-space-4);
+  border-radius: var(--uxy-radius-card);
+  background: var(--uxy-color-surface-ground);
 }
 
 .caption {
   display: grid;
-  gap: var(--uxy-space-near);
+  gap: var(--uxy-space-2);
   min-inline-size: 0;
 }
 
+.scopeHead {
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+}
+
 .chamberTitle {
-  font-family: var(--uxy-font-family-meta);
-  font-size: var(--uxy-type-size-caption);
-  line-height: var(--uxy-type-leading-caption);
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-control);
   color: var(--uxy-color-text-secondary);
 }
 
@@ -216,9 +325,8 @@
   display: flex;
   flex-wrap: nowrap;
   gap: var(--uxy-space-1) var(--uxy-space-3);
-  font-family: var(--uxy-font-family-meta);
-  font-size: var(--uxy-type-size-caption);
-  line-height: var(--uxy-type-leading-caption);
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-control);
   font-variant-numeric: tabular-nums;
   color: var(--uxy-color-text-secondary);
 }
@@ -237,19 +345,20 @@
 }
 
 .place {
-  font-weight: var(--uxy-font-weight-control);
+  font-weight: var(--uxy-font-weight-heading);
   color: var(--uxy-color-text-primary);
 }
 
 .shares {
   display: flex;
   flex-wrap: nowrap;
-  gap: var(--uxy-space-1) var(--uxy-space-4);
-  margin: var(--uxy-space-1) 0 0;
+  gap: var(--uxy-space-1) var(--uxy-space-3);
+  margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--uxy-type-size-caption);
-  line-height: var(--uxy-type-leading-caption);
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
 }
 
 .share {
@@ -268,15 +377,19 @@
 }
 
 .shareFigure {
-  font-family: var(--uxy-font-family-meta);
-  font-weight: var(--uxy-font-weight-control);
   font-variant-numeric: tabular-nums;
+}
+
+/* The chamber's column: the seats, and under them the running trend. */
+.seats {
+  display: grid;
+  gap: var(--uxy-space-2);
+  min-inline-size: 0;
 }
 
 .trendRow {
   display: grid;
   gap: var(--uxy-space-1);
-  margin-block-start: var(--uxy-space-1);
 }
 
 .trendTitle {
@@ -285,68 +398,309 @@
   color: var(--uxy-color-text-secondary);
 }
 
-/* The trend as a thin line under the shares. */
-.caption .trend {
-  block-size: var(--uxy-space-6);
+.seats .trend {
+  block-size: var(--uxy-space-8);
   margin-block-end: 0;
 }
 
-/* ---- the feed -------------------------------------------------------------- */
+/* ---- the ticker along the board's foot -------------------------------------- */
 
-.feed {
-  grid-area: feed;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+/* A day region on the night: the white pill, the newest answer between its
+   name and the stage's pause. */
+.ticker {
+  display: flex;
   align-items: center;
-  gap: var(--uxy-space-3) var(--uxy-space-5);
+  gap: var(--uxy-space-3);
   min-inline-size: 0;
-  padding-block-start: var(--uxy-space-5);
-  border-block-start: 1px solid var(--uxy-color-line-subtle);
+  padding-block: var(--uxy-space-near);
+  padding-inline: var(--uxy-space-4) var(--uxy-space-near);
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-surface-raised);
+  color: var(--uxy-color-text-primary);
+  font-family: var(--uxy-font-family-sans);
 }
 
-.feedHead {
+.tickerHead {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--uxy-space-2);
   margin: 0;
-  font-family: var(--uxy-font-family-display);
-  font-size: var(--uxy-type-size-small);
+  font-size: var(--uxy-type-size-label);
   font-weight: var(--uxy-font-weight-heading);
-  line-height: var(--uxy-type-leading-small);
-  white-space: nowrap;
+  line-height: var(--uxy-type-leading-control);
 }
 
-/* ---- widths ---------------------------------------------------------------- */
+/* The pause, drawn inside the pill and reached at the tap's height. */
+.livePause {
+  position: relative;
+  flex: none;
+  min-block-size: calc(var(--uxy-size-tap) - 2 * var(--uxy-space-near));
+  padding-inline: var(--uxy-space-4);
+  border: 0;
+  border-radius: var(--uxy-radius-pill);
+  background: var(--uxy-color-text-primary);
+  color: var(--uxy-color-surface-raised);
+  font: inherit;
+  font-size: var(--uxy-type-size-small);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  cursor: pointer;
+}
 
-/* Under the desk's wide measure the reminder stands over the chambers. */
-@media (max-width: 1180px) {
+/* Held: the pill turns to the paper it sits on, its edge the ink, so the held state is seen as
+   well as said (`aria-pressed`). */
+.livePause[aria-pressed='true'] {
+  background: var(--uxy-color-surface-raised);
+  color: var(--uxy-color-text-primary);
+  box-shadow: inset 0 0 0 var(--uxy-size-focus-width) var(--uxy-color-text-primary);
+}
+
+.livePause::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--uxy-space-near));
+}
+
+/* ---- the strip of what is heard, across the panel's foot -------------------- */
+
+/* Its head, the quote, the category's share beside the bar, and its own
+   pause; a category's words and marks wear its family (`--family`, set per
+   category), on the stone. */
+.heard {
+  grid-area: feed;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.55fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--uxy-space-4) var(--uxy-space-8);
+  min-inline-size: 0;
+  padding-block-start: var(--uxy-space-5);
+  border-block-start: 1px solid var(--uxy-color-neutral-line-strong);
+  color: var(--uxy-color-text-primary);
+}
+
+.heardHead {
+  display: grid;
+  gap: var(--uxy-space-near);
+  margin: 0;
+}
+
+.heardTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--uxy-space-2);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-body);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+}
+
+.heardTotal {
+  font-size: var(--uxy-type-size-small);
+  line-height: var(--uxy-type-leading-control);
+  color: var(--uxy-color-text-secondary);
+}
+
+.heardQuote {
+  display: grid;
+  gap: var(--uxy-space-near);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+/* A new quote steps in from above; the first prints in place. */
+.heardQuote[data-turned] {
+  animation: turnIn var(--uxy-motion-duration-scene) var(--uxy-motion-ease-out);
+}
+
+.heardTown {
+  font-size: var(--uxy-type-size-label);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  color: var(--family);
+}
+
+.heardWords {
+  overflow: hidden;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-strong);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.heardShare {
+  display: grid;
+  gap: var(--uxy-space-near);
+  min-inline-size: 0;
+}
+
+.heardTheme {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--uxy-space-3);
+  margin: 0;
+  font-size: var(--uxy-type-size-label);
+  line-height: var(--uxy-type-leading-control);
+}
+
+.heardLabel {
+  font-weight: var(--uxy-font-weight-heading);
+  color: var(--family);
+}
+
+.heardCount {
+  display: inline-flex;
+  flex: none;
+  gap: var(--uxy-space-2);
+  color: var(--uxy-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Every family's share as one bar: each segment as wide as its count, the
+   quoted one raised and in its family, the rest in the neutral mark. */
+.heardBar {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--uxy-space-near) / 2);
+  block-size: var(--uxy-space-6);
+}
+
+.heardSegment {
+  flex-shrink: 1;
+  flex-basis: 0;
+  min-inline-size: var(--uxy-space-3);
+  block-size: var(--uxy-space-2);
+  border-radius: var(--uxy-radius-chip);
+  background: var(--uxy-color-neutral-line-strong);
+  transition:
+    block-size var(--uxy-transition-swap),
+    background var(--uxy-transition-swap);
+}
+
+.heardSegment[data-on] {
+  block-size: var(--uxy-space-4);
+  background: var(--family);
+}
+
+/* The strip's own pause: a drawn ring at the tap's size, its line the
+   icon's stroke. */
+.heardToggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--uxy-size-tap);
+  block-size: var(--uxy-size-tap);
+  padding: 0;
+  border: calc(var(--uxy-size-icon-stroke) * 1px) solid var(--uxy-color-text-primary);
+  border-radius: var(--uxy-radius-pill);
+  background: transparent;
+  color: var(--uxy-color-text-primary);
+  cursor: pointer;
+}
+
+/* The shell's toggle: its room, nothing drawn. */
+.heardHeld {
+  visibility: hidden;
+}
+
+.heardToggle svg {
+  inline-size: var(--uxy-size-icon-small);
+  block-size: var(--uxy-size-icon-small);
+  fill: currentColor;
+}
+
+@keyframes turnIn {
+  from {
+    opacity: 0;
+    translate: 0 calc(-1 * var(--uxy-space-4));
+  }
+}
+
+/* Nothing turns under reduced motion: the strip holds, its pause hidden with its room kept. */
+@media (prefers-reduced-motion: reduce) {
+  .heardQuote[data-turned] {
+    animation: none;
+  }
+
+  .heardSegment {
+    transition: none;
+  }
+
+  .heardToggle {
+    visibility: hidden;
+  }
+}
+
+/* ---- widths: the hero's own (the sheet is its container) ------------------- */
+
+/* Under the desk's measure (layout.breakpoint.desk, 64rem) the words stand
+   over the board. */
+@container (inline-size < 64rem) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: none;
     grid-template-areas:
       'copy'
       'board'
       'feed';
   }
+
+  .heard {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'head quote quote'
+      'share share toggle';
+  }
+
+  .heardHead {
+    grid-area: head;
+  }
+
+  .heardQuote {
+    grid-area: quote;
+  }
+
+  .heardShare {
+    grid-area: share;
+  }
+
+  .heardToggle {
+    grid-area: toggle;
+  }
 }
 
-/* Phones: the chambers one over the other, the feed a short column under its head. */
-@media (max-width: 720px) {
-  .sheet {
-    --hero-inset: var(--uxy-space-3);
-  }
-
+/* A phone (layout.breakpoint.thumb, 40rem): one column, each ballot's words
+   over its seats, the strip's quote wrapping under its head. */
+@container (inline-size < 40rem) {
   .layout {
-    gap: var(--uxy-space-6);
-    padding: 0;
+    gap: var(--uxy-space-8);
+    padding: calc(var(--uxy-space-7) + var(--uxy-space-4))
+      calc(var(--uxy-space-4) + var(--uxy-space-4)) calc(var(--uxy-space-4) + var(--uxy-space-4));
   }
 
-  .chambers {
-    grid-auto-flow: row;
-    gap: var(--uxy-space-6);
+  .lede {
+    max-inline-size: none;
   }
 
-  .feed {
+  .board {
+    padding: var(--uxy-space-3);
+  }
+
+  .chamber {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .heard {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'head head'
+      'quote quote'
+      'share toggle';
+  }
+
+  .heardWords {
+    white-space: normal;
   }
 }

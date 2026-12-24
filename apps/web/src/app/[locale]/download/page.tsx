@@ -11,6 +11,8 @@ import { Cta, Display, Kicker, Lede, Tag, Title, TitleSm } from '@/components/pr
 import type { Locale } from '@/lib/i18n';
 import { wordsAt, type LaunchWords } from '@/lib/launch';
 import styles from '@/components/press/explain/Explain.module.css';
+import { SUBSCRIBE_ID } from './subscribe';
+import { SubscribeSheet } from './SubscribeSheet';
 
 const STORES = ['App Store', 'Google Play'] as const;
 
@@ -47,8 +49,10 @@ export async function generateMetadata({ params }: DownloadPageProps): Promise<M
 /**
  * The app, coming soon (docs/SITE_BENTO.md §5): a `split` with the notice
  * cut into the plate, the founders' ask, and the two stores marked as not
- * yet open; then a `column` with the four things the app will hold. No store
- * link prints until there is a store page to open.
+ * yet open; then a `column` with the four things the app will hold; then a
+ * `solo` with the email sign-up (`SubscribeSheet`), the one place the site
+ * asks for an address. No store link prints until there is a store page to
+ * open.
  */
 export default async function DownloadPage({ params }: DownloadPageProps) {
   const { locale } = await params;
@@ -122,7 +126,7 @@ export default async function DownloadPage({ params }: DownloadPageProps) {
             <Cta href={WHATSAPP_FOUNDERS_LINK} external tone="spot" onward>
               {hero.foundersCta}
             </Cta>
-            <Cta href="#subscribe" tone="secondary">
+            <Cta href={`#${SUBSCRIBE_ID}`} tone="secondary">
               {dispatch.emailLink}
             </Cta>
           </div>
@@ -135,6 +139,8 @@ export default async function DownloadPage({ params }: DownloadPageProps) {
           className={styles.mediaMin}
         />
       </Sheet>
+
+      <SubscribeSheet locale={locale} />
     </BentoMain>
   );
 }

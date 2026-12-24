@@ -1,0 +1,84 @@
+/*
+ * A headline fitted to its column (FittedHeadline.tsx; docs/HOME_CANVAS_BUILD.md
+ * §3 Phone): the longest word fills the column, the line wraps between words
+ * at that size, under a cap. Pure CSS, after the registered-length measure of
+ * kizu.dev/fit-to-width:
+ *
+ *   .fit      the column, a container: its width W.
+ *   .measure  the line's words stacked in one cell, hidden, at the base size:
+ *             its width P is the widest word's.
+ *   .room     what the column leaves beside the words, a container: W - P.
+ *   .line     the visible line, W wide: its size is the base times W / P,
+ *             read as tan(atan2(W, W - (W - P))).
+ *
+ * The consumer sets the base size (the clamp's floor before the fit) and the
+ * type, and may cap the fit with `--fit-cap`: one step over display on the
+ * scale when it does not (display times display over title). Its tracking is
+ * `--fit-tracking`, an em length (a Uxy tracking token): it resolves on the
+ * measure and the line each in its own em, so the word measured at the base
+ * size and the word printed at the fitted one keep one proportion. Without registered properties
+ * (`@property`) `--fit-off` turns the clamp to the base size, so an older
+ * engine prints the headline unfitted rather than wrong.
+ */
+
+@property --fit-span {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+.fit {
+  --fit-span: initial;
+  --fit-off: var(--fit-span, var(--uxy-layout-page-max));
+
+  display: flex;
+  justify-self: stretch;
+  min-inline-size: 0;
+  margin: 0;
+  container-type: inline-size;
+  hyphens: manual;
+  overflow-wrap: normal;
+}
+
+.room {
+  --fit-span: 100cqi;
+  --fit-column: var(--fit-span);
+
+  flex: 1 1 0;
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+.line {
+  --fit-span: 100cqi;
+  --fit-scale: tan(atan2(var(--fit-column), var(--fit-column) - var(--fit-span)));
+
+  display: block;
+  inline-size: var(--fit-column);
+  letter-spacing: var(--fit-tracking, 0);
+  font-size: clamp(
+    min(1em, var(--uxy-type-floor) + var(--fit-off)),
+    1em * var(--fit-scale),
+    var(
+        --fit-cap,
+        calc(
+          var(--uxy-type-size-display) *
+            tan(atan2(var(--uxy-type-size-display), var(--uxy-type-size-title)))
+        )
+      ) -
+      var(--fit-off)
+  );
+  text-wrap: balance;
+}
+
+.measure {
+  display: grid;
+  flex: none;
+  letter-spacing: var(--fit-tracking, 0);
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+.measure > * {
+  grid-area: 1 / 1;
+}

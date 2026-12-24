@@ -1,0 +1,106 @@
+/*
+ * What the home's three claims share (docs/HOME_VOTE_DESK.md "The claims"):
+ * a band whose ground runs to the page's edges, in the desk's measure, the
+ * claim at the reading side's start and its door, plain words, at the foot.
+ * Each band draws its own picture in its own stylesheet. Its inline edge is the page's gutter
+ * (layout.page.gutter, the canvas's: 24px on a phone to 80px at 1440). Uxy tokens only.
+ */
+
+.band {
+  /* Every section's inline edge is the page's gutter, from the screen's own edge (as the desk
+     sets it): the band spans the viewport up to the page's measure, centred, past any padding of
+     the page around it. */
+  --band-gutter: var(--uxy-layout-page-gutter);
+  --band-span: min(100vw, calc(var(--uxy-layout-page-content) + 2 * var(--band-gutter)));
+
+  display: grid;
+  gap: var(--uxy-space-12);
+  box-sizing: border-box;
+  inline-size: var(--band-span);
+  margin-inline: calc((100% - var(--band-span)) / 2);
+  padding: calc(var(--uxy-space-16) * 1.5) var(--band-gutter);
+  background: var(--band-ground);
+  color: var(--uxy-color-text-primary);
+  font-family: var(--uxy-font-family-sans);
+  /* The ground goes on to the page's edges: it spreads past the box and the
+     clip shows the page's full width, reaching up over the page's row gap
+     (the bento page's stack, space 2) so no seam shows between two bands. */
+  box-shadow: 0 0 0 100vmax var(--band-ground);
+  clip-path: inset(calc(-1 * var(--uxy-space-2)) -100vmax 0);
+}
+
+/* Paper: the page's own ground (surface.cell, the canvas's paper), so the band shows no edge
+   against the page; what it draws on stone or white sits on it as the board's panels do. */
+.paper {
+  --band-ground: var(--uxy-color-surface-cell);
+}
+
+/* A night region (DESIGN_TOKENS §11.2): its roles resolve to the night set. */
+.ink {
+  --band-ground: var(--uxy-color-surface-ground);
+
+  color-scheme: dark;
+}
+
+.claim {
+  display: grid;
+  gap: var(--uxy-space-4);
+  max-inline-size: calc(var(--uxy-layout-measure-text) * 1ch);
+  min-inline-size: 0;
+}
+
+.headline {
+  margin: 0;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-title);
+  font-weight: var(--uxy-font-weight-display);
+  line-height: var(--uxy-type-leading-title);
+  /* The tracking token is a share of the size (em). */
+  letter-spacing: var(--uxy-type-tracking-title);
+  text-wrap: balance;
+}
+
+.note {
+  margin: 0;
+  font-size: var(--uxy-type-size-lead);
+  line-height: var(--uxy-type-leading-lead);
+  color: var(--uxy-color-text-secondary);
+  text-wrap: pretty;
+}
+
+/* The door: its words, underlined, at the band's foot. */
+.door {
+  justify-self: start;
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-lead);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  color: var(--uxy-color-text-primary);
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-offset: var(--uxy-space-2);
+}
+
+.door:hover {
+  color: var(--uxy-color-action-primary-ink);
+}
+
+.door:focus-visible {
+  outline: var(--uxy-size-focus-width) solid var(--uxy-color-focus);
+  outline-offset: var(--uxy-space-1);
+}
+
+/* A record that is empty, or could not be read, in its picture's place. */
+.empty {
+  margin: 0;
+  font-size: var(--uxy-type-size-body);
+  line-height: var(--uxy-type-leading-body);
+  color: var(--uxy-color-text-secondary);
+}
+
+@media (max-width: 720px) {
+  .band {
+    gap: var(--uxy-space-8);
+    padding-block: var(--uxy-space-16);
+  }
+}

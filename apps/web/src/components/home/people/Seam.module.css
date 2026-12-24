@@ -1,0 +1,99 @@
+/*
+ * The seam (docs/HOME_CANVAS_BUILD.md §4.5, §4.9; canvas board `Seam`): a dark strip (the
+ * sheet's night) the height of the seam, carrying one line, its corners reaching past it into
+ * both neighbours so the section above ends and the sheet below begins on rounded corners. At
+ * rest it is open: that is its still state - under reduced motion, without scroll timelines,
+ * before the frames are drawn. Scrolled past, it closes (the frames: seam-geometry.ts). Its upper
+ * half is the board's `above` (the score's stone), its lower half the sheet it opens
+ * (`--seam-below`, set by the section). Uxy tokens only.
+ */
+
+.seam {
+  /* The canvas's strip (160 at 1440 and on the phone) and its corner, a share of it. */
+  --seam-strip: calc(var(--uxy-space-16) * 2.5);
+  --seam-corner: calc(var(--seam-strip) * 0.45);
+
+  position: relative;
+  display: grid;
+  place-items: center;
+  block-size: var(--seam-strip);
+  padding-inline: var(--uxy-space-6);
+  view-timeline-name: --people-seam;
+  view-timeline-axis: block;
+  /* Measured against the whole screen, not the page's scroll padding (the floating controls'). */
+  view-timeline-inset: 0;
+}
+
+/* The two halves, to the screen's edges: the stone above (reaching up over the page's row gap,
+   the bento page's stack, as the canvas's seam does), the sheet below. */
+.seam::before {
+  content: '';
+  position: absolute;
+  inset-block: calc(-1 * var(--uxy-space-2)) 0;
+  left: calc(50% - 50vw);
+  inline-size: 100vw;
+  background: linear-gradient(
+    to bottom,
+    var(--seam-above, var(--uxy-color-surface-ground)) 50%,
+    var(--seam-below, transparent) 50%
+  );
+}
+
+/*
+ * The strip spans the screen, its corners reaching past the seam above and below. At rest its
+ * outline is the open frame: the band, and at each corner the square past it less a quarter
+ * circle of the corner's radius (the neighbours' rounded corners). The frames clip inside it.
+ */
+.strip {
+  --r: var(--seam-corner);
+
+  position: absolute;
+  inset-block: calc(-1 * var(--r));
+  left: calc(50% - 50vw);
+  inline-size: 100vw;
+  background: var(--uxy-color-surface-ground);
+  color: var(--uxy-color-text-primary);
+  pointer-events: none;
+  mask:
+    linear-gradient(currentColor, currentColor) 0 var(--r) / 100% calc(100% - 2 * var(--r))
+      no-repeat,
+    radial-gradient(circle var(--r) at 100% 0, transparent 99%, currentColor) 0 0 / var(--r)
+      var(--r) no-repeat,
+    radial-gradient(circle var(--r) at 0 0, transparent 99%, currentColor) 100% 0 / var(--r)
+      var(--r) no-repeat,
+    radial-gradient(circle var(--r) at 100% 100%, transparent 99%, currentColor) 0 100% / var(--r)
+      var(--r) no-repeat,
+    radial-gradient(circle var(--r) at 0 100%, transparent 99%, currentColor) 100% 100% / var(--r)
+      var(--r) no-repeat;
+}
+
+.line {
+  position: relative;
+  margin: 0;
+  max-inline-size: calc(var(--uxy-layout-measure-tight) * 1ch);
+  font-family: var(--uxy-font-family-display);
+  font-size: var(--uxy-type-size-strong);
+  font-weight: var(--uxy-font-weight-heading);
+  line-height: var(--uxy-type-leading-control);
+  color: var(--uxy-color-text-primary);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Scrolled past, the strip closes over the board's own progress mapping (`SEAM_SCROLL`, set as
+   `--seam-range` by Seam.tsx). */
+@supports (animation-timeline: --seam) and (clip-path: path('M0 0')) {
+  @media (prefers-reduced-motion: no-preference) {
+    .strip {
+      animation: var(--seam-strip-frames) var(--uxy-motion-ease-linear) both;
+      animation-timeline: --people-seam;
+      animation-range: var(--seam-range);
+    }
+
+    .line {
+      animation: var(--seam-line-frames) var(--uxy-motion-ease-linear) both;
+      animation-timeline: --people-seam;
+      animation-range: var(--seam-range);
+    }
+  }
+}
