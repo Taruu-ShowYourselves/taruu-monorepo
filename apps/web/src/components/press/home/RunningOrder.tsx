@@ -68,10 +68,10 @@ const PIECES: Readonly<Record<Piece, (props: PieceProps) => Promise<ReactNode> |
  * The sheet each piece stands in while its reads are out: its own
  * composition, an opening high, so the page holds its place. The vote desk
  * is no sheet and never waits (it hands its read on in flight), so it has
- * none; nor has the people section, which prints its seam and heading at once
- * and holds its board's place itself. The listening and score bands are no
+ * none; nor has the people section, which stands far down the page and prints
+ * whole with its board or not at all. The listening and score bands are no
  * sheet but wait on their reads, so they stand in a plain one (docs/HOME_CANVAS_BUILD.md
- * §5); the claims the home no longer prints print once their evidence is read.
+ * §5). A piece whose reads are all withheld prints nothing, and the page closes over it.
  */
 const PENDING: Readonly<Record<Piece, Composition | null>> = {
   'opening-hero': 'solo',

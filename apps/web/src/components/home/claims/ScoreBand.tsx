@@ -26,7 +26,8 @@ const bodyOf = <T,>(name: string, read: ResultAsync<T, AppError>, view: (data: T
  * The score (docs/HOME_CANVAS_BUILD.md §4.4, canvas board `Score-D-s6q3`): the claim that
  * authorities are scored, then the Knesset and the field of local authorities, each with its
  * overall score, its axes and how it earns them. The reads are made here and handed to the
- * section's island as plain data; the home's `claim` census section.
+ * section's island as plain data; the home's `claim` census section. With both reads withheld
+ * the section does not print: a score with no body is a claim without its evidence.
  */
 export async function ScoreBand({ locale }: { readonly locale: Locale }) {
   const copy = SCORE_SECTION_COPY[locale];
@@ -39,6 +40,8 @@ export async function ScoreBand({ locale }: { readonly locale: Locale }) {
       cityView(stats, format)
     ),
   ]);
+  const printed = bodies.filter((body) => body !== null);
+  if (printed.length === 0) return null;
 
   return (
     <section
@@ -47,7 +50,7 @@ export async function ScoreBand({ locale }: { readonly locale: Locale }) {
       data-section={homeSectionAttr('claim')}
       data-nav-reveal={navRevealAttr('claim')}
     >
-      <ScoreDesk locale={locale} bodies={bodies.filter((body) => body !== null)}>
+      <ScoreDesk locale={locale} bodies={printed}>
         <h2 id={HEADLINE_ID} className={`${band.headline} ${styles.headline}`}>
           {copy.headline}
         </h2>

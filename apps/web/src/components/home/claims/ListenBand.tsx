@@ -44,16 +44,17 @@ const examplesOf = async (
  * towns with their leading categories and the categories' shares; each category's examples are
  * its latest topics (`latestHeard`). The reads stay here; the island holds the selection.
  *
- * A failed ledger prints the headline and the door, nothing measured; a ledger with nothing heard
- * says so. No figure is invented: every count and share is the ledger's.
+ * A failed ledger withholds the whole section (`logWithheld`): its claim stands on what was
+ * heard, so without the ledger it does not print and the page closes over it. A ledger with
+ * nothing heard says so. No figure is invented: every count and share is the ledger's.
  */
 export async function ListenBand({ locale }: { readonly locale: Locale }) {
   const t = LISTEN_SECTION_COPY[locale];
   const read = await heardLedger();
-  if (read.isErr()) logWithheld('claim-listen', 'heardLedger', read.error);
-  const ledger = read.unwrapOr(null);
+  if (read.isErr()) return logWithheld('claim-listen', 'heardLedger', read.error);
+  const ledger = read.value;
   const model =
-    ledger !== null && ledger.total > 0
+    ledger.total > 0
       ? listenStageOf({
           ledger,
           examples: await examplesOf(ledger),
@@ -68,7 +69,7 @@ export async function ListenBand({ locale }: { readonly locale: Locale }) {
       <h2 id={HEADLINE_ID} className={band.headline}>
         {t.headline}
       </h2>
-      {ledger !== null && ledger.total > 0 ? (
+      {ledger.total > 0 ? (
         <p className={styles.heard}>
           {t.heard(countOf(ledger.total, locale), countOf(ledger.towns.length, locale))}
         </p>
@@ -86,7 +87,7 @@ export async function ListenBand({ locale }: { readonly locale: Locale }) {
       ) : (
         <div className={styles.still}>
           {heading}
-          {ledger !== null ? <p className={band.empty}>{t.nothingHeard}</p> : null}
+          <p className={band.empty}>{t.nothingHeard}</p>
           <MyDeskLink locale={locale} label={t.desk} />
         </div>
       )}

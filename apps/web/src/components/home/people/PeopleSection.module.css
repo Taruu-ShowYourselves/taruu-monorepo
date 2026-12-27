@@ -41,11 +41,6 @@
   background: var(--people-sheet);
 }
 
-/* The board's place while its reads are out: at least a screen, as the board always is. */
-.pending {
-  min-block-size: 100svh;
-}
-
 .head {
   display: grid;
   gap: var(--uxy-space-4);

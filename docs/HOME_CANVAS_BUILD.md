@@ -59,6 +59,10 @@ Rules that stay and bind the build:
 - **Three states, never merged.** Each read has a loading state (the piece's pending sheet, its
   geometry reserved), an empty or unmeasured state ("טרם", or the part does not print), and a failed
   state (the part does not print and the failure is logged). A failed read never prints as "טרם".
+- **A section stands on its evidence.** Where every read a section's claim rests on fails, the whole
+  section does not print, headline and seam included, and the page closes over it: listening on its
+  ledger, the score on both its bodies, the people on both their tabs. A headline over an empty band
+  is never printed.
 - **No store link until launch** (HOME_VOTE_DESK.md:297-303). Every app call goes to `/download`
   (and its QR code encodes `${SITE_URL}/download`).
 - **Uxy tokens only** in `components/home/**` and `app-join/**` (uxy-scope enforced; the guard,
